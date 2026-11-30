@@ -8,7 +8,8 @@
  *
  *   const result = await QSAiCall.call({
  *     connection, model, messages,
- *     options: { max_tokens, temperature },   // max_tokens: the connection's output limit when omitted
+ *     options: { max_tokens, temperature },   // both optional: the connection's output limit when max_tokens is
+ *                                             // omitted, no temperature sent (the provider's default) when it is
  *     signal,            // AbortSignal for cancellation
  *     onChunk            // called per streamed delta; unused when not streaming
  *   });
@@ -17,7 +18,8 @@
  *   // provider stopped it), or null when it gave no reason; finishReason: the provider's own word.
  *
  * On HTTP error, throws a typed error with .category from
- * QSProviderCatalog.categorizeError plus .status, .body and .message.
+ * QSProviderCatalog.categorizeError plus .status, .body and .message; a 404's message says, in panel words, that
+ * the model does not exist at the provider (aiConnections.call.modelNotFound).
  *
  * A message a screen shows (a probe's line, the AI tools' failed send) is a panel word, aiConnections.call, which
  * every page loading this file hands; the provider's own message and 'HTTP <status>' pass through as they come.
@@ -87,7 +89,10 @@
             let text = '';
             try { text = await response.text(); parsed = text ? JSON.parse(text) : null; } catch (_e) { /* keep text */ }
             const category = cat.categorizeError(response.status, parsed);
-            throw err(category, extractMessage(parsed) || ('HTTP ' + response.status), {
+            const message = category === 'not_found'
+                ? notFoundMessage(connection, model, response.status)
+                : (extractMessage(parsed) || ('HTTP ' + response.status));
+            throw err(category, message, {
                 status: response.status,
                 body: parsed || text
             });
@@ -231,65 +236,98 @@
         };
     }
 
+    /** A 404's words: the model does not exist where it was asked for; a connection with its own address may have it wrong. */
+    function notFoundMessage(connection, model, status) {
+        const p = window.QSProviderCatalog.get(connection.providerType);
+        return connection.baseUrl
+            ? QSPanelWords.t('aiConnections.call.modelOrAddressNotFound', { model, status })
+            : QSPanelWords.t('aiConnections.call.modelNotFound', {
+                model, status, provider: (p && p.name) || connection.providerType
+            });
+    }
+
+    /** The most pages of a model list a test reads; a list that has not ended by then is taken as read. */
+    const MAX_MODEL_PAGES = 50;
+
     /**
-     * Probe a connection: lists models if available, else does a tiny
-     * completion to validate auth + reachability. Returns `{ ok, models }`, or
-     * `{ ok: false, models: [], message, category?, status? }` (why it failed) — never throws.
+     * Probe a connection: read the provider's model list, every page of it, which costs no token; a provider with
+     * no list's address gets a tiny completion instead. Never throws. Returns:
+     * - `{ ok: true, models, source: 'provider' }` — the list read;
+     * - `{ ok: true, models, source: 'builtin' }` — the provider answered with no model: the built-in list;
+     * - `{ ok: false, models, source, message, category, status? }` — why it failed. `models` is the built-in list
+     *   (`source: 'builtin'`) when the provider failed (a 5xx, 529, 429) or could not be reached; a refused request
+     *   (a wrong key, 401 to 404) or a cancelled test offers none: `models: []`, `source: null`.
      */
     async function test(connection, signal) {
-        if (!connection) return { ok: false, models: [], message: QSPanelWords.t('aiConnections.call.noConnection') };
+        if (!connection) return { ok: false, models: [], source: null, message: QSPanelWords.t('aiConnections.call.noConnection') };
         const cat = window.QSProviderCatalog;
-        const modelsUrl = cat.buildModelsUrl(connection);
+        const builtin = ((cat.get(connection.providerType) || {}).defaultModels || []).slice();
+        // The built-in list only when the provider failed (a 5xx, 529, 429) or could not be reached: a refusal of the
+        // request (Google and xAI answer a wrong key with a 400) is the key's or the address's, and gets none.
+        const failed = (category, message, status) => {
+            const providerFailed = status === undefined ? category === 'network' : (status >= 500 || status === 429);
+            const offer = providerFailed && builtin.length > 0;
+            const out = { ok: false, models: offer ? builtin : [], source: offer ? 'builtin' : null, category, message };
+            if (status !== undefined) out.status = status;
+            return out;
+        };
+        let modelsUrl = cat.buildModelsUrl(connection);
 
         if (modelsUrl) {
             try {
                 const headers = cat.buildHeaders(connection);
-                // Google uses query-param auth; strip the auth header for GET.
-                const resp = await fetch(modelsUrl, {
-                    method: 'GET',
-                    headers,
-                    signal,
-                    mode: 'cors',
-                    credentials: 'omit'
-                });
-                const text = await resp.text();
-                let parsed = null;
-                try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
-                if (!resp.ok) {
-                    const category = cat.categorizeError(resp.status, parsed);
-                    return {
-                        ok: false,
-                        models: [],
-                        category,
-                        status: resp.status,
-                        message: extractMessage(parsed) || ('HTTP ' + resp.status)
-                    };
+                const models = [];
+                const cursors = [];
+                for (let page = 0; modelsUrl; page++) {
+                    // Google uses query-param auth; strip the auth header for GET.
+                    const resp = await fetch(modelsUrl, {
+                        method: 'GET',
+                        headers,
+                        signal,
+                        mode: 'cors',
+                        credentials: 'omit'
+                    });
+                    const text = await resp.text();
+                    let parsed = null;
+                    try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+                    if (!resp.ok) {
+                        return failed(cat.categorizeError(resp.status, parsed),
+                            extractMessage(parsed) || ('HTTP ' + resp.status), resp.status);
+                    }
+                    cat.parseModels(parsed, connection.providerType).forEach((m) => {
+                        if (models.indexOf(m) === -1) models.push(m);
+                    });
+                    const cursor = cat.nextModelsCursor(parsed, connection.providerType);
+                    // A page that names no next one, or one already read, ends the list.
+                    if (!cursor || cursors.indexOf(cursor) !== -1 || page + 1 >= MAX_MODEL_PAGES) break;
+                    cursors.push(cursor);
+                    modelsUrl = cat.buildModelsUrl(connection, cursor);
                 }
-                const models = cat.parseModels(parsed, connection.providerType);
-                return { ok: true, models };
+                if (models.length) return { ok: true, models, source: 'provider' };
+                return { ok: true, models: builtin, source: builtin.length ? 'builtin' : null };
             } catch (e) {
-                if (e && e.name === 'AbortError') return { ok: false, models: [], category: 'aborted', message: QSPanelWords.t('aiConnections.call.aborted') };
-                return { ok: false, models: [], category: 'network', message: e.message || QSPanelWords.t('aiConnections.call.networkError') };
+                if (e && e.name === 'AbortError') return failed('aborted', QSPanelWords.t('aiConnections.call.aborted'));
+                return failed('network', e.message || QSPanelWords.t('aiConnections.call.networkError'));
             }
         }
 
-        // No models endpoint (e.g. Anthropic) — fall back to a minimal completion.
+        // No models endpoint — fall back to a minimal completion.
         try {
             await call({
                 connection,
                 model: connection.defaultModel
                     || (cat.get(connection.providerType) || {}).defaultModels && cat.get(connection.providerType).defaultModels[0]
-                    || 'claude-3-haiku-20240307',
+                    || 'claude-haiku-5-5',
                 messages: [{ role: 'user', content: 'Hi' }],
                 options: { max_tokens: 1 },
                 signal
             });
-            const fallback = (cat.get(connection.providerType) || {}).defaultModels || [];
-            return { ok: true, models: fallback.slice() };
+            return { ok: true, models: builtin, source: builtin.length ? 'builtin' : null };
         } catch (e) {
             return {
                 ok: false,
                 models: [],
+                source: null,
                 category: e.category || 'network',
                 status: e.status || 0,
                 message: e.message || QSPanelWords.t('aiConnections.call.failed')

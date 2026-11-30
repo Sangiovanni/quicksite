@@ -2652,8 +2652,9 @@ window.PreviewAiTools = (function () {
                 connection: connection,
                 model: model,
                 messages: messages,
-                // The answer may be as long as the connection's output limit (its max_tokens).
-                options: { temperature: 0.7 },
+                // No options: the answer may be as long as the connection's output limit (its max_tokens), and no
+                // sampling value is sent, so the provider's own default applies.
+                options: {},
                 onChunk: function (_deltaText, ctx) {
                     // Stream chunks straight into the textarea so the user
                     // sees progress. Programmatic value sets fire no `input`

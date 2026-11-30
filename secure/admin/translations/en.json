@@ -4729,10 +4729,15 @@
         "keyPlaceholderCloud": "paste key",
         "keyToggleTitle": "Show / hide",
         "getKeyPrefix": "Get a key →",
+        "keyHint": {
+            "anthropic": "When the console asks where the key will be used, choose {choice}: it is the one choice that gives an API key to paste here (it starts with {prefix}).",
+            "anthropicChoice": "Somewhere else"
+        },
         "streamingLabel": "Streaming (recommended)",
         "maxOutputTokensLabel": "Output limit (tokens)",
         "maxOutputTokensHint": "The most the AI may write in one answer (default {default}). A workflow that builds a whole site needs a long answer; a model refuses a limit above its own.",
         "maxOutputTokensInvalid": "A whole number from {min} to {max}.",
+        "maxOutputTokensTop": "The provider's current models write at most {top} tokens in one answer, their thinking included.",
         "probeIdleLocal": "Enter a base URL to test the connection.",
         "probeIdleCloud": "Enter an API key to test the connection.",
         "back": "← Back",
@@ -4743,12 +4748,16 @@
         "selectAll": "all",
         "selectNone": "none",
         "defaultModel": "Default model:",
+        "typedModelLabel": "Model typed by hand",
+        "typedModelHint": "For a model the list does not hold yet: its exact name at the provider. Filled, it is the connection's default model, and the Workflows tool offers it.",
         "corsSummary": "⚠️ {summary} — show fix",
         "editConnection": "Edit connection",
         "probeLocal": "Probing endpoint…",
         "probeCloud": "Testing key…",
         "probeErr": "❌ {message}",
         "probeErrCategory": "❌ {message} [{category}]",
+        "probeBuiltInEmpty": "✅ Connected, but the provider listed no model: the built-in list is shown.",
+        "probeBuiltInAfterError": "The provider's model list could not be read: the built-in list is shown, to choose from. The connection is not tested.",
         "failed": "Failed",
         "editNamed": "Edit “{name}”",
         "deleteNamed": "Delete “{name}”",
@@ -4772,7 +4781,9 @@
             "noEndpoint": "No endpoint configured for {type}",
             "requestAborted": "Request aborted",
             "streamFailed": "Stream read failed",
-            "unknownProvider": "Unknown providerType: {type}"
+            "unknownProvider": "Unknown providerType: {type}",
+            "modelNotFound": "The model “{model}” does not exist at {provider}: retired, or its name mistyped (HTTP {status}).",
+            "modelOrAddressNotFound": "Nothing found for the model “{model}” at this address (HTTP {status}): the model does not exist there (retired, or its name mistyped), or the address is wrong."
         }
     },
     "media": {

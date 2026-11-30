@@ -88,7 +88,8 @@
             _preset: partial._preset || null,
             createdAt: Date.now(),
             lastUsedAt: null,
-            lastStatus: null
+            // The form's test when it saves one: the card says how it went, not "Never tested".
+            lastStatus: partial.lastStatus || null
         };
         store.connections.push(conn);
         if (!store.defaultConnectionId) store.defaultConnectionId = conn.id;

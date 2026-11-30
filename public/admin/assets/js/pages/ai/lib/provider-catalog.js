@@ -31,23 +31,25 @@
             name: 'Anthropic',
             prefixes: ['sk-ant-'],
             endpoint: 'https://api.anthropic.com/v1/messages',
-            modelsEndpoint: null,
+            // A GET that costs nothing; its list comes in pages (has_more, last_id), read to the end.
+            modelsEndpoint: 'https://api.anthropic.com/v1/models',
+            modelsPageSize: 1000,
             authHeader: 'x-api-key',
             authFormat: '{key}',
             extraHeaders: {
                 'anthropic-version': '2023-06-01',
                 'anthropic-dangerous-direct-browser-access': 'true'
             },
+            // Offered only when the provider's own list cannot be read.
             defaultModels: [
-                'claude-opus-4-20250514',
-                'claude-sonnet-4-20250514',
-                'claude-3-5-sonnet-latest',
-                'claude-3-5-haiku-latest',
-                'claude-3-opus-latest',
-                'claude-3-haiku-20240307'
+                'claude-opus-5-5',
+                'claude-sonnet-5-5',
+                'claude-haiku-5-5'
             ],
+            // The most a current model writes in one answer, its thinking included: the output limit's hint says it.
+            maxOutputTop: 128000,
             requestFormat: 'anthropic',
-            keyUrl: 'https://console.anthropic.com/settings/keys'
+            keyUrl: 'https://platform.claude.com/settings/keys'
         },
         google: {
             id: 'google',
@@ -201,7 +203,11 @@
         return url;
     }
 
-    function buildModelsUrl(connection) {
+    /**
+     * The address of a provider's model list: its first page, or, for a list that comes in pages
+     * (`modelsPageSize`), the page after the model `afterId`.
+     */
+    function buildModelsUrl(connection, afterId) {
         const p = get(connection.providerType);
         if (!p) return null;
         if (connection.baseUrl) {
@@ -212,7 +218,18 @@
         if (p.requestFormat === 'google') {
             return p.modelsEndpoint + '?' + p.authQueryParam + '=' + encodeURIComponent(connection.key || '');
         }
+        if (p.modelsPageSize) {
+            return p.modelsEndpoint + '?limit=' + p.modelsPageSize
+                + (afterId ? '&after_id=' + encodeURIComponent(afterId) : '');
+        }
         return p.modelsEndpoint;
+    }
+
+    /** The cursor of a paged model list's next page (`has_more`, `last_id`), or null when this page is the last. */
+    function nextModelsCursor(body, providerType) {
+        const p = get(providerType);
+        if (!p || !p.modelsPageSize || !body || body.has_more !== true) return null;
+        return typeof body.last_id === 'string' && body.last_id ? body.last_id : null;
     }
 
     function buildHeaders(connection) {
@@ -242,10 +259,15 @@
 
     // ---------- request body ----------
 
+    /**
+     * A request's body. A sampling value (`temperature`) is sent only when the caller passes one: with none, the
+     * provider's own default applies (current Claude models refuse any other).
+     */
     function buildBody(connection, model, messages, options, opts) {
         const p = get(connection.providerType);
         const maxTokens = (options && options.max_tokens) || maxOutputTokens(connection);
-        const temperature = options && options.temperature !== undefined ? options.temperature : 0.7;
+        const temperature = options && options.temperature !== undefined && options.temperature !== null
+            ? options.temperature : undefined;
         const stream = !!(opts && opts.stream);
 
         switch (p.requestFormat) {
@@ -256,7 +278,8 @@
                     if (m.role === 'system') system = m.content;
                     else chat.push({ role: m.role, content: m.content });
                 });
-                const body = { model, max_tokens: maxTokens, messages: chat, temperature };
+                const body = { model, max_tokens: maxTokens, messages: chat };
+                if (temperature !== undefined) body.temperature = temperature;
                 if (system) body.system = system;
                 if (stream) body.stream = true;
                 return body;
@@ -276,14 +299,16 @@
                 });
                 const body = {
                     contents,
-                    generationConfig: { maxOutputTokens: maxTokens, temperature }
+                    generationConfig: { maxOutputTokens: maxTokens }
                 };
+                if (temperature !== undefined) body.generationConfig.temperature = temperature;
                 if (systemInstruction) body.systemInstruction = systemInstruction;
                 // Google streaming uses :streamGenerateContent endpoint, not a body flag.
                 return body;
             }
             default: {
-                const body = { model, max_tokens: maxTokens, temperature, messages };
+                const body = { model, max_tokens: maxTokens, messages };
+                if (temperature !== undefined) body.temperature = temperature;
                 if (stream) body.stream = true;
                 return body;
             }
@@ -292,12 +317,16 @@
 
     // ---------- response parsing ----------
 
+    /** A whole (not streamed) answer's text: every text block, in order (a thinking block that comes first holds none). */
     function parseResponse(body, providerType) {
         const p = get(providerType);
         if (!p) return '';
         switch (p.requestFormat) {
             case 'anthropic':
-                return (body && body.content && body.content[0] && body.content[0].text) || '';
+                return (body && Array.isArray(body.content) ? body.content : [])
+                    .filter((b) => b && (b.type === 'text' || b.type === undefined) && typeof b.text === 'string')
+                    .map((b) => b.text)
+                    .join('');
             case 'google': {
                 const parts = body && body.candidates && body.candidates[0]
                     && body.candidates[0].content && body.candidates[0].content.parts;
@@ -416,7 +445,8 @@
 
     /**
      * Map an HTTP error response to a stable category for the UI ribbon
-     * (`auth | quota | rate_limit | invalid_request | overloaded | provider_error`).
+     * (`auth | quota | rate_limit | invalid_request | not_found | overloaded | provider_error`).
+     * `not_found` is a 404: for a call, the model does not exist at the provider (retired, or its name mistyped).
      */
     function categorizeError(status, body) {
         const errType = body && body.error && (body.error.type || body.error.code || body.error.status);
@@ -426,6 +456,7 @@
         if (errType === 'rate_limit_exceeded') return 'rate_limit';
         if (status === 401 || errType === 'invalid_api_key' || errType === 'INVALID_API_KEY') return 'auth';
         if (status === 403) return 'auth';
+        if (status === 404 || errType === 'not_found_error') return 'not_found';
         if (status === 429) return 'rate_limit';
         if (status === 529) return 'overloaded';
         if (status === 400) return 'invalid_request';
@@ -454,6 +485,7 @@
         detectProvider,
         buildUrl,
         buildModelsUrl,
+        nextModelsCursor,
         buildHeaders,
         buildBody,
         DEFAULT_MAX_OUTPUT_TOKENS,

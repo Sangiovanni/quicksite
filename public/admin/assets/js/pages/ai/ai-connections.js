@@ -244,11 +244,9 @@
             const r = await window.QSAiCall.test(conn);
             window.QSConnectionsStore.recordStatus(conn.id, { ok: r.ok, message: r.message });
             if (r.ok && r.models && r.models.length) {
-                window.QSConnectionsStore.updateConnection(conn.id, {
-                    models: r.models,
-                    enabledModels: conn.enabledModels && conn.enabledModels.length ? conn.enabledModels : r.models,
-                    defaultModel: conn.defaultModel || r.models[0]
-                });
+                // The list read again: a model it no longer holds leaves, a model typed by hand stays.
+                window.QSConnectionsStore.updateConnection(conn.id, _settleModels(
+                    r.models, conn.enabledModels, conn.defaultModel, _typedModelOf(conn)));
             }
         } catch (e) {
             window.QSConnectionsStore.recordStatus(conn.id, { ok: false, message: e.message });
@@ -286,9 +284,35 @@
         });
     }
 
+    /**
+     * A connection's model typed by hand: its default model when the list it keeps does not hold it, else ''.
+     * @returns {string}
+     */
+    function _typedModelOf(conn) {
+        const model = conn && conn.defaultModel;
+        return model && (conn.models || []).indexOf(model) === -1 ? model : '';
+    }
+
+    /**
+     * A connection's models once a list is read or the form is saved: the list as it came; the enabled models it
+     * still holds (all of it when none of them is left, none when none was chosen); the model typed by hand enabled
+     * and made the default, else the chosen default when the list holds it, else the list's first.
+     * @returns {{models: string[], enabledModels: string[], defaultModel: (string|null)}}
+     */
+    function _settleModels(listed, enabled, chosen, typed) {
+        const models = Array.isArray(listed) ? listed.slice() : [];
+        let on = Array.isArray(enabled) ? enabled.filter((m) => models.indexOf(m) !== -1) : models.slice();
+        if (!on.length && Array.isArray(enabled) && enabled.length && !enabled.every((m) => m === typed)) {
+            on = models.slice();
+        }
+        if (typed && on.indexOf(typed) === -1) on.push(typed);
+        const defaultModel = typed || (models.indexOf(chosen) !== -1 ? chosen : (models[0] || null));
+        return { models, enabledModels: on, defaultModel };
+    }
+
     function openWizard(existing) {
         current = existing
-            ? Object.assign({}, existing, { _editing: existing.id })
+            ? Object.assign({}, existing, { _editing: existing.id, typedModel: _typedModelOf(existing) })
             : { type: 'cloud', providerType: null, streaming: true };
         if (probeAbort) { probeAbort.abort(); probeAbort = null; }
         lastProbe = null;
@@ -510,6 +534,8 @@
                 })
             ]));
         }
+        const keyHint = _renderProviderKeyHint(cat);
+        if (keyHint) keyGroup.appendChild(keyHint);
         body.appendChild(keyGroup);
 
         const streamingCb = QSDom.el('input', { type: 'checkbox', id: 'qsac-streaming' });
@@ -534,6 +560,7 @@
                 text: QSPanelWords.t(isLocal ? 'aiConnections.probeIdleLocal' : 'aiConnections.probeIdleCloud')
             })
         ]));
+        body.appendChild(_renderTypedModelField(cat));
 
         if (isLocal && current._preset) {
             const hint = renderLocalCorsHint(current._preset);
@@ -588,6 +615,46 @@
         refreshSaveBtn();
     }
 
+    /**
+     * What a provider's console asks before it gives a key, when the panel has words for it
+     * (`aiConnections.keyHint.<provider>`): the choice to make, in bold, and how the key starts.
+     * @returns {HTMLElement|null}
+     */
+    function _renderProviderKeyHint(cat) {
+        const path = 'aiConnections.keyHint.' + (cat ? cat.id : '');
+        if (!cat || !QSPanelWords.has(path)) return null;
+        return QSDom.el('p', { class: 'admin-hint', id: 'qsac-key-hint' }, QSPanelWords.parts(path, {
+            choice: QSDom.el('strong', { text: QSPanelWords.t(path + 'Choice') }),
+            prefix: QSDom.el('code', { text: (cat.prefixes && cat.prefixes[0]) || '' })
+        }));
+    }
+
+    /**
+     * The model typed by hand, for a model the list does not hold yet: shown whatever the test found. Filled, it is
+     * the connection's default model, so the list's default is greyed out.
+     * @returns {HTMLElement}
+     */
+    function _renderTypedModelField(cat) {
+        const input = QSDom.el('input', {
+            type: 'text', id: 'qsac-typed-model', class: 'admin-input',
+            autocomplete: 'off', spellcheck: 'false',
+            value: current.typedModel || '',
+            placeholder: (cat && cat.defaultModels && cat.defaultModels[0]) || ''
+        });
+        input.addEventListener('input', () => {
+            current.typedModel = input.value.trim();
+            const select = document.getElementById('qsac-default-model');
+            if (select) select.disabled = !!current.typedModel;
+        });
+        return QSDom.el('div', { class: 'admin-form-group' }, [
+            QSDom.el('label', {
+                class: 'admin-label', for: 'qsac-typed-model', text: QSPanelWords.t('aiConnections.typedModelLabel')
+            }),
+            input,
+            QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('aiConnections.typedModelHint') })
+        ]);
+    }
+
     /** The CORS advice for a local preset. @returns {HTMLElement|null} */
     function renderLocalCorsHint(presetId) {
         const preset = window.QSLocalPresets.get(presetId);
@@ -631,12 +698,18 @@
         ]);
     }
 
-    /** The limit's hint: what it is, or the range it must be in. @returns {string} */
+    /**
+     * The limit's hint: what it is, with the provider's top when the catalog knows it (`maxOutputTop`), or the range
+     * it must be in. @returns {string}
+     */
     function _outputLimitHint(valid) {
         const cat = window.QSProviderCatalog;
-        return valid
-            ? QSPanelWords.t('aiConnections.maxOutputTokensHint', { default: cat.DEFAULT_MAX_OUTPUT_TOKENS })
-            : QSPanelWords.t('aiConnections.maxOutputTokensInvalid', cat.MAX_OUTPUT_TOKENS_RANGE);
+        if (!valid) return QSPanelWords.t('aiConnections.maxOutputTokensInvalid', cat.MAX_OUTPUT_TOKENS_RANGE);
+        const hint = QSPanelWords.t('aiConnections.maxOutputTokensHint', { default: cat.DEFAULT_MAX_OUTPUT_TOKENS });
+        const p = current && cat.get(current.providerType);
+        return p && p.maxOutputTop
+            ? hint + ' ' + QSPanelWords.t('aiConnections.maxOutputTokensTop', { top: QSPanelWords.number(p.maxOutputTop) })
+            : hint;
     }
 
     /** Whether the limit typed may be saved: none typed (the shown value stays), or a whole number in range. */
@@ -679,13 +752,18 @@
         try {
             const r = await window.QSAiCall.test(current, probeAbort.signal);
             lastProbe = r;
+            if (r.models && r.models.length) {
+                // The list read (or the built-in one): a model it no longer holds leaves the enabled ones.
+                const kept = (current.enabledModels || []).filter((m) => r.models.indexOf(m) !== -1);
+                current.models = r.models.slice();
+                current.enabledModels = kept.length ? kept : r.models.slice();
+                if (r.models.indexOf(current.defaultModel) === -1) current.defaultModel = r.models[0];
+            }
+            const builtin = r.source === 'builtin';
             if (r.ok) {
-                if (r.models && r.models.length) {
-                    current.models = r.models;
-                    if (!current.enabledModels || !current.enabledModels.length) current.enabledModels = r.models.slice();
-                    if (!current.defaultModel) current.defaultModel = r.models[0];
-                }
-                setProbeUI('ok', QSPanelWords.count('aiConnections.probeOk', r.models.length));
+                setProbeUI('ok', builtin
+                    ? QSPanelWords.t('aiConnections.probeBuiltInEmpty')
+                    : QSPanelWords.count('aiConnections.probeOk', r.models.length));
                 renderModelPicker(r.models);
             } else {
                 setProbeUI('err', r.category
@@ -693,7 +771,9 @@
                         message: r.message || QSPanelWords.t('aiConnections.failed'),
                         category: r.category })
                     : QSPanelWords.t('aiConnections.probeErr', {
-                        message: r.message || QSPanelWords.t('aiConnections.failed') }));
+                        message: r.message || QSPanelWords.t('aiConnections.failed') }),
+                builtin ? QSPanelWords.t('aiConnections.probeBuiltInAfterError') : null);
+                if (builtin) renderModelPicker(r.models);
             }
         } catch (e) {
             if (e && e.name === 'AbortError') return;
@@ -702,12 +782,14 @@
         }
     }
 
-    function setProbeUI(state, msg) {
+    /** The test's line, a second line when it has a note, and the slot its model list fills. */
+    function setProbeUI(state, msg, note) {
         const el = document.getElementById('qsac-probe');
         if (!el) return;
         el.className = 'qsac-probe qsac-probe--' + state;
         QSDom.clear(el);
         el.appendChild(QSDom.el('div', { class: 'qsac-probe__msg', text: msg }));
+        if (note) el.appendChild(QSDom.el('div', { class: 'qsac-probe__msg', text: note }));
         el.appendChild(QSDom.el('div', { id: 'qsac-probe-models' }));
     }
 
@@ -733,6 +815,8 @@
             if (m === current.defaultModel) opt.selected = true;
             select.appendChild(opt);
         });
+        // A model typed by hand is the default: the list's choice waits until the field is emptied.
+        select.disabled = !!current.typedModel;
 
         QSDom.clear(slot);
         slot.appendChild(QSDom.el('div', { class: 'qsac-models' }, [
@@ -775,6 +859,8 @@
 
     function saveConnection() {
         if (!current || !current.name) return;
+        const settled = _settleModels(current.models, current.enabledModels, current.defaultModel,
+            current.typedModel || '');
         const payload = {
             name: current.name,
             type: current.type,
@@ -782,9 +868,9 @@
             baseUrl: current.baseUrl || null,
             key: current.key || null,
             extraHeaders: current.extraHeaders || null,
-            models: current.models || [],
-            enabledModels: current.enabledModels || current.models || [],
-            defaultModel: current.defaultModel || (current.models && current.models[0]) || null,
+            models: settled.models,
+            enabledModels: settled.enabledModels,
+            defaultModel: settled.defaultModel,
             streaming: current.streaming !== false,
             maxOutputTokens: Number.isInteger(current.maxOutputTokens) ? current.maxOutputTokens : null,
             lastStatus: lastProbe ? { ok: !!lastProbe.ok, at: Date.now(), message: lastProbe.message || null } : null

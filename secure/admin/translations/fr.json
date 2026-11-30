@@ -4729,10 +4729,15 @@
         "keyPlaceholderCloud": "collez la clé",
         "keyToggleTitle": "Afficher / masquer",
         "getKeyPrefix": "Obtenir une clé →",
+        "keyHint": {
+            "anthropic": "Quand la console demande où la clé sera utilisée, choisissez {choice}\u00a0: c'est le seul choix qui donne une clé API à coller ici (elle commence par {prefix}).",
+            "anthropicChoice": "Somewhere else"
+        },
         "streamingLabel": "Streaming (recommandé)",
         "maxOutputTokensLabel": "Limite de sortie (jetons)",
         "maxOutputTokensHint": "Le maximum que l'IA peut écrire en une réponse (par défaut {default}). Un workflow qui construit un site entier a besoin d'une longue réponse\u00a0; un modèle refuse une limite supérieure à la sienne.",
         "maxOutputTokensInvalid": "Un nombre entier de {min} à {max}.",
+        "maxOutputTokensTop": "Les modèles actuels du fournisseur écrivent au plus {top} jetons par réponse, leur réflexion comprise.",
         "probeIdleLocal": "Saisissez une URL de base pour tester la connexion.",
         "probeIdleCloud": "Saisissez une clé API pour tester la connexion.",
         "back": "← Retour",
@@ -4743,12 +4748,16 @@
         "selectAll": "tous",
         "selectNone": "aucun",
         "defaultModel": "Modèle par défaut\u00a0:",
+        "typedModelLabel": "Modèle saisi à la main",
+        "typedModelHint": "Pour un modèle que la liste ne contient pas encore\u00a0: son nom exact chez le fournisseur. Rempli, c'est le modèle par défaut de la connexion, et l'outil Workflows le propose.",
         "corsSummary": "⚠️ {summary} — afficher la solution",
         "editConnection": "Modifier la connexion",
         "probeLocal": "Test de l'endpoint…",
         "probeCloud": "Test de la clé…",
         "probeErr": "❌ {message}",
         "probeErrCategory": "❌ {message} [{category}]",
+        "probeBuiltInEmpty": "✅ Connecté, mais le fournisseur n'a listé aucun modèle\u00a0: la liste intégrée est affichée.",
+        "probeBuiltInAfterError": "La liste des modèles du fournisseur n'a pas pu être lue\u00a0: la liste intégrée est affichée, pour choisir. La connexion n'est pas testée.",
         "failed": "Échec",
         "editNamed": "Modifier «\u00a0{name}\u00a0»",
         "deleteNamed": "Supprimer «\u00a0{name}\u00a0»",
@@ -4772,7 +4781,9 @@
             "noEndpoint": "Aucun endpoint configuré pour {type}",
             "requestAborted": "Requête interrompue",
             "streamFailed": "Échec de la lecture du flux",
-            "unknownProvider": "providerType inconnu\u00a0: {type}"
+            "unknownProvider": "providerType inconnu\u00a0: {type}",
+            "modelNotFound": "Le modèle «\u00a0{model}\u00a0» n'existe pas chez {provider}\u00a0: retiré, ou son nom mal saisi (HTTP {status}).",
+            "modelOrAddressNotFound": "Rien trouvé pour le modèle «\u00a0{model}\u00a0» à cette adresse (HTTP {status})\u00a0: le modèle n'y existe pas (retiré, ou son nom mal saisi), ou l'adresse est fausse."
         }
     },
     "media": {
