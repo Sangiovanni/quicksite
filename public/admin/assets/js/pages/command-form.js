@@ -216,7 +216,11 @@ function _renderComponentDataTable(variables, idPrefix, currentData) {
         const varName = variable.name;
         const varType = variable.type || 'string';
         const inputId = idPrefix + varName;
-        const currentValue = data[varName] || '';
+        // A `{{$name}}` slot binds the key `$name`, else `name` (qs_resolve_component_placeholders()):
+        // the field shows the value the page shows.
+        const currentValue = data[varName]
+            || (varName.charAt(0) === '$' && !(varName in data) ? data[varName.slice(1)] : '')
+            || '';
 
         const input = QSDom.el('input', {
             type: 'text',
@@ -4212,6 +4216,12 @@ async function initEditComponentToNodeForm() {
                 await initTextKeySelectors(textKeySelects, currentData);
             }
 
+            // editComponentToNode edits param slots only: a text slot's field shows its value, read-only.
+            fieldsContainer.querySelectorAll('.admin-data-row[data-var-type="textKey"]').forEach(row => {
+                row.querySelectorAll('select').forEach(select => _setDisabled(select, true));
+                row.querySelectorAll('input').forEach(input => { input.readOnly = true; });
+            });
+
             setupDataFieldSync();
 
         } catch (error) {
@@ -4264,7 +4274,9 @@ async function initEditComponentToNodeForm() {
         const dataField = form.querySelector('[name="data"]');
         if (!dataField) return;
         
-        const varInputs = document.querySelectorAll('[data-var-input]');
+        // Only the param slots are sent: the command refuses a text slot (textKey_not_editable).
+        const varInputs = Array.from(document.querySelectorAll('[data-var-input]'))
+            .filter(inp => inp.closest('.admin-data-row')?.dataset.varType === 'param');
         
         // Initial sync
         const data = {};

@@ -165,6 +165,17 @@ if (!function_exists('qs_resolve_component_placeholders')) {
      * `{{__current_page;lang=en}}` (system placeholders) all carry characters
      * outside the rule and are left untouched for the reader that owns them.
      *
+     * WHICH KEY BINDS. `{{name}}` reads the data key `name`. `{{$name}}` reads
+     * the key `$name`, and when the data has no such key, the key `name`: the
+     * two spellings name one slot, so a reference whose data says `"name": …`
+     * fills a component written either way (the Create Website prompts once
+     * taught `{{$name}}` slots with dollar-less data, and every site made from
+     * them binds with no change to its files). The key with the dollar wins
+     * when both are there, so data the panel wrote under the slot's own name
+     * (`$name`) keeps meaning what it meant. No key is reserved: a
+     * `{{$__name}}` reads the author's own `__name` key, and is never filled as
+     * a system placeholder, which carries no dollar.
+     *
      * A MISSING SLOT KEEPS ITS PLACEHOLDER, verbatim — the behaviour every
      * copy already had. The caller decides what an unbound slot means; a
      * renderer prints it, and the CSS extractor drops it, because a class name
@@ -189,7 +200,11 @@ if (!function_exists('qs_resolve_component_placeholders')) {
         return preg_replace_callback(
             '/\{\{(\$?[\w-]+)\}\}/',
             static function (array $matches) use ($data): string {
-                $value = $data[$matches[1]] ?? null;
+                $name = $matches[1];
+                if (!array_key_exists($name, $data) && $name[0] === '$') {
+                    $name = substr($name, 1);
+                }
+                $value = $data[$name] ?? null;
                 return is_scalar($value) ? (string) $value : $matches[0];
             },
             $template
@@ -447,5 +462,69 @@ if (!function_exists('qs_components_called')) {
         };
         $walk($structure);
         return $called;
+    }
+}
+
+if (!function_exists('qs_component_removal_order')) {
+    /**
+     * The order in which a project's components can be deleted one by one: each
+     * component after every component that uses it. `editStructure` refuses to delete
+     * a component another component uses, so a list read in this order deletes them
+     * all in one pass (Fresh Start reads it from `listComponents`' `removal_order`).
+     *
+     * Deterministic: where nothing forces an order, the components keep the order
+     * they are given in. A component's call of itself is no use (the refusal ignores it
+     * too), and a name no component of the list carries is ignored. Components that use
+     * each other in a cycle, and those only they use, can never be deleted first: they
+     * come last, in the order given, and the refusal names who uses each.
+     *
+     * @param array $usesByName name => the components that component calls
+     *                          (qs_components_called()), in the order to keep
+     * @return string[] every name, each after every name that uses it
+     */
+    function qs_component_removal_order(array $usesByName): array {
+        $names = array_map('strval', array_keys($usesByName));
+        $known = array_flip($names);
+
+        // For each component, the components of the list it uses (itself left out), and
+        // how many components of the list use it.
+        $uses = [];
+        $usedBy = array_fill_keys($names, 0);
+        foreach ($names as $name) {
+            $uses[$name] = [];
+            $called = $usesByName[$name];
+            foreach (is_array($called) ? $called : [] as $other) {
+                if (!is_string($other) || $other === $name || !isset($known[$other])
+                        || in_array($other, $uses[$name], true)) {
+                    continue;
+                }
+                $uses[$name][] = $other;
+                $usedBy[$other]++;
+            }
+        }
+
+        // Take, each time, the first component left that nothing left uses.
+        $order = [];
+        $left = $names;
+        while ($left !== []) {
+            $next = null;
+            foreach ($left as $i => $name) {
+                if ($usedBy[$name] === 0) {
+                    $next = $i;
+                    break;
+                }
+            }
+            if ($next === null) {
+                // Only a cycle is left, with what it uses: in the order given.
+                return array_merge($order, array_values($left));
+            }
+            $name = $left[$next];
+            unset($left[$next]);
+            $order[] = $name;
+            foreach ($uses[$name] as $other) {
+                $usedBy[$other]--;
+            }
+        }
+        return $order;
     }
 }

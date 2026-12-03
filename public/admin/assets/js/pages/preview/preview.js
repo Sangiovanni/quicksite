@@ -11480,6 +11480,11 @@
         reload: reloadPreview,
         navigateTo: navigateTo,
         refreshEditList: refreshEditList,
+        // The toolbar's Title and Description fields read again for the page shown (after a Workflows run's phase).
+        refreshPageFields: () => {
+            updatePageTitleField(currentEditType, currentEditName);
+            updatePageDescriptionField(currentEditType, currentEditName);
+        },
         setDevice: setDevice,
         setMode: setMode,
         embedOutsidePolicy: embedOutsidePolicy,

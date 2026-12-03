@@ -106,9 +106,9 @@ Components let you define reusable structures with **variables in double bracket
       "tag": "div",
       "params": { "class": "service-card" },
       "children": [
-        { "tag": "span", "params": { "class": "icon" }, "children": [{ "textKey": "{{$icon}}" }] },
-        { "tag": "h3", "children": [{ "textKey": "{{$title}}" }] },
-        { "tag": "p", "children": [{ "textKey": "{{$desc}}" }] }
+        { "tag": "span", "params": { "class": "icon" }, "children": [{ "textKey": "{{icon}}" }] },
+        { "tag": "h3", "children": [{ "textKey": "{{title}}" }] },
+        { "tag": "p", "children": [{ "textKey": "{{desc}}" }] }
       ]
     }
   }
@@ -135,8 +135,8 @@ When using a component, the `data` object maps variable names to their values:
 ```json
 {
   "tag": "a",
-  "params": { "href": "{{$href}}", "target": "{{$target}}" },
-  "children": [{ "textKey": "{{$label}}" }]
+  "params": { "href": "{{href}}", "target": "{{target}}" },
+  "children": [{ "textKey": "{{label}}" }]
 }
 ```
 

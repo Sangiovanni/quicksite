@@ -2957,11 +2957,12 @@ $GLOBALS['__help_commands'] = [
                     ]
                 ],
                 'count' => 3,
-                'directory' => '<secure>/projects/<projectId>/templates/model/json/components/'
+                'directory' => '<secure>/projects/<projectId>/templates/model/json/components/',
+                'removal_order' => ['footer-link', 'menu-link', 'img-dynamic']
             ]
         ],
         'error_responses' => [],
-        'notes' => 'Slots are {{placeholder}} names. slots and uses_components are always JSON lists, and uses_components reads a component stored as a list of nodes whole. Variables array includes type detection: textKey for translatable content, param for URL/attribute values (a param carries paramName and parentTag: the attribute and the tag holding it). A placeholder passed into a nested component call takes the type that component gives it; a component stored as a list of nodes is read whole. Variables a component\'s __enums__ resolves are left out, and each enum\'s source is listed once as type enum with its options and default. Every command that lists or fills a component\'s slots reads them the same way (getComponent, addComponentToNode, editComponentToNode, insertSnippet). System placeholders (__ prefix) are filtered out. Use editStructure with type="component" to create/update/delete components.'
+        'notes' => 'Slots are {{placeholder}} names. slots and uses_components are always JSON lists, and uses_components reads a component stored as a list of nodes whole. Variables array includes type detection: textKey for translatable content, param for URL/attribute values (a param carries paramName and parentTag: the attribute and the tag holding it). A placeholder passed into a nested component call takes the type that component gives it; a component stored as a list of nodes is read whole. Variables a component\'s __enums__ resolves are left out, and each enum\'s source is listed once as type enum with its options and default. Every command that lists or fills a component\'s slots reads them the same way (getComponent, addComponentToNode, editComponentToNode, insertSnippet). System placeholders (__ prefix) are filtered out. removal_order lists every component\'s name, each one after every component that uses it, so deleting them in that order deletes them all in one pass (editStructure refuses to delete a component another one uses); where nothing forces an order the names keep the list\'s order, and components that use each other, with those only they use, come last. Use editStructure with type="component" to create/update/delete components.'
     ],
     
     'getComponent' => [

@@ -30,7 +30,8 @@ function __command_listComponents(array $params = [], array $urlParams = []): Ap
             ->withMessage('Components directory not found, no components available')
             ->withData([
                 'components' => [],
-                'count' => 0
+                'count' => 0,
+                'removal_order' => []
             ]);
     }
 
@@ -85,11 +86,19 @@ function __command_listComponents(array $params = [], array $urlParams = []): Ap
     // Sort by name
     usort($components, fn($a, $b) => strcasecmp($a['name'], $b['name']));
 
+    // The order they can be deleted in, one by one: each after every component that uses it
+    // (editStructure refuses one another component uses). A file that does not parse uses nothing.
+    $usesByName = [];
+    foreach ($components as $component) {
+        $usesByName[$component['name']] = $component['uses_components'] ?? [];
+    }
+
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Components listed successfully')
         ->withData([
             'components' => $components,
             'count' => count($components),
+            'removal_order' => qs_component_removal_order($usesByName),
             'directory' => SECURE_FOLDER_NAME . '/projects/' . PROJECT_NAME . '/templates/model/json/components/'
         ]);
 }

@@ -3219,9 +3219,14 @@ window.PreviewAiTools = (function () {
         if (themed && window.PreviewStyleTheme && window.PreviewStyleTheme.themeModeSaved) window.PreviewStyleTheme.themeModeSaved(themed.params || {});
         // The preview shows what the phase changed before the next one is reviewed. The Edit list comes
         // first, so the reload never lands on a route the phase deleted: leaving it has loaded the preview.
+        // An editor that stays on its page reads its Title and Description fields again, as a phase may
+        // have changed them (one that moves reads them on the page it lands on).
         if (res.ok > 0 && window.PreviewManager) {
             try {
-                if (!(await window.PreviewManager.refreshEditList())) window.PreviewManager.reload();
+                if (!(await window.PreviewManager.refreshEditList())) {
+                    window.PreviewManager.reload();
+                    window.PreviewManager.refreshPageFields();
+                }
             } catch (_e) { /* ignore */ }
         }
         if (res.stoppedAt >= 0) {

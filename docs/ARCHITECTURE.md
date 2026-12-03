@@ -406,8 +406,11 @@ read in an attribute alone; in a text it stays as written.
 four above and are bound earlier — when a component is inlined, from the
 referencing node's `data` (§2, §4) — so the request-time substitutions see a
 node that already reads like any other. A slot name may hold letters, digits,
-underscores and hyphens. A slot with no matching key in `data` keeps its
-placeholder verbatim; a slot given a value that is not a scalar keeps it too.
+underscores and hyphens. `{{var}}` reads the key `var` of `data`; `{{$var}}`
+reads the key `$var`, and when `data` has no such key, the key `var`, so a
+component written with either spelling binds a reference whose `data` says
+`"var": …`. A slot with no matching key in `data` keeps its placeholder
+verbatim; a slot given a value that is not a scalar keeps it too.
 
 The rule has one home, `qs_resolve_component_placeholders()` in
 `componentPolicy.php`, beside the rule for what a component *reference* is

@@ -1016,6 +1016,11 @@ function buildHierarchicalNodeOptions(array $structure, string $prefix = '', int
         if (isset($node['textKey']) && strpos($node['textKey'], '__RAW__') !== 0) {
             $info = '[' . $node['textKey'] . ']';
         }
+        // A component node names its component, `[component:<name>]`: the console's editComponentToNode
+        // lists the nodes so labelled and reads the component's name back from the label (command-form.js).
+        if (isset($node['component']) && is_string($node['component'])) {
+            $info .= ' [component:' . $node['component'] . ']';
+        }
         
         // Create the option
         $label = $indent . $spacer . $nodeId . ' (' . $info . ')';
