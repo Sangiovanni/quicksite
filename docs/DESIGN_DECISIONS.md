@@ -1445,7 +1445,7 @@ methods + `httpRequest` / `dotPath` / `buildErrorRedirect` helpers),
 `secure/src/functions/oauthStateStore.php` (post-auth session storage
 already scaffolded — consumer landed here). Behaviour:
 [ADMIN_PANEL.md §9.5](ADMIN_PANEL.md) at ship time. PII surface
-tracked in `NOTES/planning/DATA_FLOWS_INVENTORY.md` (running log).
+tracked during beta.9.
 
 ### OAuth presets + secrets — per-project override over admin fallback (locked 2026-06-15) (superseded 2026-10-09)
 
@@ -1644,7 +1644,7 @@ field as OPTIONAL + RFC 7009 standard), `public/index.php` (dispatcher
 branches on logout to derive provider from session before
 constructing handler; falls back to local-only logout if preset is
 gone). Behaviour: [ADMIN_PANEL.md §9.5](ADMIN_PANEL.md) at ship time.
-PII surface tracked in `NOTES/planning/DATA_FLOWS_INVENTORY.md`.
+PII surface tracked during beta.9.
 
 ### OAuth-button Complex Element — sign-in only + listOAuthProviders + per-provider literal routes + branded a-link + skip-with-warn + standard insertion (locked 2026-06-15)
 
@@ -1890,7 +1890,7 @@ CRUD), enhanced `listOAuthProviders.php` (adds `credentials_status`
 the admin sidebar / index. Behaviour:
 [ADMIN_PANEL.md §9.5](ADMIN_PANEL.md) extended with an "Admin page
 walkthrough" subsection at ship time. PII surface unchanged from
-existing OAuth row in `NOTES/planning/DATA_FLOWS_INVENTORY.md`
+existing OAuth flows, tracked during beta.9
 (this slice is admin UX over the same data).
 
 ---
@@ -2752,7 +2752,7 @@ No CSS changes — reuses QSSearchableSelect styling.
    problem. The right design is a project-level **storage registry**
    (declared model of every storage location with scope / purpose /
    retention / consentRequired) which also solves GDPR cookie consent.
-   Filed as `NOTES/planning/BETA9_STORAGE_REGISTRY.md`; lands post-
+   Filed during beta.9; lands post-
    Slice-7 of A2 (either as Track A5 of beta.9 or its own beta.10
    candidate depending on remaining budget).
 
@@ -2831,7 +2831,7 @@ text sentinel for translationKey).
 layout mirroring `.qs-route-picker`).
 `secure/admin/templates/pages/preview/_tag-selector.php` (V13 atomic-
 child filter REVERTED; original behaviour restored).
-`NOTES/planning/BETA9_STORAGE_REGISTRY.md` (new planning doc — design
+Locked during beta.9 (a design filed
 for the storage registry that replaces the reverted storageKey
 autocomplete; post-Slice-7 timing).
 
@@ -3192,7 +3192,7 @@ Three deliverables:
 The Animations tab review (rename to Motion, reshape, three
 small features — apply-keyframe to selector, easing curve picker,
 transition wizard) is carved out as its own concern
-(`NOTES/planning/BETA9_MOTION_TAB.md`); it can ship in parallel
+during beta.9; it can ship in parallel
 with A3 or after.
 
 **Reasoning**: The 2026-06-11 lock committed to a two-pane structured
@@ -3241,8 +3241,8 @@ existing role inside the Refiner and is not pulled into A3.
   layer; coloured tokens fall out for ~50 extra lines. Recommend
   shipping highlighting from the start; design-doc Open question 1).
 
-**Source**: design round 2026-06-22 (this conversation). Doc:
-`NOTES/planning/BETA9_STYLESHEET_EDITOR.md` (rewritten same day).
+**Source**: design round 2026-06-22 (this conversation). Locked
+during beta.9.
 Behaviour at ship time: `docs/ADMIN_PANEL.md` §9 (style management)
 will gain a Source subsection.
 
@@ -4061,8 +4061,8 @@ drift).
 
 **Source**: `secure/src/functions/storageHelpers.php`
 (`storageConsentRequired`), `secure/management/command/*StorageItem.php`,
-`scanStorageUsage`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) storage registry,
-`NOTES/planning/BETA9_STORAGE_REGISTRY.md`.
+`scanStorageUsage`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) storage registry.
+Locked during beta.9.
 
 ### Consent gating skips the individual write, fail-closed, at two choke points (locked 2026-06-27)
 
@@ -8006,7 +8006,7 @@ shape for new code); convention plus a code-review note (rejected — the 28
 unfinished sites are what convention alone produced over the project's life).
 
 **Source**: `secure/src/classes/ApiResponse.php`, and the 13 command files listed
-by `NOTES/tests/beta11/s210_create_scan.php`.
+by a scan run during beta.11.
 
 ---
 
@@ -8133,7 +8133,7 @@ needs a hand-typed `open` (rejected — the tag picker is a list of things that
 work).
 
 **Source**: `secure/src/classes/TagRegistry.php`; reachability established by
-`NOTES/tests/beta11/s29_dialog_probe.php`.
+a probe run during beta.11.
 
 ### An emptied page renders a selectable root, not nothing (locked 2026-08-17)
 
@@ -8223,7 +8223,7 @@ build an asset-list or a structure lookup. Reachable the moment anyone adds a
 third.
 
 **Source**: `secure/src/functions/utilsManagement.php` and the three former
-copies; measured by `NOTES/tests/beta11/s29_formatbytes_probe.php`.
+copies; measured by a probe run during beta.11.
 
 ---
 
@@ -8368,8 +8368,8 @@ dropping the Windows pair (rejected — the split is what produced the `.bat`
 and BOM defects, and a half-supported feature is worse than none). Removing
 the notice as well (rejected — discovery is the half that earns its keep;
 nothing else tells an operator to look). Waiting until releases are published
-(rejected — that is the condition for bringing it BACK, recorded in
-`NOTES/planning/POST_1_0_IF_REQUESTED.md`, not for keeping it now).
+(rejected — that is the condition for bringing it BACK, recorded
+during beta.11, not for keeping it now).
 
 **Source**: deletion of `update.sh` / `update.ps1` / `update.bat`;
 `public/admin/assets/js/core/update-notice.js`, `README.md` (*Keeping QuickSite
@@ -10139,7 +10139,7 @@ deployed itself; an unmarked folder is honestly reported as unknown).
 
 **Source**: `secure/management/command/deployBuild.php`,
 `secure/src/functions/buildSiteRuntime.php` (`qs_site_htaccess`,
-`qs_site_root_htaccess`), `NOTES/tests/beta11/s38c_live_probe.sh`.
+`qs_site_root_htaccess`), and a live probe run during beta.11.
 
 
 ### The nginx root block is derived from the disk, not fixed at install (locked 2026-08-30) (superseded 2026-11-06)
@@ -16689,3 +16689,13 @@ beta.12. Code: `secure/src/functions/projectLanguage.php` (`qs_project_is_multil
 **Alternatives considered**: an option of the workflow runner's `forEach` ordering items after the ones that use them (a new feature of every workflow's format, for one user); a second pass over what is left (the first pass's red row stays); the workflow alone (a filter judges one item against data read once, so it cannot order a chain); a cycle's components left out of the order (they would stay with no word).
 
 **Source**: locked 2026-12-03, Sangio ("ok with the proposal"), from his first Create Website runs in the 1.0.0 line. Code: `secure/src/functions/componentPolicy.php` (`qs_component_removal_order()`), `secure/management/command/listComponents.php`, `secure/admin/workflows/core/fresh-start.json`. Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) (the `fresh-start.json` example), [COMMAND_API.md](COMMAND_API.md) (the Components row).
+
+### This file cites nothing a clone does not have: each citation of the maintainer's planning folder became its release (locked 2026-11-28)
+
+**Decision**: Thirteen lines of eleven entries cited a path in the maintainer's planning folder, which the repository does not track: five planning files and four probe scripts. Each citation was replaced, once, by the release the decision was made in (beta.9 on eight lines, beta.11 on five), with the smallest change that kept its sentence, and nothing else in those entries changed. The file stays append-only, and from here on it cites nothing in that folder or in any other folder the repository does not track: a decision's source is its release, beside the code and the docs it names.
+
+**Reasoning**: A path into that folder leads nowhere for anyone who clones the repository, and the five planning files no longer exist even there, so each citation sent the reader looking for something they could not find. The release says when the decision was made, and a reader can check it against the tags; the code and the docs each entry names say what was built. Append-only keeps what a past entry decided and why; a pointer that leads nowhere is neither.
+
+**Alternatives considered**: keeping the citations as written (dead for every reader but the maintainer, and for him too where the file was deleted); tracking the cited probes in the repository (one carries a machine's paths, a host name and a test account's password, so it cannot be published as it is, and the planning files' citations would stay dead); deleting each citation with nothing in its place (the reader would lose when the decision was made).
+
+**Source**: locked 2026-11-28, Sangio ("it's just a one time allow to edit that file"), at the start of the 1.0.0 line. The lines as they read before are in this file's git history. The rule: `CLAUDE.md` (*What belongs in which doc*).
