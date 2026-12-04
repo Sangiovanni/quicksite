@@ -593,7 +593,7 @@ $GLOBALS['__help_commands'] = [
                     'command' => 'editStructure',
                     'status' => 'success',
                     'page' => 1,
-                    'limit' => '50'
+                    'limit' => 50
                 ]
             ]
         ],
@@ -601,7 +601,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_date' => 'Invalid date format (expected YYYY-MM-DD)',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
-        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/. By default returns last 7 days. The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the session commands (login/register/logoutSession) log no body at all; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
+        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the session commands (login/register/logoutSession) log no body at all; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
     ],
 
     'clearCommandHistory' => [

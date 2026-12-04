@@ -29,7 +29,10 @@
  * and QuickSite has no tier above a project owner. The operator's `log-prune`
  * removes its days past an age (QS_SECURITY_LOG_PRUNE_DAYS by default).
  *
- *   <secure>/logs/_security/security_<YYYY-MM-DD>.json
+ *   <secure>/logs/_security/security_<YYYY-MM-DD>.jsonl
+ *
+ * One entry per line, appended by the command log's writer (qs_log_append()),
+ * which never reads the day's file to write it.
  *
  * The `_` prefix marks it as not a project bucket, matching `_global`; a project
  * can never be named either, because is_valid_project_name requires a leading
@@ -91,7 +94,7 @@ function qs_security_events(): array {
 /** Today's security file. */
 function qs_security_log_path(?string $date = null): string {
     $date = $date ?? date('Y-m-d');
-    return LOGS_PATH . '/' . QS_SECURITY_LOG_BUCKET . '/security_' . $date . '.json';
+    return LOGS_PATH . '/' . QS_SECURITY_LOG_BUCKET . '/security_' . $date . QS_LOG_DAY_EXT;
 }
 
 /**
@@ -122,7 +125,8 @@ function qs_security_source(): array {
  * @param string|null $userId The account the event is about, when known. Null
  *                            for a failed sign-in, where no account is resolved.
  * @param string|null $name   That account's public display name, when known.
- * @return bool               True when the entry was written. Never throws.
+ * @return bool               True when the entry was written. Never throws. An
+ *                            entry not written leaves one line in PHP's error log.
  */
 function qs_security_log(
     string $event,

@@ -1,10 +1,12 @@
 <?php
-require_once __DIR__ . '/utilsManagement.php'; // qs_json_write
+require_once __DIR__ . '/utilsManagement.php';
 /**
- * LoggingManagement.php
- * 
- * Command logging functions for QuickSite v1.5.0
- * Handles logging API commands to daily JSON files
+ * LoggingManagement.php — the command log, and the one writer it shares with the
+ * security trail (securityLog.php).
+ *
+ * A log is one file per day, one entry per line: each line a JSON object followed
+ * by a newline (QS_LOG_DAY_EXT). An entry is APPENDED, and the day's file is never
+ * read to write it, so what a command costs to log does not grow with the day.
  */
 
 require_once __DIR__ . '/PathManagement.php'; // is_valid_project_name (the project-name gate)
@@ -16,8 +18,8 @@ if (!defined('LOGS_PATH')) {
 /**
  * The command log is PER-PROJECT (by design).
  *
- *   secure/logs/p/<projectId>/commands_<date>.json   project-scoped commands
- *   secure/logs/_global/commands_<date>.json         global-scoped commands
+ *   secure/logs/p/<projectId>/commands_<date>.jsonl   project-scoped commands
+ *   secure/logs/_global/commands_<date>.jsonl         global-scoped commands
  *
  * WHY DIRECTORIES, NOT A `project` FIELD PER ENTRY:
  * the store previously had no project dimension at all while `history` was
@@ -45,6 +47,29 @@ if (!defined('LOGS_PATH')) {
 const QS_LOG_GLOBAL_BUCKET = '_global';
 
 /**
+ * The end of a day file's name: `<kind>_<YYYY-MM-DD>.jsonl`, the kind `commands`
+ * or `security`. Each line is one entry, a JSON object, and ends with a newline.
+ * Its lock is the same name with `.lock` after it.
+ */
+const QS_LOG_DAY_EXT = '.jsonl';
+
+/**
+ * How long a writer waits for a day file's lock before it drops its entry (and
+ * says so in the error log), and how often it tries. The lock is held for one
+ * line, so a writer that finds it taken has it a moment later.
+ */
+const QS_LOG_LOCK_WAIT_MS = 500;
+const QS_LOG_LOCK_RETRY_MS = 10;
+
+/**
+ * The code an entry records for an answer that is a file rather than a JSON
+ * envelope (a download): such an answer carries no code of its own, and its entry
+ * is written when the request ends (public/management/index.php). A word of the
+ * log's, not a response code a command answers.
+ */
+const QS_LOG_STREAMED_CODE = 'operation.streamed';
+
+/**
  * Resolve the log directory for a project, or the global bucket.
  *
  * @param string|null $project Validated projectId, or null/'' for global.
@@ -65,14 +90,12 @@ function qs_log_dir(?string $project = null): ?string {
 }
 
 /**
- * Ensure a log directory exists
+ * Ensure a log directory exists. Two first writers of a new folder may both try
+ * to make it: the one that loses still finds it there.
  */
 function ensureLogsDirectory(?string $dir = null): bool {
     $dir = $dir ?? LOGS_PATH;
-    if (!is_dir($dir)) {
-        return mkdir($dir, 0755, true);
-    }
-    return true;
+    return is_dir($dir) || @mkdir($dir, 0755, true) || is_dir($dir);
 }
 
 /**
@@ -83,7 +106,7 @@ function ensureLogsDirectory(?string $dir = null): bool {
 function getLogFilePath(?string $date = null, ?string $project = null): ?string {
     $date = $date ?? date('Y-m-d');
     $dir  = qs_log_dir($project);
-    return $dir === null ? null : $dir . '/commands_' . $date . '.json';
+    return $dir === null ? null : $dir . '/commands_' . $date . QS_LOG_DAY_EXT;
 }
 
 /**
@@ -345,8 +368,7 @@ function createLogEntry(
 }
 
 /**
- * Write a log entry to the daily log file
- * Uses file locking to prevent concurrent access issues on Windows
+ * Write a log entry to the day's command log (qs_log_append()).
  */
 function writeLogEntry(array $entry, ?string $project = null): bool {
     // If the project ceased to exist during this very request (deleteProject),
@@ -369,68 +391,182 @@ function writeLogEntry(array $entry, ?string $project = null): bool {
 }
 
 /**
- * Append one entry to a daily JSON log file, under an exclusive lock.
+ * Append one entry to a day file: one line, under the day file's lock, the file
+ * never read to write it.
  *
  * The file/lock/append discipline, separated from WHICH log is being written so
  * the security log (securityLog.php) reuses it rather than growing a second
  * implementation. A second writer that locked differently — or redacted
  * differently — is the defect this split exists to prevent.
  *
- * Never throws and never fatals: a log that cannot be written must not take the
- * request down with it. Every failure path returns false.
+ *   1. The entry is encoded first, outside the lock: compact JSON, every
+ *      character beyond ASCII escaped (so a line is ASCII and no reader can split
+ *      it), a byte that is not UTF-8 replaced rather than the entry lost.
+ *   2. The lock beside the day file (`.lock`) is taken, waiting up to
+ *      QS_LOG_LOCK_WAIT_MS. A lock BESIDE the file, never on it: on Windows a lock
+ *      on a file stops other processes reading it, and the history reads today's
+ *      file while commands write it. The lock is what keeps two lines from ever
+ *      mixing, on any system; `log-prune` and the clearing read it as "in use".
+ *   3. Under it, the day file is opened for appending and its LAST BYTE alone is
+ *      read: a file that does not end with a newline holds a line a write cut
+ *      short (a full disk), and a newline is written first, so that line cannot
+ *      swallow this one. Then the line, in one write, every byte checked.
  *
- * @param string $logFile Absolute path to the daily file.
+ * Never throws and never fatals: a log that cannot be written must not take the
+ * request down with it. Every failure returns false and leaves ONE line in PHP's
+ * error log (qs_log_dropped()), so a hole in a log is never silent.
+ *
+ * @param string $logFile Absolute path to the day file.
  * @param array  $entry   The record to append.
  */
 function qs_log_append(string $logFile, array $entry): bool {
-    if (!ensureLogsDirectory(dirname($logFile))) {
-        return false;
+    $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($line === false) {
+        return qs_log_dropped($logFile, $entry, 'it could not be encoded (' . json_last_error_msg() . ')');
     }
+    $line .= "\n";
 
-    $lockFile = $logFile . '.lock';
-    
-    // Acquire exclusive lock using a separate lock file
-    $lockHandle = fopen($lockFile, 'c');
-    if (!$lockHandle) {
-        return false;
+    if (!ensureLogsDirectory(dirname($logFile))) {
+        return qs_log_dropped($logFile, $entry, 'its folder could not be made');
     }
-    
-    // Try to get exclusive lock (blocking with timeout)
-    $lockAcquired = false;
-    $maxRetries = 10;
-    for ($i = 0; $i < $maxRetries; $i++) {
-        if (flock($lockHandle, LOCK_EX | LOCK_NB)) {
-            $lockAcquired = true;
-            break;
-        }
-        usleep(50000); // Wait 50ms before retry
+    $lock = @fopen($logFile . '.lock', 'c');
+    if ($lock === false) {
+        return qs_log_dropped($logFile, $entry, 'its lock file could not be opened');
     }
-    
-    if (!$lockAcquired) {
-        fclose($lockHandle);
-        return false; // Could not acquire lock, skip logging this entry
-    }
-    
     try {
-        // Read existing logs or start fresh
-        $logs = [];
-        if (file_exists($logFile)) {
-            $content = @file_get_contents($logFile);
-            if ($content !== false) {
-                $logs = json_decode($content, true) ?? [];
+        if (!qs_log_lock($lock)) {
+            return qs_log_dropped($logFile, $entry, 'its lock was not won within ' . QS_LOG_LOCK_WAIT_MS . ' ms');
+        }
+        try {
+            $day = @fopen($logFile, 'a+b');
+            if ($day === false) {
+                return qs_log_dropped($logFile, $entry, 'the day file could not be opened');
+            }
+            try {
+                $stat = @fstat($day);
+                if ($stat !== false && $stat['size'] > 0
+                    && fseek($day, -1, SEEK_END) === 0 && fread($day, 1) !== "\n") {
+                    $line = "\n" . $line;
+                }
+                $written = @fwrite($day, $line);
+                if ($written !== strlen($line)) {
+                    return qs_log_dropped($logFile, $entry,
+                        'only ' . (int) $written . ' of its ' . strlen($line) . ' bytes were written');
+                }
+                return true;
+            } finally {
+                fclose($day);
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+        }
+    } finally {
+        fclose($lock);
+    }
+}
+
+/**
+ * Take a day file's lock, trying every QS_LOG_LOCK_RETRY_MS for up to
+ * QS_LOG_LOCK_WAIT_MS.
+ *
+ * @param resource $lock the open lock file
+ */
+function qs_log_lock($lock): bool {
+    $tries = intdiv(QS_LOG_LOCK_WAIT_MS, QS_LOG_LOCK_RETRY_MS);
+    for ($i = 0; ; $i++) {
+        if (flock($lock, LOCK_EX | LOCK_NB)) {
+            return true;
+        }
+        if ($i >= $tries) {
+            return false;
+        }
+        usleep(QS_LOG_LOCK_RETRY_MS * 1000);
+    }
+}
+
+/**
+ * Say in PHP's error log that an entry was not written, and answer false. The
+ * line names the day file (under the logs folder), the command or the event, and
+ * why: names the engine chose, never anything a request carried, and never the
+ * entry's content.
+ */
+function qs_log_dropped(string $logFile, array $entry, string $why): bool {
+    $file = str_replace('\\', '/', $logFile);
+    $root = str_replace('\\', '/', LOGS_PATH) . '/';
+    if (strncmp($file, $root, strlen($root)) === 0) {
+        $file = 'logs/' . substr($file, strlen($root));
+    } else {
+        $file = basename($file);
+    }
+    $what = (string) ($entry['command'] ?? $entry['event'] ?? '');
+    $what = substr((string) preg_replace('/[^A-Za-z0-9._-]/', '', $what), 0, 64);
+    error_log('QuickSite log: an entry (' . ($what === '' ? 'unnamed' : $what) . ') was not written to '
+        . $file . ': ' . $why);
+    return false;
+}
+
+/**
+ * Each entry of a day file, in the order written: every whole line (one that ends
+ * with its newline) that decodes to an object. A last line without its newline is
+ * a write in progress and is left; a line that does not decode (one a write cut
+ * short) is skipped. Read without the lock: an append never changes a whole line.
+ *
+ * @return Generator<int, array>
+ */
+function qs_log_read_day(string $file): Generator {
+    $h = @fopen($file, 'rb');
+    if ($h === false) {
+        return;
+    }
+    try {
+        while (($line = fgets($h)) !== false) {
+            if (substr($line, -1) !== "\n") {
+                break;
+            }
+            $entry = json_decode($line, true);
+            if (is_array($entry)) {
+                yield $entry;
             }
         }
-        
-        // Append new entry
-        $logs[] = $entry;
-        
-        // Write directly to file (we have exclusive lock)
-        return qs_json_write($logFile, $logs, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX);
     } finally {
-        // Always release lock and close handle
-        flock($lockHandle, LOCK_UN);
-        fclose($lockHandle);
+        fclose($h);
     }
+}
+
+/** How many whole lines a day file holds: its entries, read a block at a time. */
+function qs_log_count_lines(string $file): int {
+    $h = @fopen($file, 'rb');
+    if ($h === false) {
+        return 0;
+    }
+    $count = 0;
+    while (!feof($h)) {
+        $block = fread($h, 1048576);
+        if ($block === false || $block === '') {
+            break;
+        }
+        $count += substr_count($block, "\n");
+    }
+    fclose($h);
+    return $count;
+}
+
+/**
+ * The day files of one kind in a log folder, by date, oldest first: each name
+ * qs_log_day_of() reads as a day of `$kind`, and nothing else in the folder.
+ *
+ * @return array<string, string> date => absolute path
+ */
+function qs_log_day_files(string $dir, string $kind): array {
+    $days = [];
+    foreach (@scandir($dir) ?: [] as $name) {
+        $date = qs_log_day_of($name, $kind);
+        if ($date !== null && is_file($dir . '/' . $name)) {
+            $days[$date] = $dir . '/' . $name;
+        }
+    }
+    ksort($days);
+    return $days;
 }
 
 /**
@@ -499,13 +635,17 @@ function logCommand(
 /**
  * Get command history for ONE project, with optional filters.
  *
+ * Each day's file is read line by line (qs_log_read_day()), and only the entries
+ * the filters keep are held. Newest first: by time, and within one second the
+ * line written later first.
+ *
  * @param string $project The AUTHORIZED projectId (the caller has already passed
  *                        the `history` category check for it). Empty → no
  *                        history at all: there is no installation-wide view.
+ * @return array{entries: array, pagination: array{page: int, limit: int, total: int, pages: int}}
+ *         `pagination.page` and `pagination.limit` are the values applied.
  */
 function getCommandHistory(array $filters = [], string $project = ''): array {
-    $logs = [];
-
     // Fail closed. A missing project must never widen into "every project".
     if ($project === '' || qs_log_dir($project) === null) {
         return [
@@ -518,72 +658,64 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
     $startDate = $filters['start_date'] ?? date('Y-m-d', strtotime('-7 days'));
     $endDate = $filters['end_date'] ?? date('Y-m-d');
 
-    // Iterate through date range
+    $command = (string) ($filters['command'] ?? '');
+    $status = strtolower((string) ($filters['status'] ?? ''));
+    $publisher = (string) ($filters['token_name'] ?? '');
+    $keep = static function (array $entry) use ($command, $status, $publisher): bool {
+        if ($command !== '' && stripos((string) ($entry['command'] ?? ''), $command) === false) {
+            return false;
+        }
+        if ($status !== '') {
+            $http = $entry['result']['http_status'] ?? null;
+            $isSuccess = is_int($http) && $http >= 200 && $http < 300;
+            if ($isSuccess !== ($status === 'success')) {
+                return false;
+            }
+        }
+        if ($publisher !== ''
+            && stripos((string) ($entry['publisher']['token_name'] ?? ''), $publisher) === false) {
+            return false;
+        }
+        return true;
+    };
+
+    // Every day of the range, in the order written.
+    $logs = [];
     $current = new DateTime($startDate);
     $end = new DateTime($endDate);
     $end->modify('+1 day'); // Include end date
-
     while ($current < $end) {
         $logFile = getLogFilePath($current->format('Y-m-d'), $project);
-        if ($logFile !== null && file_exists($logFile)) {
-            $content = file_get_contents($logFile);
-            $dayLogs = json_decode($content, true) ?? [];
-            $logs = array_merge($logs, $dayLogs);
+        if ($logFile !== null && is_file($logFile)) {
+            foreach (qs_log_read_day($logFile) as $entry) {
+                if ($keep($entry)) {
+                    $logs[] = $entry;
+                }
+            }
         }
         $current->modify('+1 day');
     }
-    
-    // Apply filters
-    if (!empty($filters['command'])) {
-        $commandFilter = strtolower($filters['command']);
-        $logs = array_filter($logs, fn($l) => 
-            stripos($l['command'], $commandFilter) !== false
-        );
-    }
-    
-    if (!empty($filters['status'])) {
-        $statusFilter = strtolower($filters['status']);
-        $logs = array_filter($logs, function($l) use ($statusFilter) {
-            // Handle both old format (status: "success") and new format (http_status: 200)
-            $httpStatus = $l['result']['http_status'] ?? $l['result']['status'] ?? null;
-            
-            if (is_numeric($httpStatus)) {
-                $isSuccess = $httpStatus >= 200 && $httpStatus < 300;
-            } else {
-                $isSuccess = $httpStatus === 'success';
-            }
-            
-            return $statusFilter === 'success' ? $isSuccess : !$isSuccess;
-        });
-    }
-    
-    if (!empty($filters['token_name'])) {
-        $logs = array_filter($logs, fn($l) => 
-            stripos($l['publisher']['token_name'] ?? '', $filters['token_name']) !== false
-        );
-    }
-    
-    // Re-index array
-    $logs = array_values($logs);
-    
-    // Sort by timestamp descending (newest first)
-    usort($logs, fn($a, $b) => strcmp($b['timestamp'], $a['timestamp']));
-    
+
+    // Newest first. Reversed, then sorted by time: the sort keeps the order of
+    // equal times, so within one second the later line stays first.
+    $logs = array_reverse($logs);
+    usort($logs, static fn($a, $b) => strcmp((string) ($b['timestamp'] ?? ''), (string) ($a['timestamp'] ?? '')));
+
     // Pagination
     $page = max(1, intval($filters['page'] ?? 1));
     $limit = min(500, max(1, intval($filters['limit'] ?? 100)));
     $offset = ($page - 1) * $limit;
-    
+
     $total = count($logs);
     $logs = array_slice($logs, $offset, $limit);
-    
+
     return [
         'entries' => $logs,
         'pagination' => [
             'page' => $page,
             'limit' => $limit,
             'total' => $total,
-            'pages' => ceil($total / $limit)
+            'pages' => intdiv($total + $limit - 1, $limit),
         ]
     ];
 }
@@ -595,48 +727,32 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
  * project (an unlink across the whole installation would let any self-minted
  * project owner erase the entire audit log).
  *
+ * Each day goes with its lock, under that lock taken without waiting, as
+ * `log-prune` removes one: a day a writer holds stays, and is not counted.
+ *
  * @param string $project The AUTHORIZED projectId. Empty → deletes nothing.
  */
 function clearCommandHistory(string $beforeDate, string $project = ''): array {
-    $empty = [
-        'deleted_files' => 0,
-        'deleted_entries' => 0,
-        'space_freed_bytes' => 0,
-        'space_freed_kb' => 0.0,
-    ];
-
-    // Fail closed — never fall back to the installation-wide sweep.
-    $dir = ($project === '') ? null : qs_log_dir($project);
-    if ($dir === null || !is_dir($dir)) {
-        return $empty;
-    }
-
     $deleted = 0;
     $entries = 0;
     $bytes = 0;
 
-    $cutoff = new DateTime($beforeDate);
-
-    $files = glob($dir . '/commands_*.json');
-    foreach ($files as $file) {
-        // Extract date from filename
-        if (preg_match('/commands_(\d{4}-\d{2}-\d{2})\.json$/D', $file, $matches)) {
-            $fileDate = new DateTime($matches[1]);
-            if ($fileDate < $cutoff) {
-                $size = filesize($file);
-                $content = json_decode(file_get_contents($file), true);
-                $entryCount = is_array($content) ? count($content) : 0;
-                
-                if (unlink($file)) {
-                    $deleted++;
-                    $entries += $entryCount;
-                    $bytes += $size;
-                    @unlink($file . '.lock'); // the sidecar writeLogEntry created
-                }
+    // Fail closed — never fall back to the installation-wide sweep.
+    $dir = ($project === '') ? null : qs_log_dir($project);
+    if ($dir !== null && is_dir($dir)) {
+        foreach (qs_log_day_files($dir, 'commands') as $date => $file) {
+            if ($date >= $beforeDate) {
+                continue;
+            }
+            $removed = qs_log_remove_day($file);
+            if ($removed !== null) {
+                $deleted++;
+                $entries += $removed['entries'];
+                $bytes += $removed['bytes'];
             }
         }
     }
-    
+
     return [
         'deleted_files' => $deleted,
         'deleted_entries' => $entries,
@@ -646,7 +762,40 @@ function clearCommandHistory(string $beforeDate, string $project = ''): array {
 }
 
 /**
- * Get list of available log dates for ONE project.
+ * Remove one day file and its lock, under that lock taken without waiting; the
+ * lock goes while it is held. Null when a writer holds the lock, or the file
+ * could not be removed.
+ *
+ * @return array{entries: int, bytes: int}|null
+ */
+function qs_log_remove_day(string $file): ?array {
+    $lockPath = $file . '.lock';
+    $lock = @fopen($lockPath, 'c');
+    if ($lock === false) {
+        return null;
+    }
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+        return null;
+    }
+    try {
+        clearstatcache(true, $file);
+        $entries = qs_log_count_lines($file);
+        $bytes = (int) @filesize($file);
+        if (!@unlink($file)) {
+            return null;
+        }
+        @unlink($lockPath);
+        return ['entries' => $entries, 'bytes' => $bytes];
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+/**
+ * Get list of available log dates for ONE project, newest first: each day's
+ * entries (its whole lines) and its size.
  *
  * @param string $project The AUTHORIZED projectId. Empty → no dates.
  */
@@ -657,22 +806,13 @@ function getLogDates(string $project = ''): array {
     }
 
     $dates = [];
-    $files = glob($dir . '/commands_*.json');
-
-    foreach ($files as $file) {
-        if (preg_match('/commands_(\d{4}-\d{2}-\d{2})\.json$/D', $file, $matches)) {
-            $content = json_decode(file_get_contents($file), true);
-            $dates[] = [
-                'date' => $matches[1],
-                'entries' => is_array($content) ? count($content) : 0,
-                'size_bytes' => filesize($file)
-            ];
-        }
+    foreach (array_reverse(qs_log_day_files($dir, 'commands'), true) as $date => $file) {
+        $dates[] = [
+            'date' => $date,
+            'entries' => qs_log_count_lines($file),
+            'size_bytes' => (int) @filesize($file)
+        ];
     }
-    
-    // Sort by date descending
-    usort($dates, fn($a, $b) => strcmp($b['date'], $a['date']));
-
     return $dates;
 }
 
@@ -695,12 +835,13 @@ const QS_LOG_PRUNE_DAYS = 90;
 const QS_LOG_PRUNE_MARGIN_DAYS = 1;
 
 /**
- * The date in a day file's name, or null for any other name: `<kind>_YYYY-MM-DD.json`
- * (`commands`, `security`), or its lock with `$lock`. A date that is no day of the
- * calendar is no day file's.
+ * The date in a day file's name, or null for any other name: `<kind>_YYYY-MM-DD.jsonl`
+ * (`commands`, `security`; QS_LOG_DAY_EXT), or its lock with `$lock`. A date that is no
+ * day of the calendar is no day file's. The one reading of a day file's name: the
+ * history, its clearing and `log-prune` all go through it.
  */
 function qs_log_day_of(string $name, string $kind, bool $lock = false): ?string {
-    $tail = $lock ? '.json.lock' : '.json';
+    $tail = $lock ? QS_LOG_DAY_EXT . '.lock' : QS_LOG_DAY_EXT;
     $head = $kind . '_';
     if (strlen($name) !== strlen($head) + 10 + strlen($tail)
         || strncmp($name, $head, strlen($head)) !== 0 || substr($name, -strlen($tail)) !== $tail) {

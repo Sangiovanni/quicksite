@@ -15,10 +15,10 @@
  *   php secure/tools/log-prune.php --days=30 --security-days=180
  *
  * WHAT GOES, under <secure>/logs/ (each rule is LoggingManagement.php's):
- *   - a command log day file (`commands_<date>.json`, in `_global` and in each
+ *   - a command log day file (`commands_<date>.jsonl`, in `_global` and in each
  *     project's folder `p/<project>`) older than --days (QS_LOG_PRUNE_DAYS, 90),
  *     with its lock;
- *   - a security trail day file (`_security/security_<date>.json`) older than
+ *   - a security trail day file (`_security/security_<date>.jsonl`) older than
  *     --security-days (QS_SECURITY_LOG_PRUNE_DAYS, 365), with its lock;
  *   - a lock left without its day file;
  *   - the folder of a project that no longer exists, whole: deleteProject removes

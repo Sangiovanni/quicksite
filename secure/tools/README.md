@@ -298,8 +298,8 @@ C:\wamp64\bin\php\php8.4.27\php.exe secure\tools\log-prune.php --dry-run
 ```
 QuickSite log prune (dry run)
   engine       /var/www/site/secure
-  would remove logs/_global/commands_2026-07-25.json  (older than 90 days)
-  would remove logs/_global/commands_2026-07-26.json.lock  (a lock without its day file)
+  would remove logs/_global/commands_2026-07-25.jsonl  (older than 90 days)
+  would remove logs/_global/commands_2026-07-26.jsonl.lock  (a lock without its day file)
   would remove logs/p/old-site  (the log of a project that no longer exists, 4 files)
   examined     212
   would remove 3 (18.2 KB)

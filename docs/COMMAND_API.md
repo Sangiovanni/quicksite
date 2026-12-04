@@ -516,17 +516,20 @@ curl -b jar -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: applicat
 
 ## Command history storage
 
-Every successful command that answers with the JSON envelope is appended to a
-daily JSON file (a download that streams its file, `downloadExport`, `downloadBuild`
-or `exportProject` without `save`, `getSiteMap` answering as text, and
-`getCommandHistory` itself leave none), and so is the one
-refusal that names an authenticated caller: `403 auth.forbidden`, which records
-that somebody who was signed in asked for something their role on this project
-does not carry. A record holds the command, the caller, the result, the timing,
-and **what the command was asked for** — `params` beside `body`:
+Every successful command is appended to the day's file (`getCommandHistory` itself
+excepted), and so is the one refusal that names an authenticated caller:
+`403 auth.forbidden`, which records that somebody who was signed in asked for
+something their role on this project does not carry. A command whose answer is a
+file rather than the JSON envelope (a download: `downloadExport`, `downloadBuild`,
+`exportProject` without `save`, `getSiteMap` answering as text) is recorded when
+the request ends, with its HTTP status and the code `operation.streamed`, the log's
+own word for an answer that carries no code; its `duration_ms` includes sending the
+file. A record holds the command, the caller, the result, the timing, and **what the
+command was asked for** — `params` beside `body`:
 
 | Field | Holds |
 |---|---|
+| `result` | `http_status` and `code`: the answer's status and code, or `operation.streamed` for a download. |
 | `body` | The decoded JSON request body, credential-shaped keys redacted. `null` when the command's body is never recorded (see *What is recorded, and what is stripped* below). |
 | `params` | The request's **non-body** arguments, or `null` when there are none. `params.url` is the ordered URL path segments (`getStructure/page/home` → `["page","home"]`); `params.query` is the query string, redacted the same way a body is. Commands like `getStructure` carry no body at all, so this is the only record of what they operated on. |
 
@@ -540,9 +543,18 @@ The store is **partitioned by project**, so a project's audit trail is readable
 only by someone who holds the `history` category **on that project**:
 
 ```
-<secure>/logs/p/<projectId>/commands_<YYYY-MM-DD>.json   one directory per project
-<secure>/logs/_global/commands_<YYYY-MM-DD>.json         commands that target no project
+<secure>/logs/p/<projectId>/commands_<YYYY-MM-DD>.jsonl   one directory per project
+<secure>/logs/_global/commands_<YYYY-MM-DD>.jsonl         commands that target no project
 ```
+
+**One entry per line.** A day file holds one JSON object per line, each ending with
+a newline, and an entry is appended: the file is never read to write it, so what a
+command costs to log does not grow with the day. Writers take a small `.lock` file
+beside the day file for the length of one line, so two entries are never mixed; an
+entry that cannot be written (its folder, its lock or its file unavailable, or the
+lock not free within half a second) leaves a line in the server's error log saying
+which file and why. A reader takes every whole line and leaves a last line still
+being written.
 
 - `getCommandHistory` and `clearCommandHistory` read and delete **only** inside the
   directory of the project named by the URL marker. Clearing one project's history
@@ -647,8 +659,8 @@ Because nothing serves it, `_global` is the operator's to manage. `log-prune`
 removes its day files older than an age, 90 days unless `--days` says otherwise, as
 it does every project's, and the operator can run it from cron (see `<secure>/tools/README.md`). Treat
 the files like any other server-side log: archive what your retention policy asks
-you to keep longer before that (the files are plain JSON and nothing references
-them). Credentials are stripped before writing (see above), but the entries still
+you to keep longer before that (each line is one JSON object, and nothing references
+the files). Credentials are stripped before writing (see above), but the entries still
 describe who did what and when.
 
 ## The security trail
@@ -666,8 +678,10 @@ each writes the same event, with the same detail, as the command it stands besid
 They are written to an installation-wide trail of their own:
 
 ```
-<secure>/logs/_security/security_<YYYY-MM-DD>.json
+<secure>/logs/_security/security_<YYYY-MM-DD>.jsonl
 ```
+
+One entry per line, written as the command log's are (above).
 
 | Event | Written when |
 |---|---|
@@ -688,8 +702,8 @@ redaction the command log applies, so a password or a token cannot reach the fil
 under any detail field; and every detail field is chosen by the engine, never
 copied from a request, so a session id never reaches it. A record that cannot be written
 never fails the request it describes: the sign-in still succeeds or fails on its
-own merits; a failed write goes to the server error log, and an entry that cannot
-take the trail's lock in time is dropped without one.
+own merits; an entry that cannot be written, its lock not free in time included,
+leaves a line in the server error log instead.
 
 The digest a refused sign-in records is an HMAC keyed with a per-install secret,
 `<secure>/management/config/security-trail-key.txt`, which the engine writes the

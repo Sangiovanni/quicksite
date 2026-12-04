@@ -93,6 +93,11 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
     // Get command history — scoped to the authorized project
     $result = getCommandHistory($filters, $project);
 
+    // The page and the limit as applied: numbers, the same as the pagination's
+    // (a query string sends them as text, and a limit past 500 is held at 500).
+    $filters['page'] = $result['pagination']['page'];
+    $filters['limit'] = $result['pagination']['limit'];
+
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Command history retrieved successfully')
         ->withData([

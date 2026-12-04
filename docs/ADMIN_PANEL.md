@@ -4321,7 +4321,7 @@ What ran on this project, who ran it, and what came back. Reached from **Build �
 
 #### The table
 
-Each row is one command the project answered: when, which command, the HTTP method, **who ran it**, whether it succeeded, and how long it took. Successful commands are recorded, and so is the one refusal that names a caller — a `403 auth.forbidden`, where somebody signed in asked for something their role on this project does not carry. The command name links into the console — unless the installation has the console switched off (§9.17), in which case it is plain text rather than a link to a page that would only say it is unavailable.
+Each row is one command the project answered: when, which command, the HTTP method, **who ran it**, whether it succeeded, and how long it took. Successful commands are recorded, a download among them (the Dashboard's **Export**, the Builds page's **Download**: its response reads `operation.streamed`, as a file carries no response code, and its duration includes sending the file), and so is the one refusal that names a caller — a `403 auth.forbidden`, where somebody signed in asked for something their role on this project does not carry. The command name links into the console — unless the installation has the console switched off (§9.17), in which case it is plain text rather than a link to a page that would only say it is unavailable.
 
 "Who" is the account's display name, with the stable user id on hover; the detail view shows both separately, since a display name can change and a user id cannot.
 

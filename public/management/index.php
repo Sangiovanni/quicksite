@@ -248,8 +248,15 @@ $logProject = ($commandScope === 'project') ? $requestedProject : null;
 $logUrlParams = $trimParametersManagement->additionalParams();
 $logQuery     = $_GET;
 
-// Set up logging callback
-ApiResponse::setBeforeSendCallback(function($status, $responseCode) use ($command, $currentUser, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery) {
+// Set up logging callback. The command's entry is written ONCE, by the first of
+// two ways out: an answer that is a JSON envelope runs this callback as it is
+// sent (ApiResponse::send()); an answer that is a file (a download: an export, a
+// build, the sitemap as text) never reaches send(), and its entry is written when
+// the request ends, with its HTTP status and QS_LOG_STREAMED_CODE. Gating on the
+// callback rather than on a list of commands covers any download added later.
+$qsCommandLogged = false;
+$qsLogCommand = function ($status, $responseCode) use ($command, $currentUser, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery, &$qsCommandLogged) {
+    $qsCommandLogged = true;
     logCommand(
         $command,
         $_SERVER['REQUEST_METHOD'],
@@ -262,6 +269,17 @@ ApiResponse::setBeforeSendCallback(function($status, $responseCode) use ($comman
         $logUrlParams,
         $logQuery
     );
+};
+ApiResponse::setBeforeSendCallback($qsLogCommand);
+register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogCommand): void {
+    if ($qsCommandLogged) {
+        return;
+    }
+    // A success only: a request that died is answered (and dropped) elsewhere.
+    $status = http_response_code();
+    if (is_int($status) && $status >= 200 && $status < 300) {
+        $qsLogCommand($status, QS_LOG_STREAMED_CODE);
+    }
 });
 
 
