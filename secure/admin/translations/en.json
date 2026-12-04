@@ -2808,6 +2808,8 @@
         "aiToolsCostCharsKey": "Characters — sent: {sent} · received: {received}",
         "aiToolsCostCharsPaste": "Characters — copied: {sent} · pasted: {received} · prompts: {calls}",
         "aiToolsCostCut": "its last answer was cut at the output limit",
+        "aiToolsCostEffort": "{model} (effort: {effort})",
+        "aiToolsCostEffortNone": "{model} (no effort sent)",
         "aiToolsCostFailed": "{n} failed",
         "aiToolsCostStopped": "its last answer was stopped by the AI",
         "aiToolsCostTitle": "This run's AI cost",
@@ -2858,6 +2860,7 @@
         "aiToolsActionExecute": "Execute commands",
         "aiToolsActionGenerateForCopy": "Generate for copy",
         "aiToolsModelLabel": "Model:",
+        "aiToolsEffortLabel": "Effort:",
         "aiToolsCopyHint": "Copy this to your AI assistant, then paste the reply below.",
         "aiToolsPasteHint": "Paste the JSON reply here.",
         "aiToolsAttachTitle": "Your starred pictures: attach them to your AI chat with the prompt",
@@ -4738,6 +4741,8 @@
         "maxOutputTokensHint": "The most the AI may write in one answer (default {default}). A workflow that builds a whole site needs a long answer; a model refuses a limit above its own.",
         "maxOutputTokensInvalid": "A whole number from {min} to {max}.",
         "maxOutputTokensTop": "The provider's current models write at most {top} tokens in one answer, their thinking included.",
+        "effortLabel": "Effort",
+        "effortHint": "The provider's default sends no level, so the model's own applies. A higher level thinks longer, and its thinking counts within the output limit ({default} tokens by default), so an answer is cut sooner: no level raises the limit.",
         "probeIdleLocal": "Enter a base URL to test the connection.",
         "probeIdleCloud": "Enter an API key to test the connection.",
         "back": "← Back",
@@ -4783,7 +4788,15 @@
             "streamFailed": "Stream read failed",
             "unknownProvider": "Unknown providerType: {type}",
             "modelNotFound": "The model “{model}” does not exist at {provider}: retired, or its name mistyped (HTTP {status}).",
-            "modelOrAddressNotFound": "Nothing found for the model “{model}” at this address (HTTP {status}): the model does not exist there (retired, or its name mistyped), or the address is wrong."
+            "modelOrAddressNotFound": "Nothing found for the model “{model}” at this address (HTTP {status}): the model does not exist there (retired, or its name mistyped), or the address is wrong.",
+            "effortDefault": "Provider's default",
+            "effortLevels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+            }
         }
     },
     "media": {

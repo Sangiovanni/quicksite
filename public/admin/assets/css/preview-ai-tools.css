@@ -727,6 +727,10 @@
     gap: 8px;
     font-size: 12px;
 }
+/* The effort menu's row, hidden for a model that takes no level: the row's display would defeat [hidden]. */
+.preview-contextual-ai-tools__model-row[hidden] {
+    display: none;
+}
 .preview-contextual-ai-tools__model-row-label {
     color: var(--admin-text-muted);
     flex-shrink: 0;

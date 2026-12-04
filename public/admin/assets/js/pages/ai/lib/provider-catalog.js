@@ -48,6 +48,10 @@
             ],
             // The most a current model writes in one answer, its thinking included: the output limit's hint says it.
             maxOutputTop: 128000,
+            // It takes an effort level (output_config.effort). Which levels a model takes is read from its entry in the
+            // model list (capabilities.effort), never written here; the list names them as an object's keys, in no
+            // order, so this order only sorts them (a level it does not name comes after, in the list's order).
+            effort: { order: ['low', 'medium', 'high', 'xhigh', 'max'] },
             requestFormat: 'anthropic',
             keyUrl: 'https://platform.claude.com/settings/keys'
         },
@@ -261,7 +265,8 @@
 
     /**
      * A request's body. A sampling value (`temperature`) is sent only when the caller passes one: with none, the
-     * provider's own default applies (current Claude models refuse any other).
+     * provider's own default applies (current Claude models refuse any other). An effort level (`effort`) likewise, and
+     * only to a provider that takes one (Anthropic: `output_config.effort`); every other provider's body never holds it.
      */
     function buildBody(connection, model, messages, options, opts) {
         const p = get(connection.providerType);
@@ -280,6 +285,9 @@
                 });
                 const body = { model, max_tokens: maxTokens, messages: chat };
                 if (temperature !== undefined) body.temperature = temperature;
+                if (p.effort && options && typeof options.effort === 'string' && options.effort) {
+                    body.output_config = { effort: options.effort };
+                }
                 if (system) body.system = system;
                 if (stream) body.stream = true;
                 return body;
@@ -443,6 +451,67 @@
         }
     }
 
+    // ---------- effort ----------
+
+    /**
+     * The effort levels each model of one page of a list takes, for a provider that takes a level (its `effort`): a
+     * model's entry names them under `capabilities.effort`, each `{ supported }`, when `effort.supported` is true. A model
+     * that takes none, or whose entry says nothing of it, is left out: it gets no level.
+     * @returns {Object<string, string[]>} model id → its levels, in the provider's order (no prototype)
+     */
+    function parseModelEfforts(body, providerType) {
+        const out = Object.create(null);
+        const p = get(providerType);
+        if (!p || !p.effort || !body || !Array.isArray(body.data)) return out;
+        body.data.forEach((m) => {
+            const id = m && typeof m.id === 'string' ? m.id : '';
+            const e = id && m.capabilities && m.capabilities.effort;
+            if (!e || typeof e !== 'object' || e.supported !== true) return;
+            const levels = Object.keys(e).filter((k) => k !== 'supported'
+                && e[k] && typeof e[k] === 'object' && e[k].supported === true);
+            if (levels.length) out[id] = sortEffortLevels(levels, p);
+        });
+        return out;
+    }
+
+    /** Levels in the provider's order (`effort.order`), a level it does not name after them, as they came. */
+    function sortEffortLevels(levels, p) {
+        const order = (p.effort && Array.isArray(p.effort.order)) ? p.effort.order : [];
+        return order.filter((l) => levels.indexOf(l) !== -1)
+            .concat(levels.filter((l) => order.indexOf(l) === -1));
+    }
+
+    /** Whether a provider takes an effort level. */
+    function takesEffort(providerType) {
+        const p = get(providerType);
+        return !!(p && p.effort);
+    }
+
+    /**
+     * The effort levels a connection's model takes, as the provider's list said when the connection read it
+     * (`modelEfforts`); none for a model the list does not describe (typed by hand, from the built-in list) or one
+     * that takes none, and none for a provider that takes no level.
+     * @returns {string[]}
+     */
+    function effortLevels(connection, model) {
+        const map = connection && connection.modelEfforts;
+        if (!connection || !takesEffort(connection.providerType) || !model || !map || typeof map !== 'object'
+            || !Object.prototype.hasOwnProperty.call(map, model) || !Array.isArray(map[model])) return [];
+        return map[model].filter((l) => typeof l === 'string' && l !== '');
+    }
+
+    /** The level a call with this model sends: the connection's saved level when the model takes it, else null. */
+    function effortFor(connection, model) {
+        const level = connection && connection.effort;
+        return typeof level === 'string' && effortLevels(connection, model).indexOf(level) !== -1 ? level : null;
+    }
+
+    /** A level as the panel names it: its word (`aiConnections.call.effortLevels`), else the provider's own name. */
+    function effortLabel(level) {
+        const path = 'aiConnections.call.effortLevels.' + level;
+        return QSPanelWords.has(path) ? QSPanelWords.t(path) : String(level);
+    }
+
     /**
      * Map an HTTP error response to a stable category for the UI ribbon
      * (`auth | quota | rate_limit | invalid_request | not_found | overloaded | provider_error`).
@@ -496,6 +565,11 @@
         finishKind,
         parseFinishReason,
         parseModels,
+        parseModelEfforts,
+        takesEffort,
+        effortLevels,
+        effortFor,
+        effortLabel,
         categorizeError
     });
 })();

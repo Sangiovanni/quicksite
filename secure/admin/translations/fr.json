@@ -2808,6 +2808,8 @@
         "aiToolsCostCharsKey": "Caractères — envoyés\u00a0: {sent} · reçus\u00a0: {received}",
         "aiToolsCostCharsPaste": "Caractères — copiés\u00a0: {sent} · collés\u00a0: {received} · prompts\u00a0: {calls}",
         "aiToolsCostCut": "sa dernière réponse a été coupée à la limite de sortie",
+        "aiToolsCostEffort": "{model} (effort\u00a0: {effort})",
+        "aiToolsCostEffortNone": "{model} (aucun effort envoyé)",
         "aiToolsCostFailed": "{n} en échec",
         "aiToolsCostStopped": "sa dernière réponse a été interrompue par l'IA",
         "aiToolsCostTitle": "Coût IA de cette exécution",
@@ -2858,6 +2860,7 @@
         "aiToolsActionExecute": "Exécuter les commandes",
         "aiToolsActionGenerateForCopy": "Générer pour copier",
         "aiToolsModelLabel": "Modèle\u00a0:",
+        "aiToolsEffortLabel": "Effort\u00a0:",
         "aiToolsCopyHint": "Copiez ceci dans votre assistant IA, puis collez la réponse ci-dessous.",
         "aiToolsPasteHint": "Collez la réponse JSON ici.",
         "aiToolsAttachTitle": "Vos images favorites\u00a0: joignez-les au prompt dans votre conversation avec l'IA",
@@ -4738,6 +4741,8 @@
         "maxOutputTokensHint": "Le maximum que l'IA peut écrire en une réponse (par défaut {default}). Un workflow qui construit un site entier a besoin d'une longue réponse\u00a0; un modèle refuse une limite supérieure à la sienne.",
         "maxOutputTokensInvalid": "Un nombre entier de {min} à {max}.",
         "maxOutputTokensTop": "Les modèles actuels du fournisseur écrivent au plus {top} jetons par réponse, leur réflexion comprise.",
+        "effortLabel": "Effort",
+        "effortHint": "«\u00a0Par défaut du fournisseur\u00a0» n'envoie aucun niveau\u00a0: le modèle applique le sien. Un niveau plus élevé réfléchit plus longtemps, et sa réflexion compte dans la limite de sortie ({default} jetons par défaut)\u00a0: une réponse est coupée plus tôt. Aucun niveau ne relève la limite.",
         "probeIdleLocal": "Saisissez une URL de base pour tester la connexion.",
         "probeIdleCloud": "Saisissez une clé API pour tester la connexion.",
         "back": "← Retour",
@@ -4783,7 +4788,15 @@
             "streamFailed": "Échec de la lecture du flux",
             "unknownProvider": "providerType inconnu\u00a0: {type}",
             "modelNotFound": "Le modèle «\u00a0{model}\u00a0» n'existe pas chez {provider}\u00a0: retiré, ou son nom mal saisi (HTTP {status}).",
-            "modelOrAddressNotFound": "Rien trouvé pour le modèle «\u00a0{model}\u00a0» à cette adresse (HTTP {status})\u00a0: le modèle n'y existe pas (retiré, ou son nom mal saisi), ou l'adresse est fausse."
+            "modelOrAddressNotFound": "Rien trouvé pour le modèle «\u00a0{model}\u00a0» à cette adresse (HTTP {status})\u00a0: le modèle n'y existe pas (retiré, ou son nom mal saisi), ou l'adresse est fausse.",
+            "effortDefault": "Par défaut du fournisseur",
+            "effortLevels": {
+                "low": "low",
+                "medium": "medium",
+                "high": "high",
+                "xhigh": "xhigh",
+                "max": "max"
+            }
         }
     },
     "media": {

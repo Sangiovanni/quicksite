@@ -128,6 +128,7 @@ window.PreviewAiTools = (function () {
     var _secondaryActionBtn = null;
     var _executeBtnEl = null;
     var _modelSelectEl = null;
+    var _effortRowEl = null;             // the effort menu's row, under Model: (_fillEffortRow())
     var _currentCommands = [];           // the parsed AI answer's commands
     var _pasteAutoExecTimer = null;      // unified 1.5s grace timer for auto-execute
     var _autoExecHintEl = null;          // DOM ref for "Auto-executing in 1.5s…" hint
@@ -1250,6 +1251,7 @@ window.PreviewAiTools = (function () {
         _secondaryActionBtn = null;
         _executeBtnEl = null;
         _modelSelectEl = null;
+        _effortRowEl = null;
         _currentCommands = [];
         _autoExecHintEl = null;
         _runLineEl = null;
@@ -1360,9 +1362,10 @@ window.PreviewAiTools = (function () {
         var conn = _getDefaultConnection();
         var hasBYOK = !!conn;
 
-        // Model picker — inline select, BYOK + AI workflow only
+        // Model picker — inline select, BYOK + AI workflow only; the effort menu under it, for a model that takes a level
         if (isAI && hasBYOK) {
             wrap.appendChild(_renderModelRow(conn));
+            wrap.appendChild(_renderEffortRow(conn));
         }
 
         // Action button row: primary + optional secondary
@@ -1423,9 +1426,58 @@ window.PreviewAiTools = (function () {
                     window.QSConnectionsStore.updateConnection(connection.id, { defaultModel: _modelSelectEl.value });
                 } catch (e) { /* ignore */ }
             }
+            // The effort menu follows the model: the levels it takes, the saved level when it takes it.
+            _fillEffortRow(connection.id, _modelSelectEl.value);
         });
         row.appendChild(_modelSelectEl);
         return row;
+    }
+
+    /** The effort menu's row, under Model: and in its look; _fillEffortRow() draws it for the model chosen. */
+    function _renderEffortRow(connection) {
+        _effortRowEl = document.createElement('div');
+        _effortRowEl.className = 'preview-contextual-ai-tools__model-row';
+        _fillEffortRow(connection.id, _modelSelectEl ? _modelSelectEl.value : (connection.defaultModel || ''));
+        return _effortRowEl;
+    }
+
+    /**
+     * The effort menu for a model of the connection: drawn only when the model takes a level, as the provider's list
+     * said when the connection read it (an Anthropic connection; QSProviderCatalog.effortLevels()). Its first choice,
+     * the provider's default, sends none; then the model's levels. It shows the connection's saved level when the model
+     * takes it, else the provider's default, and the saved level stays for the models that take it: a choice here is
+     * saved to the connection (its `effort`), as the model menu saves its own, and the next call sends it.
+     */
+    function _fillEffortRow(connectionId, model) {
+        if (!_effortRowEl) return;
+        _effortRowEl.replaceChildren();
+        var store = window.QSConnectionsStore;
+        var cat = window.QSProviderCatalog;
+        var conn = store && typeof store.getConnection === 'function' ? store.getConnection(connectionId) : null;
+        var levels = conn && cat && typeof cat.effortLevels === 'function' ? cat.effortLevels(conn, model) : [];
+        _effortRowEl.hidden = levels.length === 0;
+        if (levels.length === 0) return;
+
+        var label = document.createElement('span');
+        label.className = 'preview-contextual-ai-tools__model-row-label';
+        label.textContent = _t('aiToolsEffortLabel');
+        var select = document.createElement('select');
+        select.className = 'preview-contextual-ai-tools__model-select';
+        var shown = cat.effortFor(conn, model) || '';
+        [''].concat(levels).forEach(function (level) {
+            var opt = document.createElement('option');
+            opt.value = level;
+            opt.textContent = level ? cat.effortLabel(level) : QSPanelWords.t('aiConnections.call.effortDefault');
+            if (level === shown) opt.selected = true;
+            select.appendChild(opt);
+        });
+        select.addEventListener('change', function () {
+            try {
+                store.updateConnection(connectionId, { effort: select.value || null });
+            } catch (e) { /* ignore */ }
+        });
+        _effortRowEl.appendChild(label);
+        _effortRowEl.appendChild(select);
     }
 
     function _renderAiExchangeZone(spec, hasBYOK) {
@@ -2642,8 +2694,11 @@ window.PreviewAiTools = (function () {
             ? [{ role: 'user', content: _generatedPrompt }, { role: 'assistant', content: continuation.partial },
                 { role: 'user', content: continuation.request }]
             : [{ role: 'user', content: _generatedPrompt }];
-        // The call's cost: the characters of every message sent, whatever comes back.
-        var call = { via: 'key', provider: String(connection.providerType || '') || null, model: String(model),
+        // The effort level this call sends: the connection's saved level when this model takes it, else none (the
+        // provider's default applies). Read at each call, so a choice in the menu between two calls reaches the next.
+        var effort = window.QSProviderCatalog.effortFor(connection, model);
+        // The call's cost: the characters of every message sent, whatever comes back, and the level sent (null: none).
+        var call = { via: 'key', provider: String(connection.providerType || '') || null, model: String(model), effort: effort,
             sentChars: messages.reduce(function (n, m) { return n + m.content.length; }, 0),
             receivedChars: 0, sentTokens: null, receivedTokens: null, finish: null, failed: false };
 
@@ -2652,9 +2707,9 @@ window.PreviewAiTools = (function () {
                 connection: connection,
                 model: model,
                 messages: messages,
-                // No options: the answer may be as long as the connection's output limit (its max_tokens), and no
-                // sampling value is sent, so the provider's own default applies.
-                options: {},
+                // The answer may be as long as the connection's output limit (its max_tokens), and no sampling value is
+                // sent, so the provider's own default applies; an effort level only when one is chosen for this model.
+                options: effort ? { effort: effort } : {},
                 onChunk: function (_deltaText, ctx) {
                     // Stream chunks straight into the textarea so the user
                     // sees progress. Programmatic value sets fire no `input`
@@ -2760,7 +2815,7 @@ window.PreviewAiTools = (function () {
     function _tallyPrompt(run, k, chars) {
         var phase = _costPhase(run, k);
         if (!phase) return;
-        phase.calls.push({ via: 'paste', provider: null, model: null, sentChars: chars, receivedChars: null,
+        phase.calls.push({ via: 'paste', provider: null, model: null, effort: null, sentChars: chars, receivedChars: null,
             sentTokens: null, receivedTokens: null, finish: null, failed: false });
         _renderCost();
     }
@@ -2779,7 +2834,7 @@ window.PreviewAiTools = (function () {
             if (phase.calls[i].receivedChars === null) open = phase.calls[i];
         }
         if (open) open.receivedChars = chars || 0;
-        else phase.calls.push({ via: 'paste', provider: null, model: null, sentChars: null, receivedChars: chars || 0,
+        else phase.calls.push({ via: 'paste', provider: null, model: null, effort: null, sentChars: null, receivedChars: chars || 0,
             sentTokens: null, receivedTokens: null, finish: null, failed: false });
         _renderCost();
     }
@@ -2788,9 +2843,10 @@ window.PreviewAiTools = (function () {
      * The run's cost record, from its tally: what the display reads, and what a statistics engine would
      * store unchanged — ids, numbers and the provider's own names, no word of the panel (a phase's title
      * is there for the display only; its identity is its workflow and its key). Per AI phase: how its
-     * prompt went ('key' or 'paste'), its calls (each its provider and model, null pasted; the
-     * characters sent and received; the tokens reported, null when none were; how its answer ended;
-     * whether the call failed), their sums, and how its last answer ended. The run's totals are kept by
+     * prompt went ('key' or 'paste'), its calls (each its provider and model, null pasted; the effort
+     * level it sent, null when none was — never the provider's default written in; the characters
+     * sent and received; the tokens reported, null when none were; how its answer ended; whether the
+     * call failed), their sums, and how its last answer ended. The run's totals are kept by
      * how the prompts went, never added across.
      */
     function _costRecord(tally) {
@@ -2874,15 +2930,29 @@ window.PreviewAiTools = (function () {
         return lines;
     }
 
-    /** A phase's provider and models, as its calls name them ("anthropic · model-a, model-b"), or ''. */
+    /**
+     * A phase's provider and models, as its calls name them ("anthropic · model-a, model-b"), or ''. For a provider
+     * that takes an effort level, each model with the level its calls sent, or that they sent none: a model called at
+     * two levels is named twice ("model-a (effort: high), model-a (no effort sent)").
+     */
     function _costSource(phase) {
         var providers = [];
         var models = [];
         phase.calls.forEach(function (c) {
             if (c.provider && providers.indexOf(c.provider) === -1) providers.push(c.provider);
-            if (c.model && models.indexOf(c.model) === -1) models.push(c.model);
+            var name = c.model ? _costModelName(c) : '';
+            if (name && models.indexOf(name) === -1) models.push(name);
         });
         return providers.concat(models.length ? [models.join(', ')] : []).join(' · ');
+    }
+
+    /** A call's model as the cost shows it: with its effort level, or that none was sent, where its provider takes one. */
+    function _costModelName(call) {
+        var cat = window.QSProviderCatalog;
+        if (!cat || typeof cat.takesEffort !== 'function' || !cat.takesEffort(call.provider)) return call.model;
+        return call.effort
+            ? _t('aiToolsCostEffort', { model: call.model, effort: cat.effortLabel(call.effort) })
+            : _t('aiToolsCostEffortNone', { model: call.model });
     }
 
     /** How a phase's last answer ended, when not as asked ('' otherwise). */

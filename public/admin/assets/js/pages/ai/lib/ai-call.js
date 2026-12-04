@@ -8,8 +8,10 @@
  *
  *   const result = await QSAiCall.call({
  *     connection, model, messages,
- *     options: { max_tokens, temperature },   // both optional: the connection's output limit when max_tokens is
- *                                             // omitted, no temperature sent (the provider's default) when it is
+ *     options: { max_tokens, temperature, effort },   // all optional: the connection's output limit when max_tokens
+ *                                             // is omitted; no temperature, no effort level sent (the provider's
+ *                                             // default) when they are; an effort level reaches only a provider that
+ *                                             // takes one (QSProviderCatalog.buildBody, effortFor)
  *     signal,            // AbortSignal for cancellation
  *     onChunk            // called per streamed delta; unused when not streaming
  *   });
@@ -252,14 +254,18 @@
     /**
      * Probe a connection: read the provider's model list, every page of it, which costs no token; a provider with
      * no list's address gets a tiny completion instead. Never throws. Returns:
-     * - `{ ok: true, models, source: 'provider' }` — the list read;
-     * - `{ ok: true, models, source: 'builtin' }` — the provider answered with no model: the built-in list;
-     * - `{ ok: false, models, source, message, category, status? }` — why it failed. `models` is the built-in list
-     *   (`source: 'builtin'`) when the provider failed (a 5xx, 529, 429) or could not be reached; a refused request
+     * - `{ ok: true, models, efforts, source: 'provider' }` — the list read; `efforts`, for a provider that takes an
+     *   effort level, the levels each model takes as its entry says (QSProviderCatalog.parseModelEfforts), else empty;
+     * - `{ ok: true, models, efforts, source: 'builtin' }` — the provider answered with no model: the built-in list;
+     * - `{ ok: false, models, efforts, source, message, category, status? }` — why it failed. `models` is the built-in
+     *   list (`source: 'builtin'`) when the provider failed (a 5xx, 529, 429) or could not be reached; a refused request
      *   (a wrong key, 401 to 404) or a cancelled test offers none: `models: []`, `source: null`.
+     * A model of the built-in list is described by no list: `efforts` is empty whenever the list was not read.
      */
     async function test(connection, signal) {
-        if (!connection) return { ok: false, models: [], source: null, message: QSPanelWords.t('aiConnections.call.noConnection') };
+        if (!connection) {
+            return { ok: false, models: [], efforts: {}, source: null, message: QSPanelWords.t('aiConnections.call.noConnection') };
+        }
         const cat = window.QSProviderCatalog;
         const builtin = ((cat.get(connection.providerType) || {}).defaultModels || []).slice();
         // The built-in list only when the provider failed (a 5xx, 529, 429) or could not be reached: a refusal of the
@@ -267,7 +273,7 @@
         const failed = (category, message, status) => {
             const providerFailed = status === undefined ? category === 'network' : (status >= 500 || status === 429);
             const offer = providerFailed && builtin.length > 0;
-            const out = { ok: false, models: offer ? builtin : [], source: offer ? 'builtin' : null, category, message };
+            const out = { ok: false, models: offer ? builtin : [], efforts: {}, source: offer ? 'builtin' : null, category, message };
             if (status !== undefined) out.status = status;
             return out;
         };
@@ -277,6 +283,7 @@
             try {
                 const headers = cat.buildHeaders(connection);
                 const models = [];
+                const efforts = Object.create(null);
                 const cursors = [];
                 for (let page = 0; modelsUrl; page++) {
                     // Google uses query-param auth; strip the auth header for GET.
@@ -297,14 +304,16 @@
                     cat.parseModels(parsed, connection.providerType).forEach((m) => {
                         if (models.indexOf(m) === -1) models.push(m);
                     });
+                    const pageEfforts = cat.parseModelEfforts(parsed, connection.providerType);
+                    Object.keys(pageEfforts).forEach((m) => { if (!(m in efforts)) efforts[m] = pageEfforts[m]; });
                     const cursor = cat.nextModelsCursor(parsed, connection.providerType);
                     // A page that names no next one, or one already read, ends the list.
                     if (!cursor || cursors.indexOf(cursor) !== -1 || page + 1 >= MAX_MODEL_PAGES) break;
                     cursors.push(cursor);
                     modelsUrl = cat.buildModelsUrl(connection, cursor);
                 }
-                if (models.length) return { ok: true, models, source: 'provider' };
-                return { ok: true, models: builtin, source: builtin.length ? 'builtin' : null };
+                if (models.length) return { ok: true, models, efforts, source: 'provider' };
+                return { ok: true, models: builtin, efforts: {}, source: builtin.length ? 'builtin' : null };
             } catch (e) {
                 if (e && e.name === 'AbortError') return failed('aborted', QSPanelWords.t('aiConnections.call.aborted'));
                 return failed('network', e.message || QSPanelWords.t('aiConnections.call.networkError'));
@@ -322,11 +331,12 @@
                 options: { max_tokens: 1 },
                 signal
             });
-            return { ok: true, models: builtin, source: builtin.length ? 'builtin' : null };
+            return { ok: true, models: builtin, efforts: {}, source: builtin.length ? 'builtin' : null };
         } catch (e) {
             return {
                 ok: false,
                 models: [],
+                efforts: {},
                 source: null,
                 category: e.category || 'network',
                 status: e.status || 0,

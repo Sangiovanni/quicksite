@@ -244,9 +244,10 @@
             const r = await window.QSAiCall.test(conn);
             window.QSConnectionsStore.recordStatus(conn.id, { ok: r.ok, message: r.message });
             if (r.ok && r.models && r.models.length) {
-                // The list read again: a model it no longer holds leaves, a model typed by hand stays.
-                window.QSConnectionsStore.updateConnection(conn.id, _settleModels(
-                    r.models, conn.enabledModels, conn.defaultModel, _typedModelOf(conn)));
+                // The list read again: a model it no longer holds leaves, a model typed by hand stays; each model's
+                // effort levels as the list now says.
+                window.QSConnectionsStore.updateConnection(conn.id, Object.assign(_settleModels(
+                    r.models, conn.enabledModels, conn.defaultModel, _typedModelOf(conn)), { modelEfforts: r.efforts || {} }));
             }
         } catch (e) {
             window.QSConnectionsStore.recordStatus(conn.id, { ok: false, message: e.message });
@@ -551,6 +552,10 @@
         // A stored limit the catalog would ignore is shown, and saved, as the default.
         if (!_outputLimitValid(current.maxOutputTokens)) current.maxOutputTokens = null;
         body.appendChild(_renderOutputLimitField(current));
+        // The effort's default, beside the limit its thinking counts within: filled by _renderEffortField().
+        const effortGroup = QSDom.el('div', { class: 'admin-form-group', id: 'qsac-effort-group' });
+        effortGroup.hidden = true;
+        body.appendChild(effortGroup);
 
         body.appendChild(QSDom.el('div', {
             id: 'qsac-probe', class: 'qsac-probe qsac-probe--idle'
@@ -612,6 +617,7 @@
         // pre-filled. Otherwise the model list stays empty until the field is
         // edited, because only an input event schedules a probe.
         if (current.type === 'local' ? current.baseUrl : current.key) scheduleProbe(0);
+        _renderEffortField();
         refreshSaveBtn();
     }
 
@@ -645,6 +651,7 @@
             current.typedModel = input.value.trim();
             const select = document.getElementById('qsac-default-model');
             if (select) select.disabled = !!current.typedModel;
+            _renderEffortField();
         });
         return QSDom.el('div', { class: 'admin-form-group' }, [
             QSDom.el('label', {
@@ -719,6 +726,45 @@
         return Number.isInteger(n) && n >= range.min && n <= range.max;
     }
 
+    /**
+     * The effort's default, for a provider that takes a level (Anthropic): first the provider's default, which sends
+     * none, then the levels the default model takes, as the provider's list said (the typed model's when one is typed).
+     * Hidden when that model takes none, or the list does not describe it (typed by hand, the built-in list). Drawn
+     * again when the default or the typed model changes. A saved level that model does not take shows the provider's
+     * default and stays saved, for the models that take it: only a choice in this menu changes it.
+     */
+    function _renderEffortField() {
+        const group = document.getElementById('qsac-effort-group');
+        if (!group || !current) return;
+        const cat = window.QSProviderCatalog;
+        // The default model as the save will keep it: the typed one, else the one the list's menu shows (a typed model
+        // just emptied leaves the menu on the list's first model), else the stored one before any test.
+        const listed = document.getElementById('qsac-default-model');
+        const model = current.typedModel || (listed && listed.value ? listed.value : current.defaultModel);
+        const levels = cat.effortLevels(current, model);
+        QSDom.clear(group);
+        group.hidden = levels.length === 0;
+        if (!levels.length) return;
+        const select = QSDom.el('select', { id: 'qsac-effort', class: 'admin-select' });
+        const shown = levels.indexOf(current.effort) !== -1 ? current.effort : '';
+        [''].concat(levels).forEach((level) => {
+            const opt = document.createElement('option');
+            opt.value = level;
+            opt.textContent = level ? cat.effortLabel(level) : QSPanelWords.t('aiConnections.call.effortDefault');
+            if (level === shown) opt.selected = true;
+            select.appendChild(opt);
+        });
+        select.addEventListener('change', () => { current.effort = select.value || null; });
+        group.appendChild(QSDom.el('label', {
+            class: 'admin-label', for: 'qsac-effort', text: QSPanelWords.t('aiConnections.effortLabel')
+        }));
+        group.appendChild(select);
+        group.appendChild(QSDom.el('p', {
+            class: 'admin-hint', id: 'qsac-effort-hint',
+            text: QSPanelWords.t('aiConnections.effortHint', { default: QSPanelWords.number(cat.DEFAULT_MAX_OUTPUT_TOKENS) })
+        }));
+    }
+
     function refreshSaveBtn() {
         const btn = document.getElementById('qsac-save');
         if (!btn) return;
@@ -753,10 +799,12 @@
             const r = await window.QSAiCall.test(current, probeAbort.signal);
             lastProbe = r;
             if (r.models && r.models.length) {
-                // The list read (or the built-in one): a model it no longer holds leaves the enabled ones.
+                // The list read (or the built-in one): a model it no longer holds leaves the enabled ones; each model's
+                // effort levels as the list says (none for the built-in list).
                 const kept = (current.enabledModels || []).filter((m) => r.models.indexOf(m) !== -1);
                 current.models = r.models.slice();
                 current.enabledModels = kept.length ? kept : r.models.slice();
+                current.modelEfforts = r.efforts || {};
                 if (r.models.indexOf(current.defaultModel) === -1) current.defaultModel = r.models[0];
             }
             const builtin = r.source === 'builtin';
@@ -775,6 +823,7 @@
                 builtin ? QSPanelWords.t('aiConnections.probeBuiltInAfterError') : null);
                 if (builtin) renderModelPicker(r.models);
             }
+            _renderEffortField();
         } catch (e) {
             if (e && e.name === 'AbortError') return;
             setProbeUI('err', QSPanelWords.t('aiConnections.probeErr', {
@@ -854,7 +903,7 @@
             });
         });
         const defSel = document.getElementById('qsac-default-model');
-        if (defSel) defSel.addEventListener('change', () => { current.defaultModel = defSel.value; });
+        if (defSel) defSel.addEventListener('change', () => { current.defaultModel = defSel.value; _renderEffortField(); });
     }
 
     function saveConnection() {
@@ -873,6 +922,8 @@
             defaultModel: settled.defaultModel,
             streaming: current.streaming !== false,
             maxOutputTokens: Number.isInteger(current.maxOutputTokens) ? current.maxOutputTokens : null,
+            modelEfforts: current.modelEfforts || {},
+            effort: current.effort || null,
             lastStatus: lastProbe ? { ok: !!lastProbe.ok, at: Date.now(), message: lastProbe.message || null } : null
         };
         if (current._editing) {

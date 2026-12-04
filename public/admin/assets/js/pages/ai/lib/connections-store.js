@@ -5,7 +5,10 @@
  * Replaces the v2 `aiKeysV2` map (1 entry per provider id) with a list of
  * named connections that can be cloud (BYOK) or local. Each connection
  * stores its own endpoint, auth, model selection, streaming flag and output
- * limit (`maxOutputTokens`; null for the provider catalog's default).
+ * limit (`maxOutputTokens`; null for the provider catalog's default). For a
+ * provider that takes an effort level (Anthropic), `modelEfforts` keeps the
+ * levels each model takes as the provider's list said when it was read, and
+ * `effort` the level saved (null: the provider's default, none sent).
  *
  * No DOM, no fetch — pure CRUD over a JSON blob. Caller decides which
  * storage (local vs session) to read/write based on the persist toggle.
@@ -83,6 +86,8 @@
             defaultModel: partial.defaultModel || (partial.models && partial.models[0]) || null,
             streaming: partial.streaming !== false,
             maxOutputTokens: Number.isInteger(partial.maxOutputTokens) ? partial.maxOutputTokens : null,
+            modelEfforts: partial.modelEfforts && typeof partial.modelEfforts === 'object' ? partial.modelEfforts : {},
+            effort: typeof partial.effort === 'string' && partial.effort ? partial.effort : null,
             // _preset is the local-runtime id (ollama / lm-studio / null) so
             // the card and CORS hint can pick the right logo / instructions.
             _preset: partial._preset || null,
