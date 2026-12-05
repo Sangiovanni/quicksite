@@ -42,6 +42,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalid
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_name_in
 require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';    // qs_temp_archive_arm / _send
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php';      // qs_delete_tree_leads_elsewhere
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -80,8 +81,8 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     $includeOAuthSecrets = filter_var($params['include_oauth_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
     if ($includeOAuthSecrets) {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $oauthCaller = getCurrentUser();
-        if (!is_array($oauthCaller) || !hasPermission($oauthCaller, 'setOAuthCredentials', $projectName)) {
+        $oauthCaller = qs_caller_id();
+        if ($oauthCaller === null || !hasPermission($oauthCaller, 'setOAuthCredentials', $projectName)) {
             return ApiResponse::create(403, 'auth.forbidden')
                 ->withMessage('Only a role that may set the project\'s OAuth keys (its owner or admin) may include the OAuth keys in an export')
                 ->withData(['command' => 'exportProject', 'parameter' => 'include_oauth_secrets']);
@@ -257,7 +258,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
         // for it. A refused archive is not kept. (A streamed export lives in the
         // system's temporary folder for the download only, and is not charged.)
         if (qs_quota_storage_limited()) {
-            $quotaCallerId = (string)(getCurrentUser()['id'] ?? '');
+            $quotaCallerId = (string) qs_caller_id();
             $freed = 0;
             foreach (exportsBeyondLimit($exportDir, $projectName, 1) as $oldExport) {
                 $freed += (int) @filesize($oldExport);

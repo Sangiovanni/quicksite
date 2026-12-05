@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/utilsManagement.php'; // qs_json_write
+require_once __DIR__ . '/userInterface.php';
 /**
  * Snippet Management Functions
  *
@@ -91,9 +92,7 @@ function getCustomSnippetsRoot(): string {
  */
 function getPersonalSnippetsPath(?string $userId = null): ?string {
     if ($userId === null) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $user = function_exists('getCurrentUser') ? getCurrentUser() : null;
-        $userId = is_array($user) ? ($user['id'] ?? null) : null;
+        $userId = qs_caller_id();
     }
     // The id is minted as 'usr_' . bin2hex(random_bytes(16)). Pin that shape
     // rather than sanitising: this string is concatenated into a filesystem

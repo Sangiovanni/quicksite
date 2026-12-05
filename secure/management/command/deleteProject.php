@@ -23,6 +23,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -95,7 +96,7 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
         }
     }
     $cascadeName = qs_project_display_name($projectName);
-    $callerId = getCurrentUser()['id'] ?? null;
+    $callerId = qs_caller_id();
 
     // Delete the project directory recursively.
     //

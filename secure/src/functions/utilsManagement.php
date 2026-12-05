@@ -4,6 +4,7 @@
 // utilsManagement uses them in resolvePageJsonPath / resolvePagePhpPath.
 require_once __DIR__ . '/routeHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
+require_once __DIR__ . '/userInterface.php';
 
 // qs_json_write lives in its own file so the three runtime consumers can take it
 // without this whole utility drawer. One definition, required from both paths.
@@ -143,8 +144,8 @@ function qs_build_holds_secrets(string $buildName): bool
 function qs_caller_may_set_oauth_keys(): bool
 {
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    $caller = getCurrentUser();
-    return is_array($caller) && hasPermission($caller, 'setOAuthCredentials', (string) PROJECT_NAME);
+    $caller = qs_caller_id();
+    return $caller !== null && hasPermission($caller, 'setOAuthCredentials', (string) PROJECT_NAME);
 }
 
 /**

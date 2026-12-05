@@ -77,10 +77,10 @@ function qs_directory_find_user(array $params): ApiResponse {
  * The caller is already resolved by the shared gate, so unlike the command this
  * replaces there is no second bearer-token validation here.
  *
- * @param array $user The authenticated caller (from qs_admin_json_boot)
+ * @param string $userId The authenticated caller's user id (from qs_admin_json_boot)
  * @return ApiResponse
  */
-function qs_directory_list_roles(array $user): ApiResponse {
+function qs_directory_list_roles(string $userId): ApiResponse {
     $roles = loadRolesConfig();
 
     if (empty($roles)) {
@@ -93,8 +93,9 @@ function qs_directory_list_roles(array $user): ApiResponse {
     }
 
     // Owner/admin of the caller's current project see the full command lists.
-    $role = isset($user['id'], $user['selected_project'])
-        ? getUserRoleForProject($user['id'], $user['selected_project'])
+    $selected = qs_user_record($userId)['selected_project'] ?? null;
+    $role = $selected !== null
+        ? getUserRoleForProject($userId, $selected)
         : null;
     $isPrivileged = in_array($role, ['owner', 'admin'], true);
 

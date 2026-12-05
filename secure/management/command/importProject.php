@@ -38,6 +38,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectSettings.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree_rollback
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 // The extension gate is an ALLOWLIST in filePolicy.php, not a blocklist here.
 // A blocklist had to enumerate every dangerous spelling, and missed three: it
@@ -56,7 +57,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 function __command_importProject(array $params = [], array $urlParams = []): ApiResponse {
     
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    $quotaUserId = (string)(getCurrentUser()['id'] ?? '');
+    $quotaUserId = (string) qs_caller_id();
     $rateWait = qs_quota_rate_wait($quotaUserId);
     if ($rateWait > 0) {
         return ApiResponse::create(429, 'quota.rate_limited')

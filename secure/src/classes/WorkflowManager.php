@@ -33,8 +33,8 @@ class WorkflowManager {
     /** @var string Project ID */
     private string $projectId;
     
-    /** @var array|null Token info for role-based permission checks (optional) */
-    private ?array $tokenInfo = null;
+    /** @var string|null The caller's user id, for role-based permission checks (optional) */
+    private ?string $callerId = null;
     
     /** @var array Per-render help cache: [commandName => helpData]. Lifetime = one renderPrompt() call. */
     private array $helpCache = [];
@@ -92,14 +92,14 @@ class WorkflowManager {
     }
     
     /**
-     * Set the token info for role-based permission checking.
+     * Set the caller's user id for role-based permission checking.
      * When set, fetchDataRequirements will verify each command is allowed
      * for the user's role before executing via CommandRunner.
      * 
-     * @param array $tokenInfo Resolved user from validateBearerToken() — must have 'id'
+     * @param string $userId The caller's user id, as the user interface answered it
      */
-    public function setTokenInfo(array $tokenInfo): void {
-        $this->tokenInfo = $tokenInfo;
+    public function setCallerId(string $userId): void {
+        $this->callerId = $userId;
     }
     
     /**
@@ -478,12 +478,12 @@ class WorkflowManager {
             $urlParams = $req['urlParams'] ?? [];
             $extract = $req['extract'] ?? null;
             
-            // Role-based permission check: if tokenInfo is set, verify the user can run this command.
+            // Role-based permission check: if the caller's user id is set, verify the user can run this command.
             // hasPermission is project-scoped for project commands; authorize against the loaded
             // project context (PROJECT_NAME). WorkflowManager always runs inside a resolved project
             // (admin/api or the dispatcher), so a workflow's data commands are checked against it.
-            if ($this->tokenInfo !== null && function_exists('hasPermission')) {
-                if (!hasPermission($this->tokenInfo, $command, defined('PROJECT_NAME') ? PROJECT_NAME : null)) {
+            if ($this->callerId !== null && function_exists('hasPermission')) {
+                if (!hasPermission($this->callerId, $command, defined('PROJECT_NAME') ? PROJECT_NAME : null)) {
                     $data[$id] = [
                         '_error' => true,
                         '_message' => "Permission denied for command: {$command}",

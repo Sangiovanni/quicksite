@@ -18,8 +18,7 @@ $baseUrl = rtrim(BASE_URL, '/');
 // The caller's own opaque public id — the "you" marker + self-row logic need
 // it and no API response carries it (deliberate; it is page-render data).
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-$__myAuth = qs_session_auth();
-$__myUserId = !empty($__myAuth['valid']) ? (string)($__myAuth['userId'] ?? '') : '';
+$__myUserId = (string) qs_caller_id();
 
 // Which roles can actually use the builds page, DERIVED from roles.php +
 // categories.php rather than named here.

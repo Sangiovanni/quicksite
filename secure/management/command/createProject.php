@@ -32,6 +32,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -77,7 +78,7 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
     // The storage quota: a new project is the caller's, and an owner already over
     // the ceiling cannot start another. Checked before anything is written.
     if (qs_quota_storage_limited()) {
-        $breach = qs_quota_check_storage((string)(getCurrentUser()['id'] ?? ''), 0, null, ['kind' => 'create']);
+        $breach = qs_quota_check_storage((string) qs_caller_id(), 0, null, ['kind' => 'create']);
         if ($breach !== null) {
             return ApiResponse::create(507, 'quota.storage_exceeded')
                 ->withMessage($breach['message'])
@@ -188,11 +189,8 @@ HTACCESS;
 
     // --- Membership: the creator becomes the project's sole owner ---
     // No project may exist without a members.json. Requires AuthManagement.
-    if (!function_exists('getCurrentUser')) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    }
-    $creator   = getCurrentUser();
-    $creatorId = $creator['id'] ?? null;
+    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    $creatorId = qs_caller_id();
 
     // Birth-write the trust file via the single canonical path — creator
     // as sole owner. A create with no resolvable owner is invalid (an ownerless,

@@ -21,6 +21,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Count routes recursively in a nested routes structure
@@ -71,8 +72,7 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
     // the caller is a member of are listed, role from the authoritative
     // members.json. No resolvable caller (e.g. an in-process run without a
     // request context) → empty list, fail-closed.
-    $user = getCurrentUser();
-    $userId = $user['id'] ?? null;
+    $userId = qs_caller_id();
     $projects = [];
     $dirs = glob($projectsDir . '/*', GLOB_ONLYDIR);
 

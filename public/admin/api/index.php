@@ -45,7 +45,7 @@ require_once __DIR__ . '/../../init.php';
 // /management: this helper runs management commands in-process, so it must not
 // be reachable on a weaker credential than the commands themselves.
 require_once SECURE_FOLDER_PATH . '/admin/functions/adminJsonEndpoint.php';
-$tokenInfo = qs_admin_json_boot();
+$callerId = qs_admin_json_boot();
 
 // is_valid_project_name — the project-name shape gate for the URL marker (the
 // management dispatcher requires this the same way).
@@ -143,7 +143,7 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
     // under-privileged member all yield the SAME 403 — no oracle for existence,
     // membership or role level (the dispatcher's rule).
     foreach (QS_API_ARM_COMMANDS[$action] as $__cmd) {
-        if (!hasPermission($tokenInfo, $__cmd, $__qsApiProject)) {
+        if (!hasPermission($callerId, $__cmd, $__qsApiProject)) {
             http_response_code(403);
             echo json_encode(['error' => __admin('answers.api.forbidden')]);
             exit;
@@ -154,7 +154,7 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
     // Static arm or unknown action: give it a benign, defined working context
     // from the caller's UX-default project (never an authz input) so a
     // zero-membership user still gets an empty context instead of a fatal.
-    qs_load_project_context(resolveDefaultProject($tokenInfo) ?? '', false);
+    qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
 }
 
 // Handle different actions
@@ -720,7 +720,7 @@ switch ($action) {
         
         require_once SECURE_FOLDER_PATH . '/src/classes/WorkflowManager.php';
         $manager = new WorkflowManager();
-        $manager->setTokenInfo($tokenInfo); // arm the per-command re-gate
+        $manager->setCallerId($callerId); // arm the per-command re-gate
         $spec = $manager->loadWorkflow($params[0]);
         
         if (!$spec) {
@@ -812,7 +812,7 @@ switch ($action) {
 
         require_once SECURE_FOLDER_PATH . '/src/classes/WorkflowManager.php';
         $manager = new WorkflowManager();
-        $manager->setTokenInfo($tokenInfo); // arm the per-command re-gate
+        $manager->setCallerId($callerId); // arm the per-command re-gate
 
         $workflow = $manager->loadWorkflow($input['workflowId']);
         if (!$workflow) {

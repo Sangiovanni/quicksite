@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/utilsManagement.php'; // qs_format_size
 require_once __DIR__ . '/spaceUsage.php';      // qs_owned_projects, qs_project_space
+require_once __DIR__ . '/userInterface.php';
 
 /**
  * Per-user resource limits — how much disk one account may consume, and how
@@ -681,7 +682,7 @@ function qs_small_write_growth_refusal(int $growth, ?array $where): ?ApiResponse
     if ($growth <= 0 || $where === null || !qs_quota_storage_limited()) {
         return null;
     }
-    $callerId = (string)(function_exists('getCurrentUser') ? (getCurrentUser()['id'] ?? '') : '');
+    $callerId = (string) qs_caller_id();
     $ownerId  = $where['personal'] ? (string)$where['owner'] : qs_quota_storage_owner((string)$where['project'], $callerId);
     $breach   = qs_quota_check_growth($ownerId, $growth, $callerId === '' ? null : $callerId);
     if ($breach === null) {

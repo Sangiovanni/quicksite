@@ -96,6 +96,13 @@ class AdminRouter {
     private ?string $formToken = null;
 
     public function __construct() {
+        // Before anything of the request is read: the user interface's
+        // implementation checked, what it offers and who calls asked, on the
+        // page's surface. An implementation that cannot be used stops the page
+        // with the panel's crash page. From here on the caller is
+        // qs_caller_id(): a user id, or nobody.
+        require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+        qs_user_boot('page', QS_FATAL_SHAPE_HTML);
         $this->parseUrl();
     }
 
@@ -194,8 +201,9 @@ class AdminRouter {
     /**
      * The panel's session model: the PHP session IS the session.
      * You log in on arrival and the browser session holds the login — there is
-     * no access token, no refresh token and no rotation. The panel resolves
-     * itself straight from the session cookie (qs_session_auth); the only thing
+     * no access token, no refresh token and no rotation. The panel learns who
+     * calls from the user interface (qs_caller_id()), which recognizes a page
+     * by its session cookie; the only thing
      * it hands the browser is the per-session token pages embed so the admin
      * JS can prove, on each management-API call, that it read a page of this
      * session. "Remember me" simply gives the session cookie a lifetime.
@@ -208,8 +216,7 @@ class AdminRouter {
      * rendering pages immediately rather than at some token's expiry.
      */
     public function isAuthenticated(): bool {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        return qs_session_auth()['valid'];
+        return qs_caller_id() !== null;
     }
 
     /**
@@ -501,12 +508,11 @@ class AdminRouter {
      * It is NOT a credential on its own — it authenticates nothing without the
      * session cookie it belongs to. Its job is to prove, on each management-API
      * call, that the caller could read a page of this session, which a foreign
-     * origin cannot do. See AuthManagement's validateBearerToken.
+     * origin cannot do. It is the token the user interface answered for this
+     * page (qs_caller_token()).
      */
     public function getToken(): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $auth = qs_session_auth();
-        return $auth['valid'] ? $auth['token'] : null;
+        return qs_caller_token();
     }
 
     /**
@@ -526,10 +532,8 @@ class AdminRouter {
      */
     public function getTokenRole(): ?string {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $auth = qs_session_auth();
-        if (empty($auth['valid'])) return null;
-
-        return resolveEffectiveRole($auth['user']);
+        $callerId = qs_caller_id();
+        return $callerId === null ? null : resolveEffectiveRole($callerId);
     }
 
     /**
@@ -552,9 +556,9 @@ class AdminRouter {
      */
     public function getCurrentProject(): ?string {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $auth = qs_session_auth();
-        if (!empty($auth['valid'])) {
-            $proj = resolveDefaultProject($auth['user']);
+        $callerId = qs_caller_id();
+        if ($callerId !== null) {
+            $proj = resolveDefaultProject($callerId);
             if ($proj !== null && $proj !== '') return $proj;
         }
         return null; // 0-membership: the panel's empty state
@@ -675,17 +679,17 @@ class AdminRouter {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
         require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
 
-        $auth = qs_session_auth();
+        $callerId = qs_caller_id();
         $othersEnded = false;
-        if ($everywhere && !empty($auth['valid'])) {
-            $othersEnded = qs_user_bump_generation((string)$auth['userId']) !== null;
+        if ($everywhere && $callerId !== null) {
+            $othersEnded = qs_user_bump_generation($callerId) !== null;
         }
-        if (!empty($auth['valid'])) {
+        if ($callerId !== null) {
             qs_security_log(
                 QS_SEC_SIGNOUT,
                 ['everywhere' => $everywhere, 'other_sessions_ended' => $othersEnded],
-                (string)$auth['userId'],
-                $auth['user']['name'] ?? null
+                $callerId,
+                qs_public_user_ref($callerId)['name']
             );
         }
 
@@ -727,6 +731,9 @@ class AdminRouter {
      * Redirect to another admin page
      */
     public function redirect(string $page, string $command = '', array $params = []): void {
+        // Where a redirect leads depends on who calls: it never comes out of a
+        // cache.
+        header('Cache-Control: no-store');
         header('Location: ' . $this->url($page, $command, $params));
         exit;
     }

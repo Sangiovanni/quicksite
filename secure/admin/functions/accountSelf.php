@@ -20,6 +20,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 // Account self-service is served from /admin/self and never touches the command
 // dispatcher, so nothing else would record these acts. See securityLog.php.
 require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
@@ -52,13 +53,16 @@ function qs_account_change_password(array $params): ApiResponse {
             ->withData(['required' => ['current_password', 'new_password']]);
     }
 
-    $auth = getCurrentAuth();
-    if ($auth === null) {
+    $userId = qs_caller_id();
+    if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
     }
-    $user = $auth['user'];
-    $userId = $auth['userId'];
+    $user = qs_user_record($userId);
+    if ($user === null) {
+        return ApiResponse::create(401, 'auth.required')
+            ->withMessage(__admin('answers.common.authRequired'));
+    }
 
     $hash = $user['password_hash'] ?? null;
     if (!is_string($hash) || $hash === '') {
@@ -184,13 +188,16 @@ function qs_account_delete(array $params): ApiResponse {
             ->withData(['warning' => __admin('answers.account.deletionWarning')]);
     }
 
-    $auth = getCurrentAuth();
-    if ($auth === null) {
+    $userId = qs_caller_id();
+    if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
     }
-    $user   = $auth['user'];
-    $userId = (string)$auth['userId'];
+    $user = qs_user_record($userId);
+    if ($user === null) {
+        return ApiResponse::create(401, 'auth.required')
+            ->withMessage(__admin('answers.common.authRequired'));
+    }
 
     // Externally-managed accounts (password_hash null) cannot re-authenticate;
     // their embedding platform owns their lifecycle. Same refusal as the
@@ -375,8 +382,7 @@ function qs_account_space_usage(array $params): ApiResponse {
     $refresh = filter_var($params['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
     // No resolvable caller → empty report, fail-closed. Mirrors listProjects.
-    $user   = getCurrentUser();
-    $userId = (string)($user['id'] ?? '');
+    $userId = (string) qs_caller_id();
 
     $owned = $userId !== '' ? qs_owned_projects($userId) : [];
 
@@ -487,19 +493,35 @@ function qs_account_space_usage(array $params): ApiResponse {
  * replaces there is no second bearer-token validation here: the gate exits 401
  * before this runs, which is the same refusal one step earlier.
  *
- * @param array $user The authenticated caller (from qs_admin_json_boot)
+ * @param string $userId The authenticated caller's user id (from qs_admin_json_boot)
  * @return ApiResponse
  */
-function qs_account_permissions(array $user): ApiResponse {
+function qs_account_permissions(string $userId): ApiResponse {
     // Role + commands for the user's selected project.
-    $permissions = getTokenPermissions($user);
+    $permissions = getTokenPermissions($userId);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage(__admin('answers.account.permissionsRetrieved'))
         ->withData([
-            'token_name'    => $user['name'] ?? __admin('nav.unknownUser'),
+            'token_name'    => qs_public_user_ref($userId)['name'] ?? __admin('nav.unknownUser'),
             'role'          => $permissions['role'],
             'commands'      => $permissions['commands'],
             'command_count' => count($permissions['commands']),
         ]);
+}
+
+/**
+ * Whether the account holds a password of its own: users.php `password_hash`,
+ * a non-empty string. An externally-managed account holds none, and neither
+ * the password change nor the deletion above can run for it.
+ *
+ * It is what the Account page asks before it draws those two forms, so that
+ * no template holds a hash.
+ *
+ * @param string $userId The account's id; an id no account has holds no password
+ * @return bool
+ */
+function qs_account_has_password(string $userId): bool {
+    $hash = qs_user_record($userId)['password_hash'] ?? null;
+    return is_string($hash) && $hash !== '';
 }

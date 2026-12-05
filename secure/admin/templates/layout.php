@@ -74,22 +74,17 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_pr
 $isOperator = false;
 if (!$isLoginPage) {
     require_once SECURE_FOLDER_PATH . '/src/functions/firstRun.php';
-    $__pkAuth = qs_session_auth();
-    if (!empty($__pkAuth['valid'])) {
+    $__pkUserId = qs_caller_id();
+    if ($__pkUserId !== null) {
         // The header's project list reads the account's users.php copy of its memberships (fast);
         // the dashboard lists every project from its own members.json (the authority). So
         // the dashboard's load repairs the copy first, at most once in
         // QS_MEMBERSHIP_REPAIR_TTL unless a membership changes, and the list drawn below
         // shows the repaired copy.
         if ($currentPage === 'dashboard') {
-            $__pkRepair = qs_membership_repair_account((string)$__pkAuth['userId']);
-            $__pkFresh = $__pkRepair['written'] ? (loadUsersConfig()['users'][$__pkAuth['userId']] ?? null) : null;
-            if (is_array($__pkFresh)) {
-                $__pkFresh['id'] = $__pkAuth['userId'];
-                $__pkAuth['user'] = $__pkFresh;
-            }
+            qs_membership_repair_account($__pkUserId);
         }
-        $myProjectIds = getUserProjectIds($__pkAuth['user']);
+        $myProjectIds = getUserProjectIds($__pkUserId);
         // The picker shows each project as "Name #id", sorted by name, then id:
         // two projects may share a name, the id tells them apart.
         usort($myProjectIds, static function (string $a, string $b): int {
@@ -98,9 +93,8 @@ if (!$isLoginPage) {
         // The projects the account starred come first in every project list; the page
         // orders its lists (QuickSiteAdmin.orderProjectSelect) from this list.
         require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
-        $starredProjects = qs_admin_starred_projects($__pkAuth['user']);
-        $panelMode = qs_admin_panel_mode($__pkAuth['user']);
-        $__pkUserId = (string)($__pkAuth['user']['id'] ?? ($__pkAuth['userId'] ?? ''));
+        $starredProjects = qs_admin_starred_projects($__pkUserId);
+        $panelMode = qs_admin_panel_mode($__pkUserId);
         $isOperator = $__pkUserId !== '' && in_array($__pkUserId, qs_operator_ids(), true);
     }
 }

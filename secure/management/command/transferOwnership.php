@@ -31,6 +31,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution or direct PHP call
@@ -47,8 +48,7 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
     }
     $project = PROJECT_NAME;
 
-    $actor = getCurrentUser();
-    $actorId = $actor['id'] ?? null;
+    $actorId = qs_caller_id();
     if ($actorId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage('Authentication required');

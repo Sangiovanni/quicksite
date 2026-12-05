@@ -9,6 +9,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/filePolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Upload Asset Command
@@ -228,7 +229,7 @@ $sizeLimits = qs_asset_size_limits();
 // their limit should be refused before QuickSite dials out to a URL on their
 // behalf. Nothing is spent by this check — the counter is incremented only by a
 // write that actually succeeded, further down.
-$quotaUserId = (string)(getCurrentUser()['id'] ?? '');
+$quotaUserId = (string) qs_caller_id();
 
 // ⚠ TWO DIFFERENT ACCOUNTS, DELIBERATELY.
 //   $quotaUserId  — the CALLER. Bounds the upload RATE, which is about what one

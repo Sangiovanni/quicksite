@@ -36,10 +36,10 @@ if (!function_exists('qs_admin_set_selected_project')) {
      * never opens a project it cannot edit. The same write repairs the caller's
      * cache entry for that project (a member entry), which the header's menu reads.
      *
-     * @param array  $user    the authenticated caller (needs 'id')
+     * @param string $userId  the authenticated caller's user id
      * @param string $project project id to make their editing target
      */
-    function qs_admin_set_selected_project(array $user, string $project): ApiResponse {
+    function qs_admin_set_selected_project(string $userId, string $project): ApiResponse {
         $project = trim($project);
         if ($project === '') {
             return ApiResponse::create(400, 'validation.missing_field')
@@ -52,7 +52,6 @@ if (!function_exists('qs_admin_set_selected_project')) {
                 ->withMessage(__admin('answers.common.invalidProject'));
         }
 
-        $userId = (string)($user['id'] ?? '');
         if ($userId === '') {
             return ApiResponse::create(401, 'auth.required')
                 ->withMessage(__admin('answers.common.authRequired'));
@@ -110,11 +109,11 @@ if (!function_exists('qs_admin_starred_projects')) {
      * the caller has left, or one since deleted, shows nowhere — and the writer below
      * drops it the next time it writes. An entry without the key has nothing starred.
      *
-     * @param array $user the caller's users.php entry
+     * @param string $userId the caller's user id; an id no account has reads as nothing starred
      * @return string[]
      */
-    function qs_admin_starred_projects(array $user): array {
-        $stored = $user['starred_projects'] ?? [];
+    function qs_admin_starred_projects(string $userId): array {
+        $stored = qs_user_record($userId)['starred_projects'] ?? [];
         if (!is_array($stored)) {
             return [];
         }
@@ -139,11 +138,11 @@ if (!function_exists('qs_admin_set_project_star')) {
      * longer belongs to can be taken off. Every write also drops the stars of the
      * projects the caller no longer belongs to.
      *
-     * @param array  $user    the authenticated caller (needs 'id')
+     * @param string $userId  the authenticated caller's user id
      * @param string $project project id
      * @param mixed  $starred true to star, false to unstar (anything else is refused)
      */
-    function qs_admin_set_project_star(array $user, string $project, $starred): ApiResponse {
+    function qs_admin_set_project_star(string $userId, string $project, $starred): ApiResponse {
         $project = trim($project);
         if ($project === '') {
             return ApiResponse::create(400, 'validation.missing_field')
@@ -161,7 +160,6 @@ if (!function_exists('qs_admin_set_project_star')) {
                 ->withMessage(__admin('answers.common.invalidProject'));
         }
 
-        $userId = (string)($user['id'] ?? '');
         if ($userId === '') {
             return ApiResponse::create(401, 'auth.required')
                 ->withMessage(__admin('answers.common.authRequired'));
@@ -182,7 +180,9 @@ if (!function_exists('qs_admin_set_project_star')) {
                 return false;
             }
             $kept = [];
-            foreach (qs_admin_starred_projects($cfg['users'][$userId]) as $id) {
+            // Read inside the write lock: qs_user_record() reads the file at each call,
+            // so this is the list the write replaces.
+            foreach (qs_admin_starred_projects($userId) as $id) {
                 if ($id !== $project && getUserRoleForProject($userId, $id) !== null) {
                     $kept[] = $id;
                 }
@@ -235,10 +235,10 @@ if (!function_exists('qs_admin_panel_mode')) {
      * THIS caller's mode (users.php `panel_mode`), or null when it has chosen none. A value that is not one
      * of the modes reads as none, so the panel asks again rather than guess.
      *
-     * @param array $user the caller's users.php entry
+     * @param string $userId the caller's user id; an id no account has reads as no mode chosen
      */
-    function qs_admin_panel_mode(array $user): ?string {
-        $mode = $user['panel_mode'] ?? null;
+    function qs_admin_panel_mode(string $userId): ?string {
+        $mode = qs_user_record($userId)['panel_mode'] ?? null;
         return in_array($mode, QS_PANEL_MODES, true) ? $mode : null;
     }
 }
@@ -249,17 +249,16 @@ if (!function_exists('qs_admin_set_panel_mode')) {
      * Mode row both write it. A display preference, like a star: it decides which entries the menu draws,
      * and grants or refuses nothing.
      *
-     * @param array $user the authenticated caller (needs 'id')
+     * @param string $userId the authenticated caller's user id
      * @param mixed $mode 'simple' or 'advanced' (anything else is refused)
      */
-    function qs_admin_set_panel_mode(array $user, $mode): ApiResponse {
+    function qs_admin_set_panel_mode(string $userId, $mode): ApiResponse {
         if (!in_array($mode, QS_PANEL_MODES, true)) {
             return ApiResponse::create(400, 'validation.invalid_value')
                 ->withMessage(__admin('answers.panelState.modeInvalid'))
                 ->withErrors(['mode' => __admin('answers.panelState.mustBeMode')]);
         }
 
-        $userId = (string)($user['id'] ?? '');
         if ($userId === '') {
             return ApiResponse::create(401, 'auth.required')
                 ->withMessage(__admin('answers.common.authRequired'));

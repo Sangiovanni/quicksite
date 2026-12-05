@@ -143,6 +143,25 @@ function loadUsersConfig(): array {
 }
 
 /**
+ * One account's record by its id, or null when no account has it.
+ *
+ * For the people files alone (this file and the panel's account functions):
+ * the record holds the password's hash and the private username, so no
+ * command, template or entry file is handed one. They hold a user id, and
+ * ask a function of these files what they need to know of the account.
+ *
+ * Read from the accounts file at each call, never kept: a function that
+ * calls it while it holds the accounts' lock reads what the lock holds.
+ */
+function qs_user_record(string $userId): ?array {
+    if ($userId === '') {
+        return null;
+    }
+    $user = loadUsersConfig()['users'][$userId] ?? null;
+    return is_array($user) ? $user : null;
+}
+
+/**
  * Load a project's members.json (AUTHORITATIVE for access).
  * Defensive single-segment guard on $project; empty on anything unsafe.
  *
@@ -1051,9 +1070,9 @@ function qs_membership_repair_file_stale(string $content, int $now): ?bool {
  *
  * @return string|null role name, or null if the user has no membership
  */
-function resolveEffectiveRole(array $user): ?string {
-    $userId = $user['id'] ?? null;
-    if ($userId === null) {
+function resolveEffectiveRole(string $userId): ?string {
+    $user = qs_user_record($userId);
+    if ($user === null) {
         return null;
     }
     // Prefer the selected project, but only when that membership is real
@@ -1087,9 +1106,9 @@ function resolveEffectiveRole(array $user): ?string {
  *
  * @return string|null project id, or null if the user has no real membership
  */
-function resolveDefaultProject(array $user): ?string {
-    $userId = $user['id'] ?? null;
-    if ($userId === null) {
+function resolveDefaultProject(string $userId): ?string {
+    $user = qs_user_record($userId);
+    if ($user === null) {
         return null;
     }
     $selected = $user['selected_project'] ?? null;
@@ -1115,9 +1134,9 @@ function resolveDefaultProject(array $user): ?string {
  *
  * @return string[] project ids
  */
-function getUserProjectIds(array $user): array {
-    $userId = $user['id'] ?? null;
-    if ($userId === null) {
+function getUserProjectIds(string $userId): array {
+    $user = qs_user_record($userId);
+    if ($user === null) {
         return [];
     }
     $ids = [];
@@ -1323,21 +1342,26 @@ function qs_user_bump_generation(string $userId): ?int {
  * idle longer than `idle_ttl` is refused and its idle window is otherwise slid
  * forward as the caller works.
  *
- * Callers that receive an HTTP request from a browser must NOT use this alone —
- * a cookie travels on cross-site requests. Use validateBearerToken, which adds
- * the per-session token the caller can only know by having read a page of this
- * session. This function is the right one where no such request exists: the
- * admin panel resolving its own page, and surface B answering a plain iframe
- * navigation that carries no headers at all.
+ * A request a browser makes to the API must NOT be recognized by this alone —
+ * a cookie travels on cross-site requests. validateBearerToken adds the
+ * per-session token the caller can only know by having read a page of this
+ * session. This function alone is right where no such request exists: a panel
+ * page, and a preview answering a plain iframe navigation that carries no
+ * header at all.
  *
- * @return array ['valid'=>bool, 'user'=>array|null, 'userId'=>string|null,
- *                'token'=>string|null, 'error'=>string|null, 'code'=>string|null]
+ * The example implementation of the user interface is its one caller
+ * (identify(), for a page; through validateBearerToken for the API). The
+ * answer names the account and never holds its record.
+ *
+ * @return array ['valid'=>bool, 'userId'=>string|null, 'token'=>string|null,
+ *                'error'=>string|null, 'code'=>string|null,
+ *                'endsIn'=>int|null      seconds left before the session idles out,
+ *                'remember'=>bool        the sign-in asked to be remembered,
+ *                'renewed'=>bool         this call pushed the idle limit back,
+ *                'sessionId'=>string|null the session's id, the cookie's value]
  */
 function qs_session_auth(): array {
-    $refuse = static function (string $error, ?string $userId = null): array {
-        return ['valid' => false, 'user' => null, 'userId' => $userId, 'token' => null,
-                'error' => $error, 'code' => 'auth.unauthorized'];
-    };
+    $refuse = 'qs_session_refusal';
 
     $session = qs_session_snapshot();
     if ($session === null) {
@@ -1372,13 +1396,25 @@ function qs_session_auth(): array {
 
     // Slide the idle window, lazily — an ordinary request stays a lock-free
     // read, and a session in active use never expires under its user.
+    $renewed = false;
     if ($idle > (int)($knobs['idle_ttl'] / 10)) {
-        qs_session_touch();
+        $renewed = qs_session_touch();
     }
 
-    $user['id'] = $userId; // attach resolved id for downstream (authz, logging, ownership)
-    return ['valid' => true, 'user' => $user, 'userId' => $userId,
-            'token' => $session['token'], 'error' => null, 'code' => null];
+    return ['valid' => true, 'userId' => $userId,
+            'token' => $session['token'], 'error' => null, 'code' => null,
+            'endsIn' => $renewed ? $knobs['idle_ttl'] : max(0, $knobs['idle_ttl'] - $idle),
+            'remember' => $session['remember'], 'renewed' => $renewed, 'sessionId' => (string) session_id()];
+}
+
+/**
+ * The answer of a session that is not accepted: the one shape qs_session_auth()
+ * and validateBearerToken() refuse with.
+ */
+function qs_session_refusal(string $error, ?string $userId = null): array {
+    return ['valid' => false, 'userId' => $userId, 'token' => null,
+            'error' => $error, 'code' => 'auth.unauthorized',
+            'endsIn' => null, 'remember' => false, 'renewed' => false, 'sessionId' => null];
 }
 
 /**
@@ -1397,14 +1433,10 @@ function qs_session_auth(): array {
  * the cookie, so curl needs a cookie jar plus the header.
  *
  * @param string|null $authHeader The Authorization header value
- * @return array ['valid'=>bool, 'user'=>array|null, 'userId'=>string|null,
- *                'token'=>string|null, 'error'=>string|null, 'code'=>string|null]
+ * @return array qs_session_auth()'s answer
  */
 function validateBearerToken(?string $authHeader): array {
-    $refuse = static function (string $error, ?string $userId = null): array {
-        return ['valid' => false, 'user' => null, 'userId' => $userId, 'token' => null,
-                'error' => $error, 'code' => 'auth.unauthorized'];
-    };
+    $refuse = 'qs_session_refusal';
 
     // No header provided
     if (empty($authHeader)) {
@@ -1995,17 +2027,21 @@ function qs_auth_attempt_register(string $name, string $password): array {
  * authz" rule for actions. The role always comes from the AUTHORITATIVE
  * members.json. GLOBAL scope has no owner-gated rule: a global access:'owner'
  * would resolve target-independently as "owns ANY project anywhere" (see
- * QS_GLOBAL_ACCESS_GRANTING). Disabled users are already rejected in
- * validateBearerToken, before this runs.
+ * QS_GLOBAL_ACCESS_GRANTING). A disabled account is refused before this runs,
+ * when the request's caller is identified.
  *
- * @param array       $user             Resolved user (from validateBearerToken; must have 'id')
+ * @param string      $userId           The caller's user id, as the user interface answered it;
+ *                                       '' (nobody) is granted nothing, a global command included
  * @param string      $command          Command name being accessed
  * @param string|null $requestedProject Per-request projectId (required for a
  *                                       project-scoped command; ignored for global).
  *                                       Absent/empty on a project command → DENY.
  * @return bool
  */
-function hasPermission(array $user, string $command, ?string $requestedProject = null): bool {
+function hasPermission(string $userId, string $command, ?string $requestedProject = null): bool {
+    if ($userId === '') {
+        return false;
+    }
     $category = getCommandCategory($command);
     if ($category === null) {
         return false; // unmapped command → fail-closed
@@ -2028,7 +2064,7 @@ function hasPermission(array $user, string $command, ?string $requestedProject =
     if ($requestedProject === null || $requestedProject === '') {
         return false;
     }
-    $role = getUserRoleForProject((string)($user['id'] ?? ''), $requestedProject);
+    $role = getUserRoleForProject($userId, $requestedProject);
     if ($role === null) {
         return false; // not a member of THIS project → 403
     }
@@ -2048,10 +2084,10 @@ function hasPermission(array $user, string $command, ?string $requestedProject =
  * global set to add — there is no global access:'owner'. Project source
  * = selected_project (a UX view; authorization itself uses the per-request URL project).
  *
- * @param array $user Resolved user (must have 'id')
+ * @param string $userId The account's id
  * @return array ['role' => string|null, 'commands' => string[]]
  */
-function getTokenPermissions(array $user): array {
+function getTokenPermissions(string $userId): array {
     $categories = loadCategoriesConfig();
 
     // Commands every authenticated user may run (global, a GRANTING access rule).
@@ -2065,7 +2101,7 @@ function getTokenPermissions(array $user): array {
         }
     }
 
-    $role = resolveEffectiveRole($user);
+    $role = resolveEffectiveRole($userId);
 
     if ($role === null) {
         // No membership anywhere: only the any-auth globals.
@@ -2182,35 +2218,6 @@ function handlePreflightRequest(): void {
         ]);
         exit;
     }
-}
-
-/**
- * Resolve the current request's full auth context — the session cookie plus the
- * Authorization header that proves the caller read a page of it.
- *
- * @return array|null the full validateBearerToken success shape
- *                    (user / userId / token), or null when unauthenticated
- */
-function getCurrentAuth(): ?array {
-    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
-    if (empty($authHeader) && function_exists('apache_request_headers')) {
-        $headers = apache_request_headers();
-        $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? null;
-    }
-    $result = validateBearerToken($authHeader);
-    return $result['valid'] ? $result : null;
-}
-
-/**
- * Resolve the current request's USER from the Authorization header.
- * For commands that need the caller's identity (e.g. createProject owner).
- * Returns null if unauthenticated / unresolved / disabled.
- *
- * @return array|null Resolved user (with 'id') or null
- */
-function getCurrentUser(): ?array {
-    $auth = getCurrentAuth();
-    return $auth !== null ? $auth['user'] : null;
 }
 
 /**

@@ -4351,7 +4351,7 @@ $GLOBALS['__help_commands'] = [
             '500.members.integrity' => 'members.json missing/unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the invitation',
             '400.validation.unencodable' => 'The note is not valid UTF-8 text.',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.'
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
         ],
         'notes' => 'The invitee sees the invitation in their membership inbox in the admin panel and accepts or declines it there - neither answer is a command. The rank check runs inside the members.json write lock, so a concurrent demotion of the actor cannot be outrun. The invitee\'s cache gains a pending_invite mirror entry (display only - never an access input).'
     ],
@@ -4380,7 +4380,7 @@ $GLOBALS['__help_commands'] = [
             '404.invitation.not_found' => 'No pending INVITATION for this user (a direction "request" entry answers here too - use approve/denyJoinRequest for those)',
             '500.members.integrity' => 'members.json missing/unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the cancellation',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
         'notes' => 'Any admin/owner outranking the offered role may cancel - not just the original inviter (an owner can always clean up an admin\'s invitations; an admin cannot touch an owner-sent admin offer). Invites only: requests and proposals go through the adjudication lane.'
@@ -4426,7 +4426,7 @@ $GLOBALS['__help_commands'] = [
             '404.member.not_found' => 'This user is not a member',
             '500.members.integrity' => 'members.json missing/unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the change',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
         'notes' => 'Same-role no-op returns 200 with role_changed=false and writes nothing. The role is authoritative in members.json only. The member is told: their own users.php entry gains a role notice (role_change: the role they were last told of, the new role, the account that made the change and the date), which their membership inbox in the admin panel lists - the project, both roles and that account\'s name - until they dismiss it; the membership stays as it is. A second change before they dismiss it keeps the first role and takes the latest new role and account, and a change back to that first role takes the notice away. Writing the notice is secondary: members.json has already changed, and a failure is logged, never answered.'
@@ -4464,7 +4464,7 @@ $GLOBALS['__help_commands'] = [
             '500.members.integrity' => 'members.json missing/unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the removal',
             '400.validation.unencodable' => 'The note is not valid UTF-8 text.',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.'
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
         ],
         'notes' => 'Removal is effective immediately (the next request re-reads members.json). The removed user\'s sessions stay valid for their OTHER projects - membership, not authentication, is what was revoked.'
     ],
@@ -4517,7 +4517,7 @@ $GLOBALS['__help_commands'] = [
             '404.user.not_found' => 'The target no longer resolves in the user registry',
             '500.members.integrity' => 'The owner field and the owner role disagree - surfaced, never silently repaired',
             '500.server.file_write_failed' => 'Could not persist the rotation',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '403.authz.insufficient_rank' => 'Only the current owner can transfer ownership.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
@@ -4573,7 +4573,7 @@ $GLOBALS['__help_commands'] = [
             '500.members.integrity' => 'members.json unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the proposal',
             '400.validation.unencodable' => 'The note is not valid UTF-8 text.',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.'
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
         ],
         'notes' => 'The suggested role is capped at your OWN rank (a viewer proposes viewers, an editor up to editors - checked against your fresh in-lock rank); the validator re-checks canManageRole at approve. join_policy does NOT gate proposals (it gates only the self-service join-request door). On approval the proposal converts into a real invitation carried by the approver\'s rank, with you kept as sponsored_by; the person then accepts or declines like any invitee. Withdrawing your own proposal is an account operation, not a command - do it from your memberships page in the admin panel.'
     ],
@@ -4619,7 +4619,7 @@ $GLOBALS['__help_commands'] = [
             '409.request.void' => 'The requester\'s account or the proposal\'s sponsor is gone - the entry was pruned, nothing granted',
             '500.members.integrity' => 'members.json unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the approval',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
         'notes' => 'Approve-time re-validation mirrors the invitee\'s own accept step: approver rank in-lock (against the GRANTED role); target account must still exist; a sponsored entry\'s sponsor must still be a MEMBER (any rank - a demoted sponsor stays valid, a removed one voids the proposal). The optional role is the authority changeMemberRole already carries, folded into the approval as one atomic step. For a converted proposal the response carries converted_to_invitation=true and joined=false, and no approved notice is written: the invitation it became is the person\'s news. The approved notice is a mark on the person\'s member entry in their own users.php cache (notice: "approved"); the mirror write is secondary, so a lost write loses the notice, and no repair writes one back.'
@@ -4655,7 +4655,7 @@ $GLOBALS['__help_commands'] = [
             '500.members.integrity' => 'members.json unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the denial',
             '400.validation.unencodable' => 'The note is not valid UTF-8 text.',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.'
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
         ],
         'notes' => 'The refused notice shows the project id, never the site\'s name: the requester is not a member. The sponsor of a denied proposal gets no automatic notice (structural: their cache slot holds their membership) - the reason lives in this response and the command history.'
     ],
@@ -4692,7 +4692,7 @@ $GLOBALS['__help_commands'] = [
             '403.authz.insufficient_rank' => 'Caller lost the authority between dispatch and the write (re-checked in-lock)',
             '500.members.integrity' => 'members.json unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the policy',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
         'notes' => 'Same-value calls are a no-op (200, changed=false). PRIVACY TRADE, stated plainly: a project with an open policy is knockable-by-id - any authenticated account that guesses/knows the id can send a request and thereby confirm the project exists (the response carries an advisory note whenever the policy it sets is open). A closed project stays indistinguishable from a nonexistent one on the request lane.'
@@ -4720,7 +4720,7 @@ $GLOBALS['__help_commands'] = [
             '403.auth.forbidden' => 'Caller is not an admin/owner of this project (project.members category)',
             '500.members.unreadable' => 'members.json missing/corrupt - reconcile aborted (never prunes off a failed read)',
             '500.server.file_write_failed' => 'Could not persist the reconciled cache',
-            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses an unauthenticated request first with 401 auth.unauthorized, so this is reached when the session stops resolving between those two checks (revoked, disabled, expired), or when the command is executed in-process with no authenticated caller.'
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
         ],
         'notes' => 'MERGE-PRESERVE rule (the point of the command): member/pending_invite/pending_request are DERIVABLE from members.json and rebuilt from it; but refused/removed/deleted are TOMBSTONES that live ONLY in the user cache (members.json keeps no record of a refusal, kick, or dead project). Reconcile PRESERVES any tombstone for a user the authority no longer lists, and prunes only STALE POSITIVES (a cache claiming member/pending the authority contradicts). The approved notice on a member entry (an accepted join request, notice: "approved") is kept while the authority lists the user as a member, never added to an entry that lacks it, and pruned with an entry the authority contradicts; it is not counted apart. The role notice on a member entry (role_change, written when someone else changed the user\'s role: changeMemberRole, transferOwnership) follows the same rule. A rebuilt entry carries no project name (a name is read from the project when it is shown), so a name an older entry kept is dropped; a tombstone keeps the name it was written with. Aborts on an unreadable authority rather than wipe real memberships.'
     ],
@@ -7608,6 +7608,8 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'header' => 'Authorization: Bearer <session_token> - required alongside the cookie; it proves the caller is the one the session was handed to, which is what keeps a cookie-authenticated API safe from cross-site request forgery',
                 'session_token_format' => '64 hex characters; grants nothing on its own, and lives exactly as long as the session',
                 'public_commands' => ['help', 'login', 'register'],
+                'unauthorized' => '401 auth.unauthorized answers a command from nobody, with one message whatever was missing or refused (no cookie, no header, another session\'s token, an idle session, a disabled account): sign in again',
+                'user_interface' => 'who calls is asked of the installation\'s implementation of the user interface on every request; while that implementation cannot be used, every command answers 500 server.internal_error, help included, and the reason is in the PHP error log',
                 'registration' => 'POST /management/register (public) creates an account when auth.php registration.allow_self_registration is true (default: false); flood-controlled; sign in afterwards via login',
                 'role_system' => [
                     'note' => 'Roles are PER PROJECT (config/members.json), fixed set, no superadmin. Rank order: viewer < editor < designer < developer < admin < owner. Each role holds everything the roles below it hold, and what its own line adds.',

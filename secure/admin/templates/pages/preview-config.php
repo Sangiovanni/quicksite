@@ -44,10 +44,10 @@ try {
     $__aiToolsManager = new WorkflowManager();
     $__aiToolsSpecs = $__aiToolsManager->listWorkflows();
     $__aiToolsAllowed = null;
-    // Resolve the caller's session to a user, then its effective commands.
-    $__aiToolsResolved = qs_session_auth();
-    if ($__aiToolsResolved['valid']) {
-        $__aiToolsPerms = getTokenPermissions($__aiToolsResolved['user']);
+    // The caller's effective commands, when someone is signed in.
+    $__aiToolsCallerId = qs_caller_id();
+    if ($__aiToolsCallerId !== null) {
+        $__aiToolsPerms = getTokenPermissions($__aiToolsCallerId);
         $__aiToolsAllowed = $__aiToolsPerms['commands'] ?? null;
     }
     $__aiToolsCategoryOrder = $__aiToolsManager->categories();

@@ -25,6 +25,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -73,7 +74,7 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // The storage quota, before anything is written: what the backup copies, less
     // the older backups it removes, charged to the project's owner.
     if (qs_quota_storage_limited()) {
-        $callerId = (string)(getCurrentUser()['id'] ?? '');
+        $callerId = (string) qs_caller_id();
         $freed = 0;
         foreach ($toPrune as $old) {
             $freed += getDirectorySize($backupsDir . '/' . $old);

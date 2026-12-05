@@ -30,6 +30,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tr
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -97,7 +98,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             $incoming -= getDirectorySize($sourcePath . '/' . $item);
         }
         $incoming = max(0, $incoming);
-        $breach = qs_quota_check_storage((string)(getCurrentUser()['id'] ?? ''), $incoming, null, ['kind' => 'clone']);
+        $breach = qs_quota_check_storage((string) qs_caller_id(), $incoming, null, ['kind' => 'clone']);
         if ($breach !== null) {
             return ApiResponse::create(507, 'quota.storage_exceeded')
                 ->withMessage($breach['message'])
@@ -146,7 +147,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     // closed. The source roster is intentionally discarded (a clone is a new,
     // independent project — re-invite collaborators explicitly).
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    $clonerId = getCurrentUser()['id'] ?? null;
+    $clonerId = qs_caller_id();
     if (!qs_project_birth_write_members($targetPath, $clonerId)) {
         // Files exist but the trust file could not be minted — an ownerless
         // project is inaccessible; roll back rather than orphan it.

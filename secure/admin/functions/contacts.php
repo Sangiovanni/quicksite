@@ -67,6 +67,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 // Every answer here is said in the panel's words (answers.contacts), in the
 // language of the panel that asked (qs_admin_json_boot()).
 require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
@@ -166,13 +167,13 @@ function qs_contacts_normalise($raw): array {
  * @return ApiResponse contacts[] of {user_id, name, added}
  */
 function qs_contacts_list(): ApiResponse {
-    $user = getCurrentUser();
-    if ($user === null) {
+    $me = qs_caller_id();
+    if ($me === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
     }
 
-    $contacts = qs_contacts_normalise($user['contacts'] ?? null);
+    $contacts = qs_contacts_normalise(qs_user_record($me)['contacts'] ?? null);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage(__admin('answers.contacts.listed'))
@@ -197,12 +198,11 @@ function qs_contacts_list(): ApiResponse {
  * @return ApiResponse
  */
 function qs_contacts_add(array $params): ApiResponse {
-    $user = getCurrentUser();
-    if ($user === null) {
+    $me = qs_caller_id();
+    if ($me === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
     }
-    $me = (string)($user['id'] ?? '');
 
     $targetId = trim((string)($params['user_id'] ?? ''));
     if ($targetId === '') {
@@ -283,12 +283,11 @@ function qs_contacts_add(array $params): ApiResponse {
  * @return ApiResponse
  */
 function qs_contacts_remove(array $params): ApiResponse {
-    $user = getCurrentUser();
-    if ($user === null) {
+    $me = qs_caller_id();
+    if ($me === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
     }
-    $me = (string)($user['id'] ?? '');
 
     $targetId = trim((string)($params['user_id'] ?? ''));
     if ($targetId === '') {

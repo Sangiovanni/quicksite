@@ -197,8 +197,9 @@ page, and removes the copy.
   a preview records each photo it shows, and one whose photo changed is stale;
 - you are releasing a version: a preview records which engine built it, and one built
   by another engine is stale even when no template changed. The engine, here, is the
-  engine's source folder, every command file, the workflows a template's run goes
-  through, and this tool: a change to any of them makes every preview stale.
+  engine's source folder, every command file, the example implementation of the user
+  interface, the workflows a template's run goes through, and this tool: a change to
+  any of them makes every preview stale.
 
 A preview is never built by the panel: opening a page does not start a build.
 

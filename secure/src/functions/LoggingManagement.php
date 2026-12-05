@@ -332,12 +332,15 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
 
 /**
  * Create a log entry structure
+ *
+ * @param string $userId The caller's user id, '' for nobody: the entry's
+ *                       publisher, with the account's display name read by id
  */
 function createLogEntry(
     string $command,
     string $method,
     array $body,
-    array $tokenInfo,
+    string $userId,
     int $httpStatus,
     string $responseCode,
     float $startTime,
@@ -346,8 +349,8 @@ function createLogEntry(
 ): array {
     $duration = round((microtime(true) - $startTime) * 1000, 2);
 
-    // Publisher identity: the resolved user — the token no longer carries a
-    // name, so we record the stable userId + display name.
+    // Publisher identity: the caller's stable user id, and the account's
+    // display name read by that id ('Unknown' when there is none).
     return [
         'id' => generateLogId(),
         'timestamp' => date('c'), // ISO 8601 format
@@ -356,8 +359,8 @@ function createLogEntry(
         'params' => sanitizeLogParams($command, $urlParams, $query),
         'body' => sanitizeLogBody($command, $body),
         'publisher' => [
-            'user_id' => $tokenInfo['id'] ?? null,
-            'token_name' => $tokenInfo['name'] ?? 'Unknown'
+            'user_id' => $userId !== '' ? $userId : null,
+            'token_name' => function_exists('qs_public_user_ref') ? (qs_public_user_ref($userId)['name'] ?? 'Unknown') : 'Unknown'
         ],
         'result' => [
             'http_status' => $httpStatus,
@@ -571,12 +574,14 @@ function qs_log_day_files(string $dir, string $kind): array {
 
 /**
  * Log a command execution (main entry point)
+ *
+ * @param string $userId The caller's user id, '' for nobody
  */
 function logCommand(
     string $command,
     string $method,
     array $body,
-    array $tokenInfo,
+    string $userId,
     int $httpStatus,
     string $responseCode,
     float $startTime,
@@ -626,7 +631,7 @@ function logCommand(
     }
     
     $entry = createLogEntry(
-        $command, $method, $body, $tokenInfo, $httpStatus, $responseCode, $startTime,
+        $command, $method, $body, $userId, $httpStatus, $responseCode, $startTime,
         $urlParams, $query
     );
     return writeLogEntry($entry, $project);

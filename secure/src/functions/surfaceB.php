@@ -100,7 +100,9 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * there is no second path to keep in step. DO NOT reintroduce an existence test
  * ahead of the identity check below, here or in the caller.
  *
- * COOKIE ONLY. Identity here is the panel's session cookie and nothing else.
+ * A PAGE'S IDENTITY. The gate asks the user interface who calls on the page's
+ * surface, where the example recognizes the panel's session cookie and
+ * nothing else.
  * The gate used to also accept an `Authorization: Bearer` header, which under
  * Apache never arrives (the header is not forwarded to this surface unless the
  * deployment configures it) but under nginx does — the same code deciding
@@ -123,15 +125,29 @@ function qs_surface_b_gate(string $id, string $secure): ?int {
     }
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 
-    // Identity first, from the session cookie (see above), for every id: a project,
-    // an id naming nothing and a malformed id all walk this same check. Read
-    // without holding the session open, so the author's-site OAuth state store
-    // can still start its own session later in this same request.
-    $auth = qs_session_auth();
-    if (empty($auth['valid'])) {
+    require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+
+    // Identity first, for every id: a project, an id naming nothing and a
+    // malformed id all walk this same check. Who calls is the user interface's
+    // answer, asked on the page's surface: a preview is a plain navigation, so
+    // the example recognizes it by the session cookie alone, read without
+    // holding the session open, and the author's-site OAuth state store can
+    // still start its own session later in this same request. An
+    // implementation that cannot be used answers the crash page, for every id
+    // alike.
+    qs_user_boot('page', QS_FATAL_SHAPE_HTML);
+    // A preview is one person's view of a project of theirs: never cached.
+    // Sent for every id, admitted or not, so that both answers carry the same
+    // headers; a refusal and a served file state their own over these.
+    if (!headers_sent()) {
+        header('Expires: Thu, 19 Nov 1981 08:52:00 GMT');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+    }
+    $userId = qs_caller_id() ?? '';
+    if ($userId === '') {
         return 404; // no identity — indistinguishable from "no such project"
     }
-    $userId = $auth['user']['id'] ?? '';
     // The shape rule is this function's own precondition, since it is handed raw URL
     // segments: the one id rule, is_valid_project_name(). The role is read from the
     // roster itself, which knows nothing of that rule, so a malformed id — one holding

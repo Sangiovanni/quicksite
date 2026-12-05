@@ -18,8 +18,7 @@
 $baseUrl = rtrim(BASE_URL, '/');
 
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-$__myAuth = qs_session_auth();
-$__myUserId = !empty($__myAuth['valid']) ? (string)($__myAuth['userId'] ?? '') : '';
+$__myUserId = (string) qs_caller_id();
 $__project  = (string)($router->getCurrentProject() ?? '');
 $__myRole   = $router->getTokenRole();          // role on the EDITED project
 $__myRank   = roleRank((string)$__myRole);      // 0 when not a member

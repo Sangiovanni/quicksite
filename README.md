@@ -551,7 +551,8 @@ has nothing to overwrite them with: everything under
 `secure/management/config/` that is yours rather than shipped — `users.php`,
 `auth.php`, `roles.php`, `environment.php`, `operator.php`, `quota.php`,
 `console.php`, `embed-security.php`, `import-policy.php` — the
-server-side secrets in `secure/admin/config/`, your logs, and every project
+server-side secrets in `secure/admin/config/`, your own implementation of the
+user interface in `secure/user/` when you have one, your logs, and every project
 under `secure/projects/`. Git only knows tracked files, so it cannot reach any
 of them. What it *does* replace is the `.example` template beside each of those,
 which is the shipped documentation of the defaults and is meant to move.

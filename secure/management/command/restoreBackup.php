@@ -24,6 +24,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -105,7 +106,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     // snapshot, less what they replace and, when asked, the backup itself. A
     // restore that does not fit is refused, and the refusal names both ways out.
     if (qs_quota_storage_limited()) {
-        $callerId = (string)(getCurrentUser()['id'] ?? '');
+        $callerId = (string) qs_caller_id();
         $incoming = qs_backup_measure($backupPath, $items) + ($createBackup ? qs_backup_measure($projectPath) : 0);
         $freed = qs_backup_measure($projectPath, $items) + ($deleteBackup ? getDirectorySize($backupPath) : 0);
         $breach = qs_quota_check_storage(qs_quota_storage_owner($projectName, $callerId), $incoming, $callerId,

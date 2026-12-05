@@ -508,23 +508,26 @@ function qs_session_destroy(): void {
  * Slide the idle window forward. Called lazily — only once the stamp is older
  * than a tenth of the idle TTL — so an ordinary request stays a lock-free read
  * and a long working session still never expires under the user.
+ *
+ * @return bool whether the idle window was pushed back
  */
-function qs_session_touch(): void {
+function qs_session_touch(): bool {
     if (headers_sent() || !qs_session_present()) {
-        return; // a write here could need a Set-Cookie we can no longer send
+        return false; // a write here could need a Set-Cookie we can no longer send
     }
     $alreadyOpen = session_status() === PHP_SESSION_ACTIVE;
     if (!$alreadyOpen && !qs_session_boot(true)) {
-        return;
+        return false;
     }
     if (!isset($_SESSION['qs_uid'])) {
-        return;
+        return false;
     }
     $_SESSION['qs_seen'] = time();
     if (!$alreadyOpen) {
         session_write_close();
     }
     qs_session_cache_reset();
+    return true;
 }
 
 // ============================================================================

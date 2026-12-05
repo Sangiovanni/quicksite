@@ -136,8 +136,9 @@ function qs_tp_text(string $file): string {
 function qs_tp_engine(): string {
     $files = [];
     // The engine's source, and every command: a template's run sends commands, and the build is one. The whole folder is
-    // read, so a command a template comes to send later is covered with no edit here.
-    foreach ([QS_TP_SECURE . '/src', QS_TP_SECURE . '/management/command'] as $dir) {
+    // read, so a command a template comes to send later is covered with no edit here. And the example implementation of
+    // the user interface, which every request of a run asks who calls.
+    foreach ([QS_TP_SECURE . '/src', QS_TP_SECURE . '/management/command', QS_TP_SECURE . '/user-examples'] as $dir) {
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $f) {
             if ($f->isFile()) $files[] = str_replace('\\', '/', $f->getPathname());
         }
@@ -463,7 +464,7 @@ try {
     foreach (['init.php', '.htaccess', 'admin', 'management', 'p'] as $entry) {
         qs_tp_copy("$public/$entry", "$temp/$publicName/$entry", ['assets/template-previews/']);
     }
-    foreach (['admin', 'src', 'snippets'] as $entry) qs_tp_copy(QS_TP_SECURE . "/$entry", "$temp/$secureName/$entry", ['config/']);
+    foreach (['admin', 'src', 'snippets', 'user-examples'] as $entry) qs_tp_copy(QS_TP_SECURE . "/$entry", "$temp/$secureName/$entry", ['config/']);
     foreach (glob(QS_TP_SECURE . '/admin/config/*.example') ?: [] as $f) qs_tp_copy($f, "$temp/$secureName/admin/config/" . basename($f));
     qs_tp_copy(QS_TP_SECURE . '/management', "$temp/$secureName/management", ['config/']);
     foreach (glob(QS_TP_SECURE . '/management/config/*') ?: [] as $f) {

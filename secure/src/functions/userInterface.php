@@ -1,0 +1,184 @@
+<?php
+/**
+ * The user interface, as the engine's own code reaches it.
+ *
+ * Everything the engine knows about who calls, it learns from the user
+ * interface: PHP interfaces (<secure>/src/classes/user/User*.php) that an
+ * implementation keeps, the example's in <secure>/user-examples/ or a
+ * deployer's own in <secure>/user/. The engine's one caller of it is
+ * QuickSite\People; this file is how an entry file, a command and a page
+ * use that caller.
+ *
+ *   qs_user_boot()   what an entry file calls once, before it reads anything
+ *                    of the request: it finds and checks the implementation,
+ *                    asks what it offers the request and who calls, and sends
+ *                    the cookies the answer asks for. A fault of the
+ *                    implementation answers the crash answer, there and then.
+ *   qs_caller_id()   who calls: the user id identify() answered, or null.
+ *                    Never a value a client sent.
+ *
+ * PRE-INIT SAFE: needs SECURE_FOLDER_PATH and nothing else of init.php, so the
+ * previews' gate can call it before the rest of the engine is bound.
+ */
+
+declare(strict_types=1);
+
+// The one scheme test (qs_request_is_https()), which every cookie's Secure asks.
+require_once __DIR__ . '/requestRuntime.php';
+// The crash answer, in each surface's own shape (qs_fatal_respond()).
+require_once __DIR__ . '/errorHygiene.php';
+
+foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserRequest',
+          'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
+    require_once __DIR__ . '/../classes/user/' . $__qsUserClass . '.php';
+}
+unset($__qsUserClass);
+
+if (!function_exists('qs_people')) {
+    /**
+     * The request's one caller of the user interface, built the first time it is asked for: it reads the deployer's folder, <secure>/user, then the example's, <secure>/user-examples.
+     */
+    function qs_people(): \QuickSite\People
+    {
+        static $people = null;
+        return $people ??= new \QuickSite\People(SECURE_FOLDER_PATH . '/user', SECURE_FOLDER_PATH . '/user-examples');
+    }
+}
+
+if (!function_exists('qs_user_request')) {
+    /**
+     * What the engine hands the user interface about this request: its surface, whether it came over HTTPS, every header the client sent, its cookies and the client's address.
+     *
+     * Whether the request came over HTTPS is the one scheme test's answer
+     * (qs_request_is_https()): the web server's word, and a proxy's only where
+     * the deployment declares it. The address is the web server's REMOTE_ADDR
+     * alone. A header such as X-Forwarded-For is handed over as a header among
+     * the others, and decides neither.
+     *
+     * A header is read from PHP's HTTP_<NAME> value, its underscores as
+     * hyphens, in lower case; Content-Type and Content-Length, which PHP holds
+     * without HTTP_; and Authorization where the web server keeps it out of
+     * HTTP_AUTHORIZATION (after a rewrite, or under Apache's module). A cookie
+     * is read from the Cookie header as it was sent, nothing decoded: of two
+     * cookies of one name, the first.
+     *
+     * @param string $surface api for a command and the panel's JSON endpoints, page for a panel page and a project's preview
+     */
+    function qs_user_request(string $surface): \QuickSite\UserRequest
+    {
+        $headers = [];
+        foreach ($_SERVER as $key => $value) {
+            if (is_string($key) && is_string($value) && strlen($key) > 5 && strncmp($key, 'HTTP_', 5) === 0) {
+                $headers[strtolower(str_replace('_', '-', substr($key, 5)))] = $value;
+            }
+        }
+        foreach (['CONTENT_TYPE' => 'content-type', 'CONTENT_LENGTH' => 'content-length'] as $key => $name) {
+            if (is_string($_SERVER[$key] ?? null) && $_SERVER[$key] !== '') {
+                $headers[$name] = $_SERVER[$key];
+            }
+        }
+        if (($headers['authorization'] ?? '') === '') {
+            $authorization = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+            if ((!is_string($authorization) || $authorization === '') && function_exists('apache_request_headers')) {
+                $sent = apache_request_headers();
+                $authorization = is_array($sent) ? ($sent['Authorization'] ?? $sent['authorization'] ?? null) : null;
+            }
+            if (is_string($authorization) && $authorization !== '') {
+                $headers['authorization'] = $authorization;
+            } else {
+                unset($headers['authorization']);
+            }
+        }
+        ksort($headers, SORT_STRING);
+
+        $cookies = [];
+        $sent = $_SERVER['HTTP_COOKIE'] ?? '';
+        foreach (explode(';', is_string($sent) ? $sent : '') as $pair) {
+            $parts = explode('=', $pair, 2);
+            $name = trim($parts[0], " \t");
+            if (count($parts) === 2 && $name !== '' && !array_key_exists($name, $cookies)) {
+                $cookies[$name] = trim($parts[1], " \t");
+            }
+        }
+
+        $address = $_SERVER['REMOTE_ADDR'] ?? '';
+        return new \QuickSite\UserRequest($surface, qs_request_is_https(), $headers, $cookies, is_string($address) ? $address : '');
+    }
+}
+
+if (!function_exists('qs_user_boot')) {
+    /**
+     * Asks the user interface about this request, once: finds the implementation and checks it, asks what it offers the request, then who calls, and queues the cookies the answer asks for, which go out with the request's answer, whatever it is.
+     *
+     * An entry file calls it before it reads anything of the request, so that
+     * an implementation that can't be used, or a wrong answer, stops every
+     * request with the crash answer of the entry's own shape, a public command
+     * included. Called again in the same request, it does nothing.
+     *
+     * @param string $surface api for a command and the panel's JSON endpoints, page for a panel page and a project's preview
+     * @param string $crashShape the shape of the entry's crash answer, one of the QS_FATAL_SHAPE_* constants
+     */
+    function qs_user_boot(string $surface, string $crashShape): void
+    {
+        if (\QuickSite\Caller::current() !== null) {
+            return;
+        }
+        try {
+            $caller = \QuickSite\Caller::identify(qs_people(), qs_user_request($surface));
+        } catch (\Throwable $fault) {
+            qs_user_crash($fault, $crashShape);
+        }
+        if (headers_sent()) {
+            return;
+        }
+        foreach ($caller->people->cookies($caller->userRequest) as $cookie) {
+            header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
+        }
+    }
+}
+
+if (!function_exists('qs_caller_id')) {
+    /**
+     * Who calls this request: the user id the user interface answered, or null for nobody, and null where no request was asked about (a tool, a script).
+     *
+     * It is the engine's only word on who calls: a user id, a role or a
+     * category a client sends is never read for it.
+     */
+    function qs_caller_id(): ?string
+    {
+        return \QuickSite\Caller::current()?->userId;
+    }
+}
+
+if (!function_exists('qs_caller_token')) {
+    /**
+     * The token the user interface answered for a page served to the caller, which the page's script sends back as Authorization: Bearer; null for nobody, and when the implementation answers none.
+     */
+    function qs_caller_token(): ?string
+    {
+        return \QuickSite\Caller::current()?->token;
+    }
+}
+
+if (!function_exists('qs_user_crash')) {
+    /**
+     * Answers the crash answer for a fault of the user interface, in the entry's own shape, and ends the request; the line that says what is wrong goes to PHP's error log.
+     *
+     * The line names the method, each error's code and its place in the
+     * answer, and never a value of the answer: UserContractException's
+     * message is built that way. Of anything else thrown, the line keeps the
+     * class and where it was thrown, never its message, which may hold
+     * anything. The fault is caught here, not left to PHP, whose own text of
+     * an uncaught exception writes a trace that may hold the values of
+     * arguments.
+     */
+    function qs_user_crash(\Throwable $fault, string $shape): never
+    {
+        $line = $fault instanceof \QuickSite\UserContractException
+            ? $fault->getMessage()
+            : 'The user interface could not be asked: ' . get_debug_type($fault) . ', thrown at ' . $fault->getFile() . ':' . $fault->getLine() . '; its message is not kept.';
+        error_log('QuickSite: ' . $line);
+        qs_fatal_respond($shape, get_debug_type($fault), $line, $fault->getFile(), $fault->getLine());
+        exit;
+    }
+}

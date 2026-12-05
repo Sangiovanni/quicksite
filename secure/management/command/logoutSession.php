@@ -26,10 +26,11 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 function __command_logoutSession(array $params = [], array $urlParams = []): ApiResponse {
-    $auth = getCurrentAuth();
-    if ($auth === null) {
+    $callerId = qs_caller_id();
+    if ($callerId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage('Authentication required');
     }
@@ -37,7 +38,7 @@ function __command_logoutSession(array $params = [], array $urlParams = []): Api
     $everywhere = !empty($params['everywhere']);
     $othersEnded = false;
     if ($everywhere) {
-        $generation = qs_user_bump_generation((string)$auth['userId']);
+        $generation = qs_user_bump_generation($callerId);
         if ($generation === null) {
             return ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage('Could not end the account\'s other sessions');
@@ -53,8 +54,8 @@ function __command_logoutSession(array $params = [], array $urlParams = []): Api
     qs_security_log(
         QS_SEC_SIGNOUT,
         ['everywhere' => $everywhere, 'other_sessions_ended' => $othersEnded],
-        (string)$auth['userId'],
-        $auth['user']['name'] ?? null
+        $callerId,
+        qs_public_user_ref($callerId)['name']
     );
 
     qs_session_destroy();

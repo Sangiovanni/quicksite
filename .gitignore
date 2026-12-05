@@ -258,3 +258,9 @@ secure/projects/*/public/scripts/qs-*.js
 
 # Logs
 secure/logs/
+
+# The user interface. secure/user/ is the deployer's own implementation, or
+# their settings for the example: theirs alone. secure/data/ is what an
+# implementation writes (accounts, sessions): data, never PHP.
+secure/user/
+secure/data/user-examples/

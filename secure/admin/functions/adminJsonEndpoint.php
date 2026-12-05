@@ -27,17 +27,18 @@ if (!function_exists('qs_admin_json_boot')) {
     /**
      * Register fatal handling, set the JSON headers, and resolve the caller.
      *
-     * Authenticates exactly like /management does: the session cookie AND the
-     * per-session token in the Authorization header. These endpoints run engine
-     * code in-process, so they must not be reachable on a weaker credential
-     * than the commands themselves.
+     * Asks who calls exactly as /management does: the user interface's answer,
+     * on the API's surface (qs_user_boot()). These endpoints run engine code
+     * in-process, so they must not be reachable on a weaker proof than the
+     * commands themselves. An implementation that cannot be used answers this
+     * surface's crash answer.
      *
-     * Exits 401 when the caller is not authenticated — a caller that gets a
-     * return value is always authenticated.
+     * Exits 401 when nobody is recognized — a caller that gets a return value
+     * is always recognized.
      *
-     * @return array The resolved user (has 'id'), never null.
+     * @return string The caller's user id, never empty.
      */
-    function qs_admin_json_boot(): array {
+    function qs_admin_json_boot(): string {
         // A fatal anywhere below (a malformed project config.php is enough) would
         // otherwise leave the status at 200 and let PHP print its own error,
         // absolute filesystem path included, as the body. Registered as early as
@@ -57,20 +58,16 @@ if (!function_exists('qs_admin_json_boot')) {
 
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 
-        $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-        if ($authHeader === '' && function_exists('apache_request_headers')) {
-            $headers = apache_request_headers();
-            $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
-        }
-        $tokenValidation = validateBearerToken($authHeader !== '' ? $authHeader : null);
-        $tokenInfo = $tokenValidation['valid'] ? $tokenValidation['user'] : null;
+        require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+        qs_user_boot('api', QS_FATAL_SHAPE_ERROR);
+        $callerId = qs_caller_id();
 
-        if ($tokenInfo === null) {
+        if ($callerId === null) {
             http_response_code(401);
             echo json_encode(['error' => __admin('answers.unauthorized')]);
             exit;
         }
 
-        return $tokenInfo;
+        return $callerId;
     }
 }

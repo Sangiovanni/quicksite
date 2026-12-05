@@ -5,12 +5,12 @@
  * Exchanges username + password for a SESSION. The response sets the session
  * cookie and returns that session's TOKEN; every later request presents both —
  * the cookie as the credential, the token as `Authorization: Bearer` proving
- * the caller is the one the session was handed to (see AuthManagement's
- * validateBearerToken for why both are required). A command-line client needs a
+ * the caller is the one the session was handed to (AuthManagement.php says
+ * why both are required). A command-line client needs a
  * cookie jar: `curl -c jar -b jar`.
  *
  * PUBLIC + self-authenticating (listed in the dispatcher's $PUBLIC_COMMANDS —
- * the credentials in the body ARE the authentication; no session is consulted).
+ * the credentials in the body ARE the authentication; it runs whoever calls).
  *
  * Refusals are uniform (unknown username, wrong password, passwordless/
  * externally managed account, disabled user all yield the same 401) — no

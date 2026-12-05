@@ -53,13 +53,13 @@
 require_once __DIR__ . '/../../init.php';
 require_once SECURE_FOLDER_PATH . '/admin/functions/adminJsonEndpoint.php';
 
-$tokenInfo = qs_admin_json_boot();
+$callerId = qs_admin_json_boot();
 
 // A defined, benign working context from the caller's UX-default project (never
 // an authz input), so an account that is a member of nothing still gets an empty
 // context rather than a fatal. Same non-strict binding /admin and /admin/api use.
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-qs_load_project_context(resolveDefaultProject($tokenInfo) ?? '', false);
+qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
 
 // qs_format_size, used by the space-usage report.
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
@@ -134,7 +134,7 @@ switch ($key) {
     case 'change-password':    qs_account_change_password($body)->send();     break;
     case 'delete':             qs_account_delete($body)->send();              break;
     case 'space-usage':        qs_account_space_usage($body)->send();         break;
-    case 'permissions':        qs_account_permissions($tokenInfo)->send();    break;
+    case 'permissions':        qs_account_permissions($callerId)->send();     break;
 
     // ---- membership ---------------------------------------------------
     case 'invitations':        qs_membership_list_invitations()->send();      break;
@@ -148,7 +148,7 @@ switch ($key) {
 
     // ---- directory ----------------------------------------------------
     case 'find-user':          qs_directory_find_user($body)->send();         break;
-    case 'roles':              qs_directory_list_roles($tokenInfo)->send();   break;
+    case 'roles':              qs_directory_list_roles($callerId)->send();    break;
 
     // ---- contacts -----------------------------------------------------
     // The caller's OWN list of people they have already looked up. Never a

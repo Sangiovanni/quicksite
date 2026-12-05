@@ -15,6 +15,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';
 // be one more thing that can fail while we are trying to report a failure.
 require_once SECURE_FOLDER_PATH . '/src/functions/environment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/errorHygiene.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 // Prevent browsers from caching ANY API response (including 401/404/error responses).
 // Must be set before any output and before any early exit (auth failure, public command, etc.).
@@ -61,6 +62,20 @@ if ($origin) {
 }
 
 // ============================================================================
+// The user interface: its implementation checked, what it offers, who calls
+// ============================================================================
+// Before anything of the request is read, a public command included: an
+// implementation that cannot be used, or a wrong answer to either question,
+// stops every request with the crash answer, `help` too. Only what reads
+// nothing about the caller and writes nothing comes before it: the HTTPS-only
+// refusal (init.php), a CORS preflight and a refused origin (above).
+//
+// From here on the caller is qs_caller_id(): the user id the user interface
+// answered, or nobody. A user id, a role or a category a client sends is never
+// read for it.
+qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
+
+// ============================================================================
 // Public Routes (no authentication required)
 // ============================================================================
 // `login` is public because it is SELF-authenticating: the credentials in its
@@ -104,32 +119,22 @@ if ($earlyCommand && in_array($earlyCommand, $PUBLIC_COMMANDS, true)) {
 // ============================================================================
 // Authentication
 // ============================================================================
-$authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+$callerId = qs_caller_id();
 
-// Apache sometimes puts it in a different place
-if (!$authHeader && function_exists('apache_request_headers')) {
-    $headers = apache_request_headers();
-    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? null;
-}
-
-$authResult = validateBearerToken($authHeader);
-
-if (!$authResult['valid']) {
-    // Both halves are required — the session cookie AND the session token in
-    // the header. A caller missing either is told the same thing: sign in.
+if ($callerId === null) {
+    // Nobody was recognized. Why is the user interface's own business, so a
+    // caller is told one thing, whatever was missing or refused: sign in.
     // $earlyCommand is what the URL asked for, parsed above and NOT yet checked
     // against the routable list — the caller is unauthenticated, so nothing here
     // is trusted. It is passed only so the security record says what was being
     // reached for; an unroutable name is itself worth seeing in that trail.
     sendUnauthorizedResponse(
-        $authResult['error'],
+        'Not signed in, or the session has ended.',
         'Sign in with the login command, then send its session cookie plus the header: Authorization: Bearer <session_token>',
-        $authResult['code'] ?? 'auth.unauthorized',
+        'auth.unauthorized',
         $earlyCommand
     );
 }
-
-$currentUser = $authResult['user'];
 
 // ============================================================================
 // Did PHP throw this request's body away?
@@ -255,13 +260,13 @@ $logQuery     = $_GET;
 // the request ends, with its HTTP status and QS_LOG_STREAMED_CODE. Gating on the
 // callback rather than on a list of commands covers any download added later.
 $qsCommandLogged = false;
-$qsLogCommand = function ($status, $responseCode) use ($command, $currentUser, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery, &$qsCommandLogged) {
+$qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery, &$qsCommandLogged) {
     $qsCommandLogged = true;
     logCommand(
         $command,
         $_SERVER['REQUEST_METHOD'],
         $requestBody,
-        $currentUser,
+        $callerId,
         $status,
         $responseCode,
         $commandStartTime,
@@ -299,7 +304,7 @@ if ($commandScope === 'project') {
     // Membership + role, one authoritative check. A non-member, a stranger's
     // projectId, a non-existent project, and an under-privileged member ALL yield
     // the same 403 — no oracle for existence, membership, or role level.
-    if (!hasPermission($currentUser, $command, $requestedProject)) {
+    if (!hasPermission($callerId, $command, $requestedProject)) {
         sendForbiddenResponse($command);
     }
     // Authorized member only: bind PROJECT_PATH to their project for the command.
@@ -309,8 +314,8 @@ if ($commandScope === 'project') {
     // context from the caller's UX-default project (tolerant — a zero-membership
     // user still gets a defined, empty context; never dies, never leaks). This is
     // NOT an authz input — global access is decided by the category's access rule.
-    qs_load_project_context(resolveDefaultProject($currentUser) ?? '', false);
-    if (!hasPermission($currentUser, $command, null)) {
+    qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
+    if (!hasPermission($callerId, $command, null)) {
         sendForbiddenResponse($command);
     }
 }
@@ -324,7 +329,7 @@ if ($commandScope === 'project') {
 // left of each window in its headers. Per account, never per project: another
 // account's allowance never moves with this one's (quota.php).
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-$__qsRateRefusal = qs_write_rate_admit((string)($currentUser['id'] ?? ''), $command);
+$__qsRateRefusal = qs_write_rate_admit($callerId, $command);
 if ($__qsRateRefusal !== null) {
     $__qsRateRefusal->send();
 }

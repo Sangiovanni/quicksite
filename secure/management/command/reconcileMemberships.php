@@ -34,6 +34,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution or direct PHP call
@@ -50,8 +51,7 @@ function __command_reconcileMemberships(array $params = [], array $urlParams = [
     }
     $project = PROJECT_NAME;
 
-    $actor = getCurrentUser();
-    if (($actor['id'] ?? null) === null) {
+    if (qs_caller_id() === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage('Authentication required');
     }

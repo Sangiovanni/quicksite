@@ -28,6 +28,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthStateStore.php';  // _oauthIsHttps
 require_once SECURE_FOLDER_PATH . '/src/functions/requestRuntime.php';  // qs_request_host
 require_once SECURE_FOLDER_PATH . '/src/functions/renderBootstrap.php'; // qs_render_public_base
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /** True when ROUTES holds the literal segment chain. */
 function __listOAuthProviders_routeExists(array $routes, array $segments): bool {
@@ -50,9 +51,9 @@ function __listOAuthProviders_keySet(?array $set): array {
 }
 
 function __command_listOAuthProviders(array $params = [], array $urlParams = []): ApiResponse {
-    $user = getCurrentUser();
-    $canManage = $user !== null && defined('PROJECT_NAME')
-        && hasPermission($user, 'setOAuthCredentials', (string) PROJECT_NAME);
+    $userId = qs_caller_id();
+    $canManage = $userId !== null && defined('PROJECT_NAME')
+        && hasPermission($userId, 'setOAuthCredentials', (string) PROJECT_NAME);
 
     $routes  = defined('ROUTES') ? ROUTES : [];
     $keys    = qs_oauth_keys_read();

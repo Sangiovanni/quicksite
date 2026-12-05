@@ -58,8 +58,8 @@
      * A record's publisher is `{user_id, token_name}`.
      *
      * ⚠ `token_name` IS THE USER'S DISPLAY NAME, not an API token's name. It is
-     * written as `$tokenInfo['name'] ?? 'Unknown'`, and `$tokenInfo` is the
-     * resolved user — the token carries no name. The key is a
+     * written from the account that ran the command, read by its user id
+     * (`Unknown` when it has no name) — the token carries no name. The key is a
      * leftover from when it did; it is read here for what it actually holds.
      *
      * The old renderer passed this object straight to escapeHtml, which assigns

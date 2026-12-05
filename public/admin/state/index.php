@@ -30,13 +30,13 @@
 require_once __DIR__ . '/../../init.php';
 require_once SECURE_FOLDER_PATH . '/admin/functions/adminJsonEndpoint.php';
 
-$tokenInfo = qs_admin_json_boot();
+$callerId = qs_admin_json_boot();
 
 // A defined, benign working context from the caller's UX-default project (never
 // an authz input), so an account that is a member of nothing still gets an empty
 // context rather than a fatal. Same non-strict binding /admin and /admin/api use.
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-qs_load_project_context(resolveDefaultProject($tokenInfo) ?? '', false);
+qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
 
 // The key being written: /admin/state/<key>, with the PUBLIC_FOLDER_SPACE
 // segments and the 'admin'/'state' prefix peeled off exactly as /admin/api does.
@@ -70,15 +70,15 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
 
 switch ($key) {
     case 'selected-project':
-        qs_admin_set_selected_project($tokenInfo, (string)($body['project'] ?? ''))->send();
+        qs_admin_set_selected_project($callerId, (string)($body['project'] ?? ''))->send();
         break;
 
     case 'project-star':
-        qs_admin_set_project_star($tokenInfo, is_string($body['project'] ?? null) ? $body['project'] : '', $body['starred'] ?? null)->send();
+        qs_admin_set_project_star($callerId, is_string($body['project'] ?? null) ? $body['project'] : '', $body['starred'] ?? null)->send();
         break;
 
     case 'panel-mode':
-        qs_admin_set_panel_mode($tokenInfo, $body['mode'] ?? null)->send();
+        qs_admin_set_panel_mode($callerId, $body['mode'] ?? null)->send();
         break;
 
     default:

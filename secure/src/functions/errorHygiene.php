@@ -92,61 +92,80 @@ function qs_register_fatal_handler(string $shape = QS_FATAL_SHAPE_ENVELOPE): voi
             return;
         }
 
-        // Discard whatever the failing request had already produced —
-        // a half-written JSON body, a PHP error already printed into the
-        // buffer, or stray bytes from a require. The same discipline
-        // ApiResponse::send() applies on the success path.
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-
-        // headers_sent() is the one case nothing can repair: the status and
-        // content-type are already on the wire. Emitting a JSON body after a
-        // PHP error has been flushed would append confusion to a leak rather
-        // than replacing it, so stop instead — the error log still has it.
-        if (headers_sent()) {
-            return;
-        }
-
-        http_response_code(500);
-        header('Cache-Control: no-store');
-
-        // The ONLY place any of this detail is allowed out, and only when the
-        // install has deliberately declared itself a development install.
-        // function_exists() because a fatal early enough to beat the require at
-        // the top of this file must still produce the SAFE body.
-        $debug = (function_exists('qs_is_development') && qs_is_development())
-            ? [
-                'type'    => qs_fatal_type_name($error['type']),
-                'message' => $error['message'],
-                'file'    => $error['file'],
-                'line'    => $error['line'],
-            ]
-            : null;
-
-        if ($shape === QS_FATAL_SHAPE_HTML || $shape === QS_FATAL_SHAPE_SITE) {
-            header('Content-Type: text/html; charset=utf-8');
-            echo $shape === QS_FATAL_SHAPE_SITE
-                ? qs_fatal_site_page($debug)
-                : qs_fatal_html_page($debug);
-            return;
-        }
-
-        header('Content-Type: application/json');
-        $body = $shape === QS_FATAL_SHAPE_ERROR
-            ? ['error' => 'Internal server error']
-            : [
-                'status'  => 500,
-                'code'    => 'server.internal_error',
-                'message' => 'A fatal error occurred while processing the request',
-                'data'    => null,
-            ];
-        if ($debug !== null) {
-            $body['debug'] = $debug;
-        }
-
-        echo json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        qs_fatal_respond($shape, qs_fatal_type_name($error['type']), (string) $error['message'], (string) $error['file'], (int) $error['line']);
     });
+}
+
+/**
+ * Answer the 500 a request that cannot be completed gets, in its surface's own
+ * shape, and nothing about what went wrong.
+ *
+ * The one writer of that answer. The fatal handler above calls it for a PHP
+ * fatal, and the user interface's caller for an implementation it cannot use or
+ * an answer that does not keep the contract (qs_user_crash()), so a client
+ * reads the same thing whichever of the two stopped the request.
+ *
+ * @param string $shape   One of the QS_FATAL_SHAPE_* constants.
+ * @param string $type    What failed, as the development block names it.
+ * @param string $message Its message. Shown ONLY on an install that declares
+ *                        itself a development install, like the file and line.
+ */
+function qs_fatal_respond(string $shape, string $type, string $message, string $file, int $line): void
+{
+    // Discard whatever the failing request had already produced —
+    // a half-written JSON body, a PHP error already printed into the
+    // buffer, or stray bytes from a require. The same discipline
+    // ApiResponse::send() applies on the success path.
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    // headers_sent() is the one case nothing can repair: the status and
+    // content-type are already on the wire. Emitting a JSON body after a
+    // PHP error has been flushed would append confusion to a leak rather
+    // than replacing it, so stop instead — the error log still has it.
+    if (headers_sent()) {
+        return;
+    }
+
+    http_response_code(500);
+    header('Cache-Control: no-store');
+
+    // The ONLY place any of this detail is allowed out, and only when the
+    // install has deliberately declared itself a development install.
+    // function_exists() because a fatal early enough to beat the require at
+    // the top of this file must still produce the SAFE body.
+    $debug = (function_exists('qs_is_development') && qs_is_development())
+        ? [
+            'type'    => $type,
+            'message' => $message,
+            'file'    => $file,
+            'line'    => $line,
+        ]
+        : null;
+
+    if ($shape === QS_FATAL_SHAPE_HTML || $shape === QS_FATAL_SHAPE_SITE) {
+        header('Content-Type: text/html; charset=utf-8');
+        echo $shape === QS_FATAL_SHAPE_SITE
+            ? qs_fatal_site_page($debug)
+            : qs_fatal_html_page($debug);
+        return;
+    }
+
+    header('Content-Type: application/json');
+    $body = $shape === QS_FATAL_SHAPE_ERROR
+        ? ['error' => 'Internal server error']
+        : [
+            'status'  => 500,
+            'code'    => 'server.internal_error',
+            'message' => 'A fatal error occurred while processing the request',
+            'data'    => null,
+        ];
+    if ($debug !== null) {
+        $body['debug'] = $debug;
+    }
+
+    echo json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 }
 
 /**

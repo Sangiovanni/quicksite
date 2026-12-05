@@ -25,6 +25,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 // Membership self-service is served from /admin/self and never touches the
 // command dispatcher. The three calls below record the acts that CHANGE WHO CAN
 // REACH A PROJECT; withdrawing a request, dismissing a notice and asking to join
@@ -59,8 +60,7 @@ function qs_membership_resolve(array $params, ?string &$project, ?string &$userI
             ->withMessage(__admin('answers.common.invalidProject'));
     }
 
-    $user = getCurrentUser();
-    $userId = $user['id'] ?? null;
+    $userId = qs_caller_id();
     if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
@@ -114,8 +114,7 @@ function qs_membership_roster_failure(?string $failure): ApiResponse {
  * @return ApiResponse invitations[] + requests[] + notices[]
  */
 function qs_membership_list_invitations(): ApiResponse {
-    $user = getCurrentUser();
-    $userId = $user['id'] ?? null;
+    $userId = qs_caller_id();
     if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
@@ -129,7 +128,7 @@ function qs_membership_list_invitations(): ApiResponse {
     $heal = []; // projectId => replacement mirror entry (drift → authority)
     $today = date('Y-m-d');
 
-    foreach (($user['projects'] ?? []) as $projectId => $entry) {
+    foreach ((qs_user_record($userId)['projects'] ?? []) as $projectId => $entry) {
         if (!is_array($entry)) {
             continue;
         }
@@ -675,8 +674,7 @@ function qs_membership_request_join(array $params): ApiResponse {
             ->withMessage(__admin('answers.common.invalidProject'));
     }
 
-    $user = getCurrentUser();
-    $userId = $user['id'] ?? null;
+    $userId = qs_caller_id();
     if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
@@ -684,7 +682,7 @@ function qs_membership_request_join(array $params): ApiResponse {
 
     // Acknowledgment gate (own cache only — no oracle): a standing refused/
     // removed tombstone for this project must be dismissed before re-asking.
-    $ownEntry = $user['projects'][$project] ?? null;
+    $ownEntry = qs_user_record($userId)['projects'][$project] ?? null;
     $ownStatus = is_array($ownEntry) ? ($ownEntry['status'] ?? 'member') : null;
     if ($ownStatus === 'refused' || $ownStatus === 'removed') {
         return ApiResponse::create(409, 'request.notice_pending')
@@ -864,8 +862,7 @@ function qs_membership_withdraw_request(array $params): ApiResponse {
  * @return ApiResponse proposals[] + proposal_count
  */
 function qs_membership_list_proposals(): ApiResponse {
-    $user = getCurrentUser();
-    $userId = $user['id'] ?? null;
+    $userId = qs_caller_id();
     if ($userId === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage(__admin('answers.common.authRequired'));
@@ -874,7 +871,7 @@ function qs_membership_list_proposals(): ApiResponse {
     $usersCfg = loadUsersConfig();
     $proposals = [];
 
-    foreach (getUserProjectIds($user) as $projectId) {
+    foreach (getUserProjectIds($userId) as $projectId) {
         $authority = loadProjectMembers($projectId);
         foreach (($authority['invitations'] ?? []) as $targetId => $inv) {
             if (!is_array($inv)) {

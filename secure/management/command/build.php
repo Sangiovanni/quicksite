@@ -41,6 +41,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/buildSiteRuntime.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 // Get optional parameters for renaming folders in build
 // Defaults are standard names (public/secure/''), NOT the QuickSite installation's own folder names
@@ -1444,7 +1445,7 @@ if ($buildSizeMB > $maxBuildSizeMB) {
 // The storage quota, once the build's size is known: charged to the project's
 // owner, and a build that does not fit is removed like any other failed one.
 if (qs_quota_storage_limited()) {
-    $quotaCallerId = (string)(getCurrentUser()['id'] ?? '');
+    $quotaCallerId = (string) qs_caller_id();
     $quotaBreach = qs_quota_check_storage(qs_quota_storage_owner((string) PROJECT_NAME, $quotaCallerId),
         $buildSizeBytes, $quotaCallerId, ['project' => (string) PROJECT_NAME, 'kind' => 'build', 'landed' => true]);
     if ($quotaBreach !== null) {

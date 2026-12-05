@@ -35,11 +35,11 @@
 $baseUrl = rtrim(BASE_URL, '/');
 
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+// qs_account_has_password(): whether the account has a password of its own.
+require_once SECURE_FOLDER_PATH . '/admin/functions/accountSelf.php';
 
-$__auth     = qs_session_auth();
-$__user     = !empty($__auth['valid']) ? ($__auth['user'] ?? []) : [];
-$__userId   = (string)($__auth['userId'] ?? '');
-$__name     = (string)($__user['name'] ?? '');
+$__userId   = (string) qs_caller_id();
+$__name     = (string)(qs_public_user_ref($__userId)['name'] ?? '');
 $__role     = $router->getTokenRole();     // role on the EDITED project, may be null
 $__project  = (string)($router->getCurrentProject() ?? '');
 
@@ -47,7 +47,7 @@ $__project  = (string)($router->getCurrentProject() ?? '');
 // current password nor set a new one, so both password-gated actions are
 // refused by the commands themselves. Say so up front instead of offering
 // forms that can only fail.
-$__hasLocalPassword = is_string($__user['password_hash'] ?? null) && ($__user['password_hash'] !== '');
+$__hasLocalPassword = qs_account_has_password($__userId);
 
 // The single source of the minimum — auth.php registration.min_password_length,
 // the same value the password change enforces server-side.

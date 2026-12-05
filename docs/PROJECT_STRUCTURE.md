@@ -68,12 +68,21 @@ quicksite/
 │   ├── src/                      # Shared engine code
 │   │   ├── classes/              # Core classes (ApiResponse, JsonToHtmlRenderer,
 │   │   │                         #   JsonToPhpCompiler, CssParser, Translator, etc.)
+│   │   │   └── user/             #   The user interface: the contract an implementation
+│   │   │                         #     keeps, and the engine's one caller of it
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.)
 │   │   ├── translations/         # The words QuickSite writes into a site as starting texts,
 │   │   │                         #   read by key: one file per language (en.json, fr.json)
 │   │   └── runtime/              # What ships to a SITE rather than running the engine
 │   │       ├── qs.js             #   the browser runtime, copied into every build
 │   │       └── site/index.php    #   a built site's front controller, copied verbatim
+│   ├── user-examples/            # The implementation of the user interface an installation
+│   │   │                         #   runs as shipped: who calls, and what they may run
+│   │   ├── implementation.php    #   Its entry
+│   │   └── classes/              #   Its parts
+│   ├── user/                     # A deployer's own implementation, when there is one: its
+│   │                             #   implementation.php runs in place of the example (gitignored)
+│   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
 │   ├── projects/                 # Project data: one folder per project, named by its id
 │   │   └── quicksite/            # The starter project as shipped. First run copies it to an
 │   │       │                     #   id drawn for the first account and leaves this folder as
@@ -170,6 +179,7 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked.
 - **`secure/management/config/`** holds the installation's own sensitive files — auth policy, the user registry, the first-run token, the import policy — and every one of those is gitignored. Session *files* are not here; they live under `secure/tmp/sessions/`. `auth.php` and `roles.php` are auto-created from `.example` templates on first load; `users.php` is written when the first account is created. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets, and each is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
