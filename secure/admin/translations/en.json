@@ -3627,6 +3627,7 @@
         "selectProperty": "Select property...",
         "searchProperties": "Search properties...",
         "useCustomProperty": "Use custom:",
+        "useCustomSelector": "Use custom:",
         "propertyAlreadyExists": "Property already exists",
         "noPropertiesFound": "No properties found",
         "clickToPickColor": "Click to pick color",

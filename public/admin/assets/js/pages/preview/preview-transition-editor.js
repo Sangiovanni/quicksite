@@ -7,8 +7,13 @@
  * that mismatch has already produced two wrong conclusions and one round of
  * verification steps for controls that do not exist. Its play triangle beside
  * an animation name is previewAnimation(); its "Preview Hover" button is
- * previewTransitionHover(), which hides this modal for the 1.5s the preview
- * runs, because it otherwise covers the very thing it is previewing.
+ * previewTransitionHover(), which steps this dialog's layer aside for the 1.5s the
+ * preview runs, because it otherwise covers the very thing it is previewing.
+ *
+ * The dialog is a box the panel's one modal shows (QuickSiteUtils.openModal):
+ * every way out goes through close(). Each list or popup it opens (the property
+ * selector, the colour picker, the keyframe list of + Add Animation) is drawn in
+ * its layer (QuickSiteUtils.popupHost()), and closes with it.
  *
  * Handles the State & Animation Editor modal for creating CSS transitions
  * and managing base/trigger state styles with animations.
@@ -44,6 +49,11 @@ window.PreviewTransitionEditor = (function() {
     let transitionEditorTransitionProps = [];
     let transitionEditorBaseAnimation = null;
     let transitionEditorTriggerAnimation = null;
+
+    // The dialog's handle while it is open (QuickSiteUtils.openModal); null when closed
+    let transitionEditorDialog = null;
+    // The keyframe list + Add Animation opens: { el, addBtn, onDocClick }, while it is open
+    let animationPicker = null;
 
     // DOM references
     let transitionEditorModal = null;
@@ -212,8 +222,16 @@ window.PreviewTransitionEditor = (function() {
         // Update labels to match current pseudo-class
         updateTriggerStateLabels();
 
-        // Show modal
-        transitionEditorModal?.classList.add('preview-keyframe-modal--visible');
+        // The panel's one modal: Escape, the backdrop, the × and Cancel close it through close(). The focus goes to
+        // its body (it scrolls, and its rows load after it opens), and back to what opened it.
+        if (transitionEditorModal && !transitionEditorDialog) {
+            const body = transitionEditorModal.querySelector('.transition-editor__body');
+            transitionEditorDialog = QuickSiteUtils.openModal(transitionEditorModal, {
+                focusable: () => QuickSiteUtils.focusables(transitionEditorModal),
+                first: body,
+                dismiss: close
+            });
+        }
 
         // Load selector states, and the rule's own transition into the controls
         await loadTransitionSelectorStates(selector, true);
@@ -227,10 +245,37 @@ window.PreviewTransitionEditor = (function() {
      * Close the Transition Editor
      */
     function close() {
-        transitionEditorModal?.classList.remove('preview-keyframe-modal--visible');
+        closePopups();
+        if (transitionEditorDialog) {
+            transitionEditorDialog.close();
+            transitionEditorDialog = null;
+        }
         transitionEditorSelector = null;
         transitionEditorMediaQuery = null;
         transitionEditorCallback = null;
+    }
+
+    /** Every list and popup the dialog opened, closed with it: the property selectors, the colour picker, the keyframe list. */
+    function closePopups() {
+        closeAnimationPicker(false);
+        [transitionBasePropSelector, transitionTriggerPropSelector].concat(Array.from(transitionRowPickers.values()))
+            .forEach((picker) => { if (picker && picker.isOpen) picker.close(); });
+        if (activeTransitionColorPicker) {
+            activeTransitionColorPicker.destroy();
+            activeTransitionColorPicker = null;
+        }
+        if (activeTransitionColorPickerInput?.parentNode) activeTransitionColorPickerInput.remove();
+        activeTransitionColorPickerInput = null;
+    }
+
+    /**
+     * Preview Hover's step aside: the dialog's layer hidden while the hover state shows on the page (true), and shown
+     * again with the focus back on Preview Hover (false). Escape meanwhile closes the dialog (openModal's keys).
+     */
+    function stepAside(aside) {
+        if (!transitionEditorDialog) return;
+        transitionEditorDialog.overlay.hidden = aside;
+        if (!aside) document.getElementById('transition-preview-btn')?.focus();
     }
 
     /**
@@ -631,14 +676,16 @@ window.PreviewTransitionEditor = (function() {
     }
 
     /** One keyframe the animation picker offers. */
-    function _renderAnimationPickerItem(name) {
-        return QSDom.el('div', {
+    /** One keyframe of + Add Animation's list: a button that adds it to the state. */
+    function _renderAnimationPickerItem(name, onPick) {
+        return QSDom.el('button', {
+            type: 'button',
             class: 'animation-picker-dropdown__item',
             'data-name': name,
-            style: 'padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--admin-border);'
+            onclick: onPick
         }, [
-            QSDom.el('span', { style: 'color: var(--admin-accent);', text: '@keyframes' }),
-            QSDom.el('span', { style: 'color: var(--admin-text);', text: name })
+            QSDom.el('span', { class: 'animation-picker-dropdown__kind', text: '@keyframes' }),
+            QSDom.el('span', { class: 'animation-picker-dropdown__name', text: name })
         ]);
     }
 
@@ -914,9 +961,12 @@ window.PreviewTransitionEditor = (function() {
         const propSelector = target === 'base' ? transitionBasePropSelector : transitionTriggerPropSelector;
         const valueInput = target === 'base' ? transitionBaseValueInput : transitionTriggerValueInput;
         const valueContainer = target === 'base' ? transitionBaseValueContainer : transitionTriggerValueContainer;
+        // The control that held the focus is hidden either way: the focus goes into the form, or back to + Add Property.
+        const hadFocus = !!form && form.contains(document.activeElement);
 
         if (toggle) toggle.style.display = show ? 'none' : '';
         if (form) form.style.display = show ? '' : 'none';
+        if (!show && hadFocus && toggle) toggle.focus();
 
         if (show) {
             if (propSelector) propSelector.setValue('');
@@ -936,6 +986,7 @@ window.PreviewTransitionEditor = (function() {
                     transitionTriggerValueInput = newInput;
                 }
             }
+            if (propSelector && propSelector.triggerEl) propSelector.triggerEl.focus();
         }
     }
 
@@ -986,55 +1037,69 @@ window.PreviewTransitionEditor = (function() {
             return;
         }
 
-        const existingDropdown = document.querySelector('.animation-picker-dropdown');
-        if (existingDropdown) existingDropdown.remove();
+        closeAnimationPicker(false);
 
         const addBtn = target === 'base' ? transitionBaseAnimAddBtn : transitionTriggerAnimAddBtn;
         if (!addBtn) return;
 
-        const rect = addBtn.getBoundingClientRect();
+        const items = keyframesData.map(kf => _renderAnimationPickerItem(kf.name, () => {
+            closeAnimationPicker(false);
+            addAnimationToSelector(target, kf.name);
+        }));
+        const dropdown = QSDom.el('div', { class: 'animation-picker-dropdown', role: 'group', 'aria-label': (addBtn.textContent || '').trim() }, items);
 
-        const dropdown = document.createElement('div');
-        dropdown.className = 'animation-picker-dropdown';
-        dropdown.style.cssText = `
-            position: fixed;
-            left: ${rect.left}px;
-            top: ${rect.bottom + 4}px;
-            background: var(--admin-bg-secondary);
-            border: 1px solid var(--admin-border);
-            border-radius: 6px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            z-index: 100002;
-            max-height: 200px;
-            overflow-y: auto;
-            min-width: 180px;
-        `;
+        // The keyframe the list gives the focus to is marked by a class of its own (as the property selector marks its
+        // row), so the mark shows whatever opened the list, a click included.
+        const focusItem = (item) => {
+            items.forEach((other) => other.classList.toggle('animation-picker-dropdown__item--current', other === item));
+            item.focus();
+        };
 
-        dropdown.replaceChildren(...keyframesData.map(kf => _renderAnimationPickerItem(kf.name)));
-
-        dropdown.querySelectorAll('.animation-picker-dropdown__item').forEach(item => {
-            item.addEventListener('click', () => {
-                const name = item.dataset.name;
-                addAnimationToSelector(target, name);
-                dropdown.remove();
-            });
-            item.addEventListener('mouseenter', () => {
-                item.style.background = 'var(--admin-surface-hover)';
-            });
-            item.addEventListener('mouseleave', () => {
-                item.style.background = '';
-            });
+        // The arrows move through the keyframes; Escape or Tab closes the list and gives the focus back to
+        // + Add Animation (Escape stays the list's: the dialog stays open), from where Tab moves on.
+        dropdown.addEventListener('keydown', (e) => {
+            const at = items.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                focusItem(items[(at + step + items.length) % items.length]);
+            } else if (e.key === 'Home' || e.key === 'End') {
+                e.preventDefault();
+                focusItem(items[e.key === 'Home' ? 0 : items.length - 1]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeAnimationPicker(true);
+            } else if (e.key === 'Tab') {
+                closeAnimationPicker(true);
+            }
         });
 
-        const closeDropdown = (e) => {
-            if (!dropdown.contains(e.target) && e.target !== addBtn) {
-                dropdown.remove();
-                document.removeEventListener('click', closeDropdown);
-            }
-        };
-        setTimeout(() => document.addEventListener('click', closeDropdown), 10);
+        // Drawn where a popup goes (the dialog's layer), under the button and aligned with it, as the property
+        // selector's list is (no width is read: the panel's three views are its stylesheet's); above the button
+        // when the screen has no room for it below.
+        QuickSiteUtils.popupHost(addBtn).appendChild(dropdown);
+        const rect = addBtn.getBoundingClientRect();
+        const height = dropdown.offsetHeight;
+        const top = rect.bottom + 4 + height > window.innerHeight - 8 ? Math.max(8, rect.top - 4 - height) : rect.bottom + 4;
+        dropdown.style.left = rect.left + 'px';
+        dropdown.style.top = top + 'px';
 
-        document.body.appendChild(dropdown);
+        const onDocClick = (e) => {
+            if (!dropdown.contains(e.target) && !addBtn.contains(e.target)) closeAnimationPicker(false);
+        };
+        setTimeout(() => document.addEventListener('click', onDocClick), 0);
+        animationPicker = { el: dropdown, addBtn: addBtn, onDocClick: onDocClick };
+        if (items[0]) focusItem(items[0]);
+    }
+
+    /** + Add Animation's list closed; `focusBack`: the focus to its button (Escape, Tab). */
+    function closeAnimationPicker(focusBack) {
+        if (!animationPicker) return;
+        const picker = animationPicker;
+        animationPicker = null;
+        document.removeEventListener('click', picker.onDocClick);
+        picker.el.remove();
+        if (focusBack && picker.addBtn.isConnected) picker.addBtn.focus();
     }
 
     /**
@@ -1067,6 +1132,8 @@ window.PreviewTransitionEditor = (function() {
 
                 renderAnimationSection(target);
                 refreshPreviewFrame();
+                // + Add Animation is hidden now: the focus goes to the state's ▶, shown in its place.
+                (target === 'base' ? transitionBaseAnimPreviewBtn : transitionTriggerAnimPreviewBtn)?.focus();
             } else {
                 showToast(result.message || QSPanelWords.t('preview.errorAddingAnimation'), 'error');
             }
@@ -1316,11 +1383,11 @@ window.PreviewTransitionEditor = (function() {
                 return;
             }
 
-            // Step out of the way. This modal sits over the middle of the page
+            // Step out of the way. This dialog sits over the middle of the page
             // behind a dimming backdrop, so previewing a hover state underneath
-            // it showed the author nothing. Hide it for the duration; the toast
-            // below says what is happening while it is gone.
-            transitionEditorModal?.classList.remove('preview-keyframe-modal--visible');
+            // it showed the author nothing. Its layer is hidden for the duration;
+            // the toast below says what is happening while it is gone.
+            stepAside(true);
 
             // Two separate waits, and they are not the same thing. The first is
             // how long the trigger styles stay applied; the second is a beat of
@@ -1356,7 +1423,7 @@ window.PreviewTransitionEditor = (function() {
                 // the gap too.
                 setTimeout(() => {
                     if (transitionEditorSelector) {
-                        transitionEditorModal?.classList.add('preview-keyframe-modal--visible');
+                        stepAside(false);
                     }
                 }, HOVER_SETTLE_MS);
             }, HOVER_HOLD_MS);
@@ -1367,7 +1434,7 @@ window.PreviewTransitionEditor = (function() {
             console.error('Failed to preview hover:', error);
             // Never leave the author staring at a modal that vanished.
             if (transitionEditorSelector) {
-                transitionEditorModal?.classList.add('preview-keyframe-modal--visible');
+                stepAside(false);
             }
         }
     }
@@ -1388,8 +1455,6 @@ window.PreviewTransitionEditor = (function() {
         // Preview button
         document.getElementById('transition-preview-btn')?.addEventListener('click', previewTransitionHover);
 
-        // Backdrop click
-        transitionEditorModal.querySelector('.preview-keyframe-modal__backdrop')?.addEventListener('click', close);
 
         // Pseudo-class select change
         transitionPseudoSelect?.addEventListener('change', async (e) => {
@@ -1464,6 +1529,7 @@ window.PreviewTransitionEditor = (function() {
                     toggleAddPropertyForm('base', false);
                 }
             } else if (e.key === 'Escape') {
+                e.preventDefault();
                 toggleAddPropertyForm('base', false);
             }
         });
@@ -1490,6 +1556,7 @@ window.PreviewTransitionEditor = (function() {
                     toggleAddPropertyForm('trigger', false);
                 }
             } else if (e.key === 'Escape') {
+                e.preventDefault();
                 toggleAddPropertyForm('trigger', false);
             }
         });
@@ -1546,6 +1613,6 @@ window.PreviewTransitionEditor = (function() {
 
         // Getters for current state
         getCurrentSelector: () => transitionEditorSelector,
-        isOpen: () => transitionEditorModal?.classList.contains('preview-keyframe-modal--visible')
+        isOpen: () => !!transitionEditorDialog
     };
 })();

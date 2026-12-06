@@ -3,36 +3,34 @@
      Lists all selectors (from PreviewSelectorBrowser's cache), filterable
      by substring; on confirm, writes the chosen keyframe's `animation:`
      property to the selected rule via setStyleRule with sensible defaults
-     ('<name> 1s ease;' — one-shot, no iteration count). -->
-<div class="apply-keyframe-modal" id="apply-keyframe-modal" hidden>
-    <div class="apply-keyframe-modal__backdrop" id="apply-keyframe-modal-backdrop"></div>
-    <div class="apply-keyframe-modal__dialog" role="dialog" aria-labelledby="apply-keyframe-modal-title">
-        <div class="apply-keyframe-modal__header">
-            <h3 class="apply-keyframe-modal__title" id="apply-keyframe-modal-title">
-                <span><?= adminEscape(__admin('preview.applyKeyframeTitle')) ?></span>
-                <code id="apply-keyframe-modal-name">@keyframes</code>
-                <span><?= adminEscape(__admin('preview.applyKeyframeTitleTo')) ?></span>
-            </h3>
-            <button type="button" class="admin-modal__close" id="apply-keyframe-modal-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+     ('<name> 1s ease;' — one-shot, no iteration count). A box the panel's one modal
+     (QuickSiteUtils.openModal) shows. -->
+<div class="apply-keyframe-modal__dialog" id="apply-keyframe-modal" role="dialog" aria-modal="true" aria-labelledby="apply-keyframe-modal-title" hidden>
+    <div class="apply-keyframe-modal__header">
+        <h3 class="apply-keyframe-modal__title" id="apply-keyframe-modal-title">
+            <span><?= adminEscape(__admin('preview.applyKeyframeTitle')) ?></span>
+            <code id="apply-keyframe-modal-name">@keyframes</code>
+            <span><?= adminEscape(__admin('preview.applyKeyframeTitleTo')) ?></span>
+        </h3>
+        <button type="button" class="admin-modal__close" id="apply-keyframe-modal-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="apply-keyframe-modal__body">
+        <input type="text"
+               class="apply-keyframe-modal__search admin-input"
+               id="apply-keyframe-modal-search"
+               placeholder="<?= adminAttr(__admin('preview.searchSelectors')) ?>"
+               autocomplete="off"
+               spellcheck="false">
+        <div class="apply-keyframe-modal__list" id="apply-keyframe-modal-list" role="listbox">
+            <!-- Populated by JS from PreviewSelectorBrowser.getAllSelectors() -->
         </div>
-        <div class="apply-keyframe-modal__body">
-            <input type="text"
-                   class="apply-keyframe-modal__search admin-input"
-                   id="apply-keyframe-modal-search"
-                   placeholder="<?= adminAttr(__admin('preview.searchSelectors')) ?>"
-                   autocomplete="off"
-                   spellcheck="false">
-            <div class="apply-keyframe-modal__list" id="apply-keyframe-modal-list" role="listbox">
-                <!-- Populated by JS from PreviewSelectorBrowser.getAllSelectors() -->
-            </div>
-        </div>
-        <div class="apply-keyframe-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" id="apply-keyframe-modal-cancel">
-                <?= adminEscape(__admin('common.cancel')) ?>
-            </button>
-            <button type="button" class="admin-btn admin-btn--primary" id="apply-keyframe-modal-apply" disabled>
-                <?= adminEscape(__admin('preview.applyKeyframeAction')) ?>
-            </button>
-        </div>
+    </div>
+    <div class="apply-keyframe-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" id="apply-keyframe-modal-cancel">
+            <?= adminEscape(__admin('common.cancel')) ?>
+        </button>
+        <button type="button" class="admin-btn admin-btn--primary" id="apply-keyframe-modal-apply" disabled>
+            <?= adminEscape(__admin('preview.applyKeyframeAction')) ?>
+        </button>
     </div>
 </div>

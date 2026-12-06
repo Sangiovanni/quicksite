@@ -1501,11 +1501,6 @@ kbd {
 /* Every dialog's overlay spans the screen and no more: on a page wider than the screen a
    fixed box takes the page's width and a height to match, and what it centres goes with it. */
 .admin-modal-overlay,
-.preview-keyframe-modal,
-.apply-keyframe-modal,
-.add-transition-modal,
-.preview-translate-csv-modal,
-.qs-easing-picker,
 .storage-modal-backdrop {
     box-sizing: border-box;
     max-width: 100vw;
@@ -1530,7 +1525,12 @@ kbd {
 .admin-modal__content[hidden],
 .sitemap-edit-title-modal__content[hidden],
 .sitemap-resolver-modal__content[hidden],
-.sitemap-resolver-list-modal__content[hidden] {
+.sitemap-resolver-list-modal__content[hidden],
+.preview-keyframe-modal__content[hidden],
+.apply-keyframe-modal__dialog[hidden],
+.add-transition-modal__dialog[hidden],
+.preview-translate-csv-modal__content[hidden],
+.qs-easing-picker__dialog[hidden] {
     display: none;
 }
 
@@ -3768,15 +3768,21 @@ kbd {
 }
 
 /* The panel's one modal (QuickSiteUtils.openModal: confirm, prompt and every dialog a
-   page draws) stands in for the browser's dialog, so it opens above every layer of the
-   panel, the editor's own modals included (the keyframe editor and Animate sit at 10000
-   to 10002, the property selector's dropdown at 100002), below the toasts (100060) and
-   the hover bubble (100100). Visible
+   page draws, the editor's included) stands in for the browser's dialog, so it opens
+   above every layer of the panel (the highest outside a dialog, the property selector's
+   dropdown, at 100002), below the toasts (100060) and the hover bubble (100100). A list
+   or popup a dialog's control opens is drawn inside its layer (QuickSiteUtils.popupHost),
+   a dialog opened from a dialog in a second layer above it. Visible
    from the start, so the dialog can take the focus at once (it fades in by its
    opacity); while it fades out it lets the pointer through. */
 .admin-modal-overlay--dialog {
     z-index: 100050;
     visibility: visible;
+}
+
+/* A layer stepped aside while its dialog stays open (Animate's Preview Hover shows the page under it). */
+.admin-modal-overlay--dialog[hidden] {
+    display: none;
 }
 
 .admin-modal-overlay--dialog:not(.admin-modal-overlay--visible) {
@@ -5175,7 +5181,6 @@ kbd {
 .preview-selectors-group__header:hover,
 .preview-var-dropdown__item:hover,
 .qs-property-selector__item:hover,
-.qs-property-selector__item--focused,
 .preview-keyframe-item:hover,
 .transition-editor__property:hover,
 .transition-editor__unit-select:hover,
@@ -5189,7 +5194,6 @@ kbd {
 }
 
 .preview-element-info--expanded + .preview-workspace > .preview-element-info__details,
-.preview-keyframe-modal.preview-keyframe-modal--visible,
 .preview-contextual-js-page-events__actions {
     display: flex;
 }
@@ -6442,29 +6446,9 @@ kbd {
     margin-right: 4px;
 }
 
-/* Apply-keyframe-to-selector modal. Opens from any
+/* Apply-keyframe-to-selector dialog, a box the panel's one modal shows. Opens from any
    keyframe row in the Keyframes library → picks a selector → writes
-   `animation: <name> 1s ease;` via setStyleRule. Sits above the canvas. */
-.apply-keyframe-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 10001;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.apply-keyframe-modal[hidden] {
-    display: none;
-}
-
-.apply-keyframe-modal__backdrop {
-    position: absolute;
-    inset: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
-
+   `animation: <name> 1s ease;` via setStyleRule. */
 .apply-keyframe-modal__dialog {
     position: relative;
     width: min(520px, 92vw);
@@ -6489,6 +6473,9 @@ kbd {
 
 .apply-keyframe-modal__title {
     flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
@@ -6662,38 +6649,17 @@ kbd {
     color: var(--admin-text);
 }
 
-/* QSEasingPicker — cubic-bezier easing picker. */
-.qs-easing-picker {
-    position: fixed;
-    inset: 0;
-    z-index: 10002;
-}
-
-.qs-easing-picker[hidden] {
-    display: none;
-}
-
-.qs-easing-picker__backdrop {
-    position: absolute;
-    inset: 0;
-    background: #00000073;
-}
-
+/* QSEasingPicker — cubic-bezier easing picker: a box the panel's one modal shows, centred,
+   in a second layer above the dialog that opened it. Taller than a short screen, it scrolls. */
 .qs-easing-picker__dialog {
     position: relative;
-    width: min(320px, 100%);
-    margin: 80px auto;
+    width: min(320px, calc(100% - 2 * var(--space-md)));
+    max-height: calc(100% - 2 * var(--space-md));
+    overflow-y: auto;
     background: var(--admin-bg-secondary);
     border: 1px solid var(--admin-border);
     border-radius: var(--radius-md);
     box-shadow: 0 12px 40px #00000073;
-    overflow: hidden;
-}
-
-.qs-easing-picker__dialog--anchored {
-    /* When anchored, JS sets inline position:fixed + left/top — clear
-       the centering margin so it doesn't fight the anchor placement. */
-    margin: 0;
 }
 
 .qs-easing-picker__header {
@@ -6712,21 +6678,6 @@ kbd {
     color: var(--admin-text);
 }
 
-.qs-easing-picker__close {
-    background: transparent;
-    border: 0;
-    color: var(--admin-text-muted);
-    cursor: pointer;
-    font-size: 18px;
-    line-height: 1;
-    padding: 2px 6px;
-    border-radius: var(--radius-sm);
-}
-
-.qs-easing-picker__close:hover {
-    background: var(--admin-surface-hover);
-    color: var(--admin-text);
-}
 
 .qs-easing-picker__body {
     padding: var(--space-md);
@@ -6960,28 +6911,9 @@ kbd {
     border-color: var(--admin-text-muted);
 }
 
-/* Add-transition wizard modal. Mirrors the apply-keyframe
-   modal structure but with form fields for property / duration / easing /
-   delay. Easing slot opens QSEasingPicker. */
-.add-transition-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 10001;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.add-transition-modal[hidden] {
-    display: none;
-}
-
-.add-transition-modal__backdrop {
-    position: absolute;
-    inset: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
+/* Add-transition wizard dialog, a box the panel's one modal shows. Mirrors the apply-keyframe
+   dialog's structure but with form fields for property / duration / easing / delay. Easing
+   slot opens QSEasingPicker, above it. */
 
 .add-transition-modal__dialog {
     position: relative;
@@ -7098,6 +7030,23 @@ kbd {
     padding: 2px 6px;
     border-radius: var(--radius-sm);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* In Apply keyframe's and Add transition's lists: a selector the page has and the stylesheet does not yet (the Selectors
+   tab's *no CSS rules yet*), and a typed selector (*Use custom:*): each written as a new rule when picked. */
+.apply-keyframe-modal__item-new,
+.add-transition-modal__item-new {
+    flex: 0 0 auto;
+    font-size: var(--font-size-xs);
+    font-style: italic;
+    color: var(--admin-text-muted);
+}
+
+.apply-keyframe-modal__item-typed,
+.add-transition-modal__item-typed {
+    flex: 0 0 auto;
+    font-size: var(--font-size-xs);
+    color: var(--admin-accent);
 }
 
 .add-transition-modal__empty {
@@ -7932,6 +7881,13 @@ kbd {
     transition: background 0.15s;
 }
 
+/* The row the arrows reach (the search keeps the focus): drawn as a hovered row, ringed as the panel's focus is. */
+.qs-property-selector__item.qs-property-selector__item--focused {
+    background: var(--admin-surface-hover);
+    outline: 2px solid var(--admin-primary);
+    outline-offset: -2px;
+}
+
 .qs-property-selector__item--custom {
     color: var(--admin-accent);
     border-top: 1px solid var(--admin-border);
@@ -8321,29 +8277,7 @@ kbd {
     background: #10b9811a;
 }
 
-/* Keyframe Editor Modal */
-.preview-keyframe-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 10000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-}
-
-.preview-keyframe-modal__backdrop {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
-
+/* The keyframe editor, Animate and the animation preview: boxes the panel's one modal shows */
 .preview-keyframe-modal__content {
     position: relative;
     background: var(--admin-card-bg);
@@ -8364,6 +8298,26 @@ kbd {
     padding: var(--space-md) var(--space-lg);
     border-bottom: 1px solid var(--admin-border);
     background: linear-gradient(135deg, #8b5cf61a, #a855f70d);
+}
+
+/* A head's title and the names beside it (Animate's selector, the previewed keyframe) wrap on the left, inside the
+   screen; the × stays at the head's top right at every width. */
+.preview-keyframe-modal__title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-xs);
+    flex: 1;
+    min-width: 0;
+}
+
+.preview-keyframe-modal__header > .admin-modal__close,
+.preview-translate-csv-modal__header > .admin-modal__close,
+.apply-keyframe-modal__header > .admin-modal__close,
+.add-transition-modal__header > .admin-modal__close,
+.qs-easing-picker__header > .admin-modal__close {
+    flex-shrink: 0;
+    align-self: flex-start;
 }
 
 .preview-keyframe-modal__header h3 {
@@ -8635,6 +8589,8 @@ kbd {
 
 /* Selector display in header */
 .transition-editor__selector {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     color: var(--admin-primary);
@@ -8647,12 +8603,14 @@ kbd {
 /* Split view: Base vs Hover states */
 .transition-editor__states {
     display: flex;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: var(--space-md);
 }
 
 .transition-editor__state-panel {
-    flex: 1;
+    flex: 1 1 14rem;
+    min-width: 0;
     background: var(--admin-bg);
     border: 1px solid var(--admin-border);
     border-radius: var(--radius-md);
@@ -8723,6 +8681,60 @@ kbd {
     align-items: center;
     color: var(--admin-text-muted);
     flex-shrink: 0;
+}
+
+/* + Add Animation's keyframe list, drawn in the dialog's layer under its button (the script places it). */
+.animation-picker-dropdown {
+    position: fixed;
+    z-index: 100002;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    max-width: calc(100vw - 16px);
+    max-height: 200px;
+    overflow-y: auto;
+    background: var(--admin-bg-secondary);
+    border: 1px solid var(--admin-border);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px #0000004d;
+}
+
+.animation-picker-dropdown__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--admin-border);
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.animation-picker-dropdown__item:last-child {
+    border-bottom: 0;
+}
+
+.animation-picker-dropdown__item:hover {
+    background: var(--admin-surface-hover);
+}
+
+/* The keyframe holding the focus (the list's own class: it reaches one only by the list's keys or its opening), drawn as a
+   hovered row and ringed as the panel's focus is, whatever opened the list. */
+.animation-picker-dropdown__item.animation-picker-dropdown__item--current {
+    background: var(--admin-surface-hover);
+    outline: 2px solid var(--admin-primary);
+    outline-offset: -2px;
+}
+
+.animation-picker-dropdown__kind {
+    color: var(--admin-accent);
+}
+
+.animation-picker-dropdown__name {
+    color: var(--admin-text);
+    overflow-wrap: anywhere;
 }
 
 /* Transition Settings */
@@ -8977,11 +8989,13 @@ kbd {
 
 .transition-editor__animations-row {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-md);
 }
 
 .transition-editor__animation-section {
-    flex: 1;
+    flex: 1 1 14rem;
+    min-width: 0;
     background: var(--admin-bg);
     border: 1px solid var(--admin-border);
     border-radius: var(--radius-md);
@@ -9114,6 +9128,8 @@ kbd {
 }
 
 .animation-preview__keyframe-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
     color: #a78bfa;
@@ -13546,34 +13562,11 @@ kbd {
 
 /* ========== AI: streaming counter + error ribbon ========== */
 
-/* Translate-from-CSV modal: a fixed overlay with a centered card. The inner
+/* Translate-from-CSV dialog: a box the panel's one modal shows. The inner
    form uses the project's shared .admin-* classes so visual styling stays
    consistent with every other admin form. */
-.preview-translate-csv-modal {
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    z-index: 10000;
-    display: flex; align-items: center; justify-content: center;
-}
-.preview-translate-csv-modal__backdrop {
-    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    /* #00000080 + blur matches the existing add-node / keyframe modal
-       pattern — without the blur the content fights for visibility
-       against whatever's behind in the editor. */
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
 .preview-translate-csv-modal__content {
     position: relative;
-    /* Explicit z-index defends against flex+position-absolute stacking
-       quirks where the backdrop could land on top. */
-    z-index: 1;
-    /* `--admin-card-bg` referenced by other modals is not actually
-       defined as a CSS variable anywhere in this stylesheet — it
-       falls back to transparent, which is why modal contents look
-       washed-out against the editor behind them. Use the actual
-       defined surface var (`--admin-bg-secondary`) with a hard
-       opaque fallback so the modal is guaranteed solid even when
-       the theme overrides change. */
     background: var(--admin-bg-secondary);
     border-radius: var(--radius-lg);
     box-shadow: 0 20px 60px #00000080;

@@ -12,6 +12,10 @@
  *   - position: 'bottom' | 'top' | 'auto' (default: 'auto')
  *   - showAlpha: boolean (default: true)
  *   - format: 'auto' | 'hex' | 'rgb' | 'rgba' (default: 'auto')
+ *
+ * Its popup is drawn where a popup goes (QuickSiteUtils.popupHost()): in a dialog's layer when its
+ * field sits in a dialog, there Escape closing the popup alone, before the dialog hears it; on the
+ * page's body anywhere else.
  * 
  * MIT License - Use freely
  */
@@ -951,6 +955,11 @@
         
         _onDocumentKeydown(e) {
             if (e.key === 'Escape') {
+                // In a dialog's layer the popup hears the key first (capture): it closes alone, the dialog stays.
+                if (this._keyCapture) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
                 this.close();
             }
         }
@@ -960,7 +969,13 @@
             
             this._parseInputColor();
             this._updateUI();
-            
+
+            // Drawn where a popup goes: the layer of the dialog its field sits in, else the page's body.
+            const host = global.QuickSiteUtils ? global.QuickSiteUtils.popupHost(this.input) : document.body;
+            if (this.popup.parentNode !== host) host.appendChild(this.popup);
+            this._keyHost = host === document.body ? document : host;
+            this._keyCapture = host !== document.body;
+
             // Position popup
             const inputRect = this.input.getBoundingClientRect();
             const popupHeight = 280;
@@ -997,7 +1012,7 @@
             // Add event listeners
             setTimeout(() => {
                 document.addEventListener('click', this._onDocumentClick);
-                document.addEventListener('keydown', this._onDocumentKeydown);
+                this._keyHost.addEventListener('keydown', this._onDocumentKeydown, this._keyCapture);
             }, 0);
         }
         
@@ -1011,7 +1026,7 @@
             this.isOpen = false;
             
             document.removeEventListener('click', this._onDocumentClick);
-            document.removeEventListener('keydown', this._onDocumentKeydown);
+            if (this._keyHost) this._keyHost.removeEventListener('keydown', this._onDocumentKeydown, this._keyCapture);
         }
         
         /**

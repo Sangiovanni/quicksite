@@ -85,7 +85,8 @@
     // Per-open context for the modal: which table is being translated +
     // its expected dimensions (measured from the iframe DOM at button-click
     // time so we don't carry stale data around).
-    let translateCsvContext = null;  // { structureId, route, dims: {hasHead, headerCols, bodyRows, cols} }
+    let translateCsvContext = null;
+    let translateCsvDialog = null;   // its handle while open (QuickSiteUtils.openModal)  // { structureId, route, dims: {hasHead, headerCols, bodyRows, cols} }
 
     // Save as Snippet form elements
     const saveSnippetForm = document.getElementById('contextual-save-snippet-form');
@@ -245,17 +246,6 @@
     
     // Animations panel elements
     const animationsPanel = document.getElementById('animations-panel');
-    const animationsLoading = document.getElementById('animations-loading');
-    const animationsContent = document.getElementById('animations-content');
-    const keyframesCount = document.getElementById('keyframes-count');
-    const keyframesEmpty = document.getElementById('keyframes-empty');
-    const keyframesList = document.getElementById('keyframes-list');
-    const keyframeAddBtn = document.getElementById('keyframe-add-btn');
-    const transitionsCount = document.getElementById('transitions-count');
-    const transitionsList = document.getElementById('transitions-list');
-    const animationsCount = document.getElementById('animations-count');
-    const animationsList = document.getElementById('animations-list');
-    const animatedEmpty = document.getElementById('animated-empty');
 
     // Source panel elements (sidebar scaffold + role gate)
     const sourcePanel       = document.getElementById('source-panel');
@@ -265,18 +255,6 @@
     const sourceCanvas      = document.getElementById('preview-source-canvas');
     const previewContainer  = document.getElementById('preview-container');
 
-    // Keyframe Editor Modal elements
-    const keyframeModal = document.getElementById('preview-keyframe-modal');
-    const keyframeModalTitle = document.getElementById('keyframe-modal-title');
-    const keyframeModalClose = document.getElementById('keyframe-modal-close');
-    const keyframeNameInput = document.getElementById('keyframe-name');
-    const keyframeTimeline = document.getElementById('keyframe-timeline');
-    const keyframeFramesContainer = document.getElementById('keyframe-frames');
-    const keyframeAddFrameBtn = document.getElementById('keyframe-add-frame');
-    const keyframePreviewBtn = document.getElementById('keyframe-preview-btn');
-    const keyframeCancelBtn = document.getElementById('keyframe-cancel');
-    const keyframeSaveBtn = document.getElementById('keyframe-save');
-    
     // Component Warning Banner
     const componentWarning = document.getElementById('preview-component-warning');
     const componentWarningText = document.getElementById('preview-component-warning-text');
@@ -726,12 +704,20 @@
                         }
                     }
                 } else if (e.key === 'Escape') {
+                    // The dropdown's own: a dialog it is open in stays open.
+                    e.preventDefault();
                     this.close();
+                    this.triggerEl.focus();
+                } else if (e.key === 'Tab') {
+                    // As from a native select: closed, and the browser moves on from the trigger.
+                    this.close();
+                    this.triggerEl.focus();
                 }
             });
-            
-            // Append to document.body so it escapes overflow containers
-            document.body.appendChild(this.dropdownEl);
+
+            // Drawn where a popup goes (fixed, out of any overflow container): the layer of the dialog
+            // the trigger sits in, else the page's body.
+            QuickSiteUtils.popupHost(this.triggerEl).appendChild(this.dropdownEl);
             
             // Focus search
             setTimeout(() => searchInput.focus(), 0);
@@ -768,6 +754,8 @@
             this.currentValue = property;
             this.triggerEl.querySelector('.qs-property-selector__text').textContent = property;
             this.close();
+            // The focus back on the trigger, unless what the pick opens takes it (onSelect).
+            this.triggerEl.focus();
             this.onSelect(property);
         }
         
@@ -1320,15 +1308,6 @@
     }
     // Exposed for the other modules (the Motion tab's animated selectors open it)
     window.openTransitionEditor = openTransitionEditor;
-    
-    /**
-     * Close the Transition Editor (delegates to module)
-     */
-    function closeTransitionEditor() {
-        if (window.PreviewTransitionEditor) {
-            PreviewTransitionEditor.close();
-        }
-    }
     
     /**
      * Initialize the Transition Editor module
@@ -3752,12 +3731,22 @@
         if (translateCsvApply) translateCsvApply.disabled = true;
 
         _ensureTranslateCsvLangsLoaded();
-        translateCsvModal.style.display = '';
-        if (translateCsvPasteArea) translateCsvPasteArea.focus();
+        // The panel's one modal: Escape, the backdrop, the × and Cancel close it through closeTranslateCsvModal(); the
+        // focus goes to the paste area, and back to Translate from CSV.
+        if (!translateCsvDialog) {
+            translateCsvDialog = QuickSiteUtils.openModal(translateCsvModal, {
+                focusable: () => QuickSiteUtils.focusables(translateCsvModal),
+                first: translateCsvPasteArea,
+                dismiss: closeTranslateCsvModal
+            });
+        }
     }
 
     function closeTranslateCsvModal() {
-        if (translateCsvModal) translateCsvModal.style.display = 'none';
+        if (translateCsvDialog) {
+            translateCsvDialog.close();
+            translateCsvDialog = null;
+        }
     }
 
     async function submitTranslateCsv() {
@@ -3856,14 +3845,6 @@
     }
     if (translateCsvHasHead) {
         translateCsvHasHead.addEventListener('change', _refreshTranslateCsvValidation);
-    }
-    // Dismiss on backdrop click.
-    if (translateCsvModal) {
-        translateCsvModal.addEventListener('click', function (e) {
-            if (e.target && e.target.classList && e.target.classList.contains('preview-translate-csv-modal__backdrop')) {
-                closeTranslateCsvModal();
-            }
-        });
     }
 
     function hideNodePanel() {

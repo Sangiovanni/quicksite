@@ -59,7 +59,6 @@
     let keyframeNameInput = null;
     let keyframeTimeline = null;
     let keyframeFramesContainer = null;
-    let keyframeAddFrameBtn = null;
     let keyframePreviewBtn = null;
     let keyframeCancelBtn = null;
     let keyframeSaveBtn = null;
@@ -76,6 +75,17 @@
     let animationPreviewCount = null;
     let animationPreviewInfinite = null;
     let animationPreviewCss = null;
+
+    // The handles of the two dialogs while they are open (QuickSiteUtils.openModal); null when closed.
+    let keyframeDialog = null;
+    let animationPreviewDialog = null;
+
+    // The keyframe editor's Preview animation: the editor steps aside while the keyframe plays this many times on
+    // the page, then comes back (as Animate's Preview Hover does); a later preview or a close drops an earlier one.
+    const KEYFRAME_PREVIEW_RUNS = 2;
+    const KEYFRAME_PREVIEW_RUN_MS = 1000;
+    const KEYFRAME_PREVIEW_SETTLE_MS = 600;
+    let keyframePreviewSeq = 0;
     
     // Shared references (management calls go through QuickSiteAdmin.apiRequest)
     let iframe = null;
@@ -135,7 +145,6 @@
         keyframeNameInput = document.getElementById('keyframe-name');
         keyframeTimeline = document.getElementById('keyframe-timeline');
         keyframeFramesContainer = document.getElementById('keyframe-frames');
-        keyframeAddFrameBtn = document.getElementById('keyframe-add-frame');
         keyframePreviewBtn = document.getElementById('keyframe-preview-btn');
         keyframeCancelBtn = document.getElementById('keyframe-cancel');
         keyframeSaveBtn = document.getElementById('keyframe-save');
@@ -313,6 +322,7 @@
             type: 'button',
             class: 'preview-keyframe-item__btn preview-keyframe-item__btn--' + action,
             'data-action': action,
+            'data-focus-key': 'keyframe-' + action + ':' + keyframeName,
             title: title,
             onclick: (e) => {
                 e.stopPropagation();
@@ -366,18 +376,7 @@
             keyframePreviewBtn.addEventListener('click', previewKeyframeAnimation);
         }
         
-        // Add frame button
-        if (keyframeAddFrameBtn) {
-            keyframeAddFrameBtn.addEventListener('click', () => promptAddFrame());
-        }
         
-        // Backdrop click to close
-        if (keyframeModal) {
-            const backdrop = keyframeModal.querySelector('.preview-keyframe-modal__backdrop');
-            if (backdrop) {
-                backdrop.addEventListener('click', closeKeyframeModal);
-            }
-        }
     }
 
     // ==================== Populate Animated Selectors List ====================
@@ -394,6 +393,7 @@
                 type: 'button',
                 class: 'preview-animations-group__add',
                 'data-action': 'add-transition',
+                'data-focus-key': 'add-transition',
                 onclick: (e) => {
                     e.stopPropagation();
                     openTransitionWizard();
@@ -602,8 +602,15 @@
         // Update CSS preview
         updateAnimationPreviewCss();
         
-        // Show modal
-        animationPreviewModal.classList.add('preview-keyframe-modal--visible');
+        // The panel's one modal: Escape, the backdrop and the × close it through closeAnimationPreview(); the focus
+        // goes to Duration, and back to the ▶ that opened it.
+        if (!animationPreviewDialog) {
+            animationPreviewDialog = QuickSiteUtils.openModal(animationPreviewModal, {
+                focusable: () => QuickSiteUtils.focusables(animationPreviewModal),
+                first: animationPreviewDuration,
+                dismiss: closeAnimationPreview
+            });
+        }
         
         // Auto-play the animation
         setTimeout(() => playAnimationPreview(), 100);
@@ -685,8 +692,9 @@
     }
     
     function closeAnimationPreview() {
-        if (animationPreviewModal) {
-            animationPreviewModal.classList.remove('preview-keyframe-modal--visible');
+        if (animationPreviewDialog) {
+            animationPreviewDialog.close();
+            animationPreviewDialog = null;
         }
         
         const logo = document.getElementById('animation-preview-logo');
@@ -702,10 +710,6 @@
             animationPreviewCloseBtn.addEventListener('click', closeAnimationPreview);
         }
 
-        const backdrop = animationPreviewModal?.querySelector('.preview-keyframe-modal__backdrop');
-        if (backdrop) {
-            backdrop.addEventListener('click', closeAnimationPreview);
-        }
         
         if (animationPreviewPlayBtn) {
             animationPreviewPlayBtn.addEventListener('click', playAnimationPreview);
@@ -729,7 +733,6 @@
             timingCustomBtn.addEventListener('click', () => {
                 const currentValue = animationPreviewTiming.value || 'ease';
                 QSEasingPicker.open({
-                    anchor: timingCustomBtn,
                     value:  currentValue,
                     onConfirm: (newValue) => {
                         // Ensure an option exists for the chosen value.
@@ -933,13 +936,25 @@
         renderKeyframeTimeline();
         renderKeyframeFrames();
         
-        keyframeModal.classList.add('preview-keyframe-modal--visible');
-        document.body.style.overflow = 'hidden';
+        // The panel's one modal: Escape, the backdrop, the × and Cancel close it through closeKeyframeModal(). The
+        // focus goes to the name when creating, to the first frame's position when editing (the name is read-only),
+        // and back to the + or the pencil.
+        if (!keyframeDialog) {
+            const firstFrame = keyframeFramesContainer && keyframeFramesContainer.querySelector('.preview-keyframe-modal__frame-percent-input');
+            keyframeDialog = QuickSiteUtils.openModal(keyframeModal, {
+                focusable: () => QuickSiteUtils.focusables(keyframeModal),
+                first: mode === 'edit' && firstFrame ? firstFrame : keyframeNameInput,
+                dismiss: closeKeyframeModal
+            });
+        }
     }
     
     function closeKeyframeModal() {
-        keyframeModal.classList.remove('preview-keyframe-modal--visible');
-        document.body.style.overflow = '';
+        keyframePreviewSeq++;
+        if (keyframeDialog) {
+            keyframeDialog.close();
+            keyframeDialog = null;
+        }
         keyframeEditorMode = null;
         editingKeyframeName = null;
         keyframeFrames = [];
@@ -1320,6 +1335,20 @@
         return css;
     }
     
+    /**
+     * The keyframe editor's step aside while its Preview plays: its layer hidden (true), then shown again with the focus
+     * back on Preview animation (false). Escape meanwhile closes the editor (openModal's keys), which stops the preview.
+     */
+    function stepAsideKeyframe(aside) {
+        if (!keyframeDialog) return;
+        keyframeDialog.overlay.hidden = aside;
+        if (!aside && keyframePreviewBtn) keyframePreviewBtn.focus();
+    }
+
+    /**
+     * Preview animation: the keyframe as the form holds it, played KEYFRAME_PREVIEW_RUNS times on the selected element
+     * (the page's body when none is), the editor stepping aside meanwhile; then the preview stops and the editor comes back.
+     */
     function previewKeyframeAnimation() {
         const name = keyframeNameInput.value.trim() || 'preview-temp-animation';
         
@@ -1350,15 +1379,27 @@
             
             if (targetElement) {
                 const originalAnimation = targetElement.style.animation;
-                targetElement.style.animation = `${name} 1s ease-in-out infinite`;
+                targetElement.style.animation = `${name} ${KEYFRAME_PREVIEW_RUN_MS}ms ease-in-out ${KEYFRAME_PREVIEW_RUNS}`;
                 targetElement.dataset.previewOriginalAnimation = originalAnimation;
                 targetElement.dataset.previewAnimating = 'true';
-                
+
+                // Out of the way while it plays: the editor covers the page it previews on. It comes back once the
+                // runs are over and a beat has passed, unless it was closed (or previewed again) meanwhile.
+                const seq = ++keyframePreviewSeq;
+                stepAsideKeyframe(true);
+                setTimeout(() => {
+                    if (seq !== keyframePreviewSeq || !keyframeDialog) return;
+                    stopKeyframePreviewInIframe();
+                    stepAsideKeyframe(false);
+                }, KEYFRAME_PREVIEW_RUNS * KEYFRAME_PREVIEW_RUN_MS + KEYFRAME_PREVIEW_SETTLE_MS);
+
                 showToast(QSPanelWords.t('preview.previewingAnimation'), 'info');
             }
         } catch (error) {
             console.error('Failed to preview animation:', error);
             showToast(QSPanelWords.t('preview.previewFailed'), 'error');
+            // Never leave the author with an editor that vanished.
+            stepAsideKeyframe(false);
         }
     }
     
@@ -1484,11 +1525,11 @@
                 'success'
             );
             
-            closeKeyframeModal();
-            
+            // The list drawn again before the dialog closes, so the focus goes back to the pencil drawn in its place.
             animationsLoaded = false;
-            loadAnimationsTab();
-            
+            await loadAnimationsTab();
+            closeKeyframeModal();
+
             // Hot-reload CSS to show saved keyframe
             if (window.PreviewState?.hotReloadCss) {
                 PreviewState.hotReloadCss();
@@ -1546,7 +1587,7 @@
 
     const _apply = {
         modal:        null,
-        backdrop:     null,
+        dialog:       null,    // its handle while open (QuickSiteUtils.openModal)
         closeBtn:     null,
         cancelBtn:    null,
         applyBtn:     null,
@@ -1554,18 +1595,9 @@
         searchInput:  null,
         list:         null,
         keyframe:     null,    // name of the keyframe being applied
-        selected:     null,    // the highlighted rule: { selector, mediaQuery } (_listedRule)
+        selected:     null,    // the highlighted rule: { selector, mediaQuery, hasRules } (_offeredRules)
         wired:        false
     };
-
-    /**
-     * A rule of the selector list (PreviewSelectorBrowser.getAllSelectors()): its selector and its @media block,
-     * null outside one. A selector written inside and outside a block is two rules, and the one picked is the one
-     * written (MAINTAINING.md: a rule is a selector and its @media block).
-     */
-    function _listedRule(s) {
-        return { selector: s.selector || s, mediaQuery: (s && s.mediaQuery) || null };
-    }
 
     /** What a write to the rule names: its selector, and its block when it has one (setStyleRule's mediaQuery). */
     function _ruleTarget(rule) {
@@ -1577,10 +1609,84 @@
         return rule.mediaQuery ? rule.selector + ' (@media ' + rule.mediaQuery + ')' : rule.selector;
     }
 
+    /**
+     * The rules Apply keyframe and Add transition offer: what the Selectors tab lists
+     * (PreviewSelectorBrowser.getCategorizedSelectors()), each once: the stylesheet's rules, each with its @media
+     * block, and the page's tags, classes and ids with no rule yet (`hasRules` false: picking one writes the rule).
+     * A selector written inside and outside a block is two rules, and the one picked is the one written
+     * (MAINTAINING.md: a rule is a selector and its @media block).
+     */
+    function _offeredRules() {
+        const browser = window.PreviewSelectorBrowser;
+        let groups = null;
+        try { groups = browser && browser.getCategorizedSelectors ? browser.getCategorizedSelectors() : null; }
+        catch (e) { groups = null; }
+        if (!groups) return [];
+        const rules = [];
+        const seen = new Set();
+        const add = (entry) => {
+            const rule = { selector: entry.selector, mediaQuery: entry.mediaQuery || null, hasRules: entry.hasRules !== false };
+            const key = JSON.stringify([rule.selector, rule.mediaQuery]);
+            if (!rule.selector || seen.has(key)) return;
+            seen.add(key);
+            rules.push(rule);
+        };
+        ['tags', 'classes', 'ids', 'attributes'].forEach((group) => (groups[group] || []).forEach(add));
+        Object.keys(groups.media || {}).forEach((query) => (groups.media[query] || []).forEach(add));
+        return rules;
+    }
+
+    /**
+     * One rule of the list (`cls` the dialog's class prefix): a button naming the selector, its @media block, and
+     * the Selectors tab's mark when it has no rule yet; a typed selector reads *Use custom:* before it.
+     */
+    function _renderRuleItem(cls, rule, onPick) {
+        const item = QSDom.el('button', {
+            type: 'button',
+            class: cls + '__item' + (rule.typed ? ' ' + cls + '__item--typed' : ''),
+            role: 'option',
+            'data-selector': rule.selector
+        }, [
+            rule.typed ? QSDom.el('span', { class: cls + '__item-typed', text: QSPanelWords.t('preview.useCustomSelector') }) : null,
+            QSDom.el('code', { text: rule.selector }),
+            rule.mediaQuery ? QSDom.el('span', { class: cls + '__item-mq', text: '@media ' + rule.mediaQuery }) : null,
+            !rule.hasRules && !rule.typed ? QSDom.el('span', { class: cls + '__item-new', text: QSPanelWords.t('preview.selectorNoRulesYet') }) : null
+        ].filter(Boolean));
+        if (rule.mediaQuery) item.dataset.media = rule.mediaQuery;
+        item.addEventListener('click', () => onPick(rule, item));
+        return item;
+    }
+
+    /**
+     * The rule list of Apply keyframe and Add transition, filtered by its search: a selector the search holds and no
+     * listed rule is offered as a choice of its own (a new rule, the server judging the selector when it is written).
+     * The rule picked keeps its mark across a new search.
+     */
+    function _renderRuleList(listEl, cls, filter, onPick) {
+        const rules = _offeredRules();
+        const typed = String(filter || '').trim();
+        const needle = typed.toLowerCase();
+        const matched = needle ? rules.filter((rule) => rule.selector.toLowerCase().indexOf(needle) !== -1) : rules;
+        if (typed && !rules.some((rule) => rule.selector === typed && !rule.mediaQuery)) {
+            matched.push({ selector: typed, mediaQuery: null, hasRules: false, typed: true });
+        }
+        if (!matched.length) {
+            listEl.replaceChildren(QSDom.el('div', { class: cls + '__empty', text: QSPanelWords.t('preview.applyKeyframeNoSelectors') }));
+            return;
+        }
+        const picked = cls === 'apply-keyframe-modal' ? _apply.selected : _wizard.selectedRule;
+        listEl.replaceChildren(...matched.map((rule) => {
+            const item = _renderRuleItem(cls, rule, onPick);
+            if (picked && picked.selector === rule.selector && (picked.mediaQuery || null) === rule.mediaQuery) {
+                item.classList.add(cls + '__item--selected');
+            }
+            return item;
+        }));
+    }
+
     function initApplyKeyframeModal() {
         if (_apply.wired) return;
         _apply.modal       = document.getElementById('apply-keyframe-modal');
-        _apply.backdrop    = document.getElementById('apply-keyframe-modal-backdrop');
         _apply.closeBtn    = document.getElementById('apply-keyframe-modal-close');
         _apply.cancelBtn   = document.getElementById('apply-keyframe-modal-cancel');
         _apply.applyBtn    = document.getElementById('apply-keyframe-modal-apply');
@@ -1591,13 +1697,11 @@
 
         _apply.closeBtn   && _apply.closeBtn.addEventListener('click', closeApplyKeyframeModal);
         _apply.cancelBtn  && _apply.cancelBtn.addEventListener('click', closeApplyKeyframeModal);
-        _apply.backdrop   && _apply.backdrop.addEventListener('click', closeApplyKeyframeModal);
         _apply.searchInput && _apply.searchInput.addEventListener('input', () => {
             renderApplyKeyframeList(_apply.searchInput.value);
         });
         _apply.searchInput && _apply.searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { e.preventDefault(); closeApplyKeyframeModal(); }
-            else if (e.key === 'Enter' && _apply.selected) {
+            if (e.key === 'Enter' && _apply.selected) {
                 e.preventDefault();
                 submitApplyKeyframe();
             }
@@ -1619,7 +1723,15 @@
         // straight from Motion → Apply without going through Selectors,
         // we need to fetch the data before rendering. Otherwise the list
         // would show the "No selectors yet" empty state spuriously.
-        _apply.modal.hidden = false;
+        // The panel's one modal: Escape, the backdrop, the × and Cancel close it through closeApplyKeyframeModal();
+        // the focus goes to the search at once (the list loads under it), and back to the Apply button.
+        if (!_apply.dialog) {
+            _apply.dialog = QuickSiteUtils.openModal(_apply.modal, {
+                focusable: () => QuickSiteUtils.focusables(_apply.modal),
+                first: _apply.searchInput,
+                dismiss: closeApplyKeyframeModal
+            });
+        }
         if (_apply.list) {
             _apply.list.replaceChildren();
             const loading = document.createElement('div');
@@ -1628,8 +1740,8 @@
             _apply.list.appendChild(loading);
         }
         await ensureSelectorsLoaded();
-        renderApplyKeyframeList('');
-        if (_apply.searchInput) _apply.searchInput.focus();
+        if (!_apply.dialog) return;
+        renderApplyKeyframeList(_apply.searchInput ? _apply.searchInput.value : '');
     }
 
     async function ensureSelectorsLoaded() {
@@ -1644,66 +1756,22 @@
 
     function closeApplyKeyframeModal() {
         if (!_apply.modal) return;
-        _apply.modal.hidden = true;
+        if (_apply.dialog) {
+            _apply.dialog.close();
+            _apply.dialog = null;
+        }
         _apply.keyframe = null;
         _apply.selected = null;
     }
 
     function renderApplyKeyframeList(filter) {
         if (!_apply.list) return;
-        // Source the selector list from PreviewSelectorBrowser if available.
-        // It exposes getAllSelectors() returning the unified list the
-        // Selectors tab uses — which matches the user's mental model
-        // ("apply to any selector I can otherwise edit").
-        let selectors = [];
-        if (window.PreviewSelectorBrowser && PreviewSelectorBrowser.getAllSelectors) {
-            try { selectors = PreviewSelectorBrowser.getAllSelectors() || []; }
-            catch (e) { selectors = []; }
+        _renderRuleList(_apply.list, 'apply-keyframe-modal', filter, selectApplyKeyframeItem);
+        // A pick the new list no longer shows is dropped, and Apply waits for another.
+        if (_apply.selected && !_apply.list.querySelector('.apply-keyframe-modal__item--selected')) {
+            _apply.selected = null;
+            if (_apply.applyBtn) _apply.applyBtn.disabled = true;
         }
-        if (!selectors.length) {
-            _apply.list.replaceChildren();
-            const empty = document.createElement('div');
-            empty.className = 'apply-keyframe-modal__empty';
-            empty.textContent = QSPanelWords.t('preview.applyKeyframeNoSelectors');
-            _apply.list.appendChild(empty);
-            return;
-        }
-        const needle = String(filter || '').toLowerCase().trim();
-        const matched = needle
-            ? selectors.filter(s => (s.selector || s).toLowerCase().indexOf(needle) !== -1)
-            : selectors.slice();
-
-        _apply.list.replaceChildren();
-        if (!matched.length) {
-            const empty = document.createElement('div');
-            empty.className = 'apply-keyframe-modal__empty';
-            empty.textContent = QSPanelWords.t('preview.applyKeyframeNoMatch');
-            _apply.list.appendChild(empty);
-            return;
-        }
-        const frag = document.createDocumentFragment();
-        matched.forEach(s => {
-            const rule = _listedRule(s);
-            const item = document.createElement('button');
-            item.type = 'button';
-            item.className = 'apply-keyframe-modal__item';
-            item.dataset.selector = rule.selector;
-            item.setAttribute('role', 'option');
-            const code = document.createElement('code');
-            code.textContent = rule.selector;
-            item.appendChild(code);
-            // A rule inside a block shows its block, and is the rule written when picked.
-            if (rule.mediaQuery) {
-                item.dataset.media = rule.mediaQuery;
-                const badge = document.createElement('span');
-                badge.className = 'apply-keyframe-modal__item-mq';
-                badge.textContent = '@media ' + rule.mediaQuery;
-                item.appendChild(badge);
-            }
-            item.addEventListener('click', () => selectApplyKeyframeItem(rule, item));
-            frag.appendChild(item);
-        });
-        _apply.list.appendChild(frag);
     }
 
     function selectApplyKeyframeItem(rule, itemEl) {
@@ -1736,7 +1804,6 @@
             if (!ok) throw new Error(errMsg || QSPanelWords.t('common.unknownError'));
 
             showToast(QSPanelWords.t('preview.applyKeyframeAdded', { name: keyframe, selector: selector }), 'success');
-            closeApplyKeyframeModal();
 
             // Refresh the Selectors / Motion caches so the new animation
             // shows up under "Animations" in this same tab + any selector
@@ -1744,8 +1811,10 @@
             if (window.PreviewSelectorBrowser && PreviewSelectorBrowser.reset) {
                 PreviewSelectorBrowser.reset();
             }
+            // The list drawn again before the dialog closes, so the focus goes back to the Apply button drawn in its place.
             animationsLoaded = false;
-            loadAnimationsTab();
+            await loadAnimationsTab();
+            closeApplyKeyframeModal();
 
             // Live preview — the iframe needs to pick up the new animation
             // rule from style.css.
@@ -1835,7 +1904,7 @@
 
     const _wizard = {
         modal:         null,
-        backdrop:      null,
+        dialog:        null,   // its handle while open (QuickSiteUtils.openModal)
         closeBtn:      null,
         cancelBtn:     null,
         submitBtn:     null,
@@ -1850,7 +1919,7 @@
         easingValueEl: null,
         previewEl:     null,
         // State
-        selectedRule: null,    // { selector, mediaQuery } (_listedRule)
+        selectedRule: null,    // { selector, mediaQuery, hasRules } (_offeredRules)
         readSeq:     0,        // the rule read last: a slower answer for an earlier pick is dropped
         property:    'opacity',
         duration:    300,
@@ -1863,7 +1932,6 @@
     function initTransitionWizard() {
         if (_wizard.wired) return;
         _wizard.modal          = document.getElementById('add-transition-modal');
-        _wizard.backdrop       = document.getElementById('add-transition-modal-backdrop');
         _wizard.closeBtn       = document.getElementById('add-transition-modal-close');
         _wizard.cancelBtn      = document.getElementById('add-transition-modal-cancel');
         _wizard.submitBtn      = document.getElementById('add-transition-modal-submit');
@@ -1881,7 +1949,6 @@
 
         _wizard.closeBtn  && _wizard.closeBtn .addEventListener('click', closeTransitionWizard);
         _wizard.cancelBtn && _wizard.cancelBtn.addEventListener('click', closeTransitionWizard);
-        _wizard.backdrop  && _wizard.backdrop .addEventListener('click', closeTransitionWizard);
         _wizard.submitBtn && _wizard.submitBtn.addEventListener('click', submitTransitionWizard);
 
         _wizard.selectorSearch && _wizard.selectorSearch.addEventListener('input', () => {
@@ -1918,7 +1985,6 @@
         _wizard.easingBtn && _wizard.easingBtn.addEventListener('click', () => {
             if (!window.QSEasingPicker) return;
             QSEasingPicker.open({
-                anchor: _wizard.easingBtn,
                 value:  _wizard.easing,
                 onConfirm: (newValue) => {
                     _wizard.easing = newValue;
@@ -1951,7 +2017,16 @@
         if (_wizard.submitBtn)      _wizard.submitBtn.disabled = true;
         refreshWizardChips();
         updateWizardPreview();
-        _wizard.modal.hidden = false;
+        // The panel's one modal: Escape, the backdrop, the × and Cancel close it through closeTransitionWizard(); the
+        // focus goes to the selector search at once (the list loads under it), and back to + Add transition. The
+        // easing picker opens in a second layer above it.
+        if (!_wizard.dialog) {
+            _wizard.dialog = QuickSiteUtils.openModal(_wizard.modal, {
+                focusable: () => QuickSiteUtils.focusables(_wizard.modal),
+                first: _wizard.selectorSearch,
+                dismiss: closeTransitionWizard
+            });
+        }
         // Selector list shows "Loading…" until the cache is ready.
         if (_wizard.selectorList) {
             _wizard.selectorList.replaceChildren();
@@ -1961,64 +2036,20 @@
             _wizard.selectorList.appendChild(loading);
         }
         await ensureSelectorsLoaded();
-        renderWizardSelectorList('');
-        if (_wizard.selectorSearch) _wizard.selectorSearch.focus();
+        if (!_wizard.dialog) return;
+        renderWizardSelectorList(_wizard.selectorSearch ? _wizard.selectorSearch.value : '');
     }
 
     function closeTransitionWizard() {
-        if (_wizard.modal) _wizard.modal.hidden = true;
+        if (_wizard.dialog) {
+            _wizard.dialog.close();
+            _wizard.dialog = null;
+        }
     }
 
     function renderWizardSelectorList(filter) {
         if (!_wizard.selectorList) return;
-        let selectors = [];
-        if (window.PreviewSelectorBrowser && PreviewSelectorBrowser.getAllSelectors) {
-            try { selectors = PreviewSelectorBrowser.getAllSelectors() || []; }
-            catch (e) { selectors = []; }
-        }
-        if (!selectors.length) {
-            _wizard.selectorList.replaceChildren();
-            const empty = document.createElement('div');
-            empty.className = 'add-transition-modal__empty';
-            empty.textContent = QSPanelWords.t('preview.applyKeyframeNoSelectors');
-            _wizard.selectorList.appendChild(empty);
-            return;
-        }
-        const needle = String(filter || '').toLowerCase().trim();
-        const matched = needle
-            ? selectors.filter(s => (s.selector || s).toLowerCase().indexOf(needle) !== -1)
-            : selectors.slice();
-
-        _wizard.selectorList.replaceChildren();
-        if (!matched.length) {
-            const empty = document.createElement('div');
-            empty.className = 'add-transition-modal__empty';
-            empty.textContent = QSPanelWords.t('preview.applyKeyframeNoMatch');
-            _wizard.selectorList.appendChild(empty);
-            return;
-        }
-        const frag = document.createDocumentFragment();
-        matched.forEach(s => {
-            const rule = _listedRule(s);
-            const item = document.createElement('button');
-            item.type = 'button';
-            item.className = 'add-transition-modal__item';
-            item.dataset.selector = rule.selector;
-            item.setAttribute('role', 'option');
-            const code = document.createElement('code');
-            code.textContent = rule.selector;
-            item.appendChild(code);
-            if (rule.mediaQuery) {
-                item.dataset.media = rule.mediaQuery;
-                const badge = document.createElement('span');
-                badge.className = 'add-transition-modal__item-mq';
-                badge.textContent = '@media ' + rule.mediaQuery;
-                item.appendChild(badge);
-            }
-            item.addEventListener('click', () => selectWizardSelector(rule, item));
-            frag.appendChild(item);
-        });
-        _wizard.selectorList.appendChild(frag);
+        _renderRuleList(_wizard.selectorList, 'add-transition-modal', filter, selectWizardSelector);
     }
 
     /**
@@ -2159,15 +2190,16 @@
             if (!ok) throw new Error(errMsg || QSPanelWords.t('common.unknownError'));
 
             showToast(QSPanelWords.t('preview.addTransitionAdded', { selector: selector }), 'success');
-            closeTransitionWizard();
 
             // Refresh the data + iframe so the new transition surfaces in
             // the Transitions group and any visible elements pick it up.
             if (window.PreviewSelectorBrowser && PreviewSelectorBrowser.reset) {
                 PreviewSelectorBrowser.reset();
             }
+            // The list drawn again before the dialog closes, so the focus goes back to + Add transition drawn in its place.
             animationsLoaded = false;
-            loadAnimationsTab();
+            await loadAnimationsTab();
+            closeTransitionWizard();
             if (window.PreviewState && PreviewState.hotReloadCss) {
                 PreviewState.hotReloadCss();
             }

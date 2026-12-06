@@ -343,8 +343,10 @@ window.QuickSiteUtils = (function() {
      * A box the page drew (a dialog in a template, `hidden` until it opens) is shown in
      * the layer and, once closed, put back where it was, `hidden` again, to open another
      * time. A box made for one opening (confirm(), a page's script) goes with its layer.
-     * A list one of its controls opens draws itself in the same layer
-     * (QSSearchableSelect), so a key aimed there is the dialog's too.
+     * A list or popup one of its controls opens draws itself in the same layer
+     * (popupHost(): QSSearchableSelect, the editor's property selector, colour picker and
+     * keyframe list), so a key aimed there is the dialog's too. A picker that is a dialog
+     * of its own (the easing picker) opens in a second layer, above this one.
      *
      * The focus goes back to what held it, or, when the page drew that again while the
      * dialog was open (a save that redraws a list), to what took its place: the same id or
@@ -486,6 +488,18 @@ window.QuickSiteUtils = (function() {
      */
     function focusables(root) {
         return Array.from(root.querySelectorAll(DIALOG_FOCUSABLE)).filter((el) => !el.closest('[hidden]') && isDrawn(el));
+    }
+
+    /**
+     * Where a list or popup a control opens is drawn: the dialog layer the control sits in (above the
+     * dialog's box, its keys the dialog's), else the page's body. Every dropdown and popup of the panel
+     * asks here, so one rule says where a popup goes.
+     *
+     * @param {?Element} el  the control that opens it
+     * @returns {HTMLElement}
+     */
+    function popupHost(el) {
+        return (el && el.closest && el.closest('.admin-modal-overlay')) || document.body;
     }
 
     /**
@@ -848,6 +862,7 @@ window.QuickSiteUtils = (function() {
         prompt,
         openModal,
         focusables,
+        popupHost,
 
         // Clipboard
         copyToClipboard,

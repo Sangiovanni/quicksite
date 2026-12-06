@@ -1,14 +1,17 @@
 /**
  * QSEasingPicker — cubic-bezier easing curve picker.
  *
- * Self-contained popover. SVG curve canvas with two draggable handles +
- * preset chips + numeric inputs for x1, y1, x2, y2. Confirm returns a
- * `cubic-bezier(...)` (or named) string via opts.onConfirm. Its words are
- * the panel's, read through QSPanelWords (loaded first on every page).
+ * A dialog of the panel's one modal (QuickSiteUtils.openModal), centred as
+ * every panel dialog is; opened from another dialog (Add transition, the
+ * Animation preview), it opens in a second layer above it. SVG curve canvas
+ * with two draggable handles + preset chips + numeric inputs for x1, y1, x2,
+ * y2. Confirm returns a `cubic-bezier(...)` (or named) string via
+ * opts.onConfirm. Its ×, Cancel, Escape and the backdrop cancel; the focus
+ * goes to x1, and back to what opened it. Its words are the panel's, read
+ * through QSPanelWords (loaded first on every page).
  *
  * Usage:
  *   QSEasingPicker.open({
- *     anchor:    inputEl,                 // optional — popover sits near it
  *     value:     'cubic-bezier(.42,0,.58,1)' | 'ease' | 'linear' | ...,
  *     onConfirm: (newValue) => { ... },   // string
  *     onCancel:  () => { ... }
@@ -34,9 +37,8 @@
     var PLOT = CANVAS_SIZE - 2 * PAD;
 
     // ── State ──
-    var _root          = null;
-    var _backdrop      = null;
-    var _dialog        = null;
+    var _dialog        = null;   // the box, in the page while closed (hidden), shown by the one modal
+    var _handle        = null;   // openModal()'s handle while open
     var _curvePath     = null;
     var _handle1Group  = null;
     var _handle2Group  = null;
@@ -69,20 +71,26 @@
         _onCancel  = (typeof opts.onCancel  === 'function') ? opts.onCancel  : null;
         _values = parseValue(opts.value) || PRESETS.ease.slice();
 
-        if (!_root) buildDom();
-        _root.hidden = false;
-        positionDialog(opts.anchor || null);
+        if (!_dialog) buildDom();
         syncFromValues();
-        // Focus the first numeric input for quick keyboard tweaks.
+        if (!_handle) {
+            // The first numeric input takes the focus, for quick keyboard tweaks.
+            _handle = QuickSiteUtils.openModal(_dialog, {
+                focusable: function () { return QuickSiteUtils.focusables(_dialog); },
+                first: _inputs[0],
+                dismiss: handleCancel
+            });
+        }
         if (_inputs[0]) {
-            try { _inputs[0].focus(); _inputs[0].select(); } catch (e) { /* no-op */ }
+            try { _inputs[0].select(); } catch (e) { /* no-op */ }
         }
     }
 
     function close() {
-        if (!_root) return;
+        if (!_handle) return;
         endDrag();
-        _root.hidden = true;
+        _handle.close();
+        _handle = null;
         _onConfirm = null;
         _onCancel  = null;
     }
@@ -90,32 +98,23 @@
     // ── DOM construction ──
 
     function buildDom() {
-        _root = document.createElement('div');
-        _root.className = 'qs-easing-picker';
-        _root.hidden = true;
-
-        _backdrop = document.createElement('div');
-        _backdrop.className = 'qs-easing-picker__backdrop';
-        _backdrop.addEventListener('click', handleCancel);
-        _root.appendChild(_backdrop);
 
         _dialog = document.createElement('div');
         _dialog.className = 'qs-easing-picker__dialog';
         _dialog.setAttribute('role', 'dialog');
-        _root.appendChild(_dialog);
+        _dialog.setAttribute('aria-modal', 'true');
+        _dialog.setAttribute('aria-labelledby', 'qs-easing-picker-title');
+        _dialog.hidden = true;
 
         // Header
         var header = document.createElement('div');
         header.className = 'qs-easing-picker__header';
         var title = document.createElement('h3');
         title.className = 'qs-easing-picker__title';
+        title.id = 'qs-easing-picker-title';
         title.textContent = QSPanelWords.t('preview.easingPickerTitle');
-        _closeBtn = document.createElement('button');
-        _closeBtn.type = 'button';
-        _closeBtn.className = 'qs-easing-picker__close';
-        _closeBtn.setAttribute('aria-label', QSPanelWords.t('common.close'));
-        _closeBtn.textContent = '×';
-        _closeBtn.addEventListener('click', handleCancel);
+        // The panel's ×, at the head's top right as on every dialog.
+        _closeBtn = QSControls.close(QSPanelWords.t('common.close'), handleCancel);
         header.appendChild(title);
         header.appendChild(_closeBtn);
         _dialog.appendChild(header);
@@ -282,16 +281,8 @@
         footer.appendChild(_applyBtn);
         _dialog.appendChild(footer);
 
-        document.body.appendChild(_root);
-
-        // Keyboard — Escape cancels.
-        document.addEventListener('keydown', function (e) {
-            if (!_root || _root.hidden) return;
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                handleCancel();
-            }
-        });
+        // In the page, hidden, while closed: the one modal shows it and puts it back (openModal's page box).
+        document.body.appendChild(_dialog);
     }
 
     function makeHandleGroup(idx) {
@@ -501,42 +492,6 @@
 
     function clamp(v, lo, hi) {
         return Math.max(lo, Math.min(hi, v));
-    }
-
-    // ── Anchor positioning ──
-
-    function positionDialog(anchor) {
-        if (!_dialog) return;
-        if (!anchor) {
-            // Centered modal — clear any inline positioning.
-            _dialog.style.position = '';
-            _dialog.style.left = '';
-            _dialog.style.top  = '';
-            _dialog.classList.remove('qs-easing-picker__dialog--anchored');
-            return;
-        }
-        _dialog.classList.add('qs-easing-picker__dialog--anchored');
-        var rect = anchor.getBoundingClientRect();
-        // Render off-screen first to measure dialog size, then position.
-        _dialog.style.position = 'fixed';
-        _dialog.style.left = '0px';
-        _dialog.style.top  = '0px';
-        _dialog.style.visibility = 'hidden';
-        // Force layout
-        var dw = _dialog.offsetWidth;
-        var dh = _dialog.offsetHeight;
-        var vw = window.innerWidth;
-        var vh = window.innerHeight;
-        // Default: below the anchor, left-aligned with it.
-        var left = rect.left;
-        var top  = rect.bottom + 6;
-        // Clamp horizontally to viewport.
-        if (left + dw > vw - 8) left = Math.max(8, vw - dw - 8);
-        // Flip above if no room below.
-        if (top + dh > vh - 8) top = Math.max(8, rect.top - dh - 6);
-        _dialog.style.left = left + 'px';
-        _dialog.style.top  = top  + 'px';
-        _dialog.style.visibility = '';
     }
 
     // ── Confirm / cancel ──
