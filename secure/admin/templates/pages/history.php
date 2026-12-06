@@ -146,17 +146,15 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
     </button>
 </div>
 
-<!-- Detail Modal -->
-<div class="admin-modal" id="detail-modal" style="display: none;">
-    <div class="admin-modal__backdrop" data-action="close-detail"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('history.columns.details')) ?></h3>
-            <button type="button" class="admin-modal__close" data-action="close-detail" data-qs-icon="close"
-                    aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
-        </div>
-        <div class="admin-modal__body" id="detail-content"></div>
+<!-- Details: one entry, shown in the panel's one modal (history.js, QuickSiteUtils.openModal). Hidden here until it opens;
+     its body scrolls and takes the focus (a keyboard scrolls it), its × at the top right. -->
+<div class="admin-modal__content history-detail" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="detail-modal-title"><?= adminEscape(__admin('history.columns.details')) ?></h3>
+        <button type="button" class="admin-modal__close" data-action="close-detail" data-qs-icon="close"
+                aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
     </div>
+    <div class="admin-modal__body" id="detail-content" tabindex="0"></div>
 </div>
 
 <!--

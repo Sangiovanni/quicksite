@@ -22,6 +22,10 @@
  *   number(n, options)      a number in the panel's language (Intl.NumberFormat)
  *   date(value, options)    a date and time in the panel's language (Date#toLocaleString)
  *   list(items, type)       items joined the panel language's way (Intl.ListFormat): 'conjunction' (the default) or 'unit'
+ *   languageName(code, own) a language's name in the panel's language (Intl.DisplayNames: "Dutch", "néerlandais" for
+ *                           nl), '' when the browser names none, or when it is `own`, the name the picker shows already;
+ *                           a language picker shows it beside the language's own name and searches it, so a person finds
+ *                           a language by the name they know
  *   lang                    the panel's language: <html lang>, which layout.php writes
  *   add(tree)               called only by the blocks __adminWords() writes
  * There is no fallback: a word a script reads and nothing hands shows its path.
@@ -121,6 +125,26 @@ window.QSPanelWords = (function () {
         return new Intl.ListFormat(lang, { style: 'long', type: type || 'conjunction' }).format(items.map(String));
     }
 
+    let languageNames;   // Intl.DisplayNames in the panel's language, made on first use; null where the browser has none
+
+    function languageName(code, own) {
+        if (languageNames === undefined) {
+            try {
+                languageNames = new Intl.DisplayNames([lang], { type: 'language', fallback: 'none' });
+            } catch (e) {
+                languageNames = null;
+            }
+        }
+        if (!languageNames || typeof code !== 'string' || code === '') return '';
+        try {
+            const name = languageNames.of(code) || '';
+            return (own && name.toLowerCase() === String(own).toLowerCase()) ? '' : name;
+        } catch (e) {
+            // A code the browser cannot read as a language tag: no name.
+            return '';
+        }
+    }
+
     function count(path, n, params) {
         if (rules === null) rules = new Intl.PluralRules(lang);
         const category = path + '.' + rules.select(n);
@@ -128,5 +152,6 @@ window.QSPanelWords = (function () {
         return t(chosen, Object.assign({ count: number(n) }, params));
     }
 
-    return { t: t, count: count, parts: parts, has: has, number: number, date: date, list: list, lang: lang, add: add };
+    return { t: t, count: count, parts: parts, has: has, number: number, date: date, list: list, languageName: languageName,
+        lang: lang, add: add };
 })();

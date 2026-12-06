@@ -11,6 +11,8 @@ $baseUrl = rtrim(BASE_URL, '/');
 <!-- The page's words (QSPanelWords), before its script: its own section, and the two counts its summary shares with
      the dashboard's sitemap card; common and nav come from the layout -->
 <?= __adminWords(['sitemapPage', 'dashboard.sitemap.urlCount', 'dashboard.sitemap.routeCount']) ?>
+<?php // The route tree, the flags and the coverage badges, shared with the Dashboard's sitemap card. ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/sitemap-tree.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/sitemap-tree.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/sitemap.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/sitemap.js') ?>"></script>
 
 <?php include __DIR__ . '/sitemap-edit-title.php'; ?>

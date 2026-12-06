@@ -2557,7 +2557,7 @@
                     },
                     "keepLanguages": {
                         "label": "Conserver les langues",
-                        "help": "Si coché, les langues supplémentaires ne seront PAS supprimées"
+                        "help": "Si coché, les langues supplémentaires ne seront PAS supprimées\u00a0; leurs textes sont réinitialisés comme ceux de la langue par défaut, en gardant les mots de la bannière de consentement, du stockage, de la confidentialité et des images conservées"
                     }
                 }
             },
@@ -3643,6 +3643,7 @@
         "noAnimatedSelectors": "Aucun sélecteur avec transitions ou animations",
         "noTransitions": "Aucun sélecteur avec transitions",
         "noAnimationSelectors": "Aucun sélecteur avec animations",
+        "noHoverStateOnly": "Aucun sélecteur qui change seulement au survol",
         "previewAnimation": "Prévisualiser l'animation",
         "previewingAnimation": "Prévisualisation de l'animation…",
         "keyframeDeleted": "Keyframe supprimée avec succès",

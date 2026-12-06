@@ -322,18 +322,29 @@ window.QuickSiteUtils = (function() {
     let dialogSeq = 0;
 
     /**
-     * The panel's one modal: confirm(), prompt() and the mode chooser show their content in it.
+     * The panel's one modal: confirm(), prompt(), the mode chooser and every dialog a page
+     * draws show their content in it.
      *
      * It stands in for the browser's own dialog, so it behaves like one: it opens above
      * every layer of the panel (a modal included), takes the focus, keeps Tab inside,
      * and lets no key reach the page while it is open: the editor's shortcuts (Delete,
      * Escape), the panel's (g d, ?) and a modal underneath would otherwise act behind
-     * it. Closing gives the focus back where it was and drops every listener it added.
-     * Only the newest open modal answers the keyboard.
+     * it. A key aimed inside the dialog reaches the control it was aimed at first (a
+     * list's arrows, a field's Enter) and stops at the dialog's layer. Closing gives the
+     * focus back where it was and drops every listener it added. Only the newest open
+     * modal answers the keyboard.
      *
      * Escape and a click on the backdrop do what `dismiss` says: confirm() and prompt()
      * cancel. A caller that passes none (the chooser, which closes only by a pick) makes
-     * both do nothing.
+     * both do nothing. Escape is the dialog's only when no control inside used it (a
+     * searchable list closes its own dropdown first, and calls preventDefault()); Tab, the
+     * same, then keeps the focus inside.
+     *
+     * A box the page drew (a dialog in a template, `hidden` until it opens) is shown in
+     * the layer and, once closed, put back where it was, `hidden` again, to open another
+     * time. A box made for one opening (confirm(), a page's script) goes with its layer.
+     * A list one of its controls opens draws itself in the same layer
+     * (QSSearchableSelect), so a key aimed there is the dialog's too.
      *
      * The focus goes back to what held it, or, when the page drew that again while the
      * dialog was open (a save that redraws a list), to what took its place: the same id or
@@ -351,7 +362,9 @@ window.QuickSiteUtils = (function() {
      */
     function openModal(modal, opts) {
         const focusBack = QSDom.rememberFocus(document.activeElement);
+        const home = pageBoxHome(modal);
         const overlay = QSDom.el('div', { class: 'admin-modal-overlay admin-modal-overlay--dialog' }, [modal]);
+        if (home) modal.hidden = false;
         document.body.appendChild(overlay);
 
         const entry = { overlay };
@@ -363,7 +376,14 @@ window.QuickSiteUtils = (function() {
             window.removeEventListener('keydown', onKey, true);
             openDialogs.splice(openDialogs.indexOf(entry), 1);
             overlay.classList.remove('admin-modal-overlay--visible');
-            setTimeout(() => overlay.remove(), 300);
+            setTimeout(() => {
+                // A page's box goes home once faded out, unless it opened again meanwhile (another layer holds it).
+                if (home && modal.parentNode === overlay) {
+                    modal.hidden = true;
+                    home.parent.insertBefore(modal, home.next && home.next.parentNode === home.parent ? home.next : null);
+                }
+                overlay.remove();
+            }, 300);
             if (!focusBack.restore() && opts.returnFocus) {
                 const target = opts.returnFocus();
                 if (target && typeof target.focus === 'function') target.focus();
@@ -373,25 +393,49 @@ window.QuickSiteUtils = (function() {
         // Window, capture phase: before any listener of the page sees the key.
         function onKey(e) {
             if (openDialogs[openDialogs.length - 1] !== entry) return;
+            if (!overlay.contains(e.target)) {
+                // The focus got out (a click on the backdrop, a script moved it): the key is not the page's either.
+                e.stopPropagation();
+                e.preventDefault();
+                if (e.key === 'Escape') {
+                    if (opts.dismiss) opts.dismiss();
+                    return;
+                }
+                // `first`, or, when the dialog drew its content again and `first` went with it (or is not drawn on the
+                // screen shown now), its first control now.
+                const back = opts.first && overlay.contains(opts.first) && isDrawn(opts.first) ? opts.first : opts.focusable()[0];
+                if (back) back.focus();
+                return;
+            }
+            if (opts.onKey && opts.onKey(e)) e.stopPropagation();
+            // Any other key goes on to the control it was aimed at, and stops at the layer (onLayerKey).
+        }
+
+        // The layer, bubble phase: after the control inside, before the page.
+        function onLayerKey(e) {
             e.stopPropagation();
+            if (e.defaultPrevented) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
                 if (opts.dismiss) opts.dismiss();
                 return;
             }
-            if (!modal.contains(e.target)) {
-                // The focus got out (a script moved it): the key is not the page's either.
-                e.preventDefault();
-                opts.first.focus();
-                return;
-            }
-            if (opts.onKey && opts.onKey(e)) return;
-            if (e.key === 'Tab') {
+            // A key from a list a control opened in the layer (a searchable list's search): Tab is the list's, which
+            // gives the focus back to its control, from where the browser moves it on.
+            if (e.key === 'Tab' && modal.contains(e.target)) {
                 const list = opts.focusable();
                 const at = list.indexOf(e.target);
-                const next = e.shiftKey
-                    ? (at <= 0 ? list[list.length - 1] : null)
-                    : (at === list.length - 1 || at < 0 ? list[0] : null);
+                let next;
+                if (at >= 0) {
+                    // From the last control to the first, and back: within the list, the browser's own order.
+                    next = e.shiftKey ? (at === 0 ? list[list.length - 1] : null) : (at === list.length - 1 ? list[0] : null);
+                } else {
+                    // A stop the list does not hold (Firefox makes a scrolling body one): on to the listed control after
+                    // it, or before it with Shift, round to the other end past the last.
+                    const after = list.filter((el) => e.target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+                    const before = list.filter((el) => e.target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);
+                    next = e.shiftKey ? (before[before.length - 1] || list[list.length - 1]) : (after[0] || list[0]);
+                }
                 if (next) {
                     e.preventDefault();
                     next.focus();
@@ -402,17 +446,36 @@ window.QuickSiteUtils = (function() {
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay && opts.dismiss) opts.dismiss();
         });
+        overlay.addEventListener('keydown', onLayerKey);
         openDialogs.push(entry);
         window.addEventListener('keydown', onKey, true);
-        opts.first.focus();
+        // `first`, else the box's first control: a dialog never opens without the focus inside it.
+        const opening = opts.first || opts.focusable()[0];
+        if (opening) opening.focus();
 
         // Animate in
         requestAnimationFrame(() => overlay.classList.add('admin-modal-overlay--visible'));
         return { close: close, overlay: overlay };
     }
 
-    /** What Tab reaches inside a dialog: its enabled controls, those inside something hidden left out. */
-    const DIALOG_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+    /** Where each box a page drew lives in the page, kept from its first opening (a box opened again while it fades out is in a layer). */
+    const pageBoxHomes = new WeakMap();
+
+    /** A page's box: where it goes back when its dialog closes ({parent, next}); null for a box made for one opening. */
+    function pageBoxHome(modal) {
+        if (pageBoxHomes.has(modal)) return pageBoxHomes.get(modal);
+        const parent = modal.parentNode;
+        if (!parent) return null;
+        const home = { parent: parent, next: modal.nextSibling };
+        pageBoxHomes.set(modal, home);
+        return home;
+    }
+
+    /**
+     * What Tab reaches inside a dialog: its enabled controls (a <details>' summary among them), those inside something
+     * hidden and those not drawn (a screen's button set to display: none) left out.
+     */
+    const DIALOG_FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])';
 
     /**
      * The controls Tab reaches inside a dialog, in order: what openModal()'s `focusable` gives
@@ -422,7 +485,15 @@ window.QuickSiteUtils = (function() {
      * @returns {HTMLElement[]}
      */
     function focusables(root) {
-        return Array.from(root.querySelectorAll(DIALOG_FOCUSABLE)).filter((el) => !el.closest('[hidden]'));
+        return Array.from(root.querySelectorAll(DIALOG_FOCUSABLE)).filter((el) => !el.closest('[hidden]') && isDrawn(el));
+    }
+
+    /**
+     * Whether an element is drawn: it has a box (none under display: none). An element not in the page yet (a box a
+     * script builds and then opens, its first control chosen before) has no box to judge by, and counts as drawn.
+     */
+    function isDrawn(el) {
+        return !el.isConnected || typeof el.getClientRects !== 'function' || el.getClientRects().length > 0;
     }
 
     /**

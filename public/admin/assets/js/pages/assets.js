@@ -748,7 +748,10 @@
 
         if (empty) empty.style.display = 'none';
 
+        // A control of a card that held the focus (a star, the favicon, a play button) has it again once drawn.
+        const focusBack = grid.contains(document.activeElement) ? QSDom.rememberFocus() : null;
         grid.replaceChildren(...assets.map(_renderCard));
+        if (focusBack) focusBack.restore();
 
         // Inject @font-face for font assets
         assets.filter(a => a.category === 'font').forEach(injectFontFace);
@@ -762,21 +765,26 @@
     // Each _render* helper below returns exactly ONE Element. A control that
     // sends a command is drawn only for a role that can run it (can()).
 
-    /** A small square action button on a card. Returns ONE Element. */
+    /**
+     * A small square action button on a card. Returns ONE Element. Its `data-focus-key` (`<dataKey>:<file>`) gives it the
+     * focus back when the grid is drawn again under it (renderGrid).
+     */
     function _renderCardButton(className, dataKey, filename, title, label) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = className;
         btn.dataset[dataKey] = filename;
+        btn.setAttribute('data-focus-key', dataKey + ':' + filename);
         btn.title = title;
         btn.textContent = label;
         return btn;
     }
 
     /**
-     * The favicon control: a RADIO, not a toggle. Exactly one asset can be the
-     * site favicon, so choosing a new one clears the old — which is why this is
-     * an <input type="radio"> in a shared group rather than a second star.
+     * The favicon control: a button on each card, pressed on the site's favicon. Exactly one asset can be the
+     * favicon: pressing another one moves it there, pressing the pressed one clears it (setFavicon). A button per
+     * card, not a radio group across the grid: Tab reaches every card's, and no arrow key moves the favicon from card
+     * to card, each step a write.
      *
      * Deliberately NOT the ⭐ next to it: that star means "include this asset in
      * AI prompts", is multi-select, is capped at 15, and is read by the
@@ -792,28 +800,23 @@
     function _renderFaviconControl(asset) {
         if (!isFaviconCapable(asset) || !can('editFavicon')) return null;
 
-        const label = document.createElement('label');
-        label.className = 'asset-card__favicon';
         const isCurrent = currentFavicon === asset.filename;
-        label.title = QSPanelWords.t(isCurrent ? 'media.faviconCurrent' : 'media.faviconUse');
-        label.classList.toggle('asset-card__favicon--active', isCurrent);
-
-        const input = document.createElement('input');
-        input.type = 'radio';
-        input.name = 'asset-favicon';
-        input.className = 'asset-card__favicon-input';
-        input.checked = isCurrent;
-        input.dataset.favicon = asset.filename;
-        input.setAttribute('aria-label', QSPanelWords.t('media.faviconUseAria', { name: asset.filename }));
-        label.appendChild(input);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'asset-card__favicon' + (isCurrent ? ' asset-card__favicon--active' : '');
+        button.dataset.favicon = asset.filename;
+        button.setAttribute('data-focus-key', 'favicon:' + asset.filename);
+        button.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+        button.setAttribute('aria-label', QSPanelWords.t('media.faviconUseAria', { name: asset.filename }));
+        button.title = QSPanelWords.t(isCurrent ? 'media.faviconCurrent' : 'media.faviconUse');
 
         const glyph = document.createElement('span');
         glyph.className = 'asset-card__favicon-glyph';
         glyph.setAttribute('aria-hidden', 'true');
         glyph.textContent = '🌐';
-        label.appendChild(glyph);
+        button.appendChild(glyph);
 
-        return label;
+        return button;
     }
 
     /** The select-mode checkbox for a card. Returns ONE Element. */
@@ -1107,12 +1110,10 @@
             return;
         }
 
-        // Favicon radio. The <label> wraps the input, so a click reaches here
-        // twice — once for the label and once for the input it activates.
-        // Acting only on the input keeps it to one request.
-        const faviconInput = e.target.closest('[data-favicon]');
-        if (faviconInput) {
-            setFavicon(faviconInput.dataset.favicon);
+        // Favicon button: pressed on the current favicon, which a press clears.
+        const faviconButton = e.target.closest('[data-favicon]');
+        if (faviconButton) {
+            setFavicon(faviconButton.dataset.favicon);
             return;
         }
 
@@ -1334,8 +1335,18 @@
     }
 
     // ─── Edit Area (Alt text per language / Description) ─────────────────────
+    // A section of the page, not a dialog: the page stays usable around it. It takes the keyboard as a dialog does:
+    // the focus goes to its first field when it opens, Escape inside it closes it, and its × or Escape gives the focus
+    // back to the pencil that opened it.
+    let editOpener = null;   // QSDom.rememberFocus() of what opened the area, until the area closes
+
     function initEditArea() {
-        document.getElementById('asset-edit-close')?.addEventListener('click', closeEditArea);
+        document.getElementById('asset-edit-close')?.addEventListener('click', () => closeEditArea(true));
+        document.getElementById('asset-edit-area')?.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            closeEditArea(true);
+        });
         document.getElementById('asset-edit-save')?.addEventListener('click', saveEdit);
         // The alt text field shows one language at a time; what was typed in another is kept until Save.
         document.getElementById('asset-edit-alt')?.addEventListener('input', (e) => {
@@ -1452,15 +1463,33 @@
             info.appendChild(_renderInfoLine(QSPanelWords.t('media.infoModified'), asset.modified));
         }
 
+        const wasClosed = area.style.display === 'none';
         area.style.display = '';
         area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (wasClosed) {
+            // Opened from a card: its first field takes the focus, and the pencil gets it back on close. Drawn again
+            // after a save, it keeps the focus where it is.
+            editOpener = QSDom.rememberFocus(document.activeElement);
+            const altGroup = document.getElementById('asset-edit-alt-group');
+            const altInput = document.getElementById('asset-edit-alt');
+            const first = (altGroup && !altGroup.hidden && altInput && !altInput.disabled) ? altInput : descInput;
+            if (first) first.focus({ preventScroll: true });
+        }
     }
 
-    function closeEditArea() {
+    /**
+     * Close the edit area. giveFocusBack: its × or Escape, which give the focus back to the pencil that opened it (or,
+     * when the grid was drawn again meanwhile, to the pencil that took its place); a delete that closes it leaves the
+     * focus where the delete put it.
+     */
+    function closeEditArea(giveFocusBack) {
         document.getElementById('asset-edit-area').style.display = 'none';
         editingAsset = null;
         altDrafts = {};
         altLang = '';
+        const opener = editOpener;
+        editOpener = null;
+        if (giveFocusBack && opener) opener.restore();
     }
 
     /**
@@ -1622,9 +1651,9 @@
         const clearing = (currentFavicon === filename);
         const previous = currentFavicon;
 
-        // Optimistic, then reconciled against the server's answer: the radio
-        // has already moved visually by the time the click handler runs, so
-        // leaving it stale until the response lands looks like a dropped click.
+        // Optimistic, then reconciled against the server's answer: the pressed
+        // button moves at once, as a press is expected to show, rather than
+        // looking like a dropped click until the response lands.
         currentFavicon = clearing ? null : filename;
         renderGrid();
 

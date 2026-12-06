@@ -195,6 +195,10 @@
                     ],
                     "description": "Another parameter ID whose current value(s) restrict the available options, or a list of them, each narrowing the list in turn. The filter only applies when the referenced param is currently visible (its own `condition` evaluates truthy) AND its value is non-empty. Otherwise the full optionsFrom list is used. Useful for cascading selects (e.g. 'defaultLanguage' restricted to languages picked in the multi-select 'languages'). A parameter of type `template` stands for the languages of the template picked."
                   },
+                  "named": {
+                    "enum": ["language"],
+                    "description": "What each option's value names, for a person who does not know it by its label. `language`: the value is a language code, and the option also carries that language's name in the panel's language (the browser's own names, Intl.DisplayNames), shown beside its label and matched by the field's search, so \"Dutch\" or \"néerlandais\" finds the language listed as Nederlands."
+                  },
                   "excludeFrom": {
                     "type": "string",
                     "description": "Another parameter ID whose current value(s) are left out of the available options — a list parameter's every value. Read as filterFrom reads its parameter: only while the referenced param is currently visible AND its value is non-empty; otherwise nothing is left out. The field is drawn again on the same changes as filterFrom's, and a value no longer offered moves to the first option left (e.g. Translate Site's 'language' never offers the 'from' language)."

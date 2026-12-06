@@ -313,9 +313,11 @@
             // Mount first (positioned via initial top below) so we can
             // measure the rendered height, then flip up if needed. A list
             // wider than its trigger moves left as far as it must to stay
-            // inside the page.
+            // inside the page. A trigger inside a dialog (QuickSiteUtils.openModal)
+            // draws its list in the dialog's layer: above the dialog, and a key
+            // aimed there is the dialog's; anywhere else, on the page's body.
             this.dropdownEl.style.top = (rect.bottom + 4) + 'px';
-            document.body.appendChild(this.dropdownEl);
+            (this.triggerEl.closest('.admin-modal-overlay') || document.body).appendChild(this.dropdownEl);
             let drawn = width;
             if (this.options.fitOptions) {
                 // Measured once with every row in it, so a search does not narrow it under the typing.
@@ -419,6 +421,13 @@
         }
 
         _handleSearchKey(e) {
+            if (e.key === 'Tab') {
+                // As a native select: Tab leaves the list closed, from its trigger, which the browser then moves on
+                // from (the next control, or the one before with Shift).
+                this.close();
+                this.triggerEl.focus();
+                return;
+            }
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 if (this.allItemEls.length === 0) return;

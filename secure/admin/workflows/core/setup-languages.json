@@ -25,6 +25,7 @@
             "helpKey": "workflows.specs.setupLanguages.params.languages.help",
             "optionsFrom": {
                 "data": "allLanguages",
+                "named": "language",
                 "value": "code",
                 "label": "name"
             },
@@ -42,6 +43,7 @@
             "helpKey": "workflows.specs.setupLanguages.params.defaultLanguage.help",
             "optionsFrom": {
                 "data": "allLanguages",
+                "named": "language",
                 "value": "code",
                 "label": "name",
                 "filterFrom": "languages"

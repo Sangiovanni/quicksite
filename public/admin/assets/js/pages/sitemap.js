@@ -24,42 +24,8 @@
     // A word of the page's own section (`sitemapPage`, which sitemap.php hands), by its name in that section.
     function t(name, params) { return QSPanelWords.t('sitemapPage.' + name, params); }
 
-    function getCoverageClass(percent) {
-        if (percent >= 95) return 'sitemap__coverage--excellent';
-        if (percent >= 80) return 'sitemap__coverage--good';
-        if (percent >= 50) return 'sitemap__coverage--warning';
-        return 'sitemap__coverage--poor';
-    }
-
-    function getFlagEmoji(langCode) {
-        const flags = {
-            'en': '🇬🇧', 'fr': '🇫🇷', 'es': '🇪🇸', 'de': '🇩🇪', 'it': '🇮🇹',
-            'pt': '🇵🇹', 'nl': '🇳🇱', 'ru': '🇷🇺', 'zh': '🇨🇳', 'ja': '🇯🇵',
-            'ko': '🇰🇷', 'ar': '🇸🇦', 'hi': '🇮🇳', 'tr': '🇹🇷', 'pl': '🇵🇱',
-            'sv': '🇸🇪', 'da': '🇩🇰', 'fi': '🇫🇮', 'no': '🇳🇴', 'cs': '🇨🇿',
-            'el': '🇬🇷', 'he': '🇮🇱', 'th': '🇹🇭', 'vi': '🇻🇳', 'id': '🇮🇩',
-            'ms': '🇲🇾', 'uk': '🇺🇦', 'ro': '🇷🇴', 'hu': '🇭🇺', 'bg': '🇧🇬'
-        };
-        return flags[langCode?.toLowerCase()] || '🌐';
-    }
-
-    // ========================================================================
-    // Tree Building (dashboard.js builds the same tree for its sitemap card)
-    // ========================================================================
-
-    function buildRouteTree(routes) {
-        const tree = {};
-        routes.forEach(route => {
-            const parts = String(route.name).split('/');
-            let current = tree;
-            parts.forEach((part, index) => {
-                if (!current[part]) current[part] = {};
-                if (index === parts.length - 1) current[part]._route = route;
-                current = current[part];
-            });
-        });
-        return tree;
-    }
+    // The coverage badge, the flags and the route tree are the Dashboard's sitemap card's too: QSSitemapTree
+    // (core/sitemap-tree.js), which sitemap.php loads first.
 
     /**
      * Get the depth of a route path (segments count - 1)
@@ -410,7 +376,7 @@
             const langCoverage = coverage[lang];
             const coveragePercent = langCoverage?.coverage_percent ?? null;
             const missingCount = langCoverage?.total_missing ?? 0;
-            const coverageClass = coveragePercent !== null ? getCoverageClass(coveragePercent) : '';
+            const coverageClass = coveragePercent !== null ? QSSitemapTree.coverageClass(coveragePercent) : '';
             let tooltip = langName;
             if (coveragePercent !== null) {
                 const figures = { language: langName, percent: _percentText(coveragePercent) };
@@ -425,7 +391,7 @@
 
             const flag = document.createElement('span');
             flag.className = 'sitemap-lang-badge__flag';
-            flag.textContent = getFlagEmoji(lang);
+            flag.textContent = QSSitemapTree.flagEmoji(lang);
             badge.appendChild(flag);
 
             const code = document.createElement('span');
@@ -926,6 +892,26 @@
         document.body.appendChild(menu);
         openContextMenu = menu;
 
+        // The keyboard, as in a menu: its first item takes the focus; the arrows move between its items; Escape closes it
+        // and gives the focus back to the ⋮, and so does Tab, from which the browser then moves on to what follows the ⋮.
+        const items = () => Array.from(menu.querySelectorAll('[data-ctx-action]:not([disabled])'));
+        menu.addEventListener('keydown', (e) => {
+            const list = items();
+            const at = list.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!list.length) return;
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                list[(at + step + list.length) % list.length].focus();
+            } else if (e.key === 'Escape' || e.key === 'Tab') {
+                if (e.key === 'Escape') e.preventDefault();
+                closeContextMenu();
+                if (button.isConnected) button.focus();
+            }
+        });
+        const firstItem = items()[0];
+        if (firstItem) firstItem.focus();
+
         // Handle clicks on context menu items
         menu.addEventListener('click', (e) => {
             const ctxItem = e.target.closest('[data-ctx-action]');
@@ -1052,7 +1038,7 @@
             empty.appendChild(p);
             treeContainer.replaceChildren(empty);
         } else {
-            const routeTree = buildRouteTree(routes);
+            const routeTree = QSSitemapTree.buildRouteTree(routes);
             const routesWrap = document.createElement('div');
             routesWrap.className = 'sitemap__routes sitemap__routes--flat';
             routesWrap.appendChild(renderRouteTree(routeTree));
@@ -1165,8 +1151,23 @@
     // The titles come from the panel's one list of the site's words (QSSiteWords), read again each time the dialog
     // opens: a read that fails caches nothing, and a title written elsewhere since (the editor, another tab) shows.
 
-    // DOM refs cached on first call.
+    /**
+     * Where a dialog opened from the ⋮ menu gives the focus back when it closes: the ⋮ that opened the menu (the menu's
+     * item is gone by then, the menu closing before the dialog opens), or, when a save drew the tree again meanwhile,
+     * the ⋮ of the same route in the new tree.
+     */
+    function _contextMenuOpenerForFocus() {
+        if (!contextMenuOpener) return null;
+        if (contextMenuOpener.isConnected) return contextMenuOpener;
+        const route = contextMenuOpener.dataset.route;
+        return Array.from(document.querySelectorAll('[data-action="context-menu"]'))
+            .find((btn) => btn.dataset.route === route) || null;
+    }
+
+    // DOM refs cached on first call. The box opens in the panel's one modal: Escape and a click on the backdrop close
+    // it as its × and Cancel do (closeEditTitleModal).
     let _editTitleRefs = null;
+    let _editTitleShown = null;   // the open dialog ({close} from QuickSiteUtils.openModal), or null
     function _ensureEditTitleRefs() {
         if (_editTitleRefs) return _editTitleRefs;
         _editTitleRefs = {
@@ -1182,14 +1183,6 @@
         if (_editTitleRefs.close)  _editTitleRefs.close.addEventListener('click', closeEditTitleModal);
         if (_editTitleRefs.cancel) _editTitleRefs.cancel.addEventListener('click', closeEditTitleModal);
         if (_editTitleRefs.save)   _editTitleRefs.save.addEventListener('click', submitEditTitleModal);
-        if (_editTitleRefs.modal) {
-            // A click on the backdrop (outside the content) closes the dialog.
-            _editTitleRefs.modal.addEventListener('click', (e) => {
-                if (e.target && e.target.classList && e.target.classList.contains('sitemap-edit-title-modal__backdrop')) {
-                    closeEditTitleModal();
-                }
-            });
-        }
         return _editTitleRefs;
     }
 
@@ -1213,6 +1206,7 @@
             console.warn('[sitemap] Edit-title modal markup not found in DOM');
             return;
         }
+        if (_editTitleShown) return;
         const langs = (sitemapData && Array.isArray(sitemapData.languages))
             ? sitemapData.languages
             : (sitemapData && sitemapData.defaultLang ? [sitemapData.defaultLang] : ['en']);
@@ -1224,10 +1218,20 @@
         refs.status.textContent = t('loading');
         refs.status.style.color = '';
         refs.save.disabled = true;
-        refs.modal.style.display = '';
+        // It opens at once, showing that the words are being read: the language fields are drawn once they are, so
+        // until then the focus waits on Cancel (Save stays disabled), and the first field takes it when drawn.
+        const shown = QuickSiteUtils.openModal(refs.modal, {
+            focusable: () => QuickSiteUtils.focusables(refs.modal),
+            first: refs.cancel,
+            dismiss: closeEditTitleModal,
+            returnFocus: _contextMenuOpenerForFocus,
+        });
+        _editTitleShown = shown;
 
         // Every language's words, from the one list: on a one-language site default.json, the file its pages read.
         const list = await QSSiteWords.read({ fresh: true });
+        // Closed (or opened again) while the words were read: this opening has nothing left to fill.
+        if (_editTitleShown !== shown) return;
         if (!list) {
             refs.status.textContent = t('editTitleReadFailed');
             refs.status.style.color = 'var(--admin-error)';
@@ -1279,15 +1283,18 @@
         if (firstInput) firstInput.focus();
     }
 
+    /** Close the edit-title dialog: its ×, Cancel, Escape, the backdrop, and a save that wrote every title. */
     function closeEditTitleModal() {
-        if (_editTitleRefs && _editTitleRefs.modal) {
-            _editTitleRefs.modal.style.display = 'none';
-        }
+        if (!_editTitleShown) return;
+        const shown = _editTitleShown;
+        _editTitleShown = null;
+        shown.close();
     }
 
     async function submitEditTitleModal() {
         const refs = _ensureEditTitleRefs();
         if (!refs.modal) return;
+        const shown = _editTitleShown;   // the opening this save closes once it is done
         const inputs = refs.rows.querySelectorAll('input.sitemap-edit-title-row__input');
         if (inputs.length === 0) return;
 
@@ -1349,8 +1356,9 @@
             refs.status.style.color = 'var(--admin-success, #2c7a3f)';
             // The coverage badges count the titles: they follow the save.
             await refreshAll();
-            // Close after a short pause so the user sees the confirmation.
-            setTimeout(closeEditTitleModal, 700);
+            // Close after a short pause so the user sees the confirmation; a dialog closed meanwhile, or opened again,
+            // is left as it is.
+            setTimeout(() => { if (_editTitleShown === shown) closeEditTitleModal(); }, 700);
         } catch (err) {
             console.error('[sitemap] edit-title save failed:', err);
             refs.status.textContent = t('editTitleSaveFailed');
@@ -1375,6 +1383,7 @@
     // instance: only one route's resolver is being edited at a time.
 
     let _resolverRefs = null;
+    let _resolverShown = null;               // the open dialog ({close} from QuickSiteUtils.openModal), or null
     let _resolverApiEndpointsCache = null;   // populated by _loadApiEndpointsForResolver
     let _resolverCurrentRoute = null;        // route key the modal is editing
     let _resolverCurrentConfig = null;       // pre-edit snapshot of the resolver block
@@ -1615,19 +1624,12 @@
             endpointMeta: document.getElementById('sitemap-resolver-endpoint-meta'),
             status:       document.getElementById('sitemap-resolver-status'),
         };
-        if (_resolverRefs.close)  _resolverRefs.close.addEventListener('click', closeResolverModal);
-        if (_resolverRefs.cancel) _resolverRefs.cancel.addEventListener('click', closeResolverModal);
+        // The ×, Cancel, Escape and the backdrop close it and return to the list (closeResolverModal).
+        if (_resolverRefs.close)  _resolverRefs.close.addEventListener('click', () => closeResolverModal(true));
+        if (_resolverRefs.cancel) _resolverRefs.cancel.addEventListener('click', () => closeResolverModal(true));
         if (_resolverRefs.save)   _resolverRefs.save.addEventListener('click', submitResolverModal);
         if (_resolverRefs.endpoint) {
             _resolverRefs.endpoint.addEventListener('change', _onResolverEndpointChange);
-        }
-        if (_resolverRefs.modal) {
-            // A click on the backdrop (outside the content) closes the dialog.
-            _resolverRefs.modal.addEventListener('click', (e) => {
-                if (e.target && e.target.classList && e.target.classList.contains('sitemap-resolver-modal__backdrop')) {
-                    closeResolverModal();
-                }
-            });
         }
         return _resolverRefs;
     }
@@ -2598,6 +2600,7 @@
             console.warn('[sitemap] Resolver modal markup not found in DOM');
             return;
         }
+        if (_resolverShown) return;
         options = options || {};
 
         _resolverCurrentRoute = route;
@@ -2606,7 +2609,13 @@
 
         refs.route.textContent = '"' + route + '"';
         refs.save.disabled = true;
-        refs.modal.style.display = '';
+        // The panel's one modal, open while the endpoints load: the endpoint picker, its first field, takes the focus.
+        _resolverShown = QuickSiteUtils.openModal(refs.modal, {
+            focusable: () => QuickSiteUtils.focusables(refs.modal),
+            first: refs.endpoint,
+            dismiss: () => closeResolverModal(true),
+            returnFocus: _contextMenuOpenerForFocus,
+        });
 
         refs.status.textContent = t('loading');
         refs.status.style.color = '';
@@ -2661,22 +2670,23 @@
 
     /**
      * Close the per-resolver modal. When opened FROM the list view
-     * (Cancel / X / backdrop click), returns the user to the list
+     * (Cancel / X / Escape / backdrop click), returns the user to the list
      * automatically — the per-config modal isn't a destination, it's
      * a sub-screen of the list view.
      *
      * `returnToList`:
-     *   - true (default) — used by Cancel / X / backdrop click. Returns
-     *     to list view if applicable.
+     *   - true (default) — used by Cancel / X / Escape / backdrop click.
+     *     Returns to list view if applicable.
      *   - false — used by submitResolverModal after a successful save,
      *     because that path needs to await refreshAll() before re-
      *     opening the list view (otherwise the list shows stale data).
      */
     function closeResolverModal(returnToList) {
         if (returnToList === undefined) returnToList = true;
-        if (_resolverRefs && _resolverRefs.modal) {
-            _resolverRefs.modal.style.display = 'none';
-        }
+        if (!_resolverShown) return;
+        const shown = _resolverShown;
+        _resolverShown = null;
+        shown.close();
         // Stash list-mode handshake before resetting so the re-open
         // logic below sees the original values.
         const fromList = _resolverEditFromList;
@@ -2831,6 +2841,7 @@
     // Removing the only resolver clears the sidecar entry entirely.
 
     let _resolverListRefs = null;
+    let _resolverListShown = null;              // the open dialog ({close} from QuickSiteUtils.openModal), or null
     let _resolverListCurrentRoute   = null;     // route the list is editing
     let _resolverListCurrentConfigs = [];       // local snapshot (array)
     let _resolverListDragSrcIndex   = null;     // drag-and-drop source idx
@@ -2857,16 +2868,9 @@
             empty:  document.getElementById('sitemap-resolver-list-empty'),
             status: document.getElementById('sitemap-resolver-list-status'),
         };
+        // The ×, Escape and the backdrop close it (closeResolverListModal).
         if (_resolverListRefs.close) _resolverListRefs.close.addEventListener('click', closeResolverListModal);
         if (_resolverListRefs.add)   _resolverListRefs.add.addEventListener('click', _handleResolverListAdd);
-        if (_resolverListRefs.modal) {
-            // A click on the backdrop (outside the content) closes the dialog.
-            _resolverListRefs.modal.addEventListener('click', (e) => {
-                if (e.target && e.target.classList && e.target.classList.contains('sitemap-resolver-list-modal__backdrop')) {
-                    closeResolverListModal();
-                }
-            });
-        }
         return _resolverListRefs;
     }
 
@@ -2876,6 +2880,9 @@
      * of the badge update so scalar / array shapes both land here. We
      * normalise to a local array snapshot so the rest of the list-view
      * code doesn't have to think about the on-disk shape.
+     *
+     * Called again while it is open (after a remove or a reorder), it
+     * draws the rows again in the open dialog.
      */
     function openResolverListModal(route) {
         const refs = _ensureResolverListRefs();
@@ -2893,15 +2900,27 @@
         refs.route.textContent = '"' + route + '"';
         refs.status.textContent = '';
         refs.status.style.color = '';
-        refs.modal.style.display = '';
 
+        // Drawn again while open (a remove, a reorder): a row's control that held the focus has it again (its focus key).
+        const focusBack = refs.modal.contains(document.activeElement) ? QSDom.rememberFocus() : null;
         _renderResolverListRows();
+        if (focusBack) focusBack.restore();
+
+        if (_resolverListShown) return;
+        // The panel's one modal. It has no field: + Add resolver, the one action it always shows, takes the focus.
+        _resolverListShown = QuickSiteUtils.openModal(refs.modal, {
+            focusable: () => QuickSiteUtils.focusables(refs.modal),
+            first: refs.add,
+            dismiss: closeResolverListModal,
+            returnFocus: _contextMenuOpenerForFocus,
+        });
     }
 
     function closeResolverListModal() {
-        if (_resolverListRefs && _resolverListRefs.modal) {
-            _resolverListRefs.modal.style.display = 'none';
-        }
+        if (!_resolverListShown) return;
+        const shown = _resolverListShown;
+        _resolverListShown = null;
+        shown.close();
         _resolverListCurrentRoute = null;
         _resolverListCurrentConfigs = [];
         _resolverListDragSrcIndex = null;

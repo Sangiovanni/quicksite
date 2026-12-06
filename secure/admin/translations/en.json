@@ -2557,7 +2557,7 @@
                     },
                     "keepLanguages": {
                         "label": "Keep Languages",
-                        "help": "If checked, additional languages will NOT be removed"
+                        "help": "If checked, additional languages will NOT be removed; their texts are reset as the default language's are, keeping the words the consent banner, storage, privacy and kept pictures own"
                     }
                 }
             },
@@ -3643,6 +3643,7 @@
         "noAnimatedSelectors": "No selectors with transitions or animations",
         "noTransitions": "No selectors with transitions",
         "noAnimationSelectors": "No selectors with animations",
+        "noHoverStateOnly": "No selectors that change only on hover",
         "previewAnimation": "Preview animation",
         "previewingAnimation": "Previewing animation...",
         "keyframeDeleted": "Keyframe deleted successfully",

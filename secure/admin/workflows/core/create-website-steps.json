@@ -26,6 +26,7 @@
             "placeholderKey": "workflows.specs.setupLanguages.params.languages.placeholder",
             "optionsFrom": {
                 "data": "allLanguages",
+                "named": "language",
                 "value": "code",
                 "label": "name"
             },
@@ -40,6 +41,7 @@
             "helpKey": "workflows.specs.setupLanguages.params.defaultLanguage.help",
             "optionsFrom": {
                 "data": "allLanguages",
+                "named": "language",
                 "value": "code",
                 "label": "name",
                 "filterFrom": "languages"
@@ -157,7 +159,7 @@
             "id": "fresh-start",
             "params": {
                 "keepAssets": "{{param.keepAssets}}",
-                "keepLanguages": false
+                "keepLanguages": true
             }
         },
         {

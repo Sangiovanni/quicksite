@@ -15,6 +15,11 @@
     // State
     let apisData = {};
     let currentTestEndpoint = null;
+    // The page's dialogs while open: each its handle from the panel's one modal (_openDialog), else null.
+    let apiDialog = null;
+    let endpointDialog = null;
+    let testDialog = null;
+    let importDialog = null;
     let tokenSource = null;         // the API form's two token sources (_tokenSourceField)
     let refreshTokenSource = null;
     // The prefixes that name a storage key. `header` names something else, and stays typed.
@@ -105,24 +110,15 @@
         document.getElementById('btn-import-confirm')?.addEventListener('click', handleImportConfirm);
         document.getElementById('btn-load-example-ours')?.addEventListener('click', () => loadExampleJson('ours'));
 
-        // Modal close handlers
-        document.querySelectorAll('[data-dismiss="modal"]').forEach(btn => {
-            btn.addEventListener('click', () => closeModal(btn.closest('.admin-modal')));
-        });
-
-        // Close modals on backdrop click
-        document.querySelectorAll('.admin-modal__backdrop').forEach(backdrop => {
-            backdrop.addEventListener('click', () => closeModal(backdrop.closest('.admin-modal')));
-        });
-
-        // Close modals on Escape
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                // In an open searchable list (the token sources' picker), Escape closes the list alone.
-                if (e.target.closest && e.target.closest('.qs-searchable-select__dropdown')) return;
-                const openModal = document.querySelector('.admin-modal[style*="flex"]');
-                if (openModal) closeModal(openModal);
-            }
+        // Each dialog's × and Cancel close it through its own close. Escape and a click on the backdrop are the panel's
+        // modal's, which calls the same close (_openDialog's dismiss) and leaves Escape to an open searchable list first.
+        [
+            ['modal-api', closeApiModal],
+            ['modal-endpoint', closeEndpointModal],
+            ['modal-test', closeTestModal],
+            ['modal-import', closeImportModal],
+        ].forEach(([id, close]) => {
+            document.querySelectorAll('#' + id + ' [data-dismiss="modal"]').forEach((btn) => btn.addEventListener('click', close));
         });
 
         // Toggle expand/collapse styling (delegated)
@@ -214,7 +210,7 @@
 
         // Always clear stale cards first — without this, deleting the
         // last API leaves the previous markup behind when we early-return.
-        container.innerHTML = '';
+        container.replaceChildren();
 
         if (apiIds.length === 0) {
             container.style.display = 'none';
@@ -550,6 +546,7 @@
     // =========================================================================
 
     function openApiModal(mode, apiId = null) {
+        if (apiDialog) return;
         const modal = document.getElementById('modal-api');
         const form = document.getElementById('form-api');
         const title = document.getElementById('modal-api-title');
@@ -592,8 +589,16 @@
         }
 
         updateAuthFields();
-        openModal(modal);
-        document.getElementById(mode === 'edit' ? 'api-name' : 'api-id').focus();
+        // The first field a person fills: the id, fixed once saved, leaves an edit to start at the name.
+        apiDialog = _openDialog(modal, document.getElementById(mode === 'edit' ? 'api-name' : 'api-id'), closeApiModal);
+    }
+
+    /** Close the API dialog (its ×, Cancel, Escape, the backdrop, a save): the focus goes back to what opened it. */
+    function closeApiModal() {
+        if (!apiDialog) return;
+        const shown = apiDialog;
+        apiDialog = null;
+        _closeDialog(shown);
     }
 
     /**
@@ -876,7 +881,7 @@
                 showToast(response.data?.message || QSPanelWords.t('apis.toast.apiSaved'), 'success');
                 const gone = _authKeysLeft(savedAuth).filter((key) => !(key in auth));
                 if (gone.length > 0) showToast(QSPanelWords.t('apis.toast.authKeysDropped', { list: QSPanelWords.list(gone, 'unit') }), 'warning');
-                closeModal(document.getElementById('modal-api'));
+                closeApiModal();
                 loadApis();
             } else {
                 showToast(response.data?.message || QSPanelWords.t('apis.toast.apiSaveFailed'), 'error');
@@ -909,7 +914,12 @@
     // Endpoint Modal
     // =========================================================================
 
-    function openEndpointModal(mode, apiId, endpointId = null) {
+    /**
+     * Open the endpoint dialog. `firstId` names the field that takes the focus: the id, as a person fills the form, or the
+     * response schema a draft from a test was put in.
+     */
+    function openEndpointModal(mode, apiId, endpointId = null, firstId = 'endpoint-id') {
+        if (endpointDialog) return;
         const modal = document.getElementById('modal-endpoint');
         const form = document.getElementById('form-endpoint');
         const title = document.getElementById('modal-endpoint-title');
@@ -960,8 +970,15 @@
         // so the user immediately sees what "Auto" would resolve to.
         updateCallableFromAutoPreview();
 
-        openModal(modal);
-        document.getElementById('endpoint-id').focus();
+        endpointDialog = _openDialog(modal, document.getElementById(firstId), closeEndpointModal);
+    }
+
+    /** Close the endpoint dialog (its ×, Cancel, Escape, the backdrop, a save): the focus goes back to what opened it. */
+    function closeEndpointModal() {
+        if (!endpointDialog) return;
+        const shown = endpointDialog;
+        endpointDialog = null;
+        _closeDialog(shown);
     }
 
     /**
@@ -1023,10 +1040,18 @@
 
     const PARAM_TYPES = ['string', 'number', 'integer', 'boolean'];
 
+    /**
+     * A parameter row shows its name, type and Required. A stored parameter holds what an import or a hand edit gave it (its
+     * `description` among them, which the form does not show): the row keeps the stored parameter and Save
+     * starts from it, as the API form keeps its auth (AUTH_FORM_KEYS), so a save never drops a key it never showed.
+     */
+    const _paramRowStored = new WeakMap();
+
     function addParamRow(existing) {
         const rows = document.getElementById('endpoint-params-rows');
         if (!rows) return;
         const row = QSDom.el('div', { class: 'apis-param-row' });
+        if (existing && typeof existing === 'object') _paramRowStored.set(row, existing);
 
         const typeSelect = QSDom.el('select', { class: 'admin-input apis-param-row__type' });
         PARAM_TYPES.forEach(type => {
@@ -1083,11 +1108,12 @@
         rows.forEach(r => {
             const name = r.querySelector('.apis-param-row__name').value.trim();
             if (!name) return; // empty rows are dropped silently
-            out.push({
+            // The stored parameter, its keys in their order, with what the row shows put over it.
+            out.push(Object.assign({}, _paramRowStored.get(r) || {}, {
                 name,
                 type: r.querySelector('.apis-param-row__type').value,
                 required: r.querySelector('.apis-param-row__required-input').checked
-            });
+            }));
         });
         return out;
     }
@@ -1205,7 +1231,7 @@
 
             if (response.ok) {
                 showToast(response.data?.message || QSPanelWords.t('apis.toast.endpointSaved'), 'success');
-                closeModal(document.getElementById('modal-endpoint'));
+                closeEndpointModal();
                 loadApis();
             } else {
                 showToast(response.data?.message || QSPanelWords.t('apis.toast.endpointSaveFailed'), 'error');
@@ -1265,6 +1291,7 @@
     // =========================================================================
 
     function openTestModal(apiId, endpointId) {
+        if (testDialog) return;
         const api = apisData[apiId];
         const endpoint = (api?.endpoints || []).find(ep => ep.id === endpointId);
         
@@ -1322,7 +1349,19 @@
         }));
         _renderDraftOffer(null);
 
-        openModal(document.getElementById('modal-test'));
+        // The request's first field, as a person fills it; an endpoint that takes none starts at Run.
+        const box = document.getElementById('modal-test');
+        const first = box.querySelector('#test-path-params-form [data-path-param], #test-params-form [data-field]')
+            || document.getElementById('btn-run-test');
+        testDialog = _openDialog(box, first, closeTestModal);
+    }
+
+    /** Close the Test dialog (its ×, Escape, the backdrop, a draft taken to the endpoint form). */
+    function closeTestModal() {
+        if (!testDialog) return;
+        const shown = testDialog;
+        testDialog = null;
+        _closeDialog(shown);
     }
     
     /**
@@ -1349,7 +1388,7 @@
         const placeholders = [...path.matchAll(/:([a-zA-Z][a-zA-Z0-9_]*)/g)].map(m => m[1]);
 
         if (placeholders.length === 0) {
-            container.innerHTML = '';
+            container.replaceChildren();
             container.style.display = 'none';
             return;
         }
@@ -1825,13 +1864,13 @@
             });
             if (!replace) return;
         }
-        closeModal(document.getElementById('modal-test'));
-        openEndpointModal('edit', apiId, endpointId);
+        closeTestModal();
+        // The form opens at the field the draft goes in.
+        openEndpointModal('edit', apiId, endpointId, 'endpoint-response-schema');
         const field = document.getElementById('endpoint-response-schema');
         field.value = JSON.stringify(draft.schema, null, 2);
         validateJsonField(field, 'response-schema-status');
         _renderDraftNotes(draft);
-        field.focus();
     }
 
     /**
@@ -1927,10 +1966,29 @@
     let _importPending = null;
 
     function openImportModal() {
+        if (importDialog) return;
         _importPending = null;
         document.getElementById('import-json').value = '';
         showImportScreen('paste');
-        openModal(document.getElementById('modal-import'));
+        importDialog = _openDialog(document.getElementById('modal-import'), _importScreenFirst('paste'), closeImportModal);
+    }
+
+    /** Close the Import dialog (its ×, Cancel, Escape, the backdrop, an import done). */
+    function closeImportModal() {
+        if (!importDialog) return;
+        const shown = importDialog;
+        importDialog = null;
+        _closeDialog(shown);
+    }
+
+    /**
+     * Where a screen of the Import dialog starts: the JSON to paste; on the preview, the first base URL to fix, else the
+     * tree's first box, else Import. Next and Back hide themselves, so the screen they show takes the focus.
+     */
+    function _importScreenFirst(which) {
+        if (which === 'paste') return document.getElementById('import-json');
+        return document.querySelector('#import-baseurl-fixer-rows input, #import-tree input')
+            || document.getElementById('btn-import-confirm');
     }
 
     function showImportScreen(which) {
@@ -2660,11 +2718,13 @@
         _renderBaseUrlFixer(converted);
         _renderImportTree(converted);
         showImportScreen('preview');
+        if (importDialog) _importScreenFirst('preview').focus();
     }
 
     function handleImportBack() {
         _importPending = null;
         showImportScreen('paste');
+        if (importDialog) _importScreenFirst('paste').focus();
     }
 
     /** Screen 2 confirm: save APIs + endpoints, then reload list. */
@@ -2838,7 +2898,7 @@
 
         btn.disabled = false;
         btn.textContent = origLabel;
-        closeModal(document.getElementById('modal-import'));
+        closeImportModal();
         await loadApis();
 
         if (errors === 0) {
@@ -2874,16 +2934,27 @@
     }
 
     // =========================================================================
-    // Modal Helpers
+    // Dialogs
     // =========================================================================
 
-    function openModal(modal) {
-        modal.style.display = 'flex';
+    /**
+     * Show one of the page's dialogs (a box apis.php draws, hidden until it opens) in the panel's one modal: `first`
+     * takes the focus and Tab stays in the box, Escape and a click on the backdrop do `dismiss` (the dialog's own
+     * close), and the page behind it does not scroll. Returns its handle, for _closeDialog().
+     */
+    function _openDialog(box, first, dismiss) {
+        const shown = QuickSiteUtils.openModal(box, {
+            focusable: () => QuickSiteUtils.focusables(box),
+            first: first,
+            dismiss: dismiss
+        });
         document.body.style.overflow = 'hidden';
+        return shown;
     }
 
-    function closeModal(modal) {
-        modal.style.display = 'none';
+    /** Close a dialog _openDialog() showed: the focus goes back to what opened it, and the page scrolls again. */
+    function _closeDialog(shown) {
+        shown.close();
         document.body.style.overflow = '';
     }
 

@@ -1534,6 +1534,16 @@ window.PreviewTransitionEditor = (function() {
         setEnsureKeyframesData: (fn) => { ensureKeyframesData = fn; },
         setGetThemeVariables: (fn) => { getThemeVariables = fn; },
 
+        /**
+         * A `transition` value read as the panel's one parser reads it: each transition of the list, its property,
+         * duration, delay and timing (CSS's defaults where left out); [] for none. The Motion tab's Add transition
+         * reads a rule's own transition through it.
+         */
+        parseTransitionList: (value) => {
+            const items = _splitTopLevel(value || '', ',').map(_parseTransitionItem).filter(Boolean);
+            return (items.length === 1 && items[0].property === 'none') ? [] : items;
+        },
+
         // Getters for current state
         getCurrentSelector: () => transitionEditorSelector,
         isOpen: () => transitionEditorModal?.classList.contains('preview-keyframe-modal--visible')

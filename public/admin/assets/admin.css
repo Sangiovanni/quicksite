@@ -1179,30 +1179,11 @@ input.admin-checkbox {
     text-decoration: underline;
 }
 
-/* History Detail Modal */
-.admin-modal[id="detail-modal"] {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-}
-
-.admin-modal[id="detail-modal"] .admin-modal__content {
-    position: relative;
+/* History's Details: its box, in the panel's one modal */
+.admin-modal__content.history-detail {
     background: var(--admin-bg-secondary);
-    border-radius: var(--radius-lg);
+    width: calc(100% - 2 * var(--space-lg));
     max-width: 800px;
-    width: 100%;
-    max-height: 90vh;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
 }
 
 .admin-modal__close:hover,
@@ -1275,6 +1256,20 @@ input.admin-checkbox {
     display: block;
 }
 
+/* The Dashboard sitemap card's language header: a button (a keyboard opens and folds the block), drawn as the line it is. */
+button.sitemap__lang-header {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
 .sitemap__lang-header:hover,
 .preview-theme-color:hover {
     background: var(--admin-bg-tertiary);
@@ -1312,13 +1307,15 @@ input.admin-checkbox {
    ============================================================================= */
 
 .sitemap__route:hover .sitemap__route-external,
+.sitemap__route:focus-visible .sitemap__route-external,
 .admin-toast__close:hover,
 .preview-selector-item--dom-only:hover,
 .preview-keyframe-modal__frame-percent-input:hover::-webkit-inner-spin-button,
 .preview-keyframe-modal__frame-percent-input:focus::-webkit-inner-spin-button,
 .position-picker__option:hover .position-picker__new,
 .position-picker__option input:checked + .position-picker__visual .position-picker__new,
-.asset-card:hover .asset-video-overlay {
+.asset-card:hover .asset-video-overlay,
+.asset-card:has(:focus-visible) .asset-video-overlay {
     opacity: 1;
 }
 
@@ -1503,41 +1500,16 @@ kbd {
 
 /* Every dialog's overlay spans the screen and no more: on a page wider than the screen a
    fixed box takes the page's width and a height to match, and what it centres goes with it. */
-.admin-modal,
 .admin-modal-overlay,
 .preview-keyframe-modal,
 .apply-keyframe-modal,
 .add-transition-modal,
 .preview-translate-csv-modal,
 .qs-easing-picker,
-.sitemap-edit-title-modal,
-.sitemap-resolver-modal,
-.sitemap-resolver-list-modal,
 .storage-modal-backdrop {
     box-sizing: border-box;
     max-width: 100vw;
     max-height: 100vh;
-}
-
-.admin-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.admin-modal__backdrop {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #00000080;
 }
 
 .admin-modal__content {
@@ -1553,6 +1525,15 @@ kbd {
     overflow-wrap: break-word;
 }
 
+/* A dialog a page draws waits in the page, hidden, until QuickSiteUtils.openModal() shows it in its layer; its box's
+   class sets display, so the box needs its own [hidden] rule. */
+.admin-modal__content[hidden],
+.sitemap-edit-title-modal__content[hidden],
+.sitemap-resolver-modal__content[hidden],
+.sitemap-resolver-list-modal__content[hidden] {
+    display: none;
+}
+
 /* The body scrolls; the header and the footer stay. A form holds the body and the footer. */
 .admin-modal__content > form {
     display: flex;
@@ -1565,16 +1546,10 @@ kbd {
     flex-shrink: 0;
 }
 
-/* API Page Modals - Unified sizing */
-.admin-modal--apis .admin-modal__content {
-    /* 65% of a computer's window, and on a narrower one as much as a form needs. */
+/* The APIs page's dialogs: 65% of a computer's window, and on a narrower one as much as a form needs. */
+.admin-modal__content--apis {
     width: max(65%, min(90%, 32rem));
     max-width: none;
-}
-
-.admin-modal--apis.admin-modal--small .admin-modal__content {
-    width: 450px;
-    max-width: 90%;
 }
 
 .admin-modal__header {
@@ -1773,6 +1748,7 @@ kbd {
 .sitemap-lang-badge.sitemap__coverage--poor .sitemap-lang-badge__pct { color: #dc2626; }
 
 .sitemap__tree-node--open > .sitemap__tree-header > .sitemap__tree-toggle svg,
+.sitemap__lang--open > .sitemap__lang-header .sitemap__lang-toggle,
 .admin-details[open] .admin-details__summary::before,
 .preview-contextual-js-form-advanced-toggle--open .preview-contextual-js-form-advanced-chevron {
     transform: rotate(90deg);
@@ -1912,7 +1888,8 @@ kbd {
     color: var(--admin-text);
 }
 
-.sitemap__tree-toggle svg {
+.sitemap__tree-toggle svg,
+.sitemap__lang-toggle {
     transition: transform var(--transition-fast);
 }
 
@@ -3700,11 +3677,13 @@ kbd {
 /* =============================================================================
    TOAST NOTIFICATIONS
    ============================================================================= */
+/* Above the dialog layer (.admin-modal-overlay--dialog, 100050): a form's toast while its dialog stays open is seen;
+   below the hover bubble (100100). */
 .admin-toast-container {
     position: fixed;
     top: calc(var(--admin-header-height) + var(--space-lg));
     right: var(--space-lg);
-    z-index: 1000;
+    z-index: 100060;
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
@@ -3788,10 +3767,11 @@ kbd {
     visibility: visible;
 }
 
-/* The panel's own dialogs (QuickSiteUtils.confirm / prompt) stand in for the
-   browser's, so they open above every layer of the panel, a modal included (the
-   keyframe editor and the resolver modals sit at 10000 to 10002, the property
-   selector's dropdown at 100002), and below the hover bubble (100100). Visible
+/* The panel's one modal (QuickSiteUtils.openModal: confirm, prompt and every dialog a
+   page draws) stands in for the browser's dialog, so it opens above every layer of the
+   panel, the editor's own modals included (the keyframe editor and Animate sit at 10000
+   to 10002, the property selector's dropdown at 100002), below the toasts (100060) and
+   the hover bubble (100100). Visible
    from the start, so the dialog can take the focus at once (it fades in by its
    opacity); while it fades out it lets the pointer through. */
 .admin-modal-overlay--dialog {
@@ -13289,11 +13269,12 @@ kbd {
     filter: none;
 }
 
-.asset-card:hover .asset-card__star {
+.asset-card:hover .asset-card__star,
+.asset-card:has(:focus-visible) .asset-card__star {
     opacity: 1;
 }
 
-/* --- Favicon control (radio, not toggle) ---
+/* --- Favicon control (a button per card, pressed on the favicon) ---
    Sits opposite the star so the two never read as one control: the star (top
    right) marks an asset for AI prompts and is multi-select; this (top left)
    points the site favicon at exactly one asset. Only rendered on
@@ -13306,6 +13287,10 @@ kbd {
     display: flex;
     align-items: center;
     justify-content: center;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
     padding: 2px;
     line-height: 1;
@@ -13313,17 +13298,6 @@ kbd {
     transition: opacity 0.15s;
     z-index: 1;
     filter: grayscale(1);
-}
-
-/* The radio itself is the accessible control and the click target, but the
-   native widget would sit beside the glyph rather than behind it. Kept in the
-   layout (not display:none) so it stays focusable and keyboard-operable. */
-.asset-card__favicon-input {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
 }
 
 .asset-card__favicon-glyph {
@@ -13336,11 +13310,12 @@ kbd {
     filter: none;
 }
 
-.asset-card:hover .asset-card__favicon {
+.asset-card:hover .asset-card__favicon,
+.asset-card:has(:focus-visible) .asset-card__favicon {
     opacity: 1;
 }
 
-.asset-card__favicon-input:focus-visible + .asset-card__favicon-glyph {
+.asset-card__favicon:focus-visible {
     outline: 2px solid var(--admin-primary);
     outline-offset: 2px;
     border-radius: 2px;
@@ -13629,16 +13604,6 @@ kbd {
 /* Sitemap edit-title modal — same layout pattern as the translate-csv
    modal (BETA7 pre-release polish). Inner form uses .admin-* shared
    classes. */
-.sitemap-edit-title-modal {
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    z-index: 10000;
-    display: flex; align-items: center; justify-content: center;
-}
-.sitemap-edit-title-modal__backdrop {
-    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
 .sitemap-edit-title-modal__content {
     position: relative;
     z-index: 1;
@@ -13693,16 +13658,6 @@ kbd {
    a wider max-width (the form has more sections than the edit-title's
    single column of per-language inputs). Kept as a parallel class set
    instead of a shared .sitemap-modal__* base. */
-.sitemap-resolver-modal {
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    z-index: 10000;
-    display: flex; align-items: center; justify-content: center;
-}
-.sitemap-resolver-modal__backdrop {
-    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
 .sitemap-resolver-modal__content {
     position: relative;
     z-index: 1;
@@ -13880,16 +13835,6 @@ kbd {
 /* Resolver list-view modal.
    Same shell pattern as the per-config and edit-title modals; the
    list rows + drag-and-drop are the new bits. */
-.sitemap-resolver-list-modal {
-    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    z-index: 10000;
-    display: flex; align-items: center; justify-content: center;
-}
-.sitemap-resolver-list-modal__backdrop {
-    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    background: #00000080;
-    backdrop-filter: blur(2px);
-}
 .sitemap-resolver-list-modal__content {
     position: relative;
     z-index: 1;

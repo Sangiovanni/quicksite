@@ -11,6 +11,8 @@ $baseUrl = rtrim(BASE_URL, '/');
 
 <?php // The words dashboard.js reads, each part at its own path (QSPanelWords); `common` and `nav` come with the layout. ?>
 <?= __adminWords(['dashboard.projects', 'dashboard.storage', 'dashboard.sitemap']) ?>
+<?php // The route tree, the flags and the coverage badges of the sitemap card, shared with the Sitemap page. ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/sitemap-tree.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/sitemap-tree.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard-memberships.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard-memberships.js') ?>"></script>
 
@@ -326,20 +328,19 @@ if (isset($_GET['denied'])): ?>
 <!-- Hidden file input for import -->
 <input type="file" id="import-file-input" accept=".zip" style="display: none;">
 
-<!-- Restore Backup Modal -->
-<div id="modal-restore-backup" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.restoreTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
-        </div>
-        <div class="admin-modal__body">
-            <div id="backup-list-container">
-                <div class="admin-loading">
-                    <span class="admin-spinner"></span>
-                    <span><?= adminEscape(__admin('common.loading')) ?></span>
-                </div>
+<!-- Restore a backup: the project's backups, each to restore or delete, listed by dashboard.js and shown in the panel's
+     one modal (QuickSiteUtils.openModal). Hidden here until it opens; its body scrolls and takes the focus (the list is
+     still loading then), its × at the top right. -->
+<div id="modal-restore-backup" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-restore-backup-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-restore-backup-title"><?= adminEscape(__admin('dashboard.projects.restoreTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body" tabindex="0">
+        <div id="backup-list-container">
+            <div class="admin-loading">
+                <span class="admin-spinner"></span>
+                <span><?= adminEscape(__admin('common.loading')) ?></span>
             </div>
         </div>
     </div>
@@ -372,169 +373,157 @@ if (isset($_GET['denied'])): ?>
     </div>
 </template>
 
-<!-- Create Project Modal -->
-<div id="modal-create-project" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.createTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- New project: its name, its first language and whether to switch to it, shown in the panel's one modal (dashboard.js,
+     QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->
+<div id="modal-create-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-create-project-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-create-project-title"><?= adminEscape(__admin('dashboard.projects.createTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body">
+        <div class="admin-form-group">
+            <label class="admin-label" for="create-project-name"><?= adminEscape(__admin('dashboard.projects.nameLabel')) ?></label>
+            <input type="text" id="create-project-name" class="admin-input" maxlength="60" autocomplete="off" />
+            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.nameHelp')) ?></small>
         </div>
-        <div class="admin-modal__body">
-            <div class="admin-form-group">
-                <label class="admin-label" for="create-project-name"><?= adminEscape(__admin('dashboard.projects.nameLabel')) ?></label>
-                <input type="text" id="create-project-name" class="admin-input" maxlength="60" autocomplete="off" />
-                <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.nameHelp')) ?></small>
-            </div>
-            <div class="admin-form-group">
-                <label class="admin-label" for="create-project-language"><?= adminEscape(__admin('dashboard.projects.languageLabel')) ?></label>
-                <select id="create-project-language" class="admin-select"></select>
-                <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.languageHelp')) ?></small>
-            </div>
-            <div class="admin-form-group">
-                <label class="admin-checkbox">
-                    <input type="checkbox" id="create-project-activate" checked />
-                    <span><?= adminEscape(__admin('dashboard.projects.activateAfterCreate')) ?></span>
-                </label>
-            </div>
+        <div class="admin-form-group">
+            <label class="admin-label" for="create-project-language"><?= adminEscape(__admin('dashboard.projects.languageLabel')) ?></label>
+            <select id="create-project-language" class="admin-select"></select>
+            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.languageHelp')) ?></small>
         </div>
-        <div class="admin-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-            <button type="button" id="btn-confirm-create" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.createBtn')) ?></button>
+        <div class="admin-form-group">
+            <label class="admin-checkbox">
+                <input type="checkbox" id="create-project-activate" checked />
+                <span><?= adminEscape(__admin('dashboard.projects.activateAfterCreate')) ?></span>
+            </label>
         </div>
+    </div>
+    <div class="admin-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
+        <button type="button" id="btn-confirm-create" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.createBtn')) ?></button>
     </div>
 </div>
 
-<!-- Clone Project Modal -->
-<div id="modal-clone-project" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.cloneTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- Clone project: the copy's name, prefilled with the source's by dashboard.js, shown in the panel's one modal
+     (QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->
+<div id="modal-clone-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-clone-project-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-clone-project-title"><?= adminEscape(__admin('dashboard.projects.cloneTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body">
+        <p style="margin-bottom: var(--space-md);">
+            <?= adminEscape(__admin('dashboard.projects.cloneFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="clone-source-name"></strong>
+        </p>
+        <div class="admin-form-group">
+            <label class="admin-label" for="clone-project-name"><?= adminEscape(__admin('dashboard.projects.cloneNameLabel')) ?></label>
+            <input type="text" id="clone-project-name" class="admin-input" maxlength="60" autocomplete="off" />
+            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.cloneNameHelp')) ?></small>
         </div>
-        <div class="admin-modal__body">
-            <p style="margin-bottom: var(--space-md);">
-                <?= adminEscape(__admin('dashboard.projects.cloneFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="clone-source-name"></strong>
-            </p>
-            <div class="admin-form-group">
-                <label class="admin-label" for="clone-project-name"><?= adminEscape(__admin('dashboard.projects.cloneNameLabel')) ?></label>
-                <input type="text" id="clone-project-name" class="admin-input" maxlength="60" autocomplete="off" />
-                <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.cloneNameHelp')) ?></small>
-            </div>
-            <div class="admin-form-group">
-                <label class="admin-checkbox">
-                    <input type="checkbox" id="clone-project-activate" checked />
-                    <span><?= adminEscape(__admin('dashboard.projects.activateAfterClone')) ?></span>
-                </label>
-            </div>
+        <div class="admin-form-group">
+            <label class="admin-checkbox">
+                <input type="checkbox" id="clone-project-activate" checked />
+                <span><?= adminEscape(__admin('dashboard.projects.activateAfterClone')) ?></span>
+            </label>
         </div>
-        <div class="admin-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-            <button type="button" id="btn-confirm-clone" class="admin-btn admin-btn--primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                </svg>
-                <?= adminEscape(__admin('dashboard.projects.cloneBtn')) ?>
-            </button>
-        </div>
+    </div>
+    <div class="admin-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
+        <button type="button" id="btn-confirm-clone" class="admin-btn admin-btn--primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <?= adminEscape(__admin('dashboard.projects.cloneBtn')) ?>
+        </button>
     </div>
 </div>
 
-<!-- Export Project Modal: the archive carries the project's OAuth keys only when its box is
-     ticked, and then the build keys alone. -->
-<div id="modal-export-project" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.exportTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- Export project: the archive carries the project's OAuth keys only when its box is ticked, and then the build keys
+     alone. Shown in the panel's one modal (dashboard.js, QuickSiteUtils.openModal); hidden here until it opens, its ×
+     at the top right. -->
+<div id="modal-export-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-export-project-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-export-project-title"><?= adminEscape(__admin('dashboard.projects.exportTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body">
+        <div class="admin-form-group">
+            <?= adminEscape(__admin('dashboard.projects.exportFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="export-source-name"></strong>
         </div>
-        <div class="admin-modal__body">
-            <div class="admin-form-group">
-                <?= adminEscape(__admin('dashboard.projects.exportFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="export-source-name"></strong>
-            </div>
-            <div class="admin-alert admin-alert--warning">
-                <label class="admin-checkbox">
-                    <input type="checkbox" id="export-include-secrets" />
-                    <strong>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
-                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/>
-                        </svg>
-                        <?= adminEscape(__admin('dashboard.projects.exportSecretsLabel')) ?>
-                    </strong>
-                </label>
-                <p class="admin-hint"><?= adminEscape(__admin('dashboard.projects.exportSecretsHint')) ?></p>
-            </div>
+        <div class="admin-alert admin-alert--warning">
+            <label class="admin-checkbox">
+                <input type="checkbox" id="export-include-secrets" />
+                <strong>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/>
+                    </svg>
+                    <?= adminEscape(__admin('dashboard.projects.exportSecretsLabel')) ?>
+                </strong>
+            </label>
+            <p class="admin-hint"><?= adminEscape(__admin('dashboard.projects.exportSecretsHint')) ?></p>
         </div>
-        <div class="admin-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-            <button type="button" id="btn-confirm-export" class="admin-btn admin-btn--primary">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                </svg>
-                <?= adminEscape(__admin('dashboard.projects.export')) ?>
-            </button>
-        </div>
+    </div>
+    <div class="admin-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
+        <button type="button" id="btn-confirm-export" class="admin-btn admin-btn--primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <?= adminEscape(__admin('dashboard.projects.export')) ?>
+        </button>
     </div>
 </div>
 
-<!-- Import Project Modal — opened once an archive is chosen; the name is
-     pre-filled from the archive's own name (its config/project.json, read in the
-     browser), else its file name, by dashboard.js. -->
-<div id="modal-import-project" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.importTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- Import project: opened once an archive is chosen; the name is pre-filled from the archive's own name (its
+     config/project.json, read in the browser), else its file name, by dashboard.js. Shown in the panel's one modal
+     (QuickSiteUtils.openModal); hidden here until it opens, its × at the top right. -->
+<div id="modal-import-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-import-project-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-import-project-title"><?= adminEscape(__admin('dashboard.projects.importTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body">
+        <p style="margin-bottom: var(--space-md);">
+            <?= adminEscape(__admin('dashboard.projects.importFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="import-file-name"></strong>
+        </p>
+        <div class="admin-form-group">
+            <label class="admin-label" for="import-project-name"><?= adminEscape(__admin('dashboard.projects.nameLabel')) ?></label>
+            <input type="text" id="import-project-name" class="admin-input" maxlength="60" autocomplete="off" />
+            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.importNameHelp')) ?></small>
         </div>
-        <div class="admin-modal__body">
-            <p style="margin-bottom: var(--space-md);">
-                <?= adminEscape(__admin('dashboard.projects.importFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="import-file-name"></strong>
-            </p>
-            <div class="admin-form-group">
-                <label class="admin-label" for="import-project-name"><?= adminEscape(__admin('dashboard.projects.nameLabel')) ?></label>
-                <input type="text" id="import-project-name" class="admin-input" maxlength="60" autocomplete="off" />
-                <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.importNameHelp')) ?></small>
-            </div>
-            <div class="admin-form-group">
-                <label class="admin-checkbox">
-                    <input type="checkbox" id="import-project-activate" checked />
-                    <span><?= adminEscape(__admin('dashboard.projects.activateAfterImport')) ?></span>
-                </label>
-            </div>
+        <div class="admin-form-group">
+            <label class="admin-checkbox">
+                <input type="checkbox" id="import-project-activate" checked />
+                <span><?= adminEscape(__admin('dashboard.projects.activateAfterImport')) ?></span>
+            </label>
         </div>
-        <div class="admin-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-            <button type="button" id="btn-confirm-import" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.importBtn')) ?></button>
-        </div>
+    </div>
+    <div class="admin-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
+        <button type="button" id="btn-confirm-import" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.importBtn')) ?></button>
     </div>
 </div>
 
-<!-- Rename Project Modal — for the edited project; prefilled with its current name by
-     dashboard.js. -->
-<div id="modal-rename-project" class="admin-modal" style="display: none;">
-    <div class="admin-modal__backdrop"></div>
-    <div class="admin-modal__content">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title"><?= adminEscape(__admin('dashboard.projects.renameTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- Rename project: for the edited project, prefilled with its current name by dashboard.js, shown in the panel's one
+     modal (QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->
+<div id="modal-rename-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-rename-project-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="modal-rename-project-title"><?= adminEscape(__admin('dashboard.projects.renameTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body">
+        <p style="margin-bottom: var(--space-md);"><strong id="rename-project-current"></strong></p>
+        <div class="admin-form-group">
+            <label class="admin-label" for="rename-project-name"><?= adminEscape(__admin('dashboard.projects.renameNameLabel')) ?></label>
+            <input type="text" id="rename-project-name" class="admin-input" maxlength="60" autocomplete="off" />
+            <small class="admin-hint" id="rename-project-help"><?= adminEscape(__admin('dashboard.projects.renameHelp')) ?></small>
         </div>
-        <div class="admin-modal__body">
-            <p style="margin-bottom: var(--space-md);"><strong id="rename-project-current"></strong></p>
-            <div class="admin-form-group">
-                <label class="admin-label" for="rename-project-name"><?= adminEscape(__admin('dashboard.projects.renameNameLabel')) ?></label>
-                <input type="text" id="rename-project-name" class="admin-input" maxlength="60" autocomplete="off" />
-                <small class="admin-hint" id="rename-project-help"><?= adminEscape(__admin('dashboard.projects.renameHelp')) ?></small>
-            </div>
-        </div>
-        <div class="admin-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-            <button type="button" id="btn-confirm-rename" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.renameBtn')) ?></button>
-        </div>
+    </div>
+    <div class="admin-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
+        <button type="button" id="btn-confirm-rename" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.renameBtn')) ?></button>
     </div>
 </div>
 

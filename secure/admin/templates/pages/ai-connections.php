@@ -84,19 +84,17 @@ window.QSAC_ASSET_BASE = '<?= $baseUrl ?>/admin/assets';
     </div>
 </div>
 
-<!-- Add / Edit connection wizard modal -->
-<div id="qsac-modal" class="admin-modal" style="display:none;">
-    <div class="admin-modal__backdrop" data-qsac-close></div>
-    <div class="admin-modal__content" style="max-width:560px;">
-        <div class="admin-modal__header">
-            <h3 class="admin-modal__title" id="qsac-modal-title"><?= adminEscape(__admin('aiConnections.modalTitle')) ?></h3>
-            <button type="button" class="admin-modal__close" data-qsac-close data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
-        </div>
-        <div class="admin-modal__body" id="qsac-modal-body">
-            <!-- step content rendered by JS -->
-        </div>
-        <div class="admin-modal__footer" id="qsac-modal-footer">
-            <!-- buttons rendered by JS -->
-        </div>
+<!-- Add / edit a connection: a wizard shown in the panel's one modal (ai-connections.js, QuickSiteUtils.openModal).
+     Hidden here until it opens; the script draws its body and foot for each step, its × at the top right. -->
+<div id="qsac-modal" class="admin-modal__content" style="max-width:560px;" role="dialog" aria-modal="true" aria-labelledby="qsac-modal-title" hidden>
+    <div class="admin-modal__header">
+        <h3 class="admin-modal__title" id="qsac-modal-title"><?= adminEscape(__admin('aiConnections.modalTitle')) ?></h3>
+        <button type="button" class="admin-modal__close" data-qsac-close data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+    <div class="admin-modal__body" id="qsac-modal-body">
+        <!-- step content rendered by JS -->
+    </div>
+    <div class="admin-modal__footer" id="qsac-modal-footer">
+        <!-- buttons rendered by JS -->
     </div>
 </div>

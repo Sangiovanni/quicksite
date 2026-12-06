@@ -147,12 +147,9 @@ $langNames = [
     <script>
     (function() {
         var stored = localStorage.getItem('quicksite_admin_lang');
-        // json_encode, not hand-written quotes: this is a JS string literal, and
-        // the value ultimately comes from ?lang=. Its shape is gated now
-        // (AdminTranslation::isValidLanguage), so nothing can break
-        // out — this is the escaping that makes that a belt rather than the only
-        // brace, and it is the correct escaper for the context either way.
-        var current = <?= json_encode($currentLang) ?>;
+        // The value ultimately comes from ?lang=. Its shape is gated (AdminTranslation::isValidLanguage), and it
+        // is written by the encoder of every value in an inline script, so nothing can break out either way.
+        var current = <?= qs_inline_script_json($currentLang) ?>;
         var url = new URL(window.location.href);
         // Only redirect if stored lang differs and we're not already setting it via URL
         if (stored && stored !== current && !url.searchParams.has('lang')) {
@@ -482,52 +479,55 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     </footer>
     <?php endif; ?>
     
+    <?php
+    // The panel's config, one object, written by one encoder (qs_inline_script_json(): no value can end or change
+    // the script). A page's template runs first and may set keys of its own on window.QUICKSITE_CONFIG (History's
+    // commandUrl, Settings' aiSettingsUrl): the layout writes its keys into that object rather than replacing it,
+    // and its own keys win a clash.
+    $qsPanelConfig = [
+        'apiBase' => $router->getApiUrl(),
+        'adminBase' => $router->getBaseUrl(),
+        'baseUrl' => rtrim(BASE_URL, '/'),
+        // Where the EDITED project's own public/ is served: its surface-B view '/p/<id>'. Any panel code that links to
+        // PROJECT content (assets, style, uploads) must build on THIS, not baseUrl: baseUrl is the install base, which
+        // serves no project's files.
+        'projectContentBase' => $router->getProjectContentBase(),
+        'publicSpace' => defined('PUBLIC_FOLDER_SPACE') ? PUBLIC_FOLDER_SPACE : '',
+        // The PER-SESSION TOKEN. Not a credential on its own: it grants nothing without the session cookie it belongs
+        // to; sending it back as `Authorization: Bearer` is how a management-API call proves it came from something
+        // that could READ this page, which is what stops a foreign site driving the API through the visitor's browser.
+        // It MUST be in the config from creation: api.js seeds it and admin.js fires loadPermissions() at parse time,
+        // both BEFORE any later script block runs.
+        'token' => (string)$router->getToken(),
+        // Project transport. currentProject = the EDITED project (selected_project), the same one preview + the
+        // dashboard use; globalCommands = the categories.php scope==='global' set. The client prepends the
+        // '/management/p/<currentProject>/' marker for any command NOT in globalCommands. Both are UX/plumbing: the
+        // server re-authorizes each call.
+        'currentProject' => $currentProject,
+        'globalCommands' => $globalCommands,
+        // The account's starred projects (panel state): first in each project list.
+        'starredProjects' => $starredProjects,
+        // The write rate on load (null on the auth pages); api.js keeps it current.
+        'writeRate' => $writeRatePanel,
+        // Operator notices: a DISPLAY flag, never an authorization input. No version is emitted here: the notice gets
+        // both versions from the update-check arm's own response, and putting the engine version into every account's
+        // page would let any account fingerprint the install.
+        'isOperator' => (bool)$isOperator,
+        // The account's mode (panel state): 'simple', 'advanced', or null until its first pick, when
+        // js/core/panel-mode.js opens the chooser. A display preference, never an authorization input.
+        'panelMode' => $panelMode,
+        // The edited project's own values are project DATA.
+        'defaultLang' => qs_project_default_language(),
+        'multilingual' => qs_project_is_multilingual(),
+        'adminLang' => $currentLang,
+    ];
+    if (!$isLoginPage) {
+        $qsPanelConfig['apiUrl'] = $router->getApiUrl();
+    }
+    ?>
     <!-- Admin Configuration (injected from PHP) -->
     <script>
-        window.QUICKSITE_CONFIG = {
-            apiBase: '<?= $router->getApiUrl() ?>',
-            adminBase: '<?= $router->getBaseUrl() ?>',
-            baseUrl: '<?= rtrim(BASE_URL, '/') ?>',
-            // Where the EDITED project's own public/ is served: its surface-B view
-            // '/p/<id>'. Any panel code that links to PROJECT content (assets, style,
-            // uploads) must build on THIS, not baseUrl — baseUrl is the install base,
-            // which serves no project's files.
-            projectContentBase: '<?= adminEscape($router->getProjectContentBase()) ?>',
-            publicSpace: '<?= defined('PUBLIC_FOLDER_SPACE') ? PUBLIC_FOLDER_SPACE : '' ?>',
-            // The PER-SESSION TOKEN. Not a credential on its own — it grants
-            // nothing without the session cookie it belongs to; sending it back
-            // as `Authorization: Bearer` is how a management-API call proves it
-            // came from something that could READ this page, which is what stops
-            // a foreign site driving the API through the visitor's browser.
-            // It MUST be in the config from creation: api.js seeds it and
-            // admin.js fires loadPermissions() at parse time, both BEFORE any
-            // later script block runs.
-            token: '<?= adminEscape((string)$router->getToken()) ?>',
-            // Project transport. currentProject = the EDITED project
-            // (selected_project), the same one preview + the dashboard use; globalCommands =
-            // the categories.php scope==='global' set. The client prepends the
-            // '/management/p/<currentProject>/' marker for any command NOT in
-            // globalCommands. Both are UX/plumbing — the server re-authorizes each call.
-            currentProject: <?= json_encode($currentProject) ?>,
-            globalCommands: <?= json_encode($globalCommands) ?>,
-            // The account's starred projects (panel state): first in each project list.
-            starredProjects: <?= qs_inline_script_json($starredProjects) ?>,
-            // The write rate on load (null on the auth pages); api.js keeps it current.
-            writeRate: <?= qs_inline_script_json($writeRatePanel) ?>,
-            // Operator notices — a DISPLAY flag, never an authorization input.
-            // No version is emitted here: the notice gets both versions from the
-            // update-check arm's own response, and putting the engine version into
-            // every account's page would let any account fingerprint the install.
-            isOperator: <?= $isOperator ? 'true' : 'false' ?>,
-            // The account's mode (panel state): 'simple', 'advanced', or null until its first pick, when
-            // js/core/panel-mode.js opens the chooser. A display preference, never an authorization input.
-            panelMode: <?= json_encode($panelMode) ?>,
-            // The edited project's own value is project DATA, so it is written
-            // the way every data value in an inline script is.
-            defaultLang: <?= qs_inline_script_json(qs_project_default_language()) ?>,
-            multilingual: <?= qs_project_is_multilingual() ? 'true' : 'false' ?>,
-            adminLang: <?= json_encode($currentLang) ?>
-        };
+        window.QUICKSITE_CONFIG = Object.assign(window.QUICKSITE_CONFIG || {}, <?= qs_inline_script_json($qsPanelConfig) ?>);
         
         // Language Switcher
         (function() {
@@ -579,10 +579,6 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     <?php endif; ?>
     
     <?php if (!$isLoginPage): ?>
-    <script>
-        window.QUICKSITE_CONFIG.apiUrl = '<?= $router->getApiUrl() ?>';
-    </script>
-
     <script>
     (function () {
         // The header project picker switches which project you EDIT; the

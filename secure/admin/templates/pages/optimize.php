@@ -157,26 +157,24 @@ $libReady = file_exists($libPath . '/css-parser.js');
         </main>
     </div>
 
-    <!-- Auto-Refine Confirmation Modal: one dialog, built as the panel's others are -->
-    <div class="admin-modal" id="optimize-auto-refine-modal" style="display:none">
-        <div class="admin-modal__backdrop"></div>
-        <div class="admin-modal__content optimize-modal">
-            <div class="admin-modal__header">
-                <h3 class="admin-modal__title"><?= adminEscape(__admin('optimize.cssRefiner.autoRefineModal.title')) ?></h3>
-                <button type="button" class="admin-modal__close" id="optimize-modal-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
-            </div>
-            <div class="admin-modal__body" id="optimize-modal-body">
-                <!-- Summary list populated by JS -->
-            </div>
-            <div class="admin-modal__footer">
-                <p class="optimize-modal__note"><?= adminEscape(__admin('optimize.cssRefiner.autoRefineModal.backupNote')) ?></p>
-                <button type="button" class="admin-btn" id="optimize-modal-cancel">
-                    <?= adminEscape(__admin('common.cancel')) ?>
-                </button>
-                <button type="button" class="admin-btn admin-btn--primary" id="optimize-modal-confirm">
-                    <!-- Label set by JS with count -->
-                </button>
-            </div>
+    <!-- Auto-refine: what the safe analyzers would change, asked before it is applied; shown in the panel's one modal
+         (optimize.js, QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->
+    <div class="admin-modal__content optimize-modal" id="optimize-auto-refine-modal" role="dialog" aria-modal="true" aria-labelledby="optimize-auto-refine-modal-title" hidden>
+        <div class="admin-modal__header">
+            <h3 class="admin-modal__title" id="optimize-auto-refine-modal-title"><?= adminEscape(__admin('optimize.cssRefiner.autoRefineModal.title')) ?></h3>
+            <button type="button" class="admin-modal__close" id="optimize-modal-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+        </div>
+        <div class="admin-modal__body" id="optimize-modal-body">
+            <!-- Summary list populated by JS -->
+        </div>
+        <div class="admin-modal__footer">
+            <p class="optimize-modal__note"><?= adminEscape(__admin('optimize.cssRefiner.autoRefineModal.backupNote')) ?></p>
+            <button type="button" class="admin-btn" id="optimize-modal-cancel">
+                <?= adminEscape(__admin('common.cancel')) ?>
+            </button>
+            <button type="button" class="admin-btn admin-btn--primary" id="optimize-modal-confirm">
+                <!-- Label set by JS with count -->
+            </button>
         </div>
     </div>
 

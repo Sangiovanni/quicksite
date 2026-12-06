@@ -962,16 +962,14 @@
                 jsFormApiBody.value = bodyVal;
             }
 
-            // Restore Advanced-fold values from kwargs. Note: the saved
-            // chain stores RESOLVED toast strings (PHP translated them
-            // at compile time), but the picker UI shows KEYS — so on
-            // edit, we only know the displayed key if the user re-picks
-            // it (or if we cache the key alongside in api-endpoints.json,
-            // which we don't today). For now, leave the toast pickers
-            // empty on edit; user re-picks if they want to change.
-            // The `silent` and onSuccess/onError fields ARE the saved
-            // values (no translation), so restore them directly.
+            // Restore Advanced-fold values from kwargs. The stored call holds
+            // the toast KEYS as written (`toastSuccessKey=<key>`: a page looks
+            // them up when it is served), and listInteractions answers the
+            // stored arguments, so each picker opens on its key and Save
+            // sends it again. `silent` is stored as it is too.
             ensureToastPickersMounted();
+            if (jsFormToastSuccessPicker) jsFormToastSuccessPicker.setValue(kwargs['toastSuccessKey'] || '');
+            if (jsFormToastErrorPicker)   jsFormToastErrorPicker.setValue(kwargs['toastErrorKey'] || '');
             if (jsFormToastSuccessSilent) jsFormToastSuccessSilent.checked = !!kwargs['silent'];
             if (jsFormToastErrorSilent)   jsFormToastErrorSilent.checked   = !!kwargs['silent'];
 

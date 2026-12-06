@@ -38,10 +38,6 @@ if (!$router->isEmbedSecurityShown()):
 endif;
 ?>
 
-<script>
-window.QUICKSITE_CONFIG = window.QUICKSITE_CONFIG || {};
-window.QUICKSITE_CONFIG.baseUrl = '<?= $baseUrl ?>/management';
-</script>
 <?php // The words embed-security.js draws: the load failure, an empty token list, no allowed host. ?>
 <?= __adminWords(['embedSecurity.errors', 'embedSecurity.blockEverything', 'embedSecurity.noRules']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/embed-security.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/embed-security.js') ?>"></script>

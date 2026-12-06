@@ -1091,6 +1091,16 @@ window.PreviewAiTools = (function () {
             }
         }
 
+        // `named: "language"`: each value is a language code, and an option also carries the language's name in the
+        // panel's language when its label says another (QSPanelWords.languageName): the select shows it as the item's
+        // line, the tag list beside the label, and both searches find it ("Dutch" finds Nederlands).
+        if (typeof of === 'object' && of.named === 'language') {
+            options.forEach(function (o) {
+                var name = QSPanelWords.languageName(String(o.value), o.label);
+                if (name) o.description = name;
+            });
+        }
+
         if (typeof of === 'object') {
             // filterFrom names one parameter or several: each one that holds something narrows the list.
             [].concat(of.filterFrom || []).forEach(function (id) {
@@ -1829,6 +1839,7 @@ window.PreviewAiTools = (function () {
                 var optEl = document.createElement('option');
                 optEl.value = opt.value;
                 optEl.textContent = opt.label || opt.value;
+                if (opt.description) optEl.dataset.description = opt.description;
                 if (String(opt.value) === String(_paramValues[pid])) {
                     optEl.selected = true;
                     held = true;
@@ -2414,7 +2425,7 @@ window.PreviewAiTools = (function () {
             _onParamChanged(pid);
         });
         var span = document.createElement('span');
-        span.textContent = opt.label || opt.value;
+        span.textContent = (opt.label || opt.value) + (opt.description ? ' (' + opt.description + ')' : '');
         label.appendChild(cb);
         label.appendChild(span);
         return label;

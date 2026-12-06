@@ -89,7 +89,8 @@
     transform: rotate(180deg);
 }
 
-/* Dropdown (position: fixed, mounted on document.body to escape overflow) */
+/* Dropdown (position: fixed, mounted on document.body to escape overflow; in a dialog, in the dialog's layer,
+   where this z-index puts it above the dialog's box) */
 .qs-searchable-select__dropdown {
     background: var(--admin-bg-secondary);
     border: 1px solid var(--admin-border);

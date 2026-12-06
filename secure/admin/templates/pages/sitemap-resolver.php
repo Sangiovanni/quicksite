@@ -21,49 +21,48 @@
  * `.sitemap-modal__*` base).
  */
 ?>
-<div class="sitemap-resolver-modal" id="sitemap-resolver-modal" style="display: none;">
-    <div class="sitemap-resolver-modal__backdrop"></div>
-    <div class="sitemap-resolver-modal__content">
-        <div class="sitemap-resolver-modal__header">
-            <h3>
-                <?= adminEscape(__admin('sitemapPage.resolverTitle')) ?>
-                <code id="sitemap-resolver-route" style="font-size: 0.9em; color: var(--admin-text-muted);"></code>
-            </h3>
-            <button type="button" class="admin-modal__close" id="sitemap-resolver-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+<!-- Configure resolver: one resolver of a route, shown in the panel's one modal (sitemap.js,
+     QuickSiteUtils.openModal), opened from the resolver list. Hidden here until it opens; its × at the top right. -->
+<div class="sitemap-resolver-modal__content" id="sitemap-resolver-modal" role="dialog" aria-modal="true" aria-labelledby="sitemap-resolver-modal-title" hidden>
+    <div class="sitemap-resolver-modal__header">
+        <h3 id="sitemap-resolver-modal-title">
+            <?= adminEscape(__admin('sitemapPage.resolverTitle')) ?>
+            <code id="sitemap-resolver-route" style="font-size: 0.9em; color: var(--admin-text-muted);"></code>
+        </h3>
+        <button type="button" class="admin-modal__close" id="sitemap-resolver-close" data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
+    </div>
+
+    <div class="sitemap-resolver-modal__body">
+        <p style="margin: 0 0 var(--space-md); color: var(--admin-text);">
+            <?= adminEscape(__admin('sitemapPage.resolverHint')) ?>
+        </p>
+
+        <!-- Endpoint picker — populated on open from listApiEndpoints. -->
+        <div class="sitemap-resolver-section">
+            <label for="sitemap-resolver-endpoint" class="sitemap-resolver-label">
+                <?= adminEscape(__admin('sitemapPage.resolverEndpoint')) ?>
+                <span class="sitemap-resolver-label__required" title="<?= adminAttr(__admin('common.required')) ?>">*</span>
+            </label>
+            <select id="sitemap-resolver-endpoint" class="admin-input"></select>
+            <p class="sitemap-resolver-hint" id="sitemap-resolver-endpoint-meta"></p>
         </div>
 
-        <div class="sitemap-resolver-modal__body">
-            <p style="margin: 0 0 var(--space-md); color: var(--admin-text);">
-                <?= adminEscape(__admin('sitemapPage.resolverHint')) ?>
-            </p>
+        <!-- Editor slots — filled by sitemap.js (inputs / expose / cache / onMiss).
+             Container ids stay stable so each editor touches just one slot. -->
+        <div class="sitemap-resolver-section" id="sitemap-resolver-inputs-section"></div>
+        <div class="sitemap-resolver-section" id="sitemap-resolver-expose-section"></div>
+        <div class="sitemap-resolver-section" id="sitemap-resolver-cache-section"></div>
+        <div class="sitemap-resolver-section" id="sitemap-resolver-onmiss-section"></div>
 
-            <!-- Endpoint picker — populated on open from listApiEndpoints. -->
-            <div class="sitemap-resolver-section">
-                <label for="sitemap-resolver-endpoint" class="sitemap-resolver-label">
-                    <?= adminEscape(__admin('sitemapPage.resolverEndpoint')) ?>
-                    <span class="sitemap-resolver-label__required" title="<?= adminAttr(__admin('common.required')) ?>">*</span>
-                </label>
-                <select id="sitemap-resolver-endpoint" class="admin-input"></select>
-                <p class="sitemap-resolver-hint" id="sitemap-resolver-endpoint-meta"></p>
-            </div>
+        <p class="admin-hint" id="sitemap-resolver-status" style="margin: var(--space-sm) 0 0; min-height: 1.2em;"></p>
+    </div>
 
-            <!-- Editor slots — filled by sitemap.js (inputs / expose / cache / onMiss).
-                 Container ids stay stable so each editor touches just one slot. -->
-            <div class="sitemap-resolver-section" id="sitemap-resolver-inputs-section"></div>
-            <div class="sitemap-resolver-section" id="sitemap-resolver-expose-section"></div>
-            <div class="sitemap-resolver-section" id="sitemap-resolver-cache-section"></div>
-            <div class="sitemap-resolver-section" id="sitemap-resolver-onmiss-section"></div>
-
-            <p class="admin-hint" id="sitemap-resolver-status" style="margin: var(--space-sm) 0 0; min-height: 1.2em;"></p>
-        </div>
-
-        <div class="sitemap-resolver-modal__footer">
-            <button type="button" class="admin-btn admin-btn--ghost" id="sitemap-resolver-cancel">
-                <?= adminEscape(__admin('common.cancel')) ?>
-            </button>
-            <button type="button" class="admin-btn admin-btn--primary" id="sitemap-resolver-save" disabled>
-                <?= adminEscape(__admin('common.save')) ?>
-            </button>
-        </div>
+    <div class="sitemap-resolver-modal__footer">
+        <button type="button" class="admin-btn admin-btn--ghost" id="sitemap-resolver-cancel">
+            <?= adminEscape(__admin('common.cancel')) ?>
+        </button>
+        <button type="button" class="admin-btn admin-btn--primary" id="sitemap-resolver-save" disabled>
+            <?= adminEscape(__admin('common.save')) ?>
+        </button>
     </div>
 </div>

@@ -50,7 +50,7 @@
             "type": "tag-select",
             "labelKey": "workflows.specs.startFromTemplate.params.languages.label",
             "helpKey": "workflows.specs.startFromTemplate.params.languages.help",
-            "optionsFrom": { "data": "allLanguages", "value": "code", "label": "name", "filterFrom": "template" },
+            "optionsFrom": { "data": "allLanguages", "named": "language", "value": "code", "label": "name", "filterFrom": "template" },
             "condition": "chosen.template && multilingual === true",
             "validation": { "minItems": 2 }
         },
@@ -59,7 +59,7 @@
             "type": "select",
             "labelKey": "workflows.specs.startFromTemplate.params.language.label",
             "helpKey": "workflows.specs.startFromTemplate.params.language.help",
-            "optionsFrom": { "data": "allLanguages", "value": "code", "label": "name", "filterFrom": ["template", "languages"] },
+            "optionsFrom": { "data": "allLanguages", "named": "language", "value": "code", "label": "name", "filterFrom": ["template", "languages"] },
             "condition": "chosen.template"
         },
         {

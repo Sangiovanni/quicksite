@@ -41,56 +41,7 @@
         return QSPanelWords.date(at * 1000, { year: 'numeric', month: 'short', day: 'numeric' });
     }
 
-    /**
-     * Get coverage class based on percentage
-     */
-    function getCoverageClass(percent) {
-        if (percent >= 95) return 'sitemap__coverage--excellent';
-        if (percent >= 80) return 'sitemap__coverage--good';
-        if (percent >= 50) return 'sitemap__coverage--warning';
-        return 'sitemap__coverage--poor';
-    }
-
-    /**
-     * Get flag emoji for language code
-     */
-    function getFlagEmoji(langCode) {
-        const flags = {
-            'en': '🇬🇧', 'fr': '🇫🇷', 'es': '🇪🇸', 'de': '🇩🇪', 'it': '🇮🇹',
-            'pt': '🇵🇹', 'nl': '🇳🇱', 'ru': '🇷🇺', 'zh': '🇨🇳', 'ja': '🇯🇵',
-            'ko': '🇰🇷', 'ar': '🇸🇦', 'hi': '🇮🇳', 'tr': '🇹🇷', 'pl': '🇵🇱',
-            'sv': '🇸🇪', 'da': '🇩🇰', 'fi': '🇫🇮', 'no': '🇳🇴', 'cs': '🇨🇿',
-            'el': '🇬🇷', 'he': '🇮🇱', 'th': '🇹🇭', 'vi': '🇻🇳', 'id': '🇮🇩',
-            'ms': '🇲🇾', 'uk': '🇺🇦', 'ro': '🇷🇴', 'hu': '🇭🇺', 'bg': '🇧🇬',
-            'sk': '🇸🇰', 'hr': '🇭🇷', 'sl': '🇸🇮', 'et': '🇪🇪', 'lv': '🇱🇻',
-            'lt': '🇱🇹'
-        };
-        return flags[langCode.toLowerCase()] || '🌐';
-    }
-
-    /**
-     * Build a tree structure from flat route list
-     */
-    function buildRouteTree(routes) {
-        const tree = {};
-        
-        routes.forEach(route => {
-            const parts = String(route.name).split('/');
-            let current = tree;
-            
-            parts.forEach((part, index) => {
-                if (!current[part]) {
-                    current[part] = {};
-                }
-                if (index === parts.length - 1) {
-                    current[part]._route = route;
-                }
-                current = current[part];
-            });
-        });
-        
-        return tree;
-    }
+    // The coverage badge, the flags and the route tree are the Sitemap page's too: QSSitemapTree (core/sitemap-tree.js).
 
     /**
      * One route row — a link carrying its icon, name, path and the
@@ -214,12 +165,15 @@
         const langName = languageNames[lang] || lang.toUpperCase();
         const coveragePercent = coverage[lang]?.coverage_percent ?? null;
 
-        const header = QSDom.el('div', {
+        // A button, so a keyboard opens and folds the block as a click does; aria-expanded says which it is.
+        const header = QSDom.el('button', {
+            type: 'button',
             class: 'sitemap__lang-header',
+            'aria-expanded': isDefault ? 'true' : 'false',
             dataset: { toggleLang: lang }
         }, [
             QSDom.iconEl(QuickSiteUtils.ICON_PATHS.chevronRight, 16, 'sitemap__lang-toggle'),
-            QSDom.el('span', { text: getFlagEmoji(lang) }),
+            QSDom.el('span', { text: QSSitemapTree.flagEmoji(lang) }),
             QSDom.el('span', { text: langName }),
             isDefault
                 ? QSDom.el('span', { class: 'badge', text: QSPanelWords.t('dashboard.sitemap.default') })
@@ -230,7 +184,7 @@
             }),
             coveragePercent !== null
                 ? QSDom.el('span', {
-                    class: getCoverageClass(coveragePercent),
+                    class: QSSitemapTree.coverageClass(coveragePercent),
                     text: QSPanelWords.number(coveragePercent / 100, { style: 'percent', maximumFractionDigits: 2 })
                 })
                 : null
@@ -247,13 +201,39 @@
         }, [header, routesBox]);
     }
 
+    // ========================================================================
+    // The page's dialogs
+    // ========================================================================
+
     /**
-     * Close all modals
+     * Each dialog of this page is a box drawn in the template, hidden, and shown in the panel's one modal
+     * (QuickSiteUtils.openModal): Escape, a click on the backdrop, its × and its Cancel close it, and the focus goes back
+     * to what opened it. The handle of each one open, by its box's id.
      */
+    const dialogsShown = new Map();
+
+    /** Show the page's dialog `id`, filled already, the focus on `first`; nothing when it is open already. */
+    function openDialog(id, first) {
+        if (dialogsShown.has(id)) return;
+        const box = document.getElementById(id);
+        dialogsShown.set(id, QuickSiteUtils.openModal(box, {
+            focusable: () => QuickSiteUtils.focusables(box),
+            first: first,
+            dismiss: () => closeDialog(id)
+        }));
+    }
+
+    /** Close the page's dialog `id` if it is open: every way out of a dialog comes here. */
+    function closeDialog(id) {
+        const shown = dialogsShown.get(id);
+        if (!shown) return;
+        dialogsShown.delete(id);
+        shown.close();
+    }
+
+    /** Close every dialog of the page that is open, the newest first. */
     function closeAllModals() {
-        document.querySelectorAll('.admin-modal').forEach(modal => {
-            modal.style.display = 'none';
-        });
+        Array.from(dialogsShown.keys()).reverse().forEach(closeDialog);
     }
 
     // ========================================================================
@@ -323,7 +303,7 @@
             const languageNames = data.languageNames || {};
             const routes = data.routes || [];
             
-            const routeTree = buildRouteTree(routes);
+            const routeTree = QSSitemapTree.buildRouteTree(routes);
 
             const root = QSDom.el('div', { class: 'sitemap' }, [
                 _renderSitemapSummary(data, routes, languages, multilingual)
@@ -361,7 +341,8 @@
                     e.stopPropagation();
                     const langEl = header.closest('.sitemap__lang');
                     if (langEl) {
-                        langEl.classList.toggle('sitemap__lang--open');
+                        const open = langEl.classList.toggle('sitemap__lang--open');
+                        header.setAttribute('aria-expanded', open ? 'true' : 'false');
                     }
                 }
 
@@ -1238,10 +1219,13 @@
                 const data = (res && res.ok && res.data && res.data.data) || {};
                 const languages = data.languages || [];
                 languages.forEach(l => {
-                    select.appendChild(QSDom.el('option', {
+                    // Its name in the panel's language as the item's line, which the search matches too ("Dutch" finds
+                    // Nederlands).
+                    const named = QSPanelWords.languageName(l.code, l.name);
+                    select.appendChild(QSDom.el('option', Object.assign({
                         value: l.code,
                         text: (l.name && l.name !== l.code) ? l.name + ' (' + l.code + ')' : l.code
-                    }));
+                    }, named ? { dataset: { description: named } } : {})));
                 });
                 if (languages.some(l => l.code === data.default_language)) {
                     select.value = data.default_language;
@@ -1259,10 +1243,9 @@
             }
         }
 
-        // Create project modal
+        // New project: the focus in the name.
         function openCreateProjectModal() {
-            document.getElementById('modal-create-project').style.display = 'flex';
-            document.getElementById('create-project-name').focus();
+            openDialog('modal-create-project', document.getElementById('create-project-name'));
             if (!createLanguagesLoading) {
                 createLanguagesLoading = fillCreateLanguageSelect();
             }
@@ -1283,12 +1266,12 @@
         // Clone project modal: prefilled with the source's name (the copy gets
         // an id of its own, drawn by the server).
         document.getElementById('btn-clone-project').addEventListener('click', function() {
+            if (dialogsShown.has('modal-clone-project')) return;
             const target = currentProject;
             const source = projectById(target);
             document.getElementById('clone-source-name').textContent = labelOf(target);
             document.getElementById('clone-project-name').value = source ? source.name : target;
-            document.getElementById('modal-clone-project').style.display = 'flex';
-            document.getElementById('clone-project-name').focus();
+            openDialog('modal-clone-project', document.getElementById('clone-project-name'));
             document.getElementById('clone-project-name').select();
         });
 
@@ -1297,12 +1280,11 @@
         document.getElementById('btn-rename-project').addEventListener('click', function() {
             const target = currentProject;
             const current = projectById(target);
-            if (!current || current.my_role !== 'owner') return;
+            if (!current || current.my_role !== 'owner' || dialogsShown.has('modal-rename-project')) return;
             document.getElementById('rename-project-current').textContent = labelOf(target);
             const input = document.getElementById('rename-project-name');
             input.value = current.name;
-            document.getElementById('modal-rename-project').style.display = 'flex';
-            input.focus();
+            openDialog('modal-rename-project', input);
             input.select();
         });
 
@@ -1368,7 +1350,7 @@
                     const keysLeft = Array.isArray(d.oauth_keys_not_copied) ? d.oauth_keys_not_copied : [];
                     const keysMsg = keysLeft.length
                         ? QSPanelWords.t('dashboard.projects.cloneOAuthKeys', { providers: QSPanelWords.list(keysLeft) }) : '';
-                    closeAllModals();
+                    closeDialog('modal-clone-project');
                     if (activateCheckbox.checked) {
                         if (keysMsg) {
                             reloadWithMessage(QSPanelWords.t('dashboard.projects.clonedKeysLeft', { cloned: msg, keys: keysMsg }), 'warning', 0);
@@ -1419,7 +1401,7 @@
                     const msg = QSPanelWords.t('dashboard.projects.created', {
                         name: QuickSiteAdmin.projectLabel(d.project, d.name || name)
                     });
-                    closeAllModals();
+                    closeDialog('modal-create-project');
                     if (activateCheckbox.checked) {
                         reloadWithMessage(msg);
                     } else {
@@ -1441,11 +1423,12 @@
         });
         
         // Export project: its dialog first, which asks whether the archive carries the
-        // project's OAuth build keys (unticked each time it opens).
+        // project's OAuth build keys (unticked each time it opens, and the focus on it).
         document.getElementById('btn-export-project').addEventListener('click', function() {
+            if (dialogsShown.has('modal-export-project')) return;
             document.getElementById('export-source-name').textContent = labelOf(currentProject);
             document.getElementById('export-include-secrets').checked = false;
-            document.getElementById('modal-export-project').style.display = 'flex';
+            openDialog('modal-export-project', document.getElementById('export-include-secrets'));
         });
 
         document.getElementById('btn-confirm-export').addEventListener('click', async function() {
@@ -1465,7 +1448,7 @@
                     { project: target, filename: target + '_export.zip' });
 
                 if (res.ok) {
-                    closeAllModals();
+                    closeDialog('modal-export-project');
                     QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.exported'), 'success');
                 } else {
                     QuickSiteAdmin.showToast((res.data && res.data.message) || QSPanelWords.t('dashboard.projects.exportFailed'), 'error');
@@ -1502,8 +1485,7 @@
             const nameInput = document.getElementById('import-project-name');
             document.getElementById('import-file-name').textContent = file.name;
             nameInput.value = fromArchive || importNameFromFile(file.name);
-            document.getElementById('modal-import-project').style.display = 'flex';
-            nameInput.focus();
+            openDialog('modal-import-project', nameInput);
             nameInput.select();
         });
 
@@ -1586,20 +1568,19 @@
             this.replaceChildren(...restore);
         });
         
-        // Restore backup modal — pin the target project the modal operates on.
+        // Restore backup dialog — pin the target project the dialog operates on. The focus on its body (it scrolls):
+        // the list is still loading when it opens.
         document.getElementById('btn-restore-backup').addEventListener('click', async function() {
+            if (dialogsShown.has('modal-restore-backup')) return;
             restoreTargetProject = currentProject;
-            document.getElementById('modal-restore-backup').style.display = 'flex';
+            openDialog('modal-restore-backup', document.querySelector('#modal-restore-backup .admin-modal__body'));
             await loadBackupList();
         });
         
-        // Modal close handlers
+        // Each dialog's × and Cancel close it; Escape and a click on the backdrop do too (openDialog's dismiss).
         document.querySelectorAll('[data-close-modal]').forEach(btn => {
-            btn.addEventListener('click', closeAllModals);
-        });
-        
-        document.querySelectorAll('.admin-modal__backdrop').forEach(backdrop => {
-            backdrop.addEventListener('click', closeAllModals);
+            const id = btn.closest('[role="dialog"]').id;
+            btn.addEventListener('click', () => closeDialog(id));
         });
     }
 

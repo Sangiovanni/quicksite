@@ -34,6 +34,7 @@
     let _workingCss = '';      // CSS after last apply (may differ from _rawCss)
     let _results = [];         // [{analyzerId, suggestions: [{id, description, edits, diffHtml, checked}]}]
     let _autoRefinePending = null; // Edits waiting for modal confirmation
+    let _modalShown = null;        // the open Auto-refine ({close} from QuickSiteUtils.openModal), or null
 
     // ── DOM refs ─────────────────────────────────────────────────────────────
 
@@ -80,8 +81,6 @@
         _modalConfirm.addEventListener('click', confirmAutoRefine);
         _modalCancel.addEventListener('click', closeModal);
         _modalClose.addEventListener('click', closeModal);
-        // A click outside the dialog's box, on its dim layer, closes it.
-        _modal.addEventListener('click', e => { if (!e.target.closest('.admin-modal__content')) closeModal(); });
     }
 
     // ── API helpers ───────────────────────────────────────────────────────────
@@ -191,8 +190,7 @@
     async function confirmAutoRefine() {
         if (!_autoRefinePending) return;
         const pendingResults = _autoRefinePending;
-        _modal.style.display = 'none';
-        _autoRefinePending = null;
+        closeModal();
         setStatus('loading', QSPanelWords.t('optimize.cssRefiner.statusApplying'));
 
         try {
@@ -532,12 +530,25 @@
             total += suggestions.length;
         });
         _modalConfirm.textContent = QSPanelWords.count('optimize.cssRefiner.applyTotal', total);
-        _modal.style.display = '';
+        if (!_modalShown) {
+            // The panel's one modal: Escape and the backdrop cancel; the focus goes to the apply button, and back to the
+            // Auto-refine button when it closes (disabled while the styles load, that button may not hold the focus here).
+            _modalShown = QuickSiteUtils.openModal(_modal, {
+                focusable: () => QuickSiteUtils.focusables(_modal),
+                first: _modalConfirm,
+                dismiss: closeModal,
+                returnFocus: () => _btnAutoRefine
+            });
+        }
         setStatus('', '');
     }
 
+    /** Closes the Auto-refine question (the ×, Cancel, Escape, the backdrop, and the apply itself): nothing pending. */
     function closeModal() {
-        _modal.style.display = 'none';
+        if (!_modalShown) return;
+        const shown = _modalShown;
+        _modalShown = null;
+        shown.close();
         _autoRefinePending = null;
         setStatus('', '');
     }

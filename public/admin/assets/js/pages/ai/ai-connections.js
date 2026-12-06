@@ -44,6 +44,7 @@
     let probeAbort = null;
     let probeDebounce = null;
     let lastProbe = null;          // { ok, models, message, category? }
+    let wizardShown = null;        // the open wizard ({close} from QuickSiteUtils.openModal), or null
 
     document.addEventListener('DOMContentLoaded', init);
 
@@ -312,28 +313,42 @@
     }
 
     function openWizard(existing) {
+        if (wizardShown) return;
         current = existing
             ? Object.assign({}, existing, { _editing: existing.id, typedModel: _typedModelOf(existing) })
             : { type: 'cloud', providerType: null, streaming: true };
         if (probeAbort) { probeAbort.abort(); probeAbort = null; }
         lastProbe = null;
-        const modal = document.getElementById('qsac-modal');
-        if (modal) modal.style.display = 'flex';
         document.getElementById('qsac-modal-title').textContent = QSPanelWords.t(existing
             ? 'aiConnections.editConnection'
             : 'aiConnections.modalTitle');
-        if (existing) renderWizardForm();
-        else renderWizardKindPicker();
+        const first = existing ? renderWizardForm() : renderWizardKindPicker();
+        // The panel's one modal: Escape and the backdrop close it as the × does; the focus goes to the step's first
+        // control, and back to what opened it, else to Add (the empty list's own Add is gone once a connection is saved).
+        const modal = document.getElementById('qsac-modal');
+        wizardShown = QuickSiteUtils.openModal(modal, {
+            focusable: () => QuickSiteUtils.focusables(modal),
+            first: first,
+            dismiss: closeWizard,
+            returnFocus: () => document.getElementById('qsac-add-btn')
+        });
     }
 
+    /** Closes the wizard (the ×, Cancel, Escape, the backdrop, a save): its test stops and its draft goes. */
     function closeWizard() {
+        if (!wizardShown) return;
+        const shown = wizardShown;
+        wizardShown = null;
+        shown.close();
         if (probeAbort) { probeAbort.abort(); probeAbort = null; }
         if (probeDebounce) { clearTimeout(probeDebounce); probeDebounce = null; }
         current = null;
-        const modal = document.getElementById('qsac-modal');
-        if (modal) modal.style.display = 'none';
     }
 
+    /**
+     * The wizard's first step: the kinds to pick from, and Cancel.
+     * @returns {HTMLElement} its first control, the first kind
+     */
     function renderWizardKindPicker() {
         const body = document.getElementById('qsac-modal-body');
         const footer = document.getElementById('qsac-modal-footer');
@@ -392,6 +407,7 @@
             onclick: closeWizard
         }));
         body.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', onKindPick));
+        return body.querySelector('[data-kind]');
     }
 
     /**
@@ -462,9 +478,15 @@
                 streaming: true
             };
         }
-        renderWizardForm();
+        // The step drawn in place of the one clicked: its first control takes the focus (the clicked tile is gone).
+        const first = renderWizardForm();
+        if (first) first.focus();
     }
 
+    /**
+     * The wizard's connection form, for the kind picked or the connection edited, and Back (Cancel when editing) / Save.
+     * @returns {HTMLElement} its first control, the name field
+     */
     function renderWizardForm() {
         const body = document.getElementById('qsac-modal-body');
         const footer = document.getElementById('qsac-modal-footer');
@@ -586,7 +608,10 @@
         saveBtn.disabled = true;
         footer.appendChild(saveBtn);
         document.getElementById('qsac-back').addEventListener('click', () => {
-            if (current._editing) closeWizard(); else renderWizardKindPicker();
+            if (current._editing) { closeWizard(); return; }
+            // Back to the kinds: the first kind takes the focus (Back itself is gone with the form).
+            const first = renderWizardKindPicker();
+            if (first) first.focus();
         });
         document.getElementById('qsac-save').addEventListener('click', saveConnection);
 
@@ -619,6 +644,7 @@
         if (current.type === 'local' ? current.baseUrl : current.key) scheduleProbe(0);
         _renderEffortField();
         refreshSaveBtn();
+        return nameEl;
     }
 
     /**
@@ -931,8 +957,9 @@
         } else {
             window.QSConnectionsStore.addConnection(payload);
         }
-        closeWizard();
+        // The list is drawn again before the wizard closes, so the focus goes to the edited card's Edit drawn in its place.
         renderList();
+        closeWizard();
     }
 
 })();

@@ -1336,7 +1336,8 @@ async function _languageRows(cfg) {
     return {
         rows: languages
             .filter(l => !(cfg.exclude === 'project' && projectCodes.includes(l.code)))
-            .map(l => ({ value: l.code, label: label(l.name, l.code) })),
+            // Its name in the panel's language as the item's line, which the search matches too ("Dutch" finds Nederlands).
+            .map(l => ({ value: l.code, label: label(l.name, l.code), description: QSPanelWords.languageName(l.code, l.name) })),
         preferred: (cfg.preselect === 'default' && typeof list.default_language === 'string') ? list.default_language : null
     };
 }

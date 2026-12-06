@@ -40,6 +40,7 @@
     let filterDate, filterCommand, filterStatus;
     let historyContent, pagination, pageInfo, prevBtn, nextBtn;
     let detailModal, detailContent;
+    let detailShown = null;   // the open Details ({close} from QuickSiteUtils.openModal), or null
     // The Clear question's date and preview, while it is open; setClearReady allows its Delete (onOpen).
     let clearBefore, clearPreview;
     let setClearReady = () => {};
@@ -66,22 +67,15 @@
      * it to textContent, which stringifies it — hence `[object Object]` on every
      * row. The user was always in the record.
      *
-     * A very old record may carry a plain string instead. Measured on this
-     * install: 6,805 records, all of them the object shape, none a string. The
-     * string branch is kept anyway because it costs one line and another
-     * install's logs are not this install's.
      */
     function publisherName(entry) {
         const p = entry?.publisher;
-        if (!p) return null;
-        if (typeof p === 'string') return p;
-        return p.token_name || null;
+        return (p && p.token_name) || null;
     }
 
     function publisherId(entry) {
         const p = entry?.publisher;
-        if (!p || typeof p === 'string') return null;
-        return p.user_id || null;
+        return (p && p.user_id) || null;
     }
 
     /** "Name" with the user id as the hover title, or the id alone, or a dash. */
@@ -174,9 +168,10 @@
         pagination.style.display = 'none';
     }
 
+    /** A 2xx answer, as the log records it (`result.http_status`) and as the server's own filter reads it. */
     function isSuccessEntry(entry) {
-        const s = entry.result?.http_status ?? entry.result?.status;
-        return typeof s === 'number' ? (s >= 200 && s < 300) : s === 'success';
+        const s = entry.result?.http_status;
+        return typeof s === 'number' && s >= 200 && s < 300;
     }
 
     function renderRow(entry) {
@@ -329,13 +324,23 @@
             ])
         );
 
-        detailModal.style.display = 'flex';
+        detailContent.scrollTop = 0;
+        if (detailShown) return;
+        // The panel's one modal: Escape and the backdrop close it, the focus goes to its body (which scrolls) and back
+        // to the row's button.
+        detailShown = QuickSiteUtils.openModal(detailModal, {
+            focusable: () => QuickSiteUtils.focusables(detailModal),
+            first: detailContent,
+            dismiss: closeDetail
+        });
         document.body.style.overflow = 'hidden';
     }
 
     function closeDetail() {
-        if (!detailModal) return;
-        detailModal.style.display = 'none';
+        if (!detailShown) return;
+        const shown = detailShown;
+        detailShown = null;
+        shown.close();
         document.body.style.overflow = '';
     }
 
@@ -593,10 +598,6 @@
 
         filterCommand?.addEventListener('keypress', e => {
             if (e.key === 'Enter') { currentPage = 1; loadHistory(); }
-        });
-
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') closeDetail();
         });
 
         historyContent.addEventListener('click', e => {

@@ -251,7 +251,12 @@
         const taken = new Set(list.codes);
         const offered = (state.allLanguages || []).filter(function (l) { return l && l.code && !taken.has(l.code); });
         dom.languagePick.replaceChildren(...(offered.length
-            ? offered.map(function (l) { return el('option', { value: l.code, text: (l.name || l.code) + ' (' + l.code + ')' }); })
+            ? offered.map(function (l) {
+                // Its name in the panel's language as the item's line, which the search matches too ("Dutch" finds Nederlands).
+                const named = window.QSPanelWords.languageName(l.code, l.name);
+                return el('option', Object.assign({ value: l.code, text: (l.name || l.code) + ' (' + l.code + ')' },
+                    named ? { dataset: { description: named } } : {}));
+            })
             : [el('option', { value: '', text: t('addLanguageNone') })]));
         dom.languagePick.disabled = offered.length === 0;
         dom.languageAddBtn.disabled = offered.length === 0;

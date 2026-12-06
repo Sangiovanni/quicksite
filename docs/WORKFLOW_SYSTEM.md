@@ -139,7 +139,7 @@ why a step never names a project itself.
 
 Have `steps` array, no `promptTemplate`. Steps are predefined API commands with parameter placeholders.
 
-**Example:** `fresh-start.json` — deletes all routes, assets, languages, components, then resets styles. Each step is a concrete command with `forEach` loops over live data. It deletes the components in `listComponents`' `removal_order`, each one after every component that uses it, as `editStructure` refuses to delete a component another one uses: one pass deletes them all. Components that use each other, and those only they use, come last and are refused, and stay. Its reset of the texts keeps the words the consent layer and the storage and privacy registries own and, when it keeps the assets (*Keep Assets*, the default), the words of their `alt` keys too: Media's group `alt` and the site templates' group `photos`. Its last step turns the theme mode off, as the switch and the dark colours went with the components and the stylesheet: a run that wants dark mode (a site template's with its dark mode, Create Website's with *Include dark mode*) sets it on again after. The site's name, the home and 404 pages' tab titles and the 404 page's heading and message it writes are QuickSite's starting words, in each of the site's languages (*Known Patterns & Gotchas*, 11).
+**Example:** `fresh-start.json` — deletes the routes, the components and, unless it keeps them, the assets and the languages, then resets the texts and the styles. Each step is a concrete command with `forEach` loops over live data. It deletes the components in `listComponents`' `removal_order`, each one after every component that uses it, as `editStructure` refuses to delete a component another one uses: one pass deletes them all. Components that use each other, and those only they use, come last and are refused, and stay. Its reset of the texts keeps the words the consent layer and the storage and privacy registries own and, when it keeps the assets (*Keep Assets*, the default), the words of their `alt` keys too: Media's group `alt` and the site templates' group `photos`. **Keep Languages** (the default) keeps every language of the project and resets each one as it resets the default: `replace`, the same `keep`, and its starting words (named below) in its own language, so a kept language keeps its consent, storage and privacy words, and its pictures' when the assets are kept, and none of the old site's page words. Unticked, every language but the default is removed. Either way, the word files of languages the project does not have are removed (`cleanOrphanTranslations`). Its last step turns the theme mode off, as the switch and the dark colours went with the components and the stylesheet: a run that wants dark mode (a site template's with its dark mode, Create Website's with *Include dark mode*) sets it on again after. The site's name, the home and 404 pages' tab titles and the 404 page's heading and message it writes are QuickSite's starting words, in each of the site's languages (*Known Patterns & Gotchas*, 11).
 
 **Use case:** Deterministic operations that don't need AI creativity.
 
@@ -159,6 +159,8 @@ of the three below adds to the prompt only when it is ticked:
 | Include dark mode | `param.darkMode` | Runs *Theme Switch Button* before the AI's phase; the prompt explains the `theme-switch` component, which the AI places once where it wants, and the dark palette, the same CSS variables written with `setRootVariables` and `"themeTarget": "dark"` (in phases, by the *Restyle* phase). After the AI's phases, *Theme mode* switches the dark mode on (light first, the visitor's switch on): the AI never sets it. |
 | Let the AI bring its own pictures | `param.aiPictures` | The prompt teaches `uploadAsset` by `url` and its rules: the same link wherever the picture shows, its upload first, a link that stays reachable for at least an hour or no picture, a picture the author may use, its `alt` a key of the group `alt` with its words. Unticked, the prompt does not name the command and an answer's `uploadAsset` is left out. The run then puts the stored file in the link's place (*AI Workflow Execution* below). |
 | Include my starred assets | `param.includeAssets` | The starred assets (at most 15) with their descriptions, the author's own words and the first thing to go by; an asset's `alt` is a key of the site's texts, which the AI writes as the picture's `alt`, its words the author's (which *Fresh Start* keeps); and a note to look at the pictures if the author attached them. The panel lists the starred pictures to attach (`attachStarred`). |
+
+Both Create Websites run *Fresh Start* with *Keep Languages*, as *Start from a template* does: the project's languages stay, each reset as the default is (*Manual Workflows* above), and *Setup Languages* then adds and removes only what the run asks for. A picture's alt text and the consent, storage and privacy words written in a language the run keeps stay in that language's words; a language the run adds starts as a copy of the default language's.
 
 ### Hybrid Workflows
 
@@ -320,8 +322,8 @@ up:
 ⚠ **A manual workflow's steps are not a transaction.** They execute one at a
 time against the Management API, and a failure part-way leaves the earlier
 commands applied. Test a destructive workflow on a project you can throw away, or take a backup
-first — the shipped `fresh-start` deletes every route, asset, language and
-component before it resets styles. It keeps the words the consent layer and the storage and privacy
+first — the shipped `fresh-start` deletes every route and component, and
+every asset and language it is not told to keep, before it resets styles. It keeps the words the consent layer and the storage and privacy
 registries own, as those outlive the pages: its `setTranslationKeys` steps name them in `keep`. A workflow
 that replaces a language's texts does the same.
 
@@ -385,7 +387,7 @@ a run names a template by its id.
 | Include dark mode | `param.darkMode` | Runs *Theme Switch Button*; shown only for a template with dark colours |
 | Name, Phone number, E-mail address, Address, Booking or ordering link | `param.businessName`, `param.phone`, `param.email`, `param.address`, `param.bookingUrl` | Nothing: the template's own steps read them. Each is shown only for a template whose `asks` lists it, and is empty when left empty |
 
-A run goes through *Fresh Start*, *Setup Languages*, *Update Language Switch* when the site has several
+A run goes through *Fresh Start* (keeping the project's languages, each reset), *Setup Languages*, *Update Language Switch* when the site has several
 languages, *Theme Switch Button* when it has a dark mode, then the template's steps. **Several languages** — the
 `multilingual` box of this run and of *Setup Languages* and the two Create Websites — is the form's choice between one
 language and several, with nothing stored behind it: a site with two or more languages is multilingual. *Setup
@@ -639,6 +641,8 @@ Data that is a map rather than a list gives one option per entry, its key the va
 Example: setup-languages's `defaultLanguage` uses `filterFrom: "languages"`. With **Several languages** unticked, Languages is hidden, so the cascade is skipped and Default language shows all 230 languages. Tick it and pick `[en, fr]` in Languages, and Default language re-renders with just English + Français.
 
 `excludeFrom` names another parameter whose current value — or values, for a list — is left out of the options, read as `filterFrom` reads its parameter (only while that one is visible and has a value), drawn again on the same changes and with the same auto-correct. Translate Site's *Language to write* has `"excludeFrom": "from"`, so it never offers the *Translate from* language.
+
+`"named": "language"` in `optionsFrom` says each option's value is a language code: the option also carries that language's name in the panel's language, from the browser's own names, left out when the browser has none or when it is the label already. A `tag-select`'s row reads *Nederlands (Dutch)*, a searchable `select` shows the name as the item's line, and the field's search finds either, so *Dutch* or *néerlandais* finds the language listed as Nederlands. `language` is its one value; the language fields of `setup-languages`, the two Create Websites and `start-from-template` say it.
 
 `"searchable": true` beside the `type` of a `select` or a `tag-select` gives its list a search that matches an option's name and its value: the `select` becomes a dropdown you type in, the `tag-select` gets a search field above its checkboxes that hides the options that do not match but never one already ticked. On any other type it is ignored.
 

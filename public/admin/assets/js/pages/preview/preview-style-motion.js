@@ -48,6 +48,8 @@
     let transitionsList = null;
     let animationsCount = null;
     let animationsList = null;
+    let triggersCount = null;
+    let triggersList = null;
     let animatedEmpty = null;
     
     // Keyframe Editor Modal elements
@@ -122,6 +124,8 @@
         transitionsList = document.getElementById('transitions-list');
         animationsCount = document.getElementById('animations-count');
         animationsList = document.getElementById('animations-list');
+        triggersCount = document.getElementById('triggers-count');
+        triggersList = document.getElementById('triggers-list');
         animatedEmpty = document.getElementById('animated-empty');
         
         // Keyframe Editor Modal
@@ -412,9 +416,20 @@
                 : animations.map(item => _renderAnimatedSelectorGroup(item, 'animation'))));
         }
 
+        // Hover-state only: a selector whose states (:hover…) change its look with no transition declared. Its
+        // states fold under it as a transition's do, and a click opens Animate on it to add one.
+        if (triggersList && triggersCount) {
+            const triggers = animatedSelectorsData.triggersWithoutTransition || [];
+            triggersCount.textContent = QSPanelWords.number(triggers.length);
+            triggersList.replaceChildren(...(triggers.length === 0
+                ? [QSDom.el('p', { text: QSPanelWords.t('preview.noHoverStateOnly') })]
+                : triggers.map(item => _renderAnimatedSelectorGroup(item, 'trigger'))));
+        }
+
         // Show/hide empty message
         const totalCount = (animatedSelectorsData.transitions?.length || 0) +
-                          (animatedSelectorsData.animations?.length || 0);
+                          (animatedSelectorsData.animations?.length || 0) +
+                          (animatedSelectorsData.triggersWithoutTransition?.length || 0);
         if (animatedEmpty) {
             animatedEmpty.style.display = totalCount === 0 ? '' : 'none';
         }
@@ -1539,9 +1554,28 @@
         searchInput:  null,
         list:         null,
         keyframe:     null,    // name of the keyframe being applied
-        selected:     null,    // currently-highlighted selector
+        selected:     null,    // the highlighted rule: { selector, mediaQuery } (_listedRule)
         wired:        false
     };
+
+    /**
+     * A rule of the selector list (PreviewSelectorBrowser.getAllSelectors()): its selector and its @media block,
+     * null outside one. A selector written inside and outside a block is two rules, and the one picked is the one
+     * written (MAINTAINING.md: a rule is a selector and its @media block).
+     */
+    function _listedRule(s) {
+        return { selector: s.selector || s, mediaQuery: (s && s.mediaQuery) || null };
+    }
+
+    /** What a write to the rule names: its selector, and its block when it has one (setStyleRule's mediaQuery). */
+    function _ruleTarget(rule) {
+        return rule.mediaQuery ? { selector: rule.selector, mediaQuery: rule.mediaQuery } : { selector: rule.selector };
+    }
+
+    /** The rule as a toast names it: its selector, then its block when it has one. */
+    function _ruleLabel(rule) {
+        return rule.mediaQuery ? rule.selector + ' (@media ' + rule.mediaQuery + ')' : rule.selector;
+    }
 
     function initApplyKeyframeModal() {
         if (_apply.wired) return;
@@ -1649,52 +1683,51 @@
         }
         const frag = document.createDocumentFragment();
         matched.forEach(s => {
-            const sel = s.selector || s;
+            const rule = _listedRule(s);
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'apply-keyframe-modal__item';
-            item.dataset.selector = sel;
+            item.dataset.selector = rule.selector;
             item.setAttribute('role', 'option');
             const code = document.createElement('code');
-            code.textContent = sel;
+            code.textContent = rule.selector;
             item.appendChild(code);
-            // Show a small media-query badge if the selector lives inside one,
-            // so the user picks the right occurrence.
-            const mq = s.mediaQuery;
-            if (mq) {
+            // A rule inside a block shows its block, and is the rule written when picked.
+            if (rule.mediaQuery) {
+                item.dataset.media = rule.mediaQuery;
                 const badge = document.createElement('span');
                 badge.className = 'apply-keyframe-modal__item-mq';
-                badge.textContent = '@media ' + mq;
+                badge.textContent = '@media ' + rule.mediaQuery;
                 item.appendChild(badge);
             }
-            item.addEventListener('click', () => selectApplyKeyframeItem(sel, item));
+            item.addEventListener('click', () => selectApplyKeyframeItem(rule, item));
             frag.appendChild(item);
         });
         _apply.list.appendChild(frag);
     }
 
-    function selectApplyKeyframeItem(selector, itemEl) {
+    function selectApplyKeyframeItem(rule, itemEl) {
         // Clear previous highlight
         _apply.list.querySelectorAll('.apply-keyframe-modal__item--selected')
             .forEach(el => el.classList.remove('apply-keyframe-modal__item--selected'));
         itemEl.classList.add('apply-keyframe-modal__item--selected');
-        _apply.selected = selector;
+        _apply.selected = rule;
         if (_apply.applyBtn) _apply.applyBtn.disabled = false;
     }
 
     async function submitApplyKeyframe() {
         if (!_apply.keyframe || !_apply.selected) return;
         const keyframe = _apply.keyframe;
-        const selector = _apply.selected;
+        const rule = _apply.selected;
+        const selector = _ruleLabel(rule);
         if (_apply.applyBtn) _apply.applyBtn.disabled = true;
         try {
             // Sensible defaults — one-shot at 1s with `ease`. Users can fine-tune
             // via Selectors → Edit Styles, where the full animation shorthand is
-            // editable.
-            const body = {
-                selector: selector,
+            // editable. The rule picked is the one written, its @media block included.
+            const body = Object.assign(_ruleTarget(rule), {
                 styles:   'animation: ' + keyframe + ' 1s ease;'
-            };
+            });
             let ok = false;
             let errMsg = '';
             const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', body);
@@ -1817,7 +1850,8 @@
         easingValueEl: null,
         previewEl:     null,
         // State
-        selectedSelector: null,
+        selectedRule: null,    // { selector, mediaQuery } (_listedRule)
+        readSeq:     0,        // the rule read last: a slower answer for an earlier pick is dropped
         property:    'opacity',
         duration:    300,
         easing:      'ease',
@@ -1901,7 +1935,8 @@
         initTransitionWizard();
         if (!_wizard.modal) return;
         // Reset form to defaults each open.
-        _wizard.selectedSelector = null;
+        _wizard.selectedRule = null;
+        _wizard.readSeq++;
         _wizard.property = 'opacity';
         _wizard.duration = 300;
         _wizard.easing   = 'ease';
@@ -1964,63 +1999,73 @@
         }
         const frag = document.createDocumentFragment();
         matched.forEach(s => {
-            const sel = s.selector || s;
+            const rule = _listedRule(s);
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'add-transition-modal__item';
-            item.dataset.selector = sel;
+            item.dataset.selector = rule.selector;
             item.setAttribute('role', 'option');
             const code = document.createElement('code');
-            code.textContent = sel;
+            code.textContent = rule.selector;
             item.appendChild(code);
-            if (s.mediaQuery) {
+            if (rule.mediaQuery) {
+                item.dataset.media = rule.mediaQuery;
                 const badge = document.createElement('span');
                 badge.className = 'add-transition-modal__item-mq';
-                badge.textContent = '@media ' + s.mediaQuery;
+                badge.textContent = '@media ' + rule.mediaQuery;
                 item.appendChild(badge);
             }
-            item.addEventListener('click', () => selectWizardSelector(sel, item));
+            item.addEventListener('click', () => selectWizardSelector(rule, item));
             frag.appendChild(item);
         });
         _wizard.selectorList.appendChild(frag);
     }
 
-    function selectWizardSelector(selector, itemEl) {
+    /**
+     * A rule picked: the rule itself is read, its @media block included, and a transition it holds fills the form
+     * and shows the overwrite hint. Save waits for the read, so it never writes over a transition the hint did not name.
+     */
+    async function selectWizardSelector(rule, itemEl) {
         _wizard.selectorList.querySelectorAll('.add-transition-modal__item--selected')
             .forEach(el => el.classList.remove('add-transition-modal__item--selected'));
         itemEl.classList.add('add-transition-modal__item--selected');
-        _wizard.selectedSelector = selector;
+        _wizard.selectedRule = rule;
+        const seq = ++_wizard.readSeq;
+        if (_wizard.submitBtn) _wizard.submitBtn.disabled = true;
 
-        // Check if this selector already has a transition; pre-fill from it
-        // if so, and surface the overwrite hint.
-        const existing = findExistingTransitionFor(selector);
-        if (existing) {
-            _wizard.existingTransition = true;
-            applyExistingTransition(existing);
-            if (_wizard.existingHint) _wizard.existingHint.hidden = false;
-        } else {
-            _wizard.existingTransition = false;
-            if (_wizard.existingHint) _wizard.existingHint.hidden = true;
-        }
+        const existing = await readRuleTransition(rule);
+        if (seq !== _wizard.readSeq) return;
+        _wizard.existingTransition = !!existing;
+        if (existing) applyExistingTransition(existing);
+        if (_wizard.existingHint) _wizard.existingHint.hidden = !existing;
 
         if (_wizard.submitBtn) _wizard.submitBtn.disabled = false;
         updateWizardPreview();
     }
 
-    function findExistingTransitionFor(selector) {
-        const transitions = (animatedSelectorsData && animatedSelectorsData.transitions) || [];
-        for (let i = 0; i < transitions.length; i++) {
-            const item = transitions[i];
-            const itemSel = item.baseSelector || item.selector;
-            if (itemSel === selector && Array.isArray(item.parsed) && item.parsed.length) {
-                return item.parsed[0]; // first transition entry
-            }
+    /**
+     * The first transition a rule holds ({ property, duration, delay, timing }, the Animate tool's parser), or null
+     * when it holds none or cannot be read. The rule is read itself (getStyleRule with its block): the Motion tab's
+     * lists hold no rule inside @media.
+     */
+    async function readRuleTransition(rule) {
+        if (!window.PreviewTransitionEditor || !PreviewTransitionEditor.parseTransitionList
+            || !window.PreviewState || !PreviewState.utils) return null;
+        try {
+            const response = await QuickSiteAdmin.apiRequest('getStyleRule', 'GET', null,
+                QuickSiteAdmin.styleRuleSegments(rule.selector, rule.mediaQuery));
+            const answer = (response && response.data) || {};
+            const styles = answer.status === 200 && answer.data ? answer.data.styles : '';
+            const declared = PreviewState.utils.parseStylesString(styles || '').transition;
+            const items = declared ? PreviewTransitionEditor.parseTransitionList(declared) : [];
+            return items.length ? items[0] : null;
+        } catch (e) {
+            return null;
         }
-        return null;
     }
 
     function applyExistingTransition(parsed) {
-        // parsed: { property, duration, timingFunction, delay } — durations
+        // parsed: { property, duration, timing, delay } (parseTransitionList) — durations
         // are CSS strings like "1s" or "300ms"; normalise to ms numbers.
         if (parsed.property) {
             _wizard.property = parsed.property;
@@ -2037,9 +2082,9 @@
             _wizard.duration = cssTimeToMs(parsed.duration);
             if (_wizard.durationInput) _wizard.durationInput.value = String(_wizard.duration);
         }
-        if (parsed.timingFunction) {
-            _wizard.easing = parsed.timingFunction;
-            if (_wizard.easingValueEl) _wizard.easingValueEl.textContent = parsed.timingFunction;
+        if (parsed.timing) {
+            _wizard.easing = parsed.timing;
+            if (_wizard.easingValueEl) _wizard.easingValueEl.textContent = parsed.timing;
         }
         if (parsed.delay) {
             _wizard.delay = cssTimeToMs(parsed.delay);
@@ -2088,7 +2133,7 @@
     }
 
     async function submitTransitionWizard() {
-        if (!_wizard.selectedSelector) {
+        if (!_wizard.selectedRule) {
             showToast(QSPanelWords.t('preview.addTransitionSelectorRequired'), 'warning');
             return;
         }
@@ -2098,13 +2143,14 @@
             return;
         }
         const value = buildTransitionValue(prop);
-        const selector = _wizard.selectedSelector;
+        const rule = _wizard.selectedRule;
+        const selector = _ruleLabel(rule);
         if (_wizard.submitBtn) _wizard.submitBtn.disabled = true;
         try {
-            const body = {
-                selector: selector,
+            // The rule picked is the one written, its @media block included.
+            const body = Object.assign(_ruleTarget(rule), {
                 styles:   'transition: ' + value + ';'
-            };
+            });
             let ok = false;
             let errMsg = '';
             const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', body);
