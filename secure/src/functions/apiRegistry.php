@@ -357,6 +357,47 @@ if (!function_exists('qs_api_header_map_problem')) {
     }
 }
 
+if (!function_exists('qs_api_count_sentence_keys')) {
+    /**
+     * Every key a count binding in sentence format names (`renderMode` count, `format`
+     * sentence: its `zeroKey`, `oneKey` and `manyKey`), in a registry: THE ONE READER of
+     * them. Each entry is one key at one place, in the registry's order (each API, each
+     * endpoint, each binding, zero then one then many); a key left empty or not a text
+     * names nothing. The page's sentences (qs_api_count_strings()), editApi's warnings
+     * (ApiEndpointManager::countKeyWarnings()) and the keys a site uses
+     * (qs_site_translation_keys()) read it.
+     *
+     * @param array $config a registry, as qs_api_load_config() answers it
+     * @return list<array{key: string, api: string, endpoint: string, slot: string}>
+     */
+    function qs_api_count_sentence_keys(array $config): array
+    {
+        $out = [];
+        foreach ((is_array($config['apis'] ?? null) ? $config['apis'] : []) as $apiId => $api) {
+            foreach ((is_array($api) && is_array($api['endpoints'] ?? null) ? $api['endpoints'] : []) as $endpoint) {
+                if (!is_array($endpoint)) {
+                    continue;
+                }
+                foreach ((is_array($endpoint['responseBindings'] ?? null) ? $endpoint['responseBindings'] : []) as $binding) {
+                    if (!is_array($binding)
+                        || ($binding['renderMode'] ?? null) !== 'count'
+                        || ($binding['format'] ?? null) !== 'sentence') {
+                        continue;
+                    }
+                    foreach (['zeroKey' => 'zero', 'oneKey' => 'one', 'manyKey' => 'many'] as $field => $slot) {
+                        $key = $binding[$field] ?? null;
+                        if (is_string($key) && $key !== '') {
+                            $out[] = ['key' => $key, 'api' => (string) $apiId,
+                                'endpoint' => (string) ($endpoint['id'] ?? '?'), 'slot' => $slot];
+                        }
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+}
+
 if (!function_exists('qs_api_count_strings')) {
     /**
      * The count-sentence strings this project's bindings need, in THIS
@@ -394,22 +435,8 @@ if (!function_exists('qs_api_count_strings')) {
     function qs_api_count_strings(?string $projectPath = null): array
     {
         $keys = [];
-        foreach (qs_api_load_config($projectPath)['apis'] as $api) {
-            foreach (($api['endpoints'] ?? []) as $endpoint) {
-                foreach (($endpoint['responseBindings'] ?? []) as $binding) {
-                    if (!is_array($binding)
-                        || ($binding['renderMode'] ?? null) !== 'count'
-                        || ($binding['format'] ?? null) !== 'sentence') {
-                        continue;
-                    }
-                    foreach (['zeroKey', 'oneKey', 'manyKey'] as $field) {
-                        $key = $binding[$field] ?? null;
-                        if (is_string($key) && $key !== '') {
-                            $keys[$key] = true;
-                        }
-                    }
-                }
-            }
+        foreach (qs_api_count_sentence_keys(qs_api_load_config($projectPath)) as $place) {
+            $keys[$place['key']] = true;
         }
         if (empty($keys)) {
             return [];

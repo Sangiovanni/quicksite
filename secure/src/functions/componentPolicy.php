@@ -212,6 +212,67 @@ if (!function_exists('qs_resolve_component_placeholders')) {
     }
 }
 
+if (!function_exists('qs_component_is_lone_slot')) {
+    /**
+     * Is a text node's key one slot alone, `{{name}}` or `{{$name}}`, by the binder's rule
+     * (qs_resolve_component_placeholders(): letters, digits, underscores and hyphens)?
+     *
+     * Such a text is a slot nothing filled: it is no translation key, and every reader
+     * shows it as written: the renderer (renderTextNode()), the compiler
+     * (compileTextNode()), so a served page and a build print the same, and the site-keys
+     * reader, which names no key for it.
+     *
+     * Its end is `$` without `D`, as the renderer's own test had it: a text an author
+     * wrote, which may end with a line break and is printed with it
+     * (`DESIGN_DECISIONS.md`, *Every validator in the engine ends at the true end of the
+     * string…*, its text node's variable placeholder).
+     */
+    function qs_component_is_lone_slot(string $text): bool {
+        return preg_match('/^\{\{\$?[\w-]+\}\}$/', $text) === 1;
+    }
+}
+
+if (!function_exists('qs_component_enum_data')) {
+    /**
+     * A placed component's data with its enums chosen: THE ONE CHOOSER of an enum's option.
+     * For each enum of the component (`__enums__` on its root node: a variable, the data
+     * key it reads its choice from, `source`, its options, `map`, and an optional
+     * `default`), the variable gets the option the data names when the map holds it, else
+     * the default's, else the map's first. An enum with no source or no options sets
+     * nothing. The renderer and the compiler choose by it, so a page and its build draw
+     * the same option; the site-keys reader too, so a key an option names counts where a
+     * page shows it.
+     *
+     * A choice or a source that cannot name an option (a list, an object) chooses the
+     * default; a default the map does not hold gives nothing (null).
+     *
+     * @param array       $enums         the component's `__enums__`
+     * @param array       $data          the placement's data
+     * @param string|null $componentName for the log line an unknown choice leaves; null leaves none
+     * @return array the data, each enum's variable set
+     */
+    function qs_component_enum_data(array $enums, array $data, ?string $componentName = null): array {
+        foreach ($enums as $variable => $enum) {
+            if (!is_array($enum) || !isset($enum['source'], $enum['map']) || !is_array($enum['map']) || $enum['map'] === []) {
+                continue;
+            }
+            $map = $enum['map'];
+            $chosen = is_scalar($enum['source']) ? ($data[$enum['source']] ?? null) : null;
+            $default = $enum['default'] ?? array_key_first($map);
+            if (!is_scalar($chosen) || !isset($map[$chosen])) {
+                if ($chosen !== null && $componentName !== null) {
+                    error_log("Component '{$componentName}': enum '{$variable}' has unknown key '"
+                        . (is_scalar($chosen) ? $chosen : gettype($chosen)) . "', using default '"
+                        . (is_scalar($default) ? $default : gettype($default)) . "'");
+                }
+                $chosen = $default;
+            }
+            $data[$variable] = is_scalar($chosen) || $chosen === null ? ($map[$chosen] ?? null) : null;
+        }
+        return $data;
+    }
+}
+
 if (!function_exists('qs_component_variables')) {
     /**
      * The slots a component leaves open, each with its type: the one reader of them.
@@ -431,36 +492,145 @@ if (!function_exists('qs_component_variable_list')) {
     }
 }
 
+if (!function_exists('qs_component_placements')) {
+    /**
+     * THE ONE WALK OF A STRUCTURE'S COMPONENT PLACEMENTS: every `{"component": …}` node,
+     * with its node id as NodeNavigator numbers it (the id deleteNode and getStructure
+     * take), in the order of the page.
+     *
+     * Every reader of "where is a component placed" reads it: findComponentUsages and
+     * editStructure's refusal to delete a component in use (through
+     * qs_component_usages()), and the order components can be deleted in
+     * (qs_components_called(), listComponents' `removal_order`). So what counts as a use
+     * is one answer.
+     *
+     * It walks `children`, the nodes a page shows, as the renderer does. A node's `slots`
+     * are not walked: no render path draws them, and the commands that would act on a
+     * placement there cannot take a slot's node id. The root is read as NodeNavigator
+     * reads it: a list is a run of nodes (`0`, `1`…), any other array one node (`0`), its
+     * keys whatever they are. A list found where a node should be is no node, as
+     * NodeNavigator numbers none inside it.
+     *
+     * @param mixed $structure a stored structure: a node, or a list of nodes
+     * @return list<array{id: string, component: mixed}>
+     */
+    function qs_component_placements($structure): array {
+        $found = [];
+        $walk = static function ($node, string $id) use (&$walk, &$found): void {
+            if (!is_array($node) || ($node !== [] && array_is_list($node))) {
+                return;
+            }
+            if (isset($node['component'])) {
+                $found[] = ['id' => $id, 'component' => $node['component']];
+            }
+            if (isset($node['children']) && is_array($node['children'])) {
+                foreach ($node['children'] as $index => $child) {
+                    $walk($child, $id . '.' . $index);
+                }
+            }
+        };
+        if (!is_array($structure)) {
+            return [];
+        }
+        if (array_is_list($structure)) {
+            foreach ($structure as $index => $node) {
+                $walk($node, (string) $index);
+            }
+        } else {
+            $walk($structure, '0');
+        }
+        return $found;
+    }
+}
+
+if (!function_exists('qs_component_usages')) {
+    /**
+     * Where a project places a component (qs_component_placements()): its menu, its
+     * footer, each page (named by its route, as every page command takes it) and every
+     * other component, each with the node ids of its placements and their count. A
+     * structure file that cannot be read or parsed places nothing.
+     *
+     * findComponentUsages answers it; editStructure reads it to refuse deleting a
+     * component another component uses.
+     *
+     * @return array{pages: list<array>, menu: ?array, footer: ?array, components: list<array>}
+     */
+    function qs_component_usages(string $projectPath, string $componentName): array {
+        require_once __DIR__ . '/utilsManagement.php'; // scanAllPageJsonFiles()
+        $json = $projectPath . '/templates/model/json';
+        $locations = static function (string $file) use ($componentName): array {
+            $structure = is_file($file) ? json_decode((string) @file_get_contents($file), true) : null;
+            $ids = [];
+            foreach (qs_component_placements($structure) as $placement) {
+                if ($placement['component'] === $componentName) {
+                    $ids[] = $placement['id'];
+                }
+            }
+            return $ids;
+        };
+        $entry = static function (array $named, string $type, array $ids): array {
+            return $named + ['type' => $type, 'locations' => $ids, 'count' => count($ids)];
+        };
+
+        $usages = ['pages' => [], 'menu' => null, 'footer' => null, 'components' => []];
+        foreach (['menu', 'footer'] as $part) {
+            $ids = $locations("$json/$part.json");
+            if ($ids !== []) {
+                $usages[$part] = $entry([], $part, $ids);
+            }
+        }
+
+        // The pages in the order a folder lists its entries, folder by folder (scandir()'s,
+        // on every system), whatever order the file system hands them in.
+        $pagesDir = str_replace('\\', '/', $json . '/pages');
+        $pages = scanAllPageJsonFiles($projectPath);
+        $segments = static fn(array $page): array => explode('/', substr(str_replace('\\', '/', $page['path']), strlen($pagesDir) + 1));
+        usort($pages, static function (array $a, array $b) use ($segments): int {
+            $x = $segments($a);
+            $y = $segments($b);
+            for ($i = 0, $n = min(count($x), count($y)); $i < $n; $i++) {
+                if (($c = strcmp($x[$i], $y[$i])) !== 0) {
+                    return $c;
+                }
+            }
+            return count($x) <=> count($y);
+        });
+        foreach ($pages as $page) {
+            $ids = $locations($page['path']);
+            if ($ids !== []) {
+                $usages['pages'][] = $entry(['name' => $page['route']], 'page', $ids);
+            }
+        }
+
+        foreach (glob($json . '/components/*.json') ?: [] as $file) {
+            $other = basename($file, '.json');
+            if ($other === $componentName) {
+                continue;
+            }
+            $ids = $locations($file);
+            if ($ids !== []) {
+                $usages['components'][] = $entry(['name' => $other], 'component', $ids);
+            }
+        }
+        return $usages;
+    }
+}
+
 if (!function_exists('qs_components_called')) {
     /**
-     * The components a structure calls (`{"component": …}` nodes, at any depth, a list of
-     * nodes included), each once, in the order first called.
+     * The components a structure calls (qs_component_placements()), each once, in the
+     * order first called.
      *
      * @param mixed $structure
      * @return array
      */
     function qs_components_called($structure): array {
         $called = [];
-        $walk = static function ($node) use (&$walk, &$called): void {
-            if (!is_array($node)) {
-                return;
+        foreach (qs_component_placements($structure) as $placement) {
+            if (!in_array($placement['component'], $called, true)) {
+                $called[] = $placement['component'];
             }
-            if (array_is_list($node)) {
-                foreach ($node as $child) {
-                    $walk($child);
-                }
-                return;
-            }
-            if (isset($node['component']) && !in_array($node['component'], $called, true)) {
-                $called[] = $node['component'];
-            }
-            if (isset($node['children']) && is_array($node['children'])) {
-                foreach ($node['children'] as $child) {
-                    $walk($child);
-                }
-            }
-        };
-        $walk($structure);
+        }
         return $called;
     }
 }

@@ -228,7 +228,7 @@ class JsonToHtmlRenderer {
             if (!empty($emulateOverrides)) {
                 foreach ($emulateOverrides as $key => $value) {
                     if (!is_string($value) || $value === '') continue;
-                    // For enum variables, set the source key so resolveEnumVariables picks it up
+                    // For enum variables, set the source key so the enum chooser picks it up (qs_component_enum_data())
                     if ($enums && isset($enums[$key]['source'])) {
                         $sampleData[$enums[$key]['source']] = $value;
                     } else {
@@ -241,7 +241,7 @@ class JsonToHtmlRenderer {
         
         // Resolve enum variables: enrich sample data with mapped values
         if ($enums) {
-            $sampleData = $this->resolveEnumVariables($enums, $sampleData, $componentName);
+            $sampleData = qs_component_enum_data($enums, $sampleData, $componentName);
         }
         
         // Process placeholders with sample data
@@ -483,7 +483,7 @@ class JsonToHtmlRenderer {
             
             // Resolve enum variables: enrich data with mapped values
             if ($enums) {
-                $componentData = $this->resolveEnumVariables($enums, $componentData, $componentName);
+                $componentData = qs_component_enum_data($enums, $componentData, $componentName);
             }
             
             // Replace placeholders with data
@@ -617,8 +617,9 @@ class JsonToHtmlRenderer {
             return $escapedRaw;
         }
 
-        // Check if it's a variable placeholder (e.g., {{varName}} or {{$varName}}) - display as-is
-        if (preg_match('/^\{\{\$?\w+\}\}$/', $textKey)) {
+        // A slot nothing filled ({{varName}} or {{$varName}}, qs_component_is_lone_slot()) is displayed as written,
+        // as a build displays it (JsonToPhpCompiler::compileTextNode())
+        if (qs_component_is_lone_slot($textKey)) {
             $displayText = htmlspecialchars($textKey, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             // In editor mode, wrap with data attribute for visibility
             if ($this->editorMode) {
@@ -962,8 +963,8 @@ class JsonToHtmlRenderer {
             if (strpos($value, '__RAW__') === 0) {
                 $value = substr($value, 7); // Remove __RAW__ prefix
             }
-            // Check if value looks like a translation key (contains dots, alphanumeric/underscore, no spaces)
-            elseif (preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $value)) {
+            // A value shaped as a key is one (Translator::isAttributeKey(), the one test); any other is text
+            elseif (Translator::isAttributeKey($value)) {
                 // It's a translation key - translate it. An attribute shows no formatting: the word's markers
                 // are removed and its words kept (textMarkers.php), before any placeholder is filled below.
                 $value = qs_text_word_plain($this->translator->translate($value), $value);
@@ -1146,47 +1147,6 @@ class JsonToHtmlRenderer {
                 }
             }
         }
-    }
-
-    /**
-     * Resolve enum variables from __enums__ metadata.
-     * For each enum definition, looks up the source key in data,
-     * finds the mapped value, and adds the derived variable to data.
-     *
-     * @param array $enums The __enums__ definitions from the component
-     * @param array $data The component instance data
-     * @param string $componentName For logging
-     * @return array Enriched data with resolved enum values
-     */
-    private function resolveEnumVariables(array $enums, array $data, string $componentName): array {
-        foreach ($enums as $varName => $enumDef) {
-            if (!is_array($enumDef) || !isset($enumDef['source']) || !isset($enumDef['map']) || !is_array($enumDef['map'])) {
-                continue;
-            }
-
-            $sourceKey = $enumDef['source'];
-            $map = $enumDef['map'];
-            $mapKeys = array_keys($map);
-
-            if (empty($mapKeys)) {
-                continue;
-            }
-
-            // Get the chosen key from instance data, or use default
-            $chosenKey = $data[$sourceKey] ?? null;
-            $defaultKey = $enumDef['default'] ?? $mapKeys[0];
-
-            if ($chosenKey === null || !isset($map[$chosenKey])) {
-                if ($chosenKey !== null) {
-                    error_log("Component '{$componentName}': enum '{$varName}' has unknown key '{$chosenKey}', using default '{$defaultKey}'");
-                }
-                $chosenKey = $defaultKey;
-            }
-
-            $data[$varName] = $map[$chosenKey];
-        }
-
-        return $data;
     }
 
     /**

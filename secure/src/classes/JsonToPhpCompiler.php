@@ -470,6 +470,12 @@ class JsonToPhpCompiler {
                 $expr = $this->fillCall($expr, false);
             }
             return $prefix . 'htmlspecialchars(' . $expr . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\');' . "\n";
+        } elseif (qs_component_is_lone_slot($textKey)) {
+            // A slot nothing filled: shown as written, as the renderer shows it
+            // (renderTextNode()), never looked up. Written as a single-quoted PHP
+            // literal (var_export), where `{{` and `$` are plain characters; nothing
+            // is filled in it, as the renderer fills nothing in it.
+            return $prefix . 'htmlspecialchars(' . var_export($textKey, true) . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\');' . "\n";
         } else {
             // Translation key. The TRANSLATED string is what may carry a
             // placeholder ("Welcome, {{param:slug}}!"), and which translation
@@ -781,7 +787,7 @@ class JsonToPhpCompiler {
             }
             return $expr;
         }
-        if ($translatable && !$raw && preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $attrValue)) {
+        if ($translatable && !$raw && Translator::isAttributeKey($attrValue)) {
             // A translation KEY in a translatable attribute. Emitted as a
             // runtime lookup for the same reason a text node is: which
             // translation file answers depends on the request's language. An
@@ -863,7 +869,7 @@ class JsonToPhpCompiler {
         if (in_array($attrName, TagRegistry::TRANSLATABLE_ATTRIBUTES, true)) {
             if (strpos($attrValue, '__RAW__') === 0) {
                 $attrValue = substr($attrValue, 7);
-            } elseif (preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $attrValue)) {
+            } elseif (Translator::isAttributeKey($attrValue)) {
                 return null;
             }
         }
@@ -990,7 +996,7 @@ class JsonToPhpCompiler {
         
         // Resolve enum variables: enrich data with mapped values
         if ($enums) {
-            $data = $this->resolveEnumVariables($enums, $data, $componentName);
+            $data = qs_component_enum_data($enums, $data, $componentName);
         }
         
         // Then process component template with data
@@ -1024,47 +1030,6 @@ class JsonToPhpCompiler {
         return $template;
     }
 
-    /**
-     * Resolve enum variables from __enums__ metadata.
-     * For each enum definition, looks up the source key in data,
-     * finds the mapped value, and adds the derived variable to data.
-     *
-     * @param array $enums The __enums__ definitions from the component
-     * @param array $data The component instance data
-     * @param string $componentName For logging
-     * @return array Enriched data with resolved enum values
-     */
-    private function resolveEnumVariables(array $enums, array $data, string $componentName): array {
-        foreach ($enums as $varName => $enumDef) {
-            if (!is_array($enumDef) || !isset($enumDef['source']) || !isset($enumDef['map']) || !is_array($enumDef['map'])) {
-                continue;
-            }
-
-            $sourceKey = $enumDef['source'];
-            $map = $enumDef['map'];
-            $mapKeys = array_keys($map);
-
-            if (empty($mapKeys)) {
-                continue;
-            }
-
-            // Get the chosen key from instance data, or use default
-            $chosenKey = $data[$sourceKey] ?? null;
-            $defaultKey = $enumDef['default'] ?? $mapKeys[0];
-
-            if ($chosenKey === null || !isset($map[$chosenKey])) {
-                if ($chosenKey !== null) {
-                    error_log("Component '{$componentName}': enum '{$varName}' has unknown key '{$chosenKey}', using default '{$defaultKey}'");
-                }
-                $chosenKey = $defaultKey;
-            }
-
-            $data[$varName] = $map[$chosenKey];
-        }
-
-        return $data;
-    }
-    
     /**
      * Process system placeholders in component data
      * Replaces {{__placeholder}} with special marker for later conversion

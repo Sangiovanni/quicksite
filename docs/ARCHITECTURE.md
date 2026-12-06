@@ -431,7 +431,10 @@ underscores and hyphens. `{{var}}` reads the key `var` of `data`; `{{$var}}`
 reads the key `$var`, and when `data` has no such key, the key `var`, so a
 component written with either spelling binds a reference whose `data` says
 `"var": …`. A slot with no matching key in `data` keeps its placeholder
-verbatim; a slot given a value that is not a scalar keeps it too.
+verbatim; a slot given a value that is not a scalar keeps it too. A text
+node whose key is such a slot alone is no translation key: it is shown as
+written, on a served page and in a build alike (`qs_component_is_lone_slot()`,
+by the same rule).
 
 The rule has one home, `qs_resolve_component_placeholders()` in
 `componentPolicy.php`, beside the rule for what a component *reference* is
@@ -929,7 +932,7 @@ The **web root carries no QuickSite fallback**: it serves real files only. Nothi
 there, so an operator can place their own hand-made site at the domain root without QuickSite
 squatting it (the shipped `.htaccess` also disables directory listings there).
 
-**Generated client artifacts are per-project.** The compiled `qs-api-config.js` / `qs-enums.js` / `qs-route-schema.js` are written into each project's own `public/scripts/` when its API / enums / routes change — one copy, in the folder that project is served from. Serving `/p/<projectId>/` regenerates any missing or stale artifact on demand.
+**Generated client artifacts are per-project.** The compiled `qs-api-config.js` / `qs-enums.js` / `qs-route-schema.js` are written into each project's own `public/scripts/` when its API / enums / routes change — one copy, in the folder that project is served from. Serving `/p/<projectId>/` regenerates any missing or stale artifact on demand, and an import makes all three from the imported data (an archive carries none).
 
 Tokens, role/category definitions, command code, interaction schemas, and the admin panel are shared across all projects.
 
@@ -1162,6 +1165,7 @@ the calling command can surface warnings in the API response.
 |---|---|---|
 | `editApi` | after `writeCompiledJs` | Resyncs on every endpoint add/edit/delete. Response includes `enumSync` block. |
 | serving `/p/<projectId>/` | when an artifact is missing or stale | Rebuilds that project's registry from its own components + bindings before the page renders. |
+| `importProject` | once the project is rebuilt | Writes the imported project's `qs-enums.js`, with its other two scripts. |
 | `build` | after `writeCompiledJs` to the build folder | Writes `qs-enums.js` into the build's `scripts/` so deployed sites have the registry. |
 
 Nothing resyncs when a component's `__enums__` block itself

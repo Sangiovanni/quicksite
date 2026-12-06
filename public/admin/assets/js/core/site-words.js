@@ -554,6 +554,17 @@ window.QSSiteWords = (function () {
         return merged;
     }
 
+    /**
+     * Whether a translated attribute's value (an alt, a title…) is a translation key: segments of letters, digits and
+     * underscores joined by dots, two at least (`menu.home`); any other value is text. The twin of the engine's
+     * Translator::isAttributeKey() (Translator.php), which the renderer, the compiler and the link preview read by:
+     * a change to one is made to the other. Media (QSMediaAlt) and the editor's snippet preview read it.
+     */
+    const ATTRIBUTE_KEY = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/i;
+    function isAttributeKey(value) {
+        return typeof value === 'string' && ATTRIBUTE_KEY.test(value);
+    }
+
     /** Whether a key has the shape the word files take: dotted names, none empty, no space and no placeholder. */
     function keyIsValid(key) {
         if (typeof key !== 'string' || key === '' || key.length > 200) return false;
@@ -689,6 +700,7 @@ window.QSSiteWords = (function () {
         write: write,
         remove: remove,
         keyIsValid: keyIsValid,
+        isAttributeKey: isAttributeKey,
         create: create,
         addLanguage: addLanguage,
         removeLanguage: removeLanguage,

@@ -20,6 +20,19 @@ class Translator {
     }
 
     /**
+     * Whether a translated attribute's value (an `alt`, a `title`, a `placeholder`…) is a translation
+     * key: segments of letters, digits and underscores joined by dots, two at least (`menu.home`).
+     * Any other value is text, shown as written. THE ONE TEST: the renderer and the compiler read a
+     * translated attribute by it, the link preview a picture's description (qs_social_picture_alt(),
+     * which a build carries, as it carries this class), the site-keys reader the keys a site uses.
+     * Its twin in the panel is QSSiteWords.isAttributeKey() (core/site-words.js), for Media and the
+     * snippet preview: a change to one is made to the other.
+     */
+    public static function isAttributeKey(string $value): bool {
+        return preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $value) === 1;
+    }
+
+    /**
      * The text a key holds in the loaded language, or null when it holds none (absent, empty, or not
      * a text) — answered QUIETLY. translate() logs every key it cannot resolve; a key a page may leave
      * out on purpose, its description (`page.descriptions.<route>`), is no missing translation, and a

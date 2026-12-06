@@ -7,101 +7,9 @@ require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/IframeSandbox.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
+require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php'; // qs_component_usages
 
 // SECURITY: Blocked tags are defined in TagRegistry::BLOCKED_TAGS
-
-/**
- * Internal function to find component usages (for delete safety check)
- * Simplified version of findComponentUsages command
- */
-function findComponentUsagesInternal(string $componentName): array {
-    $usages = [
-        'pages' => [],
-        'menu' => null,
-        'footer' => null,
-        'components' => []
-    ];
-    
-    $jsonDir = PROJECT_PATH . '/templates/model/json';
-    $componentsDir = $jsonDir . '/components';
-    
-    // Helper to find component in structure
-    $findInStructure = function($node, string $target, array &$found, string $path = '') use (&$findInStructure): void {
-        if (!is_array($node)) return;
-        if (isset($node['component']) && $node['component'] === $target) {
-            $found[] = $path === '' ? 'root' : $path;
-        }
-        if (isset($node['children']) && is_array($node['children'])) {
-            foreach ($node['children'] as $i => $child) {
-                $findInStructure($child, $target, $found, $path !== '' ? "{$path}.{$i}" : (string)$i);
-            }
-        }
-    };
-    
-    // Helper to scan file
-    $scanFile = function(string $file, string $target) use ($findInStructure): array {
-        if (!file_exists($file)) return [];
-        $content = @file_get_contents($file);
-        if ($content === false) return [];
-        $structure = json_decode($content, true);
-        if (json_last_error() !== JSON_ERROR_NONE) return [];
-        
-        $found = [];
-        if (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])) {
-            $findInStructure($structure, $target, $found, '0');
-        } else if (is_array($structure)) {
-            foreach ($structure as $i => $node) {
-                $findInStructure($node, $target, $found, (string)$i);
-            }
-        }
-        return $found;
-    };
-    
-    // Scan menu
-    $locations = $scanFile($jsonDir . '/menu.json', $componentName);
-    if (!empty($locations)) {
-        $usages['menu'] = ['type' => 'menu', 'locations' => $locations, 'count' => count($locations)];
-    }
-    
-    // Scan footer
-    $locations = $scanFile($jsonDir . '/footer.json', $componentName);
-    if (!empty($locations)) {
-        $usages['footer'] = ['type' => 'footer', 'locations' => $locations, 'count' => count($locations)];
-    }
-    
-    // Scan pages recursively
-    $scanPagesDir = function(string $dir, string $prefix = '') use (&$scanPagesDir, $scanFile, $componentName, &$usages): void {
-        if (!is_dir($dir)) return;
-        foreach (scandir($dir) as $item) {
-            if ($item === '.' || $item === '..') continue;
-            $path = $dir . '/' . $item;
-            if (is_dir($path)) {
-                $scanPagesDir($path, $prefix ? $prefix . '/' . $item : $item);
-            } else if (pathinfo($item, PATHINFO_EXTENSION) === 'json') {
-                $pageName = $prefix ? $prefix . '/' . pathinfo($item, PATHINFO_FILENAME) : pathinfo($item, PATHINFO_FILENAME);
-                $locations = $scanFile($path, $componentName);
-                if (!empty($locations)) {
-                    $usages['pages'][] = ['name' => $pageName, 'type' => 'page', 'locations' => $locations, 'count' => count($locations)];
-                }
-            }
-        }
-    };
-    $scanPagesDir($jsonDir . '/pages');
-    
-    // Scan other components
-    if (is_dir($componentsDir)) {
-        foreach (glob($componentsDir . '/*.json') as $file) {
-            $otherName = basename($file, '.json');
-            if ($otherName === $componentName) continue;
-            $locations = $scanFile($file, $componentName);
-            if (!empty($locations)) {
-                $usages['components'][] = ['name' => $otherName, 'type' => 'component', 'locations' => $locations, 'count' => count($locations)];
-            }
-        }
-    }
-    
-    return $usages;
-}
 
 /**
  * Normalize structure nodes: convert "text" keys to "textKey" with __RAW__ prefix.
@@ -404,7 +312,8 @@ if (!file_exists($json_file) && $type !== 'component') {
 if ($type === 'component' && is_array($structure) && empty($structure)) {
     if (file_exists($json_file)) {
         // Check if component is used by other components (block delete)
-        $usages = findComponentUsagesInternal($name);
+        // Where it is placed, by the one walk (qs_component_usages(), componentPolicy.php)
+        $usages = qs_component_usages(PROJECT_PATH, $name);
         
         if (!empty($usages['components'])) {
             $usingComponents = array_map(fn($c) => $c['name'], $usages['components']);

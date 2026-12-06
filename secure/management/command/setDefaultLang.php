@@ -64,10 +64,11 @@ if ($lockHandle === null) {
     qs_config_lock_refused($lockFailure)->send();
 }
 
-/** Release the config lock, put back anything this command wrote, and answer $response (a refusal, or a 200 that changes nothing). */
+/** Put back anything this command wrote, release the config lock, and answer $response (a refusal, or a 200 that changes
+ *  nothing): config.php is put back while the lock is held, so no other writer's change made meanwhile is overwritten. */
 $stop = static function (ApiResponse $response) use ($lockHandle): void {
-    qs_config_unlock($lockHandle);
     qs_small_write_rollback(qs_small_write_journal());
+    qs_config_unlock($lockHandle);
     $response->send();
 };
 
@@ -156,15 +157,12 @@ if ($refusal !== null) {
     $stop($refusal);
 }
 
-// Write updated config
+// Write updated config, whole (qs_config_write(), which tells OPcache)
 qs_small_write_keep($config_path);
-if (file_put_contents($config_path, $new_config_content, LOCK_EX) === false) {
+if (!qs_config_write($config_path, $new_config_content)) {
     $stop(ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write configuration file"));
 }
-
-// Clear opcode cache if available
-qs_opcache_invalidate($config_path);
 
 qs_config_unlock($lockHandle);
 

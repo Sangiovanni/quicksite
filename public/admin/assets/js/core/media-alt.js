@@ -25,8 +25,6 @@
 window.QSMediaAlt = (function () {
     'use strict';
 
-    /** The renderer's test of a translation key (JsonToHtmlRenderer, JsonToPhpCompiler, qs_social_picture_alt()). */
-    const KEY_SHAPE = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/i;
     /** The group every key Media makes is in. */
     const GROUP = 'alt';
     /** A name shorter than this is no name: a random one instead. */
@@ -43,7 +41,8 @@ window.QSMediaAlt = (function () {
     const text = (s) => { const c = clean(s); return c.indexOf(RAW) === 0 ? c.slice(RAW.length).trim() : c; };
 
     function isKey(alt) {
-        return typeof alt === 'string' && alt.trim().indexOf(RAW) !== 0 && KEY_SHAPE.test(alt.trim());
+        // The shape is the engine's (QSSiteWords.isAttributeKey(), the twin of Translator::isAttributeKey()).
+        return typeof alt === 'string' && alt.trim().indexOf(RAW) !== 0 && window.QSSiteWords.isAttributeKey(alt.trim());
     }
 
     /** A file name as a key's name (`Été-2024.JPG` → `ete_2024_jpg`), or '' when it leaves fewer than three characters. */
@@ -245,5 +244,5 @@ window.QSMediaAlt = (function () {
         return { ok: true, failed: null, response: null, notTakenBack: [] };
     }
 
-    return { KEY_SHAPE, GROUP, isKey, nameFrom, freeKey, holds, wordOf, texts, missing, shown, nested, plan, run };
+    return { GROUP, isKey, nameFrom, freeKey, holds, wordOf, texts, missing, shown, nested, plan, run };
 })();

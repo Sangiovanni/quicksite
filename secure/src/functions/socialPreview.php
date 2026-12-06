@@ -543,7 +543,8 @@ if (!function_exists('qs_social_picture_alt')) {
         if (strpos($alt, '__RAW__') === 0) {
             return trim(substr($alt, 7));
         }
-        if (preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $alt) !== 1) {
+        require_once __DIR__ . '/../classes/Translator.php';
+        if (!Translator::isAttributeKey($alt)) {
             return $alt;
         }
         if (preg_match('/^[a-z0-9_-]+$/iD', $lang) !== 1) {

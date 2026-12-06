@@ -25,6 +25,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_lock, qs_config_write
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -126,6 +127,15 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $preRestoreName = null;
     $preRestoreItems = [];
 
+    // The config lock (qs_config_lock()), from the copy of the current state to the last item restored: a setting
+    // saved meanwhile waits, then applies to the restored project, and a language added meanwhile cannot land
+    // between the restored config.php and the restored word files. Released before the answer, whatever it is.
+    $configPath = $projectPath . '/config.php';
+    $lockHandle = qs_config_lock($configPath, $lockFailure);
+    if ($lockHandle === null) {
+        return qs_config_lock_refused($lockFailure);
+    }
+
     if ($createBackup) {
         // The snapshot is the user's way back: a restore that cannot make it whole
         // does not go on, and leaves nothing of it behind.
@@ -133,6 +143,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $preRestorePath = $backupsDir . '/' . $preRestoreName;
 
         if (!mkdir($preRestorePath, 0755, true)) {
+            qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('Failed to create pre-restore backup');
         }
@@ -141,6 +152,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         if ($snapshot['failed'] !== []) {
             qs_delete_tree($preRestorePath);
             qs_invalidate_space_cache($projectName);
+            qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('The copy of the current state could not be made completely: '
                     . implode(', ', $snapshot['failed']) . ' could not be copied, so nothing was restored. '
@@ -163,6 +175,25 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $filesCopied = 0;
 
     foreach ($items as $item) {
+        if ($item === 'config.php') {
+            // Replaced whole by the one writer of the file (qs_config_write()), never removed then copied: a request
+            // meanwhile reads the project's config, the old one or the restored one, never none. A link at the
+            // project's path is removed first and never written through; a link in the backup is not followed.
+            if (is_link($configPath)) {
+                qs_backup_remove_item($projectPath, $item);
+            }
+            $from = $backupPath . '/config.php';
+            $bytes = is_file($from) && !is_link($from) ? @file_get_contents($from) : false;
+            if (is_string($bytes) && !is_link($configPath) && qs_config_write($configPath, $bytes)) {
+                $restoredItems[] = $item;
+                $filesCopied++;
+            } else {
+                $failedItems[] = $item;
+                $errors[] = "Could not restore $item";
+            }
+            continue;
+        }
+
         // The current item goes first, as the one delete removes an entry: a link is
         // removed and never followed, a read-only file is removed. config/ keeps what
         // a backup never holds.
@@ -189,6 +220,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
             $failedItems[] = $item;
         }
     }
+    qs_config_unlock($lockHandle);
     qs_invalidate_space_cache($projectName);
 
     if ($restoredItems === [] && $filesCopied === 0) {

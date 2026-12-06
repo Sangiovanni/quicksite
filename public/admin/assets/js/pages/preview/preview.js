@@ -7427,8 +7427,8 @@
     // What the engine's renderer does with a node's text and attributes (JsonToHtmlRenderer
     // renderTextNode() / renderAttribute()), so the preview shows what the page will. Keep in step;
     // the attributes translated and the ones written even when empty are TagRegistry's lists
-    // (TAG_INFO, declared further down: read when a preview is built, not at load).
-    const SNIPPET_TRANSLATION_KEY = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/i;
+    // (TAG_INFO, declared further down: read when a preview is built, not at load). A value is a key by the engine's
+    // test (QSSiteWords.isAttributeKey(), the twin of Translator::isAttributeKey()).
 
     /** The text of a raw (`__RAW__`) value, or null for any other value. */
     function snippetLiteral(value) {
@@ -7485,7 +7485,7 @@
         if ((TAG_INFO.TRANSLATABLE_ATTRIBUTES || []).includes(name)) {
             const literal = snippetLiteral(value);
             if (literal !== null) return literal;
-            if (SNIPPET_TRANSLATION_KEY.test(value)) return snippetTranslation(snippetData, value);
+            if (QSSiteWords.isAttributeKey(value)) return snippetTranslation(snippetData, value);
         }
         return value;
     }

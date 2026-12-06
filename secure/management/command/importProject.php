@@ -314,6 +314,13 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
     }
     @unlink($projectPath . '/config/members.json.lock');
 
+    // The project's generated scripts (its API client registry, its enums, its route table), which an archive never
+    // carries: made now from the imported data, as the panel makes them, so the project is whole on disk before anyone
+    // opens it. They are derived files, so one that cannot be written does not fail the import: a page of the project
+    // makes a missing one before it is served (surfaceB.php).
+    require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
+    qs_regenerate_project_scripts($projectPath, $projectName);
+
     // Load project info
     $projectInfo = getImportedProjectInfo($projectPath);
 
@@ -1127,7 +1134,8 @@ function rebuildPhpFromJson(string $projectPath): array {
 
     $configPhp = "<?php\n/**\n * Site Configuration\n * Rebuilt from JSON on import: " . date('Y-m-d H:i:s') . "\n */\n\nreturn " . var_export($validConfig, true) . ";\n";
 
-    if (file_put_contents($projectPath . '/config.php', $configPhp) === false) {
+    // Through the one writer of the file (qs_config_write()): the project is this command's own.
+    if (!qs_config_write($projectPath . '/config.php', $configPhp)) {
         return ['success' => false, 'error' => 'Failed to write config.php'];
     }
 

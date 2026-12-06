@@ -1070,23 +1070,9 @@ class ApiEndpointManager {
     public function countKeyWarnings(): array {
         $config = $this->loadConfig();
 
-        $used = [];   // key => [ [api, endpoint, slot], ... ]
-        foreach ($config['apis'] as $apiId => $api) {
-            foreach (($api['endpoints'] ?? []) as $endpoint) {
-                foreach (($endpoint['responseBindings'] ?? []) as $binding) {
-                    if (!is_array($binding)
-                        || ($binding['renderMode'] ?? null) !== 'count'
-                        || ($binding['format'] ?? null) !== 'sentence') {
-                        continue;
-                    }
-                    foreach (['zeroKey' => 'zero', 'oneKey' => 'one', 'manyKey' => 'many'] as $field => $slot) {
-                        $key = $binding[$field] ?? null;
-                        if (is_string($key) && $key !== '') {
-                            $used[$key][] = [(string) $apiId, (string) ($endpoint['id'] ?? '?'), $slot];
-                        }
-                    }
-                }
-            }
+        $used = [];   // key => [ [api, endpoint, slot], ... ]  (qs_api_count_sentence_keys(), the one reader)
+        foreach (qs_api_count_sentence_keys($config) as $place) {
+            $used[$place['key']][] = [$place['api'], $place['endpoint'], $place['slot']];
         }
         if (empty($used)) {
             return [];

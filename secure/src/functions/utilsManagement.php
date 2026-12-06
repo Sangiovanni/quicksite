@@ -973,8 +973,67 @@ function qs_config_lock_refused(string $failure): ApiResponse
 }
 
 /**
+ * Write a project's config.php whole: THE one writer of the file.
+ *
+ * Every request reads config.php with no lock (projectContext.php includes it), so a
+ * write that empties the file and then fills it lets a request read it cut short. The
+ * new text goes to `config.php.tmp` beside it instead, is flushed to disk, and is
+ * renamed over config.php: a reader opens the old file or the new one, never a part
+ * of either. Then OPcache is told, as every writer of a PHP file the engine reads
+ * back does (opcacheHygiene.php).
+ *
+ * The caller holds the config lock (qs_config_lock()), or is making the project
+ * (createProject, importProject), which no request names yet: one writer at a time,
+ * so the temporary file's name is fixed. One left behind by a process stopped
+ * between its write and its rename is overwritten by the next write and renamed
+ * away; nothing reads it, and an export, a backup and a build name the files they
+ * carry.
+ *
+ * A temporary file that cannot be written whole is removed and false answered:
+ * config.php is as it was. A rename the system refuses — Windows refuses one over a
+ * file another process holds open — leaves one line in PHP's error log, removes the
+ * temporary file, and writes config.php in place under its lock, as every writer did
+ * before: never worse than that.
+ *
+ * @param string $configPath Absolute path to the project's config.php
+ * @param string $content    The whole new file
+ * @return bool whether config.php now holds $content
+ */
+function qs_config_write(string $configPath, string $content): bool
+{
+    $tmp = $configPath . '.tmp';
+    $whole = false;
+    $handle = @fopen($tmp, 'wb');
+    if ($handle !== false) {
+        $whole = @fwrite($handle, $content) === strlen($content) && @fflush($handle);
+        // To the disk before the rename, so a power cut leaves the old file or the
+        // new one; a file system that cannot sync still renames whole for readers.
+        @fsync($handle);
+        fclose($handle);
+    }
+    if (!$whole) {
+        @unlink($tmp);
+        return false;
+    }
+
+    if (@rename($tmp, $configPath)) {
+        $ok = true;
+    } else {
+        $why = (string) (error_get_last()['message'] ?? '');
+        $why = ($at = strrpos($why, '): ')) !== false ? substr($why, $at + 3) : 'refused';
+        @unlink($tmp);
+        $ok = @file_put_contents($configPath, $content, LOCK_EX) === strlen($content);
+        error_log('qs_config_write: ' . basename(dirname($configPath)) . '/config.php could not be replaced by a rename ('
+            . $why . '): written in place' . ($ok ? '' : ', and that write failed too'));
+    }
+    qs_opcache_invalidate($configPath);
+    clearstatcache(true, $configPath);
+    return $ok;
+}
+
+/**
  * Read a project's config.php under its lock (qs_config_lock()), let a callback
- * patch it, and write it back.
+ * patch it, and write it back (qs_config_write()).
  *
  * The same eight steps every writer needs — lock, invalidate, re-read FRESH (the
  * `CONFIG` constant is the request's stale snapshot), patch, `var_export`, write,
@@ -1033,14 +1092,12 @@ function qs_config_mutate(string $configPath, callable $patch): array
         return $fail('refused');
     }
 
-    $written = @file_put_contents($configPath, $content, LOCK_EX);
+    $written = qs_config_write($configPath, $content);
     qs_config_unlock($lockHandle);
 
-    if ($written === false) {
+    if (!$written) {
         return $fail('write_failed');
     }
-    qs_opcache_invalidate($configPath);
-    clearstatcache(true, $configPath);
 
     return ['ok' => true, 'reason' => '', 'config' => $config];
 }

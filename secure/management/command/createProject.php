@@ -132,9 +132,9 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
         }
     }
 
-    // Create config.php
+    // Create config.php, through the one writer of the file (qs_config_write()): the project is this command's own
     $configContent = createProjectConfig($config);
-    if (file_put_contents($projectPath . '/config.php', $configContent, LOCK_EX) === false) {
+    if (!qs_config_write($projectPath . '/config.php', $configContent)) {
         return $fail(ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to create config.php'));
     }

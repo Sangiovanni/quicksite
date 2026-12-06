@@ -825,7 +825,7 @@ function qs_site_translation_keys(string $projectPath): array {
     $metadata = json_decode((string) @file_get_contents($projectPath . '/data/assets_metadata.json'), true);
     foreach (is_array($metadata) ? $metadata : [] as $entry) {
         $alt = is_array($entry) && is_string($entry['alt'] ?? null) ? trim($entry['alt']) : '';
-        if (strpos($alt, '__RAW__') !== 0 && qs_site_keys_is_key_shaped($alt)) {
+        if (strpos($alt, '__RAW__') !== 0 && Translator::isAttributeKey($alt)) {
             qs_site_keys_add($media, $alt, 'required');
         }
     }
@@ -833,19 +833,8 @@ function qs_site_translation_keys(string $projectPath): array {
     // An API's count sentences: the keys qs_api_count_strings() hands a served page.
     $api = [];
     require_once __DIR__ . '/apiRegistry.php';
-    foreach (qs_api_load_config($projectPath)['apis'] as $definition) {
-        foreach ((is_array($definition) ? ($definition['endpoints'] ?? []) : []) as $endpoint) {
-            foreach ((is_array($endpoint) ? ($endpoint['responseBindings'] ?? []) : []) as $binding) {
-                if (!is_array($binding) || ($binding['renderMode'] ?? null) !== 'count' || ($binding['format'] ?? null) !== 'sentence') {
-                    continue;
-                }
-                foreach (['zeroKey', 'oneKey', 'manyKey'] as $field) {
-                    if (is_string($binding[$field] ?? null) && $binding[$field] !== '') {
-                        qs_site_keys_add($api, $binding[$field], 'required');
-                    }
-                }
-            }
-        }
+    foreach (qs_api_count_sentence_keys(qs_api_load_config($projectPath)) as $place) {
+        qs_site_keys_add($api, $place['key'], 'required');
     }
 
     // The registries' words: a registry owns them, as a reset keeps them (fresh-start's keep).
@@ -882,6 +871,7 @@ function qs_site_keys_require(): void {
     require_once __DIR__ . '/componentPolicy.php';
     require_once __DIR__ . '/../classes/TagRegistry.php';
     require_once __DIR__ . '/../classes/CallTransformer.php';
+    require_once __DIR__ . '/../classes/Translator.php';   // isAttributeKey()
 }
 
 /**
@@ -903,15 +893,6 @@ function qs_site_keys_add(array &$keys, string $key, string $need): void {
     if (!isset($keys[$key]) || $need === 'required') {
         $keys[$key] = $need;
     }
-}
-
-/**
- * The renderer's test of a key in a translated attribute (JsonToHtmlRenderer::renderAttribute(),
- * JsonToPhpCompiler::attributeValueExpr()), Media's (QSMediaAlt.isKey()) and the link preview's
- * (qs_social_picture_alt()): segments of letters, digits and underscores joined by dots, two at least.
- */
-function qs_site_keys_is_key_shaped(string $value): bool {
-    return preg_match('/^[a-z0-9_]+(\.[a-z0-9_]+)+$/iD', $value) === 1;
 }
 
 /**
@@ -939,10 +920,10 @@ function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $st
         return;
     }
     if (isset($node['textKey'])) {
-        // renderTextNode(): empty draws nothing, __RAW__ is text, a lone unbound slot shows as written.
+        // renderTextNode(): empty draws nothing, __RAW__ is text, a lone unbound slot shows as written (qs_component_is_lone_slot()).
         $text = $node['textKey'];
         if (is_string($text) && !empty($text) && strpos($text, '__RAW__') !== 0
-            && preg_match('/\A\{\{\$?\w+\}\}\n?\z/', $text) !== 1 && $slotFree($text)) {
+            && !qs_component_is_lone_slot($text) && $slotFree($text)) {
             qs_site_keys_add($keys, $text, $need);
         }
         return;
@@ -953,7 +934,7 @@ function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $st
     $params = is_array($node['params'] ?? null) ? $node['params'] : [];
     foreach (TagRegistry::TRANSLATABLE_ATTRIBUTES as $attribute) {
         $value = $params[$attribute] ?? null;
-        if (is_string($value) && strpos($value, '__RAW__') !== 0 && qs_site_keys_is_key_shaped($value)) {
+        if (is_string($value) && strpos($value, '__RAW__') !== 0 && Translator::isAttributeKey($value)) {
             qs_site_keys_add($keys, $value, $need);
         }
     }
@@ -1000,32 +981,13 @@ function qs_site_keys_placed(array $node, array &$keys, string $componentsDir, a
     $data = is_array($node['data'] ?? null) ? $node['data'] : [];
     $enums = is_array($template['__enums__'] ?? null) ? $template['__enums__'] : [];
     unset($template['__enums__']);
-    $template = qs_site_keys_fill($template, qs_site_keys_enum_data($enums, $data));
+    $template = qs_site_keys_fill($template, qs_component_enum_data($enums, $data));
     if (is_array($node['params'] ?? null) && $node['params'] !== [] && is_array($template)) {
         // class and style are joined by the renderer rather than replaced: neither ever holds a key.
         $template['params'] = $node['params'] + (is_array($template['params'] ?? null) ? $template['params'] : []);
     }
     $stack[] = $name;
     qs_site_keys_walk($template, $keys, $componentsDir, $stack, $asWritten);
-}
-
-/**
- * A component's data with its enums chosen, as the renderer's and the compiler's resolveEnumVariables() choose them:
- * the option the source names when the map has it, else the enum's default, else the map's first.
- */
-function qs_site_keys_enum_data(array $enums, array $data): array {
-    foreach ($enums as $variable => $enum) {
-        if (!is_array($enum) || !isset($enum['source'], $enum['map']) || !is_array($enum['map']) || $enum['map'] === []) {
-            continue;
-        }
-        $map = $enum['map'];
-        $chosen = is_scalar($enum['source']) ? ($data[(string) $enum['source']] ?? null) : null;
-        if (!is_scalar($chosen) || !array_key_exists((string) $chosen, $map)) {
-            $chosen = $enum['default'] ?? array_key_first($map);
-        }
-        $data[(string) $variable] = is_scalar($chosen) ? ($map[(string) $chosen] ?? null) : null;
-    }
-    return $data;
 }
 
 /** A component's template with its data written in, string by string (the renderer's processComponentTemplate()). */
