@@ -6280,7 +6280,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'getPrivacyStatus' => [
-        'description' => 'Full privacy-helper state for /admin/privacy: the privacy registry (collected data, per-baseUrl host classifications, cookieSection, privacyRoute) joined with a live scan of the API registry (data/api-endpoints.json) for outbound data atoms — (endpoint, field) pairs from declared parameters + requestSchema.properties (response schemas ignored) — plus coverage (unmapped atoms, body-bearing endpoints with no request schema, unclassified hosts) and the cookie-page cross-link signal. Read-only; the scan never guesses undeclared fields.',
+        'description' => 'Full privacy-helper state for /admin/privacy: the privacy registry (collected data, each outside server\'s declaration, cookieSection, privacyRoute) joined with a live scan of the API registry (data/api-endpoints.json) for outbound data atoms — (endpoint, field) pairs from declared parameters + requestSchema.properties (response schemas ignored) — plus every outside server the site names, once each (the API registry\'s base addresses and what its pages, stylesheet and head load from or link to: listSiteSources), coverage (unmapped atoms, body-bearing endpoints with no request schema, outside servers not declared) and the cookie-page cross-link signal. Read-only; the scan never guesses undeclared fields.',
         'method' => 'POST',
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language the collected data\'s label and purpose are answered in, as that language\'s pages show them. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
@@ -6295,9 +6295,9 @@ $GLOBALS['__help_commands'] = [
                 'languages' => ['en', 'fr'],
                 'languageNames' => ['en' => 'English', 'fr' => 'Français'],
                 'collectedData' => '[{id, label, purpose}]',
-                'hosts' => '[{baseUrl, kind:self|third-party|null, apiIds, name?, privacyUrl?}]',
-                'endpoints' => '[{apiId, endpointId, key, name, method, path, baseUrl, fields:[{field, datum|null}], undeclaredBody}]',
-                'coverage' => '{totalAtoms, mappedAtoms, unmappedAtoms, unmapped:[{endpoint,field}], undeclaredEndpoints:[{endpoint,method}], unclassifiedHosts, complete}',
+                'hosts' => '[{host, kind:site|self|third-party|null, apiIds, found:{sources, kinds, loads, structs}|null, name?, privacyUrl?}]',
+                'endpoints' => '[{apiId, endpointId, key, name, method, path, baseUrl, host, fields:[{field, datum|null}], undeclaredBody}]',
+                'coverage' => '{totalAtoms, mappedAtoms, unmappedAtoms, unmapped:[{endpoint,field}], undeclaredEndpoints:[{endpoint,method}], unclassifiedHosts, undeclaredHosts:[host], complete}',
                 'authSeed' => '{oauth:{wired, providers:[{name,url}], collectedSuggestions}, magicLink:{wired, collectedSuggestions}}',
                 'privacyRoute' => 'string|null',
                 'privacyRouteExists' => 'bool',
@@ -6308,7 +6308,34 @@ $GLOBALS['__help_commands'] = [
         'error_responses' => [
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes'
         ],
-        'notes' => 'Drives the /admin/privacy page. An atom = a (endpoint, field) the site is configured to send outward; map it to a collected datum to cover it. undeclaredBody flags POST/PUT/PATCH endpoints with no requestSchema. Each language keeps its own label and purpose: a datum with none in the language asked answers \'\' (another language\'s word is never answered in its place); on a one-language project the words are the ones its pages read (default.json).'
+        'notes' => 'Drives the /admin/privacy page. An atom = a (endpoint, field) the site is configured to send outward; map it to a collected datum to cover it. undeclaredBody flags POST/PUT/PATCH endpoints with no requestSchema. hosts lists each outside server once, under its name (lower case, a port kept): first those the API registry\'s base addresses name (apiIds), then those the site\'s sources name, then a declared server nothing names any more (a server declared site is listed with the others, so its declaration can be seen and changed, and is never among the undeclared); found says what the sources ask of it (how many, by kind, when: load, play, click or share, in which structures), null when none does; an endpoint\'s host is its base address\'s server, null when that address names none (the site\'s own). coverage.unclassifiedHosts counts the servers with no declaration and undeclaredHosts names them. Each language keeps its own label and purpose: a datum with none in the language asked answers \'\' (another language\'s word is never answered in its place); on a one-language project the words are the ones its pages read (default.json).'
+    ],
+
+    'listSiteSources' => [
+        'description' => 'Every source of the site: each address a visitor\'s browser may ask a server for because of the site (a picture, a video or a sound, a frame, a stylesheet, a font, where a link or a form leads), listed where a page draws it, as internal or outside, with when it is asked for. Read from the site as it is written, at each call: each page\'s structure, the menu, the footer and the consent layer\'s two parts, a placed component followed as a page draws it (so an address a page hands a component is the address listed, and a component placed nowhere is no source of the site), then the stylesheet (each url() and @import) and the head (the stylesheet\'s link, the icon, each link-preview picture). Nothing is stored, so an address edited later leaves no stale answer. THE RULE: an address is outside when it is absolute (http://, https:// or //) and its server is not one of the site\'s own (a server declared site with setPrivacyHost); a relative address, and one starting with a single /, never is.',
+        'method' => 'GET',
+        'url_structure' => '/management/p/<projectId>/listSiteSources?struct={struct?}',
+        'parameters' => [
+            'struct' => ['required' => false, 'type' => 'string', 'description' => 'One structure alone, named as the visual editor names it: page-<route>, menu, footer, consent-banner, consent-popup, stylesheet, head; or component-<name>, a component\'s own file as it stands (its slots unfilled). Left out, the whole site.', 'example' => 'menu']
+        ],
+        'example_get' => 'GET /management/p/<projectId>/listSiteSources (the whole site) or GET /management/p/<projectId>/listSiteSources?struct=menu (one structure)',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'data' => [
+                'sources' => '[{struct, node, component, componentNode, element, attribute, address, host, outside, origin, kind, loads, dynamic, apiHost}]; a source of the stylesheet has selector, property, media and atRule, its element and attribute null (an inline style: attribute "style" and property); a link-preview picture has page (its route, null for the site\'s own); an attribute a list fills has bound and a null address',
+                'hosts' => '[{host, declared: site|self|third-party|null, outside, sources, kinds: {<kind>: count}, loads: [...], structs: [...]}]: each server the sources name, in the order they first name it',
+                'counts' => '{sources, internal, outside, unknown, dynamic, outsideByKind: {<kind>: count}, internalByOrigin: {<origin>: count}}',
+                'siteHosts' => '[...] the servers declared as the site itself (setPrivacyHost, kind site): an address on one of them is internal',
+                'structures' => '[...] every structure of the site, by name',
+                'struct' => 'string|null, the structure asked for'
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.invalid' => 'struct is empty or not a text',
+            '404.file.not_found' => 'The project has no structure of that name; data.structures lists the ones it has'
+        ],
+        'notes' => 'Read-only. struct and node are what the visual editor\'s selection reads (data-qs-struct, data-qs-node): a node a placed component draws is numbered as the page draws it, component then naming the component and componentNode the node that places it; the stylesheet and the head have no node. address is as written, host its server (null when it names none). outside is true or false, or null when a value written later decides (the address starts with a run-time value, or with a slot of a component read in its own file). origin, for an internal source: media (under /assets/), page (one of the site\'s routes, in any of its languages, and the language switch), engine (under /style/ or /scripts/), other. kind: picture, media (a video or a sound, its source and track), frame, script, style, font, link. loads: load (with the page), play (a video or audio whose preload is none and that does not start by itself), click (a link, a form\'s address), share (a link-preview picture: another site fetches it when a link to the page is shared there). dynamic: the address holds {{param:...}} or {{resolved:...}}, or a list\'s data fills the attribute (data-bind with data-bind-attr); apiHost is then the server of the API whose answer fills it, when a resolver of the page\'s route exposes that name and its API is registered with an absolute address. Not sources, as nothing is asked of a server for them: an empty address, a fragment, mailto:, tel: and data:; a cite, and a link element a browser never fetches (canonical, alternate), are left out the same way, and a base element is not followed. hosts[].declared is the privacy registry\'s word for that server (setPrivacyHost); getPrivacyStatus counts the outside servers it does not declare.'
     ],
 
     'setCollectedDatum' => [
@@ -6382,28 +6409,28 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'Drives the /admin/privacy atom-mapping UI. Mapping an atom reduces the unmapped-coverage count.'
     ],
     'setPrivacyHost' => [
-        'description' => 'Classify an API host (baseUrl) as a server you operate ("self") or a third party. Third parties carry an optional display name + privacy-policy URL, rendered on the privacy page data-sharing section. Classification is author-declared (QuickSite cannot derive it). Reduces the unclassified-hosts coverage count.',
+        'description' => 'Declare a server the site names, once: a server you operate ("self"), a third party, or the site itself under another of its names ("site"). One declaration covers every address on that server: an API\'s base address, what a page loads from it, a link to it. Third parties carry an optional display name + privacy-policy URL, rendered on the privacy page data-sharing section. The declaration is the author\'s (QuickSite cannot derive it). Reduces the unclassified-hosts coverage count.',
         'method' => 'POST',
         'parameters' => [
-            'baseUrl' => ['required' => true, 'type' => 'string', 'description' => 'The API baseUrl to classify (from getPrivacyStatus.hosts).'],
-            'kind' => ['required' => true, 'type' => 'string', 'enum' => ['self', 'third-party'], 'description' => 'Who runs this host: self for a server you operate, third-party for anyone else.'],
+            'host' => ['required' => true, 'type' => 'string', 'description' => 'The server: its name (from getPrivacyStatus.hosts), or any address on it, whose server is taken.', 'validation' => 'A server\'s name (letters, digits, dots and hyphens, an optional port) or an absolute address (http://, https:// or //); kept in lower case', 'example' => 'hooks.x.com'],
+            'kind' => ['required' => true, 'type' => 'string', 'enum' => ['site', 'self', 'third-party', 'none'], 'description' => 'Who runs this server: self for a server you operate, third-party for anyone else, site for the site itself reached under this name (an address on it is then internal, as a relative one is). none, or a JSON null, forgets the declaration.'],
             'name' => ['required' => false, 'type' => 'string', 'description' => 'Third-party display name.'],
             'privacyUrl' => ['required' => false, 'type' => 'string', 'description' => 'Third-party privacy-policy URL.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyHost with body: {"baseUrl":"https://hooks.x.com","kind":"third-party","name":"X","privacyUrl":"https://x.com/privacy"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyHost with body: {"host":"hooks.x.com","kind":"third-party","name":"X","privacyUrl":"https://x.com/privacy"}',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
-            'data' => ['host' => ['baseUrl' => 'https://hooks.x.com', 'kind' => 'third-party', 'name' => 'X', 'privacyUrl' => 'https://x.com/privacy']]
+            'data' => ['host' => ['host' => 'hooks.x.com', 'kind' => 'third-party', 'name' => 'X', 'privacyUrl' => 'https://x.com/privacy']]
         ],
         'error_responses' => [
-            '400.validation.invalid' => 'kind must be self or third-party',
-            '400.validation.required' => 'Missing baseUrl',
+            '400.validation.invalid' => 'kind must be site, self, third-party or none; or host names no server (a relative address is the site\'s own and takes no declaration)',
+            '400.validation.required' => 'Missing host',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.operation_failed' => 'Failed to write the privacy registry.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Drives the /admin/privacy host-classification UI. name/privacyUrl are ignored for kind=self.'
+        'notes' => 'Drives the /admin/privacy list of outside servers. name/privacyUrl are kept for a third party alone. A forgotten declaration answers host.kind null, whether the server had one or not. A server declared site is one of the site\'s own for every reader of where an address leads: listSiteSources answers its addresses as internal and names it in siteHosts, and the visual editor\'s notice of outside pictures leaves them out. The registry (data/privacy.json, hosts) holds one entry per server, under its name: https://hooks.x.com/a and //HOOKS.X.COM/b are the same server, hooks.x.com and api.x.com two. An entry written under a whole address is read as its server.'
     ],
     'generatePrivacyPolicy' => [
         'description' => 'Generate (or overwrite) the privacy-policy page at an author-chosen route, deterministically from the privacy registry + API scan. Builds a "data we collect" table (collected-data label/purpose textKeys), a per-third-party "data sharing" section (derived from atom mappings + host classification), an OAuth sign-in section, a cookie cross-link (link if a cookie page exists / hint if not / omitted when cookieSection=omit), and a legal disclaimer. Records the route in data/privacy.json and seeds the page\'s words in every language the pages read, only where a key has no text, so an edited text is never replaced (the words come from <secure>/src/translations/<lang>.json; a language with no file there takes English\'s), its title (page.titles.<route>) among them, from the policy\'s own title word. The labels and purposes of collected data are the author\'s, and are not seeded.',

@@ -4138,9 +4138,14 @@ window.PreviewAiTools = (function () {
         });
     }
 
-    /** Whether an address leads outside the site: a full one (`https://…`, `http://…`) or one that names its host (`//…`). */
+    /**
+     * Whether an address leads outside the site, asked of the engine's rule (QSAddress, core/address.js): the address,
+     * trimmed as a browser reads an attribute's, is absolute and names a server that is not one of the site's own
+     * (PreviewConfig.siteHosts; none when the editor's config holds no list).
+     */
     function _isOutside(address) {
-        return /^(https?:)?\/\//i.test(String(address).trim());
+        var hosts = (window.PreviewConfig || {}).siteHosts;
+        return QSAddress.outside(QSAddress.trim(String(address)), Array.isArray(hosts) ? hosts : []);
     }
 
     /** The files of a srcset (their descriptors left out), split as the engine splits one: QSSrcset, core/srcset.js. */

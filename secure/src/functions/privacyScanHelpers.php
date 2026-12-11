@@ -10,6 +10,11 @@
  * a (endpoint, field) pair. Two coverage flags: (a) an atom not mapped to a
  * collected datum; (b) a body-bearing endpoint with NO request schema — we
  * can't verify what it sends and won't guess.
+ *
+ * THE OUTSIDE SERVERS are every server the site names, once each
+ * (privacyOutsideServers()): the API registry's base addresses and what the pages,
+ * the stylesheet and the head load from or link to (qs_site_sources()). A third flag
+ * counts those the registry does not declare.
  */
 
 if (!defined('SECURE_FOLDER_PATH')) {
@@ -78,6 +83,9 @@ function privacyScanEndpoints(): array {
                 'method'         => $method,
                 'path'           => is_string($ep['path'] ?? null) ? $ep['path'] : '',
                 'baseUrl'        => $baseUrl,
+                // The server the base address names, the name it is declared under; null when it names none
+                // (a relative base address is the site's own).
+                'host'           => privacyAddressHost($baseUrl),
                 'fields'         => array_keys($fields),
                 // Blind spot: a body-bearing method that declares NO fields at all
                 // (no parameters, no request schema). An endpoint that declares
@@ -89,18 +97,70 @@ function privacyScanEndpoints(): array {
     return $out;
 }
 
-/** Distinct baseUrls with the apiIds that use each: { baseUrl: [apiId,...] }. */
+/**
+ * The servers the API registry's base addresses name, each with the apiIds on it:
+ * { server: [apiId,...] }. An API whose base address names no server is the site's own.
+ */
 function privacyScanHosts(): array {
     $apis = privacyLoadApis();
     $hosts = [];
     foreach ($apis as $apiId => $api) {
         if (!is_array($api)) continue;
-        $b = is_string($api['baseUrl'] ?? null) ? $api['baseUrl'] : '';
-        if ($b === '') continue;
-        if (!isset($hosts[$b])) $hosts[$b] = [];
-        $hosts[$b][] = (string) $apiId;
+        $host = privacyAddressHost(is_string($api['baseUrl'] ?? null) ? $api['baseUrl'] : '');
+        if ($host === null) continue;
+        if (!isset($hosts[$host])) $hosts[$host] = [];
+        $hosts[$host][] = (string) $apiId;
     }
     return $hosts;
+}
+
+/**
+ * Every server the site names by an absolute address, once each, in this order: the API
+ * registry's, then those its pages, stylesheet and head load from or link to
+ * (qs_site_sources()), then a declared server nothing names any more. Each entry: `host`;
+ * `kind` (how it is declared, null when it is not); `apiIds`; `found`, what the site's
+ * sources ask of it (how many, by kind, when, in which structures), null when no source
+ * names it; a third party's `name` and `privacyUrl`. A server declared the site itself is
+ * listed with the others, so its declaration can be seen and changed; its addresses are
+ * internal, and it is never among the undeclared.
+ *
+ * @return array{hosts: list<array>, undeclared: string[]}
+ */
+function privacyOutsideServers(array $reg): array {
+    $servers = [];
+    foreach (privacyScanHosts() as $host => $apiIds) {
+        $servers[$host] = ['apiIds' => $apiIds, 'found' => null];
+    }
+    $siteHosts = privacySiteHosts($reg);
+    foreach (qs_site_sources(['declared' => privacyDeclaredHosts($reg), 'siteHosts' => $siteHosts])['hosts'] as $found) {
+        if ($found['outside'] !== true && !in_array($found['host'], $siteHosts, true)) continue;
+        $host = (string) $found['host'];
+        if (!isset($servers[$host])) $servers[$host] = ['apiIds' => [], 'found' => null];
+        $servers[$host]['found'] = [
+            'sources' => $found['sources'],
+            'kinds'   => $found['kinds'],
+            'loads'   => $found['loads'],
+            'structs' => $found['structs'],
+        ];
+    }
+    foreach (array_keys(privacyDeclaredHosts($reg)) as $host) {
+        if (!isset($servers[$host])) $servers[$host] = ['apiIds' => [], 'found' => null];
+    }
+
+    $hosts = [];
+    $undeclared = [];
+    foreach ($servers as $host => $info) {
+        $host = (string) $host;
+        $kind = privacyHostKind($reg, $host);
+        if ($kind === null) $undeclared[] = $host;
+        $entry = ['host' => $host, 'kind' => $kind, 'apiIds' => $info['apiIds'], 'found' => $info['found']];
+        if ($kind === 'third-party') {
+            $entry['name']       = $reg['hosts'][$host]['name'] ?? '';
+            $entry['privacyUrl'] = $reg['hosts'][$host]['privacyUrl'] ?? '';
+        }
+        $hosts[] = $entry;
+    }
+    return ['hosts' => $hosts, 'undeclared' => $undeclared];
 }
 
 // ---- known-flow auto-seed (OAuth + magic-link) ----------------------------
@@ -210,19 +270,10 @@ function privacyBuildStatus(?string $lang = null): array {
         $epOut[] = $ep;
     }
 
-    // Hosts + classification.
-    $hostsOut = [];
-    $unclassified = 0;
-    foreach (privacyScanHosts() as $baseUrl => $apiIds) {
-        $kind = privacyHostKind($reg, $baseUrl);
-        if ($kind === null) $unclassified++;
-        $entry = ['baseUrl' => $baseUrl, 'kind' => $kind, 'apiIds' => $apiIds];
-        if ($kind === 'third-party') {
-            $entry['name']       = $reg['hosts'][$baseUrl]['name'] ?? '';
-            $entry['privacyUrl'] = $reg['hosts'][$baseUrl]['privacyUrl'] ?? '';
-        }
-        $hostsOut[] = $entry;
-    }
+    // The outside servers and how each is declared.
+    $servers = privacyOutsideServers($reg);
+    $hostsOut = $servers['hosts'];
+    $unclassified = count($servers['undeclared']);
 
     // Privacy-page existence + cookie-page cross-link signal.
     $privacyRoute = $reg['privacyRoute'];
@@ -253,6 +304,7 @@ function privacyBuildStatus(?string $lang = null): array {
             'unmapped'            => $unmapped,
             'undeclaredEndpoints' => $undeclared,
             'unclassifiedHosts'   => $unclassified,
+            'undeclaredHosts'     => $servers['undeclared'],
             'complete'            => (count($unmapped) === 0 && count($undeclared) === 0 && $unclassified === 0),
         ],
         'authSeed'           => privacyAuthSeed(),

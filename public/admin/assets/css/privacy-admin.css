@@ -155,6 +155,8 @@
 .privacy-host__main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .privacy-host__url { font-size: 12px; }
 .privacy-host__apis { font-size: 11px; color: var(--admin-text-muted); }
+/* What the site asks of a server, and the APIs on it: a line of their own under its name */
+.privacy-host__uses { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; min-width: 0; }
 .privacy-host__classify { flex-shrink: 0; }
 
 /* Host classify modal */

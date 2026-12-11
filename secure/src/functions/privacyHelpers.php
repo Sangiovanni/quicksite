@@ -14,16 +14,25 @@ require_once __DIR__ . '/projectLanguage.php';
  *     "mappings": {                               // atom (endpoint, field) -> datum id | null
  *       "<apiId>/<endpointId>": { "email": "email", "userId": null }
  *     },
- *     "hosts": {                                  // per baseUrl classification
- *       "https://api.example.com":  { "kind": "self" },
- *       "https://hooks.x.com":      { "kind": "third-party", "name": "X", "privacyUrl": "..." }
+ *     "hosts": {                                  // each outside server, declared once, by its name
+ *       "api.example.com":  { "kind": "self" },
+ *       "hooks.x.com":      { "kind": "third-party", "name": "X", "privacyUrl": "..." },
+ *       "my-site.example":  { "kind": "site" }
  *     },
  *     "privacyRoute": "/privacy" | null,          // null until the page is generated
  *     "cookieSection": "auto" | "omit"            // auto = link/hint the cookie page; omit = hide it
  *   }
  *
  * A datum's recipient is DERIVED, never stored: atom -> endpoint -> baseUrl ->
- * host classification. The mapping holds only (endpoint, field) -> datum id.
+ * its server -> that server's declaration. The mapping holds only (endpoint, field)
+ * -> datum id.
+ *
+ * A SERVER IS DECLARED ONCE, UNDER ITS NAME (privacyHostKey()): the declaration covers
+ * every address on it, an API's base address and a page's picture or link alike. A key
+ * written as a whole address is read as its server, the first one of a server kept.
+ * Three kinds: `self`, a server the author operates; `third-party`, anyone else's;
+ * `site`, the site itself under one of its own names: an address on it is internal,
+ * as a relative one is (privacySiteHosts() is the list the address rule takes).
  */
 
 if (!defined('SECURE_FOLDER_PATH')) {
@@ -31,17 +40,21 @@ if (!defined('SECURE_FOLDER_PATH')) {
 }
 
 require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/siteSources.php'; // qs_address_form: a server's name
 
-const PRIVACY_HOST_KINDS    = ['self', 'third-party'];
+const PRIVACY_HOST_KINDS    = ['site', 'self', 'third-party'];
 const PRIVACY_COOKIE_SECTION = ['auto', 'omit'];
 
-function getPrivacyRegistryPath(): string {
-    return PROJECT_PATH . '/data/privacy.json';
+function getPrivacyRegistryPath(?string $projectPath = null): string {
+    return ($projectPath ?? PROJECT_PATH) . '/data/privacy.json';
 }
 
-/** Load the registry, normalised to the full shape (safe defaults). */
-function loadPrivacyRegistry(): array {
-    $path = getPrivacyRegistryPath();
+/**
+ * Load the registry, normalised to the full shape (safe defaults): the bound project's, or
+ * a named project folder's for a reader outside a command (the editor's page).
+ */
+function loadPrivacyRegistry(?string $projectPath = null): array {
+    $path = getPrivacyRegistryPath($projectPath);
     $reg = [];
     if (file_exists($path)) {
         $raw = @file_get_contents($path);
@@ -53,6 +66,15 @@ function loadPrivacyRegistry(): array {
     if (!isset($reg['collectedData']) || !is_array($reg['collectedData'])) $reg['collectedData'] = [];
     if (!isset($reg['mappings']) || !is_array($reg['mappings']))           $reg['mappings'] = [];
     if (!isset($reg['hosts']) || !is_array($reg['hosts']))                 $reg['hosts'] = [];
+    // Each declaration under its server's name: a key that names no server is left out.
+    $hosts = [];
+    foreach ($reg['hosts'] as $key => $declaration) {
+        $host = privacyHostKey((string) $key);
+        if ($host !== null && !isset($hosts[$host]) && is_array($declaration)) {
+            $hosts[$host] = $declaration;
+        }
+    }
+    $reg['hosts'] = $hosts;
     if (!isset($reg['cookieSection']) || !in_array($reg['cookieSection'], PRIVACY_COOKIE_SECTION, true)) $reg['cookieSection'] = 'auto';
     if (!array_key_exists('privacyRoute', $reg))                           $reg['privacyRoute'] = null;
     return $reg;
@@ -183,21 +205,91 @@ function privacyGetMapping(array $reg, string $endpoint, string $field): ?string
     return is_string($d) && $d !== '' ? $d : null;
 }
 
-// ---- per-baseUrl host classification --------------------------------------
+// ---- the declared servers --------------------------------------------------
 
-/** Classify a host. kind = self | third-party; name/url stored for third parties. */
-function privacySetHost(array &$reg, string $baseUrl, string $kind, ?string $name = null, ?string $privacyUrl = null): void {
+/**
+ * The server an address names, as qs_address_form() reads it; null for an address that
+ * names none (a relative one, a root one, any scheme with no server).
+ */
+function privacyAddressHost(string $address): ?string {
+    $form = qs_address_form(qs_address_trim($address));
+    return ($form['form'] === 'absolute' && $form['host'] !== '') ? $form['host'] : null;
+}
+
+/**
+ * The name a server is declared under, from its name or from any address on it: the
+ * address's server as qs_address_form() reads it (lower case, a port kept), or the
+ * text itself when it is a bare name (`api.example.com`, `localhost:8080`). Null when
+ * it names no server: a relative address is the site's own, and needs no declaration.
+ */
+function privacyHostKey(string $hostOrAddress): ?string {
+    $text = qs_address_trim($hostOrAddress);
+    if (qs_address_form($text)['form'] === 'absolute') {
+        return privacyAddressHost($text);
+    }
+    // A bare name: letters, digits, dots and hyphens (a bracketed IPv6 address too), an optional port.
+    if (preg_match('/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?$/iD', $text) === 1) {
+        return rtrim(strtolower($text), '.');
+    }
+    return null;
+}
+
+/**
+ * Declare a server: kind = site | self | third-party; name/url stored for third parties.
+ * $host is a server's name or any address on it; false when it names none.
+ */
+function privacySetHost(array &$reg, string $host, string $kind, ?string $name = null, ?string $privacyUrl = null): bool {
+    $key = privacyHostKey($host);
+    if ($key === null) {
+        return false;
+    }
     $kind = in_array($kind, PRIVACY_HOST_KINDS, true) ? $kind : 'self';
     $h = ['kind' => $kind];
     if ($kind === 'third-party') {
         if (is_string($name) && $name !== '')             $h['name'] = $name;
         if (is_string($privacyUrl) && $privacyUrl !== '') $h['privacyUrl'] = $privacyUrl;
     }
-    $reg['hosts'][$baseUrl] = $h;
+    $reg['hosts'][$key] = $h;
+    return true;
 }
 
-/** Classification of a host, or null when not yet classified. */
-function privacyHostKind(array $reg, string $baseUrl): ?string {
-    $k = $reg['hosts'][$baseUrl]['kind'] ?? null;
+/** How a server is declared (by its name or any address on it), or null when it is not. */
+function privacyHostKind(array $reg, string $host): ?string {
+    $key = privacyHostKey($host);
+    $k = $key !== null ? ($reg['hosts'][$key]['kind'] ?? null) : null;
     return in_array($k, PRIVACY_HOST_KINDS, true) ? $k : null;
+}
+
+/** Forget a server's declaration (by its name or any address on it); false when it had none. */
+function privacyForgetHost(array &$reg, string $host): bool {
+    $key = privacyHostKey($host);
+    if ($key === null || !isset($reg['hosts'][$key])) {
+        return false;
+    }
+    unset($reg['hosts'][$key]);
+    return true;
+}
+
+/**
+ * The servers declared as the site itself, in the order declared: what qs_address_outside() and
+ * qs_site_sources() take as the site's own.
+ * @return string[]
+ */
+function privacySiteHosts(array $reg): array {
+    return array_map('strval', array_keys(array_filter(privacyDeclaredHosts($reg), static fn(string $kind): bool => $kind === 'site')));
+}
+
+/**
+ * Every declared server: its name => how it is declared.
+ * @return array<string, string>
+ */
+function privacyDeclaredHosts(array $reg): array {
+    $declared = [];
+    foreach ($reg['hosts'] as $host => $declaration) {
+        $kind = is_array($declaration) ? ($declaration['kind'] ?? null) : null;
+        if (in_array($kind, PRIVACY_HOST_KINDS, true)) {
+            $declared[(string) $host] = $kind;
+        }
+    }
+    return $declared;
 }

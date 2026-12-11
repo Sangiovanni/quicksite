@@ -135,7 +135,7 @@ function getCommandCategories(): array {
         'privacy_registry' => [
             'label' => __admin('nav.privacy'),
             'icon' => 'shield',
-            'commands' => ['getPrivacyStatus', 'setCollectedDatum', 'deleteCollectedDatum', 'setPrivacyMapping', 'setPrivacyHost', 'generatePrivacyPolicy', 'deletePrivacyPolicy', 'setPrivacyCookieSection']
+            'commands' => ['getPrivacyStatus', 'listSiteSources', 'setCollectedDatum', 'deleteCollectedDatum', 'setPrivacyMapping', 'setPrivacyHost', 'generatePrivacyPolicy', 'deletePrivacyPolicy', 'setPrivacyCookieSection']
         ],
         'snippet_management' => [
             'label' => __admin('commands.categoryNames.snippet_management'),

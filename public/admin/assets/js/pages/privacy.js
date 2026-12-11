@@ -1,7 +1,7 @@
 /**
  * Privacy helper admin page. Shows getPrivacyStatus (coverage summary, collected
- * data, host classification, endpoint atoms, the OAuth/magic-link auto-seed) and
- * edits it: collected data, host classification, field mapping, the policy page
+ * data, the outside servers the site names, endpoint atoms, the OAuth/magic-link
+ * auto-seed) and edits it: collected data, each outside server's declaration, field mapping, the policy page
  * and its cookie section.
  *
  * A datum's label and purpose are each language's own words. The page shows one
@@ -409,37 +409,51 @@
         });
     }
 
+    /**
+     * The dialog declaring a server: the site itself under another of its names, a server you operate, or a third
+     * party with its name and privacy policy; a declared server can be set back to not declared.
+     */
     function openHostModal(h) {
         var kind = h.kind || 'self';
         var name = 'privacy-host-kind-' + Date.now();
+        var siteRadio = QSDom.el('input', { type: 'radio', name: name, value: 'site' });
+        if (kind === 'site') siteRadio.checked = true;
         var selfRadio = QSDom.el('input', { type: 'radio', name: name, value: 'self' });
         if (kind === 'self') selfRadio.checked = true;
         var thirdRadio = QSDom.el('input', { type: 'radio', name: name, value: 'third-party' });
         if (kind === 'third-party') thirdRadio.checked = true;
+        var noneRadio = QSDom.el('input', { type: 'radio', name: name, value: 'none' });
+        var siteHint = QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('privacy.hostDialog.siteHint') });
         var nameInput = QSDom.el('input', { type: 'text', class: 'admin-input', placeholder: QSPanelWords.t('privacy.hostDialog.namePlaceholder'), value: h.name || '' });
         var urlInput = QSDom.el('input', { type: 'text', class: 'admin-input', placeholder: 'https://…/privacy', value: h.privacyUrl || '' });
         var tpWrap = QSDom.el('div', { class: 'privacy-host-tp' }, [
             _renderField(QSPanelWords.t('privacy.hostDialog.name'), nameInput),
             _renderField(QSPanelWords.t('privacy.hostDialog.privacyUrl'), urlInput),
         ]);
-        function syncTp() { tpWrap.style.display = thirdRadio.checked ? '' : 'none'; }
-        selfRadio.addEventListener('change', syncTp);
-        thirdRadio.addEventListener('change', syncTp);
+        function syncTp() {
+            tpWrap.style.display = thirdRadio.checked ? '' : 'none';
+            siteHint.style.display = siteRadio.checked ? '' : 'none';
+        }
+        [siteRadio, selfRadio, thirdRadio, noneRadio].forEach(function (radio) { radio.addEventListener('change', syncTp); });
         syncTp();
+        var choices = [
+            QSDom.el('label', { class: 'privacy-radio' }, [selfRadio, ' ' + QSPanelWords.t('privacy.hostDialog.self')]),
+            QSDom.el('label', { class: 'privacy-radio' }, [thirdRadio, ' ' + QSPanelWords.t('privacy.hostDialog.thirdParty')]),
+            tpWrap,
+            QSDom.el('label', { class: 'privacy-radio' }, [siteRadio, ' ' + QSPanelWords.t('privacy.hostDialog.site')]),
+            siteHint,
+        ];
+        // A declaration can be taken back only where there is one.
+        if (h.kind) choices.push(QSDom.el('label', { class: 'privacy-radio' }, [noneRadio, ' ' + QSPanelWords.t('privacy.hostDialog.none')]));
         _openDialog({
             title: QSPanelWords.t('privacy.hostDialog.title'),
             action: QSPanelWords.t('common.save'),
             command: 'setPrivacyHost',
-            body: [
-                QSDom.el('code', { class: 'privacy-host__url', text: h.baseUrl }),
-                QSDom.el('label', { class: 'privacy-radio' }, [selfRadio, ' ' + QSPanelWords.t('privacy.hostDialog.self')]),
-                QSDom.el('label', { class: 'privacy-radio' }, [thirdRadio, ' ' + QSPanelWords.t('privacy.hostDialog.thirdParty')]),
-                tpWrap,
-            ],
-            first: kind === 'third-party' ? thirdRadio : selfRadio,
+            body: [QSDom.el('code', { class: 'privacy-host__url', text: h.host })].concat(choices),
+            first: kind === 'third-party' ? thirdRadio : kind === 'site' ? siteRadio : selfRadio,
             save: async function (error) {
-                var k = thirdRadio.checked ? 'third-party' : 'self';
-                var body = { baseUrl: h.baseUrl, kind: k };
+                var k = noneRadio.checked ? 'none' : thirdRadio.checked ? 'third-party' : siteRadio.checked ? 'site' : 'self';
+                var body = { host: h.host, kind: k };
                 if (k === 'third-party') { body.name = nameInput.value.trim(); body.privacyUrl = urlInput.value.trim(); }
                 var r = await api('setPrivacyHost', 'POST', body);
                 if (!r || !r.ok) { error(_serverWords(r, QSPanelWords.t('common.saveFailed'))); return false; }
@@ -548,7 +562,39 @@
             .catch(function (e) { showError((e && e.message) || QSPanelWords.t('privacy.errors.network')); });
     }
 
-    // ---- hosts ------------------------------------------------------------
+    // ---- outside servers --------------------------------------------------
+
+    // What the site's sources ask of a server, in the order a row names them: the kinds of what it asks for
+    // (getPrivacyStatus' found.kinds) and when a visitor's browser asks (found.loads).
+    var SOURCE_KINDS = ['picture', 'media', 'frame', 'script', 'style', 'font', 'link'];
+    var SOURCE_LOADS = ['load', 'play', 'click', 'share'];
+
+    /**
+     * What the site's pages, stylesheet and head ask of a server, in one line: how many of each kind, then when
+     * ("3 links, 1 picture (as the page loads and on a click)").
+     */
+    function _renderHostFound(found) {
+        var kinds = found.kinds || {};
+        var counted = SOURCE_KINDS.filter(function (k) { return kinds[k] > 0; })
+            .map(function (k) { return QSPanelWords.count('privacy.hosts.kinds.' + k, kinds[k]); });
+        var loads = SOURCE_LOADS.filter(function (l) { return (found.loads || []).indexOf(l) !== -1; })
+            .map(function (l) { return QSPanelWords.t('privacy.hosts.loads.' + l); });
+        var what = QSPanelWords.list(counted, 'unit');
+        return QSDom.el('span', {
+            class: 'privacy-host__apis privacy-host__found',
+            text: loads.length ? QSPanelWords.t('privacy.hosts.foundWhen', { what: what, when: QSPanelWords.list(loads) }) : what,
+        });
+    }
+
+    /** What a server is to the site: what its sources ask of it, the APIs on it, or that nothing names it any more. */
+    function _renderHostUses(h) {
+        var uses = QSDom.el('span', { class: 'privacy-host__uses' });
+        var apiIds = h.apiIds || [];
+        if (h.found) uses.appendChild(_renderHostFound(h.found));
+        if (apiIds.length) uses.appendChild(QSDom.el('span', { class: 'privacy-host__apis', text: QSPanelWords.t('privacy.hosts.apis', { apis: QSPanelWords.list(apiIds, 'unit') }) }));
+        if (!h.found && !apiIds.length) uses.appendChild(QSDom.el('span', { class: 'privacy-host__apis', text: QSPanelWords.t('privacy.hosts.unused') }));
+        return uses;
+    }
 
     function _renderHosts(hosts) {
         if (!hosts.length) {
@@ -558,20 +604,21 @@
         hosts.forEach(function (h) {
             var row = QSDom.el('div', { class: 'privacy-host' });
             var main = QSDom.el('div', { class: 'privacy-host__main' });
-            main.appendChild(QSDom.el('code', { class: 'privacy-host__url', text: h.baseUrl }));
+            main.appendChild(QSDom.el('code', { class: 'privacy-host__url', text: h.host }));
             var kind = h.kind === 'third-party'
                 ? _pill(h.name ? QSPanelWords.t('privacy.hosts.thirdPartyNamed', { name: h.name }) : QSPanelWords.t('privacy.hosts.thirdParty'), 'third')
                 : h.kind === 'self' ? _pill(QSPanelWords.t('privacy.hosts.self'), 'self')
+                : h.kind === 'site' ? _pill(QSPanelWords.t('privacy.hosts.site'), 'self')
                 : _pill(QSPanelWords.t('privacy.hosts.unclassified'), 'warn');
             main.appendChild(kind);
-            main.appendChild(QSDom.el('span', { class: 'privacy-host__apis', text: QSPanelWords.list(h.apiIds || [], 'unit') }));
+            main.appendChild(_renderHostUses(h));
             row.appendChild(main);
             row.appendChild(h.kind
-                ? QSControls.edit(QSPanelWords.t('privacy.actions.editHost', { host: h.baseUrl }), function () { openHostModal(h); },
-                    { command: 'setPrivacyHost', focusKey: 'host-edit:' + h.baseUrl, className: 'privacy-host__classify' })
+                ? QSControls.edit(QSPanelWords.t('privacy.actions.editHost', { host: h.host }), function () { openHostModal(h); },
+                    { command: 'setPrivacyHost', focusKey: 'host-edit:' + h.host, className: 'privacy-host__classify' })
                 : _mark(QSDom.el('button', {
                     class: 'admin-btn admin-btn--ghost privacy-host__classify', type: 'button', text: QSPanelWords.t('privacy.hosts.classify'),
-                    'data-focus-key': 'host-edit:' + h.baseUrl, onclick: function () { openHostModal(h); },
+                    'data-focus-key': 'host-edit:' + h.host, onclick: function () { openHostModal(h); },
                 }), 'setPrivacyHost'));
             wrap.appendChild(row);
         });

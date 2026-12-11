@@ -13,7 +13,7 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 | Layer | Folder | Audience | Purpose |
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
-| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 143 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
+| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 144 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
 | **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the panel's own per-user state, and the signed-in account's access to projects — which are served from its own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) rather than being commands. |
 
 ```
@@ -204,7 +204,7 @@ ApiResponse::create(201, 'route.created')
 
 **One command extends without new commands.** `addComplexElement` dispatches to a registry of **builders** auto-discovered from `secure/src/classes/complexElements/*.php` — each a `ComplexElementBuilder` subclass that turns a wizard config into a node spec (pure: config in, node out, no I/O), which the command splices into the structure under one lock using `addNode`'s insertion helper. A new wizard kind is therefore one PHP file drop: no `routes.php` / `roles.php` / `help.php` edit, no new command, because the dispatcher globs the directory at request time and registers each subclass by its declared `kind()`. What it emits is indistinguishable from a hand-built subtree, so nothing at render time knows the element came from a wizard. A translation key the element names that has no text yet gets the builder's starting text, written where the key has none, its words read by key from `secure/src/translations/<lang>.json`. See [ADMIN_PANEL.md §8.7](ADMIN_PANEL.md#87-complex-element-wizard) for the per-kind catalogue and the client-side half.
 
-The full list of 143 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
+The full list of 144 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
 
 ### Response shape
 
@@ -484,6 +484,34 @@ public folder (`PUBLIC_CONTENT_PATH`: the project's when served, the build's own
 build, which holds every file of `assets/`), never an address with a `..` segment,
 and nothing on a page in the default language. A `{{__lang}}` in a `style` attribute
 or a stylesheet, and an address a page's script builds, are not read.
+
+**Where an address leads.** One more rule with a single home, asked by the engine's
+readers and by the panel rather than by the two renderers. An address is read once
+into its form by one function, `qs_address_form()` in `siteSources.php`, whose twin
+in the panel is `QSAddress` (`core/address.js`); the two answer alike for every
+address. An attribute's address is first trimmed at both ends as a browser trims it.
+
+| Form | The address |
+|---|---|
+| empty | holds nothing |
+| fragment | starts with `#` |
+| absolute | starts with `http://` or `https://` (in any letter case) or `//`; its server is read in lower case, a port kept |
+| scheme | names any other scheme (`mailto:`, `tel:`, `data:`), or `http:` / `https:` not followed by two slashes |
+| root | starts with one `/` |
+| relative | anything else (`contact`, `./a.png`, `?page=2`) |
+
+Every question about where an address leads is asked of its form. An address
+**leaves the site** when it is absolute and its server is not one of the site's own
+(`qs_address_outside()`; the site's own servers are those its privacy registry declares
+`site`): a root or a relative address never does. It is **one of the
+site's routes** only when it is root (the reachability analysis, the editor's route
+picker). `listSiteSources` reads by this rule every address a visitor's browser may
+ask a server for because of the site — what a page, the menu, the footer, the
+consent layer, the stylesheet and the head load, and where their links and forms
+lead — where a page draws it, at each call, and stores nothing; the privacy helper's
+outside servers are the servers it names, with the API registry's
+([ADMIN_PANEL.md §9.11](ADMIN_PANEL.md); [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md),
+*One reader of an address's form, and each question asked of it*).
 
 **Component slots.** `{{var}}` and `{{$var}}` are a separate mechanism from the
 four above and are bound earlier — when a component is inlined, from the
@@ -818,7 +846,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 143 commands.
+The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 144 commands.
 
 ### 6.3 Routing — exact and parameterised routes
 

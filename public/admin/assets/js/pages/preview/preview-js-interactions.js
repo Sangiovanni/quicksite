@@ -2109,17 +2109,15 @@
     }
 
     /**
-     * Detect whether a saved value is "not a registered route" —
-     * either a true external URL (http/https/protocol-relative/mailto/etc.)
-     * or something that doesn't start with '/'. Used by the route picker's
-     * setValue to decide whether to swap to custom-URL mode on edit pre-fill.
+     * Whether a saved value is a typed address rather than one of the site's routes, asked of the engine's
+     * rule (QSAddress, core/address.js): every form but `root` (a full address, `//…`, `mailto:…`, a
+     * relative one, a fragment). Used by the route picker's setValue to decide whether to swap to
+     * custom-URL mode on edit pre-fill.
      */
     function _isExternalUrl(v) {
         if (!v || typeof v !== 'string') return false;
         if (v === '/') return false;          // home shortcut, always internal
-        if (v.charAt(0) !== '/') return true; // doesn't start with / → not a route
-        if (v.charAt(1) === '/') return true; // starts with // → protocol-relative
-        return false;
+        return QSAddress.form(v).form !== 'root';
     }
 
     /**

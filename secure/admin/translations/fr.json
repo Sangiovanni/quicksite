@@ -191,13 +191,13 @@
             "editHost": "Modifier «\u00a0{host}\u00a0»"
         },
         "title": "Aide à la confidentialité",
-        "subtitle": "Ce que ce site envoie à l'extérieur — établi à partir de votre registre d'APIs (partage de données avec des tiers) et des fournisseurs de connexion. Associez chaque champ envoyé par le site à une «\u00a0donnée collectée\u00a0» pour couvrir votre politique de confidentialité.",
+        "subtitle": "Ce que ce site envoie à l'extérieur et charge depuis d'autres serveurs — établi à partir de votre registre d'APIs (partage de données avec des tiers), de ce que les pages du site chargent et vers quoi elles mènent, et des fournisseurs de connexion. Associez chaque champ envoyé par le site à une «\u00a0donnée collectée\u00a0» pour couvrir votre politique de confidentialité.",
         "loading": "Chargement de l'état de confidentialité…",
         "coverage": {
             "fraction": "{mapped} / {total}",
             "fieldsMapped": "champs associés",
             "unverifiableEndpoints": "endpoints invérifiables",
-            "unclassifiedHosts": "hôtes non classés",
+            "unclassifiedHosts": "serveurs externes non déclarés",
             "complete": "Complet",
             "incomplete": "Incomplet"
         },
@@ -234,21 +234,64 @@
             "failedIn": "{language}\u00a0: {message}"
         },
         "hostDialog": {
-            "title": "Classer l'hôte",
+            "title": "Déclarer un serveur externe",
             "self": "Un serveur que vous exploitez",
             "thirdParty": "Un tiers",
+            "site": "Ce site lui-même, sous une autre de ses adresses",
+            "siteHint": "Une adresse sur ce serveur compte alors comme celle du site\u00a0: rien ne quitte le site.",
+            "none": "Non déclaré",
             "name": "Nom du tiers",
             "namePlaceholder": "Nom, ex.\u00a0: Mailchimp",
             "privacyUrl": "URL de la politique de confidentialité"
         },
         "hosts": {
-            "title": "Hôtes d'API",
-            "empty": "Aucun hôte d'API dans le registre.",
+            "title": "Serveurs externes",
+            "empty": "Le site ne nomme aucun serveur externe.",
             "thirdParty": "tiers",
             "thirdPartyNamed": "tiers\u00a0: {name}",
             "self": "votre serveur",
-            "unclassified": "non classé",
-            "classify": "Classer"
+            "site": "ce site",
+            "unclassified": "non déclaré",
+            "classify": "Déclarer",
+            "apis": "APIs\u00a0: {apis}",
+            "unused": "Plus rien sur le site ne le nomme.",
+            "foundWhen": "{what} ({when})",
+            "kinds": {
+                "picture": {
+                    "one": "{count} image",
+                    "other": "{count} images"
+                },
+                "media": {
+                    "one": "{count} vidéo ou son",
+                    "other": "{count} vidéos ou sons"
+                },
+                "frame": {
+                    "one": "{count} cadre intégré",
+                    "other": "{count} cadres intégrés"
+                },
+                "script": {
+                    "one": "{count} script",
+                    "other": "{count} scripts"
+                },
+                "style": {
+                    "one": "{count} feuille de style",
+                    "other": "{count} feuilles de style"
+                },
+                "font": {
+                    "one": "{count} police",
+                    "other": "{count} polices"
+                },
+                "link": {
+                    "one": "{count} lien",
+                    "other": "{count} liens"
+                }
+            },
+            "loads": {
+                "load": "au chargement de la page",
+                "play": "à la lecture",
+                "click": "au clic",
+                "share": "quand la page est partagée"
+            }
         },
         "signIn": {
             "title": "Connexion détectée",

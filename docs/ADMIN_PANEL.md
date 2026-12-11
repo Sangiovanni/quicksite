@@ -114,6 +114,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/media-alt.js` | `window.QSMediaAlt`: a picture's alt text per language, the one rule the Media page reads and saves it by (§9.15) — whether an alt is a translation key (the engine's test, `QSSiteWords.isAttributeKey()`; a text after the raw marker `__RAW__` never is), a new key's name (`freeKey()`), a picture's text in each of the project's languages and the languages it has none in, and the writes a save makes with what takes each back (`plan()`, `run()`). It sends nothing itself. Loaded by the Media page. |
 | `js/core/site-words.js` | `window.QSSiteWords`: the one list of a site's words (§9.20) — the languages, every language's words read under that language, and on request where the site names each key and each key's state per language (by the rule of the `translation-keys-grouped` helper). A surface reads it when it opens: one cache per page and project, a failed read keeping the last list and saying so, a read older than a write never replacing what the write put in. Every write of the site's words answered on the page, made through it or by any other script (`quicksite:command-answered`), marks it stale and announces `quicksite:translations-changed`, to the page and to the project's other tabs in this browser. Holds the engine's test of a translated attribute's key (`isAttributeKey()`, the twin of `Translator::isAttributeKey()`: Media and the editor's snippet preview read it), and the panel's one **Create** (the word typed, in the language being edited alone; never over a text any language holds; a word required), the language calls (`addLang`, `deleteLang`, `setDefaultLang`: one language to two and back, the engine carries the words), and the editing language remembered per project (`editorLanguage`, §6). Loaded in `<head>`. |
 | `js/core/srcset.js` | `window.QSSrcset`: a `srcset` read and written as the engine reads it: each file's address split by the HTML standard's rules, the same as `UrlPolicy::srcsetAddresses()` and the site runtime's copy in `qs.js`, with its descriptors; whether rows of one kind can hold a value, and the first reason they cannot; rows written back into a line, sorted by their descriptor; each row's problem; a picture's format by its extension. Draws nothing. Loaded by the visual editor: its srcset field (§8.1, *A srcset's field*) and the Workflows tool's outside pictures (§8.12). |
+| `js/core/address.js` | `window.QSAddress`: where an address leads, read as the engine reads it: an address read once into its form (empty, a fragment, absolute with its server, another scheme, starting with one `/`, relative), the same as `qs_address_form()` in `siteSources.php`; whether it leaves the site (absolute, its server not one of the site's own: the twin of `qs_address_outside()`); an attribute's address trimmed at both ends as a browser trims it. Draws nothing. Loaded by the visual editor: the Workflows tool's outside pictures (§8.12) and the route picker, which reads a saved address not starting with one `/` as one typed in full. |
 | `js/core/text-markers.js` | `window.QSTextMarkers`: formatting inside one translated sentence, the editor's side of the grammar whose engine side is `textMarkers.php`, read from the one list of markers the editor's payload carries (`TagRegistry::editorPayload()`): a word's parts, the word as nodes, the word where formatting cannot show, a sentence written back as one word. Holds no list of its own. Loaded by the visual editor and the Social previews page. |
 | `js/core/social-figures.js` | `window.QSSocialFigures`: a shared link's texts judged by `getSocialPreview`'s platform table — a text's length in characters or bytes, its cut at a platform's length, the platforms that draw a page's card (X by its card type), the platforms a text is longer than. Holds no figure of its own. Loaded by the Social previews page and the visual editor (the Description field's mark, §8.2). |
 | `js/core/sitemap-tree.js` | `window.QSSitemapTree`: what the Dashboard's site map card and the Sitemap page (§9.8) draw a site's routes with, in one copy: a translation coverage figure's badge (`coverageClass()`), a language's flag (`flagEmoji()`, 🌐 for a language it has none for) and the routes as a tree of their segments (`buildRouteTree()`). Draws nothing. Loaded by those two pages, before their own script. |
@@ -1327,7 +1328,7 @@ The AI call is browser-direct via `QSAiCall.call(...)` (see `public/admin/assets
 | **Social previews** (`social-previews.js`) | The card a shared link of the site gets on each platform, drawn for a computer or a phone, and the site's and each page's values it is drawn from — see §9.19. Commands: `getSocialPreview`, `setSocialPreview`. In the Advanced menu's **Site** group. |
 | **Translations** (`translations.js`) | A site's words in every language side by side, and its languages — see §9.20. Reads through the one list of the site's words (`QSSiteWords`); commands `setTranslationKeys`, `deleteTranslationKeys`, `addLang`, `deleteLang`, `setDefaultLang`, `getLanguageList` for the languages to add; for the language switch's offer, `findComponentUsages`, the update-lang-switch workflow through the admin helper, and `deleteNode`; `checkStructureMulti` read for the question before a removal down to one language. In the **Site** group, simple and advanced. |
 | **Storage** (`storage.js`) | The site's browser-storage registry and its cookie consent — see §9.10. |
-| **Privacy** (`privacy.js`) | What the site sends to APIs and sign-in providers, and its privacy policy — see §9.11. |
+| **Privacy** (`privacy.js`) | What the site sends to APIs and sign-in providers, the outside servers it loads from or links to, and its privacy policy — see §9.11. |
 | **Builds** (`builds.js`) | The project's single build — create, download, delete, and how much room is left for the next one. See §9.16. Commands: `getBuild`, `build`, `downloadBuild`, `deleteBuild`. The storage figure comes from `/admin/self/space-usage`, not from a command. |
 | **Embed security** (`embed-security.js`) | Read-only view of the install-wide iframe embed policy via `getIframeSandbox`. The policy is set at deployment (`<secure>/management/config/embed-policy.json`), not from the panel. An installation can hide the page (setup item 11, `embed-security.php`, `qs_embed_security_shown()`; absent, it is shown): it leaves the menu and says it was turned off, while the policy stays in force and `getIframeSandbox` keeps answering every role that holds it. |
 | **Optimize** (`optimize.js`) | UI for the CSS Refiner library; runs analyzers, presents diffs, applies edits via `editStyles` / `setRootVariables`. **Auto-Refine Safe** asks first, in the panel's one modal (§5.1), listing what the safe analyzers would change: the focus on its apply button, and back on Auto-Refine Safe once it closes; its ×, **Cancel**, Escape or a click beside it leaves the stylesheet as it is. |
@@ -3809,7 +3810,8 @@ as missing, and the Translations page lists it (§9.20).
 ### 9.11 Privacy helper (/admin/privacy)
 
 The privacy helper is the data-**sharing** half of the compliance story: what the
-site sends *out* — to the APIs in the registry and to sign-in providers. It sits
+site sends *out* — to the APIs in the registry and to sign-in providers — and the
+servers outside the site that its pages load from or link to. It sits
 beside the storage registry under the **Compliance** menu group and mirrors its
 shape: a per-project registry (`data/privacy.json`) reconciled against a live scan,
 then a generated page.
@@ -3846,14 +3848,46 @@ picking from a menu — or creating a new datum from that field in one step;
 mapped field offers **Unset**, which asks first: the field no longer counts as that
 datum on the privacy page, and the API is not changed.
 
-**Host classification.** Each API `baseUrl` is classified as a **server you
-operate** or a **third party** (with a name + privacy-policy URL). QuickSite can't
-derive this, so it is author-declared (`setPrivacyHost`): **Classify** on a host not yet
-classified, its pencil once it is. A datum's recipient is *derived* from the atom →
-endpoint → host chain, never stored on the mapping.
+**Outside servers.** The section lists every server outside the site that the site
+names, once each, under its name (in lower case, a port kept), with their count in its
+header. An address is outside when it is a full one (`https://`, `http://` or `//`)
+whose server is not the site's own; an address starting with one `/`, or a relative
+one, never is ([ARCHITECTURE.md §4.2](ARCHITECTURE.md), *Where an address leads*).
+The servers come from three places, in this order:
 
-**Coverage.** A summary reports mapped atoms, unverifiable endpoints, and
-unclassified hosts, and reads **Complete** only when none remain. OAuth and
+| Where the server comes from | What its row says of it |
+|---|---|
+| an API's base address in the API registry (§9.1) | *APIs:* and each API on it |
+| what the site's pages (with the menu, the footer and the consent layer), its stylesheet and its head load from it or link to (`listSiteSources`) | how many of each kind and when a visitor's browser asks for them: *1 picture, 3 links (as the page loads and on a click)*. The kinds: pictures, videos or sounds, embedded frames, scripts, stylesheets, fonts, links; the moments: *as the page loads*, *when played*, *on a click*, *when the page is shared* |
+| a declared server nothing on the site names | *Nothing on the site names it any more.* |
+
+A server both an API and the pages use shows both lines; a site naming none shows
+*The site names no outside server.* Each row shows the server's name, a pill, and a
+control:
+
+| Pill | The server is | Control |
+|---|---|---|
+| *undeclared* | not declared yet | **Declare** |
+| *your server* | one you operate | its pencil |
+| *this site* | the site itself, reached under this name: an address on it is the site's own | its pencil |
+| *third party*, or *third party:* and the name you gave | someone else's | its pencil |
+
+**Declare** and the pencil open **Declare an outside server** (its × at the top
+right): the server's name, then **A server you operate**, **A third party** (with a
+**Third-party name** and a **Privacy-policy URL**) or **This site itself, under
+another of its addresses**; a server that has a declaration also offers **Not
+declared**, which takes it back. **Save** sends `setPrivacyHost` with the server's
+name as `host`, its `kind` (`self`, `third-party`, `site`, or `none`) and, for a third
+party, `name` and `privacyUrl`; a refusal stays in the dialog. QuickSite cannot tell who runs a server, so the declaration is the
+author's. **One declaration covers every address on the server**: an API's base
+address, a picture a page loads from it, a link to it. **Two names are two
+servers**: `x.com` and `api.x.com` are declared each on its own, as they may be run
+apart. A datum's recipient is *derived* from the atom → endpoint → server chain,
+never stored on the mapping.
+
+**Coverage.** A summary reports *fields mapped*, *unverifiable endpoints* and
+*outside servers not declared*, and reads **Complete** only when every field is
+mapped, no endpoint is unverifiable and every outside server is declared. OAuth and
 magic-link sign-in are auto-detected and surfaced as known data-collection sources
 (each collects a fixed field set) plus their third-party links, the OAuth
 providers named and linked from the installation's provider list as on the cookie

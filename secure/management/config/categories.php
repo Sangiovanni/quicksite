@@ -51,6 +51,7 @@ return [
         'commands' => [
             'listApiEndpoints', 'getApiEndpoint', 'listOAuthProviders',
             'listStorageItems', 'scanStorageUsage', 'getConsentStatus', 'getPrivacyStatus',
+            'listSiteSources',
         ],
     ],
 

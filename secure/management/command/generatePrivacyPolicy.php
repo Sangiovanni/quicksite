@@ -52,11 +52,12 @@ $segments = $valid['segments'];
 $reg = loadPrivacyRegistry();
 $collected = $reg['collectedData'];
 
-// Per-third-party sharing: datums sent to each third-party host (derived).
+// Per-third-party sharing: datums sent to each third-party server (derived). An endpoint
+// whose base address names no server is the site's own.
 $byHost = [];
 foreach (privacyScanEndpoints() as $ep) {
-    $host = $ep['baseUrl'];
-    if ($host === '') continue;
+    $host = $ep['host'];
+    if ($host === null) continue;
     foreach ($ep['fields'] as $field) {
         $d = privacyGetMapping($reg, $ep['key'], $field);
         if ($d !== null) $byHost[$host][$d] = true;

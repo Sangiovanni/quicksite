@@ -14,6 +14,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/siteSources.php';
 
 /**
  * Recursively extract internal hrefs from a JSON structure node tree.
@@ -22,7 +23,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
  *   1. tag:'a' with params.href  (direct anchor)
  *   2. component with data.href  (component reference like footer-link)
  * 
- * Only keeps internal links (starting with '/'), normalizes '/' to 'home'.
+ * Only keeps internal links (an address whose form is root, by qs_address_form()), normalizes '/' to 'home'.
  */
 function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $maxDepth = 50): void {
     if ($depth > $maxDepth) return;
@@ -33,7 +34,7 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
         // Pattern A: <a href="/route">
         if (isset($node['tag']) && $node['tag'] === 'a' && isset($node['params']['href'])) {
             $href = $node['params']['href'];
-            if (is_string($href) && str_starts_with($href, '/') && !str_starts_with($href, '//')) {
+            if (is_string($href) && qs_address_form($href)['form'] === 'root') {
                 $route = ltrim($href, '/');
                 // Skip anchor-only or empty (home)
                 if ($route === '' || $route === '/') {
@@ -49,7 +50,7 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
         // Pattern B: component with data.href (e.g. footer-link)
         if (isset($node['component']) && isset($node['data']['href'])) {
             $href = $node['data']['href'];
-            if (is_string($href) && str_starts_with($href, '/') && !str_starts_with($href, '//')) {
+            if (is_string($href) && qs_address_form($href)['form'] === 'root') {
                 $route = ltrim($href, '/');
                 if ($route === '' || $route === '/') {
                     $links[] = 'home';

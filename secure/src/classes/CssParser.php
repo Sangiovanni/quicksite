@@ -428,6 +428,138 @@ class CssParser {
         }
         return $selectors;
     }
+
+    /**
+     * At-rules that hold rules, read with their block: a rule inside one is a rule of the stylesheet.
+     */
+    private const GROUPING_AT_RULES = ['media', 'supports', 'layer', 'container', 'scope', 'document', '-moz-document'];
+
+    /**
+     * Every address the stylesheet names, in the order it names them, each with what holds it: a declaration's
+     * `url()` (and the files an `image-set()` names as strings), and an `@import` (its `url()` or its string).
+     * A rule inside a grouping at-rule (GROUPING_AT_RULES) is read with its block. `media` is the `@media` query
+     * the address sits in (queries joined by " and " when one is inside another), null outside any. `atRule` says
+     * what holds an address that no selector holds: `@import`, `@font-face` or another at-rule of declarations by
+     * its name, and for a step of an animation `@keyframes <name>` (its `selector` the step).
+     *
+     * The addresses are as written, a `data:` one included: what an address leads to is its reader's question.
+     *
+     * @return array<int, array{address: string, selector: ?string, property: ?string, media: ?string, atRule: ?string}>
+     */
+    public function listAddresses(): array {
+        return $this->addressesIn(null);
+    }
+
+    /** listAddresses() for this parser's text, inside $media (null: outside any `@media`). */
+    private function addressesIn(?string $media): array {
+        $found = [];
+        foreach ($this->parseTopLevelBlocks() as $block) {
+            $inner = substr($this->content, $block['innerStart'], $block['innerEnd'] - $block['innerStart']);
+            if ($block['type'] === 'rule') {
+                foreach (self::declarationAddresses($inner) as $address) {
+                    $found[] = ['address' => $address['address'], 'selector' => trim($block['selector']),
+                                'property' => $address['property'], 'media' => $media, 'atRule' => null];
+                }
+                continue;
+            }
+            $keyword = strtolower($block['keyword']);
+            if (!empty($block['noBody'])) {
+                $address = $keyword === 'import' ? self::importAddress($block['prelude']) : null;
+                if ($address !== null) {
+                    $found[] = ['address' => $address, 'selector' => null, 'property' => null, 'media' => $media, 'atRule' => '@import'];
+                }
+                continue;
+            }
+            if (in_array($keyword, self::GROUPING_AT_RULES, true)) {
+                $innerMedia = $keyword === 'media'
+                    ? ($media === null ? $block['prelude'] : $media . ' and ' . $block['prelude'])
+                    : $media;
+                foreach ((new self($inner))->addressesIn($innerMedia) as $entry) {
+                    $found[] = $entry;
+                }
+            } elseif (preg_match('/^(?:-[a-z]+-)?keyframes$/', $keyword) === 1) {
+                foreach ((new self($inner))->addressesIn($media) as $entry) {
+                    $entry['atRule'] = '@keyframes ' . $block['prelude'];
+                    $found[] = $entry;
+                }
+            } else {
+                foreach (self::declarationAddresses($inner) as $address) {
+                    $found[] = ['address' => $address['address'], 'selector' => null, 'property' => $address['property'],
+                                'media' => $media, 'atRule' => '@' . $keyword];
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The addresses a declaration list names, in order, each with its property (in lower case; a custom property's
+     * name as written, as its letter case counts): a `url()`, quoted or not, and each string of an `image-set()`. A string anywhere else (a `content`, a font's `format()`) is
+     * no address. An inline `style` is read by this too.
+     *
+     * @return array<int, array{property: string, address: string}>
+     */
+    public static function declarationAddresses(string $declarations): array {
+        $found = [];
+        foreach (self::readDeclarations($declarations)[1] as $declaration) {
+            $colon = self::declarationColon($declaration);
+            if ($colon === false) {
+                continue;
+            }
+            $property = trim(substr($declaration, 0, $colon));
+            if (strncmp($property, '--', 2) !== 0) {
+                $property = strtolower($property);
+            }
+            foreach (self::valueAddresses(substr($declaration, $colon + 1)) as $address) {
+                $found[] = ['property' => $property, 'address' => $address];
+            }
+        }
+        return $found;
+    }
+
+    /** One value's addresses: each `url()`, and each string written right inside an `image-set()`. */
+    private static function valueAddresses(string $value): array {
+        $pattern = '~(?<![\w-])url\(\s*(?:"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\'|([^)"\']*))\s*\)'
+                 . '|"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\''
+                 . '|((?<![\w-])(?:-webkit-)?image-set\()|(\()|(\))~is';
+        if (!preg_match_all($pattern, $value, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL)) {
+            return [];
+        }
+        $found = [];
+        $open = [];   // the brackets open at this point: true for an image-set()
+        foreach ($matches as $m) {
+            if ($m[1] !== null || $m[2] !== null || $m[3] !== null) {
+                $found[] = self::unescaped(trim((string) ($m[1] ?? $m[2] ?? $m[3])));
+            } elseif ($m[4] !== null || $m[5] !== null) {
+                if ($open !== [] && end($open) === true) {
+                    $found[] = self::unescaped((string) ($m[4] ?? $m[5]));
+                }
+            } elseif ($m[6] !== null) {
+                $open[] = true;
+            } elseif ($m[7] !== null) {
+                $open[] = false;
+            } elseif ($open !== []) {
+                array_pop($open);
+            }
+        }
+        return array_values(array_filter($found, static fn(string $address): bool => $address !== ''));
+    }
+
+    /** An `@import`'s address: its `url()`, or the string it starts with; null when it names none. */
+    private static function importAddress(string $prelude): ?string {
+        $pattern = '~^\s*(?:url\(\s*(?:"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\'|([^)"\']*))\s*\)'
+                 . '|"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\'\\\\]|\\\\.)*)\')~is';
+        if (preg_match($pattern, $prelude, $m, PREG_UNMATCHED_AS_NULL) !== 1) {
+            return null;
+        }
+        $address = self::unescaped(trim((string) ($m[1] ?? $m[2] ?? $m[3] ?? $m[4] ?? $m[5])));
+        return $address === '' ? null : $address;
+    }
+
+    /** A CSS text with each escaped character as itself (`\"` is `"`); a code-point escape stays as written. */
+    private static function unescaped(string $text): string {
+        return (string) preg_replace('/\\\\([^0-9a-fA-F\r\n])/', '$1', $text);
+    }
     
     /**
      * Get styles for a specific selector.

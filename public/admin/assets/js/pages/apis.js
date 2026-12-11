@@ -2760,7 +2760,8 @@
             }
         }
         if (p.host === 'self' || p.host === 'third-party') {
-            await send('setPrivacyHost', { baseUrl: apiData.baseUrl, kind: p.host, name: p.name || '', privacyUrl: p.url || '' });
+            // The API's server, declared once for every address on it: the command keeps the base address's server.
+            await send('setPrivacyHost', { host: apiData.baseUrl, kind: p.host, name: p.name || '', privacyUrl: p.url || '' });
         }
         for (const endpoint of (apiData.endpoints || [])) {
             const fields = endpoint.privacy && endpoint.privacy.fields;

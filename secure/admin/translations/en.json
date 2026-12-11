@@ -191,13 +191,13 @@
             "editHost": "Edit “{host}”"
         },
         "title": "Privacy helper",
-        "subtitle": "What this site sends out — built from your API registry (third-party data sharing) + sign-in providers. Map each field the site sends to a \"data collected\" entry to cover your privacy policy.",
+        "subtitle": "What this site sends out and loads from other servers — built from your API registry (third-party data sharing), from what the site's pages load and link to, and from sign-in providers. Map each field the site sends to a \"data collected\" entry to cover your privacy policy.",
         "loading": "Loading privacy status…",
         "coverage": {
             "fraction": "{mapped} / {total}",
             "fieldsMapped": "fields mapped",
             "unverifiableEndpoints": "unverifiable endpoints",
-            "unclassifiedHosts": "unclassified hosts",
+            "unclassifiedHosts": "outside servers not declared",
             "complete": "Complete",
             "incomplete": "Incomplete"
         },
@@ -234,21 +234,64 @@
             "failedIn": "{language}: {message}"
         },
         "hostDialog": {
-            "title": "Classify host",
+            "title": "Declare an outside server",
             "self": "A server you operate",
             "thirdParty": "A third party",
+            "site": "This site itself, under another of its addresses",
+            "siteHint": "An address on this server then counts as the site's own: nothing leaves the site.",
+            "none": "Not declared",
             "name": "Third-party name",
             "namePlaceholder": "Name, e.g. Mailchimp",
             "privacyUrl": "Privacy-policy URL"
         },
         "hosts": {
-            "title": "API hosts",
-            "empty": "No API hosts in the registry.",
+            "title": "Outside servers",
+            "empty": "The site names no outside server.",
             "thirdParty": "third party",
             "thirdPartyNamed": "third party: {name}",
             "self": "your server",
-            "unclassified": "unclassified",
-            "classify": "Classify"
+            "site": "this site",
+            "unclassified": "undeclared",
+            "classify": "Declare",
+            "apis": "APIs: {apis}",
+            "unused": "Nothing on the site names it any more.",
+            "foundWhen": "{what} ({when})",
+            "kinds": {
+                "picture": {
+                    "one": "{count} picture",
+                    "other": "{count} pictures"
+                },
+                "media": {
+                    "one": "{count} video or sound",
+                    "other": "{count} videos or sounds"
+                },
+                "frame": {
+                    "one": "{count} embedded frame",
+                    "other": "{count} embedded frames"
+                },
+                "script": {
+                    "one": "{count} script",
+                    "other": "{count} scripts"
+                },
+                "style": {
+                    "one": "{count} stylesheet",
+                    "other": "{count} stylesheets"
+                },
+                "font": {
+                    "one": "{count} font",
+                    "other": "{count} fonts"
+                },
+                "link": {
+                    "one": "{count} link",
+                    "other": "{count} links"
+                }
+            },
+            "loads": {
+                "load": "as the page loads",
+                "play": "when played",
+                "click": "on a click",
+                "share": "when the page is shared"
+            }
         },
         "signIn": {
             "title": "Detected sign-in",

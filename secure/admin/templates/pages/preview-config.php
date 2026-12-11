@@ -16,6 +16,11 @@
 require_once SECURE_FOLDER_PATH . '/src/functions/resolverHelpers.php';
 $__previewRouteResolvers = loadResolversSidecar($editProjectPath ?? null);
 
+// The servers the edited project declares as the site itself (its privacy registry): the editor's
+// address rule (QSAddress) takes an address on one of them as the site's own.
+require_once SECURE_FOLDER_PATH . '/src/functions/privacyHelpers.php';
+$__previewSiteHosts = isset($editProjectPath) ? privacySiteHosts(loadPrivacyRegistry($editProjectPath)) : [];
+
 // Tag classification comes from TagRegistry, the single source of
 // truth. preview.js used to carry a hand-written copy that had drifted from
 // the server (it offered blocked tags and demanded params the server never
@@ -150,6 +155,8 @@ window.PreviewConfig = {
     previewBase: <?= qs_inline_script_json($router->projectSiteBase($__previewProject)) ?>,
     adminUrl: <?= qs_inline_script_json($router->url('')) ?>,
     currentProject: <?= qs_inline_script_json($__previewProject) ?>,
+    // The servers that are the site itself: an address on one of them is not outside (QSAddress.outside()).
+    siteHosts: <?= qs_inline_script_json($__previewSiteHosts) ?>,
 
     // Tag classification, mandatory params, per-tag defaults and the
     // per-tag translation-key params, emitted from TagRegistry::editorPayload().
@@ -225,6 +232,8 @@ window.PreviewConfig = {
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/ai/lib/ai-call.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/ai/lib/ai-call.js') ?>"></script>
 <!-- A srcset read and written (QSSrcset): the Workflows tool's outside pictures and the srcset field split it as the engine does -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/srcset.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/srcset.js') ?>"></script>
+<!-- Where an address leads (QSAddress), the engine's rule: the Workflows tool's outside pictures and the route picker ask it -->
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/address.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/address.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-ai-tools.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-ai-tools.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-transition-editor.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-transition-editor.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-sidebar-resize.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-sidebar-resize.js') ?>"></script>

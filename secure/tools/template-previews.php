@@ -73,6 +73,8 @@ if (PHP_SAPI !== 'cli') {
 // The engine folder is this script's parent, whatever setup renamed it to.
 define('QS_TP_SECURE', str_replace('\\', '/', dirname(__DIR__)));
 define('QS_TP_ROOT', dirname(QS_TP_SECURE));
+/** Where an address leads: the engine's own rule, qs_address_form(). */
+require_once QS_TP_SECURE . '/src/functions/siteSources.php';
 /** The URL prefix every preview is built for, taken out of each page afterwards. */
 const QS_TP_SPACE = 'qs-template-preview';
 /** The project name written where a page names its project, in place of the run's own. */
@@ -402,12 +404,13 @@ function qs_tp_relative(string $target, array $langs, array $pages, string $up, 
 }
 
 /**
- * Whether a link's address, as a preview keeps it, leads out of the preview: one qs_tp_relative() left as it is that is no
- * place in the same page (a web address, a call, a letter, a path of the site's host), or the `#` it gives a page the
- * preview does not hold. The preview's own pages and languages, as the build wrote them, are the only list.
+ * Whether a link's address, as a preview keeps it, leads out of the preview, asked of the engine's rule (qs_address_form()):
+ * one qs_tp_relative() left as it is whose form is absolute, scheme or root (a web address, a call, a letter, a path of the
+ * site's host), or the `#` it gives a page the preview does not hold. The preview's own pages and languages, as the build
+ * wrote them, are the only list.
  */
 function qs_tp_leads_out(string $href): bool {
-    return $href === '#' || preg_match('~^(?:[a-z][a-z0-9+.-]*:|/)~i', $href) === 1;
+    return $href === '#' || in_array(qs_address_form($href)['form'], ['absolute', 'scheme', 'root'], true);
 }
 
 /**
