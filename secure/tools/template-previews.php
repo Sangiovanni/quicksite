@@ -433,7 +433,8 @@ function qs_tp_page(string $html, string $projectId, array $langs, array $pages,
         return $m[0];
     }, $html);
     $html = str_replace($projectId, QS_TP_PROJECT, $html);
-    $html = preg_replace_callback('/\b(href|src|action)="([^"]*)"/', static function (array $m) use ($langs, $pages, $up, &$assets): string {
+    // Every attribute that names one address: a link, a file (a video's poster too), a form's target
+    $html = preg_replace_callback('/\b(href|src|action|poster)="([^"]*)"/', static function (array $m) use ($langs, $pages, $up, &$assets): string {
         $to = qs_tp_relative(html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), $langs, $pages, $up, $assets);
         return $to === null ? $m[0] : $m[1] . '="' . htmlspecialchars($to, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
     }, $html);

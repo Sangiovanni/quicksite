@@ -982,10 +982,8 @@ function qs_site_keys_placed(array $node, array &$keys, string $componentsDir, a
     $enums = is_array($template['__enums__'] ?? null) ? $template['__enums__'] : [];
     unset($template['__enums__']);
     $template = qs_site_keys_fill($template, qs_component_enum_data($enums, $data));
-    if (is_array($node['params'] ?? null) && $node['params'] !== [] && is_array($template)) {
-        // class and style are joined by the renderer rather than replaced: neither ever holds a key.
-        $template['params'] = $node['params'] + (is_array($template['params'] ?? null) ? $template['params'] : []);
-    }
+    // The call's params over its root's, by the one merge both surfaces make (qs_component_call_params())
+    $template = qs_component_call_params($template, $node['params'] ?? null);
     $stack[] = $name;
     qs_site_keys_walk($template, $keys, $componentsDir, $stack, $asWritten);
 }

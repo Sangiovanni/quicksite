@@ -1001,6 +1001,10 @@ class JsonToPhpCompiler {
         
         // Then process component template with data
         $processedComponent = $this->processComponentTemplate($componentStructure, $data);
+
+        // The call's own `params` merged into the bound root, by the one merge the renderer makes
+        // (qs_component_call_params()): a class given where a page calls a component is built as served
+        $processedComponent = qs_component_call_params($processedComponent, $node['params'] ?? null);
         
         // Compile the processed component
         return $this->compileNode($processedComponent, $echo);

@@ -18,6 +18,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/CommandRunner.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 
 class WorkflowManager {
     
@@ -575,9 +576,7 @@ class WorkflowManager {
                     }
                 } else {
                     // Single step - resolve params
-                    $resolvedParams = $this->resolveStepParams($step['params'] ?? [], $context);
-                    $resolvedParams = $this->resolveEachLoops($resolvedParams, $context);
-                    $resolvedParams = $this->resolveStartingWords($resolvedParams);
+                    $resolvedParams = $this->resolveDefinedStepParams($step, $context);
                     $resolvedStep = [
                         'command' => $step['command'],
                         'method' => $step['method'] ?? 'POST',
@@ -1236,9 +1235,7 @@ class WorkflowManager {
                 '$item' => $value  // Alias
             ]);
             
-            $resolvedParams = $this->resolveStepParams($step['params'] ?? [], $itemContext);
-            $resolvedParams = $this->resolveEachLoops($resolvedParams, $itemContext);
-            $resolvedParams = $this->resolveStartingWords($resolvedParams);
+            $resolvedParams = $this->resolveDefinedStepParams($step, $itemContext);
             $resolvedStep = [
                 'command' => $step['command'],
                 'method' => $step['method'] ?? 'POST',
@@ -1579,26 +1576,66 @@ class WorkflowManager {
      * 
      * @param array $params Parameter definitions
      * @param array $context Full context including $key, $value for forEach
+     * @param bool $slotsKept The params are written into a component: its slots stay as written (placeholderKept())
      * @return array Resolved parameters
      */
-    private function resolveStepParams(array $params, array $context): array {
+    private function resolveStepParams(array $params, array $context, bool $slotsKept = false): array {
         $resolved = [];
         
         foreach ($params as $key => $value) {
-            $resolved[$key] = $this->resolveStepParamValue($value, $context);
+            $resolved[$key] = $this->resolveStepParamValue($value, $context, $slotsKept);
         }
         
         return $resolved;
     }
     
     /**
+     * A defined step's params, resolved for a run: its placeholders, its `$each` and `$if`, then its starting words.
+     * A step whose `type` is `component` writes into a component, so a placeholder of a slot's shape in its params is
+     * that component's, filled where a page calls it, and stays as written (placeholderKept()); the step's `type` and
+     * `name`, which name the file, resolve as in any step.
+     */
+    private function resolveDefinedStepParams(array $step, array $context): array {
+        $params = $step['params'] ?? [];
+        $slotsKept = array_key_exists('type', $params)
+            && $this->resolveStepParamValue($params['type'], $context) === 'component';
+        $resolved = [];
+        foreach ($params as $key => $value) {
+            $resolved[$key] = $this->resolveStepParamValue($value, $context, $slotsKept && $key !== 'type' && $key !== 'name');
+        }
+        $resolved = $this->resolveEachLoops($resolved, $context, $slotsKept);
+        return $this->resolveStartingWords($resolved);
+    }
+
+    /**
+     * Whether a placeholder in a step's params is left as written for the reader that fills it later, rather than
+     * filled by the run: a system placeholder ({{__…}}) and a request-time one ({{param:NAME}}, {{resolved:NAME}}),
+     * filled when the page is served; a starting word, filled once the step's language is known
+     * (resolveStartingWords()); and where the params are written into a component, a slot: {{name}} or {{$name}} in
+     * the binder's own shape (qs_component_is_lone_slot()), filled where a page calls the component. A loop's
+     * {{$value}}, {{$key}} and {{$item}} are filled before this test wherever a loop gives them.
+     *
+     * @param string $placeholder The placeholder as written, braces included
+     * @param string $path What it holds, trimmed
+     * @param bool $slotsKept The params are written into a component
+     */
+    private function placeholderKept(string $placeholder, string $path, bool $slotsKept): bool {
+        if (str_starts_with($path, '__') || str_starts_with($path, 'startingWord:')
+            || str_starts_with($path, 'param:') || str_starts_with($path, 'resolved:')) {
+            return true;
+        }
+        return $slotsKept && qs_component_is_lone_slot($placeholder);
+    }
+
+    /**
      * Resolve a single parameter value
-     * 
+     *
      * @param mixed $value Value to resolve
      * @param array $context Context for resolution
+     * @param bool $slotsKept The value is written into a component: its slots stay as written (placeholderKept())
      * @return mixed Resolved value
      */
-    private function resolveStepParamValue($value, array $context) {
+    private function resolveStepParamValue($value, array $context, bool $slotsKept = false) {
         if (is_string($value)) {
             // First, resolve simple $value/$key placeholders that may be nested
             // This handles {{__current_page;lang={{$value}}}} -> {{__current_page;lang=en}}
@@ -1614,9 +1651,9 @@ class WorkflowManager {
             // Handle {{placeholder}} syntax (full value is a placeholder)
             if (preg_match('/^\{\{([^{}]+)\}\}$/', $value, $matches)) {
                 $path = trim($matches[1]);
-                // Preserve system placeholders (e.g. {{__current_page;lang=en}}) — they're resolved at render time —
-                // and starting words, resolved once the step's language is (resolveStartingWords())
-                if (str_starts_with($path, '__') || str_starts_with($path, 'startingWord:')) {
+                // A placeholder another reader fills (a system one such as {{__current_page;lang=en}}, a request-time
+                // one, a starting word, a component's slot) stays as written (placeholderKept())
+                if ($this->placeholderKept($matches[0], $path, $slotsKept)) {
                     return $value;
                 }
                 // Use empty string as fallback for missing params (not the raw template)
@@ -1626,11 +1663,10 @@ class WorkflowManager {
             }
             
             // Handle inline {{placeholders}} in strings (not containing nested braces)
-            return preg_replace_callback('/\{\{([^{}]+)\}\}/', function($matches) use ($context) {
+            return preg_replace_callback('/\{\{([^{}]+)\}\}/', function($matches) use ($context, $slotsKept) {
                 $path = trim($matches[1]);
-                // Preserve system placeholders — resolved at render time, not workflow time — and starting words,
-                // resolved once the step's language is (resolveStartingWords())
-                if (str_starts_with($path, '__') || str_starts_with($path, 'startingWord:')) {
+                // A placeholder another reader fills stays as written (placeholderKept())
+                if ($this->placeholderKept($matches[0], $path, $slotsKept)) {
                     return $matches[0];
                 }
                 $resolved = $this->resolvePathWithFilters($path, $context, '');
@@ -1643,10 +1679,11 @@ class WorkflowManager {
             // contains {{$value}} references that need loop context from resolveEachLoops.
             // Only resolve the $each source here; leave $item intact.
             if (isset($value['$each'])) {
+                // The source is always the run's own, never a slot
                 $value['$each'] = $this->resolveStepParamValue($value['$each'], $context);
                 return $value;
             }
-            return $this->resolveStepParams($value, $context);
+            return $this->resolveStepParams($value, $context, $slotsKept);
         }
         
         return $value;
@@ -2657,8 +2694,11 @@ class WorkflowManager {
      * An object that carries `$if` (a condition, read as a step's) is kept without it when the condition holds, and
      * left out of its list or object when it does not: a template's menu holds its theme switch only when dark mode
      * is chosen.
+     *
+     * $slotsKept: the params are written into a component, so an `$item`'s slots stay as written (placeholderKept());
+     * a `$each`'s source and a `$if` are the run's own.
      */
-    private function resolveEachLoops(array $params, array $context): array {
+    private function resolveEachLoops(array $params, array $context, bool $slotsKept = false): array {
         $wasList = array_is_list($params);
         $dropped = false;
         foreach ($params as $key => $value) {
@@ -2690,9 +2730,9 @@ class WorkflowManager {
                                 '$key' => $itemKey,
                                 '$value' => $itemValue
                             ]);
-                            $resolvedItem = $this->resolveStepParams($template, $itemContext);
+                            $resolvedItem = $this->resolveStepParams($template, $itemContext, $slotsKept);
                             // Apply $each recursively for nested loops and resolve value filters
-                            $resolvedItem = $this->resolveEachLoops($resolvedItem, $itemContext);
+                            $resolvedItem = $this->resolveEachLoops($resolvedItem, $itemContext, $slotsKept);
                             $params[$key][] = $resolvedItem;
                         }
                     } else {
@@ -2702,7 +2742,7 @@ class WorkflowManager {
                     }
                 } else {
                     // Recurse into nested objects
-                    $params[$key] = $this->resolveEachLoops($value, $context);
+                    $params[$key] = $this->resolveEachLoops($value, $context, $slotsKept);
                 }
             }
         }

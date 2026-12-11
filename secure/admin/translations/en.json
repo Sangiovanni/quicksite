@@ -3359,6 +3359,8 @@
         "oneOfChoose": "Choose one of: {params}.",
         "oneOfBoth": "This element holds both, and HTML lets it use one: choose the one to keep. Saved as it is, both stay.",
         "oneOfHintSource": "Inside a <picture>: srcset, its pictures for each screen. Inside a <video> or an <audio>: src, its file.",
+        "fileParamHeading": "File",
+        "fileOrSourcesHint": "Or leave it empty, then add <source> elements inside it, one per file: the browser plays the first it can.",
         "srcsetKindWidths": "Lighter files on small screens",
         "srcsetKindDensities": "Sharper on high-resolution screens",
         "srcsetAddressLabel": "A picture from Media, or an address",

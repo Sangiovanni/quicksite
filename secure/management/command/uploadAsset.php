@@ -635,15 +635,24 @@ if (strlen($basename . '.' . $extension) > 100) {
 // Build target path (use PUBLIC_FOLDER_ROOT not PUBLIC_FOLDER_PATH)
 $targetDir = PUBLIC_CONTENT_PATH . '/assets/' . $category . '/';
 
-// Validate target directory exists
+// A missing category folder is made, as the project made it (createProject: 0755): a copy that keeps no empty folder
+// (a mirror, a git checkout) leaves one out. The category was checked against the list above; the project's public
+// folder must be there, and nothing is made above it. A folder that cannot be made is an error, and leaves nothing.
 if (!is_dir($targetDir)) {
-    ApiResponse::create(500, 'server.directory_not_found')
-        ->withMessage("Target directory does not exist: /assets/{$category}/")
-        ->send();
+    $assetsDir = PUBLIC_CONTENT_PATH . '/assets';
+    $assetsMade = is_dir(PUBLIC_CONTENT_PATH) && !is_dir($assetsDir);
+    if (!is_dir(PUBLIC_CONTENT_PATH) || (!@mkdir($targetDir, 0755, true) && !is_dir($targetDir))) {
+        if ($assetsMade && is_dir($assetsDir)) @rmdir($assetsDir);
+        if ($cleanupTmpFile) @unlink($cleanupTmpFile);
+        ApiResponse::create(500, 'server.directory_create_failed')
+            ->withMessage("Could not create the folder /assets/{$category}/")
+            ->send();
+    }
 }
 
 // Validate target directory is writable
 if (!is_writable($targetDir)) {
+    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(500, 'server.permission_denied')
         ->withMessage("Target directory is not writable")
         ->send();

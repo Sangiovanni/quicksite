@@ -373,7 +373,7 @@ a run names a template by its id.
 | `languages` | The languages the template is written in. A run offers these and no other. |
 | `kind` | The kind of site the template is for, as an id: `services`, `hospitality`, `shops`, `gatherings` or `general` in the shipped row. The picker lists the templates kind by kind. Left out, the template comes last. |
 | `asks` | The optional fields the template asks a run for, by the row's parameter ids: `businessName`, `phone`, `email`, `address`, `bookingUrl`. The form shows a field only for a template that lists it. Left out, the template asks for none. |
-| `steps` | The template's commands, read as any workflow's steps (see *`steps`*): `condition`, `forEach`, `filter`, placeholders and `$if`. |
+| `steps` | The template's commands, read as any workflow's steps (see *`steps`*): `condition`, `forEach`, `filter`, placeholders and `$if`. A template may ship a component with slots: the step writing it keeps them, and a page fills them where it calls the component. |
 | `data` | What the steps read, by key: `{{texts.fr}}`, `{{dark}}`. A template whose `data.dark` is not empty is offered with a dark mode. |
 
 **What a run chooses, and what the steps read:**
@@ -747,6 +747,30 @@ For manual workflows. Each step:
 { "$if": "param.darkMode === true", "component": "theme-switch", "data": {} }
 ```
 
+**What a placeholder in `params` becomes.** A `{{path}}` reads the run: `param.x`, `data.x`, `config.x`, a data requirement's id, a loop's `$value`, `$key` or `$item`, and a filter after `|`. A whole value takes what the path holds (a list stays a list); inside a longer text it is written in. One that nothing answers becomes empty. Four kinds are left as written for the reader that fills them later: a system placeholder (`{{__current_page;lang=en}}`, gotcha 7) and a request-time one (`{{param:NAME}}`, `{{resolved:NAME}}`), filled when the page is served; a starting word, filled in the step's language (gotcha 11); and a component's slot, below.
+
+**A step that writes into a component keeps the component's slots.** In a step whose `type` is `component` (an `editStructure` of a component, an `addNode` or an `addComponentToNode` into one), a placeholder of a slot's shape — `{{name}}` or `{{$name}}`, the name letters, digits, `_` and `-` — is that component's slot. It stays as written, as a whole value or inside a text, and is filled where a page calls the component, from the call's `data`. The step's `type` and `name`, which name the component, resolve as in any step, and so does every other placeholder: a dotted path, a filter, a starting word. Where a loop gives them, `{{$value}}`, `{{$key}}` and `{{$item}}` are the loop's. So inside a component's step the run's data is read by a dotted path (`{{data.langData.languages}}`, `{{param.language}}`), never by a bare data requirement id, which has a slot's shape:
+
+```json
+{
+    "command": "editStructure",
+    "params": {
+        "type": "component",
+        "name": "card",
+        "structure": {
+            "tag": "figure",
+            "params": { "class": "card {{tone}}", "data-language": "{{param.language}}" },
+            "children": [
+                { "tag": "img", "params": { "src": "{{picture}}", "alt": "{{alt}}" } },
+                { "tag": "figcaption", "children": [{ "textKey": "{{title}}" }] }
+            ]
+        }
+    }
+}
+```
+
+writes `{{tone}}`, `{{picture}}`, `{{alt}}` and `{{title}}` as they are, and `data-language` in the run's language.
+
 A step that fails is counted and the run carries on, unless it sets `abortOnFail: true`: the run then stops at that step — the later steps and phases do not run, and the rest is kept for later. `retryOn` lists the HTTP statuses that send the step again, up to `maxRetries` times (default 3), `retryDelayMs` apart (default 1000).
 
 **What a run warns about.** Before a step runs, the panel says what it deletes or changes, read from the step itself (`WorkflowManager::stepEffect()`): a read and a command that adds something are never warned; a step deletes when its command's name begins with delete, remove, clear, reset or purge, when its help marks it destructive, when it deletes a node, or when it gives a component an empty structure; any other write to the site's content changes it. There is nothing to declare: a new deleting step is warned as one. A step whose help marks it destructive and that deletes nothing stops a run the same way and says what it does (`restoreBackup`: it puts a backup back, over the project's current state).
@@ -992,8 +1016,10 @@ assets: replace it, or it may disappear." A run with none shows no list.
    b. If forEach: expand into N steps (one per item)
       - Apply filter if present
       - Create item context with $key, $value, $item
-   c. Resolve params: {{param.x}}, {{data.x}}, {{$value}}, etc.
+   c. Resolve params: {{param.x}}, {{data.x}}, {{$value}}, etc. (a step of type
+      component keeps its component's slots; see steps)
    d. Resolve $each loops in params (for generating arrays)
+   e. Fill starting words in the step's language
 4. Return the phase's resolved commands
 ```
 
@@ -1056,7 +1082,7 @@ In `steps`, write `"condition": "param.keepAssets !== true"` (with `param.` pref
 `"params": { "languages": "{{param.languages}}" }` forwards the parent's `languages` parameter to the sub-workflow.
 
 ### 7. System placeholders (`{{__xxx}}`)
-Placeholders starting with `__` (like `{{__current_page;lang=en}}`) are preserved through step resolution — they're resolved at execution time by the command handlers, not by WorkflowManager.
+Placeholders starting with `__` (like `{{__current_page;lang=en}}`) are preserved through step resolution — they're filled when the page is served, not by WorkflowManager. So are the request-time ones, `{{param:NAME}}` (the address's values) and `{{resolved:NAME}}` (what a route's resolver fetched); `{{param.x}}`, with a dot, is the run's own parameter. A component's slots are kept too, in a step that writes into a component (see *`steps`*).
 
 ### 8. `$each` in step params — late resolution for arrays
 ```json

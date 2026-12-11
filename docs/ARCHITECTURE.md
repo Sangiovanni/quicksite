@@ -482,12 +482,29 @@ by the same rule).
 
 The rule has one home, `qs_resolve_component_placeholders()` in
 `componentPolicy.php`, beside the rule for what a component *reference* is
-(below). Five readers ask it: the renderer, the compiler, the two preview
-commands (`getSnippet`, `getComponent`), and the snippet CSS extractor, which
-binds slots so the rules it captures are the ones the rendered page will use.
+(below). Six readers ask it: the renderer, the compiler, the two preview
+commands (`getSnippet`, `getComponent`), the site-keys reader, which reads a
+placed component's keys as the renderer draws it, and the snippet CSS
+extractor, which binds slots so the rules it captures are the ones the
+rendered page will use.
 Both spellings bind on both surfaces. A surface accepting only `{{var}}` would
 bind a component written with `{{$var}}` in the editor preview and ship it
-unbound in the build.
+unbound in the build. A workflow step that writes a component leaves a
+placeholder of this shape as written, for the page that calls the component to
+fill (`WORKFLOW_SYSTEM.md`, *`steps`*).
+
+**A call's own params.** A reference may also carry `params`:
+`{"component": "card", "data": {…}, "params": {"class": "extra"}}` gives this
+one placement attributes of its own on the component's root (an extra class, a
+style, the hidden list template's `data-list-template`). Once the slots are
+bound they are merged into the root: the root's class tokens, then the call's,
+each once; the root's style, then the call's, joined by `; `; any other name,
+the call's value. A root that is itself a call passes them on to that call's
+root. The merge has one home, `qs_component_call_params()` in
+`componentPolicy.php`, and three readers: the renderer, the compiler and the
+site-keys reader, so a served page and a build give a placed component the same
+root. Each surface then writes the merged params by its own attribute rules, as
+it writes the root's own.
 
 **Attribute names.** A name is an *identifier*, not text. It may hold letters,
 digits, underscore, colon and hyphen and nothing else — `class`, `data-id`,

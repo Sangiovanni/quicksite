@@ -5499,6 +5499,9 @@
         // For <input> the wizard uses 'type' + always-rendered 'name' as
         // mandatory, even though MANDATORY_PARAMS['input'] only lists 'type'.
         if (tag === 'input') mandatorySet.add('name');
+        // A video's or an audio's file param has its row there too, optional (TAG_INFO.FILE_PARAM_OR_CHILDREN)
+        const fileRule = TAG_INFO?.FILE_PARAM_OR_CHILDREN?.[tag];
+        if (fileRule) mandatorySet.add(fileRule.param);
         // A group's choice follows what the node holds; then a field opens on it and takes its parameters (a srcset, and
         // sizes / type where it shows them)
         _openOneOfChoices(params);
@@ -5802,6 +5805,19 @@
     // beyond the user's explicit opt-in).
     const INPUT_TYPES_NAME_EXEMPT = new Set(['submit', 'reset', 'button', 'hidden']);
 
+    /**
+     * The parameters box's heading: the required rows' word, or the file's when a video's or an audio's optional file is
+     * all the box holds. The heading the page drew is kept, to come back to.
+     */
+    function _setParamsHeading(fileOnly) {
+        const heading = addMandatoryParams?.querySelector('.preview-contextual-form__section-label');
+        if (!heading) return;
+        if (heading.dataset.requiredHeading === undefined) heading.dataset.requiredHeading = heading.textContent;
+        heading.textContent = fileOnly
+            ? QSPanelWords.t('preview.fileParamHeading') + QSPanelWords.t('common.join.colon')
+            : heading.dataset.requiredHeading;
+    }
+
     // Update mandatory params based on selected tag
     function updateSidebarAddMandatoryParams() {
         if (!addMandatoryParams || !addMandatoryParamsContainer) return;
@@ -5812,13 +5828,16 @@
         const mandatoryParams = TAG_INFO?.MANDATORY_PARAMS?.[tag] || [];
         // The groups the tag needs one param of (a <source>: src or srcset), each row saying so
         const oneOfGroups = TAG_INFO?.MANDATORY_ONE_OF?.[tag] || [];
+        // The param a video or an audio may name its file by, its <source> children naming it otherwise: offered, not required
+        const fileRule = TAG_INFO?.FILE_PARAM_OR_CHILDREN?.[tag] || null;
 
-        if (sidebarAddNodeType !== 'tag' || (mandatoryParams.length === 0 && oneOfGroups.length === 0)) {
+        if (sidebarAddNodeType !== 'tag' || (mandatoryParams.length === 0 && oneOfGroups.length === 0 && !fileRule)) {
             addMandatoryParams.style.display = 'none';
             return;
         }
         
         addMandatoryParams.style.display = 'block';
+        _setParamsHeading(!!fileRule && mandatoryParams.length === 0 && oneOfGroups.length === 0);
         addMandatoryParamsContainer.replaceChildren();
 
         // ---- Special case: <input> wizard ----------------------------
@@ -5833,6 +5852,13 @@
         // A group the tag needs one param of (a <source>: src or srcset) comes first: a choice, then the chosen one's row
         oneOfGroups.forEach(group => _renderOneOfGroup(tag, group));
         mandatoryParams.forEach(param => _appendMandatoryRow(tag, param, false));
+        // A video's or an audio's file: its param, optional, and the line saying its <source> children may name it instead
+        if (fileRule) {
+            _appendMandatoryRow(tag, fileRule.param, false, true);
+            addMandatoryParamsContainer.appendChild(QSDom.el('small', {
+                class: 'preview-contextual-form__param-hint', text: QSPanelWords.t('preview.fileOrSourcesHint')
+            }));
+        }
 
         // A tag that may carry a srcset of its own (an <img>) offers its field under its rows
         if (SRCSET_OPTIONAL_TAGS.includes(tag)) addMandatoryParamsContainer.appendChild(_renderSrcsetOffer(tag));
@@ -5840,15 +5866,17 @@
 
     /**
      * One row of the parameters box, appended: a srcset's field, or a text box (with Media's button for a file, the site's
-     * routes for a link). inGroup: one param of a group the tag needs one of. Returns the row.
+     * routes for a link). inGroup: one param of a group the tag needs one of. optional: a param the tag may go without
+     * (a video's src, its <source> children naming its file otherwise). Returns the row.
      */
-    function _appendMandatoryRow(tag, param, inGroup) {
+    function _appendMandatoryRow(tag, param, inGroup, optional) {
         // A srcset is a field of rows (a picture and its descriptor each), not a text box
         if (param === 'srcset') return addMandatoryParamsContainer.appendChild(_renderSrcsetFieldRow(tag, false, null));
         const showBrowse = param === 'src' && tag in ASSET_BROWSABLE_TAGS;
         const showRouteList = param === 'href' && tag === 'a';
         const datalistId = showRouteList ? 'add-mandatory-href-routes' : '';
-        const placeholder = (inGroup || !showRouteList) ? QSPanelWords.t('common.required')
+        const placeholder = optional ? QSPanelWords.t('preview.optional')
+            : (inGroup || !showRouteList) ? QSPanelWords.t('common.required')
             : QSPanelWords.t('preview.hrefPlaceholder');
         const row = _renderParamRow(param, {
             id: 'add-mandatory-' + param,

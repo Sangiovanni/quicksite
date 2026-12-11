@@ -118,8 +118,6 @@ class TagRegistry
         'input' => ['type'],
         'form' => ['action'],
         'iframe' => ['src'],
-        'video' => ['src'],
-        'audio' => ['src'],
         'label' => ['for'],
         'select' => ['name'],
         'textarea' => ['name'],
@@ -145,6 +143,20 @@ class TagRegistry
      */
     const MANDATORY_ONE_OF = [
         'source' => [['src', 'srcset']],
+    ];
+
+    /**
+     * Tags that name their file by a param OR by children of a tag: a `<video>` or an `<audio>` holds `src`, or
+     * `<source>` children, one per file (the browser plays the first it can). A node is made before its children can
+     * be, so addNode requires neither: a video with neither is one being built, and shows its poster or an empty
+     * player. editNode refuses taking the param from a node that holds none of those children, which would leave it
+     * naming no file; any other edit of one being built is accepted. The editor's Add form offers the param as an
+     * optional row with a line saying the children may name the file instead (TAG_INFO). On a tag change, the param
+     * goes with the old tag as a mandatory one does (neededParams()).
+     */
+    const FILE_PARAM_OR_CHILDREN = [
+        'video' => ['param' => 'src', 'child' => 'source'],
+        'audio' => ['param' => 'src', 'child' => 'source'],
     ];
 
     /**
@@ -329,8 +341,9 @@ class TagRegistry
     }
 
     /**
-     * Every param a tag needs: its MANDATORY_PARAMS and each MANDATORY_ONE_OF group's. editNode's tag change
-     * takes off the old tag's that the new tag does not need.
+     * Every param a tag needs: its MANDATORY_PARAMS, each MANDATORY_ONE_OF group's, and the param a
+     * FILE_PARAM_OR_CHILDREN tag may name its file by. editNode's tag change takes off the old tag's that the new
+     * tag does not need.
      */
     public static function neededParams(string $tag): array
     {
@@ -340,7 +353,31 @@ class TagRegistry
                 $needed[] = $param;
             }
         }
+        if (isset(self::FILE_PARAM_OR_CHILDREN[$tag])) {
+            $needed[] = self::FILE_PARAM_OR_CHILDREN[$tag]['param'];
+        }
         return array_values(array_unique($needed));
+    }
+
+    /**
+     * Whether a node names its file as its tag allows (FILE_PARAM_OR_CHILDREN): by the param, set and not empty, or
+     * by a child of the tag. A tag outside that list always does.
+     */
+    public static function namesItsFile(string $tag, array $params, $children): bool
+    {
+        $rule = self::FILE_PARAM_OR_CHILDREN[$tag] ?? null;
+        if ($rule === null) {
+            return true;
+        }
+        if (isset($params[$rule['param']]) && $params[$rule['param']] !== '') {
+            return true;
+        }
+        foreach (is_array($children) ? $children : [] as $child) {
+            if (is_array($child) && is_string($child['tag'] ?? null) && strtolower($child['tag']) === $rule['child']) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function isSelfClosing(string $tag): bool
@@ -430,6 +467,7 @@ class TagRegistry
             'CONTAINER_TAGS'          => self::CONTAINER_TAGS,
             'MANDATORY_PARAMS'        => self::MANDATORY_PARAMS,
             'MANDATORY_ONE_OF'        => self::MANDATORY_ONE_OF,
+            'FILE_PARAM_OR_CHILDREN'  => self::FILE_PARAM_OR_CHILDREN,
             'DEFAULT_PARAMS'          => self::DEFAULT_PARAMS,
             'TRANSLATION_KEY_PARAMS'  => self::TRANSLATION_KEY_PARAMS,
             'RESERVED_PARAMS'         => self::RESERVED_PARAMS,
@@ -516,8 +554,8 @@ class TagRegistry
                 'tags' => [
                     'img' => ['desc' => __admin('preview.tagDesc.img'), 'required' => true],
                     'picture' => ['desc' => __admin('preview.tagDesc.picture')],
-                    'video' => ['desc' => __admin('preview.tagDesc.video'), 'required' => true],
-                    'audio' => ['desc' => __admin('preview.tagDesc.audio'), 'required' => true],
+                    'video' => ['desc' => __admin('preview.tagDesc.video')],
+                    'audio' => ['desc' => __admin('preview.tagDesc.audio')],
                     'iframe' => ['desc' => __admin('preview.tagDesc.iframe'), 'required' => true],
                     'source' => ['desc' => __admin('preview.tagDesc.source'), 'required' => true],
                     'track' => ['desc' => __admin('preview.tagDesc.track'), 'required' => true],

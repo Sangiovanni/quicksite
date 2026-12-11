@@ -324,6 +324,17 @@ function __command_editNode(array $params = [], array $urlParams = []): ApiRespo
             ->withMessage("Cannot remove mandatory params for <{$finalTag}>: " . implode(', ', $cannotRemove))
             ->withErrors([['field' => 'removeParams', 'cannotRemove' => $cannotRemove, 'tag' => $finalTag]]);
     }
+
+    // A video or an audio names its file by src or by its <source> children (TagRegistry::FILE_PARAM_OR_CHILDREN): an
+    // edit that takes src from one holding no <source> would leave it naming no file. One being built, with neither
+    // yet, takes any other edit.
+    $fileRule = TagRegistry::FILE_PARAM_OR_CHILDREN[$finalTag] ?? null;
+    if ($fileRule !== null && isset($currentParams[$fileRule['param']]) && $currentParams[$fileRule['param']] !== ''
+        && !TagRegistry::namesItsFile((string) $finalTag, $finalParams, $targetNode['children'] ?? [])) {
+        return ApiResponse::create(400, 'validation.invalid_value')
+            ->withMessage("Cannot remove {$fileRule['param']} from <{$finalTag}>: it holds no <{$fileRule['child']}>, so it would name no file")
+            ->withErrors([['field' => 'removeParams', 'cannotRemove' => [$fileRule['param']], 'tag' => $finalTag, 'reason' => 'names_no_file']]);
+    }
     
     // Validate mandatory params exist for the final tag
     $missingMandatory = [];

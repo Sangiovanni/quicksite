@@ -226,9 +226,61 @@ if (!function_exists('qs_component_is_lone_slot')) {
      * wrote, which may end with a line break and is printed with it
      * (`DESIGN_DECISIONS.md`, *Every validator in the engine ends at the true end of the
      * string…*, its text node's variable placeholder).
+     *
+     * The workflow resolver asks it too (WorkflowManager::placeholderKept()): in a step that writes
+     * into a component, a placeholder of this shape is the component's slot, left as written for a
+     * page's call to fill, where any other placeholder is the run's own.
      */
     function qs_component_is_lone_slot(string $text): bool {
         return preg_match('/^\{\{\$?[\w-]+\}\}$/', $text) === 1;
+    }
+}
+
+if (!function_exists('qs_component_call_params')) {
+    /**
+     * A placed component's root with the call's own `params` merged in: THE ONE MERGE. The
+     * renderer (a served page), the compiler (a build) and the site-keys reader call it, so a
+     * class given where a page calls a component reaches a build as it reaches a preview.
+     *
+     * `{"component": "card", "data": {…}, "params": {"class": "extra"}}`: the call's `params` are
+     * this instance's own attributes on the component's root (an extra class, a style, an id, the
+     * hidden list template's `data-list-template`). They are merged once the slots are bound, so a
+     * call's value is never read as a slot:
+     *   - `class`: the root's tokens, then the call's, each once, in that order;
+     *   - `style`: the root's declarations, then the call's, joined by `; `;
+     *   - any other name: the call's value wins over the root's.
+     *
+     * Merged into whatever root the component has: a root that is another call passes them on to
+     * that call's own root; a text or a list root shows none, on every surface. Each surface then
+     * writes the merged params by its own attribute rules, as it writes the root's own.
+     *
+     * @param mixed $root   the component's structure, its slots bound
+     * @param mixed $params the call's `params`
+     * @return mixed the root, the call's params merged in
+     */
+    function qs_component_call_params($root, $params) {
+        if (!is_array($params) || $params === [] || !is_array($root)) {
+            return $root;
+        }
+        if (!isset($root['params']) || !is_array($root['params'])) {
+            $root['params'] = [];
+        }
+        foreach ($params as $name => $value) {
+            if ($name === 'class' && isset($root['params']['class']) && $root['params']['class'] !== '') {
+                $merged = [];
+                foreach (array_merge(preg_split('/\s+/', trim((string) $root['params']['class'])), preg_split('/\s+/', trim((string) $value))) as $token) {
+                    if ($token !== '' && !in_array($token, $merged, true)) {
+                        $merged[] = $token;
+                    }
+                }
+                $root['params']['class'] = implode(' ', $merged);
+            } elseif ($name === 'style' && isset($root['params']['style']) && $root['params']['style'] !== '') {
+                $root['params']['style'] = rtrim(trim((string) $root['params']['style']), ';') . '; ' . ltrim(trim((string) $value), ';');
+            } else {
+                $root['params'][$name] = $value;
+            }
+        }
+        return $root;
     }
 }
 

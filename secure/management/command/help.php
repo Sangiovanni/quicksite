@@ -1868,7 +1868,7 @@ $GLOBALS['__help_commands'] = [
     ],
     
     'uploadAsset' => [
-        'description' => 'Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates.',
+        'description' => 'Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category\'s folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders.',
         'method' => 'POST',
         'content_type' => 'multipart/form-data or application/json',
         'parameters' => [
@@ -1955,7 +1955,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.missing_field' => 'No file source provided. Upload a file, or provide a url or a templatePhoto parameter.',
             '413.request.body_too_large' => 'The request body exceeded what this server accepts, so PHP discarded it before the command could read it.',
             '429.quota.rate_limited' => 'Too many uploads in the current period (upload_rate), or a window of the write rate is used up (see limits.write_rate in the overview). Both carry retry_after (seconds) and a message stating the limit in force; the write rate also names its window and sends Retry-After.',
-            '500.server.directory_not_found' => 'The asset directory for the resolved category does not exist under the project. The category is named in the message.',
+            '500.server.directory_create_failed' => 'The folder of the resolved category was missing and could not be made in the project\'s public folder. The category is named in the message; nothing is kept.',
             '500.server.file_corrupted' => 'File upload failed: size mismatch (possible corruption).',
             '500.server.file_move_failed' => 'Failed to move file to destination.',
             '500.server.file_verification_failed' => 'File upload failed: file not found after move.',
@@ -3302,7 +3302,7 @@ $GLOBALS['__help_commands'] = [
             'params' => [
                 'required' => false,
                 'type' => 'object',
-                'description' => 'Tag attributes including mandatory ones (href for <a>, src/alt for <img>, etc.). Ignored for nodeKind=text. The attributes the translation system fills (placeholder, title, aria-label, aria-placeholder, aria-description) are dropped, except one the tag takes as a translation key: an iframe\'s title is kept, the key its page translates.',
+                'description' => 'Tag attributes including mandatory ones (href for <a>, src/alt for <img>, etc.). A <video> or an <audio> needs no src: it names its file by src, or by <source> nodes added inside it next (one per file). Ignored for nodeKind=text. The attributes the translation system fills (placeholder, title, aria-label, aria-placeholder, aria-description) are dropped, except one the tag takes as a translation key: an iframe\'s title is kept, the key its page translates.',
                 'example' => '{"class": "card", "href": "/contact"}'
             ],
             'textKey' => [
@@ -3561,7 +3561,7 @@ $GLOBALS['__help_commands'] = [
             'removeParams' => [
                 'required' => false,
                 'type' => 'array',
-                'description' => 'Param names to remove (cannot remove mandatory params)',
+                'description' => 'Param names to remove (cannot remove mandatory params, nor src from a <video> or an <audio> holding no <source>)',
                 'example' => '["data-old", "aria-hidden"]'
             ],
             'textKey' => [
@@ -3590,7 +3590,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.validation.required' => 'Missing required parameter, or the tag a tag change lands on lacks a mandatory param (e.g., href for <a>) or every param of a group it needs one of (a <source> needs src or srcset: errors[0].missing names the group and oneOf is true)',
-            '400.validation.invalid_value' => 'Invalid tag type; the node is a component node (use editComponentToNode), a text node (use setTranslationKeys) or otherwise not a tag node; or removeParams names a mandatory param of the tag, or the last one left of a group it needs one of (src or srcset on a <source>)',
+            '400.validation.invalid_value' => 'Invalid tag type; the node is a component node (use editComponentToNode), a text node (use setTranslationKeys) or otherwise not a tag node; or removeParams names a mandatory param of the tag, or the last one left of a group it needs one of (src or srcset on a <source>), or src of a <video> or an <audio> that holds no <source>: it would name no file (cannotRemove ["src"], reason names_no_file)',
             '400.validation.empty_value' => 'addParams contains keys with empty/null values — use removeParams to drop a key',
             '400.validation.reserved_attribute' => 'addParams contains a reserved data-qs-* attribute (auto-managed by QuickSite)',
             '400.validation.unsafe_param' => 'A param the renderer would refuse: an attribute NAME outside [letters, digits, underscore, colon, hyphen]; a raw on* handler (use {{call:...}} syntax); a disallowed URL scheme (only http, https, mailto, tel); or a data-bind-attr naming an attribute a binding cannot write (an event handler, srcdoc, a name starting data-consent-, or a name outside those characters). errors[0] is field "addParams" and reason "unsafe_value". Or, once the edit is applied, a node of the structure about to be written holds such an attribute (an iframe\'s data-bind-attr naming its src or sandbox, a meta\'s naming its content or http-equiv, and a meta refreshing the page to an address with a disallowed URL scheme among them), or two names that differ only in case: errors[0] is then field "structure", with the node, the attribute and the reason, as every structure writer answers. Nothing is written.',
@@ -3608,7 +3608,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_length' => 'A page name longer than 200 bytes.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Does NOT edit translation values (use setTranslationKeys). Cannot edit component nodes or pure text nodes. After tag change, validates mandatory params are present. Returns rendered HTML for live DOM updates. data.changes holds what moved: tag (from, to), addedParams, removedParams, textKey. **Component node paths**: For type=component, root is "" and children are "0", "1", etc. **A generated key**: a tag change that gives an empty element its first text names a new key ({prefix}.item{N}, a number no key holds, as a word or as a group) and writes it an empty word in the project\'s default language, through the shared translation writer, which copies it into default.json; a key that already holds a text keeps it. **addParams**: empty/null values are rejected — use removeParams to drop a key.'
+        'notes' => 'Does NOT edit translation values (use setTranslationKeys). Cannot edit component nodes or pure text nodes. After tag change, validates mandatory params are present. **A video or an audio** names its file by src or by its <source> children: one holding neither (being built: addNode makes it so) takes any edit but the removal of a src it holds; a tag change takes src off with the old tag, as a mandatory param. Returns rendered HTML for live DOM updates. data.changes holds what moved: tag (from, to), addedParams, removedParams, textKey. **Component node paths**: For type=component, root is "" and children are "0", "1", etc. **A generated key**: a tag change that gives an empty element its first text names a new key ({prefix}.item{N}, a number no key holds, as a word or as a group) and writes it an empty word in the project\'s default language, through the shared translation writer, which copies it into default.json; a key that already holds a text keeps it. **addParams**: empty/null values are rejected — use removeParams to drop a key.'
     ],
     
     'addComponentToNode' => [

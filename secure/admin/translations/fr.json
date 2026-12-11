@@ -3359,6 +3359,8 @@
         "oneOfChoose": "Choisissez-en un\u00a0: {params}.",
         "oneOfBoth": "Cet élément contient les deux, et HTML ne lui permet d'en utiliser qu'un\u00a0: choisissez celui à garder. Enregistré tel quel, il garde les deux.",
         "oneOfHintSource": "Dans un <picture>\u00a0: srcset, ses images pour chaque écran. Dans un <video> ou un <audio>\u00a0: src, son fichier.",
+        "fileParamHeading": "Fichier",
+        "fileOrSourcesHint": "Ou laissez-le vide, puis ajoutez dedans des éléments <source>, un par fichier\u00a0: le navigateur lit le premier qu'il peut.",
         "srcsetKindWidths": "Fichiers plus légers sur les petits écrans",
         "srcsetKindDensities": "Plus net sur les écrans haute résolution",
         "srcsetAddressLabel": "Une image des Médias, ou une adresse",
