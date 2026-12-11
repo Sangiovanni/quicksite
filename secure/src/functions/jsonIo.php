@@ -32,9 +32,8 @@
  *      existing file is left byte-for-byte unchanged, which is the whole point
  *   2. otherwise write, and report whether the write itself succeeded
  *
- * SessionManagement and AuthManagement already did this by hand; the lesson was
- * learned in three places and never generalised, which is why it is one helper
- * rather than 55 local patches.
+ * It is one helper rather than a guard at every writer, so that no writer can
+ * skip the encode check and truncate its file.
  *
  * @param string $path      target file
  * @param mixed  $data      value to encode

@@ -38,10 +38,10 @@
  *
  * HOW IT WORKS. It touches no account and no project of this installation. It copies
  * the engine's own files to a temporary folder, serves that copy with PHP's built-in
- * server on a free local port, signs in there with an account it makes for the run,
- * runs each template on a project of that copy as the panel runs it, builds it, serves
- * the build the same way, fetches every page, and removes the copy. It needs PHP's
- * command line alone.
+ * server on a free local port, makes an account there for the run and signs in with
+ * it, both through the copy's account door, runs each template on a project of that
+ * copy as the panel runs it, builds it, serves the build the same way, fetches every
+ * page, and removes the copy. It needs PHP's command line alone.
  *
  * WHAT IT REFUSES. A template fits a phone, a tablet and a computer at QuickSite's two
  * limits, the panel's own: a media query that names a width is `(max-width: 64rem)` or
@@ -475,16 +475,7 @@ try {
     }
     qs_tp_copy(QS_TP_SECURE . '/projects/quicksite', "$temp/$secureName/projects/quicksite", ['backups/', 'qs_build/']);
     foreach (['.quicksite.conf', 'VERSION', 'LICENSE'] as $entry) qs_tp_copy(QS_TP_ROOT . "/$entry", "$temp/$entry");
-    foreach (['logs', 'tmp/sessions', 'cache'] as $dir) @mkdir("$temp/$secureName/$dir", 0755, true);
-
-    // An account for this run alone: its password is made here, used once, and goes with the copy.
-    $password = bin2hex(random_bytes(16));
-    $users = ['users' => ['usr_' . bin2hex(random_bytes(16)) => [
-        'name' => 'Template previews', 'username' => 'template_previews', 'status' => 'active',
-        'password_hash' => password_hash($password, PASSWORD_BCRYPT), 'session_generation' => 0,
-        'selected_project' => null, 'projects' => [],
-    ]]];
-    file_put_contents("$temp/$secureName/management/config/users.php", "<?php\nreturn " . var_export($users, true) . ";\n");
+    foreach (['logs', 'cache'] as $dir) @mkdir("$temp/$secureName/$dir", 0755, true);
 
     // What the web server's rules do for the panel, for PHP's built-in server.
     $router = "$temp/router.php";
@@ -508,9 +499,21 @@ return false;
 PHP);
     $panelPort = qs_tp_port();
     $panel = qs_tp_serve("$temp/$publicName", $router, $panelPort, "$temp/panel.log");
-    [$st, $json] = qs_tp_http($panelPort, 'POST', '/management/login', ['username' => 'template_previews', 'password' => $password]);
-    $token = (string) ($json['data']['session_token'] ?? '');
-    if ($token === '') throw new RuntimeException("the copy refused the run's sign-in ($st)");
+    // An account for this run alone, made and signed in through the account door of the copy, which runs the shipped
+    // example of the user interface with its shipped settings (no deployer's implementation or settings is copied): the
+    // copy has no account, so its first run is open, and the key it asks for is read from the file the door names. The
+    // password is drawn here, used once, and goes with the copy; the username is the one the copy assigns.
+    [$st, $json] = qs_tp_http($panelPort, 'POST', '/management/account/setupKey', (object) []);
+    $keyFile = (string) ($json['data']['file'] ?? '');
+    if ($st !== 200 || $keyFile === '' || strpos($keyFile, '..') !== false) throw new RuntimeException("the copy wrote no setup key ($st)");
+    $key = trim((string) @file_get_contents("$temp/$secureName/$keyFile"));
+    $password = bin2hex(random_bytes(16));
+    [$st, $json] = qs_tp_http($panelPort, 'POST', '/management/account/firstRun', ['key' => $key, 'display_name' => 'Template previews', 'password' => $password]);
+    $login = (string) ($json['data']['login'] ?? '');
+    if ($st !== 201 || $login === '') throw new RuntimeException("the copy refused the run's account ($st)");
+    [$st, $json] = qs_tp_http($panelPort, 'POST', '/management/account/signIn', ['login' => $login, 'password' => $password]);
+    $token = (string) ($json['data']['token'] ?? '');
+    if ($st !== 200 || $token === '') throw new RuntimeException("the copy refused the run's sign-in ($st)");
 
     foreach ($orphans as $id) {
         qs_tp_rmdir("$previewsDir/$id");

@@ -41,6 +41,19 @@
 require_once __DIR__ . '/requestRuntime.php'; // qs_project_cookie_name, QS_OAUTH_COOKIE
 
 
+if (!defined('QS_OAUTH_STORE_FOLDER')) {
+    /**
+     * Where the store's session files are kept inside an installation, from the secure folder: a folder of the
+     * store's own, which nothing else writes. A built site keeps them where its PHP keeps sessions.
+     */
+    define('QS_OAUTH_STORE_FOLDER', 'tmp/visitor-sessions');
+    /**
+     * How long a file of that folder may sit unused before it is removed (PHP's own collector, or the
+     * installation's session-sweep tool): thirty days, longer than the longest record the store is handed.
+     */
+    define('QS_OAUTH_STORE_KEEP_SECONDS', 30 * 86400);
+}
+
 if (!function_exists('storeOAuthState')) {
 
 /**
@@ -55,6 +68,22 @@ if (!function_exists('storeOAuthState')) {
 function _oauthEnsureSession(): void {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
+    }
+    // Inside an installation (a project previewed at /p/<id>/) the files go to the store's own folder, with the
+    // rules a session id is taken under pinned here: PHP's shared folder is collected at another application's
+    // pace, and an id comes from the cookie alone, never from an address, and is never one a caller invented.
+    if (defined('SECURE_FOLDER_PATH') && !defined('QS_BUILD_VERSION')) {
+        $folder = SECURE_FOLDER_PATH . '/' . QS_OAUTH_STORE_FOLDER;
+        if (!is_dir($folder)) {
+            @mkdir($folder, 0700, true);
+        }
+        if (is_dir($folder)) {
+            session_save_path($folder);
+            ini_set('session.gc_maxlifetime', (string) QS_OAUTH_STORE_KEEP_SECONDS);
+        }
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
     }
     session_name(QS_OAUTH_SESSION_COOKIE);
     session_set_cookie_params([

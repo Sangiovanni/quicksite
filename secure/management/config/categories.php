@@ -217,29 +217,14 @@ return [
         'commands' => ['help'],
     ],
 
-    // Session lifecycle + self-registration. Served pre-auth
-    // (index.php PUBLIC_COMMANDS) — each command is SELF-authenticating /
-    // self-gating (email+password / the refresh token itself / the
-    // registration flag + flood controls), so hasPermission never actually
-    // gates them; mapped here so the command↔category coverage stays 1:1.
-    'auth.session' => [
-        'scope' => 'global',
-        'access' => 'any',
-        'commands' => ['login', 'logoutSession', 'register'],
-    ],
-
-    // NOTE — account self-service, membership self-service and the two directory
-    // lookups are NOT commands. The command surface is a CLI for
-    // DEVELOPING A PROJECT; managing your login, getting into or out of a
-    // project, and looking a person up in order to invite them are none of those
-    // things. Four categories held them and were deleted with their last command
-    // rather than left empty: 'account.self' (changePassword, deleteMyAccount),
-    // 'users.lookup' (findUser), 'roles.read' (listRoles, getMyPermissions) and
-    // 'membership.self' (the eight invitation/request/notice verbs). They are
-    // served by /admin/self now; the logic lives in
-    // <secure>/admin/functions/{accountSelf,membershipSelf,directory}.php.
-    // All four were global + access 'any', so hasPermission contributed
-    // authentication and nothing else — which the shared admin gate establishes.
+    // NOTE — what is about a person is no command. The command surface is a CLI
+    // for DEVELOPING A PROJECT; signing in and out, an account's own operations,
+    // getting into or out of a project, and looking a person up in order to
+    // invite them are none of that. The account's operations are answered at the
+    // account door (/management/account/<name>) by the user interface;
+    // membership self-service, the two lookups and an account's footprint by
+    // /admin/self (<secure>/admin/functions/{accountSelf,membershipSelf,directory}.php).
+    // No category gates either: each recognizes its caller itself.
 
     // "My projects" surface (OUTPUT filtered to memberships; the command
     // itself is any-auth). Not getMySpaceUsage: a quota is a fact about an
@@ -276,15 +261,12 @@ return [
     // (The generateToken/listTokens/revokeToken trio went with the lifetime bearer
     // token; switchProject with the served-project concept it existed to repoint.)
     //
-    // ALSO GONE: 'system.read' (checkForUpdates) and 'projects.select'
-    // (setSelectedProject). The command surface is a CLI for DEVELOPING a project;
-    // an update check is about the installation and an editing pointer is panel
-    // state, so neither is a command. Both still work — the panel reaches them at
-    // /admin/api's update-check arm and /admin/state/selected-project — and both
-    // keep the permissions they had (any authenticated caller, membership still
-    // enforced for the project pointer). Their categories were deleted rather than
-    // left empty: the routes.php <-> categories.php 1:1 invariant cannot see an
-    // empty category and the /admin/command UI cannot use one.
+    // The project a person edits is panel state, not a command: the command
+    // surface is a CLI for DEVELOPING a project. The panel reaches that pointer at
+    // /admin/state/selected-project (any authenticated caller, membership still
+    // enforced). No category stays empty: the routes.php <-> categories.php 1:1
+    // invariant cannot see an empty category and the /admin/command UI cannot use
+    // one.
     //
     // AND WITH THEM: the 'disabled' category and the three commands it held
     // (createRole / editRole / deleteRole). The role set is FIXED — roles.php.example

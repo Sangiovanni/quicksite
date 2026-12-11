@@ -46,8 +46,8 @@ class AdminRouter {
      */
     private array $validPages = [
         'login',       // Authentication page
-        'register',    // Self-registration page (renders only when auth.php allows it)
-        'setup',       // First-run page (renders only while the user registry is empty)
+        'register',    // Registration page (renders only while the user interface offers registering)
+        'setup',       // First-run page (renders only while the first account waits)
         'dashboard',   // Main admin panel after login
         'command',     // Individual command pages
         'history',     // Command history — its own page, so the audit
@@ -74,26 +74,8 @@ class AdminRouter {
         'social-previews', // Social previews — the card a shared link gets, per platform, and the values it is drawn from
         'translations', // Translations — a site's words in every language, and its languages
         'builds',      // Builds — build / download / delete the project's single build
-        'optimize',    // Optimization Tools
-        'logout'       // Logout action — POST only (everywhere=1 ends the account's other sessions too)
+        'optimize'     // Optimization Tools
     ];
-
-    /**
-     * The cookie carrying the CSRF token of the UNAUTHENTICATED auth forms.
-     *
-     * Login, register and first-run run before any session exists, so they
-     * cannot borrow the per-session token every other admin page embeds. They
-     * use a double-submit pair instead: the server plants this cookie and the
-     * same value as a hidden field, and only accepts a POST where the two
-     * match. A foreign origin can make the browser send a cookie but can
-     * neither read it (HttpOnly) nor put its value in a form — and SameSite
-     * Strict means it is not even sent on a cross-site POST, so the comparison
-     * has nothing to compare and fails closed.
-     */
-    private const FORM_TOKEN_COOKIE = 'qs_form_token';
-
-    /** Memoised for the request, so one render never plants two tokens. */
-    private ?string $formToken = null;
 
     public function __construct() {
         // Before anything of the request is read: the user interface's
@@ -199,79 +181,15 @@ class AdminRouter {
     }
 
     /**
-     * The panel's session model: the PHP session IS the session.
-     * You log in on arrival and the browser session holds the login — there is
-     * no access token, no refresh token and no rotation. The panel learns who
-     * calls from the user interface (qs_caller_id()), which recognizes a page
-     * by its session cookie; the only thing
-     * it hands the browser is the per-session token pages embed so the admin
-     * JS can prove, on each management-API call, that it read a page of this
-     * session. "Remember me" simply gives the session cookie a lifetime.
-     */
-
-    /**
-     * Is the caller signed in? One resolution path — the same one the
-     * management API and surface B use — so a disabled account, a vanished
-     * account and a session killed elsewhere (generation bump) all stop
-     * rendering pages immediately rather than at some token's expiry.
+     * Is the caller signed in? The panel learns who calls from the user
+     * interface (qs_caller_id()), which recognizes a page by its own means: the
+     * shipped example by its session's cookie. One resolution path, the one the
+     * management API and a project's preview use, so a disabled account, an
+     * account that is gone and a session ended elsewhere all stop rendering
+     * pages at once.
      */
     public function isAuthenticated(): bool {
         return qs_caller_id() !== null;
-    }
-
-    /**
-     * Attempt a username + password login — the panel form's entry into the ONE
-     * shared credential-check path (qs_auth_attempt_login), followed by
-     * establishing the session. $remember gives the session cookie a lifetime
-     * so it survives a browser restart.
-     *
-     * Recorded in the security trail exactly as the `login` command records it
-     * (qs_security_log_signin): a success names the account, a refusal records
-     * only a keyed digest of the username typed.
-     *
-     * @return string|null null on success, else an error key:
-     *                     'invalid_credentials' | 'invalid_credentials:<seconds>'
-     *                     (the refusal that started a wait) | 'missing_fields'
-     *                     | 'throttled:<seconds>'
-     */
-    public function attemptLogin(string $username, string $password, bool $remember = false): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
-
-        // Distinguish an empty submission (stale cached form, autofill mishap)
-        // from wrong credentials — a real diagnostic for the user, and empty
-        // probes are not brute force. The management `login` command 400s the
-        // same case with validation.required, and neither records it.
-        if (trim($username) === '' || $password === '') {
-            return 'missing_fields';
-        }
-
-        $attempt = qs_auth_attempt_login($username, $password);
-        if (!$attempt['ok']) {
-            qs_security_log_signin($attempt, $username);
-            if ($attempt['error'] === 'throttled') {
-                return 'throttled:' . (int)($attempt['retry_after'] ?? 60);
-            }
-            if ($attempt['error'] === 'invalid_credentials' && !empty($attempt['retry_after'])) {
-                return 'invalid_credentials:' . (int)$attempt['retry_after'];
-            }
-            return $attempt['error'];
-        }
-
-        $user = $attempt['user'];
-        qs_session_establish((string)$user['id'], qs_user_generation($user), $remember);
-        qs_security_log_signin($attempt, $username, $remember);
-        return null;
-    }
-
-    /**
-     * Is self-registration currently allowed (auth.php
-     * registration.allow_self_registration)? Drives the register page's
-     * existence and the login page's register link.
-     */
-    public function isRegistrationOpen(): bool {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        return qs_registration_config()['allow_self_registration'];
     }
 
     /**
@@ -306,200 +224,12 @@ class AdminRouter {
     }
 
     /**
-     * Has this install been bootstrapped — i.e. does ANY account exist?
-     *
-     * The test is the REGISTRY BEING EMPTY, not users.php existing: a file that
-     * is present but holds no users is the same dead end, and loadUsersConfig()
-     * answers both cases identically. While this returns false there is nobody
-     * to log in as, so every admin URL renders the first-run page.
+     * Does the first account still wait? The user interface says so (offers():
+     * first_run). While it does there is nobody to sign in as, so every admin
+     * URL renders the first-run page.
      */
     public function needsFirstRun(): bool {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        return (loadUsersConfig()['users'] ?? []) === [];
-    }
-
-    /**
-     * Attempt the FIRST-RUN account creation — the page's entry into the
-     * shared bootstrap gate (qs_auth_attempt_setup). Authorisation is the setup
-     * token the deployer reads off disk; the flag governing public
-     * self-registration is deliberately not consulted (creating the first
-     * account is an installation step, and must work on a default install).
-     *
-     * On success a one-shot flash is set for the login page's banner, in a
-     * session id regenerated for it, and the creation is recorded in the
-     * security trail as `account.created` — the event the `register` command
-     * writes. No auto-login: the login page stays the single session-establishing
-     * point.
-     *
-     * The form asks for the password twice; the two must match before the gate is
-     * even asked, so a slip costs no throttle budget — the same safeguard as the
-     * register form's.
-     *
-     * @return string|null null on success, else an error key:
-     *                     'setup_complete' | 'missing_fields' | 'password_mismatch' |
-     *                     'invalid_token' | 'invalid_token:<seconds>' (the refusal that
-     *                     started a wait) | 'invalid_username' | 'name_equals_username' |
-     *                     'password_too_short:<min>' | 'throttled:<seconds>' | 'server'
-     */
-    public function attemptSetup(string $name, string $username, string $password, string $passwordConfirm, string $token): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
-        qs_session_boot(true); // the one-shot flash below rides the same session
-
-        if ($password === '' || $passwordConfirm === '') {
-            return 'missing_fields';
-        }
-        if ($password !== $passwordConfirm) {
-            return 'password_mismatch';
-        }
-
-        $attempt = qs_auth_attempt_setup($name, $username, $password, $token);
-        if ($attempt['ok']) {
-            qs_security_log(QS_SEC_ACCOUNT_CREATED, ['via' => 'first_run'], (string)$attempt['userId']);
-            // Carries the username the operator just chose, so the login page
-            // can pre-fill it. Shown once (see QS_SETUP_FLASH). Written into a
-            // fresh id: whatever id this browser arrived with, nobody else can
-            // hold the one the note lives in.
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_regenerate_id(true);
-            }
-            $_SESSION[QS_SETUP_FLASH] = strtolower(trim($username));
-            return null;
-        }
-        if ($attempt['error'] === 'throttled') {
-            return 'throttled:' . (int)($attempt['retry_after'] ?? 60);
-        }
-        if ($attempt['error'] === 'invalid_token' && !empty($attempt['retry_after'])) {
-            return 'invalid_token:' . (int)$attempt['retry_after'];
-        }
-        if ($attempt['error'] === 'password_too_short') {
-            return 'password_too_short:' . (int)($attempt['min_length'] ?? 12);
-        }
-        return $attempt['error'];
-    }
-
-    /**
-     * Attempt a self-registration — the register page's entry into the ONE
-     * shared gate (qs_auth_attempt_register, also behind the public `register`
-     * command). The server assigns the username; on success it is left in this
-     * browser's session for the login page, which shows it with a warning to
-     * save it until a sign-in succeeds in this browser, for QS_REGISTER_FLASH_TTL
-     * at most (QS_REGISTER_FLASH). The id is regenerated before the note is
-     * written, so it lands in a session no one else has ever held — not one a
-     * visitor was handed by somebody else. No auto-login: the login page stays
-     * the single session-establishing point. The creation is recorded in the
-     * security trail as the `register` command records it.
-     *
-     * The form asks for the password twice; the two must match before the gate is
-     * even asked, so a slip costs no registration budget. The public `register`
-     * command takes it once — the repeat is this form's own safeguard.
-     *
-     * @return string|null null on success, else an error key:
-     *                     'registration_disabled' | 'registration_closed' |
-     *                     'setup_required' | 'missing_fields' | 'password_mismatch' |
-     *                     'password_too_short:<min>' | 'throttled:<seconds>' | 'server'
-     */
-    public function attemptRegister(string $name, string $password, string $passwordConfirm): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
-        qs_session_boot(true); // the flash below rides the same session
-
-        if (trim($name) === '' || $password === '' || $passwordConfirm === '') {
-            return 'missing_fields';
-        }
-        if ($password !== $passwordConfirm) {
-            return 'password_mismatch';
-        }
-
-        $attempt = qs_auth_attempt_register($name, $password);
-        if ($attempt['ok']) {
-            // Naming the account by id, never by username — as the command does.
-            qs_security_log(QS_SEC_ACCOUNT_CREATED, ['via' => 'self_registration'], (string)$attempt['userId']);
-            // The person never chose this username and has not seen it yet, so
-            // the only copy they can reach is this one. It goes into the session
-            // and nowhere else — not the redirect URL, not a cookie of its own —
-            // and into a session id minted here, not whichever id the browser
-            // arrived with: one planted by someone else would let them read it.
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_regenerate_id(true);
-            }
-            qs_register_note_set($attempt['username']);
-            return null;
-        }
-        if ($attempt['error'] === 'throttled') {
-            return 'throttled:' . (int)($attempt['retry_after'] ?? 60);
-        }
-        if ($attempt['error'] === 'password_too_short') {
-            return 'password_too_short:' . (int)($attempt['min_length'] ?? 12);
-        }
-        return $attempt['error'];
-    }
-
-    /**
-     * The CSRF token for the unauthenticated auth forms (login / register /
-     * first-run), planting the cookie half of the pair if it is not there yet.
-     *
-     * MUST be reached before any output — planting means Set-Cookie. dispatch()
-     * primes it for exactly those three pages, so a template calling this
-     * always finds the value already minted and never depends on whether the
-     * page has begun flushing.
-     *
-     * An existing well-shaped cookie is REUSED rather than replaced: two login
-     * tabs open at once must both stay submittable, and re-minting on every
-     * render would silently invalidate whichever form was drawn first.
-     */
-    public function formToken(): string {
-        if ($this->formToken !== null) {
-            return $this->formToken;
-        }
-        $existing = (string)($_COOKIE[self::FORM_TOKEN_COOKIE] ?? '');
-        if (preg_match('/^[0-9a-f]{64}$/D', $existing) === 1) {
-            $this->formToken = $existing;
-            return $this->formToken;
-        }
-
-        $this->formToken = bin2hex(random_bytes(32));
-        if (!headers_sent()) {
-            // Path from the panel's own base so an install under a public
-            // folder space (PUBLIC_FOLDER_SPACE) scopes the cookie to its real
-            // admin prefix instead of a '/admin' that does not exist there.
-            $path = parse_url($this->getBaseUrl(), PHP_URL_PATH);
-            require_once SECURE_FOLDER_PATH . '/src/functions/requestRuntime.php';
-            setcookie(self::FORM_TOKEN_COOKIE, $this->formToken, [
-                'expires'  => 0, // dies with the browser session
-                'path'     => is_string($path) && $path !== '' ? $path : '/admin',
-                'secure'   => qs_request_is_https(), // the one scheme test, as every cookie
-                'httponly' => true,
-                'samesite' => 'Strict',
-            ]);
-        }
-        return $this->formToken;
-    }
-
-    /**
-     * Does a submitted auth-form token match the one planted in the browser?
-     *
-     * Compared against the COOKIE THE REQUEST CARRIED, never against
-     * formToken() — that would happily compare a freshly minted value with
-     * itself and authorise everything. A missing cookie is a failure, which is
-     * precisely the cross-site case.
-     */
-    public function formTokenValid(string $submitted): bool {
-        $planted = (string)($_COOKIE[self::FORM_TOKEN_COOKIE] ?? '');
-        return $planted !== '' && $submitted !== '' && hash_equals($planted, $submitted);
-    }
-
-    /**
-     * Does a submitted value match THIS session's per-session token?
-     *
-     * The signed-in half of the same idea: pages already embed that token for
-     * the admin JS, so a form on a rendered page can prove the same thing an
-     * API call proves — that whoever built the request could read a page of
-     * this session. Used by the logout form.
-     */
-    public function sessionTokenValid(string $submitted): bool {
-        $token = (string)$this->getToken();
-        return $token !== '' && $submitted !== '' && hash_equals($token, $submitted);
+        return qs_user_offers()['first_run'];
     }
 
     /**
@@ -663,40 +393,6 @@ class AdminRouter {
     }
 
     /**
-     * Log the panel out.
-     *
-     * $everywhere also bumps the account's session generation, which ends every
-     * OTHER session of this user — a second browser, a phone, a session left
-     * open at work — on its next request. That is the whole mechanism: one
-     * integer on the user record, compared on every request. There is no session
-     * index to walk and nothing to clean up afterwards.
-     *
-     * Recorded in the security trail as `auth.signout`, with the payload the
-     * `logoutSession` command writes, while the caller's identity is still
-     * resolved — before the session is destroyed.
-     */
-    public function clearToken(bool $everywhere = false): void {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
-
-        $callerId = qs_caller_id();
-        $othersEnded = false;
-        if ($everywhere && $callerId !== null) {
-            $othersEnded = qs_user_bump_generation($callerId) !== null;
-        }
-        if ($callerId !== null) {
-            qs_security_log(
-                QS_SEC_SIGNOUT,
-                ['everywhere' => $everywhere, 'other_sessions_ended' => $othersEnded],
-                $callerId,
-                qs_public_user_ref($callerId)['name']
-            );
-        }
-
-        qs_session_destroy();
-    }
-
-    /**
      * Get the base URL for the admin panel
      */
     public function getBaseUrl(): string {
@@ -739,37 +435,31 @@ class AdminRouter {
     }
 
     /**
+     * Send the browser to an address outside the panel: where the user interface
+     * says a person signs in, or keeps their account. The address is one the
+     * engine checked against the contract's shape (QuickSite\People::offers()):
+     * http:// or https:// and a host, or a path from /, in an address's own
+     * characters, so it can break no header.
+     */
+    private function leave(string $address): void {
+        header('Cache-Control: no-store');
+        header('Location: ' . $address);
+        exit;
+    }
+
+    /**
      * Dispatch the request to the appropriate handler
      */
     public function dispatch(): void {
-        // Handle logout. `everywhere=1` also ends the account's OTHER sessions
-        // (the account menu offers it as a second action next to the plain logout).
-        //
-        // POST + the per-session token, not a GET link: ending a session is a
-        // state change, and as a GET any foreign page could spend one <img> tag
-        // signing the user out of the panel. The token is the same proof the
-        // management API requires — readable only from a page of this session.
-        // Anything that is not that pair is not a logout request, so nothing is
-        // ended and the caller simply goes back where they belong (idempotent:
-        // a caller with no session lands on the login page either way).
-        if ($this->page === 'logout') {
-            $submitted = (string)($_POST['session_token'] ?? '');
-            if ($_SERVER['REQUEST_METHOD'] === 'POST' && $this->sessionTokenValid($submitted)) {
-                $this->clearToken((string)($_POST['everywhere'] ?? '') === '1');
-                $this->redirect('login');
-            }
-            $this->redirect($this->isAuthenticated() ? 'dashboard' : 'login');
-        }
-
         // Legacy: ai-settings -> ai-connections (the page was renamed).
         if ($this->page === 'ai-settings') {
             $this->redirect('ai-connections');
         }
 
-        // FIRST RUN. With an empty user registry there is nobody to log in
-        // as, so every admin URL lands on the first-run page instead of a login
+        // FIRST RUN. While the first account waits there is nobody to sign in
+        // as, so every admin URL lands on the first-run page instead of a sign-in
         // form that cannot work. The moment an account exists the page is dead:
-        // /admin/setup redirects to login, and the underlying gate refuses
+        // /admin/setup redirects to login, and the account door refuses
         // independently (this redirect is navigation, never the security check).
         if ($this->needsFirstRun()) {
             if ($this->page !== 'setup') {
@@ -789,10 +479,23 @@ class AdminRouter {
             $this->redirect('dashboard');
         }
 
-        // The register page exists ONLY while self-registration is allowed
-        // (server-side gate — the command enforces the same flag independently).
-        if ($this->page === 'register' && !$this->isRegistrationOpen()) {
+        // Signing in is this installation's own only while the user interface
+        // offers it. Where it gives an address to sign in elsewhere, the browser
+        // goes there; with none, the sign-in page says that it is not offered.
+        if ($this->page === 'login' && !qs_user_offered('signIn') && qs_user_offers()['sign_in_elsewhere'] !== null) {
+            $this->leave(qs_user_offers()['sign_in_elsewhere']);
+        }
+
+        // The register page exists ONLY while registering is offered (the
+        // account door refuses the operation independently).
+        if ($this->page === 'register' && !qs_user_offered('register')) {
             $this->redirect('login');
+        }
+
+        // A person's account may be elsewhere: the panel's own page is then not
+        // shown, and its address leads there.
+        if ($this->page === 'account' && qs_user_offers()['account_elsewhere'] !== null) {
+            $this->leave(qs_user_offers()['account_elsewhere']);
         }
 
         // History has its own page, off the command console. The old
@@ -824,14 +527,6 @@ class AdminRouter {
             $this->redirect('dashboard?noproject=1');
         }
 
-        // The auth forms' CSRF token rides a cookie, so it has to be planted
-        // before the first byte of the page. Priming it here — not inside the
-        // templates, which run once the layout has begun emitting — is what
-        // keeps that Set-Cookie reachable regardless of output buffering.
-        if (in_array($this->page, ['login', 'register', 'setup'], true)) {
-            $this->formToken();
-        }
-
         // Anything outside the declared namespace is not a page.
         // Placed AFTER the authentication gate on purpose: an unauthenticated
         // caller keeps getting the same redirect to /admin/login for every
@@ -860,10 +555,9 @@ class AdminRouter {
      * Render the current page
      */
     private function render(): void {
-        // Admin pages embed the per-session token (and the login page is a
-        // credential form) — they must never come out of a cache. Also
-        // prevents a stale login form from an older version (old token field)
-        // being resurrected by the browser and posting empty username/password.
+        // Admin pages embed the token the page's scripts send back (and the
+        // sign-in page is a credential form): they must never come out of a
+        // cache.
         if (!headers_sent()) {
             header('Cache-Control: no-store');
         }
@@ -898,10 +592,9 @@ class AdminRouter {
             $templatePath = SECURE_FOLDER_PATH . '/admin/templates/pages/404.php';
         }
         
-        // The page is rendered into a buffer of its own: a template that answers its form (sign-in, register and first
-        // run set the session cookie and redirect from inside the template) sends its headers after the layout has
-        // written the page's head, whatever php.ini's output_buffering is (4096 bytes on many hosts, off on others).
-        // PHP sends the buffer when the request ends.
+        // The page is rendered into a buffer of its own: a template that sends a header (a status, a redirect) does it
+        // after the layout has written the page's head, whatever php.ini's output_buffering is (4096 bytes on many
+        // hosts, off on others). PHP sends the buffer when the request ends.
         ob_start();
 
         // Load the layout with the page content

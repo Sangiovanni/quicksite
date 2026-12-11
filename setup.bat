@@ -23,7 +23,7 @@ REM   2. Secure folder name   - rename/nest the engine folder for obscurity
 REM   3. URL space            - serve from a subdirectory (http://domain/web/)
 REM   4. Environment          - production (default) or development
 REM   5. Self-registration    - may visitors create their own accounts?
-REM   6. Setup token          - read the first-run credential off disk
+REM   6. Setup key            - read the first-run credential off disk
 REM   7. Storage quotas       - per-account size and upload-rate ceilings
 REM   8. Command console      - offer the raw command runner at /admin/command?
 REM   9. Default language     - the language a new project starts in
@@ -32,7 +32,8 @@ REM                             you out
 REM  11. Embed security page  - show the embed policy's page in the panel?
 REM
 REM Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5
-REM and 7-11 write config files under the secure folder. Item 6 only reads.
+REM and 7-11 write config files under the secure folder: items 5 and 10 the
+REM account settings, user\settings\accounts.php. Item 6 only reads.
 REM
 REM Before anything else, it checks the PHP version: older than 8.3, it stops.
 REM
@@ -44,7 +45,7 @@ REM     redirect a file: setup.bat < answers.txt
 REM
 REM WHAT THIS SCRIPT CANNOT DO: create your account. No account exists yet, so
 REM there is nobody to be one. That happens in the browser at /admin/, and the
-REM setup token (item 6) is what authorises it - see the notes there.
+REM setup key (item 6) is what authorises it - see the notes there.
 REM ==========================================================
 
 setlocal enabledelayedexpansion
@@ -175,7 +176,7 @@ echo     2^) Rename the secure folder
 echo     3^) Change the URL space / prefix
 echo     4^) Switch environment (development / production)
 echo     5^) Turn self-registration on / off
-echo     6^) Show my setup token
+echo     6^) Show my setup key
 echo     7^) Storage quotas (per user)
 echo     8^) Offer / withhold the command console ^(/admin/command^)
 echo     9^) Default language for new projects
@@ -287,11 +288,11 @@ echo   Next steps:
 echo     1. Point your vhost DocumentRoot at the public folder
 echo     2. Restart your web server
 echo     3. Load http://your-domain/admin/ once - this creates the config
-echo        files and mints your setup token
+echo        files and writes your setup key
 echo     4. On nginx: the page that appears tells you which file to include
 echo        in your server block; add it and reload nginx. On Apache: nothing
 echo        to do.
-echo     5. Run setup.bat again and choose item 6 to read your setup token,
+echo     5. Run setup.bat again and choose item 6 to read your setup key,
 echo        then create your first account on the /admin/ page.
 echo.
 echo   That first account becomes the owner of the starter project, so the
@@ -423,8 +424,13 @@ goto :eof
 :read_state
 set "CONFIG_DIR=!SECURE_DIR!\management\config"
 set "ENV_FILE=!CONFIG_DIR!\environment.php"
-set "AUTH_FILE=!CONFIG_DIR!\auth.php"
-set "TOKEN_FILE=!CONFIG_DIR!\setup-token.txt"
+REM The account settings (items 5 and 10). The deployer's accounts.php returns
+REM only the keys it changes; every other key keeps the value of the shipped
+REM accounts.php.example, which is never edited.
+set "SETTINGS_FILE=!SECURE_DIR!\user\settings\accounts.php"
+set "SETTINGS_SHIPPED=!SECURE_DIR!\user-examples\settings\accounts.php.example"
+set "KEY_FILE=!SECURE_DIR!\data\user-examples\setup-key.txt"
+set "ACCOUNTS_FILE=!SECURE_DIR!\data\user-examples\accounts.json"
 
 if "!PUBLIC_SPACE!"=="" (
     set "SPACE_LABEL=(none) - served from the domain root"
@@ -449,12 +455,7 @@ if exist "!QUOTA_FILE!" (
     findstr /c:"'max_total_bytes' => 0," "!QUOTA_FILE!" >nul 2>&1 && findstr /c:"'max_uploads'    => 0," "!QUOTA_FILE!" >nul 2>&1 && set "QUOTA_LABEL=no storage ceiling, no upload rate  (quota.php present; it also holds the size caps and the write rate)"
 )
 
-set "SELFREG_LABEL=off  (default - auth.php not created yet)"
-if exist "!AUTH_FILE!" (
-    set "SELFREG_LABEL=off  (value unreadable - check auth.php)"
-    findstr /c:"'allow_self_registration' => false" "!AUTH_FILE!" >nul 2>&1 && set "SELFREG_LABEL=off"
-    findstr /c:"'allow_self_registration' => true" "!AUTH_FILE!" >nul 2>&1 && set "SELFREG_LABEL=on   (anyone may create an account at /admin/register)"
-)
+call :selfreg_read
 
 REM ABSENT MEANS ALLOWED here. The console writes nothing and grants nothing:
 REM every command it lists is already reachable at /management/ by any caller
@@ -498,12 +499,9 @@ set "DEFLANG_EFFECTIVE=en"
 set "DEFLANG_LABEL=en   (default - default-language.php not created yet)"
 if exist "!DEFLANG_FILE!" call :deflang_read
 
-REM The idle sign-out: auth.php's session.idle_ttl, in seconds. ABSENT MEANS 1
-REM DAY, and the engine never goes below 5 minutes.
-set "IDLE_SECS="
-set "IDLE_EFFECTIVE=86400"
-set "IDLE_LABEL=1 day  (default - auth.php not created yet)"
-if exist "!AUTH_FILE!" call :idle_read
+REM The idle sign-out: accounts.php's session_idle_minutes, in minutes. ABSENT
+REM MEANS THE SHIPPED VALUE, 1 day.
+call :idle_read
 goto :eof
 
 REM The code default-language.php names, when it is one the list holds. The
@@ -538,25 +536,117 @@ findstr /r /c:"\"!DL_CODE!\" *:" "!LANGLIST_FILE!" >nul 2>&1
 if errorlevel 1 exit /b 1
 exit /b 0
 
-REM The value from its own line, which starts with the key - written '.idle_ttl.'
-REM so no single quote reaches the for /f command line, as deflang_read does: a
-REM value the file's comments quote is not the setting. The label tells "no
-REM auth.php yet" from "an auth.php that sets none", and says when a value is
-REM under the minimum the engine raises it to.
+REM SI_VALUE: the value on key SI_KEY's own line in file SI_FILE - optional
+REM spaces, the quoted key, =>, the value, a comma - or empty when the file or
+REM the line is absent. /b anchors it at the start of the line, so a
+REM commented-out line never counts; the quotes around the key are written '.'
+REM so no single quote reaches the for /f command line, as deflang_read does.
+:setting_in
+set "SI_VALUE="
+if not exist "!SI_FILE!" goto :eof
+for /f "tokens=2 delims=>," %%a in ('findstr /b /r /c:" *.!SI_KEY!. *=>.*," "!SI_FILE!" 2^>nul') do if not defined SI_VALUE set "SI_VALUE=%%a"
+if defined SI_VALUE set "SI_VALUE=!SI_VALUE: =!"
+goto :eof
+
+REM Self-registration as it applies: the deployer's line when it has one, the
+REM shipped file's line otherwise, off when neither file sets it.
+:selfreg_read
+set "SI_KEY=register"
+set "SI_FILE=!SETTINGS_FILE!"
+call :setting_in
+set "SR_SRC="
+if not defined SI_VALUE (
+    set "SR_SRC=default - accounts.php does not set it"
+    set "SI_FILE=!SETTINGS_SHIPPED!"
+    call :setting_in
+)
+if not defined SI_VALUE set "SI_VALUE=false"
+set "SELFREG_LABEL=?    (value unreadable - check accounts.php)"
+if /i "!SI_VALUE!"=="false" (
+    if defined SR_SRC (set "SELFREG_LABEL=off  (!SR_SRC!)") else (set "SELFREG_LABEL=off")
+)
+if /i "!SI_VALUE!"=="true" (
+    if defined SR_SRC (set "SELFREG_LABEL=on   (!SR_SRC!; anyone may create an account at /admin/register)") else (set "SELFREG_LABEL=on   (anyone may create an account at /admin/register)")
+)
+goto :eof
+
+REM The idle sign-out. IDLE_SET: what the deployer's accounts.php sets, as
+REM written, or empty. IDLE_EFFECTIVE: what applies, in minutes - the
+REM deployer's value, the shipped one without it, 1 day when neither file sets
+REM one. The label tells "accounts.php sets it" from "the shipped value
+REM applies", and says when a value is one the engine refuses: a number of
+REM minutes outside 5 to 43200 stops QuickSite until it is fixed.
 :idle_read
-set "IDLE_LABEL=1 day  (default - auth.php does not set it)"
-for /f "tokens=2 delims=>," %%a in ('findstr /r /c:"^ *.idle_ttl. *=> *[0-9][0-9]*," "!AUTH_FILE!" 2^>nul') do if not defined IDLE_SECS set "IDLE_SECS=%%a"
-if not defined IDLE_SECS goto :eof
-set "IDLE_SECS=!IDLE_SECS: =!"
-set "IW_SECS=!IDLE_SECS!"
+set "SI_KEY=session_idle_minutes"
+set "SI_FILE=!SETTINGS_FILE!"
+call :setting_in
+set "IDLE_SET=!SI_VALUE!"
+set "IV_VALUE=!IDLE_SET!"
+if not defined IV_VALUE (
+    set "SI_FILE=!SETTINGS_SHIPPED!"
+    call :setting_in
+    set "IV_VALUE=!SI_VALUE!"
+)
+call :idle_in_range
+set "IDLE_EFFECTIVE=1440"
+if "!IV_OK!"=="1" set "IDLE_EFFECTIVE=!IV_NUM!"
+set /a IW_SECS=IDLE_EFFECTIVE * 60
 call :idle_words
-if !IDLE_SECS! LSS 300 (
-    set "IDLE_EFFECTIVE=300"
-    set "IDLE_LABEL=5 minutes  (auth.php says !IDLE_WORDS!; the engine never goes below 5 minutes)"
+if not defined IDLE_SET (
+    set "IDLE_LABEL=!IDLE_WORDS!  (default - accounts.php does not set it)"
     goto :eof
 )
-set "IDLE_EFFECTIVE=!IDLE_SECS!"
+if not "!IV_OK!"=="1" (
+    set "IDLE_LABEL=?  (accounts.php says !IDLE_SET!; the engine accepts 5 to 43200 minutes - check accounts.php)"
+    goto :eof
+)
 set "IDLE_LABEL=!IDLE_WORDS!"
+goto :eof
+
+REM IV_OK=1 when IV_VALUE is a whole number of minutes the engine accepts, 5 to
+REM 43200 (30 days), with IV_NUM that number without leading zeros (which set /a
+REM and if would read as octal).
+:idle_in_range
+set "IV_OK=0"
+set "IV_NUM=!IV_VALUE!"
+if not defined IV_NUM goto :eof
+for /f "delims=0123456789" %%x in ("!IV_NUM!") do goto :eof
+if not "!IV_NUM:~5!"=="" goto :eof
+:idle_in_range_strip
+if "!IV_NUM:~0,1!"=="0" if not "!IV_NUM!"=="0" (
+    set "IV_NUM=!IV_NUM:~1!"
+    goto :idle_in_range_strip
+)
+if !IV_NUM! LSS 5 goto :eof
+if !IV_NUM! GTR 43200 goto :eof
+set "IV_OK=1"
+goto :eof
+
+REM Sets key SW_KEY to the PHP value SW_VALUE in the deployer's accounts.php:
+REM replaces the key's line when the file has one, or inserts it just before
+REM the closing ];. No other line changes. The folders and the file are created
+REM when missing. The caller reads the value back to know it worked. Every
+REM '<' and '>' below sits inside double quotes, which is what stops cmd
+REM reading it as a redirect.
+:setting_write
+if not exist "!SECURE_DIR!\user\settings" mkdir "!SECURE_DIR!\user\settings" 2>nul
+set "PS_SET_TEMP=%TEMP%\qs_setup_settings.ps1"
+echo $f = '!SETTINGS_FILE!' > "%PS_SET_TEMP%"
+echo $k = '!SW_KEY!' >> "%PS_SET_TEMP%"
+echo $v = '!SW_VALUE!' >> "%PS_SET_TEMP%"
+echo $u = New-Object System.Text.UTF8Encoding $false >> "%PS_SET_TEMP%"
+echo $t = "<?php`n// The settings of the accounts and sessions this installation changes. Each key here replaces the shipped value`n// (<secure>/user-examples/settings/accounts.php.example); a key left out keeps it.`nreturn [`n];`n" >> "%PS_SET_TEMP%"
+echo if (Test-Path -LiteralPath $f) { $t = [IO.File]::ReadAllText($f, $u) } >> "%PS_SET_TEMP%"
+echo if ($t.EndsWith("`n")) { $t = $t.Substring(0, $t.Length - 1) } >> "%PS_SET_TEMP%"
+echo $a = [Collections.Generic.List[string]]($t -split "`n") >> "%PS_SET_TEMP%"
+echo $line = "    '" + $k + "' => " + $v + "," >> "%PS_SET_TEMP%"
+echo $pat = "^\s*'" + $k + "'\s*=>\s*[^,]*[^,\s]\s*," >> "%PS_SET_TEMP%"
+echo $hit = $false; $at = -1 >> "%PS_SET_TEMP%"
+echo for ($i = 0; $i -lt $a.Count; $i++) { if ($a[$i] -cmatch $pat) { $a[$i] = $line; $hit = $true } elseif ($a[$i] -match "^\s*\];\s*$") { $at = $i } } >> "%PS_SET_TEMP%"
+echo if (-not $hit) { if ($at -lt 0) { exit 3 }; $a.Insert($at, $line) } >> "%PS_SET_TEMP%"
+echo [IO.File]::WriteAllText($f, (($a -join "`n") + "`n"), $u) >> "%PS_SET_TEMP%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SET_TEMP%" <nul >nul 2>&1
+del "%PS_SET_TEMP%" 2>nul
 goto :eof
 
 REM IDLE_WORDS: IW_SECS seconds in the largest unit that holds them whole - 86400
@@ -639,7 +729,7 @@ REM widen it, which is the whole reason it is here rather than per project.
 REM
 REM Created from the shipped .example the first time setup runs, and NEVER
 REM overwritten afterwards, so a deployer's own edits are safe (same rule as
-REM auth.php / roles.php). An absent file means the strictest sandbox - every
+REM roles.php). An absent file means the strictest sandbox - every
 REM embed blocked - so the .example ships the YouTube default (a common host).
 :maybe_create_embed_policy
 set "QS_EMBED_DIR=!SECURE_DIR!\management\config"
@@ -1075,12 +1165,12 @@ echo.
 echo   off  accounts are created by you, from the panel. This is the
 echo        default, and what a private install wants.
 echo   on   anyone who can reach /admin/register can make an account,
-echo        subject to the per-IP and per-hour limits in auth.php.
+echo        subject to the per-address and per-hour limits in accounts.php.
 echo.
 echo   Currently: !SELFREG_LABEL!
 echo.
 echo   Either way, the FIRST account is created from the first-run page
-echo   using the setup token - self-registration never bootstraps an
+echo   using the setup key - self-registration never bootstraps an
 echo   install.
 echo.
 
@@ -1091,37 +1181,24 @@ set "REG_VALUE=false"
 if /i "!ANSWER!"=="y" set "REG_VALUE=true"
 if /i "!ANSWER!"=="yes" set "REG_VALUE=true"
 
-if not exist "!CONFIG_DIR!" (
-    echo   X Error: config folder not found: !CONFIG_DIR!
+if not exist "!SECURE_DIR!" (
+    echo   X Error: secure folder not found: !SECURE_DIR!
     goto :eof
 )
 
-REM auth.php does not exist yet on a fresh clone - the engine creates it from
-REM the .example on the first page load. Creating it here is the same copy,
-REM done earlier; the engine's copy is create-if-absent and leaves ours alone.
-if not exist "!AUTH_FILE!" (
-    if not exist "!CONFIG_DIR!\auth.php.example" (
-        echo   X Error: neither auth.php nor auth.php.example is present
-        echo     !CONFIG_DIR!
-        goto :eof
-    )
-    copy /y "!CONFIG_DIR!\auth.php.example" "!AUTH_FILE!" >nul
-)
+REM accounts.php does not exist on a fresh clone: it is created holding this
+REM one key, and every other key keeps the shipped value.
+set "SW_KEY=register"
+set "SW_VALUE=!REG_VALUE!"
+call :setting_write
 
-set "PS_CFG_TEMP=%TEMP%\qs_setup_reg.ps1"
-echo $f = '!AUTH_FILE!' > "%PS_CFG_TEMP%"
-echo $v = '!REG_VALUE!' >> "%PS_CFG_TEMP%"
-echo $c = Get-Content $f -Raw -Encoding UTF8 >> "%PS_CFG_TEMP%"
-echo $c = $c -replace "'allow_self_registration'\s*=>\s*\w+", ("'allow_self_registration' => " + $v) >> "%PS_CFG_TEMP%"
-echo [IO.File]::WriteAllText($f, $c, (New-Object System.Text.UTF8Encoding $false)) >> "%PS_CFG_TEMP%"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_CFG_TEMP%" <nul >nul 2>&1
-del "%PS_CFG_TEMP%" 2>nul
-
-findstr /c:"'allow_self_registration' => !REG_VALUE!" "!AUTH_FILE!" >nul 2>&1
-if errorlevel 1 (
+set "SI_KEY=register"
+set "SI_FILE=!SETTINGS_FILE!"
+call :setting_in
+if not "!SI_VALUE!"=="!REG_VALUE!" (
     echo   X Could not set the value automatically.
-    echo     Edit this file by hand and set 'allow_self_registration' =^> !REG_VALUE!:
-    echo     !AUTH_FILE!
+    echo     Edit this file by hand and set 'register' =^> !REG_VALUE!:
+    echo     !SETTINGS_FILE!
     goto :eof
 )
 if /i "!REG_VALUE!"=="true" (
@@ -1333,28 +1410,26 @@ goto :eof
 REM ==========================================================
 REM Item 10 - idle sign-out
 REM ==========================================================
-REM How long a session may go unused before the panel signs it out: auth.php's
-REM session.idle_ttl, in seconds. The login page states it under "Keep me signed
-REM in". A free-text value, so Enter KEEPS what is there (item 9's rule). The
-REM answer is a number and m, h or d, at least 5 minutes - the engine's own
-REM minimum - and written as seconds.
+REM How long a session may go unused before the panel signs it out: the key
+REM session_idle_minutes of accounts.php, in minutes. A free-text value, so
+REM Enter KEEPS what is there (item 9's rule). The answer is a number and m, h
+REM or d, from 5 minutes to 30 days - the range the engine accepts - and
+REM written as minutes.
 REM
-REM ABSENT MEANS 1 DAY, and choosing 1 day when auth.php does not exist yet
-REM LEAVES IT ABSENT (item 9's rule). Otherwise auth.php is created from its
-REM .example as item 5 creates it, and only the number on the idle_ttl line
-REM changes.
+REM ABSENT MEANS THE SHIPPED VALUE, and choosing that value when accounts.php
+REM does not set the key LEAVES IT UNSET (item 9's rule). Otherwise the key's
+REM line is written as item 5 writes its own.
 :item_idle
 call :read_state
 echo.
 echo Idle sign-out
 echo.
-echo   How long the admin panel may go unused before it signs you out. Ticking
-echo   "Keep me signed in" keeps a session across browser restarts, never past
-echo   this limit; the login page states it under that box.
+echo   How long the admin panel may go unused before it signs you out. A session
+echo   survives a browser restart, never this limit.
 echo.
 echo   Currently: !IDLE_LABEL!
 echo.
-set "IW_SECS=!IDLE_EFFECTIVE!"
+set /a IW_SECS=IDLE_EFFECTIVE * 60
 call :idle_words
 
 set "ID_ANSWER="
@@ -1387,60 +1462,48 @@ if "!ID_NUM:~0,1!"=="0" if not "!ID_NUM!"=="0" (
     goto :idle_strip
 )
 set "ID_UNIT=!ID_ANSWER:~-1!"
-set "ID_MULT=60"
-if /i "!ID_UNIT!"=="h" set "ID_MULT=3600"
-if /i "!ID_UNIT!"=="d" set "ID_MULT=86400"
-set /a ID_SECS=ID_NUM * ID_MULT
+set "ID_MULT=1"
+if /i "!ID_UNIT!"=="h" set "ID_MULT=60"
+if /i "!ID_UNIT!"=="d" set "ID_MULT=1440"
+set /a ID_MINS=ID_NUM * ID_MULT
 
-if !ID_SECS! LSS 300 (
+if !ID_MINS! LSS 5 (
     echo   X The shortest idle sign-out is 5 minutes.
     echo     Nothing was written.
     goto :eof
 )
-
-if not exist "!CONFIG_DIR!" (
-    echo   X Error: config folder not found: !CONFIG_DIR!
+if !ID_MINS! GTR 43200 (
+    echo   X The longest idle sign-out is 30 days.
+    echo     Nothing was written.
     goto :eof
 )
 
-if "!ID_SECS!"=="86400" if not exist "!AUTH_FILE!" (
+if not exist "!SECURE_DIR!" (
+    echo   X Error: secure folder not found: !SECURE_DIR!
+    goto :eof
+)
+
+if not defined IDLE_SET if "!ID_MINS!"=="!IDLE_EFFECTIVE!" (
+    set /a IW_SECS=ID_MINS * 60
+    call :idle_words
     echo.
-    echo   + Idle sign-out stays 1 day - auth.php left absent, which is what a
-    echo     fresh install has.
+    echo   + Idle sign-out stays !IDLE_WORDS! - the shipped value; accounts.php
+    echo     left without the key, which is what a fresh install has.
     goto :eof
 )
 
-REM auth.php does not exist yet on a fresh clone - item 5 says why creating it
-REM here is safe.
-if not exist "!AUTH_FILE!" (
-    if not exist "!CONFIG_DIR!\auth.php.example" (
-        echo   X Error: neither auth.php nor auth.php.example is present
-        echo     !CONFIG_DIR!
-        goto :eof
-    )
-    copy /y "!CONFIG_DIR!\auth.php.example" "!AUTH_FILE!" >nul
-)
-
-REM Anchored to the start of a line ((?m)^), and only the number changes: the
-REM key's spacing and the comment after it stay. -Encoding UTF8 is load-bearing
-REM - see item 8.
-set "PS_ID_TEMP=%TEMP%\qs_setup_idle.ps1"
-echo $f = '!AUTH_FILE!' > "%PS_ID_TEMP%"
-echo $v = '!ID_SECS!' >> "%PS_ID_TEMP%"
-echo $c = Get-Content $f -Raw -Encoding UTF8 >> "%PS_ID_TEMP%"
-echo $c = $c -replace "(?m)^(\s*'idle_ttl'\s*=>\s*)\d+", ('${1}' + $v) >> "%PS_ID_TEMP%"
-echo [IO.File]::WriteAllText($f, $c, (New-Object System.Text.UTF8Encoding $false)) >> "%PS_ID_TEMP%"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_ID_TEMP%" <nul >nul 2>&1
-del "%PS_ID_TEMP%" 2>nul
+set "SW_KEY=session_idle_minutes"
+set "SW_VALUE=!ID_MINS!"
+call :setting_write
 
 call :read_state
-if not "!IDLE_SECS!"=="!ID_SECS!" (
+if not "!IDLE_SET!"=="!ID_MINS!" (
     echo   X Could not set the value automatically.
-    echo     Edit this file by hand and set 'idle_ttl' =^> !ID_SECS!:
-    echo     !AUTH_FILE!
+    echo     Edit this file by hand and set 'session_idle_minutes' =^> !ID_MINS!:
+    echo     !SETTINGS_FILE!
     goto :eof
 )
-set "IW_SECS=!ID_SECS!"
+set /a IW_SECS=ID_MINS * 60
 call :idle_words
 echo   + Idle sign-out: !IDLE_WORDS!
 echo     Every session follows it from its next request.
@@ -1541,72 +1604,86 @@ if /i "!EMB_VALUE!"=="false" (
 goto :eof
 
 REM ==========================================================
-REM Item 6 - show my setup token
+REM Item 6 - show my setup key
 REM ==========================================================
 :item_token
 call :read_state
 echo.
-echo Setup token
+echo Setup key
 echo.
 echo   QuickSite ships no default password. The first account is created
 echo   in the browser, and what proves you are the person who installed
 echo   this - rather than a passer-by who found the address - is being
-echo   able to read a file on the server. That file is the token.
+echo   able to read a file on the server. That file holds the key.
 echo.
 
-if exist "!TOKEN_FILE!" goto :token_read
+if exist "!KEY_FILE!" goto :key_read
 
-REM THE ORDERING THAT SURPRISES PEOPLE. The token is minted by the engine when
-REM the first-run page renders, not by this script. On a fresh clone it
-REM genuinely does not exist yet, and printing an empty value here would look
-REM like a broken install.
-echo   The token has not been created yet.
+REM THE ORDERING THAT SURPRISES PEOPLE. The key is written by the engine when
+REM the first-run page is opened, not by this script, and removed when the
+REM first account is made. No file means one of the two, and printing an empty
+REM value here would look like a broken install.
+echo   There is no setup key on disk. That means one of two things:
 echo.
-echo   It is written the first time the admin panel is loaded. Do this,
-echo   in this order:
+echo   - The first-run page has not been opened yet. The key is written
+echo     the first time the admin panel is opened in a browser while no
+echo     account exists. Do this, in this order:
 echo.
-echo     1. Point your vhost DocumentRoot at !PUBLIC_FOLDER_NAME!\ and
-echo        restart your web server.
+echo       1. Point your vhost DocumentRoot at !PUBLIC_FOLDER_NAME!\ and
+echo          restart your web server.
 if "!PUBLIC_SPACE!"=="" (
-    echo     2. Open http://your-domain/admin/ in a browser.
+    echo       2. Open http://your-domain/admin/ in a browser.
 ) else (
-    echo     2. Open http://your-domain/!PUBLIC_SPACE!/admin/ in a browser.
+    echo       2. Open http://your-domain/!PUBLIC_SPACE!/admin/ in a browser.
 )
-echo        Leave the page open - it is the form you will fill in.
-echo     3. Come back here and choose this item again.
+echo          Leave the page open - it is the form you will fill in.
+echo       3. Come back here and choose this item again.
 echo.
-echo   Expected location:
-echo     !TOKEN_FILE!
-goto :eof
-
-:token_read
-set "TOKEN="
-for /f "usebackq delims=" %%a in ("!TOKEN_FILE!") do if not defined TOKEN set "TOKEN=%%a"
-
-echo !TOKEN!| findstr /r /c:"^[0-9a-f][0-9a-f]*$" >nul 2>&1
-if errorlevel 1 goto :token_consumed
-
-echo   Your setup token:
+echo   - The first account exists already. The key is removed the moment
+echo     it is created, and the first-run page is gone for good. Sign in
+echo     at /admin/ instead.
 echo.
-echo     !TOKEN!
-echo.
-echo   Paste it into the first-run form at /admin/. It is used once and
-echo   destroyed the moment your account is created.
-goto :eof
-
-:token_consumed
-REM qs_setup_token_consume() overwrites the value with a marker before
-REM unlinking, so anything here that is not token-shaped means the bootstrap
-REM is over.
-echo   This token has already been used.
-echo.
-echo   An account exists on this installation, so the first-run page is
-echo   gone for good and the token grants nothing. Sign in at /admin/
-echo   instead.
+echo   Expected location of the key:
+echo     !KEY_FILE!
 echo.
 echo   Lost the password? There is no reset from here. Delete
-echo   !CONFIG_DIR!\users.php
-echo   to start the bootstrap over - every account goes with it.
+echo   !ACCOUNTS_FILE!
+echo   and the installation asks for a first account again - every
+echo   account goes with it.
+goto :eof
+
+REM A key is one line of 64 characters, each 0-9 or a-f. The line is checked
+REM from a file, never passed on a command line, as deflang_listed does; the
+REM letters are spelled out because findstr's [a-f] also matches capitals.
+:key_read
+set "KEY="
+for /f "usebackq delims=" %%a in ("!KEY_FILE!") do if not defined KEY set "KEY=%%a"
+if defined KEY set "KEY=!KEY: =!"
+set "KEY_SHAPE=1"
+if defined KEY if not "!KEY:~63!"=="" if "!KEY:~64!"=="" (
+    set "KEY_TMP=%TEMP%\qs_setup_key.txt"
+    > "!KEY_TMP!" echo(!KEY!
+    findstr /r /x /c:"[0123456789abcdef]*" "!KEY_TMP!" >nul 2>&1
+    set "KEY_SHAPE=!errorlevel!"
+    del "!KEY_TMP!" 2>nul
+)
+if not "!KEY_SHAPE!"=="0" goto :key_not_a_key
+
+echo   Your setup key:
+echo.
+echo     !KEY!
+echo.
+echo   Paste it into the first-run form at /admin/. It is used once and
+echo   removed the moment your account is created.
+goto :eof
+
+:key_not_a_key
+echo   The key file does not hold a key.
+echo.
+echo   A key is one line of 64 characters, each 0-9 or a-f. Delete the
+echo   file and open the first-run page again to have a new one written:
+echo.
+echo     !KEY_FILE!
 goto :eof
 
 REM ==========================================================

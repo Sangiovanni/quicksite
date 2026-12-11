@@ -68,7 +68,7 @@
   <div class="card">
     <h2>Your admin panel is at <code>/admin/</code></h2>
     <p>On a new installation that page asks you to create the first account, and
-       tells you which file on the server holds your setup token.</p>
+       tells you which file on the server holds your setup key.</p>
     <p><a class="btn" href="admin/">Open the admin panel</a></p>
   </div>
 

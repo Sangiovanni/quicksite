@@ -173,12 +173,13 @@
 #     #     the deployed site is a build living somewhere else.
 #     #   QS_TRUSTED_HOSTS: the Host-header pin.
 #     #   QS_HTTPS_ONLY: this install is served over HTTPS only (Apache twin); once,
-#     #     after turning it on, delete the files in <secure>/tmp/sessions.
+#     #     after turning it on, delete the sessions opened before (the files in
+#     #     <secure>/data/user-examples/sessions and <secure>/tmp/visitor-sessions).
 #     # Behind a proxy that ends HTTPS, set QS_HTTPS_ONLY or pass HTTPS on, or the
 #     # panel's own calls are refused by its cross-origin check and OAuth's
 #     # redirect_uri reads http; and restore the visitor's address for the
-#     # sign-in limit per address (the real_ip module), or set per_ip_failures to
-#     # 0 in auth.php:
+#     # sign-in limit per address (the real_ip module), or set
+#     # sign_in_failures_per_address to 0 in <secure>/user/settings/accounts.php:
 #     # set_real_ip_from  10.0.0.5;          # your proxy's own address
 #     # real_ip_header    X-Forwarded-For;
 #

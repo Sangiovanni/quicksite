@@ -117,23 +117,17 @@ function generateLogId(): string {
 }
 
 /**
- * Commands whose request body is NEVER logged, in any form.
+ * Command names whose request body is NEVER logged, in any form.
  * The entry itself still records the command, the publisher and the result — so
  * "this user changed their password at 14:02" stays auditable — but the body
  * carries only credentials and adds nothing an auditor needs.
  *
- * The public session commands (login/register) run before the dispatcher
- * installs its logging callback and are therefore not logged at all today; they
- * are listed anyway so the guarantee does not depend on that dispatch detail
- * staying true.
- */
-/*
- * changePassword / deleteMyAccount are not commands —
- * managing the login you sign in with is not project development, so both are
- * served by /admin/self, which does not run this logger at all. Their entries
- * are KEPT rather than pruned: a deny-list that names something unreachable
- * costs nothing and fails safe, while removing a name is how a body starts being
- * logged the day a command by that name comes back.
+ * No command holds any of these names: signing in, signing out, registering and
+ * managing the account you sign in with are account operations, answered by the
+ * account door, which does not run this logger at all. The names are KEPT
+ * rather than pruned: a deny-list that names something unreachable costs nothing
+ * and fails safe, while removing a name is how a body starts being logged the day
+ * a command by that name comes back.
  */
 const QS_LOG_SKIP_BODY_COMMANDS = [
     'login', 'register', 'logoutSession',
@@ -157,24 +151,11 @@ const QS_LOG_SKIP_BODY_COMMANDS = [
  * nowhere else to live: the project does not exist yet, or no longer does. "Who
  * deleted this project, and when" is exactly the question the bucket should
  * still be able to answer, so lifecycle events are never dropped.
- *
- * `logoutSession` is dropped here for a DIFFERENT reason from the three reads
- * above it, and the difference matters. It is not noise — it is an event about
- * an ACCOUNT rather than about a project, so it belongs in the security log
- * (securityLog.php), which is where it is now written from. Dropping it here
- * prevents the same act being recorded twice in two files with two audiences and
- * two retention policies.
- *
- * `login` / `register` are absent because the dispatcher installs its logging
- * callback after they have already answered — they never reach this code at all,
- * and naming them here would imply this is what stops them. They too are
- * recorded in the security log.
  */
 const QS_LOG_SKIP_GLOBAL_COMMANDS = [
     'listProjects',
     'help',
     'getLanguageList',
-    'logoutSession',
 ];
 
 /**
@@ -205,9 +186,18 @@ function qs_authz_logged_codes(): array {
  *   \bauth\b    matches setRouteResolver's `auth` block but NOT `author`.
  *   api[_-]?key catches apiKey / api_key / api-key, which \bkey\b cannot see
  *               (no word boundary inside "apiKey").
+ *   sess(ion)?[_-]?id, (?<![a-z])session(?![a-z]), \bsid\b
+ *               a session's id is the credential a cookie carries, under
+ *               whatever name the user interface gives its cookie: session_id,
+ *               sessionId, a bare `session` or `sid`, and a cookie's own name
+ *               (qs_session, PHPSESSID); NOT a word that merely holds the
+ *               letters (`possession`).
+ *   \bcookie\b  a Cookie or Set-Cookie header copied into a body, but NOT the
+ *               consent commands' `cookieSection` and `cookieMode`, which are
+ *               settings of a site and the content being audited.
  */
 const QS_LOG_SECRET_KEY_PATTERN =
-    '/pass|secret|token|credential|\bkey\b|api[_-]?key|private[_-]?key|\bauth\b|authoriz|signature|\bsalt\b/i';
+    '/pass|secret|token|credential|\bkey\b|api[_-]?key|private[_-]?key|\bauth\b|authoriz|signature|\bsalt\b|sess(ion)?[_-]?id|(?<![a-z])session(?![a-z])|\bsid\b|\bcookie\b/i';
 
 /**
  * Recursively redact credential-shaped keys anywhere in a body.

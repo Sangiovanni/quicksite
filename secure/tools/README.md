@@ -88,29 +88,37 @@ Give a new tool its section in this file.
 
 ---
 
-## `session-sweep.php` — tidy the session store
+## `session-sweep.php` — tidy the session stores
 
 ### What it does
 
-Every sign-in leaves a small session file in `secure/tmp/sessions/`. A session
-nobody uses for `idle_ttl` (one day by default, in `auth.php`) stops being
-accepted, but its file stays until something removes it. The sweep removes:
+It sweeps two stores, each by its own rule.
 
-- empty files older than an hour;
-- sign-ins unused for longer than `idle_ttl`, which the installation already refuses;
-- files that hold no sign-in at all, untouched for longer than the longest lifetime
-  the installation promises (`remember_ttl`, 30 days by default).
+**The panel's sessions.** With the shipped example of the user interface, every
+sign-in leaves a small session file in `secure/data/user-examples/sessions/`. A
+session stops being accepted once it is unused past its idle limit
+(`session_idle_minutes`, one day by default) or older than its lifetime
+(`session_lifetime_hours`, 30 days by default), and so does every session of an
+account that is gone, or that has since signed out everywhere or changed its
+password; its file stays until something removes it. The sweep removes the files of the sessions the example
+already refuses, and nothing else: a session that still lives is never removed. The
+settings are the example's (`secure/user-examples/settings/accounts.php.example`,
+each replaced by `secure/user/settings/accounts.php` when it gives one). An
+installation that runs its own implementation (`secure/user/implementation.php`)
+keeps its own sessions: the sweep reads and touches nothing of them, and says so.
 
-Nothing else. A session someone is using is never removed.
+**The visitors' sessions** of the sites previewed on the installation, in
+`secure/tmp/visitor-sessions/`: a file not written for thirty days goes.
 
 ### When you need it
 
-Usually never. One sign-in in ten (`sweep_divisor` in `auth.php`) also sweeps the
-store, once that sign-in has its answer. Run it yourself when:
+Usually never. One sign-in in ten (`sweep_one_in` in the example's settings) also
+sweeps the panel's sessions, once that sign-in has its answer, where the server
+lets PHP answer first (PHP-FPM). Run it yourself when:
 
 - nobody signs in on the installation for a long while;
-- the installation's sign-ins all go through the `login` command on Apache's
-  mod_php, which cannot sweep without delaying its answer, so it does not;
+- the server is not PHP-FPM (Apache's mod_php, for one): a sign-in there cannot
+  sweep without delaying its answer, so it does not;
 - you want it done now, or want to see what it would remove.
 
 ### How to run it
@@ -136,24 +144,21 @@ C:\wamp64\bin\php\php8.4.27\php.exe secure\tools\session-sweep.php --dry-run
 
 ```
 QuickSite session sweep (dry run)
-  store      /var/www/site/secure/tmp/sessions
-  examined   8 files in 0.002s
-  would remove 0 (0 empty, 0 idle) — 0 B
-  kept       8 (4 recent, 4 read and judged alive or not ours, 0 locked by a request in flight)
+  panel      8 session files in <secure>/data/user-examples/sessions
+             would remove 3 (past a limit, of an account gone, or of a generation passed)
+  visitors   2 session files in <secure>/tmp/visitor-sessions
+             would remove 0 (not written for 30 days)
 ```
 
-- **recent**: alive by their date alone, so not even opened;
-- **read and judged alive or not ours**: opened, and either still valid or belonging to
-  something other than QuickSite;
-- **locked**: a request was using them at that moment.
+A line pair per store: how many files it holds, then how many went (or would go)
+and by which rule. A store that does not exist yet is said so in one line.
 
 ### Large stores
 
-One run examines at most 20,000 files. When it stops there it says so, and the next
-run — or the next sign-in that sweeps — continues where it stopped. The place is
-kept in `sweep-position.json` in the store, which is safe to delete: the next run
-then simply starts at the top. Only one sweep runs at a time; a run that finds
-another one running says so and does nothing.
+The example removes at most 1,000 sessions in one pass; a sweep runs passes until
+one removes fewer, so one run clears the store. A dry run counts one pass, and says
+*or more* when it reached that number. A session a request renews while the sweep
+runs is judged again before its file goes, and stays.
 
 ### On a schedule (optional)
 
@@ -163,8 +168,9 @@ With cron, once an hour:
 0 * * * * php /path/to/secure/tools/session-sweep.php --quiet
 ```
 
-Exit code: `0` when it swept, had nothing to do, or found another sweep running;
-`1` when it refused to run (from a web request).
+Exit code: `0` when it swept or had nothing to do; `1` when it refused to run (from
+a web request), or a store could not be swept (a file it could not remove; for the
+panel's sessions, PHP's error log says which file stopped it).
 
 ---
 
@@ -479,8 +485,9 @@ be read or the account file could not be written, each listed.
 
 Every other store keeps itself small, so no tool prunes it:
 
-- **the sign-in and registration limits** (`secure/management/config/`): one file
-  each, pruned of what has expired on every write;
+- **the sign-in and registration limits** of the shipped example of the user
+  interface (`secure/data/user-examples/`): one file each, pruned of what has
+  expired on every write;
 - **builds**: one per project, replaced by the next build;
 - **exports**: a project keeps its last five; the next export removes the oldest;
 - **backups**: each backup removes the oldest beyond the number it is told to keep

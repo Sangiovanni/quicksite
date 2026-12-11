@@ -79,15 +79,21 @@ secure/projects/*
 secure/projects/quicksite/backups/
 
 # Management config - local/sensitive files (use .example templates for setup)
+# The engine reads neither auth.php nor users.php: the accounts and their
+# settings are the user interface's (the end of this file). Both lines stay for
+# an installation that still holds one: a users.php there holds password hashes.
 secure/management/config/auth.php
 secure/management/config/users.php
 secure/management/config/roles.php
+secure/management/config/cors.php
 # Nothing reads these two any more. Their lines stay: a leftover deploy-roots.php
 # holds an operator's server paths and must never be committed by accident.
 secure/management/config/deploy-roots.php
 secure/management/config/deploy.php
 secure/management/config/import-policy.php
 secure/management/config/environment.php
+# The engine reads no operator.php. Its line stays for an installation that
+# still holds one: it names an account's id.
 secure/management/config/operator.php
 secure/management/config/quota.php
 secure/management/config/console.php
@@ -97,25 +103,25 @@ secure/management/config/languages.json
 secure/management/config/default-language.php
 secure/management/config/oauth-providers.json
 
-# Login/registration/upload-throttle runtime state - machine-written JSON
-# (auto-created; hashed-key backoff counters) plus flock sidecars and
-# atomic-write temp files (users.php.lock = the centralized users-writer's
-# sidecar). PHP session files live under secure/tmp/sessions, already covered
-# by the tmp/ rule above.
+# Runtime state, machine-written JSON (auto-created; hashed-key counters): the
+# upload throttle's, plus flock sidecars and atomic-write temp files. The engine
+# writes neither of the two sign-in limit files here (the user interface keeps
+# its own): their lines stay for an installation that still holds them. A site
+# visitor's session files live under secure/tmp/, covered by the tmp/ rule above.
 secure/management/config/login-throttle.json
 secure/management/config/registration-throttle.json
 secure/management/config/upload-throttle.json
 
-# First-run setup token - the bootstrap credential for creating the very
-# first account, written by the engine when the user registry is empty and
-# destroyed the moment it is used. Per-install and secret by construction:
-# reading it IS the authorisation, so it must never be committed.
+# A first run's setup token an installation may still hold here. The engine
+# neither writes nor reads it (the first run's key is the user interface's,
+# under secure/data/). The line stays: such a file must never be committed.
 secure/management/config/setup-token.txt
 
-# The security trail's key - the HMAC key of the digest a failed sign-in records
-# in place of the username typed. Written by the engine on first use, never
-# regenerated, per-install and secret: with it, the digests in a copied log can
-# be tested against guesses. The trailing * covers any backup or sidecar of it.
+# A security trail's key an installation may still hold here: the HMAC key of
+# the digest a failed sign-in records in place of the username typed. The engine
+# neither writes nor reads it (the user interface keeps its own, under
+# secure/data/). The line stays: with such a key, the digests in a copied log
+# can be tested against guesses. The trailing * covers any backup or sidecar.
 secure/management/config/security-trail-key.txt*
 secure/management/config/*.json.lock
 secure/management/config/*.tmp*
@@ -169,7 +175,7 @@ secure/admin/config/oauth-secrets.php
 secure/projects/quicksite/data/oauth-secrets.json
 
 # Per-project membership/access file. Install-local — references userIds
-# generated at migration/bootstrap, meaningless without the local users.php.
+# of this installation's accounts, meaningless on any other.
 # The secure/projects/* tree is gitignored EXCEPT the quicksite starter template,
 # so re-ignore the template's members.json explicitly (like oauth-secrets above).
 # The .lock sibling is qs_members_mutate's flock sidecar.

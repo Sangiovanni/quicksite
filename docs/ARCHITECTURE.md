@@ -13,8 +13,8 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 | Layer | Folder | Audience | Purpose |
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
-| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 146 commands that read or mutate project data. The public half is again a single entry point: every command enters through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
-| **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the installation's update check, the panel's own per-user state, and everything to do with the signed-in account and its access to projects — which are served from its own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) rather than being commands. |
+| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 143 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
+| **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the panel's own per-user state, and the signed-in account's access to projects — which are served from its own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) rather than being commands. |
 
 ```
             ┌──────────────────────────────────────────────┐
@@ -55,7 +55,7 @@ above name no verb; §3 and §6.2 give the Management API's.
 
 The split between `public/` and `secure/` is the **security boundary** (see §8). `public/` is the document root and the only thing a web server ever serves — Apache and nginx alike, the difference being that Apache reads the `.htaccess` each namespace carries while nginx is handed the equivalent as generated configuration. Everything in `secure/` is reached only through PHP `require_once` from inside `public/`.
 
-`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/`, `tmp/` (the session store) and `nginx/` (the generated routing file). A deployer's own implementation of the user interface lives in `user/`, and what an implementation writes in `data/`: neither ships, and git ignores both (§3, *The user interface*).
+`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/`, `tmp/` (the sessions of a previewed site's visitors, `tmp/visitor-sessions/`) and `nginx/` (the generated routing file). A deployer's own implementation of the user interface lives in `user/`, with the settings of the shipped one (`user/settings/`), and what an implementation writes in `data/` (the shipped one's accounts, sessions and limits in `data/user-examples/`): neither ships, and git ignores `user/` and `data/user-examples/` (§3, *The user interface*).
 
 `secure/tools/` holds the operator's tools, run from a shell on the server and never through the API, because each acts on the whole installation and no project role could authorise it: `php secure/tools/tools.php` lists them, by the header each one carries, and runs one. Three keep the stores above small, each removing only what its store already ignores, under the store's own lock: `log-prune` (log days past an age, 90 days for the command log and 365 for the security trail by default), `cache-prune` (each cache by its own expiry rule) and `session-sweep` (§3); a fourth, `reconcile-memberships`, brings every account's copy of its memberships back to every project's roster. Their `README.md` gives each one's options and cron line.
 
@@ -157,8 +157,8 @@ Every operation in QuickSite runs through one HTTP endpoint:
 
 ```
 {GET|POST|PUT|PATCH|DELETE} /management/<command>
-Cookie: QSSESSID=…                   ← the session, from /management/login
-Authorization: Bearer <session_token>  ← that session's token, from the same response
+Cookie: qs_session=…               ← the session, from /management/account/signIn
+Authorization: Bearer <token>      ← that session's token, from the same response
 Content-Type: application/json
 ```
 
@@ -172,8 +172,9 @@ a `POST`, and a handful of commands whose meaning maps cleanly onto another verb
 
 Parameters are read from the query string, the form body and a JSON body alike, and the
 dispatcher does not itself refuse a mismatched verb — the declared method is the contract,
-not a gate. What every call outside `help` / `login` / `register` genuinely must carry is
-the credential pair above.
+not a gate. What every call but `help` genuinely must carry is the credential pair
+above, as the shipped implementation of the user interface recognizes a caller (*The
+account door* and *The shipped implementation*, below).
 
 ### How a command is implemented
 
@@ -203,7 +204,7 @@ ApiResponse::create(201, 'route.created')
 
 **One command extends without new commands.** `addComplexElement` dispatches to a registry of **builders** auto-discovered from `secure/src/classes/complexElements/*.php` — each a `ComplexElementBuilder` subclass that turns a wizard config into a node spec (pure: config in, node out, no I/O), which the command splices into the structure under one lock using `addNode`'s insertion helper. A new wizard kind is therefore one PHP file drop: no `routes.php` / `roles.php` / `help.php` edit, no new command, because the dispatcher globs the directory at request time and registers each subclass by its declared `kind()`. What it emits is indistinguishable from a hand-built subtree, so nothing at render time knows the element came from a wizard. A translation key the element names that has no text yet gets the builder's starting text, written where the key has none, its words read by key from `secure/src/translations/<lang>.json`. See [ADMIN_PANEL.md §8.7](ADMIN_PANEL.md#87-complex-element-wizard) for the per-kind catalogue and the client-side half.
 
-The full list of 146 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
+The full list of 143 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
 
 ### Response shape
 
@@ -224,8 +225,7 @@ Everything true of the **installation** rather than of one project lives in one 
 
 | File | Holds | Who writes it |
 |---|---|---|
-| `auth.php` | session lifetimes, the self-registration policy, CORS | setup, then by hand |
-| `users.php` | the account registry | the engine |
+| `cors.php` | which other sites may call the API from a browser | by hand |
 | `roles.php` | the six roles and the categories each grants | by hand |
 | `categories.php` | every command's category, and each category's scope | ships fixed |
 | `environment.php` | `production` or `development` | setup |
@@ -235,10 +235,10 @@ Everything true of the **installation** rather than of one project lives in one 
 | `import-policy.php` | archive-import limits and the publish allowlist | by hand |
 | `embed-policy.json` | the install-wide iframe embed sandbox policy | setup, then by hand |
 | `assetCategories.php` | the upload categories | ships fixed |
-| `operator.php` | which accounts see operator notices; it grants nothing | the engine |
-| `setup-token.txt` | the first-run credential, destroyed on use | the engine |
 
-`auth.php` and `roles.php` are created from their `.example` on the first page load, so an install is never missing them. Anything a command must never rewrite — `environment.php`, `operator.php` — is read by the runtime and written by nobody but the operator.
+`cors.php` and `roles.php` are created from their `.example` on the first request, so an install is never missing them. Anything a command must never rewrite — `environment.php` — is read by the runtime and written by nobody but the operator.
+
+No account, session or setting of a person lives here: those are the implementation of the user interface's (*The shipped implementation*, below).
 
 ### The user interface
 
@@ -254,68 +254,112 @@ Everything the engine knows about who calls, it asks of **the user interface**: 
 
 - **Which implementation runs.** `<secure>/user/implementation.php` when it is there, whatever it is, and nothing of the example then; otherwise the example's entry, `<secure>/user-examples/implementation.php`, which an installation runs as shipped. No setting chooses: the file being there is the choice. A deployer's folder that cannot be searched is never taken for one without an entry.
 - **The one caller.** `QuickSite\People` is the only code that talks to an implementation. On every request it checks that the entry loads and returns an object keeping the three required interfaces and the engine's version of the contract; it then checks every answer against the schema declared beside its method. A wrong answer is never repaired: the request answers the crash answer of its surface (§8, *Error + path disclosure*), a public command included, and one line in the PHP error log names the method, each error's code and its place in the answer, never a value of it.
-- **What every entry asks.** Each entry point asks `offers()`, then `identify()`, once, before it reads anything else of the request (`qs_user_boot()`); only the HTTPS-only refusal, a CORS preflight and a refused origin come before. It hands the implementation a read-only `UserRequest`: the surface (`api` for a command and the panel's JSON endpoints, `page` for a panel page and a project's view), whether the request came over HTTPS, its headers, its cookies and the client's address.
+- **What every entry asks.** Each entry point asks `offers()`, then `identify()`, once, before it reads anything else of the request (`qs_user_boot()`); only the HTTPS-only refusal, a CORS preflight and a refused origin come before, and, at the account door, the door's own checks (*The account door*, below). It hands the implementation a read-only `UserRequest`: the surface (`api` for a command and the panel's JSON endpoints, `page` for a panel page and a project's view), whether the request came over HTTPS, its headers, its cookies and the client's address.
 - **Who calls.** The user id `identify()` answered, or nobody (`qs_caller_id()`). No user id, role or category a client sends is read for it, and a command is handed that id, never the account's record.
 - **What an implementation sends.** Nothing by itself: a header, a cookie, a status or a text it sets while it is called is dropped. The cookies its answer asks for are written by the engine, each with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS, and no `Domain`.
 
-The example answers from the accounts, the sessions and the roles this section describes next: it recognizes a page by the session cookie alone, and a call to the API by the cookie and the session's token together.
+The shipped implementation answers from the accounts, the sessions and the roles this section describes next: it recognizes a page by the session cookie alone, and a call to the API by the cookie and the session's token together.
 
-### Accounts — `users.php`
+### The account door
 
-An account is one entry in `users.php`, keyed by an opaque user id. A credential is a **username and a password**: the username is the private login identifier, public identity is the display `name` plus the user id, and there is no email field — a system with no mailer could neither verify nor use one.
+What is about a person alone — signing in and out, registering, the first account, a password change, an account's deletion, the list of an account's sessions — is no command. It is answered at one address, `/management/account/<name>`, the **account door**: `public/management/index.php` hands any address under it to `secure/src/functions/accountDoor.php` before the command dispatcher is reached.
+
+```
+POST /management/account/<name>   (GET for whoAmI and accountOptions)
+  │
+  ├── the request's own checks, in a fixed order, nothing of the implementation loaded:
+  │     a POST from a page of another origin       → 403 request.cross_site
+  │     the method                                  → 405 request.method_not_allowed
+  │     the body: dropped, of another type, not UTF-8, no JSON object → 413 / 415 / 400
+  │     the address: one name of an operation's shape → 404 account.unknown
+  ├── the user interface asked: offers(), then identify()
+  ├── whoAmI, accountOptions, selectProject, starProject → answered by the engine
+  └── any other name → operation(), the implementation's answer, its shape checked;
+        the cookies it asks for written by the engine
+```
+
+| Who | Answers |
+|---|---|
+| **The engine's door** (`accountDoor.php`) | the request's own checks; the four names it answers from what the user interface answered (who calls, what is offered, the selected and the starred projects); the envelope, the cookies, `Retry-After`, `WWW-Authenticate: Bearer` on a 401. It knows none of the other operations and compares a name with no list. |
+| **The implementation of the user interface** (`UserAccounts::operation()`) | every other name: which it offers, what it takes, what it keeps, what each refusal says. Refusing a name it does not offer is its own answer. |
+| **The shipped implementation** (`<secure>/user-examples/`) | the nine names the panel's pages ask (*The shipped implementation*, below). A deployer's own implementation answers its own. |
+
+**A POST from a page of another origin is refused by the door, whatever the CORS settings allow** (an `Origin` naming another origin than the installation's own, or `Sec-Fetch-Site` saying `cross-site` or `same-site`). An origin `cors.php` lists may call commands, which also need the session's token; the door is where a session's cookie is set, and every name takes POST so that this refusal covers every call an implementation gets. A script or another server sends neither header and passes; an operation meant for one authenticates it itself. Because nothing of the implementation is loaded before these checks, a request they refuse answers the same on an installation whose implementation cannot be used, sets no cookie and names nobody.
+
+The door writes no entry in the command log. No command may be named `account` or `p`: those two path segments are the door's and a project's marker. [COMMAND_API.md](COMMAND_API.md) (*Authentication*) gives every name and answer a client meets; `help`'s `authentication` entry says the same to a caller.
+
+### The shipped implementation
+
+An installation without `<secure>/user/implementation.php` runs the example the repository ships, `<secure>/user-examples/`. It keeps the accounts, the sessions and their settings, and **the engine holds none of them: no username, no password hash, no session**.
+
+| In `<secure>/user-examples/` (shipped) | Holds |
+|---|---|
+| `implementation.php` | the entry: the loader of its classes (`autoload.php`), then the implementation |
+| `classes/` | the parts: `AccountsAndSessions` (what it offers, who calls, what it answers at the door), `AccountAnswers` (each operation's fields and refusals), `Accounts`, `Sessions`, `Passwords`, `Logins`, `Browsers`, `SignInLimit`, `RegistrationLimit`, `ClientAddress`, `SetupKey`, `Settings`, `Files`, `RolesAndMemberships` (roles and rosters, answered from the engine's own functions), and `Implementation`, which puts the parts together |
+| `engineAccess.php` | what the engine's roster, panel-state, contacts and lookup functions read and change of an account (`loadUsersConfig()`, `qs_user_record()`, `qs_users_mutate()`): its display name and status to read, and what is kept beside it to read and change — never a username, a hash or a generation, and never an account made or removed |
+| `settings/accounts.php.example` | the shipped settings, read as the defaults |
+
+| In `<secure>/data/user-examples/` (written as it runs; git ignores it) | Holds |
+|---|---|
+| `accounts.json`, `accounts.lock` | the accounts, in the order they were made |
+| `sessions/<SHA-256 of a session's id>.json`, `sessions.lock` | one file per session |
+| `sign-in-limits.json`, `registration-limits.json`, each with its `.lock` | the counts of the two limits |
+| `setup-key.txt`, `setup-key.lock` | the first run's setup key, while no account exists |
+| `trail-key.txt`, `trail-key.lock` | the key of the digest a refused sign-in records in the security trail |
+
+A file is read whole and changed only under its lock file, written to a temporary file beside it and renamed over it, so a reader that takes no lock sees the old file or the new one. A file that is there and cannot be read, or does not fit its shape, stops the request with one line in PHP's error log naming the file, never a value: it is never read as absent, so an accounts file that cannot be read never opens the first run again.
+
+**An account** is one entry of `accounts.json`:
 
 | Field | Means |
 |---|---|
-| `name` | public display name — what other users see |
-| `username` | the private login identifier; `null` means this account cannot log in by password |
-| `status` | `active` or `disabled`. Disabling **suspends**: existing sessions are refused, not destroyed, so re-enabling lets any that have not idled out carry on |
-| `password_hash` | `password_hash()` output; `null` marks an externally-managed account whose sessions are minted by an embedding platform |
-| `session_generation` | the kill switch. Each session stamps it at login and the server compares it on every request, so raising it by one ends every session of that account at once |
-| `selected_project` | which project this user's panel opens by default — a preference, never an authorization input (§7) |
-| `starred_projects` | the projects this user starred, first in each of their project lists in the panel — a display preference, never an authorization input |
-| `panel_mode` | `simple` or `advanced`, the menu this user chose; absent until the first pick. A display preference, never an authorization input: it hides menu entries, and shows a line on a page of the advanced menu opened in simple; no permission or command reads it |
-| `projects` | a status mirror of "my projects", never authoritative: access always re-reads the project's own `members.json` |
-| `contacts` | people this account has looked up and then named to a project, kept so their exact public name need not be typed again. A private list, not a directory: it holds only `user_id` and the display name as it read at the time, it is never resolved against the registry when read back, and no other account can see it; a deleted account leaves every list in the write that deletes it |
+| `user_id` | `usr_` and 32 hexadecimal characters, drawn: the public, opaque id every roster and every request names |
+| `display_name` | 1 to 100 characters: what other users see |
+| `login` | the username, **assigned, never chosen** (two lowercase letters, an underscore and six digits), private to its owner; `null` for an account with no username |
+| `password_hash` | bcrypt at cost 12; `null` marks an account with no password here, whose sessions are made by a platform that embeds QuickSite: it cannot sign in at the door, and a password change or a deletion answers `account.managed_elsewhere` |
+| `generation` | the kill switch: each session records it, and a session whose account has moved past it is refused, so raising it by one ends every session of that account at once. Signing out everywhere and a password change raise it |
+| `status` | `active` or `disabled`, a hand edit. Disabling **suspends**: the account's sessions are refused, not ended, so re-enabling lets any still within its limits carry on |
+| `extra` | what the engine keeps beside the account: `projects` (a status mirror of "my projects", never authoritative: access always re-reads the project's own `members.json`), `selected_project` (which project this user's panel opens — a preference, never an authorization input, §7), `starred_projects` (first in each of this user's project lists — a display preference), `panel_mode` (`simple` or `advanced`, the menu this user chose; absent until the first pick; no permission or command reads it), and `contacts` (people this account has looked up and then named to a project — a private list, not a directory: it holds only `user_id` and the display name as it read at the time, it is never resolved against the accounts when read back, and no other account can see it; a deleted account leaves every list in the write that deletes it) |
 
-Accounts are **self-created only**. `register`, and the `/admin/register` page beside it, creates one when `auth.php` allows self-registration — the default is `false`, so a fresh install accepts no registrations and accounts exist from setup only. Registration is enumeration-safe because nobody chooses a username: the server assigns one, so there is no taken name to reveal, and hands it only to the person registering — in the `register` response, or on that browser's login page until a sign-in in that browser, for 24 hours at most.
+A credential is the username and the password; public identity is the display name plus the user id, and there is no email field — a system with no mailer could neither verify nor use one. Nobody chooses a username, so registering reveals no taken name, and the username is handed only to the person who made the account — in the door's answer, once, and kept by that browser until a sign-in there, 24 hours at most ([ADMIN_PANEL.md](ADMIN_PANEL.md) §9.14).
 
-Rotating your own password and deleting your own account are **not commands** — the command surface develops a project, and managing the login you sign in with is not that — so both are served by the panel at `/admin/self`. Neither got cheaper in the move: a password change requires the current password, shares the login throttle, and revokes the user's other sessions; a deletion adds an explicit confirmation, ends every session, and detaches the caller from every project they belong to.
+**A session** is a file of its own: the user id, the generation, the session's token (32 random bytes in hexadecimal, what a client sends back as `Authorization: Bearer`), when it signed in, when it was last used, and the names of the browser and the system that signed in. Its id, 32 random bytes, is the cookie's value and is kept nowhere else: the file is named by its SHA-256, so the folder's listing grants nothing. The cookie is `__Host-qs_session` under HTTPS (a browser takes it only from this host, over HTTPS, with no `Domain`) and `qs_session` over plain HTTP, its `Max-Age` the idle limit.
 
-Keeping track of who you have worked with is the same kind of thing, and is served the same way: `GET /admin/self/contacts` reads the caller's own list, `POST /admin/self/add-contact` records one, `POST /admin/self/remove-contact` drops one. The reading route takes no parameter and the recording route does not ask the registry whether the account it is handed exists, so neither can answer a question about anybody the caller has not already found for themselves — which is what keeps a convenience from becoming the roster-harvesting surface the exact-match lookup exists to prevent.
+- **Only a sign-in makes a session.** A cookie naming no session, a session past a limit, of an account gone or of a passed generation is nobody, and the answer clears the cookie: a caller that ignores cookies — a script, a scanner, a crawler — leaves no file behind.
+- **Two limits**, each a setting: `session_idle_minutes` without a request (a day as shipped) and `session_lifetime_hours` from the sign-in (thirty days), however active the person is. There is no "remember me": every session survives a browser restart within them. A request writes the last use, and sends the cookie again, at most once a minute (or once in half the idle limit when that is shorter).
+- **A page is recognized by the cookie alone, a call to the API by the cookie and the token together**: a page of another site can make a browser send the cookie, but can neither read nor send the token, which is what keeps a cookie-authenticated API safe from cross-site request forgery.
+- **A password change** keeps the session that asked under a new id, given the new generation, so whoever had taken its cookie loses it, and every other session of the account ends. **Signing out everywhere** raises the generation and ends this session too.
+- **The sweep** removes the files of the sessions already refused, a thousand at most a pass: on one sign-in in `sweep_one_in`, once that sign-in is answered, where the server lets PHP answer first (PHP-FPM), and otherwise on demand from `php secure/tools/session-sweep.php`. It is a script rather than a command on purpose — clearing the session store is installation-wide, and authority in QuickSite is per project, so no principal could authorize it. The credential is filesystem access to the server. The same tool sweeps the sessions of a previewed site's visitors (`<secure>/tmp/visitor-sessions/`, ADMIN_PANEL.md §9.5).
 
-Nothing anywhere creates, disables, or deletes an account **for someone else**. A person is parted with per project (`removeMember`, §7) or, at the operator level, by editing `users.php` — `status` and `session_generation` are hand edits with no command behind either.
+**The settings.** The shipped values are `<secure>/user-examples/settings/accounts.php.example`, read as the defaults; a deployer changes a key in `<secure>/user/settings/accounts.php`, which returns only the keys it changes. A key unknown, of the wrong type or out of its range, in either file, stops every request with a line in PHP's error log naming the file and the key, never the value.
 
-### Authentication — `auth.php`
-
-`login` takes a username and a password, verifies the password against that account's `password_hash`, and exchanges the pair for a **session**: it sets an HttpOnly cookie and returns that session's token. Every later call presents both — the cookie as the credential, the token as `Authorization: Bearer` proving the caller could read a page of the session, which is what keeps a cookie-authenticated API safe from cross-site request forgery.
-
-`auth.php` holds no credential itself. It holds the rules around them — how long a session lives, whether strangers may create accounts at all, how many sign-in attempts one address may make, and which foreign origins may call the API:
-
-| `auth.php` key | Default | Means |
+| Key | Shipped | Means |
 |---|---|---|
-| `session.idle_ttl` | 86400 (1 day) | inactivity before a session stops being accepted, at least 300 (5 minutes); slides forward as the caller works. Setup's item 10 sets it, and the login page states it under *Keep me signed in* |
-| `session.remember_ttl` | 2592000 (30 days) | how long a "remember me" cookie survives a browser restart; without it the cookie dies with the browser |
-| `session.sweep_divisor` | 10 | 1-in-N chance a login also sweeps the session store; `0` never sweeps |
-| `registration.allow_self_registration` | `false` | whether `/admin/register` and the `register` command exist at all |
-| `registration.min_password_length` | 12 | applies to registration and to an account password change |
-| `registration.max_users` | 0 | absolute ceiling on accounts; 0 is no ceiling |
-| `registration.throttle.per_ip_per_minute` | 3 | registration attempts per IP |
-| `registration.throttle.global_per_hour` | 1000 | successful registrations per hour, install-wide |
-| `login.throttle.per_ip_failures` | 20 | failed sign-in attempts from one address in one window, whatever usernames they name; past them that address is refused until the window ends; 0 turns the count off |
-| `login.throttle.per_ip_window_minutes` | 15 | the window, opened by an address's first counted attempt; 0 turns the count off |
-| `cors.*` | — | which **other** origins may call `/management` from a browser; a same-origin caller is allowed before this list is read (the installation's own origin, its scheme `https` behind a proxy that ends HTTPS when the server passes `HTTPS on` or the deployment declares `QS_HTTPS_ONLY`, §7) |
+| `sign_in` | `true` | whether signing in is offered, once an account exists. Off, nobody signs in: a session opened before lives until one of its limits ends it, and signing out (everywhere too) stays offered |
+| `sign_in_elsewhere` | `null` | where the panel sends a person nobody recognizes while `sign_in` is off: an address, or `null` |
+| `account_elsewhere` | `null` | where a person's account is kept, when it is elsewhere: the panel's account menu leads there and its own account page is not shown |
+| `register` | `false` | whether a person may register an account once one exists (setup's item 5 sets it) |
+| `change_password` | `true` | whether a person signed in may change their password |
+| `delete_account` | `true` | whether a person signed in may delete their account |
+| `password_min_length` | 12 | from 1 to 72 characters; a password holds at most 72 bytes, all bcrypt reads, and no NUL character |
+| `max_accounts` | 0 | the most accounts there may be; 0 is no limit |
+| `register_per_address_per_minute` | 3 | registration attempts per address in a minute; 0 is no limit |
+| `register_per_hour` | 1000 | accounts registering may make in an hour, every address together; an attempt that makes none takes no place |
+| `sign_in_failures_per_address` | 20 | failed sign-in attempts from one address in one window, whatever usernames they name; past them that address is refused until the window ends; 0 turns the count off |
+| `sign_in_window_minutes` | 15 | the window, opened by an address's first attempt |
+| `session_idle_minutes` | 1440 | from 5 to 43200: how long a session lasts without a request (setup's item 10 sets it) |
+| `session_lifetime_hours` | 720 | from 1 to 8760: the longest a session lasts from its sign-in |
+| `sweep_one_in` | 10 | a sign-in in this many also sweeps the sessions already refused; 0 never |
 
-**Sign-in attempts are counted twice**, each before its password is checked, so simultaneous attempts get no more than what is left: per username (5 free, then a doubling wait up to an hour) and per address (the two `login.throttle` keys above), whatever username an attempt names. A success clears its username's count and gives its address back its own attempt alone. An IPv4 address counts whole and an IPv6 one by its first 64 bits; the first-run page's attempts and My account's two password checks count too, and the registration limit keys its addresses the same way. The address is the connection's own (`REMOTE_ADDR`): behind a reverse proxy the server restores the visitor's address from the proxy it trusts (nginx's `real_ip` module, Apache's `mod_remoteip`), or an installation that cannot sets `per_ip_failures` to 0, as every visitor would share the proxy's. While the store of these counts cannot be read or written, each attempt waits 2 seconds before its password is checked, and each such attempt goes to PHP's error log and the security trail. The registration limit's store is held to the same rule: a registration waits 2 seconds before it runs, logged with its own store.
+**Sign-in attempts are counted twice**, each in one locked step before its password is checked, so simultaneous attempts get no more than what is left: per username (5 free, then a wait of 30 seconds doubling up to an hour) and per address (`sign_in_failures_per_address` in `sign_in_window_minutes`), whatever username an attempt names. A success clears its username's count and gives its address back its own attempt alone. An IPv4 address counts whole and an IPv6 one by its first 64 bits; a password change and a deletion count on the account's username, the first run's attempts on the caller's address, and the registration limit keys its addresses the same way. The address is the connection's own (`REMOTE_ADDR`): behind a reverse proxy the server restores the visitor's address from the proxy it trusts (nginx's `real_ip` module, Apache's `mod_remoteip`), or an installation that cannot sets `sign_in_failures_per_address` to 0, as every visitor would share the proxy's. While the store of these counts cannot be read or written, each attempt waits 2 seconds and goes on, and each such attempt goes to PHP's error log and the security trail. The registration limit's store is held to the same rule. A deployer's own implementation brings its own limits.
 
-A session holds five values and nothing more: the user id, the generation stamped at login, the session token, the last-seen time, and whether it was a "remember me". Sessions are PHP's own, stored under `secure/tmp/sessions`.
+**The first account** is made by the first run: while no account exists the implementation offers it alone (`first_run`), and every admin URL renders `/admin/setup`. The page asks the door for a **setup key**, which the implementation writes to `<secure>/data/user-examples/setup-key.txt` (32 random bytes in hexadecimal) and whose place it answers counted from the secure folder, so the secure folder's real name stays out of the answer. Being able to read that file is the authorisation — filesystem access to the install, strictly stronger than any account it can mint — so no default credential ships and no command line is required. The key is compared in constant time, a wrong one costs an attempt, and it is removed once the account is made; two first runs at once make one account. Registering never makes the first account, and the first run comes back, with a new key, only once every account is gone.
 
-**A read never creates a session.** A cookie naming no session gets no session and no `Set-Cookie` — the request is simply anonymous. Only a deliberate write creates one: logging in, or storing something for a visitor who has none. Reads also release the session file immediately, so concurrent requests never queue behind each other's lock. Without the rule, a caller that ignores `Set-Cookie` — a script, a scanner, a crawler — would be handed a fresh session on every request and leave a file behind each time.
+That first account is also the moment the shipped projects get an owner (`secure/src/functions/firstRun.php`, called by the implementation once the account is on disk). Every project directory with no `config/members.json` is copied to an id drawn for it, and the copy gets one naming the account as owner — a project that shipped with the download never passed through project creation, and without a roster it reads as private with no members. The shipped folder stays as it came, roster-less and so served to nobody: the starter's id is the same on every installation, and its folder is tracked, so leaving it untouched keeps an operator's `git pull` clean. The copy cannot fail the account creation: the account must stay usable, because the panel is where an operator would fix a directory that refused a write.
 
-**Expiry is QuickSite's rule, not PHP's.** A session idle longer than `idle_ttl` stops being accepted whatever PHP thinks. PHP's own collector cannot do the tidying: one `gc_maxlifetime` has to cover every session in the store, and the longest promise here is `remember_ttl`, so it refuses to touch anything younger than that. The sweep runs instead on a login, at the `sweep_divisor` chance, and on demand from `php secure/tools/session-sweep.php`. It is a script rather than a command on purpose — clearing the session store is installation-wide, and authority in QuickSite is per project, so no principal could authorize it. The credential is filesystem access to the server.
+Keeping track of who you have worked with is served by the panel: `GET /admin/self/contacts` reads the caller's own list, `POST /admin/self/add-contact` records one, `POST /admin/self/remove-contact` drops one. The reading route takes no parameter and the recording route does not ask whether the account it is handed exists, so neither can answer a question about anybody the caller has not already found for themselves — which is what keeps a convenience from becoming the roster-harvesting surface the exact-match lookup exists to prevent.
 
-**The first account** is created on the first-run page: while the registry is empty every admin URL renders `/admin/setup`, which asks for the token the engine wrote to `setup-token.txt`. Being able to read that file is the authorisation — filesystem access to the install, strictly stronger than any account it can mint — so no default credential ships and no command line is required. The rule sits at the single account-creation path every route shares, so a direct call to `register` on an empty registry is refused identically; the token is consumed on use and the gate independently requires an empty registry, so the path dies permanently once an account exists.
-
-That first account is also the moment two files can first be written, since neither has a subject before it exists (`secure/src/functions/firstRun.php`). Every project directory with no `config/members.json` is copied to an id drawn for it, and the copy gets one naming the account as owner — a project that shipped with the download never passed through project creation, and without a roster it reads as private with no members. The shipped folder stays as it came, roster-less and so served to nobody: the starter's id is the same on every installation, and its folder is tracked, so leaving it untouched keeps an operator's `git pull` clean. And `operator.php` is created naming the same account. Neither write can fail the account creation: the account must stay usable, because the panel is where an operator would fix a directory that refused a write.
+Nothing anywhere creates, disables, or deletes an account **for someone else**. A person is parted with per project (`removeMember`, §7) or, at the operator level, by editing the accounts file — `status` and `generation` are hand edits with no operation behind either.
 
 ### Roles and permissions — `roles.php` and `categories.php`
 
@@ -334,7 +378,7 @@ command → its category (categories.php) → the roles granting that category (
 | `access` | global categories only: `any` = every authenticated user may run them |
 | `commands` | the command names in this category |
 
-The global set is deliberately small: `help`, `createProject`, `importProject`, `listProjects`, `getLanguageList`, plus the session commands `login` / `logoutSession` / `register`. A global category is either open to any authenticated user or closed to everyone; there is no owner-gated global tier, because "owner" is a fact about one project and cannot authorize an action that has no project. Anything installation-wide — applying an engine update, mapping a domain to a project — is therefore operator-side, or expressed as a project-scoped action on the project it affects. Global reads show a caller no project they are not in: `listProjects` returns only the projects the caller belongs to, with their role on each, and `getLanguageList` returns the installation's language list, which names no project. There is no all-projects view.
+The global set is deliberately small: `help`, `createProject`, `importProject`, `listProjects`, `getLanguageList`. A global category is either open to any authenticated user or closed to everyone; there is no owner-gated global tier, because "owner" is a fact about one project and cannot authorize an action that has no project. Anything installation-wide — applying an engine update, mapping a domain to a project — is therefore operator-side, or expressed as a project-scoped action on the project it affects. Global reads show a caller no project they are not in: `listProjects` returns only the projects the caller belongs to, with their role on each, and `getLanguageList` returns the installation's language list, which names no project. There is no all-projects view.
 
 `roles.php` gives each role a `rank`, a `description`, and the `categories` it grants. The six are **fixed** — no superadmin, no custom roles — and cumulative, each tier listing every category of the tiers below it:
 
@@ -718,13 +762,14 @@ configuration. Who may *keep* one of these copies is a per-project question, ans
 ### 6.2 Management API request
 
 ```
-POST /management/addRoute       Cookie: QSSESSID=… + Authorization: Bearer <session_token>
+POST /management/addRoute       Cookie: qs_session=… + Authorization: Bearer <token>
   │
 public/management/index.php
-  ├── asks the user interface what it offers and who calls (§3). The example
-  │     resolves the session → user (session cookie → users.php), and checks the
-  │     header token matches the session and the user's session generation
-  │     still matches the one stamped at login. Nobody → 401 auth.unauthorized
+  ├── an address under /management/account/ → the account door (§3), and no further
+  ├── asks the user interface what it offers and who calls (§3). The shipped
+  │     implementation resolves the cookie → its session file → the account, and
+  │     checks the header token matches the session and the account's generation
+  │     still matches the session's. Nobody → 401 auth.unauthorized
   ├── checks the user's project role permits 'addRoute'
   │     (members.json role → categories.php → roles.php) → 401/403 if not
   ├── resolves command via secure/management/routes.php
@@ -738,7 +783,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 146 commands.
+The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 143 commands.
 
 ### 6.3 Routing — exact and parameterised routes
 
@@ -877,7 +922,7 @@ A refused `/p/<projectId>/` request answers `404` with a plain, engine-owned sta
 
 **Reaching a project, and choosing one to edit — two different questions.** Every project is live-rendered at its own `/p/<projectId>/`, out of its own `secure/projects/<projectId>/public/` folder. No project is privileged: they are served the same way, from their own folder, with nothing materialised elsewhere. Whether a given visitor gets in is decided by the membership rule above and by nothing else.
 
-**Selection is per user, and is not access.** A user's `selected_project` (in `users.php`, written by the panel through `POST /admin/state/selected-project`) names the project their admin panel opens — the visual editor edits one project at a time, previewing it through that project's own `/p/<projectId>/` view in editor mode. It is a preference, **never an authorization input**: every request is re-authorized against the target project's `members.json`. So two users can edit two different projects at once without colliding, and a project nobody has selected is still reachable at its own URL by everyone the gate admits.
+**Selection is per user, and is not access.** A user's `selected_project` (kept beside the account, §3, written by the panel through `POST /admin/state/selected-project` or the account door's `selectProject`) names the project their admin panel opens — the visual editor edits one project at a time, previewing it through that project's own `/p/<projectId>/` view in editor mode. It is a preference, **never an authorization input**: every request is re-authorized against the target project's `members.json`. So two users can edit two different projects at once without colliding, and a project nobody has selected is still reachable at its own URL by everyone the gate admits.
 
 Static sub-resources under `/p/<projectId>/` are served by PHP through a jail that cannot leave that project's `public/` folder (§8). How long a copy of one may be reused, and by whom: everything is cacheable for five minutes and marked `private`, which lets the visitor's own browser keep a copy and forbids a shared cache — proxies and CDNs included — from holding one it could hand to somebody the gate never admitted. `private` and not `no-store`: a member is entitled to the bytes they just fetched, and refusing them a stored copy would also throw away revalidation, making every navigation refetch in full to prevent something `private` already prevents.
 
@@ -954,9 +999,9 @@ Other layered protections:
 | XSS in JSON content | Only allowlisted tags render: a tag must be on `TagRegistry::ALLOWED_TAGS` and off the blacklist (`script`, `noscript`, `style`, `template`, `slot`, `object`, `embed`, `applet`) — anything else is dropped. The two lists answer different questions, and a tag can be on neither: the blacklist names tags that would be a *security* problem, while a tag that is merely unusable is simply absent from the allowlist and refused as unknown. URL attributes (`href`, `src`, `xlink:href`, `ping`, `srcset`, …) accept only `http` / `https` / `mailto` / `tel` schemes plus relative / anchor / protocol-relative values; everything else becomes `#`. A `srcset` is held to it file by file, a refused file drawn `#` in its place, and a structure holding one is refused on write. All attribute values are HTML-escaped, and an attribute *name* must be a well-formed identifier (letters, digits, underscore, colon, hyphen) or the attribute is dropped. The renderer and the compiler enforce all of this identically (`TagRegistry::isRenderable`, `TagRegistry::isRenderableAttributeName`, `UrlPolicy`), so preview and built output agree. A binding (a list item's `data-bind-attr`, an endpoint's response binding) sets an attribute in the browser after the page is served, and `qs.js` holds it to the same rules: a malformed name, an event handler, `srcdoc`, and an iframe's `src` or `sandbox` are not written, and a URL attribute's value keeps to the same allowlist, a refused one written as `#`. Nor does a binding write any `data-consent-*` name, which the consent banner and popup read to decide what a click records, or a `meta`'s `content` or `http-equiv`, which together make a refresh. A `meta` refresh's address (the address its `content` holds when its `http-equiv` is `refresh`, found where a browser finds it) is a URL sink too: it keeps to the same allowlist, a structure holding a refused one is refused on write, and both render paths draw one already stored, or filled in when the page is served, with `#` in its place. |
 | Inline JS injection | `on*` attributes only accept the `{{call:fn:args}}` syntax (see §9), transformed to allowlisted `QS.*()` calls (`CallTransformer`); raw JS is rejected. The tag policy is also enforced by the commands that take a tag or a whole structure from the request (`addNode`, `editNode`, `editStructure`, `addComplexElement`, `createSnippet`) and by `importProject` over every structure in an archive, and the attribute-name, URL-scheme and `on*` policies by every command that writes a structure file, so unsafe values are refused on write, not just dropped at render. The write-side check is a second layer, never the only one: projects can already hold structures written before a rule existed, and only the render/compile gate protects a page built from those. The same structure writers refuse a `data-bind-attr` that names what a binding cannot write, and `editApi` refuses a response binding's attribute by the same rule; the browser refuses both again, as the row above says. A `meta` refresh is judged on its `http-equiv` and its `content` together, by the same writers. |
 | File upload | MIME sniffed from content (not extension); per-category size cap; JS uploads disallowed. A file fetched by link comes over HTTPS only, its certificate always checked: against the list `php.ini` names (`curl.cainfo`, else `openssl.cafile`), else the system's own (on Windows, its certificate store). |
-| AuthN / AuthZ | Who calls is asked of the user interface on every request, and nothing a client sends is taken for it (§3, *The user interface*). As shipped: username+password login → a PHP session (HttpOnly cookie) plus a per-session token; both are required on every Management call. Role is checked per project on every call, and logged. A session generation counter on the user record ends every session of an account at once. Failed sign-ins are throttled per username and per address, each attempt counted before its password is checked (§3). The panel's own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) demand the same pair, through **one** shared gate (`secure/admin/functions/adminJsonEndpoint.php`) rather than a second copy of the check: they run engine code on the caller's behalf, so they must not be reachable on a weaker credential than the commands themselves, and two hand-written gates would drift. |
-| CSRF on admin | The session cookie alone never authorizes: a call must also carry the per-session token, which is page-embedded and unreadable to another origin. A cross-site request can make the browser send the cookie but cannot supply the token. The same rule covers the panel's own state-changing forms — signing out is a POST carrying that token, not a link. The three pre-session forms (login, register, first-run) have no session to draw a token from, so they use a double-submit pair instead: an HttpOnly, `SameSite=Strict` cookie scoped to the admin path plus a hidden field, accepted only when the two match. |
-| CORS | Configurable per deployment. |
+| AuthN / AuthZ | Who calls is asked of the user interface on every request, and nothing a client sends is taken for it (§3, *The user interface*). Signing in is no command: it is answered at the account door, whose POSTs a page of another origin cannot send whatever the CORS settings allow (§3, *The account door*). As shipped: a username and a password → a session the shipped implementation keeps in a file of its own (an HttpOnly cookie) plus a per-session token; both are required on every Management call. Role is checked per project on every call, and logged. A generation counter on the account ends every session of it at once. Failed sign-ins are limited per username and per address, each attempt counted before its password is checked (§3, *The shipped implementation*). The panel's own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) demand the same pair, through **one** shared gate (`secure/admin/functions/adminJsonEndpoint.php`) rather than a second copy of the check: they run engine code on the caller's behalf, so they must not be reachable on a weaker credential than the commands themselves, and two hand-written gates would drift. |
+| CSRF on admin | The session cookie alone never authorizes: a call must also carry the per-session token, which is page-embedded and unreadable to another origin. A cross-site request can make the browser send the cookie but cannot supply the token. The panel posts no form: its sign-in, registration, first-run and account pages, and the menu's two sign-outs, send their requests by script to the account door, which refuses a POST a page of another origin sent, and an operation for someone signed in needs the token there too. |
+| CORS | Configurable per deployment, in `<secure>/management/config/cors.php`; the account door refuses a cross-origin POST whatever it says. |
 | What the panel shows | The panel's mode (`panel_mode`, simple or advanced) and the setup switches (`console.php`, `embed-security.php`) decide which entries the menu draws and whether two pages are offered. **None is a permission:** a page left out of the menu opens at its address for anyone whose role allows it, a page switched off says so, and every command answers on `/management/` exactly as before. They remove reach, never access, and nothing that authorizes reads them. |
 | Per-project serving (`/p/<projectId>/`) | Static sub-resources are served **only** from the project's own `public/` subtree via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/` (members.json), `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, and that decision is taken before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
 | Error + path disclosure | A PHP fatal happens outside every `try` a program can write, so all six entry points (`/management`, `/admin/api`, `/admin/state`, `/admin/self`, `/admin`, and the per-project view at `/p/<projectId>/`) register a shared shutdown handler (`secure/src/functions/errorHygiene.php`) that discards the partial output and answers `500` — as a JSON envelope on the API surfaces, as a plain page on the panel and on the per-project view. An implementation of the user interface that cannot be used, or an answer of it that does not keep the contract, is answered the same way on every one of them (§3). The error's type, message, file and line reach the response **only** on an install that declares itself development (`environment.php`); otherwise they go to the PHP error log. The project view registers it inside `init.php`'s `/p/` block rather than in its own entry file, because that entry file cannot name `secure/` until `SECURE_FOLDER_PATH` has been resolved; registering there also puts the membership gate itself inside the handler's reach. Separately, no response publishes where the installation lives: paths in a response body are rewritten to be relative before the envelope is assembled (`secure/src/functions/publicPaths.php`), so the disk layout is not disclosed by an ordinary success either. See the note below on `display_errors`. |

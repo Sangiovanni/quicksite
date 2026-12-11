@@ -189,27 +189,47 @@ if (!function_exists('qs_http_header_value_is_safe')) {
     }
 }
 
-if (!defined('QS_ENGINE_COOKIES')) {
+if (!defined('QS_ENGINE_COOKIE_PREFIXES')) {
     /**
-     * The cookies the engine sets under a fixed name, lower case: the panel's session, the panel's form
-     * token and the OAuth state store's session. They are spelled here and not read from where each is
-     * set, because a build carries this file and not those.
+     * What the name of every cookie QuickSite sets starts with, lower case: `qs_` (the panel's language, the
+     * OAuth state store's session, the session of the shipped example of the user interface) and `qsp_`, the
+     * cookies named per project (qs_project_cookie_name(), and _cookieName() in qs.js). The rule is a prefix
+     * and no list of names, because a build carries this file and not the code that sets each cookie, and
+     * because the engine knows no name of a cookie the user interface sets.
      */
-    define('QS_ENGINE_COOKIES', ['qssessid', 'qs_form_token', 'qs_oauth_session']);
-    /** What every cookie the engine names per project starts with: qs_project_cookie_name(), and _cookieName() in qs.js. */
-    define('QS_ENGINE_COOKIE_PREFIX', 'qsp_');
+    define('QS_ENGINE_COOKIE_PREFIXES', ['qs_', 'qsp_']);
+    /**
+     * The two prefixes a browser itself guards, lower case: it takes a `__Host-` or a `__Secure-` cookie only
+     * over HTTPS, and a `__Host-` one only from the host that set it. Outside a build such a cookie is the
+     * installation's own, never a site's: there the user interface names its session's cookie that way.
+     */
+    define('QS_GUARDED_COOKIE_PREFIXES', ['__host-', '__secure-']);
 }
 
 if (!function_exists('qs_cookie_name_is_engine')) {
     /**
-     * Is this cookie name one of the engine's? A cookie's name is case-sensitive, and this compares without
-     * case on purpose: a cookie an author named like one of these is one cookie that author does not get
-     * forwarded, and one of the engine's under a spelling another reader folds would be the credential.
+     * Is this cookie one a site's API call never carries? A name starting with one of QuickSite's prefixes,
+     * on any surface; and, outside a build, a name starting with `__Host-` or `__Secure-`. In the installation
+     * the panel, every project at `/p/<id>/` and the user interface share one host, so a cookie of that host
+     * guarded by the browser is the installation's: whoever previews a site is someone signed in, and their
+     * session's cookie must not leave with a call an author declared. An implementation of the user interface
+     * names its cookies with one of those prefixes. In a build those two prefixes are the built site's own to
+     * use, and its registry decides.
+     *
+     * A cookie's name is case-sensitive, and this compares without case on purpose: a cookie an author named
+     * like one of these is one cookie that author does not get forwarded, and one of the installation's under
+     * a spelling another reader folds would be the credential.
      */
     function qs_cookie_name_is_engine(string $name): bool
     {
         $name = strtolower($name);
-        return in_array($name, QS_ENGINE_COOKIES, true) || strpos($name, QS_ENGINE_COOKIE_PREFIX) === 0;
+        $prefixes = defined('QS_BUILD_VERSION') ? QS_ENGINE_COOKIE_PREFIXES : array_merge(QS_ENGINE_COOKIE_PREFIXES, QS_GUARDED_COOKIE_PREFIXES);
+        foreach ($prefixes as $prefix) {
+            if (strncmp($name, $prefix, strlen($prefix)) === 0) {
+                return true;
+            }
+        }
+        return false;
     }
 }
 

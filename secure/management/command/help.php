@@ -601,7 +601,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_date' => 'Invalid date format (expected YYYY-MM-DD)',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
-        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the session commands (login/register/logoutSession) log no body at all; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
+        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
     ],
 
     'clearCommandHistory' => [
@@ -2788,122 +2788,6 @@ $GLOBALS['__help_commands'] = [
         ]
     ],
     
-    'login' => [
-        'description' => 'Exchanges username + password for a SESSION. The response sets the session cookie and returns that session token; every later request sends both - the cookie as the credential, the token as Authorization: Bearer. PUBLIC + self-authenticating.',
-        'method' => 'POST',
-        'parameters' => [
-            'username' => [
-                'required' => true,
-                'type' => 'string',
-                'description' => 'Login identifier (the private username in users.php - never shown to other users)',
-                'example' => 'your-username'
-            ],
-            'password' => [
-                'required' => true,
-                'type' => 'string',
-                'ui_type' => 'password',
-                'description' => 'Plain password, verified against the password_hash of the user',
-                'example' => '********'
-            ],
-            'remember' => [
-                'required' => false,
-                'type' => 'boolean',
-                'description' => 'Give the session cookie a lifetime so it survives a browser restart. Default false - the cookie dies with the browser session.',
-                'example' => true
-            ]
-        ],
-        'example_post' => 'POST /management/login with body: {"username": "your-username", "password": "********"}',
-        'success_response' => [
-            'status' => 200,
-            'code' => 'operation.success',
-            'message' => 'Logged in',
-            'data' => [
-                'token_type' => 'Bearer',
-                'session_token' => 'a1b2c3... (64 hex characters)',
-                'user' => [
-                    'id' => 'usr_...',
-                    'name' => 'Your Name',
-                    'selected_project' => 'h4w8tn3ra'
-                ]
-            ]
-        ],
-        'error_responses' => [
-            '400.validation.required' => 'username and password are required',
-            '401.auth.invalid_credentials' => 'Invalid username or password (uniform for unknown username, wrong password, externally managed or disabled account - no account oracle). When this refusal starts a wait, data.retry_after gives it in seconds',
-            '429.auth.throttled' => 'Too many failed attempts, for this username or from this address - retry_after gives the wait in seconds'
-        ],
-        'notes' => 'A command-line client needs a cookie jar (curl -c jar -b jar) as well as the Authorization header: the token authorizes nothing without the session cookie it belongs to, which is what keeps a cookie-authenticated API safe from cross-site request forgery. The response names the account by id and display name (data.user) and never repeats the username - the private login identifier the caller just used. Failed attempts are throttled per username (5 free, then a doubling cooldown: 30 seconds, 1 minute, 2 minutes, up to 1 hour); each attempt is counted before it is checked, so simultaneous attempts get no more than what is left. The refusal that starts a wait (the fifth failure, and the first after each wait) carries it as retry_after, as the next attempt\'s 429 would. Failed attempts are also counted per address, whatever username they name: by default 20 in a window of 15 minutes that the first attempt from the address opens, after which every attempt from it is refused (429) until the window ends; a success gives back its own attempt alone. auth.php authentication.login.throttle sets per_ip_failures and per_ip_window_minutes (0 turns the count off). An IPv6 address counts by its first 64 bits. The address is the connection\'s own: behind a reverse proxy, the server restores the visitor\'s address. While the throttle\'s store cannot be read or written, each attempt waits 2 seconds before it is checked. Session lifetimes are configured in auth.php (authentication.session: idle_ttl / remember_ttl). Users with password_hash null are externally managed and cannot log in here.'
-    ],
-
-    'logoutSession' => [
-        'description' => 'Ends the calling session. With everywhere=true it also bumps the account session generation, which ends every OTHER session of this user on their next request. AUTHENTICATED.',
-        'method' => 'POST',
-        'parameters' => [
-            'everywhere' => [
-                'required' => false,
-                'type' => 'boolean',
-                'description' => 'Also end this account\'s other sessions (other browsers, other devices)',
-                'example' => true
-            ]
-        ],
-        'example_post' => 'POST /management/logoutSession with body: {"everywhere": true}',
-        'success_response' => [
-            'status' => 200,
-            'code' => 'operation.success',
-            'message' => 'Signed out',
-            'data' => [
-                'ended' => true,
-                'other_sessions_ended' => false
-            ]
-        ],
-        'error_responses' => [
-            '401.auth.required' => 'Authentication required',
-            '500.server.file_write_failed' => 'Could not end the account\'s other sessions'
-        ],
-        'notes' => 'Proving you may end a session is proving you hold it, so this is an ordinary authenticated command rather than a public one - there is no token to present separately. The admin panel logout ends the session the same way in-process, and its "log out everywhere" link is the same generation bump.'
-    ],
-
-    'register' => [
-        'description' => 'Self-registration: creates a user account from a public name + a password. The caller does not choose the private username: the server assigns one and returns it in the response (data.username) - the only place it is ever handed out, so save it. PUBLIC + self-gating - the command enforces the auth.php registration.allow_self_registration flag server-side (default: DISABLED) plus flood controls (per-IP rate, install-wide hourly cap, absolute account cap). Sign in afterwards with the login command, using the assigned username.',
-        'method' => 'POST',
-        'parameters' => [
-            'name' => [
-                'required' => true,
-                'type' => 'string',
-                'description' => 'Public display name (max 200 characters - how other users identify you)',
-                'example' => 'Your Name'
-            ],
-            'password' => [
-                'required' => true,
-                'type' => 'string',
-                'ui_type' => 'password',
-                'description' => 'Plain password (minimum length from auth.php registration.min_password_length, default 12)',
-                'example' => '************'
-            ]
-        ],
-        'example_post' => 'POST /management/register with body: {"name": "Your Name", "password": "************"}',
-        'success_response' => [
-            'status' => 200,
-            'code' => 'operation.success',
-            'message' => 'Account registered. Your username is qk_483927 — you sign in with it. It is private: save it now, because nothing gives it out again.',
-            'data' => [
-                'registered' => true,
-                'username' => 'qk_483927'
-            ]
-        ],
-        'error_responses' => [
-            '403.auth.registration_disabled' => 'Self-registration is disabled on this installation (auth.php registration.allow_self_registration)',
-            '403.auth.registration_closed' => 'Registration is closed - the account limit (registration.max_users) is reached',
-            '403.auth.setup_required' => 'The installation has no accounts at all, and self-registration is on. Registration cannot create the first one - open /admin/ and use the first-run page, which requires the setup token written to <secure>/management/config/setup-token.txt. While self-registration is off, an empty installation answers 403 auth.registration_disabled instead',
-            '429.auth.throttled' => 'Too many registration attempts - retry_after gives the wait in seconds (per-IP rate or install-wide hourly cap)',
-            '400.validation.required' => 'name and password are required',
-            '400.validation.invalid_format' => 'Password shorter than the configured minimum (data.min_length)',
-            '500.server.registration_failed' => 'Could not register the account - nothing was created (a storage failure, or every username drawn for it was already taken); safe to retry'
-        ],
-        'notes' => 'The username is assigned, never chosen: two letters, an underscore and six digits, drawn at random - not derived from the name - and unique. It is the private login identifier, and this response, to the caller that registered, is the only place any command hands it out - login does not repeat it; a username sent in the body is ignored. No session and no user id are returned - the new account signs in through the login command. Flood-control knobs live in auth.php authentication.registration: throttle.per_ip_per_minute (attempts per address per minute, default 3; an IPv6 address counts by its first 64 bits), throttle.global_per_hour (successful registrations per hour across the installation, default 1000) and max_users (default 0); 0 disables a limit. Each registration is counted before it runs, so simultaneous registrations get no more than what is left. While the limit\'s store cannot be read or written, each registration waits 2 seconds before it runs. This command can never create the FIRST account on an install: while the user registry is empty the shared mint path requires the first-run setup token, which registration does not carry, so the answer is 403 auth.registration_disabled while allow_self_registration is off and 403 auth.setup_required while it is on - nothing is created either way.'
-    ],
-
-
 
     'listComponents' => [
         'description' => 'Lists all reusable JSON components with metadata. Shows available slots (placeholders), typed variables, and component dependencies.',
@@ -4429,7 +4313,7 @@ $GLOBALS['__help_commands'] = [
             '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
-        'notes' => 'Same-role no-op returns 200 with role_changed=false and writes nothing. The role is authoritative in members.json only. The member is told: their own users.php entry gains a role notice (role_change: the role they were last told of, the new role, the account that made the change and the date), which their membership inbox in the admin panel lists - the project, both roles and that account\'s name - until they dismiss it; the membership stays as it is. A second change before they dismiss it keeps the first role and takes the latest new role and account, and a change back to that first role takes the notice away. Writing the notice is secondary: members.json has already changed, and a failure is logged, never answered.'
+        'notes' => 'Same-role no-op returns 200 with role_changed=false and writes nothing. The role is authoritative in members.json only. The member is told: their own account\'s entry for the project gains a role notice (role_change: the role they were last told of, the new role, the account that made the change and the date), which their membership inbox in the admin panel lists - the project, both roles and that account\'s name - until they dismiss it; the membership stays as it is. A second change before they dismiss it keeps the first role and takes the latest new role and account, and a change back to that first role takes the notice away. Writing the notice is secondary: members.json has already changed, and a failure is logged, never answered.'
     ],
 
     'removeMember' => [
@@ -4521,7 +4405,7 @@ $GLOBALS['__help_commands'] = [
             '403.authz.insufficient_rank' => 'Only the current owner can transfer ownership.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
-        'notes' => 'The rotation happens inside one write lock with a fresh read and an invariant backstop (exactly one owner; owner field matches the owner role) - there is no read-back-reverse pass; the atomic temp+rename swap IS the integrity guarantee. Both parties remain members. The new owner is told: their own users.php entry gains a role notice (role_change: their old role, owner, the departing owner and the date), which their membership inbox in the admin panel lists until they dismiss it. The departing owner made the change and is told nothing, and a role notice of theirs still waiting goes, since they chose the role they keep. Writing the notice is secondary: members.json has already changed, and a failure is logged, never answered.'
+        'notes' => 'The rotation happens inside one write lock with a fresh read and an invariant backstop (exactly one owner; owner field matches the owner role) - there is no read-back-reverse pass; the atomic temp+rename swap IS the integrity guarantee. Both parties remain members. The new owner is told: their own account\'s entry for the project gains a role notice (role_change: their old role, owner, the departing owner and the date), which their membership inbox in the admin panel lists until they dismiss it. The departing owner made the change and is told nothing, and a role notice of theirs still waiting goes, since they chose the role they keep. Writing the notice is secondary: members.json has already changed, and a failure is logged, never answered.'
     ],
 
 
@@ -4622,7 +4506,7 @@ $GLOBALS['__help_commands'] = [
             '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '400.validation.unencodable' => 'A value could not be stored: the roster would not encode as JSON. The roster on disk is intact.'
         ],
-        'notes' => 'Approve-time re-validation mirrors the invitee\'s own accept step: approver rank in-lock (against the GRANTED role); target account must still exist; a sponsored entry\'s sponsor must still be a MEMBER (any rank - a demoted sponsor stays valid, a removed one voids the proposal). The optional role is the authority changeMemberRole already carries, folded into the approval as one atomic step. For a converted proposal the response carries converted_to_invitation=true and joined=false, and no approved notice is written: the invitation it became is the person\'s news. The approved notice is a mark on the person\'s member entry in their own users.php cache (notice: "approved"); the mirror write is secondary, so a lost write loses the notice, and no repair writes one back.'
+        'notes' => 'Approve-time re-validation mirrors the invitee\'s own accept step: approver rank in-lock (against the GRANTED role); target account must still exist; a sponsored entry\'s sponsor must still be a MEMBER (any rank - a demoted sponsor stays valid, a removed one voids the proposal). The optional role is the authority changeMemberRole already carries, folded into the approval as one atomic step. For a converted proposal the response carries converted_to_invitation=true and joined=false, and no approved notice is written: the invitation it became is the person\'s news. The approved notice is a mark on the person\'s member entry in their own account\'s copy of its projects (notice: "approved"); the mirror write is secondary, so a lost write loses the notice, and no repair writes one back.'
     ],
 
     'denyJoinRequest' => [
@@ -4699,7 +4583,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'reconcileMemberships' => [
-        'description' => 'Heals every user\'s users.php membership cache for the TARGET project against its AUTHORITATIVE members.json. The cache is only a mirror (members.json is the sole grant authority); drift comes from a members.json hand-edit, a failed cascade cache-write, or an entry with no status. admin/owner (project.members).',
+        'description' => 'Heals every account\'s copy of its membership of the TARGET project against its AUTHORITATIVE members.json. The cache is only a mirror (members.json is the sole grant authority); drift comes from a members.json hand-edit, a failed cascade cache-write, or an entry with no status. admin/owner (project.members).',
         'method' => 'POST',
         'parameters' => [],
         'example_post' => 'POST /management/p/<projectId>/reconcileMemberships',
@@ -7603,14 +7487,16 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
             'command_categories' => $surface['categories'],
             'authentication' => [
                 'required' => true,
-                'login' => 'POST /management/login with {username, password} (users.php credentials) sets the session cookie and returns that session token',
-                'cookie' => 'The session cookie QSSESSID is the credential - a command-line client needs a cookie jar (curl -c jar -b jar)',
-                'header' => 'Authorization: Bearer <session_token> - required alongside the cookie; it proves the caller is the one the session was handed to, which is what keeps a cookie-authenticated API safe from cross-site request forgery',
-                'session_token_format' => '64 hex characters; grants nothing on its own, and lives exactly as long as the session',
-                'public_commands' => ['help', 'login', 'register'],
+                'account_door' => 'What is about a person alone is no command: it is answered at /management/account/<name> by the installation\'s implementation of the user interface. Every name takes POST, with a JSON object or a form as its body; whoAmI and accountOptions answer GET. A POST from a page of another origin is refused: 403 request.cross_site even when the CORS settings allow that origin (an origin they do not allow is refused before, as at every /management/ address, 403 cors.origin_not_allowed). This reference lists no operation: GET /management/account/accountOptions answers what the installation offers (operations, first_run, sign_in_elsewhere, login_chosen, account_elsewhere)',
+                'sign_in' => 'With the shipped implementation: POST /management/account/signIn with {login, password} answers 200 account.signed_in, sets the session cookie and returns the session\'s token as data.token; POST /management/account/signOut ends the session, /management/account/signOutEverywhere every session of the account. An installation whose accountOptions lists no signIn signs people in elsewhere: sign_in_elsewhere says where, when it gives an address',
+                'who_am_i' => 'GET /management/account/whoAmI answers the caller\'s user id, display name and the seconds left before the session ends; 401 access.not_recognized for nobody',
+                'cookie' => 'The session cookie a sign-in sets is the credential - a command-line client needs a cookie jar (curl -c jar -b jar). Its name is the implementation\'s',
+                'header' => 'Authorization: Bearer <token> - required alongside the cookie; it proves the caller is the one the session was handed to, which is what keeps a cookie-authenticated API safe from cross-site request forgery',
+                'session_token_format' => 'With the shipped implementation, 64 hex characters; it grants nothing on its own, and lives exactly as long as the session',
+                'public_commands' => ['help'],
                 'unauthorized' => '401 auth.unauthorized answers a command from nobody, with one message whatever was missing or refused (no cookie, no header, another session\'s token, an idle session, a disabled account): sign in again',
                 'user_interface' => 'who calls is asked of the installation\'s implementation of the user interface on every request; while that implementation cannot be used, every command answers 500 server.internal_error, help included, and the reason is in the PHP error log',
-                'registration' => 'POST /management/register (public) creates an account when auth.php registration.allow_self_registration is true (default: false); flood-controlled; sign in afterwards via login',
+                'registration' => 'With the shipped implementation: POST /management/account/register with {display_name, password} creates an account while its register setting is on (off as shipped); flood-controlled; the answer gives the username assigned to the account (data.login), once; sign in afterwards',
                 'role_system' => [
                     'note' => 'Roles are PER PROJECT (config/members.json), fixed set, no superadmin. Rank order: viewer < editor < designer < developer < admin < owner. Each role holds everything the roles below it hold, and what its own line adds.',
                     'viewer' => 'Reads structure, content and styles; sees the project roster; may propose a new member (proposeMember)',
@@ -7621,20 +7507,19 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                     'owner' => 'Adds renaming the project, deleting it, managing admins and transferring ownership; the single top of the project, who cannot be removed by others'
                 ],
                 'introspection' => 'Your role on each of your projects is my_role in listProjects. The role catalogue is read from the admin panel, not from a command. This response documents every command, whatever your role: one your role on that project does not carry answers 403.',
-                'config_file' => '<secure>/management/config/auth.php (session TTLs, self-registration gate, CORS)',
-                'users_file' => '<secure>/management/config/users.php (username + password_hash per user)',
+                'settings_file' => '<secure>/user/settings/accounts.php: the settings of the shipped implementation a deployer changes (a session\'s two limits, registration, an account\'s deletion, the sign-in limits); each key left out keeps the shipped value of <secure>/user-examples/settings/accounts.php.example',
                 'roles_config' => '<secure>/management/config/roles.php'
             ],
             'cors' => [
                 'development_mode' => 'While development_mode is on in that file, a localhost or 127.0.0.1 origin is allowed on any port',
-                'config_file' => '<secure>/management/config/auth.php',
+                'config_file' => '<secure>/management/config/cors.php',
                 'allowed_methods' => 'allowed_methods in that file: the methods this installation answers a cross-origin caller with'
             ],
             'limits' => [
                 'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php; its shipped .example documents each default. This response names the settings, never their values, which vary per installation.',
                 'write_rate' => [
                     'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
-                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList and logoutSession. The public commands (help, login, register) are answered before authentication and never count.',
+                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects and getLanguageList. The public command, help, is answered before authentication and never counts.',
                     'headers' => 'A counted command\'s answer carries RateLimit-Policy ("<period>";q=<max_commands>;w=<period_seconds>, one item per window) and RateLimit ("<period>";r=<remaining>;t=<seconds until that window frees>): the two fields of the IETF RateLimit header draft. A window is named by its period.',
                     'refusal' => '429 quota.rate_limited, from any command but a read: a window is used up. Retry-After gives the seconds until the window it names frees; data carries retry_after, resets_at (UTC, ISO 8601), window {max_commands, period_seconds} and every window as it stands.'
                 ],
@@ -7648,7 +7533,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                     'small_writes' => '507 quota.storage_exceeded: while the owner is already over the quota, a change that makes files larger is refused; one that keeps their size or shrinks them is accepted, so an owner can always clean up. The figure is cached, so a change can take an owner a few bytes over.'
                 ]
             ],
-            'usage' => 'Every command but the public ones needs the session cookie and the Authorization header (see authentication). An entry\'s method names the verb to send, and its endpoint the address.',
+            'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the verb to send, and its endpoint the address.',
             'note' => 'For a command with URL parameters, use URL segments (e.g., /getStructure/menu, /validateTranslations/en, /getStyleRule/.btn-primary, /getSiteMap/text); an entry\'s example shows which form it takes. Otherwise send parameters as JSON in the request body. For file uploads, use multipart/form-data encoding.',
             'workflows' => [
                 'translation_workflow' => '1) analyzeTranslations for full health check, OR 2) validateTranslations to find missing, 3) getUnusedTranslationKeys to find orphans, 4) setTranslationKeys to add/update, 5) deleteTranslationKeys to clean up.',
@@ -7656,7 +7541,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'style_workflow' => '1) getStyles to retrieve current CSS, 2) editStyles to update (response includes backup for rollback).',
                 'css_granular_workflow' => '1) getRootVariables to see all CSS variables, 2) setRootVariables to update colors/spacing/etc, 3) listStyleRules to see all selectors, 4) getStyleRule to inspect specific rules, 5) setStyleRule to add/update rules, 6) deleteStyleRule to remove rules.',
                 'animation_workflow' => '1) getKeyframes to list all animations, 2) setKeyframes to add/update animations, 3) deleteKeyframes to remove animations.',
-                'session_workflow' => '1) login with username+password - the response sets the session cookie and returns the session token, 2) send BOTH on every later call: the cookie, and the token as Authorization: Bearer, 3) logoutSession to end the session, or logoutSession {everywhere: true} to end every session of the account.',
+                'session_workflow' => '1) sign in at the account door, which is no command: POST /management/account/signIn with {login, password} - the response sets the session cookie and returns the session token, 2) send BOTH on every later call: the cookie, and the token as Authorization: Bearer, 3) POST /management/account/signOut to end the session, or POST /management/account/signOutEverywhere to end every session of the account.',
                 'role_workflow' => 'There is no role-management workflow: the role set is FIXED (viewer, editor, designer, developer, admin, owner) and there are no custom roles, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project as my_role in listProjects, and read the catalogue from the admin panel rather than from a command.',
                 'alias_workflow' => '1) listAliases to see existing redirects, 2) createAlias to add URL redirects, 3) deleteAlias to remove redirects.',
                 'component_workflow' => '1) listComponents to see available reusable components, 2) getComponent?name=... to view full details with preview, 3) editStructure with type="component" to create/update/delete.',

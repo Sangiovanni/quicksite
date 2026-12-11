@@ -132,8 +132,8 @@ const QS_WRITE_RATE_WAIT_DEFAULT = 60;
  * The effective quota: the defaults, overridden by the optional config file.
  *
  * `max_total_bytes` and the upload rate are "0 = unlimited", matching how PHP
- * itself reads `post_max_size` and how `qs_registration_config()` reads its own
- * caps — a caller must never treat 0 as "zero bytes allowed". A file cap of 0
+ * itself reads `post_max_size` — a caller must never treat 0 as "zero bytes
+ * allowed". A file cap of 0
  * turns that cap off; a write rate with no window turns the rate off.
  *
  * @return array{max_total_bytes:int, rate_max_uploads:int, rate_period:int,
@@ -918,9 +918,9 @@ function qs_quota_check_growth(string $ownerId, int $growth, ?string $callerId =
 // rule. The store is a small file per account, under a lock with temp/rename
 // discipline, named by sha256 of the user id (the raw id never appears on disk):
 // one account never waits on another's lock, and a deleted account leaves one
-// stale file of a few bytes. Kept here rather than beside the login throttle
-// because it is a resource control, not an auth one, and its knobs live in
-// quota.php rather than auth.php.
+// stale file of a few bytes. Kept apart from the sign-in throttle (the user
+// interface's) because it is a resource control, not an auth one, and its knobs
+// live in quota.php.
 //
 // A window OPENS at the account's first counted upload or command and lasts its
 // period; once it is over the allowance is whole again, and the next counted one
@@ -1189,16 +1189,16 @@ function qs_quota_period_phrase(int $seconds): string
 /**
  * The commands the write rate never counts: every command of these categories,
  * and the reads that share a category with writes. Every other command counts,
- * so a new command counts until it is declared a read here. The public commands
- * (help, login, register) are answered before authentication and never reach
- * the count; they need no entry. The panel's batch
+ * so a new command counts until it is declared a read here. The public command,
+ * help, is answered before authentication and never reaches the count; it needs
+ * no entry. The panel's batch
  * runner receives this list (qs_write_rate_panel()), so it counts what the
  * server counts.
  */
 const QS_WRITE_RATE_READ_CATEGORIES = ['content.read', 'config.read'];
 const QS_WRITE_RATE_READ_COMMANDS = [
     'listBackups', 'downloadExport', 'downloadBuild', 'getCommandHistory', 'listMembers',
-    'getProjectRoster', 'listProjects', 'getLanguageList', 'logoutSession',
+    'getProjectRoster', 'listProjects', 'getLanguageList',
 ];
 
 /** Every command the write rate never counts, sorted. */

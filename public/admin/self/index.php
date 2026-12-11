@@ -2,10 +2,12 @@
 /**
  * Admin Panel Self-Service Endpoint
  *
- * The caller's own account, their own project ACCESS, and the two directory
- * lookups those flows need. By design the command surface is a CLI
+ * The caller's own footprint and permissions, their own project ACCESS, and the
+ * two directory lookups those flows need. By design the command surface is a CLI
  * for DEVELOPING a project and the panel is a tool that USES it; none of this is
- * project development, so none of it is a command.
+ * project development, so none of it is a command. (Signing in and out, a
+ * password change and an account's deletion are operations of the user
+ * interface, answered at the account door, /management/account/<name>.)
  *
  * WHY ITS OWN FILE. /admin/api is read-only by contract — its arms exist to give
  * a form its options — and /admin/state holds the panel's own per-user state
@@ -15,8 +17,8 @@
  * contract it would break.
  *
  * ROUTES — reads are GET, writes are POST, and the method is enforced per route.
- * A password change reachable by GET is a password change a link or a prefetch
- * could make, so the table below is the gate, not documentation.
+ * A write reachable by GET is a write a link or a prefetch could make, so the
+ * table below is the gate, not documentation.
  *
  *   GET  /admin/self/space-usage[?refresh=1]  owner-wide disk footprint
  *   GET  /admin/self/permissions              the caller's role + commands
@@ -27,8 +29,6 @@
  *   POST /admin/self/find-user                {"name": "<display name>"}
  *   POST /admin/self/add-contact              {"user_id","name"}
  *   POST /admin/self/remove-contact           {"user_id"}
- *   POST /admin/self/change-password          {"current_password","new_password"}
- *   POST /admin/self/delete                   {"current_password","username","confirm"}
  *   POST /admin/self/accept-invitation        {"project"}
  *   POST /admin/self/decline-invitation       {"project"}
  *   POST /admin/self/leave-project            {"project"}
@@ -44,10 +44,9 @@
  * AUTHORIZATION BEYOND THAT lives where it always did — inside each handler.
  * Every route here replaces a command in a `scope: global`, `access: 'any'`
  * category, so hasPermission() contributed authentication and nothing else. The
- * real gates (the current-password re-check and the login backoff on the two
- * credential routes; the project-name validation, the caller-owns-this-entry rule
- * and the accept-time re-validation on the membership routes) are all in the
- * handlers and are unchanged.
+ * real gates (the project-name validation, the caller-owns-this-entry rule and
+ * the accept-time re-validation on the membership routes) are all in the
+ * handlers.
  */
 
 require_once __DIR__ . '/../../init.php';
@@ -86,8 +85,6 @@ const QS_SELF_ROUTE_METHODS = [
     'find-user'          => 'POST',
     'add-contact'        => 'POST',
     'remove-contact'     => 'POST',
-    'change-password'    => 'POST',
-    'delete'             => 'POST',
     'accept-invitation'  => 'POST',
     'decline-invitation' => 'POST',
     'leave-project'      => 'POST',
@@ -131,8 +128,6 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/contacts.php';
 
 switch ($key) {
     // ---- account ------------------------------------------------------
-    case 'change-password':    qs_account_change_password($body)->send();     break;
-    case 'delete':             qs_account_delete($body)->send();              break;
     case 'space-usage':        qs_account_space_usage($body)->send();         break;
     case 'permissions':        qs_account_permissions($callerId)->send();     break;
 

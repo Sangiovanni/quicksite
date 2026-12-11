@@ -128,27 +128,18 @@
     "login": {
         "title": "Connexion admin",
         "subtitle": "Connectez-vous avec votre nom d'utilisateur et votre mot de passe",
+        "notOffered": "La connexion n'est pas proposée sur cette installation.",
         "usernameLabel": "Nom d'utilisateur",
         "usernamePlaceholder": "votre-nom-utilisateur",
         "passwordLabel": "Mot de passe",
-        "rememberSession": "Rester connecté sur cet appareil",
-        "rememberHint": "Case cochée, vous restez connecté sur cet appareil à la fermeture du navigateur. Dans les deux cas, vous êtes déconnecté après environ :duration sans utiliser le panneau.",
-        "rememberHintBoth": "Case cochée, vous restez connecté sur cet appareil à la fermeture du navigateur, et êtes déconnecté après environ :remember sans utiliser le panneau\u00a0; case décochée, après environ :idle.",
         "submit": "Se connecter",
-        "invalidCredentials": "Nom d'utilisateur ou mot de passe invalide",
-        "missingFields": "Le formulaire est arrivé sans nom d'utilisateur ou mot de passe — rechargez la page (Ctrl+F5) et réessayez",
-        "csrfFailed": "Votre session n'a pas pu être vérifiée — le formulaire était trop ancien, ou il provenait d'un autre site. Rechargez cette page et réessayez.",
-        "throttled": "Trop de tentatives échouées — réessayez dans {duration}",
-        "serverError": "Impossible de créer la session — réessayez",
         "showPassword": "Afficher le mot de passe",
         "hidePassword": "Masquer le mot de passe",
-        "privacyNote": "En cochant «\u00a0Rester connecté\u00a0», vous consentez à un cookie d'authentification persistant sur cet appareil.",
         "registerLink": "Pas encore de compte\u00a0? Créez-en un",
-        "registerSuccess": "Compte créé — connectez-vous avec votre nom d'utilisateur et votre mot de passe",
         "registered": {
             "title": "Compte créé",
             "intro": "Votre nom d'utilisateur a été créé pour vous\u00a0:",
-            "warning": "Votre nom d'utilisateur est privé, et c'est avec lui que vous vous connectez. Notez-le maintenant\u00a0: cette page l'affiche jusqu'à ce que vous vous connectiez sur ce navigateur, pendant :hours heures au plus, et plus jamais ensuite."
+            "warning": "Votre nom d'utilisateur est privé, et c'est avec lui que vous vous connectez. Notez-le maintenant\u00a0: cette page l'affiche jusqu'à ce que vous vous connectiez sur ce navigateur, pendant {hours} heures au plus, et plus jamais ensuite."
         },
         "help": {
             "title": "Pas de compte\u00a0?",
@@ -284,66 +275,34 @@
         "namePlaceholder": "Votre nom (visible par les autres utilisateurs)",
         "nameHint": "C'est sous ce nom que les autres utilisateurs vous voient et vous trouvent.",
         "passwordLabel": "Mot de passe",
-        "passwordHint": "Au moins :min caractères — la longueur compte plus que les symboles.",
         "passwordConfirmLabel": "Répétez le mot de passe",
         "passwordMismatch": "Les deux mots de passe ne correspondent pas — saisissez le même mot de passe dans les deux champs.",
         "usernameNotice": {
             "title": "Vous ne choisissez pas de nom d'utilisateur",
-            "body": "Un nom d'utilisateur est créé pour vous à l'envoi du formulaire, et c'est avec lui que vous vous connectez. Il est privé\u00a0: la page suivante l'affiche jusqu'à ce que vous vous connectiez sur ce navigateur, pendant :hours heures au plus, et il n'est plus jamais affiché ensuite — notez-le à ce moment-là."
+            "body": "Un nom d'utilisateur est créé pour vous à l'envoi du formulaire, et c'est avec lui que vous vous connectez. Il est privé\u00a0: la page suivante l'affiche jusqu'à ce que vous vous connectiez sur ce navigateur, pendant {hours} heures au plus, et il n'est plus jamais affiché ensuite — notez-le à ce moment-là."
         },
         "submit": "Créer le compte",
-        "backToLogin": "Déjà un compte\u00a0? Connectez-vous",
-        "passwordTooShort": "Mot de passe trop court — au moins :min caractères",
-        "missingFields": "Le formulaire est arrivé incomplet — rechargez la page (Ctrl+F5) et réessayez",
-        "throttled": "Trop de tentatives — réessayez dans :duration",
-        "closed": "Les inscriptions sont fermées sur cette installation (limite de comptes atteinte)",
-        "disabled": "L'auto-inscription est désactivée sur cette installation",
-        "serverError": "Impossible de créer le compte — réessayez"
+        "backToLogin": "Déjà un compte\u00a0? Connectez-vous"
     },
     "setup": {
         "title": "Créez votre premier compte",
         "subtitle": "Cette installation ne contient encore aucun compte",
         "tokenWhere": {
-            "title": "Étape 1 — lisez le jeton d'installation",
-            "body": "Il a été écrit sur le serveur, dans votre dossier QuickSite. Ouvrez ce fichier et copiez son unique ligne\u00a0:",
-            "why": "Pouvoir lire ce fichier prouve que cette installation vous appartient. Le jeton ne sert qu'une fois, puis il est détruit."
+            "title": "Étape 1 — lisez la clé d'installation",
+            "file": "Elle a été écrite sur le serveur, dans le dossier sécurisé de votre installation QuickSite. Ouvrez {file} dans ce dossier et copiez son unique ligne.",
+            "why": "Pouvoir lire ce fichier prouve que cette installation vous appartient. La clé ne sert qu'une fois, puis elle est détruite."
         },
-        "tokenWriteFailed": {
-            "title": "Le jeton d'installation n'a pas pu être créé",
-            "body": "QuickSite doit écrire ce fichier dans votre dossier QuickSite, et l'utilisateur du serveur web n'y parvient pas\u00a0:",
-            "fix": "Donnez à l'utilisateur du serveur web le droit d'écrire dans ce dossier, puis rechargez cette page. Sous Linux, cela consiste généralement à changer le propriétaire pour www-data, nginx ou l'utilisateur de votre site."
-        },
-        "tokenLabel": "Jeton d'installation",
+        "tokenLabel": "Clé d'installation",
         "nameLabel": "Nom affiché",
-        "nameHint": "Visible par les autres utilisateurs. Doit être différent de votre nom d'utilisateur.",
-        "usernameLabel": "Nom d'utilisateur",
-        "usernameHint": "Privé — il sert à vous connecter et personne d'autre ne le voit. 3 à 32 caractères\u00a0: lettres, chiffres, tirets ou tirets bas.",
-        "usernameSuggested": "Un nom d'utilisateur vous est proposé. Gardez-le ou saisissez le vôtre — notez-le dans les deux cas, c'est avec lui que vous vous connecterez.",
+        "nameHint": "Visible par les autres utilisateurs.",
         "passwordLabel": "Mot de passe",
-        "passwordHint": "Au moins :min caractères — la longueur compte plus que les symboles.",
         "passwordConfirmLabel": "Répétez le mot de passe",
         "passwordMismatch": "Les deux mots de passe ne correspondent pas — saisissez le même mot de passe dans les deux champs.",
         "submit": "Créer le compte",
-        "invalidToken": "Ce jeton d'installation n'est pas valide. Ouvrez le fichier indiqué ci-dessous et copiez la ligne entière.",
-        "invalidUsername": "Ce nom d'utilisateur n'est pas valide — utilisez 3 à 32 caractères\u00a0: lettres, chiffres, tirets ou tirets bas",
-        "nameEqualsUsername": "Votre nom affiché doit être différent de votre nom d'utilisateur (celui-ci reste privé)",
-        "passwordTooShort": "Mot de passe trop court — au moins :min caractères",
-        "missingFields": "Tous les champs sont obligatoires — complétez-les puis réessayez",
-        "throttled": "Trop de tentatives — réessayez dans :duration",
-        "alreadyDone": "Un compte existe déjà sur cette installation — connectez-vous à la place",
-        "serverError": "Impossible de créer le compte — réessayez",
         "help": {
-            "title": "Pourquoi un jeton\u00a0?",
+            "title": "Pourquoi une clé\u00a0?",
             "text": "Cette page peut créer un compte sans que personne ne soit connecté\u00a0: il faut donc prouver que vous êtes bien la personne qui a installé QuickSite, et non un visiteur qui a trouvé l'adresse. Lire un fichier sur le serveur est cette preuve. Cette page disparaît définitivement dès que le premier compte existe."
         }
-    },
-    "updateNotice": {
-        "label": "Mise à jour QuickSite\u00a0:",
-        "howTo": "Mettez à jour sur le serveur avec git pull, puis rechargez cette page.",
-        "releaseNotes": "Notes de version",
-        "dismiss": "Fermer",
-        "availableWithCurrent": "la version {latest} est disponible — vous avez la {current}.",
-        "availableOnly": "la version {latest} est disponible."
     },
     "memberships": {
         "title": "Mes adhésions",
@@ -809,7 +768,6 @@
             "css_animations": "Animations CSS",
             "site_customization": "Personnalisation du site",
             "project_management": "Gestion des projets",
-            "auth_session": "Authentification / session",
             "js_functions": "Fonctions JavaScript / interactions",
             "oauth_providers": "Fournisseurs OAuth",
             "storage_registry": "Registre du stockage",
@@ -1099,12 +1057,6 @@
             "noProject": "Vous n'avez de rôle dans aucun projet ouvert\u00a0: il n'y a donc ici ni champ ni bouton. Ouvrez un projet dont vous êtes membre, ou lisez la documentation de cette commande, à côté.",
             "unread": "Vos autorisations n'ont pas pu être lues\u00a0: il n'y a donc ici ni champ ni bouton. Rechargez la page. La documentation de cette commande se trouve à côté."
         },
-        "notExecutable": {
-            "title": "Documentée ici, exécutée ailleurs",
-            "login": "Se connecter depuis cette console créerait une seconde session en plus de celle que ce panneau utilise déjà. Les paramètres et la documentation ci-dessous sont complets — appelez plutôt cette commande via l'API de gestion.",
-            "logoutSession": "L'exécuter depuis la console mettrait fin à la session que ce panneau utilise et vous déconnecterait en pleine page. Utilisez plutôt Déconnexion dans le menu du compte. Les paramètres et la documentation ci-dessous sont complets.",
-            "registerDisabled": "Cette installation n'accepte pas l'inscription libre (registration.allow_self_registration est désactivé)\u00a0: cette commande répond donc 403 à tout appelant, console comprise. Les paramètres et la documentation ci-dessous sont complets et décrivent ce qu'elle fait là où ce paramètre est activé."
-        },
         "setRouteResolver": {
             "sitemapNote": "Le plan du site a un éditeur pour le résolveur d'une route\u00a0: {link}",
             "sitemapLink": "ouvrir le plan du site"
@@ -1230,7 +1182,6 @@
         "title": "Mon compte",
         "subtitle": "Votre mot de passe, vos sessions et votre compte lui-même. Rien ici ne touche aux autres personnes.",
         "navHint": "Les paramètres de votre compte",
-        "externallyManaged": "Ce compte n'a pas de mot de passe local — il est géré par la plateforme qui l'a créé. Sa modification ou sa suppression doit s'y faire.",
         "identity": {
             "title": "Identité",
             "name": "Nom affiché",
@@ -1242,12 +1193,10 @@
             "hint": "Changer votre mot de passe déconnecte toutes les AUTRES sessions de votre compte — c'est ainsi que vous excluez quelqu'un qui détient votre ancien mot de passe. Le navigateur que vous utilisez maintenant reste connecté.",
             "currentLabel": "Mot de passe actuel",
             "newLabel": "Nouveau mot de passe",
-            "minHint": "Au moins :min caractères.",
             "confirmLabel": "Répétez le nouveau mot de passe",
             "submit": "Changer le mot de passe",
             "required": "Renseignez votre mot de passe actuel et le nouveau.",
             "mismatch": "Les deux nouveaux mots de passe ne correspondent pas.",
-            "tooShort": "Le nouveau mot de passe est trop court.",
             "sameAsOld": "Le nouveau mot de passe est identique à l'actuel.",
             "changedMsg": "Mot de passe changé — vos autres sessions ont été déconnectées.",
             "wrongCurrent": "Votre mot de passe actuel est incorrect."
@@ -1258,7 +1207,16 @@
             "submit": "Se déconnecter partout",
             "confirmTitle": "Se déconnecter partout\u00a0?",
             "confirmBody": "Toutes les sessions de votre compte prennent fin, celle-ci comprise. Il vous faudra vous reconnecter.",
-            "doneMsg": "Déconnecté partout — redirection vers la page de connexion."
+            "doneMsg": "Déconnecté partout — redirection vers la page de connexion.",
+            "current": "Cette session",
+            "unknown": "Inconnu",
+            "none": "Aucune session à afficher.",
+            "columns": {
+                "browser": "Navigateur",
+                "system": "Système",
+                "signedIn": "Connexion",
+                "lastUsed": "Dernière utilisation"
+            }
         },
         "delete": {
             "title": "Supprimer mon compte",
@@ -1278,6 +1236,33 @@
                 "one": "{count} membre",
                 "other": "{count} membres"
             }
+        }
+    },
+    "door": {
+        "wait": "Réessayez dans {duration}.",
+        "account": {
+            "sign_in_refused": "Le nom d'utilisateur ou le mot de passe est incorrect.",
+            "throttled": "Trop de tentatives.",
+            "not_offered": "Ce n'est pas proposé sur cette installation.",
+            "unknown": "Cette installation ne connaît pas cette opération.",
+            "password_too_short": "Le mot de passe est trop court. Il doit compter au moins {min_length} caractères.",
+            "password_too_long": "Le mot de passe est trop long. Il peut compter {max_bytes} octets au plus.",
+            "password_invalid": "Le mot de passe contient un caractère qu'il ne peut pas contenir.",
+            "password_refused": "Le mot de passe est incorrect.",
+            "registration_full": "Aucun compte ne peut plus être créé sur cette installation.",
+            "setup_key_wrong": "La clé d'installation est incorrecte.",
+            "setup_key_unwritable": "La clé d'installation n'a pas pu être écrite. Le compte du serveur web doit pouvoir écrire dans le dossier de données du dossier sécurisé de votre installation QuickSite.",
+            "first_run_over": "Le premier compte existe déjà. Connectez-vous avec ce compte.",
+            "sole_owner": "Ce compte possède encore des projets. Transférez-les ou supprimez-les d'abord.",
+            "managed_elsewhere": "Ce compte n'a pas de mot de passe ici.",
+            "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets."
+        },
+        "access": {
+            "not_recognized": "Vous n'êtes plus connecté. Connectez-vous à nouveau."
+        },
+        "request": {
+            "invalid_parameters": "Un champ n'est pas valide.",
+            "cross_site": "Cette requête ne venait pas des pages de cette installation et a été refusée."
         }
     },
     "builds": {
@@ -5345,28 +5330,6 @@
             "nameRequired": "Le paramètre name est requis"
         },
         "account": {
-            "passwordFieldsRequired": "Les paramètres current_password et new_password sont requis",
-            "externallyManaged": "Ce compte n'a pas de mot de passe local (géré en externe)",
-            "passwordTooShort": "Le nouveau mot de passe est trop court",
-            "minimumLength": "Longueur minimale\u00a0: {length}",
-            "tooManyAttempts": "Trop de tentatives échouées — réessayez plus tard",
-            "currentPasswordWrong": "Le mot de passe actuel est incorrect",
-            "passwordNotSaved": "Impossible d'enregistrer le nouveau mot de passe",
-            "sessionsNotEnded": "Mot de passe changé, mais vos autres sessions n'ont pas pu être fermées — déconnectez-vous partout pour en être sûr",
-            "passwordChanged": "Mot de passe changé",
-            "deleteFieldsRequired": "Les paramètres current_password et username sont requis",
-            "deletionNotConfirmed": "La suppression du compte doit être confirmée",
-            "setConfirm": "Indiquez confirm=true pour continuer",
-            "deletionWarning": "Ceci supprime définitivement votre compte, met fin à toutes les sessions et vous retire de tous les projets auxquels vous appartenez. C'est irréversible.",
-            "credentialsWrong": "Le mot de passe actuel ou le nom d'utilisateur est incorrect",
-            "stillOwner": {
-                "one": "Vous possédez encore {count} projet. Transférez-en la propriété ou supprimez-le d'abord, puis supprimez votre compte.",
-                "other": "Vous possédez encore {count} projets. Transférez-en la propriété ou supprimez-les d'abord, puis supprimez votre compte."
-            },
-            "stillOwnerHint": "Utilisez transferOwnership pour confier un projet à un autre membre, ou deleteProject pour le détruire.",
-            "detachFailed": "Impossible de détacher votre adhésion d'un projet — votre compte n'a PAS été supprimé. Rien n'a été modifié.",
-            "recordNotDeleted": "Impossible de supprimer l'enregistrement du compte. Vos adhésions aux projets ont déjà été retirées — réessayez, ou contactez l'opérateur.",
-            "deleted": "Votre compte a été définitivement supprimé",
             "spaceUsageRetrieved": "Espace utilisé par le propriétaire récupéré avec succès",
             "permissionsRetrieved": "Autorisations récupérées avec succès"
         },
@@ -5464,9 +5427,6 @@
         "state": {
             "postOnly": "Cet endpoint n'accepte que POST",
             "unknownKey": "Clé d'état du panneau inconnue"
-        },
-        "update": {
-            "versionUnreadable": "Impossible de lire le fichier VERSION. Vérifiez qu'un fichier VERSION existe à la racine de l'installation."
         }
     },
     "roles": {

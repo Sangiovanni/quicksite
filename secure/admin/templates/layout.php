@@ -28,11 +28,9 @@ $versionedAsset = function($path) use ($baseUrl, $assetVersion) {
     return $baseUrl . '/admin/assets' . $path . '?v=' . $version;
 };
 
-// login + register + setup are the unauthenticated AUTH pages: minimal centered
-// chrome, no nav/config/JS boot. Register and setup MUST be here — the full
-// chrome flushes output before the page template runs, which would break their
-// POST-success redirect (headers already sent); the slim auth chrome stays
-// inside the output buffer, same as login's own POST redirect relies on.
+// login + register + setup are the pages shown to nobody signed in: minimal
+// centered chrome, no menu. Their scripts ask the account door, so the client
+// (api.js) and the panel's words are loaded for them too, with no token.
 $isLoginPage = in_array($router->getPage(), ['login', 'register', 'setup'], true);
 $isPreviewPage = $router->getPage() === 'preview';
 $currentPage = $router->getPage();
@@ -57,26 +55,17 @@ $currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the p
 // cookie's path is '/'. Nothing extra is emitted here.
 $myProjectIds = [];
 $starredProjects = [];
-// The account's mode (panel state, users.php `panel_mode`): null until it picks one. A display preference and
+// The account's mode (panel state, `panel_mode` kept beside the account): null until it picks one. A display preference and
 // nothing else: it decides which menu entries are drawn (and shows a line on a page of the advanced menu opened in
 // simple); no permission and no command reads it.
 $panelMode = null;
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_label (the picker)
-// Does THIS account see operator notices? (secure/management/config/operator.php,
-// written at first run.) A DISPLAY PREFERENCE AND NOTHING ELSE: it gates
-// whether the update banner renders, and no other decision anywhere reads it.
-// The update check (/admin/api's update-check arm) answers any authenticated
-// caller, so this neither grants nor withholds any capability — which is what
-// keeps it from becoming an installation-wide principal, a role the authority
-// model does not have.
-// DEFAULT-ON-ABSENT: qs_operator_ids() reads a missing or malformed file as
-// "nobody", never "everybody".
-$isOperator = false;
+// qs_user_offered(), qs_user_offers(): which of the account door's operations the account menu draws.
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 if (!$isLoginPage) {
-    require_once SECURE_FOLDER_PATH . '/src/functions/firstRun.php';
     $__pkUserId = qs_caller_id();
     if ($__pkUserId !== null) {
-        // The header's project list reads the account's users.php copy of its memberships (fast);
+        // The header's project list reads the engine's copy of the account's memberships (fast);
         // the dashboard lists every project from its own members.json (the authority). So
         // the dashboard's load repairs the copy first, at most once in
         // QS_MEMBERSHIP_REPAIR_TTL unless a membership changes, and the list drawn below
@@ -95,7 +84,6 @@ if (!$isLoginPage) {
         require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
         $starredProjects = qs_admin_starred_projects($__pkUserId);
         $panelMode = qs_admin_panel_mode($__pkUserId);
-        $isOperator = $__pkUserId !== '' && in_array($__pkUserId, qs_operator_ids(), true);
     }
 }
 
@@ -177,13 +165,10 @@ $langNames = [
     <link rel="stylesheet" href="<?= $versionedAsset('/css/responsive.css') ?>">
     <!-- The panel's words (QSPanelWords): the one way a script reads a panel word, first of every script. The sections
          the scripts of every page read are handed here (the header's, admin.js's, api.js's, the mode's, the roles'
-         names and, on an operator's page, the update notice's); a page hands its own in its template, before its scripts
-         (__adminWords). -->
+         names, and the account door's, which the account menu's sign-out says a refusal in); a page hands its own in
+         its template, before its scripts (__adminWords). -->
     <script src="<?= $versionedAsset('/js/core/panel-words.js') ?>"></script>
-    <?= __adminWords(['common', 'nav', 'writeRate', 'shortcuts', 'panelMode', 'commands', 'roles']) ?>
-    <?php if ($isOperator): ?>
-    <?= __adminWords(['updateNotice']) ?>
-    <?php endif; ?>
+    <?= __adminWords(['common', 'nav', 'writeRate', 'shortcuts', 'panelMode', 'commands', 'roles', 'door']) ?>
     <!-- Storage key registry — must load before any page script that references QuickSiteStorageKeys -->
     <script src="<?= $versionedAsset('/js/core/storage-keys.js') ?>"></script>
     <!-- Shared DOM factory — must load before any page script that references QSDom -->
@@ -291,11 +276,10 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
             // "Back to site" opens the project you're EDITING at its own /p/<id>/ view,
             // which resolves that project's default language itself.
             //
-            // Hidden outright when there is no edited project. It used to fall back
-            // to the install base on the reasoning that "the web root is free, it belongs
-            // to whatever the deployment put there" — but on a default deployment nothing
-            // is there, so an account with no membership got Apache's own 403 in a new
-            // tab. There is no site to go back to; the honest UI is no button.
+            // Hidden outright when there is no edited project: the install base is no
+            // site (on a default deployment nothing is served there, and the web server
+            // answers its own 403), so an account with no membership has no site to go
+            // back to, and the honest UI is no button.
             if ($editingProject):
                 $siteUrl = $router->projectSiteBase() . '/';
             ?>
@@ -335,7 +319,13 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                     <span class="admin-user-badge__name" id="admin-account-name"></span>
                     <span class="admin-user-badge__role" id="admin-account-role"></span>
                 </div>
-                <a href="<?= adminAttr($router->url('account')) ?>"
+                <?php
+                // My account: the panel's page, or the address the user interface names when the account is
+                // managed elsewhere (an http(s) address or a path from /).
+                $accountElsewhere = qs_user_offers()['account_elsewhere'] ?? null;
+                $accountHref = is_string($accountElsewhere) ? $accountElsewhere : $router->url('account');
+                ?>
+                <a href="<?= adminAttr($accountHref) ?>"
                    class="admin-nav__link<?= $currentPage === 'account' ? ' admin-nav__link--active' : '' ?>"
                    title="<?= adminAttr(__admin('account.navHint')) ?>">
                     <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -368,37 +358,33 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                     <?php endforeach; ?>
                 </div>
 
-                <!-- Both logouts POST and carry the per-session token: signing
-                     somebody out is a state change, and as GET links any foreign
-                     page could spend one <img> tag doing it. The router refuses
-                     anything that is not that pair. -->
-                <form method="POST" action="<?= adminAttr($router->url('logout')) ?>" class="admin-logout-form">
-                    <input type="hidden" name="session_token" value="<?= adminAttr((string)$router->getToken()) ?>">
-                    <button type="submit" class="admin-nav__link admin-account__action">
-                        <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                            <polyline points="16 17 21 12 16 7"/>
-                            <line x1="21" y1="12" x2="9" y2="12"/>
-                        </svg>
-                        <span><?= adminEscape(__admin('nav.logout')) ?></span>
-                    </button>
-                </form>
+                <!-- The two sign-outs are operations of the account door, which admin.js sends
+                     (initAccountSignOut, data-account-sign-out names the operation): a POST with the
+                     page's token, as every request of the panel. -->
+                <?php if (qs_user_offered('signOut')): ?>
+                <button type="button" class="admin-nav__link admin-account__action" data-account-sign-out="signOut">
+                    <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span><?= adminEscape(__admin('nav.logout')) ?></span>
+                </button>
+                <?php endif; ?>
 
+                <?php if (qs_user_offered('signOutEverywhere')): ?>
                 <!-- Ends every session of this account, not just this browser. -->
-                <form method="POST" action="<?= adminAttr($router->url('logout')) ?>" class="admin-logout-form">
-                    <input type="hidden" name="session_token" value="<?= adminAttr((string)$router->getToken()) ?>">
-                    <input type="hidden" name="everywhere" value="1">
-                    <button type="submit" class="admin-nav__link admin-account__action"
-                            title="<?= adminAttr(__admin('nav.logoutEverywhereHint')) ?>">
-                        <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                            <polyline points="16 17 21 12 16 7"/>
-                            <line x1="21" y1="12" x2="9" y2="12"/>
-                            <circle cx="18" cy="6" r="3"/>
-                        </svg>
-                        <span><?= adminEscape(__admin('nav.logoutEverywhere')) ?></span>
-                    </button>
-                </form>
+                <button type="button" class="admin-nav__link admin-account__action" data-account-sign-out="signOutEverywhere"
+                        title="<?= adminAttr(__admin('nav.logoutEverywhereHint')) ?>">
+                    <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                        <circle cx="18" cy="6" r="3"/>
+                    </svg>
+                    <span><?= adminEscape(__admin('nav.logoutEverywhere')) ?></span>
+                </button>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -442,15 +428,6 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     </header>
     <?php endif; ?>
 
-    <?php if ($isOperator): ?>
-    <!-- Operator update notice. Rendered EMPTY and filled by
-         js/core/update-notice.js, which is loaded only on this branch: checking
-         for an update is a live network call to GitHub, and doing it inline
-         would make every panel page wait on a third party. An account that is
-         not an operator never receives the container OR the script. -->
-    <div class="admin-security-warning admin-security-warning--info" id="admin-update-notice" hidden></div>
-    <?php endif; ?>
-
     <!-- Main Content -->
     <main class="admin-main<?= $isLoginPage ? ' admin-main--centered' : '' ?>">
         <?php if (!$isLoginPage && function_exists('qs_admin_menu_page_is_advanced') && qs_admin_menu_page_is_advanced($currentPage)): ?>
@@ -470,7 +447,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     <footer class="admin-footer">
         <div class="admin-footer__content">
             <?php
-            // The installation's version, from the VERSION file every release bumps: the same reader as the update notice and a build.
+            // The installation's version, from the VERSION file every release bumps: the same reader as a build.
             require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
             $qsPanelVersion = qs_local_version();
             ?>
@@ -509,10 +486,6 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         'starredProjects' => $starredProjects,
         // The write rate on load (null on the auth pages); api.js keeps it current.
         'writeRate' => $writeRatePanel,
-        // Operator notices: a DISPLAY flag, never an authorization input. No version is emitted here: the notice gets
-        // both versions from the update-check arm's own response, and putting the engine version into every account's
-        // page would let any account fingerprint the install.
-        'isOperator' => (bool)$isOperator,
         // The account's mode (panel state): 'simple', 'advanced', or null until its first pick, when
         // js/core/panel-mode.js opens the chooser. A display preference, never an authorization input.
         'panelMode' => $panelMode,
@@ -571,13 +544,6 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     <script src="<?= $versionedAsset('/js/core/panel-mode.js') ?>"></script>
     <?php endif; ?>
 
-    <?php if ($isOperator): ?>
-    <!-- Operator update notice — emitted ONLY for an account named in
-         operator.php, so a non-operator never downloads it at all. After
-         js/core/api.js, which is where QuickSiteAPI.fetchHelper comes from. -->
-    <script src="<?= $versionedAsset('/js/core/update-notice.js') ?>"></script>
-    <?php endif; ?>
-    
     <?php if (!$isLoginPage): ?>
     <script>
     (function () {

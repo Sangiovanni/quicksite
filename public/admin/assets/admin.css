@@ -147,64 +147,6 @@ code,
 }
 
 /* =============================================================================
-   SECURITY WARNING BANNER
-   ============================================================================= */
-/* The panel's own colours. The tint lies over the page's background, as the
-   banner sticks under the header and what scrolls beneath must not show through. */
-.admin-security-warning {
-    background: linear-gradient(var(--admin-warning-bg), var(--admin-warning-bg)), var(--admin-bg);
-    border-bottom: 1px solid var(--admin-warning-border);
-    padding: 8px var(--space-xl);
-    font-size: var(--font-size-sm);
-    color: var(--admin-text);
-    position: sticky;
-    top: var(--admin-header-height);
-    z-index: 99;
-}
-
-.admin-security-warning__content {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.admin-security-warning__link {
-    color: var(--admin-accent);
-    text-decoration: underline;
-    font-weight: var(--font-weight-medium);
-}
-
-.admin-security-warning__link:hover {
-    color: var(--admin-accent-hover);
-}
-
-.admin-security-warning__dismiss {
-    display: inline-flex;
-    align-items: center;
-    margin-left: auto;
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--admin-text-muted);
-    padding: 0 4px;
-}
-
-.admin-security-warning__dismiss:hover {
-    color: var(--admin-text);
-}
-
-/* Informational variant — same banner mechanics, no alarm. Used for the
-   operator update notice, which reports news rather than a misconfiguration.
-   Only the tint and its border differ; text, link, layout, stickiness and the
-   dismiss control are the block's own. */
-.admin-security-warning--info {
-    background: linear-gradient(var(--admin-info-bg), var(--admin-info-bg)), var(--admin-bg);
-    border-bottom-color: var(--admin-info-border);
-}
-
-/* =============================================================================
    HEADER
    ============================================================================= */
 /* Two bands. Band one: the brand, the actions, the account menu. Band two: the menu, in
@@ -395,12 +337,8 @@ code,
     color: var(--admin-warning);
 }
 
-/* The two logout actions are POST forms, not links (they carry the session
-   token). In the account menu each reads as one of its entries. */
-.admin-logout-form {
-    display: flex;
-    margin: 0;
-}
+/* The two sign-out actions are buttons, not links: each asks the account door.
+   In the account menu each reads as one of its entries. */
 .admin-account__action {
     width: 100%;
     background: transparent;

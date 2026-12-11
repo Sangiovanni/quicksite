@@ -1,0 +1,400 @@
+<?php
+/**
+ * The account door: /management/account/<name>, how a browser reaches the
+ * user interface. What is about a person alone answers there, and is no
+ * command: signing in and out, registering, the first run, a person's own
+ * account. `help` does not list it.
+ *
+ * The door is only how the request gets there. It makes the request's own
+ * checks, asks the user interface who calls, and hands the operation on:
+ * the implementation writes the whole answer, and the engine checks only
+ * its general shape and its cookies (QuickSite\People::operation()). The
+ * door knows none of the operations and compares a name with no list:
+ * refusing a name an implementation does not offer is that implementation's
+ * answer. Four names the engine answers itself, from what the user
+ * interface answers about the request: whoAmI, accountOptions,
+ * selectProject and starProject; operation() never receives them.
+ *
+ * THE ORDER IS FIXED, and nothing of the implementation is loaded until the
+ * request's own checks have passed, so a request refused by one of them
+ * answers the same on an installation whose implementation cannot be used,
+ * sets no cookie and names nobody:
+ *
+ *   1. a POST a page of another origin sent                     403 request.cross_site
+ *   2. the method: POST, or GET for whoAmI and accountOptions   405 request.method_not_allowed
+ *   3. a body PHP dropped                                       413 request.body_too_large
+ *      a body that is neither JSON nor a form                   415 request.unsupported_media_type
+ *      a value that is not UTF-8                                400 request.invalid_utf8
+ *      a JSON body that is no object                            400 request.malformed_body
+ *   4. the address: one name, of an operation's shape           404 account.unknown
+ *   5. the user interface: its check, offers(), identify()      the crash answer
+ *   6. the four names the engine answers
+ *   7. any other name: operation()                              the crash answer, for a wrong answer
+ *
+ * Every name takes POST, so that the refusal of step 1 covers every call an
+ * implementation gets: a check a deployer forgot cannot be run from another
+ * site's page. That refusal does not read the CORS settings: an origin they
+ * allow may call commands, which also need the session's token, but the
+ * door is where a session's cookie is set. A script or another server sends
+ * neither Origin nor Sec-Fetch-Site and passes; an operation meant for one
+ * authenticates it itself.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/userInterface.php';
+require_once __DIR__ . '/requestRuntime.php';
+require_once dirname(__DIR__) . '/classes/ApiResponse.php';
+
+/** The names the engine answers that write nothing: they answer GET alone. */
+const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions'];
+
+/** The media type of a JSON body, and those of a body read as a form's fields. */
+const QS_ACCOUNT_DOOR_JSON = 'application/json';
+const QS_ACCOUNT_DOOR_FORMS = ['application/x-www-form-urlencoded', 'multipart/form-data'];
+
+if (!function_exists('qs_account_door_after')) {
+    /**
+     * What follows `account` in a request's address when it is at the account door, `/management/account…`, or null when it is not: the address of a command, a project's marker included.
+     *
+     * @param list<string> $segments the address's segments, empty ones dropped
+     * @return list<string>|null
+     */
+    function qs_account_door_after(array $segments): ?array
+    {
+        foreach ($segments as $index => $segment) {
+            if ($segment === 'management') {
+                return ($segments[$index + 1] ?? null) === 'account' ? array_slice($segments, $index + 2) : null;
+            }
+        }
+        return null;
+    }
+}
+
+if (!function_exists('qs_account_door')) {
+    /**
+     * Answers a request at the account door, and ends it.
+     *
+     * @param list<string> $after what follows `account` in the address
+     */
+    function qs_account_door(array $after): never
+    {
+        $name = $after[0] ?? '';
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        $takes = in_array($name, QS_ACCOUNT_DOOR_READS, true) ? 'GET' : 'POST';
+
+        // 1. A POST a page of another origin sent. A browser sends Origin with every POST a page makes, and
+        // Sec-Fetch-Site, which no page can choose, with every request to an HTTPS or a local address.
+        if ($method === 'POST' && (qs_account_door_other_origin() || in_array(strtolower(trim((string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''), " \t")), ['cross-site', 'same-site'], true))) {
+            qs_account_door_answer(403, 'request.cross_site', 'This POST came from a page of another origin, and is refused.');
+        }
+        // 2. The method.
+        if ($method !== $takes) {
+            header('Allow: ' . $takes);
+            qs_account_door_answer(405, 'request.method_not_allowed', 'This method is not allowed: use ' . $takes . '.');
+        }
+        // 3. The body, and every value sent.
+        $fields = qs_account_door_fields($method);
+        // 4. The address: one name, of the shape an operation's name has.
+        if (count($after) !== 1 || !\QuickSite\People::isOperationName($name)) {
+            qs_account_door_unknown();
+        }
+
+        // 5. Only now the user interface: its check, what it offers the request, who calls.
+        qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
+        $caller = \QuickSite\Caller::current();
+        $people = $caller->people;
+        try {
+            match ($name) {
+                'whoAmI' => qs_account_door_who($caller, $fields),
+                'accountOptions' => qs_account_door_options($caller, $fields),
+                'selectProject' => qs_account_door_select($caller, $fields),
+                'starProject' => qs_account_door_star($caller, $fields),
+                default => qs_account_door_operation($caller, $name, $fields),
+            };
+        } catch (\QuickSite\UserContractException | \LogicException | \RuntimeException $fault) {
+            // A wrong answer, or what the implementation threw: this request alone stops.
+            qs_user_crash($fault, QS_FATAL_SHAPE_ENVELOPE);
+        }
+        exit;
+    }
+}
+
+if (!function_exists('qs_account_door_other_origin')) {
+    /**
+     * Whether the request carries an Origin header that names another origin than the installation's own: a page of another site sent it, or a page that names no origin, as `Origin: null` says.
+     *
+     * The installation's own origin is qs_request_origin()'s: the one scheme
+     * test and the validated host. A port that is its scheme's default
+     * counts as none, in either; schemes and hosts are compared without
+     * regard to case. An Origin that is no origin is never the
+     * installation's own. A request without the header carries none.
+     */
+    function qs_account_door_other_origin(): bool
+    {
+        if (!array_key_exists('HTTP_ORIGIN', $_SERVER)) {
+            return false;
+        }
+        $spelled = static function (mixed $origin): ?string {
+            if (!is_string($origin) || preg_match('#^(https?)://([^/?\#@\s]+)\z#i', trim($origin), $parts) !== 1) {
+                return null;
+            }
+            $scheme = strtolower($parts[1]);
+            $host = strtolower($parts[2]);
+            $default = $scheme === 'https' ? ':443' : ':80';
+            return $scheme . '://' . (str_ends_with($host, $default) ? substr($host, 0, -strlen($default)) : $host);
+        };
+        $own = $spelled(qs_request_origin());
+        return $own === null || $spelled($_SERVER['HTTP_ORIGIN']) !== $own;
+    }
+}
+
+if (!function_exists('qs_account_door_fields')) {
+    /**
+     * The fields a request sent: its query string's values, then its body's, a body's value winning over the query's of its name; or the refusal of a body that cannot be read.
+     *
+     * Only a POST's body is read. A JSON body's values are taken as JSON
+     * holds them, an object as a stdClass; a query's and a form's are text.
+     * Nothing is checked or left out: their shape is the operation's to
+     * check, a field it does not expect included.
+     *
+     * @return array<array-key, mixed>
+     */
+    function qs_account_door_fields(string $method): array
+    {
+        $fields = $_GET;
+        $utf8 = static function (mixed $value) use (&$utf8): bool {
+            if (is_array($value)) {
+                foreach ($value as $key => $item) {
+                    if (!$utf8((string) $key) || !$utf8($item)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            return !is_string($value) || preg_match('//u', $value) === 1;
+        };
+        if ($method === 'POST') {
+            require_once __DIR__ . '/uploadLimits.php';
+            if (qs_post_body_discarded() !== null) {
+                // No figure: the server's limits are not an anonymous caller's to read.
+                qs_account_door_answer(413, 'request.body_too_large', 'The body is larger than this server accepts.');
+            }
+            $body = (string) file_get_contents('php://input');
+            $type = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+            $hasBody = $body !== '' || $_POST !== [] || (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+            if ($hasBody && $type !== QS_ACCOUNT_DOOR_JSON && !in_array($type, QS_ACCOUNT_DOOR_FORMS, true)) {
+                qs_account_door_answer(415, 'request.unsupported_media_type', 'The body\'s type is not supported: send application/json, application/x-www-form-urlencoded or multipart/form-data.');
+            }
+            if ($hasBody && $type === QS_ACCOUNT_DOOR_JSON && $body !== '') {
+                if (!$utf8($body)) {
+                    qs_account_door_answer(400, 'request.invalid_utf8', 'A value of the request is not valid UTF-8.');
+                }
+                $decoded = json_decode($body, false, 64);
+                if (!$decoded instanceof \stdClass) {
+                    qs_account_door_answer(400, 'request.malformed_body', 'The body is not a JSON object.');
+                }
+                $fields = get_object_vars($decoded) + $fields;
+            } elseif ($hasBody && $type !== QS_ACCOUNT_DOOR_JSON) {
+                $fields = $_POST + $fields;
+            }
+        }
+        if (!$utf8($fields)) {
+            qs_account_door_answer(400, 'request.invalid_utf8', 'A value of the request is not valid UTF-8.');
+        }
+        return $fields;
+    }
+}
+
+if (!function_exists('qs_account_door_who')) {
+    /**
+     * whoAmI: who the user interface recognizes behind the request, with their display name and the seconds left before they stop being recognized; 401 for nobody.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_who(\QuickSite\Caller $caller, array $fields): never
+    {
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        qs_account_door_takes([], $fields);
+        qs_account_door_answer(200, 'account.recognized', 'The caller is recognized.', [
+            'user_id' => $caller->userId,
+            // describe() leaves out an id it does not know: no display name then.
+            'display_name' => $caller->people->describe([$caller->userId])[0]['display_name'] ?? null,
+            'ends_in' => $caller->endsIn,
+        ]);
+    }
+}
+
+if (!function_exists('qs_account_door_options')) {
+    /**
+     * accountOptions: what the user interface offers the request, as it answered the engine.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_options(\QuickSite\Caller $caller, array $fields): never
+    {
+        qs_account_door_takes([], $fields);
+        qs_account_door_answer(200, 'account.options', 'What the user interface offers is listed.', $caller->offers);
+    }
+}
+
+if (!function_exists('qs_account_door_select')) {
+    /**
+     * selectProject: saves the project a person selects. 401 for nobody; 400 for fields other than `project` alone; 403 for a project not among theirs, the same whole answer whether it exists or not.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_select(\QuickSite\Caller $caller, array $fields): never
+    {
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        $taken = qs_account_door_takes(['project' => 'project'], $fields);
+        if (!in_array($taken['project'], $caller->people->projects($caller->userId)['projects'], true)) {
+            qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
+        }
+        $caller->people->selectProject($caller->userId, $taken['project']);
+        qs_account_door_answer(200, 'account.project_selected', 'The project is selected.', ['project' => $taken['project']]);
+    }
+}
+
+if (!function_exists('qs_account_door_star')) {
+    /**
+     * starProject: stars one of a person's projects, or takes the star back, and answers the stars they have then. 404 to anyone while the user interface keeps no stars; then as selectProject, with `starred`, a boolean.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_star(\QuickSite\Caller $caller, array $fields): never
+    {
+        if (!$caller->people->keepsStars()) {
+            qs_account_door_unknown();
+        }
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        $taken = qs_account_door_takes(['project' => 'project', 'starred' => 'boolean'], $fields);
+        $projects = $caller->people->projects($caller->userId)['projects'];
+        if (!in_array($taken['project'], $projects, true)) {
+            qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
+        }
+        $caller->people->starProject($caller->userId, $taken['project'], $taken['starred']);
+        qs_account_door_answer(200, 'account.star_saved', $taken['starred'] ? 'The project is starred.' : 'The project is no longer starred.', [
+            'project' => $taken['project'],
+            'starred' => $taken['starred'],
+            'stars' => $caller->people->stars($caller->userId, $projects),
+        ]);
+    }
+}
+
+if (!function_exists('qs_account_door_operation')) {
+    /**
+     * Any other name: what the user interface answers the operation, once checked, with the cookies it asks for, Retry-After from its retry_after, and the challenge HTTP requires with a 401. An implementation with no operation at all answers as for a name nobody answers.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_operation(\QuickSite\Caller $caller, string $name, #[\SensitiveParameter] array $fields): never
+    {
+        // identify()'s cookies went out as the user interface was asked: the operation's follow them.
+        $sent = count($caller->people->cookies($caller->userRequest));
+        $answer = $caller->people->operation($name, $fields, $caller->userId, $caller->userRequest);
+        if ($answer === null) {
+            qs_account_door_unknown();
+        }
+        foreach (array_slice($caller->people->cookies($caller->userRequest), $sent) as $cookie) {
+            header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
+        }
+        if (isset($answer['retry_after'])) {
+            header('Retry-After: ' . $answer['retry_after']);
+        }
+        qs_account_door_answer($answer['status'], $answer['code'], $answer['message'], $answer['data'] ?? [], $answer['errors'] ?? []);
+    }
+}
+
+if (!function_exists('qs_account_door_takes')) {
+    /**
+     * The fields one of the names the engine answers takes, once they fit, or the 400 that says which do not: one missing, one of another shape, and any other field with them. An error names a field, never what it held.
+     *
+     * A field that came as text, from the query string or a form, is read
+     * as a command's parameter is: "true" and "false" are a boolean where
+     * one is taken.
+     *
+     * @param array<string, string> $takes each field with its kind: project, a project's id as the contract shapes one, or boolean
+     * @param array<array-key, mixed> $fields
+     * @return array<string, mixed>
+     */
+    function qs_account_door_takes(array $takes, array $fields): array
+    {
+        $taken = [];
+        $errors = [];
+        foreach ($takes as $field => $kind) {
+            $value = $fields[$field] ?? null;
+            if ($kind === 'boolean' && is_string($value) && in_array(strtolower($value), ['true', 'false'], true)) {
+                $value = strtolower($value) === 'true';
+            }
+            $fits = $kind === 'boolean' ? is_bool($value) : (is_string($value) && preg_match('/' . \QuickSite\People::PROJECT_ID . '/', $value) === 1);
+            if (!array_key_exists($field, $fields)) {
+                $errors[] = ['field' => $field, 'code' => 'validation.required', 'message' => 'This field is required.'];
+            } elseif (!$fits) {
+                $errors[] = ['field' => $field, 'code' => 'validation.type', 'message' => $kind === 'boolean' ? 'This field is true or false.' : 'This field is a project\'s id.'];
+            } else {
+                $taken[$field] = $value;
+            }
+        }
+        foreach (array_keys($fields) as $field) {
+            if (!is_string($field) || !isset($takes[$field])) {
+                // The field's own name came from the client: an error names it only when it is a plain name.
+                $errors[] = ['field' => is_string($field) && preg_match('/^[A-Za-z0-9_]{1,64}\z/', $field) === 1 ? $field : '', 'code' => 'validation.unexpected', 'message' => 'This name takes no such field.'];
+            }
+        }
+        if ($errors !== []) {
+            qs_account_door_answer(400, 'request.invalid_parameters', 'The parameters are not valid.', [], $errors);
+        }
+        return $taken;
+    }
+}
+
+if (!function_exists('qs_account_door_nobody')) {
+    /**
+     * The answer to nobody recognized, at a name the engine answers only for someone.
+     */
+    function qs_account_door_nobody(): never
+    {
+        qs_account_door_answer(401, 'access.not_recognized', 'This operation answers only someone the user interface recognizes.');
+    }
+}
+
+if (!function_exists('qs_account_door_unknown')) {
+    /**
+     * The answer to an address that names no operation the door can hand on.
+     */
+    function qs_account_door_unknown(): never
+    {
+        qs_account_door_answer(404, 'account.unknown', 'No operation answers at this address.');
+    }
+}
+
+if (!function_exists('qs_account_door_answer')) {
+    /**
+     * Sends an answer of the door, in the shape of every answer of the API, and ends the request. A 401 carries the challenge HTTP requires: it names Bearer, how a client sends a session's token.
+     *
+     * @param array<string, mixed> $data
+     * @param list<array<string, string>> $errors
+     */
+    function qs_account_door_answer(int $status, string $code, string $message, array $data = [], array $errors = []): never
+    {
+        if ($status === 401) {
+            header('WWW-Authenticate: Bearer');
+        }
+        $response = ApiResponse::create($status, $code)->withMessage($message);
+        if ($data !== []) {
+            $response->withData($data);
+        }
+        if ($errors !== []) {
+            $response->withErrors($errors);
+        }
+        $response->send();
+        exit;
+    }
+}

@@ -1193,8 +1193,7 @@ function qs_asset_write_failed(string $message, array $data): ApiResponse
  *
  * Shared because more than one reader reports it: build.php stamps it into
  * build_manifest.json (which getBuild merges, so every builds-page row shows
- * it) and the panel's update check (secure/admin/functions/updateCheck.php)
- * compares it against the latest GitHub release.
+ * it), and the panel shows it in its footer and on Settings.
  * A hardcoded literal here reported a version that was never released.
  *
  * @return string|null Trimmed VERSION contents, or null when it cannot be read

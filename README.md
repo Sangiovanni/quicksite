@@ -43,8 +43,8 @@ For a deeper view of how QuickSite is organized:
 - **Multi-Project** — host multiple independent sites from one installation
 - **Production Builds** — one-command compilation, optimization, and ZIP packaging
 - **File-Based** — no database, no migrations. JSON + PHP files, deployable anywhere
-- **Role-Based Access** — username + password login establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner)
-- **Update Notices** — the panel tells the operator when a newer version exists; updating itself is done on the server, with git
+- **Role-Based Access** — signing in with a username and a password establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner)
+- **Your own accounts, or none of ours** — accounts, sessions and signing in belong to an implementation of the user interface; the shipped one keeps them in files, and a deployer can put their own in its place
 - **AI Integration (BYOK)** — the admin panel calls AI providers **directly from the browser** with your own API keys; no key ever reaches the server. Presets for OpenAI, Anthropic, Google, Mistral, DeepSeek, Groq, xAI and OpenRouter, any other OpenAI-compatible endpoint, and local runtimes such as Ollama and LM Studio
 
 ## Requirements
@@ -148,11 +148,11 @@ re-run, so changing one setting later never means answering the others again:
 | **3** | Change the URL space | serve from a subdirectory of the domain (e.g. `mysite` → `http://domain.com/mysite/`). Each segment is a folder name, and none may be `p`: `/p/` is where each project is served |
 | **4** | Switch environment | `production` (default) or `development` — see below |
 | **5** | Self-registration on / off | may visitors create their own accounts at `/admin/register`? Default off |
-| **6** | Show my setup token | reads the first-run credential off disk once it exists |
+| **6** | Show my setup key | reads the first-run credential off disk once it exists |
 | **7** | Storage quotas | per-account ceilings on total size and upload rate. Leave both blank for none, which is the default. The size cap on each kind of file and the write rate (1,000 commands an hour per account) apply either way, at the defaults `quota.php.example` documents |
 | **8** | Command console on / off | should the panel offer the raw command runner at `/admin/command`? **Default on.** Turning it off removes reach and discoverability, not access — every command stays reachable at `/management/` to any caller whose role allows it, and the command history stays either way |
 | **9** | Default language for new projects | the language a new project starts in when nobody chooses one: the New Project dialog preselects it, and an imported archive that names none gets it. A code from the installation's language list; default `en` |
-| **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. *Keep me signed in* keeps a session across browser restarts, never past this limit, and the login page states it under that box |
+| **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
 | **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to any caller whose role allows it |
 
 The menu header always shows the values currently on disk, so nothing is
@@ -168,16 +168,16 @@ and that untrusted callers cannot reach.** It is a server-side file
 (`secure/management/config/environment.php`) and deliberately not an API
 setting, so a leaked credential can never flip it.
 
-**Item 6, the setup token.** It does not exist yet when you first run setup —
+**Item 6, the setup key.** It does not exist yet when you first run setup —
 see *Create your first account* below for the order.
 
 Items 1–3 update `init.php` constants and the `.htaccess` routing, and drop the
 generated nginx routing config so the engine rebuilds it for the new layout on
 the next page load. Item 4 writes `environment.php`, and items 5 and 10 edit
-`auth.php`. Items 7 to 9 and 11 write a config file only when you ask for something
+the account settings, `secure/user/settings/accounts.php`. Items 7 to 9 and 11 write a config file only when you ask for something
 other than the default — accept the default and the file stays absent, which is
 already what it means, so an install that never opted out never looks as though
-somebody opted in; item 10 does the same while `auth.php` does not exist yet.
+somebody opted in; item 10 does the same while `accounts.php` does not set its key (item 5 writes its key either way).
 Item 6 only reads.
 
 Outside the menu, the **first** run does one thing more: if the web root has no
@@ -193,7 +193,7 @@ detect current folder names on restart, even after a partial run or crash.
 > `chmod -x -w setup.sh`  
 > This prevents accidental runs and unauthorized modifications. To reconfigure later, restore them first:  
 > `chmod +x +w setup.sh`  
-> Do this **after** you have read your setup token (menu item 6), not before.
+> Do this **after** you have read your setup key (menu item 6), not before.
 
 > **Linux servers (recommended workflow):** Clone as `root`, then run `chmod +x setup.sh && ./setup.sh`. The script detects `root` and automatically fixes file ownership to your web server user (CloudPanel site user, `www-data`, `nginx`, or `apache`). If auto-detection fails, run manually:  
 > `chown -R YOUR_WEB_USER:YOUR_WEB_USER /path/to/quicksite`  
@@ -212,35 +212,35 @@ then the menu opens as usual:
 
 QuickSite ships **no default account and no default password**. Open `http://your-domain/admin/` and you get a first-run page instead of a login form.
 
-It asks for a **setup token**. The token is written on the server, and the page tells you which file to read it from:
+It asks for a **setup key**. The key is written on the server, and the page tells you which file of the secure folder to read it from:
 
 ```
-secure/management/config/setup-token.txt
+secure/data/user-examples/setup-key.txt
 ```
 
 **The order matters**, because that file does not exist until the engine writes
 it:
 
 1. Run setup, point your vhost at the public folder, restart your web server.
-2. **Open `http://your-domain/admin/`.** Rendering that page is what mints the
-   token. Leave the page open — it is the form you are about to fill in.
-3. Read the token: open the file above, or run `setup.sh` / `setup.bat` again
+2. **Open `http://your-domain/admin/`.** Opening that page is what writes the
+   key. Leave the page open — it is the form you are about to fill in.
+3. Read the key: open the file above, or run `setup.sh` / `setup.bat` again
    and choose **item 6**, which prints it for you. (Before step 2 that item
-   correctly tells you the token does not exist yet, rather than showing you
+   correctly tells you the key does not exist yet, rather than showing you
    nothing.)
-4. Paste it into the form with a display name, a username and a password.
+4. Paste it into the form with a display name and a password. There is no
+   username to choose: the sign-in page it then opens shows the one assigned to your account.
+   **Write it down** — it is what you sign in with, and nobody can show it to
+   you again (this browser keeps it for 24 hours, until you sign in).
 
 Being able to read a file inside `secure/` is what proves the installation is yours — so you need no command-line access and no password ever ships in the repository.
 
-The token is destroyed as soon as it is used, and the page is gone for good once an account exists.
+The key is removed as soon as it is used, and the page is gone once an account exists.
 
 **What that first account gets.** It becomes the **owner of its own copy of the
 starter project** QuickSite ships with — under an id drawn for it, so its address
 is not the same on every installation — so the panel has a real site to edit the
-moment you sign in, and it is named in `secure/management/config/operator.php` — the
-list of accounts that see operator notices such as "an update is available".
-That file grants nothing; it only decides whether a notice renders. Edit it by
-hand to add or remove people.
+moment you sign in.
 
 ### Manual setup
 
@@ -493,33 +493,33 @@ plain HTTP needs neither.
 then on, not the ones browsers already hold: a session opened before keeps its
 cookie without `Secure` until it ends, and such a cookie still travels unencrypted
 on a plain-HTTP request. After turning it on, end those sessions once by deleting
-the files in `secure/tmp/sessions`: everyone signs in again, over HTTPS.
+the session files in `secure/data/user-examples/sessions/`: everyone signs in again, over HTTPS.
 
 **The visitor's address.** Sign-in attempts are limited per username and per
 address: by default 20 failed attempts from one address in 15 minutes, whatever
-usernames they try (`authentication.login.throttle` in
-`secure/management/config/auth.php`). QuickSite reads the connection's own
+usernames they try (`sign_in_failures_per_address` and `sign_in_window_minutes`, settings
+of the shipped implementation of the user interface, changed in
+`secure/user/settings/accounts.php`). QuickSite reads the connection's own
 address, so behind a proxy have the server restore the visitor's address from
 the proxy it trusts — on nginx, `set_real_ip_from <the proxy's address>;` and
 `real_ip_header X-Forwarded-For;` (the `real_ip` module); on Apache,
 `mod_remoteip` with `RemoteIPHeader X-Forwarded-For` and
 `RemoteIPTrustedProxy <the proxy's address>`. Otherwise every visitor shares the
 proxy's address, and one person's failed attempts slow everyone; an install that
-cannot restore the address sets `per_ip_failures` to `0`.
+cannot restore the address sets `sign_in_failures_per_address` to `0`.
 
 ### First load
 
 On first load, QuickSite auto-creates its config files from `.example` templates:
-- `secure/management/config/auth.php` — session TTLs, registration policy, the sign-in limit per address, CORS
+- `secure/management/config/cors.php` — the other sites that may call the API from a browser
 - `secure/management/config/roles.php` — role definitions
 
-It also mints the setup token, and on nginx it generates the routing config and
+On nginx it generates the routing config and
 shows you the `include` line to add.
 
-Three files are **not** created then, because none of them has a subject yet:
+The account files are **not** created then, because they have no subject yet:
 
-- `users.php` — the user registry, written when you create your first account, so no credential ever ships in the repository.
-- `operator.php` — written at the same moment, naming that account. See *Create your first account*.
+- `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in), so no credential ever ships in the repository.
 - The starter project's copy, under a drawn id, with its `config/members.json` — also written then, making that account its owner. `secure/projects/quicksite/` itself stays as it shipped.
 
 `environment.php` is never created automatically: with no file, QuickSite runs
@@ -532,9 +532,9 @@ Updating is done **on the server**, with git. It is not something the admin pane
 can do, and that is deliberate: applying an update rewrites the engine every
 project on the installation runs on, and QuickSite has no installation-wide role
 that could authorise it. The credential is filesystem access to the machine —
-whoever can update the code can already edit `users.php`, so they hold strictly
-more than any role could grant. It is the same principle as the first-run setup
-token.
+whoever can update the code can already edit the accounts' files, so they hold
+strictly more than any role could grant. It is the same principle as the
+first-run setup key.
 
 ```bash
 cd /path/to/your/site
@@ -548,11 +548,12 @@ own.
 
 **What it never touches.** Your own files are not in the repository, so an update
 has nothing to overwrite them with: everything under
-`secure/management/config/` that is yours rather than shipped — `users.php`,
-`auth.php`, `roles.php`, `environment.php`, `operator.php`, `quota.php`,
-`console.php`, `embed-security.php`, `import-policy.php` — the
-server-side secrets in `secure/admin/config/`, your own implementation of the
-user interface in `secure/user/` when you have one, your logs, and every project
+`secure/management/config/` that is yours rather than shipped — `cors.php`,
+`roles.php`, `environment.php`, `quota.php`, `console.php`,
+`embed-security.php`, `import-policy.php` — the server-side secrets in
+`secure/admin/config/`, `secure/user/` (your settings of the shipped
+implementation of the user interface, and your own implementation when you
+have one), the accounts and sessions in `secure/data/`, your logs, and every project
 under `secure/projects/`. Git only knows tracked files, so it cannot reach any
 of them. What it *does* replace is the `.example` template beside each of those,
 which is the shipped documentation of the defaults and is meant to move.
@@ -563,11 +564,9 @@ them. Commit or stash, then pull again.
 **Check what you are running** on `/admin/` — the version is shown in the panel,
 and `VERSION` at the install root holds the same string.
 
-**Finding out there is an update at all** is the panel's job: a procedure cannot
-tell you something you have to remember to run. The panel shows "an update is
-available" to the accounts listed in `secure/management/config/operator.php` —
-see *Create your first account*. That list decides who sees the notice and
-nothing else.
+**Finding out there is an update** is yours: compare `VERSION` with the latest
+release (`git fetch` then `git log HEAD..origin/main --oneline` on a git
+install). Neither the panel nor the setup scripts check for one.
 
 > **Not installed with git?** Download the current archive from GitHub and unpack
 > it over the install, keeping the files listed under *What it never touches*
@@ -605,7 +604,7 @@ GET /management/help              # full docs for every command, plus the live c
 GET /management/help/addRoute     # docs for one command
 ```
 
-Three commands are public — `help`, `login`, `register`. Every other endpoint requires the session `login` established: its cookie, plus the session token it returned sent as `Authorization: Bearer`. Both are needed, and the request is authorized against the caller's role **on the target project**.
+One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed, and the request is authorized against the caller's role **on the target project**.
 
 Full reference — endpoint shape, response envelope, command catalogue, auth, internals: **[docs/COMMAND_API.md](docs/COMMAND_API.md)**.
 

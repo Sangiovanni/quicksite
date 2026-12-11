@@ -112,17 +112,6 @@ function getCommandCategories(): array {
             'icon' => 'history',
             'commands' => ['getCommandHistory', 'clearCommandHistory']
         ],
-        // Session lifecycle.
-        'auth_session' => [
-            'label' => __admin('commands.categoryNames.auth_session'),
-            'icon' => 'key',
-            // changePassword / deleteMyAccount are not commands — managing
-            // the login you sign in with is not project
-            // development. Both are served by /admin/self and reached from
-            // the Account page. login/logoutSession/register stay: a CLI that
-            // cannot authenticate is not headlessly usable.
-            'commands' => ['login', 'logoutSession', 'register']
-        ],
         'js_functions' => [
             'label' => __admin('commands.categoryNames.js_functions'),
             'icon' => 'zap',

@@ -147,9 +147,9 @@ return [
     // but a read (the content.read and config.read categories, and the reads
     // that share a category with writes: listBackups, downloadExport,
     // downloadBuild, getCommandHistory, listMembers, getProjectRoster,
-    // listProjects, getLanguageList, logoutSession). A command counts as soon as
-    // it is admitted, whatever it then answers; a refused one does not. help,
-    // login and register are answered before sign-in and never count. The
+    // listProjects, getLanguageList). A command counts as soon as it is
+    // admitted, whatever it then answers; a refused one does not. help is
+    // answered before sign-in and never counts. The
     // count is per account, never per project: one account never spends
     // another's.
     //

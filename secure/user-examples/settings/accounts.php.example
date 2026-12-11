@@ -1,0 +1,76 @@
+<?php
+/**
+ * The settings of the example's accounts and sessions, as shipped. The example
+ * reads this file itself: these are the values that apply.
+ *
+ * A deployer changes one by writing <secure>/user/settings/accounts.php, which
+ * git ignores: it returns only the keys it changes, and every other keeps its
+ * value here. A key unknown, of the wrong type or out of its range, in either
+ * file, stops every request, and PHP's error log names the file and the key.
+ *
+ * The example runs both files as PHP: the server's account must be able to
+ * read them, and has no need to write them.
+ */
+
+declare(strict_types=1);
+
+return [
+    // Whether a person may sign in with their username and their password,
+    // once an account exists. Off, nobody signs in: a session opened before
+    // lives until one of its two limits ends it, and signing out stays
+    // offered.
+    'sign_in' => true,
+    // Where the panel sends a person nobody recognizes while signing in is
+    // off: an address, http:// or https:// and a host, or a path from /; or
+    // null. An address while sign_in is true stops every request. It only
+    // moves the door: the example recognizes its own sessions alone, so
+    // recognizing someone signed in elsewhere takes another implementation.
+    'sign_in_elsewhere' => null,
+    // Where a person's account is, when it is elsewhere: an address, http://
+    // or https:// and a host, or a path from /; or null. With an address the
+    // panel's account menu leads there and the panel's own account page is
+    // not shown; with null, the page is.
+    'account_elsewhere' => null,
+    // Whether a person may register an account once a first account exists.
+    // The first account comes through the first run, whatever this says.
+    'register' => false,
+    // Whether a person signed in may change their password, with the current
+    // one. A change ends their other sessions, and keeps the one that asked.
+    'change_password' => true,
+    // Whether a person signed in may delete their account, with their
+    // password and their username. Once the last account is gone, the first
+    // run waits again.
+    'delete_account' => true,
+    // The fewest characters a password holds, from 1 to 72. A password holds
+    // at most 72 bytes, all bcrypt reads.
+    'password_min_length' => 12,
+    // The most accounts there may be; 0 for no limit.
+    'max_accounts' => 0,
+    // How many times one address may try to register in a minute; 0 for no
+    // limit. Every attempt counts.
+    'register_per_address_per_minute' => 3,
+    // How many accounts registering may create in an hour, every address
+    // together; 0 for no limit. An attempt that creates none takes no place.
+    'register_per_hour' => 1000,
+    // How many failed attempts to sign in one address may make in one window,
+    // whatever username each names; past them that address is refused until
+    // the window ends. A success gives its own attempt back. An IPv6 address
+    // counts by its first 64 bits. The address is the connection's own:
+    // behind a proxy, have the web server restore the visitor's address
+    // (nginx real_ip, Apache mod_remoteip), or set this to 0. 0 for no limit.
+    'sign_in_failures_per_address' => 20,
+    // The window those failures are counted in, in minutes, opened by an
+    // address's first attempt; 0 for no limit.
+    'sign_in_window_minutes' => 15,
+    // How long a session lasts without a request, in minutes, from 5 to
+    // 43200: past it, the person signs in again. A figure past the lifetime
+    // below leaves the lifetime alone to end a session.
+    'session_idle_minutes' => 1440,
+    // The longest a session lasts from its sign-in, in hours, from 1 to 8760,
+    // however active the person is.
+    'session_lifetime_hours' => 720,
+    // A sign-in in this many also removes the files of the sessions already
+    // refused, once it is answered; 0 for never. The deployer's session-sweep
+    // tool removes them whatever this says.
+    'sweep_one_in' => 10,
+];

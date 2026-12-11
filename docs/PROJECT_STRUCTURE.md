@@ -14,7 +14,7 @@ quicksite/
 │   │   └── .htaccess             # Routes all /p/* to this index.php
 │   ├── admin/                    # Admin panel UI (HTML/JS/CSS)
 │   │   ├── index.php             # Panel router — pages, auth, rendering
-│   │   ├── api/                  # Read-only helper arms (form options, update check)
+│   │   ├── api/                  # Read-only helper arms (form options, upload limits)
 │   │   ├── assets/               # The panel's own stylesheets, scripts and images
 │   │   │   ├── images/templates/ #   each site template's picture, shown in its picker
 │   │   │   └── template-previews/ #  each site template's built preview: static pages the
@@ -23,7 +23,8 @@ quicksite/
 │   │   ├── self/                 # The signed-in account and its project memberships
 │   │   └── state/                # The panel's own per-user state (which project it edits)
 │   └── management/               # API entry point
-│       ├── index.php             # API router — auth, dispatch, logging
+│       ├── index.php             # API router — the account door (/management/account/<name>),
+│       │                         #   auth, dispatch, logging
 │       └── .htaccess             # Routes all /management/* to this index.php
 │
 ├── secure/                       # Backend (outside web root, not publicly accessible)
@@ -31,17 +32,12 @@ quicksite/
 │   ├── management/               # API engine (shared across all projects)
 │   │   ├── command/              # Command handler files (one per command; see COMMAND_API.md)
 │   │   ├── config/               # API configuration
-│   │   │   ├── auth.php          # Session lifetimes, registration policy (self-registration + flood controls), the sign-in limit per address, CORS (gitignored)
-│   │   │   ├── users.php         # User registry: name + username + password_hash + session generation + per-user project list (gitignored)
-│   │   │   ├── *-throttle.json   # Login, registration and upload backoff counters, hashed keys (machine-written, gitignored)
+│   │   │   ├── cors.php          # The other sites that may call the API from a browser (gitignored; created from .example on a first request)
 │   │   │   ├── roles.php         # Role definitions (gitignored)
 │   │   │   ├── categories.php    # Each command's category and scope. TRACKED, not operator config —
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
 │   │   │   │                     #   role's granted categories expand to
 │   │   │   ├── environment.php   # production | development — SSRF/error gate (gitignored; default production)
-│   │   │   ├── operator.php      # Accounts that see operator notices — display only, grants nothing (gitignored; written at first run; default: nobody)
-│   │   │   ├── setup-token.txt   # First-run credential (gitignored; minted when the first-run page renders, destroyed on use)
-│   │   │   ├── security-trail-key.txt # Key of the security trail's username digest (gitignored; written on the first refused sign-in, never regenerated)
 │   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps (gitignored; optional — absent: no storage ceiling or upload rate, the shipped file caps and write rate)
 │   │   │   ├── console.php       # Is the /admin/command console offered here (optional; ABSENT MEANS OFFERED)
 │   │   │   ├── embed-security.php # Is the Embed Security page shown in the panel (optional; ABSENT MEANS SHOWN; hides a page, never the policy)
@@ -70,19 +66,31 @@ quicksite/
 │   │   │                         #   JsonToPhpCompiler, CssParser, Translator, etc.)
 │   │   │   └── user/             #   The user interface: the contract an implementation
 │   │   │                         #     keeps, and the engine's one caller of it
-│   │   ├── functions/            # Utility functions (auth, paths, logging, etc.)
+│   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
+│   │   │                         #   accountDoor.php answers the account door
 │   │   ├── translations/         # The words QuickSite writes into a site as starting texts,
 │   │   │                         #   read by key: one file per language (en.json, fr.json)
 │   │   └── runtime/              # What ships to a SITE rather than running the engine
 │   │       ├── qs.js             #   the browser runtime, copied into every build
 │   │       └── site/index.php    #   a built site's front controller, copied verbatim
 │   ├── user-examples/            # The implementation of the user interface an installation
-│   │   │                         #   runs as shipped: who calls, and what they may run
+│   │   │                         #   runs as shipped: who calls, and what they may run; the
+│   │   │                         #   accounts, their sessions, signing in and registering
 │   │   ├── implementation.php    #   Its entry
-│   │   └── classes/              #   Its parts
+│   │   ├── classes/              #   Its parts
+│   │   ├── engineAccess.php      #   What the engine's people functions read and change of
+│   │   │                         #     an account: never a username or a password's hash
+│   │   └── settings/             #   accounts.php.example: its settings as shipped (session
+│   │                             #     limits, registration, sign-in limits), read as defaults
 │   ├── user/                     # A deployer's own implementation, when there is one: its
-│   │                             #   implementation.php runs in place of the example (gitignored)
+│   │                             #   implementation.php runs in place of the example; and
+│   │                             #   settings/accounts.php, the shipped one's settings a
+│   │                             #   deployer changes (gitignored)
 │   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
+│   │   └── user-examples/        #   the shipped one's: accounts.json, sessions/ (one file per
+│   │                             #   session), sign-in-limits.json, registration-limits.json,
+│   │                             #   setup-key.txt (while no account exists), trail-key.txt,
+│   │                             #   each changed under its .lock
 │   ├── projects/                 # Project data: one folder per project, named by its id
 │   │   └── quicksite/            # The starter project as shipped. First run copies it to an
 │   │       │                     #   id drawn for the first account and leaves this folder as
@@ -134,7 +142,7 @@ quicksite/
 │   │                             #   installation rather than on one project — tools.php lists
 │   │                             #   them by their headers and runs one; log-prune.php and
 │   │                             #   cache-prune.php remove what the logs and caches no longer
-│   │                             #   need, session-sweep.php tidies the session store,
+│   │                             #   need, session-sweep.php tidies the session stores,
 │   │                             #   reconcile-memberships.php brings every account's memberships
 │   │                             #   back to the rosters, template-previews.php builds the site
 │   │                             #   templates' previews; README.md says how to run each
@@ -145,9 +153,10 @@ quicksite/
 │   │   ├── resolver/             #   data-resolver responses, held for their TTL
 │   │   └── space/                #   measured per-project disk sizes
 │   ├── tmp/                      # Scratch space (gitignored)
-│   │   └── sessions/             #   PHP session files — kept here, not in the shared
+│   │   └── visitor-sessions/     #   the sessions of a previewed site's visitors (its Sign in
+│   │                             #   with OAuth element) — kept here, not in the shared
 │   │                             #   system path, so another application on the same
-│   │                             #   host cannot expire QuickSite's sessions
+│   │                             #   host cannot expire them
 │   └── logs/                     # Command history and the security trail (gitignored)
 │       ├── p/<projectId>/        #   one bucket per project — the commands run against it
 │       ├── _global/              #   commands that target no project
@@ -179,8 +188,8 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked.
-- **`secure/management/config/`** holds the installation's own sensitive files — auth policy, the user registry, the first-run token, the import policy — and every one of those is gitignored. Session *files* are not here; they live under `secure/tmp/sessions/`. `auth.php` and `roles.php` are auto-created from `.example` templates on first load; `users.php` is written when the first account is created. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions and their settings — the engine holds no username and no password hash. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php`.
+- **`secure/management/config/`** holds the installation's own configuration — CORS, roles, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here: those are the implementation of the user interface's. `cors.php` and `roles.php` are auto-created from `.example` templates on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets, and each is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<userId>/` is one author's own library — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.

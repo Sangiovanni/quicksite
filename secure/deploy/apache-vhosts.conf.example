@@ -45,9 +45,12 @@
 #                                            0, off, false, no or nothing leave it
 #                                            off. Set QS_TRUSTED_HOSTS beside it.
 #                                            Once, after turning it on: delete the
-#                                            files in <secure>/tmp/sessions, as a
-#                                            session opened before keeps its cookie
-#                                            without Secure until it ends.
+#                                            sessions opened before (the files in
+#                                            <secure>/data/user-examples/sessions,
+#                                            the shipped accounts' own, and in
+#                                            <secure>/tmp/visitor-sessions): each
+#                                            keeps its cookie without Secure until
+#                                            it ends.
 #   SetEnv QS_ERROR_PAGE_404   /404.html     optional: your own static pages for
 #   SetEnv QS_ERROR_PAGE_403   /403.html     QuickSite's project-less/refused
 #   SetEnv QS_ERROR_PAGE_400   /400.html     statuses. Root-relative, inside the
@@ -72,13 +75,14 @@
 #   - SetEnv QS_HTTPS_ONLY 1 (above): the proxy's X-Forwarded-Proto: https then
 #     counts, and every other request is turned away;
 #   - or SetEnv HTTPS on, in a vhost that only the proxy reaches.
-# And the visitor's address: QuickSite counts sign-in attempts per address
-# (auth.php, authentication.login.throttle). Have Apache restore the visitor's
-# address from the proxy it trusts, or every visitor shares the proxy's:
+# And the visitor's address: the shipped accounts count sign-in failures per
+# address (sign_in_failures_per_address, <secure>/user/settings/accounts.php).
+# Have Apache restore the visitor's address from the proxy it trusts, or every
+# visitor shares the proxy's:
 #   LoadModule remoteip_module modules/mod_remoteip.so
 #   RemoteIPHeader       X-Forwarded-For
 #   RemoteIPTrustedProxy 10.0.0.5          # your proxy's own address
-# An install that cannot sets per_ip_failures to 0 in auth.php.
+# An install that cannot sets sign_in_failures_per_address to 0 in that file.
 #
 # VERIFIED ON: Apache 2.4 (WAMP). Needs mod_env for SetEnv; the per-directory
 # .htaccess files QuickSite ships need mod_rewrite.

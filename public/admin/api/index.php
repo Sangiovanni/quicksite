@@ -118,12 +118,10 @@ const QS_API_ARM_COMMANDS = [
 // ('upload-limits' reports the SERVER's own ini ceilings plus QuickSite's
 // per-category caps — installation-wide configuration, identical for every
 // project and every caller, so it belongs here rather than with the
-// project-bound arms. 'update-check' is the same kind of fact about the
-// installation — not a command, because the command surface is a CLI for
-// developing a PROJECT.)
+// project-bound arms.)
 const QS_API_STATIC_ARMS = [
     'structure-types', 'asset-categories', 'asset-extensions', 'favicon-extensions',
-    'alias-types', 'edit-actions', 'upload-limits', 'update-check',
+    'alias-types', 'edit-actions', 'upload-limits',
 ];
 
 if (isset(QS_API_ARM_COMMANDS[$action])) {
@@ -374,30 +372,6 @@ switch ($action) {
             'post_max_size'       => $__qsLimits['post_max_size'],
             'upload_max_filesize' => $__qsLimits['upload_max_filesize'],
         ]]);
-        break;
-
-    case 'update-check':
-        // Is a newer QuickSite released than the one installed? A fact about the
-        // INSTALLATION, not about any project — which is why it is not a command.
-        // Reports only; applying an update is `git pull` on the server and has no
-        // HTTP surface anywhere.
-        //
-        // Answers any authenticated caller.
-        // WHO SEES the resulting banner is decided in layout.php from
-        // operator.php, and that list is a display preference that grants
-        // nothing — gating this on it would make it an authorization tier.
-        //
-        // The live GitHub round trip is why update-notice.js throttles to one
-        // call per six hours: unauthenticated GitHub API calls are capped at 60
-        // per hour per address.
-        require_once SECURE_FOLDER_PATH . '/admin/functions/updateCheck.php';
-        $__qsUpdate = qs_update_check();
-        if (!$__qsUpdate['success']) {
-            http_response_code($__qsUpdate['status']);
-            echo json_encode(['success' => false, 'error' => $__qsUpdate['error']]);
-            break;
-        }
-        echo json_encode(['success' => true, 'data' => $__qsUpdate['data']]);
         break;
 
     case 'aliases':

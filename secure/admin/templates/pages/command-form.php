@@ -96,25 +96,6 @@
 </div>
 
 <?php
-// Installation settings that decide whether a listed command could run here AT
-// ALL. Not authorization — permissions do that server-side, per call — but the
-// difference between a command this installation offers and one it is switched
-// off for, which the operator otherwise discovers only from a 403.
-//
-// The row stays listed and documented either way: only the SUBMIT closes, the
-// same treatment login and logoutSession get. A console that hid a command would
-// stop being a complete view of the API and become a second source of truth
-// about what exists.
-// BOTH, and in this order. qs_registration_config() lives in SessionManagement
-// but reads loadAuthConfig(), which lives in AuthManagement — requiring only the
-// first fatals the page wherever the router has not already pulled the second
-// in. members.php requires what it uses for the same reason.
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/SessionManagement.php';
-$qsConsoleFlags = [
-    'selfRegistration' => (bool)qs_registration_config()['allow_self_registration'],
-];
-
 // The snippet categories createSnippet's dropdown offers: the server's one list
 // (qs_snippet_categories()), so the page keeps no copy of its own. Each is named by
 // the editor's word for it, preview.snippetCategory<Category>, handed below.
@@ -160,11 +141,10 @@ foreach (getCommandCategories() as $qsCategory) {
     'commandForm.setRootVariables', 'commandForm.styleRule', 'commandForm.setKeyframes', 'commandForm.getStructure',
     'commandForm.addComponent', 'commandForm.editComponent', 'commandForm.componentData', 'commandForm.setTranslationKeys',
     'commandForm.deleteTranslationKeys', 'commandForm.field', 'commandForm.noDocumentation', 'commandForm.notPermitted',
-    'commandForm.notExecutable', 'commandForm.setRouteResolver',
+    'commandForm.setRouteResolver',
 ], array_map(static fn(string $category): string => 'preview.snippetCategory' . ucfirst($category), $qsSnippetCategories))) ?>
 <script>
     window.QS_COMMAND_GROUPS = <?= qs_inline_script_json($qsCommandGroups) ?>;
-    window.QS_CONSOLE_FLAGS = <?= json_encode($qsConsoleFlags, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.QS_SNIPPET_CATEGORIES = <?= qs_inline_script_json($qsSnippetCategories) ?>;
     window.QS_TAG_GROUPS = <?= qs_inline_script_json(array_values($qsTagGroups)) ?>;
 </script>

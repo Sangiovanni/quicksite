@@ -272,6 +272,7 @@ const QuickSiteAdmin = {
      */
     init() {
         this.initHeaderMenus();
+        this.initAccountSignOut();
         this.applyMenuGroups();
         this.initCategoryToggles();
         this.initForms();
@@ -494,6 +495,29 @@ const QuickSiteAdmin = {
     },
 
     /**
+     * The account menu's two sign-outs (Logout, Logout everywhere): each button names its operation of the account
+     * door in data-account-sign-out. Signed out, or already signed out (the door recognizes nobody), the browser
+     * goes to the sign-in page. Any other answer means the session still lives: the page stays and says the
+     * refusal, so that nobody leaves a shared computer believing a sign-out that did not happen.
+     */
+    initAccountSignOut() {
+        document.querySelectorAll('[data-account-sign-out]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const api = window.QuickSiteAPI;
+                btn.disabled = true;
+                const res = await api.accountDoor(btn.dataset.accountSignOut, {});
+                const code = (res && res.data && res.data.code) || '';
+                if ((res && res.ok) || code === 'access.not_recognized') {
+                    window.location.href = this.config.adminBase + '/login';
+                    return;
+                }
+                btn.disabled = false;
+                window.QuickSiteUtils.showToast(api.doorSays(res), 'error');
+            });
+        });
+    },
+
+    /**
      * Check for pending message from redirect - delegates to QuickSiteUtils
      */
     checkPendingMessage() {
@@ -713,7 +737,7 @@ const QuickSiteAdmin = {
     PROJECT_STAR: '★',
 
     /**
-     * The projects this account starred — its users.php `starred_projects`, which
+     * The projects this account starred — its `starred_projects`, kept beside the account, which
      * layout.php hands the page. Starred projects come first in each project list;
      * a list stars only a project it lists.
      *
@@ -908,18 +932,6 @@ const QuickSiteAdmin = {
         e.preventDefault();
         
         const form = e.target;
-
-        // A command the console lists and documents but does not run from this
-        // surface (command-form.js sets the flag and puts the reason on screen).
-        // The submit button is already disabled; this catches every other way a
-        // form reaches submit. Refused silently — the banner above the fields is
-        // the explanation, and a toast on top of it would only repeat it.
-        //
-        // ⚠ Not a security control. Permissions authorise every command
-        // server-side; this closes one client's submit path, nothing more.
-        if (form.dataset.notExecutable === '1') {
-            return;
-        }
 
         const command = form.dataset.command;
         const method = form.dataset.method || 'POST';

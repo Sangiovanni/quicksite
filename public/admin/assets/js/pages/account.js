@@ -1,11 +1,15 @@
 /**
  * My Account page — the signed-in account's own self-service.
  *
- * Writes: the password change and the account deletion go to /admin/self
- * (they are account self-service, not commands); logoutSession
- * {everywhere} is still a command. All three act only on the caller and
- * re-verify the current password server-side — the client-side checks here
- * exist to give a fast, honest answer, never as the gate.
+ * Every operation is one of the account door's (QuickSiteAPI.accountDoor): the
+ * sessions' list (listSessions), the password change (changePassword), Sign out
+ * everywhere (signOutEverywhere) and the deletion (deleteAccount). Each acts only on
+ * the caller, and the door re-verifies the current password: the client-side checks
+ * here exist to give a fast, honest answer, never as the gate. A refusal is said in
+ * the panel's words (QuickSiteAPI.doorSays), this page's own for a wrong password.
+ *
+ * The template draws a part only while the user interface offers its operation; a
+ * part that is not drawn has no element here, and its setup does nothing.
  *
  * Built with QSDom.el + named _render* helpers (one Element each) per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing.
@@ -19,56 +23,24 @@
     var el = window.QSDom.el;
     var clearNode = window.QSDom.clear;
 
-    function api(cmd, body) {
-        var admin = window.QuickSiteAdmin;
-        if (!admin || typeof admin.apiRequest !== 'function') {
-            return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
-        }
-        return admin.apiRequest(cmd, 'POST', body);
+    /** One operation of the account door: a promise of {ok, status, data}, never a rejection. */
+    function door(name, fields) {
+        return window.QuickSiteAPI.accountDoor(name, fields);
     }
 
-    // The password change and the account deletion are NOT commands — they
-    // go to /admin/self. Same {ok, status, data} shape as api(), so the
-    // callers below are unchanged apart from which door they knock on.
-    function account(route, body) {
-        var admin = window.QuickSiteAdmin;
-        if (!admin || typeof admin.accountRequest !== 'function') {
-            return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
-        }
-        return admin.accountRequest(route, 'POST', body);
+    /** The sentence for an answer of the door: `own` maps a code to this page's own word's key. */
+    function says(res, own) {
+        return window.QuickSiteAPI.doorSays(res, own);
+    }
+
+    function codeOf(res) {
+        return (res && res.data && res.data.code) || '';
     }
 
     function toast(message, type) {
         if (window.QuickSiteUtils && typeof window.QuickSiteUtils.showToast === 'function') {
             window.QuickSiteUtils.showToast(message, type || 'info');
         }
-    }
-
-    /** The server's own words for a refusal, else the panel's Error. */
-    function serverMessage(res) {
-        return (res && res.data && (res.data.message || res.data.error)) || QSPanelWords.t('common.error');
-    }
-
-    /**
-     * The refusal of a credential check (the password change, the deletion), in the panel's words:
-     * a wrong answer (`wrong`), followed by the wait it started when it started one (data.retry_after,
-     * as the sign-in pages say it); a check made during a wait (429) says the wait. Any other
-     * answer is the server's own message.
-     */
-    function credentialRefusal(res, wrong) {
-        var status = res && res.status;
-        var envelope = (res && res.data) || {};
-        var wait = Number((envelope.data && envelope.data.retry_after) || 0);
-        var waitText = wait > 0
-            ? QSPanelWords.t('login.throttled', { duration: window.QuickSiteAdmin.durationText(wait) })
-            : '';
-        if (status === 401 && envelope.code === 'auth.invalid_credentials') {
-            return waitText !== '' ? wrong + ' ' + waitText : wrong;
-        }
-        if (status === 429 && waitText !== '') {
-            return waitText;
-        }
-        return serverMessage(res);
     }
 
     /** Send the browser to the login page — the only sane place after a session ends. */
@@ -127,6 +99,81 @@
     }
 
     // ============================================================
+    // Sessions
+    // ============================================================
+
+    /** A name the door gives (a browser, a system), or the word for unknown when it gives none. */
+    function nameText(value) {
+        return (typeof value === 'string' && value !== '') ? value : QSPanelWords.t('account.sessions.unknown');
+    }
+
+    /** A time the door gives, in seconds since 1970, as a date and a time in the panel's language. */
+    function timeText(seconds) {
+        if (typeof seconds !== 'number' || !(seconds > 0)) return QSPanelWords.t('account.sessions.unknown');
+        return QSPanelWords.date(seconds * 1000, {
+            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    /** The mark of the session this page was opened in. */
+    function _renderCurrentMark() {
+        return el('span', { class: 'badge badge--info', text: QSPanelWords.t('account.sessions.current') });
+    }
+
+    /** One session: its browser (and the mark when it is this one), its system, when it signed in and was last used. */
+    function _renderSessionRow(session) {
+        return el('tr', null, [
+            el('td', null, [
+                nameText(session.browser),
+                session.current ? ' ' : null,
+                session.current ? _renderCurrentMark() : null,
+            ]),
+            el('td', { text: nameText(session.system) }),
+            el('td', null, [el('small', { text: timeText(session.signed_in_at) })]),
+            el('td', null, [el('small', { text: timeText(session.last_used_at) })]),
+        ]);
+    }
+
+    /** The sessions' table, in the order the door gives them (this one first), in the panel's one table scroller. */
+    function _renderSessionsTable(sessions) {
+        var head = el('thead', null, [
+            el('tr', null, [
+                el('th', { text: QSPanelWords.t('account.sessions.columns.browser') }),
+                el('th', { text: QSPanelWords.t('account.sessions.columns.system') }),
+                el('th', { text: QSPanelWords.t('account.sessions.columns.signedIn') }),
+                el('th', { text: QSPanelWords.t('account.sessions.columns.lastUsed') }),
+            ])
+        ]);
+        var body = el('tbody');
+        sessions.forEach(function (s) { body.appendChild(_renderSessionRow(s || {})); });
+        return window.QSDom.tableWrapper(el('table', { class: 'admin-table' }, [head, body]));
+    }
+
+    /** A line in the list's place: while it loads, when there is none, or the refusal. */
+    function _renderSessionsLine(text) {
+        return el('p', { class: 'admin-hint', text: text });
+    }
+
+    /** Ask the door for the account's sessions and draw them (the part is drawn only while listSessions is offered). */
+    function loadSessions() {
+        var host = document.getElementById('account-sessions-list');
+        if (!host) return;
+        clearNode(host);
+        host.appendChild(_renderSessionsLine(QSPanelWords.t('common.loading')));
+        door('listSessions', {}).then(function (res) {
+            clearNode(host);
+            var sessions = res && res.ok && res.data && res.data.data && res.data.data.sessions;
+            if (!res || !res.ok || !Array.isArray(sessions)) {
+                host.appendChild(_renderSessionsLine(says(res)));
+                return;
+            }
+            host.appendChild(sessions.length
+                ? _renderSessionsTable(sessions)
+                : _renderSessionsLine(QSPanelWords.t('account.sessions.none')));
+        });
+    }
+
+    // ============================================================
     // Change password
     // ============================================================
 
@@ -150,33 +197,27 @@
                 toast(QSPanelWords.t('account.password.mismatch'), 'warning');
                 return;
             }
-            if (next.length < (CFG.minPasswordLength || 12)) {
-                toast(QSPanelWords.t('account.password.tooShort'), 'warning');
-                return;
-            }
             if (next === current) {
                 toast(QSPanelWords.t('account.password.sameAsOld'), 'warning');
                 return;
             }
 
             btn.disabled = true;
-            account('change-password', { current_password: current, new_password: next }).then(function (res) {
+            door('changePassword', { current_password: current, new_password: next }).then(function (res) {
                 btn.disabled = false;
                 if (res && res.ok) {
                     if (currentEl) currentEl.value = '';
                     if (newEl) newEl.value = '';
                     if (confirmEl) confirmEl.value = '';
                     toast(QSPanelWords.t('account.password.changedMsg'), 'success');
+                    // The other sessions have ended: the list says what is left.
+                    loadSessions();
                     return;
                 }
-                // A wrong current password is answered 401 auth.invalid_credentials,
-                // which api.js deliberately does NOT treat as a dead session — the
-                // user stays on this page and simply sees the refusal.
-                toast(credentialRefusal(res, QSPanelWords.t('account.password.wrongCurrent')),
+                // A wrong current password leaves this session as it is: the user
+                // stays on this page and sees the refusal (and a wait it started).
+                toast(says(res, { 'account.password_refused': 'account.password.wrongCurrent' }),
                     (res && res.status === 429) ? 'warning' : 'error');
-            }).catch(function (err) {
-                btn.disabled = false;
-                toast((err && err.message) || String(err), 'error');
             });
         });
     }
@@ -195,19 +236,18 @@
                 [el('p', { text: QSPanelWords.t('account.sessions.confirmBody') })],
                 QSPanelWords.t('account.sessions.submit'), false,
                 async function () {
-                    var res;
-                    try {
-                        res = await api('logoutSession', { everywhere: true });
-                    } catch (e) {
-                        // The session may already be gone — the login page is the
-                        // right destination either way.
+                    var res = await door('signOutEverywhere', {});
+                    if (res && res.ok) {
+                        toast(QSPanelWords.t('account.sessions.doneMsg'), 'success');
                         toLogin();
                         return true;
                     }
-                    if (!res || !res.ok) return { ok: false, message: serverMessage(res) };
-                    toast(QSPanelWords.t('account.sessions.doneMsg'), 'success');
-                    toLogin();
-                    return true;
+                    // The session is already gone: the login page is the right destination all the same.
+                    if (res && res.status === 401 && codeOf(res) === 'access.not_recognized') {
+                        toLogin();
+                        return true;
+                    }
+                    return { ok: false, message: says(res) };
                 }
             );
         });
@@ -234,7 +274,7 @@
             // The typed confirmation is the USERNAME — the one string only this
             // account's owner has in mind, and one that cannot be clicked through
             // the way a checkbox can. The page does not hold it, so this only
-            // checks something was typed: the server compares it, together with
+            // checks something was typed: the door compares it, together with
             // the password, and a wrong one of either is refused the same way.
             if (typed === '') {
                 toast(QSPanelWords.t('account.delete.needsTyped'), 'warning');
@@ -246,7 +286,7 @@
                 [el('p', { text: QSPanelWords.t('account.delete.confirmBody') })],
                 QSPanelWords.t('account.delete.submit'), true,
                 async function () {
-                    var res = await account('delete', { current_password: password, username: typed, confirm: true });
+                    var res = await door('deleteAccount', { password: password, login: typed });
                     if (res && res.ok) {
                         toast(QSPanelWords.t('account.delete.doneMsg'), 'success');
                         toLogin();
@@ -255,16 +295,17 @@
                     // 409 account.sole_owner names the projects that block the
                     // deletion — list them instead of leaving the user to guess.
                     var data = (res && res.data && res.data.data) || {};
-                    if (res && res.status === 409 && Array.isArray(data.owned_projects)) {
+                    if (res && res.status === 409 && codeOf(res) === 'account.sole_owner' && Array.isArray(data.owned_projects)) {
                         showBlockers(data.owned_projects);
                     }
-                    return { ok: false, message: credentialRefusal(res, QSPanelWords.t('account.delete.wrongCredentials')) };
+                    return { ok: false, message: says(res, { 'account.password_refused': 'account.delete.wrongCredentials' }) };
                 }
             );
         });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        loadSessions();
         setupChangePassword();
         setupLogoutEverywhere();
         setupDeleteAccount();

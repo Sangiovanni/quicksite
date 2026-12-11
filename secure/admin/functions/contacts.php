@@ -40,7 +40,8 @@
  * up and works with them again, which is a real lookup they performed.
  *
  * A person who deletes their account leaves every list in the same write that
- * deletes it (qs_account_delete()), so no list keeps someone who no longer
+ * deletes it (the user interface's own: the shipped example's deleteAccount),
+ * so no list keeps someone who no longer
  * exists, and still nothing is resolved when a list is read. An id no account
  * has can still be on a list (one written by hand, or kept from before the
  * deletion took it out): inviting or proposing it answers 404 user.not_found,
@@ -82,7 +83,7 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
  */
 const QS_CONTACTS_MAX = 200;
 
-/** Display names are capped exactly where qs_user_create caps them. */
+/** The most characters of the name a contact is kept under. */
 const QS_CONTACT_NAME_MAX = 200;
 
 /**

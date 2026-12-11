@@ -128,27 +128,18 @@
     "login": {
         "title": "Admin Login",
         "subtitle": "Sign in with your username and password",
+        "notOffered": "Signing in is not offered on this installation.",
         "usernameLabel": "Username",
         "usernamePlaceholder": "your-username",
         "passwordLabel": "Password",
-        "rememberSession": "Keep me signed in on this device",
-        "rememberHint": "Ticked, you stay signed in on this device when the browser closes. Either way you are signed out after about :duration without using the panel.",
-        "rememberHintBoth": "Ticked, you stay signed in on this device when the browser closes, and are signed out after about :remember without using the panel; unticked, after about :idle.",
         "submit": "Sign in",
-        "invalidCredentials": "Invalid username or password",
-        "missingFields": "The form arrived without a username or password — hard-refresh this page (Ctrl+F5) and try again",
-        "csrfFailed": "Your session could not be verified — the form was too old, or it came from another site. Reload this page and try again.",
-        "throttled": "Too many failed attempts — try again in {duration}",
-        "serverError": "Could not create the session — try again",
         "showPassword": "Show password",
         "hidePassword": "Hide password",
-        "privacyNote": "By checking 'Keep me signed in', you consent to a persistent authentication cookie on this device.",
         "registerLink": "No account yet? Create one",
-        "registerSuccess": "Account created — sign in with your username and password",
         "registered": {
             "title": "Account created",
             "intro": "Your username was created for you:",
-            "warning": "Your username is private and you sign in with it. Save it now: this page shows it until you sign in on this browser, for :hours hours at most, and never again after that."
+            "warning": "Your username is private and you sign in with it. Save it now: this page shows it until you sign in on this browser, for {hours} hours at most, and never again after that."
         },
         "help": {
             "title": "No account?",
@@ -284,66 +275,34 @@
         "namePlaceholder": "Your name (visible to other users)",
         "nameHint": "How other users see and find you.",
         "passwordLabel": "Password",
-        "passwordHint": "At least :min characters — length matters more than symbols.",
         "passwordConfirmLabel": "Repeat the password",
         "passwordMismatch": "The two passwords do not match — type the same password in both fields.",
         "usernameNotice": {
             "title": "You do not choose a username",
-            "body": "One is created for you when you submit, and you sign in with it. It is private: the next page shows it until you sign in on this browser, for :hours hours at most, and it is never shown again after that — save it there."
+            "body": "One is created for you when you submit, and you sign in with it. It is private: the next page shows it until you sign in on this browser, for {hours} hours at most, and it is never shown again after that — save it there."
         },
         "submit": "Create account",
-        "backToLogin": "Already have an account? Sign in",
-        "passwordTooShort": "Password is too short — at least :min characters",
-        "missingFields": "The form arrived incomplete — hard-refresh this page (Ctrl+F5) and try again",
-        "throttled": "Too many attempts — try again in :duration",
-        "closed": "Registration is closed on this installation (account limit reached)",
-        "disabled": "Self-registration is disabled on this installation",
-        "serverError": "Could not create the account — try again"
+        "backToLogin": "Already have an account? Sign in"
     },
     "setup": {
         "title": "Create your first account",
         "subtitle": "This installation has no accounts yet",
         "tokenWhere": {
-            "title": "Step 1 — read the setup token",
-            "body": "It was written on the server, inside your QuickSite folder. Open this file and copy its single line:",
-            "why": "Being able to read that file is what proves you own this installation. The token is used once and then destroyed."
+            "title": "Step 1 — read the setup key",
+            "file": "It was written on the server, in the secure folder of your QuickSite installation. Open {file} in that folder and copy its single line.",
+            "why": "Being able to read that file is what proves you own this installation. The key is used once and then destroyed."
         },
-        "tokenWriteFailed": {
-            "title": "The setup token could not be created",
-            "body": "QuickSite needs to write this file inside your QuickSite folder, and the web server user cannot:",
-            "fix": "Give the web server user write access to that folder and reload this page. On Linux this usually means changing the owner to www-data, nginx or your site user."
-        },
-        "tokenLabel": "Setup token",
+        "tokenLabel": "Setup key",
         "nameLabel": "Display name",
-        "nameHint": "Shown to other users. Must be different from your username.",
-        "usernameLabel": "Username",
-        "usernameHint": "Private — you sign in with it and nobody else sees it. 3–32 characters: letters, numbers, dashes or underscores.",
-        "usernameSuggested": "One has been suggested for you. Keep it or type your own — write it down either way, you sign in with it.",
+        "nameHint": "Shown to other users.",
         "passwordLabel": "Password",
-        "passwordHint": "At least :min characters — length matters more than symbols.",
         "passwordConfirmLabel": "Repeat the password",
         "passwordMismatch": "The two passwords do not match — type the same password in both fields.",
         "submit": "Create account",
-        "invalidToken": "That setup token is not valid. Open the file named below and copy the whole line.",
-        "invalidUsername": "This username is not valid — use 3–32 characters: letters, numbers, dashes or underscores",
-        "nameEqualsUsername": "Your display name must be different from your username (your username stays private)",
-        "passwordTooShort": "Password is too short — at least :min characters",
-        "missingFields": "Every field is required — fill them all in and try again",
-        "throttled": "Too many attempts — try again in :duration",
-        "alreadyDone": "An account already exists on this installation — sign in instead",
-        "serverError": "Could not create the account — try again",
         "help": {
-            "title": "Why a token?",
+            "title": "Why a key?",
             "text": "This page can create an account without anyone signing in first, so it must be proven that you are the person who installed QuickSite — not a passer-by who found the address. Reading a file on the server is that proof. This page disappears for good once the first account exists."
         }
-    },
-    "updateNotice": {
-        "label": "QuickSite update:",
-        "howTo": "Update on the server with git pull, then reload this page.",
-        "releaseNotes": "Release notes",
-        "dismiss": "Dismiss",
-        "availableWithCurrent": "version {latest} is available — you have {current}.",
-        "availableOnly": "version {latest} is available."
     },
     "memberships": {
         "title": "My Memberships",
@@ -809,7 +768,6 @@
             "css_animations": "CSS Animations",
             "site_customization": "Site Customization",
             "project_management": "Project Management",
-            "auth_session": "Authentication / Session",
             "js_functions": "JavaScript Functions / Interactions",
             "oauth_providers": "OAuth Providers",
             "storage_registry": "Storage Registry",
@@ -1099,12 +1057,6 @@
             "noProject": "You have no role in an open project, so there are no fields and no button here. Open a project you belong to, or read this command's documentation beside this.",
             "unread": "Your permissions could not be read, so there are no fields and no button here. Reload the page. This command's documentation is beside this."
         },
-        "notExecutable": {
-            "title": "Documented here, run elsewhere",
-            "login": "Signing in from this console would mint a second session on top of the one this panel is already using. The parameters and documentation below are complete \u2014 call it against the Management API instead.",
-            "logoutSession": "Running this from the console would end the session this panel is using and sign you out mid-page. Use Logout in the account menu instead. The parameters and documentation below are complete.",
-            "registerDisabled": "This installation does not accept self-registration (registration.allow_self_registration is off), so this command answers 403 to every caller \u2014 the console included. The parameters and documentation below are complete, and describe what it does where the setting is on."
-        },
         "setRouteResolver": {
             "sitemapNote": "The Sitemap has an editor for a route's resolver: {link}",
             "sitemapLink": "open the Sitemap"
@@ -1230,7 +1182,6 @@
         "title": "My account",
         "subtitle": "Your password, your sessions and your account itself. Nothing here touches other people.",
         "navHint": "Your account settings",
-        "externallyManaged": "This account has no local password — it is managed by the platform that created it. Changing or deleting it must happen there.",
         "identity": {
             "title": "Identity",
             "name": "Display name",
@@ -1242,12 +1193,10 @@
             "hint": "Changing your password signs out every OTHER session of your account — this is how you lock out someone who has your old password. The browser you are using now stays signed in.",
             "currentLabel": "Current password",
             "newLabel": "New password",
-            "minHint": "At least :min characters.",
             "confirmLabel": "Repeat the new password",
             "submit": "Change password",
             "required": "Fill in your current password and the new one.",
             "mismatch": "The two new passwords do not match.",
-            "tooShort": "The new password is too short.",
             "sameAsOld": "The new password is the same as the current one.",
             "changedMsg": "Password changed — your other sessions have been signed out.",
             "wrongCurrent": "Your current password is not correct."
@@ -1258,7 +1207,16 @@
             "submit": "Sign out everywhere",
             "confirmTitle": "Sign out everywhere?",
             "confirmBody": "Every session of your account ends, including this one. You will be asked to sign in again.",
-            "doneMsg": "Signed out everywhere — redirecting to the login page."
+            "doneMsg": "Signed out everywhere — redirecting to the login page.",
+            "current": "This session",
+            "unknown": "Unknown",
+            "none": "No session to show.",
+            "columns": {
+                "browser": "Browser",
+                "system": "System",
+                "signedIn": "Signed in",
+                "lastUsed": "Last used"
+            }
         },
         "delete": {
             "title": "Delete my account",
@@ -1278,6 +1236,33 @@
                 "one": "{count} member",
                 "other": "{count} members"
             }
+        }
+    },
+    "door": {
+        "wait": "Try again in {duration}.",
+        "account": {
+            "sign_in_refused": "The username or the password is wrong.",
+            "throttled": "Too many attempts.",
+            "not_offered": "This is not offered on this installation.",
+            "unknown": "This installation does not know this operation.",
+            "password_too_short": "The password is too short. It needs at least {min_length} characters.",
+            "password_too_long": "The password is too long. It can hold {max_bytes} bytes at most.",
+            "password_invalid": "The password holds a character it cannot hold.",
+            "password_refused": "The password is wrong.",
+            "registration_full": "No more accounts can be created on this installation.",
+            "setup_key_wrong": "The setup key is wrong.",
+            "setup_key_unwritable": "The setup key could not be written. The web server's account must be able to write in the data folder of the secure folder of your QuickSite installation.",
+            "first_run_over": "The first account already exists. Sign in with it.",
+            "sole_owner": "This account still owns projects. Transfer or delete them first.",
+            "managed_elsewhere": "This account has no password here.",
+            "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects."
+        },
+        "access": {
+            "not_recognized": "You are no longer signed in. Sign in again."
+        },
+        "request": {
+            "invalid_parameters": "A field is not valid.",
+            "cross_site": "This request did not come from this installation's own pages, and was refused."
         }
     },
     "builds": {
@@ -5345,28 +5330,6 @@
             "nameRequired": "name is required"
         },
         "account": {
-            "passwordFieldsRequired": "current_password and new_password are required",
-            "externallyManaged": "This account has no local password (externally managed)",
-            "passwordTooShort": "New password is too short",
-            "minimumLength": "Minimum length: {length}",
-            "tooManyAttempts": "Too many failed attempts — try again later",
-            "currentPasswordWrong": "Current password is incorrect",
-            "passwordNotSaved": "Could not persist the new password",
-            "sessionsNotEnded": "Password changed, but your other sessions could not be ended — sign out everywhere to be sure",
-            "passwordChanged": "Password changed",
-            "deleteFieldsRequired": "current_password and username are required",
-            "deletionNotConfirmed": "Account deletion must be confirmed",
-            "setConfirm": "Set confirm=true to proceed",
-            "deletionWarning": "This permanently deletes your account, ends every session, and removes you from every project you belong to. It cannot be undone.",
-            "credentialsWrong": "The current password or the username is incorrect",
-            "stillOwner": {
-                "one": "You still own {count} project. Transfer ownership or delete it first, then delete your account.",
-                "other": "You still own {count} projects. Transfer ownership or delete them first, then delete your account."
-            },
-            "stillOwnerHint": "Use transferOwnership to hand a project to another member, or deleteProject to destroy it.",
-            "detachFailed": "Could not detach your membership from a project — your account was NOT deleted. Nothing was changed.",
-            "recordNotDeleted": "Could not delete the account record. Your project memberships were already removed — retry, or contact the operator.",
-            "deleted": "Your account has been permanently deleted",
             "spaceUsageRetrieved": "Owner space usage retrieved successfully",
             "permissionsRetrieved": "Permissions retrieved successfully"
         },
@@ -5464,9 +5427,6 @@
         "state": {
             "postOnly": "This endpoint only accepts POST",
             "unknownKey": "Unknown panel state key"
-        },
-        "update": {
-            "versionUnreadable": "Could not read VERSION file. Make sure a VERSION file exists at the installation root."
         }
     },
     "roles": {

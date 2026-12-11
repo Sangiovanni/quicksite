@@ -19,9 +19,12 @@ thing that does: a project named in the request body is an optional echo that mu
 agree with the marker, never a substitute for it. Called without a marker, a
 project-scoped command answers `400 project.required`.
 
-Only eight commands belong to no project and take the first form: `help`, `login`,
-`register`, `logoutSession`, `listProjects`, `createProject`, `importProject` and
-`getLanguageList`.
+Only five commands belong to no project and take the first form: `help`,
+`listProjects`, `createProject`, `importProject` and `getLanguageList`.
+
+Beside the commands, one more address answers under `/management/`: the **account
+door**, `/management/account/<name>`, where a person signs in and out, registers and
+manages their own account. Its names are no commands (see *Authentication*).
 
 **Which form a command takes is part of its own spec.** Every entry `help`
 returns carries a `scope` (`project` or `global`) and an `endpoint` showing the
@@ -29,11 +32,11 @@ URL shape, so a client can read it per command rather than against this list —
 `GET /management/help/addRoute` answers
 `"endpoint": "/management/p/<projectId>/addRoute"`.
 
-`public/management/index.php` authenticates the request, dispatches to a command handler in `<secure>/management/command/`, and returns a uniform JSON response.
+`public/management/index.php` answers an address of the account door there and then; any other request it authenticates, dispatches to a command handler in `<secure>/management/command/`, and returns a uniform JSON response.
 
 A URL segment is percent-decoded before a command reads it. A value that is not valid UTF-8 makes the request malformed: a segment of the address once decoded, or a key or a value of the query string or of a form-encoded body, at any depth. It is answered `400 validation.invalid_format` before any command runs, and the message names the part of the request it came in. A JSON body holding such bytes does not decode, so it carries no parameters.
 
-**These commands develop a project.** Anything about the installation itself, your account, your access to projects, or the admin panel's own state is deliberately *not* here (but the three session commands, `login`, `register` and `logoutSession`, without which a client could not sign in): the panel serves those from its own endpoints (`/admin/api`, `/admin/state`, `/admin/self`), so a script driving this API gets a surface that is about websites and nothing else. If you are looking for one of those, see *What is deliberately not a command* below.
+**These commands develop a project.** Anything about the installation itself, your account, your access to projects, or the admin panel's own state is deliberately *not* here: what is about a person alone — signing in and out, registering, the first account, a password change, an account's deletion — is answered at the account door (*Authentication* below), and the rest is served by the panel's own endpoints (`/admin/api`, `/admin/state`, `/admin/self`), so a script driving this API gets a surface that is about websites and nothing else. If you are looking for one of those, see *What is deliberately not a command* below.
 
 ## Self-documenting
 
@@ -53,27 +56,81 @@ The `help` endpoint is publicly accessible, takes no token, and is the contract 
 
 ## Authentication
 
-- Credentials are **username + password** (`users.php` stores a `password_hash`; a `null` hash marks an externally-managed account that cannot use password login). The username is the **private** login identifier — never shown to other users; public identity is the display name + the user id (there is no email field). `POST /management/login` exchanges the credentials for a **session**:
-  ```json
-  { "username": "your-username", "password": "…" }
-  → sets the session cookie `QSSESSID`, and returns under `data`
-    { "token_type": "Bearer", "session_token": "…64 hex…", "user": { … } }
+Every command but `help` answers only someone the installation recognizes. **Who calls is asked of the installation's implementation of the user interface** on every request, before anything else of the request is read ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *The user interface*): the caller is the account it recognizes, or nobody. A user id, a role or a category sent in a request is never read for it. A command from nobody answers `401 auth.unauthorized`, with one message whatever was missing or refused (no cookie, no token, another session's token, an ended session, a disabled account) and a `data.hint` saying where to sign in: there is nothing to refresh, so it always means sign in again.
+
+Authorization is **per project**: a user's role comes from the target project's `config/members.json`. The six fixed roles (`viewer` … `owner`) are defined by trust-coherent command **categories** in `categories.php`; `roles.php` grants each role a `rank` and its categories, expanded to a per-command allowlist at load time. There is no superadmin and no custom roles.
+
+The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, created from its `.example` on a first request (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `max_age`): a browser call from an origin that is neither this installation nor listed is refused `403 cors.origin_not_allowed` before authentication.
+
+### The account door
+
+What is about a person alone is no command. Signing in and out, registering, the first account, a password change and an account's deletion are answered at one address, the **account door**, by the installation's implementation of the user interface:
+
+```
+POST /management/account/<name>          a JSON object, or a form, as its body
+GET  /management/account/whoAmI
+GET  /management/account/accountOptions
+```
+
+Every name takes POST but `whoAmI` and `accountOptions`, which take GET. The answer is the envelope every command answers with (*Response shape*), JSON alone — never a page, never a redirect — with `Retry-After` when it asks the caller to wait, and `WWW-Authenticate: Bearer` on a `401`. `help` lists no operation of the door among its commands (its `authentication` entry says how to sign in): `GET /management/account/accountOptions` answers what an installation offers. A call at the door leaves no entry in the command log.
+
+**The door's own checks come first, in a fixed order, before anything of the implementation is loaded**, so a request refused by one of them answers the same on every installation, sets no cookie and names nobody. Before them come, as for every address under `/management/`, the HTTPS-only refusal, a CORS preflight and an origin the CORS settings refuse.
+
+| Step | Refused | Answer |
+|---|---|---|
+| 1 | A POST a page of another origin sent: its `Origin` header names another origin than the installation's own (or names none, `Origin: null`), or its `Sec-Fetch-Site` says `cross-site` or `same-site`. **Whatever `cors.php` allows**: an origin listed there may call commands, which also need the session's token, but the door is where a session's cookie is set. A script or another server sends neither header, and passes | `403 request.cross_site` |
+| 2 | Another method than the name takes | `405 request.method_not_allowed`, with `Allow` |
+| 3 | A body the server dropped; a body that is neither JSON nor a form (`application/json`, `application/x-www-form-urlencoded`, `multipart/form-data`); a value that is not UTF-8; a JSON body that is no object | `413 request.body_too_large` (no figure), `415 request.unsupported_media_type`, `400 request.invalid_utf8`, `400 request.malformed_body` |
+| 4 | An address that names no operation: exactly one name after `account/`, of a command name's shape, 64 characters at most | `404 account.unknown` |
+
+Then the user interface is asked who calls and what it offers this request. An operation receives the query string's values, then the body's, a body's value winning over the query's of its name. Four names the engine answers itself, from what the user interface answered:
+
+| Name | Fields | Answer |
+|---|---|---|
+| `whoAmI` (GET) | none | `200 account.recognized`, `data: {user_id, display_name, ends_in}` (`ends_in`: the seconds left before the caller stops being recognized); `401 access.not_recognized` for nobody |
+| `accountOptions` (GET) | none | `200 account.options`, what the implementation offers this request: `operations` (the names it answers), `first_run` (whether the first account waits), `sign_in_elsewhere` and `account_elsewhere` (an address, or `null`), `login_chosen` (whether a person chooses their username) |
+| `selectProject` | `project` | `200 account.project_selected`; `403 account.project_not_yours` for a project not among the caller's, the same answer whether it exists or not; `401 access.not_recognized` for nobody |
+| `starProject` | `project`, `starred` (true or false) | `200 account.star_saved`, with the caller's `stars`; otherwise as `selectProject`; `404 account.unknown` while the implementation keeps no stars |
+
+A missing field, a field of another shape or a field a name does not take answers `400 request.invalid_parameters`, its `errors` naming the field, never its value.
+
+Any other name is the implementation's to answer. The door hands it the name and the fields, checks the general shape of its answer, and writes the cookies the answer asks for, each with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS and no `Domain`. A name the implementation does not answer is `404 account.unknown`; a wrong answer stops that request alone, with `500 server.internal_error`, and the reason goes to the PHP error log.
+
+### With the shipped implementation
+
+An installation runs the shipped implementation of the user interface (`<secure>/user-examples/`) unless it has one of its own. Its credentials are a **username and a password**. The username is **assigned, never chosen**: two lowercase letters, an underscore and six digits, drawn when the account is made and given once, to whoever made it. It is private: no other answer returns it, nobody else is ever shown it, and the implementation alone keeps it — the engine holds no username and no password hash. Public identity is the display name (1 to 100 characters) plus the user id; there is no email field.
+
+It answers these names, each only while `accountOptions` lists it (otherwise `403 account.not_offered`):
+
+| Name | Fields | Success | Refusals |
+|---|---|---|---|
+| `signIn` | `login`, `password` | `200 account.signed_in`, `data: {user_id, token}`; the session's cookie set | `401 account.sign_in_refused` (an unknown username, a wrong password, an account with no password and a disabled one alike); `429 account.throttled` |
+| `signOut` | none | `200 account.signed_out`: this session ended, its cookie cleared | |
+| `signOutEverywhere` | none | `200 account.signed_out_everywhere`: every session of the account ended | |
+| `register` | `display_name`, `password` | `201 account.registered`, `data: {user_id, login}` | `403 account.registration_full`; `429 account.throttled`; the password's refusals |
+| `setupKey` | none | `200 account.setup_key_written`, `data: {file}`: the setup key's file, counted from the secure folder | `409 account.first_run_over`; `500 account.setup_key_unwritable` |
+| `firstRun` | `key`, `display_name`, `password` | `201 account.created`, `data: {user_id, login}` | `403 account.setup_key_wrong`; `409 account.first_run_over`; `429 account.throttled`; the password's refusals |
+| `listSessions` | none | `200 account.sessions`, `data: {sessions: [{current, signed_in_at, last_used_at, browser, system}]}`: times in seconds since 1970, `browser` and `system` a name or `null`, nothing else of a session | |
+| `changePassword` | `current_password`, `new_password` | `200 account.password_changed` | `403 account.password_refused`; `403 account.managed_elsewhere`; `429 account.throttled`; the password's refusals |
+| `deleteAccount` | `password`, `login` | `200 account.deleted`, the cookie cleared | `403 account.password_refused` (a wrong password and a wrong username alike); `409 account.sole_owner`, `data: {owned_projects}`; `403 account.managed_elsewhere`; `429 account.throttled`; `500 account.detach_failed` when a project's roster cannot be written (the account is not deleted) |
+
+The password's refusals: `400 account.password_too_short` (`data.min_length`), `400 account.password_too_long` (`data.max_bytes`: 72, all bcrypt reads), `400 account.password_invalid` (a NUL character). For every name, `401 access.not_recognized` where someone must be signed in and nobody is, and `400 request.invalid_parameters` for fields that do not fit. A refusal that asks to wait carries the seconds in `data.retry_after` and in `Retry-After`, and so does the refused attempt that starts a wait. `account.managed_elsewhere` answers an account with no password here: its sessions are made by a platform that embeds QuickSite, and it cannot sign in at the door.
+
+- **Signing in.** `POST /management/account/signIn` with `{"login": "…", "password": "…"}` answers the session's **token** in `data.token` and sets the session's cookie: `__Host-qs_session` over HTTPS (a browser takes it only from this host, over HTTPS), `qs_session` over plain HTTP. Every command but `help`, and every name of the door for someone signed in, then needs **both halves**: the cookie, and the token in a header.
   ```
-  Add `"remember": true` to give the cookie a lifetime so it survives a browser restart; the session behind it ends after `idle_ttl` without use all the same (see below).
-- Every endpoint but the three public ones below requires **both halves**: the session cookie, and that session token in a header.
+  Cookie: qs_session=…
+  Authorization: Bearer <token>
   ```
-  Cookie: QSSESSID=…
-  Authorization: Bearer <session_token>
-  ```
-  A command-line client therefore needs a cookie jar (`curl -c jar -b jar`) as well as the header. Both are required on purpose. The cookie alone would let any page on the internet drive this API through a visitor's browser — a browser sends the cookie with a link from another site that it follows (the cookie is `SameSite=Lax`, so not with another site's form post or script call). The token alone grants nothing: it is meaningless without the session it belongs to. Together they say the request came from something that could read a page of this session, which another origin cannot do. A refusal is always `401 auth.unauthorized`, with one message whatever was missing or refused (a cookie, a token, an idle session, a disabled account): there is nothing to refresh, so it always means sign in again. `logoutSession` ends a session explicitly, and `logoutSession {"everywhere": true}` ends every session of the account.
-- Who calls is asked of the installation's user interface on every request, before anything else of the request is read ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *The user interface*): the caller is the account it recognizes, or nobody. A user id, a role or a category sent in a request is never read for it. The cookie and the token above are how the implementation an installation runs as shipped recognizes a caller.
-- Three commands are public: `help`, `login`, `register`. `login` is self-authenticating (the credentials in the body ARE the authentication); `register` is self-gating — it enforces the `registration.allow_self_registration` flag server-side (default: **disabled**) plus flood controls (attempts per IP per minute, an IPv6 address counting by its first 64 bits; successful registrations per hour install-wide; and an optional absolute account cap; while that limit's store cannot be read or written, each registration waits 2 seconds before it runs). Failed logins are throttled per username (doubling cooldown after 5 attempts: 30 seconds, then 1 minute, 2 minutes, up to 1 hour) and per address: by default 20 failed attempts from one address in a window of 15 minutes, whatever usernames they name, after which every attempt from it is refused until the window ends (an IPv6 address counts by its first 64 bits; a success gives back its own attempt alone). Each attempt is counted before its password is checked. An attempt during a wait answers `429 auth.throttled`, and the `401 auth.invalid_credentials` that starts one carries it as `retry_after` too. The address is the connection's own: behind a reverse proxy, the server restores the visitor's address (nginx `real_ip`, Apache `mod_remoteip`), or the per-address limits are set to 0 (`login.throttle.per_ip_failures`, and the registration's `throttle.per_ip_per_minute`, which counts the same address). While the store of these counts cannot be read or written, each attempt waits 2 seconds before it is checked. `register` takes no username: the server assigns one and returns it in the response (`data.username`) — login identifiers are private, so nobody chooses one and there is no taken name to reveal.
-- **Changing your password and deleting your account are not commands.** The command surface is a CLI for *developing a project*; managing the login you sign in with is not that, so both are served by the admin panel at `POST /admin/self/change-password` and `POST /admin/self/delete`. Each requires the **current password**, shares the login throttle, and runs behind the same session credential as every command. As with `login`, the `401 auth.invalid_credentials` that starts a wait carries it as `data.retry_after`, the same for a wrong password and (on the deletion) a wrong username. A password change ends every **other** session of the user (the one performing the change survives).
-- Account deletion permanently removes the caller's **own** account: it requires the current password, the account's username and `confirm=true`, and ends every session. There is no way to delete someone else's account at all — authorization in QuickSite is per project, so the ways to part with a person are `removeMember` (evict them from one project) and, for the operator, editing `users.php` directly. Deletion is **refused** while the caller is the sole owner of any project: the response lists them, and each must be handed over with `transferOwnership` or destroyed with `deleteProject` first. On success the caller is removed from every project they belong to, along with any invitation addressed to them and any join request they filed, and from every other account's list of people worked with (the contacts below). References to them *inside other people's* pending entries (who invited or sponsored whom) are deliberately kept so a third party never loses an invitation, and render with a `null` name.
-- Session lifetimes (`idle_ttl` — inactivity before a session stops being accepted, slid forward as the caller works; `remember_ttl` — how long a "remember me" cookie survives a browser restart; `sweep_divisor` — the 1-in-N chance that a login also tidies the session store once its answer is sent, 0 to never; a server that cannot finish an answer early, such as Apache's `mod_php`, never sweeps on a login) the registration policy (`allow_self_registration`, `min_password_length`, `max_users`, `throttle.per_ip_per_minute`, `throttle.global_per_hour` — 0 disables a limit) and the sign-in limit per address (`login.throttle.per_ip_failures`, `login.throttle.per_ip_window_minutes` — 0 turns it off) live in `<secure>/management/config/auth.php` (gitignored, auto-created from `.example`), with the other sites that may call this API from a browser (`cors`: `enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `max_age`): a browser call from an origin that is neither this site nor allowed is refused `403 cors.origin_not_allowed` before authentication. Sessions are PHP's own, written under `<secure>/tmp/sessions` rather than the shared system path so another application on the same host cannot garbage-collect them out from under a working user. QuickSite tidies that directory itself, on its own idle rule — after a login on the die above, or on demand with `php <secure>/tools/session-sweep.php` (add `--dry-run` to see what would go). It is a script and not a command because clearing the session store is installation-wide, and every permission here is per project.
-- Presenting a `QSSESSID` that names no session gets no session: the call is answered as an anonymous one and no new cookie is set. A client that discards cookies therefore has to log in again rather than being handed a fresh empty session on every request.
-- Authorization is **per project**: a user's role comes from the target project's `config/members.json`. The six fixed roles (`viewer` … `owner`) are defined by trust-coherent command **categories** in `categories.php`; `roles.php` grants each role a `rank` and its categories, expanded to a per-command allowlist at load time. There is no superadmin and no custom roles.
-- There is **no default account and no default password**. While no account exists, every admin URL shows a first-run page that creates the first one. It asks for a **setup token**, which the engine writes to `<secure>/management/config/setup-token.txt` — being able to read that file is the authorisation, so no command line is needed. The token is destroyed on use, and the page disappears once an account exists; it comes back, with a new token, only if the registry is ever emptied. The requirement is enforced at the shared account-creation path, not in the page: while the registry is empty, `register` cannot create an account either — it answers 403 `auth.registration_disabled` while `allow_self_registration` is off, and 403 `auth.setup_required` while it is on. To bootstrap by hand instead, copy `users.php.example` to `users.php` and follow the instructions in that file.
+  A command-line client therefore needs a cookie jar (`curl -c jar -b jar`) as well as the header. Both are required on purpose. The cookie alone would let any page on the internet drive this API through a visitor's browser — a browser sends the cookie with a link from another site that it follows (the cookie is `SameSite=Lax`, so not with another site's form post or script call). The token alone grants nothing: it is 64 hexadecimal characters, meaningless without the session it belongs to, and it lives exactly as long as that session. Together they say the request came from something that could read a page of this session, which another origin cannot do.
+- **A session has two limits**, each a setting: a day without a request (`session_idle_minutes`, 1440) and thirty days from its sign-in (`session_lifetime_hours`, 720), however active the person is. There is no "remember me": a session survives a browser restart within those limits. A request writes the session's last use, and sends the cookie again, at most once a minute.
+- **Only a sign-in makes a session.** A cookie that names no session, or a session past a limit, of an account that is gone, or ended by signing out everywhere, is nobody, and the answer clears the cookie. A disabled account's sessions are refused while it is disabled and go on once it is active again.
+- **A password change** keeps the session that asked under a new id (the answer sends its cookie again) and ends every other session of the account. **Signing out everywhere** ends every session of the account, this one included.
+- **Deleting an account** asks the password and the username typed, and is refused while the account alone owns a project: the answer lists them, and each must be handed over with `transferOwnership` or deleted with `deleteProject` first. Then the account leaves every project it belongs to, with any invitation addressed to it and any join request it filed or one filed for it, and every other account's list of people worked with (*What is deliberately not a command*). References to it *inside other people's* pending entries (who invited or sponsored whom) are kept, so a third party never loses an invitation, and render with a `null` name. There is no way to delete someone else's account: authorization in QuickSite is per project, so the way to part with a person is `removeMember`, project by project.
+- **Attempts are limited**, each counted before its password is checked, so simultaneous attempts get no more than what is left: per username, 5 free, then a wait of 30 seconds doubling up to an hour, a success clearing it; and per address, `sign_in_failures_per_address` (20) failed attempts in a window of `sign_in_window_minutes` (15), whatever usernames they name, after which every attempt from that address is refused until the window ends (a success gives back its own attempt alone). A password change, a deletion and the first run count on the same limit. An IPv6 address counts by its first 64 bits. The address is the connection's own: behind a reverse proxy the server restores the visitor's address (nginx `real_ip`, Apache `mod_remoteip`), or `sign_in_failures_per_address` is set to 0. Registering is limited too: `register_per_address_per_minute` (3) attempts a minute per address, `register_per_hour` (1000) accounts an hour in all, and `max_accounts` (0, no limit) accounts in all. While the store of either limit cannot be read or written, each attempt waits 2 seconds and goes on.
+- **Registering** is offered only while the `register` setting is on (off as shipped) and an account exists. It takes no username: the answer gives the one assigned (`data.login`), once — since nobody chooses one, there is no taken name to reveal. Registering signs nobody in.
+- **The first account.** There is **no default account and no default password**. While no account exists the first run alone is offered (`accountOptions` answers `first_run` true), and every page of the panel shows the first-run page. `setupKey` writes a **setup key** to `<secure>/data/user-examples/setup-key.txt` and answers that file's place; `firstRun` takes the key with a display name and a password. Being able to read that file is the authorisation, so no command line is needed and no credential ships. A wrong key costs an attempt; the key is removed once the account is made, and the first run comes back, with a new key, only once every account is gone.
+- **The settings.** The shipped values are `<secure>/user-examples/settings/accounts.php.example`; a deployer changes one in `<secure>/user/settings/accounts.php`, which returns only the keys it changes. `sign_in`, `register`, `change_password` and `delete_account` offer each operation or not; every key is in [ARCHITECTURE.md](ARCHITECTURE.md) §3, *The shipped implementation*.
+- **The sweep.** The files of the sessions the implementation already refuses are removed on one sign-in in `sweep_one_in` (10) once it is answered, where the server lets PHP answer first (PHP-FPM; a server that cannot, such as Apache's `mod_php`, never sweeps on a sign-in), and on demand with `php <secure>/tools/session-sweep.php` (add `--dry-run` to see what would go). It is a script and not a command because clearing the session store is installation-wide, and every permission here is per project.
 
 ## Response shape
 
@@ -145,7 +202,7 @@ The work that succeeded is real and is not rolled back. `errors` names every mem
 
 ## Command catalogue
 
-The 146 commands group into the categories below. Use `GET /management/help` for the full per-command spec.
+The 143 commands group into the categories below. Use `GET /management/help` for the full per-command spec.
 
 > **AI is browser-direct (BYOK).** There is no `callAi` / `testAiKey` / `detectProvider` / `listAiProviders` server command — the admin panel calls AI providers directly from the browser using credentials stored in `aiConnectionsV3` (sessionStorage, or localStorage once the AI connections page's option to keep cloud keys after the browser closes is on). The server's part is serving workflow specs (the admin panel's own `/admin/api`) and running commands.
 
@@ -153,8 +210,7 @@ Each row enumerates the commands in that category — comma-separated — follow
 
 | Category | Commands & detail |
 |---|---|
-| **Meta** | `help` — self-documenting endpoint, callable without authentication. |
-| **Session** | `login`, `logoutSession`, `register` — username+password login → a session (cookie + session token); explicit logout, optionally everywhere; flag-gated flood-controlled self-registration (public). These three stay commands because a CLI that cannot authenticate is not headlessly usable. Changing your password and deleting your account are **not** commands — see *Authentication* above and *What is deliberately not a command* below. |
+| **Meta** | `help` — self-documenting endpoint, callable without authentication. Signing in and out, registering, changing your password and deleting your account are **not** commands: they are answered at the account door — see *Authentication* above. |
 | **Pages** | `listPages`, `createAlias`, `deleteAlias`, `listAliases`, `editFavicon`, `editTitle` — page metadata, title, favicon, alias routes. `editFavicon` stores a **pointer**: it writes the chosen asset's path into the project config and copies nothing, so choosing a favicon neither duplicates the image nor leaves timestamped backups behind. Any favicon-capable image already in `assets/images/` may be chosen — `ico`, `png`, `svg`, `gif`, `jpg`, `jpeg`, `webp`, `avif` — and passing `null` clears the choice, returning the site to its default. Exactly one asset is the favicon, so choosing another replaces it. Renaming the chosen asset follows the pointer and deleting it clears the pointer, so the setting cannot outlive the file it names. Because a build copies the project config verbatim, the choice travels into a built site with no extra step. |
 | **Routes & sitemap** | `addRoute`, `deleteRoute`, `getRoutes`, `getSiteMap`, `setSiteMapConfig`, `setRouteLayout`, `analyzeReachability` — URL routing tree CRUD, sitemap export, dead-route audit. `getSiteMap` is **read-only**; `setSiteMapConfig` owns the two sitemap writes (the excluded-routes / custom-URLs sidecar, and publishing the project's own `public/sitemap.txt`) and needs a write role, because both decide what the published sitemap contains. `getSiteMap` URLs are absolute: a `baseUrl` parameter wins when it parses as a URL (one that does not is ignored, not refused); otherwise the deployment's `QS_PUBLIC_BASE_URL` env var, else the project's own `/p/<projectId>/` URL on the install. `setRouteResolver` is under "Server-side data resolvers" below since the route layer just hosts the resolver config. |
 | **Link previews** | `getSocialPreview`, `setSocialPreview` — what the card a shared link of the site gets is drawn from: the description, Open Graph and X tags every page writes in its head (`ARCHITECTURE.md` §6.4). `setSocialPreview` (editor and above, beside `setSiteMapConfig`) writes the site's values (a picture from Media, never SVG; the card type, large or small; an X account; a theme colour; a territory per language, for `og:locale`, one of that language's territories as `getSocialPreview` answers them in `territories`: the regions where Unicode CLDR has the language, a language with none chosen announcing its usual one) or one page's (a picture, a card type, and its description in one language, the translation key `page.descriptions.<route>`, at most 500 characters); a value sent empty is removed, an unknown field is refused. `getSocialPreview` (every role) answers the values, each project language's territories (its usual one and the list it may be given), each page's tags per language as a served page writes them, the warnings per platform (a picture under a platform's minimum or recommended size, a file over its limit or in a format it does not show, a title or a description past what it shows) and the platform table those come from, each figure with its source and the date it was read (the picture's sizes, shape, file size and formats, whether a picture that misses one is still shown small, the texts' lengths, and the lines a computer and a phone show). A warning never refuses. |
@@ -168,7 +224,7 @@ Each row enumerates the commands in that category — comma-separated — follow
 | **Animations** | `listKeyframes`, `getKeyframes`, `setKeyframes`, `deleteKeyframes`, `getAnimatedSelectors` — named keyframes + per-element animation bindings. |
 | **Builds** | `build`, `getBuild`, `deleteBuild`, `downloadBuild` — compile a project to a self-contained deliverable under its own `qs_build/<name>/`, then inspect / download / delete it. Putting it on a server is the deployer's own act: the archive's `README.txt` says how. **A build lives outside the project's `public/`**, which is the only directory `/p/<projectId>/` serves — so no URL reaches a build, and `downloadBuild` is the only way to fetch one. It archives the folder on demand and streams it, so the download carries the same authentication as every other command and nothing stale is kept on disk, a transfer the client cuts included. A build made with the OAuth secrets downloads, and deletes, only for a role that may set the project's keys. **A project holds at most one build**: `build` answers `409 conflict.already_exists` while one exists rather than overwriting it, and its response names `downloadBuild` and `deleteBuild` as the way forward, or tells a role that may use neither who to ask. A build that fails — a fatal error included — removes its own partial directory; should that removal fail too, a build that failed before its `build_manifest.json` was written has none, and `getBuild` reports `complete: false` — an incomplete build can be deleted, but not downloaded; one refused after it (too large, over the quota, or not servable) keeps it and reads as complete, so delete it with `deleteBuild`. `getBuild`, `deleteBuild` and `downloadBuild` therefore take **no parameters at all**. `build` copies a project's `style/` and `assets/` through a **publish allowlist**, so a file existing inside a project and a file being published to a web-served directory are two separate decisions — anything not publishable is left out of the build and reported in the response. The permitted extensions are configurable in `<secure>/management/config/import-policy.php` (see *Archive import limits* below). **A build that cannot serve is not reported as a success**: before answering, `build` walks the finished tree along the request path — the file its `.htaccess` funnels to, that file's parameters, `config.php` and `routes.php`, the runtime the compiled pages require, the menu and footer, every compiled route's page at the exact path routing will compute for it, and the 404 — and answers `500 server.internal_error` with `data.problems` naming what is missing, discarding the partial. The site it emits carries the project's REAL id, so a built site and the same project at `/p/<projectId>/` share one browser-storage namespace. **A build carries a project's OAuth client secrets only when asked** — `include_oauth_secrets`, which only the project's owner and admin may send; otherwise each provider's build keys keep their client id and the secret is a placeholder the deployed site reads as not set. `build_manifest.json` records whether the build carries **OAuth client secrets** and what the deployed site's sign-in has and lacks (`oauth`: the providers it carries — only those the project's sign-in routes use — with their build keys, never the preview keys; those with no build keys; those whose secret it left out; those the installation no longer offers; and whether a sign-in route that takes its provider from the address finds no provider with build keys), and `getBuild` reports both — the first changes what the deliverable is (a credential, not just a website) and the moment it matters is the download, long after `build`'s own response is gone. |
 | **Projects** | `listProjects`, `createProject`, `cloneProject`, `renameProject`, `deleteProject` — per-project CRUD under `<secure>/projects/`. No project is privileged, so none of these decides what a domain serves: that is a web-server mapping (see ARCHITECTURE.md). **A project has an id and a name.** The id is drawn when the project is made — by `createProject`, `cloneProject` and `importProject` alike, never taken from the request — and every one of them answers it as `data.project`: nine characters, a lowercase letter first, then lowercase letters and the digits 2 to 9, never `i`, `l` or `o`. It is the project's folder, its `/p/<projectId>/` address and the marker every project-scoped command takes, and it never changes. The name is the `name` parameter of the three: free text of 1 to 60 characters, no control character, stored in the project's `config/project.json` and answered as `data.name`; two projects may share one. A clone defaults to its source's name, an import to the archive's. A clone copies its source as it is except its backups, its build, its saved exports and its OAuth keys, and `data.oauth_keys_not_copied` names the providers whose keys must be created again. `renameProject` (**owner-only**) changes the name and nothing else — not the id, not the address, not the site's own `site.name` text. `listProjects` is membership-filtered: it returns only the caller's projects, each with its id (`project`), its `name` (its id when it has none) and `my_role`, sorted by name then id (no all-projects view). **Your storage total is not a command either**: "how much disk do my projects use" is a fact about an *account*, so it is served at `GET /admin/self/space-usage` (add `?refresh=1` to force a re-walk). It answers an owner-wide total, a category breakdown, and one row per project, aggregated across every project where the caller's role is `owner`; ownership is resolved per project from `members.json`, so it can only ever describe projects you own; the total also counts your personal snippets, which live outside every project, so owning nothing returns zero for every project. Names of backups and exports are never returned, only sizes and counts. **No command sets which project you are editing.** That pointer is panel state, written by the admin panel at `POST /admin/state/selected-project` (per-user, member-only), and it is the only project pointer there is: what a production domain serves is decided by the web server, so no command can publish a project at a domain root either (see [ARCHITECTURE.md §7](ARCHITECTURE.md)). Every command names the project it acts on in the URL marker instead. `createProject`'s `switch_to` sets only the creator's edited pointer, through the same writer. See [ARCHITECTURE.md §7](ARCHITECTURE.md). |
-| **Project members** | `listMembers`, `getProjectRoster`, `inviteMember`, `cancelInvitation`, `changeMemberRole`, `removeMember`, `transferOwnership`, `approveJoinRequest`, `denyJoinRequest`, `proposeMember`, `setJoinPolicy`, `reconcileMemberships` — the project's roster, on a consent model: `getProjectRoster` is the reduced roster for EVERY member rank — active members only (`{user_id, name, role, rank, is_owner}`, rank-descending), no pending queue, so any member can see who is on the project with them; the full `listMembers` (roster + pending invitations/requests) stays admin/owner. Otherwise: an admin/owner *invites* an existing account (by `user_id`, discovered with the panel's user lookup — see *What is deliberately not a command*) and membership materializes only when the invitee accepts. Incoming join requests and member proposals are adjudicated with `approveJoinRequest` (a self-request joins immediately, and the requester's inbox shows an approved notice until they dismiss it; a sponsored proposal converts into a real invitation carried by the approver's rank, `sponsored_by` kept — the approver may name the `role` to grant, defaulting to the requested/proposed one, so approval and role assignment are one atomic, rank-checked step) and `denyJoinRequest` (mandatory `note` — a refusal always carries its reason; a denied self-request leaves a dismissable `refused` notice, a denied proposal tells the never-engaged target nothing). `proposeMember` is the sponsor lane: ANY member — viewer included — vouches an outsider with a mandatory note, at a role no higher than the sponsor's own rank; nothing is granted and the person is told nothing until validation. `setJoinPolicy` (`open`/`closed`, default closed, admin+) gates only the self-service request door — proposals always reach the queue, and closing never purges pending requests. Rank rules throughout: you can only offer, change to, cancel, approve, deny, or remove roles of strictly lower rank than your own (nobody can veto what they could not grant); `cancelInvitation` withdraws invites only (requests are adjudicated, never silently cancelled); the owner's role is immutable except via `transferOwnership` (owner-only, member-only target, `confirm: true`, departing owner keeps `old_owner_role` — default `admin`). A member whose role someone else changes — with `changeMemberRole`, or as a transfer's new owner — is told by a role notice in their inbox (the project, the role they were last told of, the new one and who changed it) until they dismiss it; the one who makes a change is never told of it. Members are referenced as `{user_id, name}` — the public display name and the opaque id; the private login username never appears. `reconcileMemberships` (admin/owner) is the maintenance sweep: it heals every member's users.php membership cache for the project against the authoritative members.json — rebuilding derivable statuses (member / pending) while **preserving** the non-derivable tombstones (`refused` / `removed` / `deleted`, which live only in the cache) and pruning stale positives; it aborts rather than wipe real memberships if the authority is unreadable. All are project-scoped on the URL marker (`/management/p/<projectId>/…`) and ignore any project named in the body. |
+| **Project members** | `listMembers`, `getProjectRoster`, `inviteMember`, `cancelInvitation`, `changeMemberRole`, `removeMember`, `transferOwnership`, `approveJoinRequest`, `denyJoinRequest`, `proposeMember`, `setJoinPolicy`, `reconcileMemberships` — the project's roster, on a consent model: `getProjectRoster` is the reduced roster for EVERY member rank — active members only (`{user_id, name, role, rank, is_owner}`, rank-descending), no pending queue, so any member can see who is on the project with them; the full `listMembers` (roster + pending invitations/requests) stays admin/owner. Otherwise: an admin/owner *invites* an existing account (by `user_id`, discovered with the panel's user lookup — see *What is deliberately not a command*) and membership materializes only when the invitee accepts. Incoming join requests and member proposals are adjudicated with `approveJoinRequest` (a self-request joins immediately, and the requester's inbox shows an approved notice until they dismiss it; a sponsored proposal converts into a real invitation carried by the approver's rank, `sponsored_by` kept — the approver may name the `role` to grant, defaulting to the requested/proposed one, so approval and role assignment are one atomic, rank-checked step) and `denyJoinRequest` (mandatory `note` — a refusal always carries its reason; a denied self-request leaves a dismissable `refused` notice, a denied proposal tells the never-engaged target nothing). `proposeMember` is the sponsor lane: ANY member — viewer included — vouches an outsider with a mandatory note, at a role no higher than the sponsor's own rank; nothing is granted and the person is told nothing until validation. `setJoinPolicy` (`open`/`closed`, default closed, admin+) gates only the self-service request door — proposals always reach the queue, and closing never purges pending requests. Rank rules throughout: you can only offer, change to, cancel, approve, deny, or remove roles of strictly lower rank than your own (nobody can veto what they could not grant); `cancelInvitation` withdraws invites only (requests are adjudicated, never silently cancelled); the owner's role is immutable except via `transferOwnership` (owner-only, member-only target, `confirm: true`, departing owner keeps `old_owner_role` — default `admin`). A member whose role someone else changes — with `changeMemberRole`, or as a transfer's new owner — is told by a role notice in their inbox (the project, the role they were last told of, the new one and who changed it) until they dismiss it; the one who makes a change is never told of it. Members are referenced as `{user_id, name}` — the public display name and the opaque id; the private login username never appears. `reconcileMemberships` (admin/owner) is the maintenance sweep: it heals every member's copy of their membership, kept beside their account, for the project against the authoritative members.json — rebuilding derivable statuses (member / pending) while **preserving** the non-derivable tombstones (`refused` / `removed` / `deleted`, which live only in the cache) and pruning stale positives; it aborts rather than wipe real memberships if the authority is unreadable. All are project-scoped on the URL marker (`/management/p/<projectId>/…`) and ignore any project named in the body. |
 | **Backups** | `backupProject`, `listBackups`, `restoreBackup`, `deleteBackup` — snapshot / restore. `backupProject` keeps the newest `max_backups` backups (five by default, 0 for no limit) and deletes the older ones. All are project-scoped on the URL marker and act only on the targeted project; a project named in the body must match the marker or the call is refused (`400 project.mismatch`). A backup holds what an export carries — `config.php`, `routes.php`, `config/`, `templates/`, `translate/`, `data/`, `snippets/` and `public/` — and always the project's OAuth keys, both sets, which an export carries only when asked; but never `config/members.json`, so a restore never touches membership, nor the project's name (`config/project.json`), so a restore never renames it. A backup that cannot be made completely is not kept and deletes no older backup (`500 backup.incomplete`). **`restoreBackup` overwrites and takes no snapshot unless you ask for one.** It replaces each of those items the named backup holds; `delete_backup: true` deletes the backup once the restore is complete. The *pre-restore backup* — a snapshot of the project's **current** state, taken before it is overwritten, so the restore itself can be undone by restoring that snapshot — is **opt-in**: pass `create_backup: true`. The default is `false`, in which case no snapshot is taken and the overwritten state is not recoverable through QuickSite. On success `data.pre_restore_backup` names the snapshot (`pre-restore_<timestamp>`) or is `null` when none was requested. The admin panel offers the snapshot as an unchecked box on its restore dialog; a direct API caller gets no prompt at all, so the parameter is the only safeguard. |
 | **Export / Import** | `exportProject`, `downloadExport`, `clearExports`, `importProject` — pack a project as ZIP for portability; import a ZIP back. An export carries the project's settings and routes, its name (`config/project.json`), its page, component, menu and footer structures, its own snippets, its translations and data — its OAuth keys only with `include_oauth_secrets`, and then the build keys alone — and, unless `include_public` is false, its public assets and styles — never its PHP (rebuilt on import), its builds, backups or earlier exports. `exportProject` is project-scoped (marker-bound, like the backups) and **excludes `config/members.json`** from the archive (the membership graph + private invitation notes never travel). `importProject` is **global** (create-from-archive, any authenticated user, like `createProject`): it mints a NEW project and **birth-writes the importer as sole owner**, discarding any `members.json` the archive carried (an untrusted roster is never accepted). An archive is treated as untrusted input throughout: entries are accepted against an **extension allowlist**, **hidden paths are refused** (no path segment may begin with a dot, so a `.git/`, `.svn/` or `.idea/` directory never becomes project content), each entry's **content is checked against what its name claims** (signature for binary formats, parseable JSON for `.json`, no PHP opening tag in a text file a web server could serve, sanitisation for SVG, and for a stylesheet the scan every command that writes CSS runs), and archive **resource limits** — entry count, total and per-entry uncompressed size, per-entry compression ratio — are enforced from the ZIP headers before anything is written. A refused entry is skipped and listed in the response with its reason; the rest of the archive still imports — except an entry whose name is not a clean path, a file the site reads and a stylesheet, each of which refuses the whole archive, and so does an archive whose `config.json` is missing or names no language (see *Archive import limits* below). Both the permitted extensions and the limits are configurable — see *Archive import limits* below. `cloneProject` (see *Projects*) does the same birth-write — a clone/import is a fresh project owned solely by you; collaborators are not carried over. **An import never brings its id**: the imported project always gets an id drawn for it, like a created or cloned one, so an upload can neither take an id in use nor replace an existing project. An id is a project's identity *and* the namespace its browser storage lives in. The imported project's name is the `name` sent, else the archive's own (the name in its `config/project.json`, else its project folder's name); the admin panel reads it from the archive before uploading, to prefill its dialog. |
 | **Snippets** | `listSnippets`, `getSnippet`, `createSnippet`, `deleteSnippet`, `duplicateSnippet`, `insertSnippet`, `injectSnippetCss` — reusable in-tree snippets (nav, cards, forms…); insert / inject into a page's structure. Snippets come from three tiers — **core** (shipped with the engine, read-only), **personal** (yours, reusable across every project you work on), and **project** (this project only). `listSnippets` returns core + your own personal library + the targeted project's, each row tagged with the tier it came from. `createSnippet` takes an optional `scope`: `project` (the default) or `personal`; any other value is refused (`400 validation.invalid_value`). See *Snippet tiers* below. |
@@ -426,13 +482,13 @@ every later call. Sending the header alone is answered `401 auth.unauthorized`.
 `a7k2m9pqx` below stands for the project id in the URL marker.
 
 ```bash
-# Sign in once. -c writes the QSSESSID cookie into the jar; the response body
-# carries the session token that pairs with it.
+# Sign in once, at the account door. -c writes the session cookie into the jar;
+# the response body carries the session token that pairs with it (data.token).
 curl -c jar -X POST \
      -H "Content-Type: application/json" \
-     -d '{"username":"your-username","password":"…"}' \
-     https://your-domain/management/login
-TOKEN="…the session_token from that response…"
+     -d '{"login":"your-username","password":"…"}' \
+     https://your-domain/management/account/signIn
+TOKEN="…data.token from that response…"
 
 # List routes — the jar (-b) AND the header, on this and every call below
 curl -b jar -H "Authorization: Bearer $TOKEN" https://your-domain/management/p/a7k2m9pqx/getRoutes
@@ -507,7 +563,7 @@ curl -b jar -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: applicat
 ## Internals
 
 - Command handlers live in `<secure>/management/command/<command>.php`, one file per command.
-- The whitelist of valid commands is `<secure>/management/routes.php` (146 entries — this file is the single source of truth for which commands exist).
+- The whitelist of valid commands is `<secure>/management/routes.php` (143 entries — this file is the single source of truth for which commands exist).
 - Shared helpers live in `<secure>/src/functions/utilsManagement.php` (e.g., `varExportNested()`, `SPECIAL_PAGES`); the role and permission helpers (`hasPermission()`, `getCommandCategory()`) live in `<secure>/src/functions/AuthManagement.php`.
 - An unknown command answers `404` with code `route.not_found` and echoes back the name that was requested, so a typo is diagnosable. It does **not** enumerate the commands that do exist — `help` is where the catalogue lives, and it is a deliberate decision to publish it there rather than from every mistyped call.
 - Internal callers (a workflow's declared data requirements, which the editor's Workflows tool gathers, and the workflow engine's help lookups) bypass the HTTP layer and invoke commands through `<secure>/src/classes/CommandRunner.php`. CommandRunner carries a **hardcoded read-only allowlist** of 25 commands it will execute internally — reads and audits, mostly `get*` / `list*` but also `help` and the `analyze*` / `validate*` / `checkStructureMulti` inspectors. Membership and other mutating commands are not on it.
@@ -616,15 +672,17 @@ never stored.** Sanitization is deny-by-default and command-independent:
 
 - Any body key whose name looks like a credential — `password`, `secret`, `token`,
   `credential`, `key` / `apiKey` / `privateKey`, `auth`, `authorization`,
-  `signature`, `salt` — has
+  `signature`, `salt`, a session's id (`session_id`, `sessionId`, a bare `session`
+  or `sid`, a session cookie's own name), `cookie` — has
   its **value** replaced with `[redacted]`, at every depth of a nested body. A
   matching key discards its entire value, so an `auth` or `credentials` object is
   removed whole rather than walked into. The key itself is kept, so the trail still
   records *that* a credential was submitted.
-- Session commands (`login`, `register`, `logoutSession`) leave **no entry here
-  at all**. Their bodies carry only credentials, and the acts themselves belong
-  to an account rather than to a project — they are recorded in the security
-  trail below instead. The command log is not where a record of sign-ins lives.
+- Signing in and out and registering are no commands: the account door, which
+  answers them, leaves **no entry here at all**. Their bodies carry only
+  credentials, and the acts themselves belong to an account rather than to a
+  project — the shipped implementation records them in the security trail below
+  instead. The command log is not where a record of sign-ins lives.
 - `uploadAsset` records no file content, and `editStyles` records a stylesheet
   sent as `css` and over 5,000 bytes as its length and first 500 characters.
 
@@ -652,9 +710,7 @@ administrator role to expose it to.
 `getLanguageList` answer without changing anything, and a bucket nothing reads is not the place for
 a poll: the panel calls them constantly, and their records would be the bulk of
 what accumulates. Dropping them is a signal decision, not a privacy one — nothing
-in those entries is sensitive. `logoutSession` is absent for a different reason:
-ending a session is an event about an account, so it goes to the security trail
-below rather than being recorded twice in two files with two audiences.
+in those entries is sensitive.
 
 Because nothing serves it, `_global` is the operator's to manage. `log-prune`
 removes its day files older than an age, 90 days unless `--days` says otherwise, as
@@ -668,13 +724,15 @@ describe who did what and when.
 
 Some things that matter are not commands and never touch a project: signing in,
 failing to sign in, signing out, creating an account, changing a password,
-deleting an account, and joining or leaving a project. Two of those cannot reach
-the command log even in principle — `login` and `register` answer before the
-dispatcher installs its logging callback — signing out, `logoutSession`, reaches the
-logger and is dropped there by name, and the rest are served from
-`/admin/self`, which is not the command surface at all. The admin panel's own
-sign-in, sign-out, registration and first-run forms are not commands either, and
-each writes the same event, with the same detail, as the command it stands beside.
+deleting an account, and joining or leaving a project. None of them can reach the
+command log: what is about an account is answered at the account door, and joining
+or leaving a project is served from `/admin/self`, neither of which is the command
+surface. The account's events are written by the implementation of the user
+interface that answers them: the shipped one writes each below, through the engine's
+writer (`qs_security_log()`, `<secure>/src/functions/securityLog.php`); a
+deployer's own implementation writes what it chooses, here or in a record of its
+own. The panel's sign-in, registration, first-run and account pages ask the door,
+so what a person does there is written the same way as what a script does.
 
 They are written to an installation-wide trail of their own:
 
@@ -686,13 +744,13 @@ One entry per line, written as the command log's are (above).
 
 | Event | Written when |
 |---|---|
-| `auth.signin_success` | A sign-in succeeded. Records whether a "remember me" session was created; never the session token. |
-| `auth.signin_failure` | A sign-in was refused. Records a keyed digest of the username that was tried — never the username itself, so a password typed into that field never reaches the file either — and whether the refusal was the throttle; never the password, and never whether the username exists. |
+| `auth.signin_success` | A sign-in succeeded. Records the account; never the session's id or token. |
+| `auth.signin_failure` | A sign-in was refused. Records a keyed digest of the username that was tried — never the username itself, so a password typed into that field never reaches the file either — and whether the refusal was the limit's wait (`reason`: `invalid_credentials` or `throttled`); never the password, and never whether the username exists. |
 | `auth.signout` | A session was ended, and whether every other session of the account went with it. |
 | `auth.unauthenticated_request` | A call arrived at the API without a usable session. Records the command that was reached for, which is unvalidated — it is what the caller typed. |
-| `account.created` | An account was created. `via` says how: `self_registration` (the `register` command or the register page) or `first_run` (the first-run page). |
-| `account.password_changed` | A password was changed through the panel. |
-| `account.deleted` | An account was deleted. Written once the record is gone, just before the session ends: it is the only remaining trace that the account existed. |
+| `account.created` | An account was created. `via` says how: `self_registration` (the door's `register`, which the register page asks) or `first_run` (the door's `firstRun`, which the first-run page asks). |
+| `account.password_changed` | A password was changed, every other session of the account ended. |
+| `account.deleted` | An account was deleted, with how many memberships and invitations went with it. Written once the record is gone, just before the session ends: it is the only remaining trace that the account existed. |
 | `membership.changed` | An invitation was accepted or declined, or a member left a project. Asking to join, withdrawing a request and dismissing a notice grant nothing and are not recorded. |
 | `auth.throttle_unavailable` | The sign-in or the registration limit's store could not be read or written, so an attempt waited 2 seconds and went ahead. Records which store (`login` or `registration`). Written once per such attempt, so a store left broken is seen. |
 
@@ -700,16 +758,17 @@ Each entry holds the event, the time, the acting account when one is resolved,
 the request's source address and user agent, and event-specific detail. **No
 credential is ever written** — details go through the same deny-by-default
 redaction the command log applies, so a password or a token cannot reach the file
-under any detail field; and every detail field is chosen by the engine, never
-copied from a request, so a session id never reaches it. A record that cannot be written
+under any detail field; and every detail field is chosen by the code that writes
+it, never copied from a request, so a session id never reaches it. A record that cannot be written
 never fails the request it describes: the sign-in still succeeds or fails on its
 own merits; an entry that cannot be written, its lock not free in time included,
 leaves a line in the server error log instead.
 
-The digest a refused sign-in records is an HMAC keyed with a per-install secret,
-`<secure>/management/config/security-trail-key.txt`, which the engine writes the
-first time it needs it and never regenerates; it is gitignored like the other
-secrets beside it. Repeated failures against one name share one digest, but nobody
+The digest a refused sign-in records is an HMAC keyed with a per-install secret of
+the shipped implementation, `<secure>/data/user-examples/trail-key.txt`, which it
+writes the first time it needs it and never regenerates; git ignores the folder.
+While that key can be neither read nor written, a refused sign-in is recorded
+without its digest. Repeated failures against one name share one digest, but nobody
 without that file can test a guess against it — so keep it out of wherever the
 trail's files are copied.
 
@@ -726,15 +785,16 @@ keep longer before that.
 The command surface is a CLI for **developing a project**. Several kinds of thing are
 therefore served by the admin panel's own endpoints instead — they are listed here
 because this is where people look for them, not because they are part of this API.
+Signing in and out, registering, changing your password, deleting your account and
+listing your sessions are none of them either: they are the account door's
+(*Authentication*).
 
 All of them authenticate exactly as a command does: the session cookie **and** the
 session token as `Authorization: Bearer`. Reads are `GET`, writes are `POST`, and
-the method is enforced per route (`update-check`, a read, answers any method).
+the method is enforced per route.
 
 | You want to | Endpoint |
 |---|---|
-| Change your password | `POST /admin/self/change-password` — `{current_password, new_password}` |
-| Delete your account | `POST /admin/self/delete` — `{current_password, username, confirm: true}` |
 | See your storage total | `GET /admin/self/space-usage` (`?refresh=1` to re-measure) |
 | See your role and what it grants | `GET /admin/self/permissions` |
 | Read the fixed role catalogue | `GET /admin/self/roles` |
@@ -750,9 +810,8 @@ the method is enforced per route (`update-check`, a read, answers any method).
 | Change which project the panel edits | `POST /admin/state/selected-project` — `{project}` |
 | Star or unstar a project in your own project lists | `POST /admin/state/project-star` — `{project, starred}` (`starred` true or false) |
 | Choose the panel's simple or advanced menu | `POST /admin/state/panel-mode` — `{mode}` (`simple` or `advanced`; it decides which entries the menu draws, and grants or refuses nothing) |
-| Check for an update | `GET /admin/api/update-check` |
 
-**Why these and not others.** Managing the login you sign in with, and getting into
+**Why these and not others.** Managing the account you sign in with, and getting into
 or out of a project, are operations on an *account* — they say nothing about a
 website's content, and a headless client scripting a site's structure has no use
 for them. Inviting somebody, adjudicating their request and managing the roster
@@ -772,11 +831,6 @@ behaviour a caller can rely on:
 - **Nothing is enumerable through them.** A project that does not exist answers
   exactly like one that has nothing for you: a project whose join requests are
   closed and a nonexistent one are indistinguishable.
-- **Both credential operations require the current password**, on the same
-  throttle as `login`. A stolen session token cannot change a password or delete
-  an account on its own. Deletion additionally needs your username and `confirm: true` and is
-  refused while you solely own a project — the response lists them, and each must
-  be handed over with `transferOwnership` or destroyed with `deleteProject` first.
 - **A private login username is never returned by any of them.**
 - **Your contacts are a record of what you found, never a directory.** The list
   can only ever hold people you have already looked up by their exact public name
@@ -791,39 +845,8 @@ behaviour a caller can rely on:
 
 They leave no entry in the per-project command log — they are not commands, and
 the logger runs only on the command surface. They are not unrecorded, though:
-changing a password, deleting an account, and accepting, declining or leaving a
-project are written to the security trail described above.
-
-## Update detection is not part of this API
-
-There is no command for it. The commands here act on **a project**; whether the
-installation has a newer release available is a fact about the installation, so
-it is served by the admin panel's own endpoint:
-
-```
-GET /admin/api/update-check
-```
-
-It reads the local `VERSION` file, fetches the latest GitHub release tag, and
-compares them with PHP's `version_compare`, answering `update_available`,
-`current_version`, `latest_version`, `release_url` and `install_method`
-(`git`\|`zip`). When GitHub cannot be reached it answers `checked: false` rather
-than an error — an install with no outbound access is a normal install.
-
-Applying an update has no HTTP surface at all. It replaces the code that runs
-every project on the installation, and authority in QuickSite is per-project — a
-project role cannot sanely imply "may rewrite the shared engine". Applying is
-done on the server with `git pull`; the panel only *reports*.
-
-Who sees that report is decided by `<secure>/management/config/operator.php` — a
-list of user ids, written at first run, that grants nothing and only controls
-whether the notice renders. The endpoint itself answers any authenticated
-account.
-
-`version_compare` natively orders pre-release tags correctly:
-`1.0.0-beta.5 < 1.0.0-beta.10 < 1.0.0-rc.1 < 1.0.0`. The installed version is
-read from the local `VERSION` file, so that file's contents are what the check
-compares against the latest GitHub release tag.
+accepting, declining or leaving a project is written to the security trail
+described above, as the shipped implementation writes an account's own events there.
 
 ## See also
 

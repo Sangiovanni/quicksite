@@ -2,8 +2,7 @@
 // The action's project is the per-request projectId peeled from the URL, resolved
 // + validated + membership-checked below, then bound via qs_load_project_context() — which
 // binds PROJECT_PATH *and* PUBLIC_CONTENT_PATH together. Nothing binds a project
-// before that point, so this file no longer needs to pre-empt init.php with an early
-// PUBLIC_CONTENT_PATH override: init.php defines only the install-wide constants.
+// before that point: init.php defines only the install-wide constants.
 
 require_once '../init.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -55,17 +54,36 @@ if ($origin) {
             'code' => 'cors.origin_not_allowed',
             'message' => 'Origin not allowed by CORS policy',
             'origin' => $origin,
-            'hint' => 'Add this origin to allowed_origins in ' . SECURE_FOLDER_NAME . '/management/config/auth.php'
+            'hint' => 'Add this origin to allowed_origins in <secure>/management/config/cors.php'
         ]);
         exit;
     }
 }
 
+// The address, read once: the account door and the public command are told by it.
+$requestUri = $_SERVER['REQUEST_URI'] ?? '';
+$uriPath = parse_url($requestUri, PHP_URL_PATH);
+$segments = array_values(array_filter(explode('/', is_string($uriPath) ? $uriPath : '')));
+
+// ============================================================================
+// The account door: /management/account/<name>
+// ============================================================================
+// What is about a person alone answers there, and is no command: signing in
+// and out, registering, the first run, a person's own account. The door makes
+// the request's own checks before anything of the user interface is loaded,
+// then asks it who calls and hands the operation on (accountDoor.php). It ends
+// the request: nothing below runs for it.
+require_once SECURE_FOLDER_PATH . '/src/functions/accountDoor.php';
+$__qsDoor = qs_account_door_after($segments);
+if ($__qsDoor !== null) {
+    qs_account_door($__qsDoor);
+}
+
 // ============================================================================
 // The user interface: its implementation checked, what it offers, who calls
 // ============================================================================
-// Before anything of the request is read, a public command included: an
-// implementation that cannot be used, or a wrong answer to either question,
+// Before anything else of the request is read, the public command included:
+// an implementation that cannot be used, or a wrong answer to either question,
 // stops every request with the crash answer, `help` too. Only what reads
 // nothing about the caller and writes nothing comes before it: the HTTPS-only
 // refusal (init.php), a CORS preflight and a refused origin (above).
@@ -78,20 +96,10 @@ qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
 // ============================================================================
 // Public Routes (no authentication required)
 // ============================================================================
-// `login` is public because it is SELF-authenticating: the credentials in its
-// body ARE the authentication, and it is what CREATES the session every other
-// command needs. `register` is public and SELF-gating (the registration flag +
-// flood controls are enforced inside the command; default = disabled).
-//
-// `logoutSession` is NOT here: with the PHP-session model there is no refresh
-// token to present, so ending a session means proving you hold it — which is
-// exactly what the normal authenticated path checks.
-$PUBLIC_COMMANDS = ['help', 'login', 'register'];
+// `help` alone: it is the API's own description, the same on every
+// installation, and what a caller reads to learn where to sign in.
+$PUBLIC_COMMANDS = ['help'];
 
-// Parse the command early to check if it's public
-$requestUri = $_SERVER['REQUEST_URI'] ?? '';
-$uriPath = parse_url($requestUri, PHP_URL_PATH);
-$segments = array_values(array_filter(explode('/', $uriPath)));
 // Command is the segment after "management"
 $earlyCommand = null;
 foreach ($segments as $i => $seg) {
@@ -130,7 +138,7 @@ if ($callerId === null) {
     // reached for; an unroutable name is itself worth seeing in that trail.
     sendUnauthorizedResponse(
         'Not signed in, or the session has ended.',
-        'Sign in with the login command, then send its session cookie plus the header: Authorization: Bearer <session_token>',
+        'Sign in at the account door, POST /management/account/signIn, then send its session cookie plus the header: Authorization: Bearer <token>',
         'auth.unauthorized',
         $earlyCommand
     );

@@ -28,11 +28,7 @@ public/admin/assets/js/lib/css-refiner/      → CSS analysis library
                                                (consumed by optimize.js)
 ```
 
-Three pages sit outside the authenticated shell: `/admin/login` (username + password form; POSTs to itself, verified through the shared server-side login gate), `/admin/register` (self-registration form: a public name and the password, typed twice — the server assigns the username, and the form says so before it is submitted; the page exists **only** while `auth.php` `registration.allow_self_registration` is true, otherwise it redirects to login; the login page shows a "create one" link under the same condition), and `/admin/setup` (the first-run page). A successful registration redirects to the login page, which shows the assigned username — pre-filled, in one box with a warning that it is private, must be saved now, and is shown for 24 hours at most — on every visit in that browser until a sign-in succeeds there. That sign-in drops it, and so does the login page once the note is 24 hours old, however often the page was visited in between. The note lives in a session id minted for it at registration, so no id the browser held before — or was handed by somebody else — can read it. Registering never logs you in by itself. Creating the first account on `/admin/setup` shows a one-shot "account created" banner instead. All three are plain server-rendered forms whose own script is a password-visibility toggle; the layout's head scripts, `QUICKSITE_CONFIG`, `api.js`, `utils.js` and `admin.js` load there too (not the header, `members-badge.js`, `panel-mode.js` or the `apiUrl` line, §2). They are served with `Cache-Control: no-store`. Under **Keep me signed in**, the login page states how long a session lasts unused — `auth.php`'s `idle_ttl` (setup's item 10 sets it); when `remember_ttl` is the shorter, it names both: ticked, the shorter, unticked, `idle_ttl` — each rounded to the nearest unit and said as *about*, since a session's last use is stamped at most once every tenth of the limit. Attempts are limited per username and per address, whatever username an address tries (ARCHITECTURE.md §3, *Sign-in attempts are counted twice*). A refused attempt says how long to wait in the largest unit that fits, rounded up (*try again in 2 minutes*): the wrong password that starts a wait says it under its *invalid username or password*, and every attempt during the wait says it alone; the panel's languages carry the words for each unit. A sign-in (or a refused one), a sign-out, a registration and the first account's creation through them are written to the security trail exactly as the `login`, `logoutSession` and `register` commands write them ([COMMAND_API.md](COMMAND_API.md), *The security trail*).
-
-**First run.** QuickSite ships no account, so while the user registry is empty every admin URL renders `/admin/setup` instead. The page asks for a **setup token** along with a display name, a username and the password, twice — the two are compared before anything else is checked, so a slip costs no attempt. The token is 64 hex characters that the engine writes to `secure/management/config/setup-token.txt` on the page's first render — reading that file is the authorisation, which is why creating the first account needs neither a command line nor a shipped default password. It is written once and never regenerated, compared with a constant-time check, and destroyed the moment it is used. Attempts are rate-limited per caller with the same backoff as the login form, and count toward the caller's address's sign-in limit, and any bad token — wrong, absent, or already used — is refused identically. As on the login page, the wrong token that starts a wait says so under its refusal (*try again in 30 seconds*), and every attempt during the wait says how long is left.
-
-The requirement lives at the shared account-creation path rather than in the page, so every route inherits it: while the registry is empty, a direct call to the `register` command is refused — with `auth.registration_disabled` while `allow_self_registration` is off, and `auth.setup_required` while it is on. Both conditions are checked server-side — the registry must be empty **and** the token valid — so a token file that somehow survives grants nothing once an account exists, and deleting `users.php` later cannot re-arm it. If the token file cannot be written, the page says so and names the path, above the form.
+Three pages sit outside the authenticated shell: `/admin/login` (the sign-in), `/admin/register` (registration, only while the user interface offers it) and `/admin/setup` (the first run, while no account exists). Each draws a form and sends it by script to the account door, showing the answer in place; none posts to a page. The layout's head scripts, `QUICKSITE_CONFIG` (with no token), `api.js`, `utils.js` and `admin.js` load there too (not the header, `members-badge.js`, `panel-mode.js` or the `apiUrl` line, §2), and they are served with `Cache-Control: no-store`. What each shows, and when, is in §9.14; the door's names and answers are in [COMMAND_API.md](COMMAND_API.md) (*Authentication*).
 
 ---
 
@@ -41,21 +37,20 @@ The requirement lives at the shared account-creation path rather than in the pag
 `layout.php` emits `<script>` tags in this exact order:
 
 1. Inline `<script>` — the language bootstrap. Reads the admin language from browser storage and may redirect before anything else runs.
-2. `core/panel-words.js` → defines `window.QSPanelWords`, the one way a script reads a panel word; the layout then hands it the word sections every page's scripts read (`__adminWords()`: `common`, `nav`, `writeRate`, `shortcuts`, `panelMode`, `commands`, `roles`, and `updateNotice` on an operator's page).
+2. `core/panel-words.js` → defines `window.QSPanelWords`, the one way a script reads a panel word; the layout then hands it the word sections every page's scripts read (`__adminWords()`: `common`, `nav`, `writeRate`, `shortcuts`, `panelMode`, `commands`, `roles`, and `door`, the account door's answers, which the menu's sign-outs and the account pages say a refusal in).
 3. `core/storage-keys.js` → defines `window.QuickSiteStorageKeys` (the registry of localStorage / sessionStorage key strings, §6).
 4. `core/dom.js` → defines `window.QSDom`, in `<head>` so page scripts can use it at parse time; then `core/controls.js` → defines `window.QSControls` (the panel's edit, delete and close controls, §5.1).
 5. `core/site-words.js` → defines `window.QSSiteWords` (the one list of a site's words, §5.1).
 6. `core/searchable-select.js` → the type-ahead select widget.
 7. `core/bubble.js` → the panel's hover bubble (§5.1, *Tooltips*). Defines no global: it listens on the document and builds its element on first use.
 8. The page template, inside `<main>`: its own word sections (`__adminWords()`) and its page-specific module(s). Their scripts run here, before the config and `api.js`: at parse time a page module can use what steps 2 to 7 define, and it reaches the rest from `DOMContentLoaded` on. For preview pages, `preview-config.php` runs first and exposes `window.PreviewConfig`.
-9. Inline `<script>` defines `window.QUICKSITE_CONFIG` (apiBase, adminBase, baseUrl, projectContentBase, publicSpace, token, currentProject, globalCommands, starredProjects, writeRate, isOperator, panelMode, defaultLang, multilingual, adminLang), replacing any object of that name a page template set before it. The `token` is the panel session's **per-session token**, sent back on every management call as `Authorization: Bearer` so the server can tell the call came from a page of this session. It is not a credential on its own — the session cookie is — and it MUST come before the scripts below, because `api.js` seeds from it and `admin.js` loads permissions at parse time.
-10. `core/api.js` → defines `window.QuickSiteAPI` (`request()`, `upload()`). Holds the session token in memory and sends it with every call alongside the session cookie. There is nothing to refresh or expire client-side: a session ends by signing out, by going idle, or by the account's session generation being bumped, and all three surface as a `401` that sends the user to the login page. `setTokenSource(fn)` lets an embedding platform plug its own token provider, and that is the only case with a transparent retry.
+9. Inline `<script>` defines `window.QUICKSITE_CONFIG` (apiBase, adminBase, baseUrl, projectContentBase, publicSpace, token, currentProject, globalCommands, starredProjects, writeRate, panelMode, defaultLang, multilingual, adminLang), replacing any object of that name a page template set before it. The `token` is the panel session's **per-session token**, sent back on every management call as `Authorization: Bearer` so the server can tell the call came from a page of this session. It is not a credential on its own — the session cookie is — and it MUST come before the scripts below, because `api.js` seeds from it and `admin.js` loads permissions at parse time.
+10. `core/api.js` → defines `window.QuickSiteAPI` (`request()`, `upload()`, and the account door's client: `accountDoor()`, `doorSays()`, `assignedLogin`, §9.14). Holds the session token in memory and sends it with every call alongside the session cookie. There is nothing to refresh or expire client-side: a session ends by signing out, by going idle, or by the account's session generation being bumped, and all three surface as a `401` that sends the user to the login page. `setTokenSource(fn)` lets an embedding platform plug its own token provider, and that is the only case with a transparent retry.
 11. `core/utils.js` → defines `window.QuickSiteUtils` (toasts, the panel's dialogs `confirm()` and `prompt()`, escaping, prefs, pending messages).
 12. `core/members-badge.js` → the membership counts behind the Members nav badge (signed-in pages only).
 13. `admin.js` → defines `window.QuickSiteAdmin` (singleton: permissions load, user badge, the header's menus and height, page utility delegation).
 14. `core/panel-mode.js` → the account menu's Mode row and the chooser (signed-in pages only; for an account with no mode, the chooser's markup, `partials/mode-chooser.php`, comes just before it).
-15. `core/update-notice.js` → emitted **only** for an account named in `operator.php`, so nobody else downloads it. After `api.js`, which is where its helper call comes from.
-16. Inline `<script>` sets `QUICKSITE_CONFIG.apiUrl` (skipped on the sign-in, register and first-run pages).
+15. Inline `<script>` sets `QUICKSITE_CONFIG.apiUrl` (skipped on the sign-in, register and first-run pages).
 
 Any reorder breaks the chain. Treat the load order as a published contract.
 
@@ -66,9 +61,9 @@ Any reorder breaks the chain. Treat the load order as a published contract.
 | Global | Owner | Consumers |
 |---|---|---|
 | `window.QUICKSITE_CONFIG` | `layout.php` (a field a page template sets on it before the layout's block lasts only in a reference its script took as it loaded, §7) | most panel scripts: `api.js`, `admin.js`, the page modules |
-| `window.QuickSiteStorageKeys` | `js/core/storage-keys.js` | `site-words.js`, `update-notice.js`, all pages that touch storage |
+| `window.QuickSiteStorageKeys` | `js/core/storage-keys.js` | `site-words.js`, `api.js`, all pages that touch storage |
 | `window.QuickSiteAPI` | `js/core/api.js` | `admin.js`, every page module |
-| `window.QuickSiteUtils` | `js/core/utils.js` | `admin.js`, the core modules that draw (`dom.js`, `controls.js`, `searchable-select.js`, `panel-mode.js`, `update-notice.js`), the colour and easing pickers, nearly every page and editor module |
+| `window.QuickSiteUtils` | `js/core/utils.js` | `admin.js`, the core modules that draw (`dom.js`, `controls.js`, `searchable-select.js`, `panel-mode.js`), the colour and easing pickers, nearly every page and editor module |
 | `window.QSControls` | `js/core/controls.js` | every page and editor module that draws an item's edit or delete, a dialog's × or a form row's × (§5.1) |
 | `window.QuickSiteAdmin` | `admin.js` | every page module (most broadly coupled global) |
 | `window.PreviewConfig` | `templates/pages/preview-config.php` | `preview.js`, `preview-ai-tools.js`, `preview-style-source.js`, `contextual-complex/complex-table.js`; `core/api.js` keeps its `authToken` current |
@@ -106,7 +101,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | File | Purpose |
 |---|---|
 | `js/core/panel-words.js` | `window.QSPanelWords`: the one way a script reads a panel word, by its key's whole path (`t(path, params)`), and a language's name in the panel's language (`languageName(code, own)`, the browser's `Intl.DisplayNames`: *Dutch* for `nl`; empty when the browser names none, or names it as the picker already does), which a picker of the installation's languages shows beside the language's own name and searches; a page hands it the word sections its scripts read (`__adminWords()`), the layout those every page reads. The first script file of every page. |
-| `js/core/api.js` | `QuickSiteAPI.request` + `upload`; announces each answered command on the page (`quicksite:command-answered`: its name, whether it succeeded, the project and its sender's mark, nothing it carried or answered); in-memory session token sent with the session cookie (`setTokenSource` seam for embedders); keeps the write allowance current from each answer's headers (`getWriteRate`, `countsAsWrite`) and emits `quicksite:write-rate`. A request still out when the page leaves, a reload included, answers `client.network_error` like any failed request, without a console error. A command answers an envelope, so an empty 2xx, a 204 included, answers `client.empty_response`: it came from something in between, and it is never read as a success. |
+| `js/core/api.js` | `QuickSiteAPI.request` + `upload`; announces each answered command on the page (`quicksite:command-answered`: its name, whether it succeeded, the project and its sender's mark, nothing it carried or answered); in-memory session token sent with the session cookie (`setTokenSource` seam for embedders); keeps the write allowance current from each answer's headers (`getWriteRate`, `countsAsWrite`) and emits `quicksite:write-rate`. A request still out when the page leaves, a reload included, answers `client.network_error` like any failed request, without a console error. A command answers an envelope, so an empty 2xx, a 204 included, answers `client.empty_response`: it came from something in between, and it is never read as a success. The account door's client: `accountDoor(name, fields)` (a POST of JSON to `/management/account/<name>`, with the page's token when it has one; a promise of `{ok, status, data}`, never a rejection), `doorSays(result, own)` (the sentence for an answer: the page's own word for its code, else the panel's `door` word, else the answer's `message`) and `assignedLogin` (`keep()`, `read()`, `forget()`: the username just assigned, kept in this browser, §6). |
 | `js/core/utils.js` | `QuickSiteUtils`: toasts, the panel's one modal (`openModal()`, which its questions `confirm()` and `prompt()` and every dialog a page draws are drawn in: *Dialogs* below) and where a list or popup a control opens is drawn (`popupHost()`: the dialog's layer the control sits in, else the page's body), escaping, prefs storage, pending messages, a storage key's fixed prefix and its chip (`storageKeyPrefix()`, `renderStorageKeyPrefixChip()`: §9.10). |
 | `js/core/storage-keys.js` | Constants for the panel's localStorage / sessionStorage keys (`window.QuickSiteStorageKeys`); the admin language's key, `quicksite_admin_lang`, is written in `layout.php` (§6). |
 | `js/core/dom.js` | `window.QSDom`: shared `el()` element factory + `svgIcon()` + `icon(name)` (the panel's named icons: one map of names to drawings, each built with `createElementNS` in the text's colour; a new icon is one entry) + `tableWrapper()` (the scroller of a table of the panel) + `clear()` + `setSelectPlaceholder()` (resets a `<select>` to a single placeholder option) — the createElement/textContent idiom for dynamic DOM — and `followPointer()`, the one drag routine of the panel's handles (the editor's options panel, the device frame's edges), on pointer events, and `rememberFocus()` / `byFocusKey()`, which give the focus back to a control a redraw put in place of the one that held it. Loaded in `<head>` so page scripts can use it at parse time. |
@@ -115,7 +110,6 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/members-badge.js` | Membership counts (inbox awaiting me + queue awaiting my adjudication) → the Members nav badge, and each share on its entry (My memberships, Project members); the queue's count also per project (`adjudicationByProject`), which the Project members page names; publishes `window.QSMembershipCounts` + the `quicksite:membership-counts-updated` event; recomputes on `quicksite:memberships-changed`. |
 | `js/core/searchable-select.js` | Type-ahead select widget for long option lists; loaded by `layout.php` and used by the header's project list, the visual editor's pickers, the console's pickers of project data, and the lists of the Dashboard's New Project dialog and of the Project members, Social previews and Translations pages. Named by its select's label, which opens it; an option's description shows as a line under it and, whole, in the bubble (§9.9.2). In a dialog its list opens in the dialog's layer, above the dialog (`QuickSiteUtils.popupHost()`, *Dialogs* below), and Tab from its search closes it, as from a native select. An option of empty value is the list's placeholder, never a row, unless the list makes it a choice of its own (`emptyChoice`: Social previews' *The whole site* or *No territory*, chosen again after another, §9.19). |
 | `js/core/panel-mode.js` | The mode (*The mode: simple or advanced* below): the account menu's **Mode** row, the chooser for an account with no mode, and what follows the first pick (the account menu open, the row's glow, the bubble). Loaded on every page of a signed-in account, after `admin.js`. |
-| `js/core/update-notice.js` | The operator update banner (§9.14). Loaded **only** for an account named in `operator.php`; calls the `update-check` helper arm, throttles to one call per six hours, and renders a dismissible notice. |
 | `js/core/media-pictures.js` | `window.QSMediaPictures.list()`: the pictures a shared link's card can show — Media's images, each named as Media names it (`images/<file>`), SVG left out. The one list the console's picture field and the Social previews page offer (§9.19); loaded by those two pages. |
 | `js/core/media-alt.js` | `window.QSMediaAlt`: a picture's alt text per language, the one rule the Media page reads and saves it by (§9.15) — whether an alt is a translation key (the engine's test, `QSSiteWords.isAttributeKey()`; a text after the raw marker `__RAW__` never is), a new key's name (`freeKey()`), a picture's text in each of the project's languages and the languages it has none in, and the writes a save makes with what takes each back (`plan()`, `run()`). It sends nothing itself. Loaded by the Media page. |
 | `js/core/site-words.js` | `window.QSSiteWords`: the one list of a site's words (§9.20) — the languages, every language's words read under that language, and on request where the site names each key and each key's state per language (by the rule of the `translation-keys-grouped` helper). A surface reads it when it opens: one cache per page and project, a failed read keeping the last list and saying so, a read older than a write never replacing what the write put in. Every write of the site's words answered on the page, made through it or by any other script (`quicksite:command-answered`), marks it stale and announces `quicksite:translations-changed`, to the page and to the project's other tabs in this browser. Holds the engine's test of a translated attribute's key (`isAttributeKey()`, the twin of `Translator::isAttributeKey()`: Media and the editor's snippet preview read it), and the panel's one **Create** (the word typed, in the language being edited alone; never over a text any language holds; a word required), the language calls (`addLang`, `deleteLang`, `setDefaultLang`: one language to two and back, the engine carries the words), and the editing language remembered per project (`editorLanguage`, §6). Loaded in `<head>`. |
@@ -208,7 +202,7 @@ left as nothing and a group with one entry left as that entry, a plain link with
 and count; it runs again after a switch. The Visual Editor needs only what reading a page needs, so a
 viewer has it in the menu; Build's other entries need `editStructure` too.
 
-The mode is kept on the account, in `users.php` (`panel_mode`), beside the starred projects, and
+The mode is kept beside the account (`panel_mode`, ARCHITECTURE.md §3), beside the starred projects, and
 written through `/admin/state/panel-mode` (`{"mode": "simple"|"advanced"}`, any other value refused),
 so it follows the account to another browser. An account with no mode has not chosen: the first panel
 page it loads while signed in, whichever page that is, opens the **chooser**, and the menu behind it is
@@ -302,7 +296,10 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/dashboard-memberships.js` | Fills the dashboard memberships card from the `quicksite:membership-counts-updated` event (computed by `core/members-badge.js`). |
 | `pages/memberships.js` | My Memberships page: my projects / invitation inbox / my join requests / my proposals / notices / request-to-join. One command (`listProjects`); the inbox, the proposals and every self-service action go to the account endpoint `/admin/self`, which is not a command. |
 | `pages/members.js` | Project Members page: roster, pending queue, invite + propose (user-lookup flows), join-policy toggle, ownership transfer for the edited project. |
-| `pages/account.js` | My Account page: change password, sign out everywhere, delete account (§9.13). |
+| `pages/account.js` | My Account page: the account's sessions, change password, sign out everywhere, delete account, each an operation of the account door (§9.13). |
+| `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned (§9.14). |
+| `pages/register.js` | Registration page: sends the display name and the password to the account door, keeps the assigned username in this browser, and goes to the sign-in page (§9.14). |
+| `pages/setup.js` | First-run page: asks the account door for the setup key's file, then sends the key, the display name and the password (§9.14). |
 | `pages/command.js` | Command index list, permission-aware filter. |
 | `pages/command-form.js` | Dynamic per-command form, helper widgets, execution. |
 | `pages/history.js` | Command history listing, detail modal, CSV export, clear dialog (§9.18). |
@@ -406,11 +403,9 @@ line, and the generated cookie-policy page prints the full physical name a
 visitor will find in their browser. The registry itself stores only the declared
 key — see §9.10.
 
-Authentication uses **no browser storage**: the session lives in an HttpOnly cookie the page cannot read, and the per-session token is page-embedded and held in memory (`api.js`).
+Authentication keeps one thing in browser storage, and no password or token: the username a registration or the first run just assigned (`assignedLogin`, below), until the first sign-in in this browser. The session lives in an HttpOnly cookie the page cannot read, and the per-session token is page-embedded and held in memory (`api.js`).
 
-The panel sets two cookies, both HttpOnly and neither readable by page scripts. `QSSESSID` carries the session. `qs_form_token` carries the CSRF token of the **unauthenticated** auth forms — login, register and first-run run before any session exists, so they cannot use the per-session token every other page embeds; the server plants this cookie and the same value as a hidden field, and accepts a POST only when the two match. It is scoped to the admin path and `SameSite=Strict`, so a cross-site POST carries neither half. These forms answer from inside their page, after the layout has written the page's head: the router renders every panel page into an output buffer of its own (`AdminRouter::render()`), so the session cookie and the redirect they send never depend on php.ini's `output_buffering`. Signing out is likewise a **POST** carrying the per-session token, not a link: the header renders it as a form, and a bare `GET /admin/logout` ends nothing.
-
-`QSSESSID` is only ever set by something that deliberately stores state — signing in, picking a language while signed out (the panel remembers that choice for a visitor who has no account), or submitting the register or first-run form (its note for the sign-in page rides the session). Loading a page never mints one, and a `QSSESSID` naming a session that no longer exists is treated as no cookie at all: the visitor is anonymous and is not handed a replacement.
+The panel's pages set one cookie of their own: `qs_admin_lang`, the language picked in the panel's menu, a language code and nothing about anyone. It is the browser's choice, kept whether or not someone is signed in, so the sign-in page speaks the language picked before it: HttpOnly, `SameSite=Lax`, `Secure` when the page came over HTTPS, scoped to the panel's path, for a year from the last pick. The session's cookie is the user interface's, written by the engine at the account door: with the shipped implementation `__Host-qs_session` over HTTPS and `qs_session` over plain HTTP (ARCHITECTURE.md §3, *The shipped implementation*). Every cookie QuickSite sets has a name starting `qs_` or `qsp_` (§9.5, *A server call*). No page posts a form: a page's script sends its request to the account door, and signing out is an operation there too, never a link.
 
 | Constant | Storage | Used by |
 |---|---|---|
@@ -437,9 +432,7 @@ The panel sets two cookies, both HttpOnly and neither readable by page scripts. 
 | `workflowsList` | localStorage | `preview-ai-tools.js` — the Workflows panel's workflows last opened, newest first (three kept), and the groups left open once the list folds, as JSON (`{"recent": ["restyle"], "open": ["look"]}`); one per browser, for every project. A missing or malformed part reads as empty, and a failure to read or write is silent (§8.12) |
 | `workflowsBackupNoteHidden` | localStorage | `preview-ai-tools.js` — the Workflows panel's backup message put away for good (`'1'`); stored as `quicksite-ai-tools-backup-note-hidden` (§8.12) |
 | `workflowsOptions` | localStorage | `preview-ai-tools.js` — the Workflows panel's Options as JSON (`{"noAi": false, "nothingDeleted": false, "compact": true, "unrunnable": false}`): the two switches, the compact view and the box that shows the workflows the role cannot run; one per browser, for every project. A missing or malformed part reads as unticked, and a failure to read or write is silent (§8.12) |
-| `updateCheckAt` | localStorage | `update-notice.js` — epoch ms of the last update check, so a panel navigation does not spend a GitHub API call each time |
-| `updateNoticeHidden` | localStorage | `update-notice.js` — the version string the operator dismissed; stored as the version, not a flag, so the next release shows the notice again |
-| `updateLastSeen` | localStorage | `update-notice.js` — the newest version the last check reported, so the banner can re-render inside the throttle window without another call |
+| `assignedLogin` | localStorage | `api.js` (`QuickSiteAPI.assignedLogin`) alone — the username just assigned to an account made in this browser, by registration or the first run, as JSON (`{"login": "…", "at": <milliseconds>}`); the sign-in page shows it and fills the username field with it; dropped by the first sign-in in this browser, and read as nothing once 24 hours old; stored as `qs_assigned_login` (§9.14) |
 
 ---
 
@@ -447,7 +440,7 @@ The panel sets two cookies, both HttpOnly and neither readable by page scripts. 
 
 | PHP file | Injects into | Notable fields |
 |---|---|---|
-| `templates/layout.php` | `window.QUICKSITE_CONFIG` + `QSPanelWords` | `apiBase`, `adminBase`, `baseUrl`, `projectContentBase`, `publicSpace`, `currentProject`, `globalCommands`, `starredProjects` (the account's starred project ids, §8.0), `panelMode` (the account's mode, `null` until its first pick: a display preference, never an authorization input), `writeRate`, `defaultLang`, `multilingual`, `token` (the per-session token), `apiUrl` (every page but the sign-in pages), `isOperator` (§9.14), `adminLang`; the words every page's scripts read: `common`, `nav`, `writeRate`, `shortcuts`, `panelMode`, `commands`, `roles` (the built-in roles' names), and `updateNotice` on an operator's page |
+| `templates/layout.php` | `window.QUICKSITE_CONFIG` + `QSPanelWords` | `apiBase`, `adminBase`, `baseUrl`, `projectContentBase`, `publicSpace`, `currentProject`, `globalCommands`, `starredProjects` (the account's starred project ids, §8.0), `panelMode` (the account's mode, `null` until its first pick: a display preference, never an authorization input), `writeRate`, `defaultLang`, `multilingual`, `token` (the per-session token), `apiUrl` (every page but the sign-in pages), `adminLang`; the words every page's scripts read: `common`, `nav`, `writeRate`, `shortcuts`, `panelMode`, `commands`, `roles` (the built-in roles' names) and `door` (the account door's answers) |
 | `templates/pages/settings.php` | `QUICKSITE_CONFIG`, before the layout's block, which merges its own keys into it + `QSPanelWords` | `aiSettingsUrl`, `quicksiteVersion` (`null` when the `VERSION` file cannot be read); the parts of `settings` its script reads |
 | `templates/pages/dashboard.php` | `QSPanelWords` | `dashboard.projects`, `dashboard.storage`, `dashboard.sitemap` |
 | `templates/pages/history.php` | `QUICKSITE_CONFIG`, before the layout's block, which merges its own keys into it + `QSPanelWords` | `commandUrl` (where a row's command links), `consoleEnabled`; the parts of `history` its script reads |
@@ -462,10 +455,10 @@ The panel sets two cookies, both HttpOnly and neither readable by page scripts. 
 | `templates/pages/optimize.php` | `data-lib-ready` on `.optimize-page` + `window.CSSRefiner.t` / `.count` + `QSPanelWords` | `data-lib-ready` is `"true"` only when the CSS Refiner library is installed, and `optimize.js` does nothing otherwise; `CSSRefiner.t(name, params)` and `CSSRefiner.count(name, n, params)` are one-line callers of `QSPanelWords` with the prefix `optimize.cssRefiner.`, the words the Refiner's analyzers write; `optimize.cssRefiner` |
 | `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `myUserId` (the caller's own public id — no API response carries it), `editedProject`; the parts of `memberships` its script reads |
 | `templates/pages/members.php` | `window.QS_MEMBERS_CONFIG` + `QSPanelWords` | `project`, `myUserId`, `myRank`, `roleRanks` (from `roles.php` — drives the strictly-below-my-rank pickers), `joinPolicy` (admin/owner only, read server-side from `members.json`); the parts of `members` its script reads |
-| `templates/pages/account.php` | `window.QS_ACCOUNT_CONFIG` + `QSPanelWords` | `minPasswordLength` (from `auth.php`, the same value the password change enforces), `hasLocalPassword`, `loginUrl`; `account.password`, `account.sessions`, `account.delete`, `login.throttled`. Never the username — the deletion's typed confirmation is checked by the server (§9.13) |
-| `templates/pages/command-form.php` | `window.QS_COMMAND_GROUPS`, `QS_CONSOLE_FLAGS`, `QS_SNIPPET_CATEGORIES`, `QS_TAG_GROUPS` + `QSPanelWords` | the console's command groups (each category's name a word in the panel's language, resolved by the server), its flags, the snippet categories and the tag groups, as data through `qs_inline_script_json()` (the flags through `json_encode()` with its four `JSON_HEX_*` flags); the parts of `commandForm` its script reads and each snippet category's word |
+| `templates/pages/account.php` | `window.QS_ACCOUNT_CONFIG` (through `qs_inline_script_json()`) + `QSPanelWords` | `loginUrl`; `account.password`, `account.sessions`, `account.delete`. Never the username — the deletion's typed confirmation is checked by the user interface (§9.13) |
+| `templates/pages/command-form.php` | `window.QS_COMMAND_GROUPS`, `QS_SNIPPET_CATEGORIES`, `QS_TAG_GROUPS` + `QSPanelWords` | the console's command groups (each category's name a word in the panel's language, resolved by the server), the snippet categories and the tag groups, as data through `qs_inline_script_json()`; the parts of `commandForm` its script reads and each snippet category's word |
 | `templates/pages/oauth-providers.php`, `social-previews.php`, `translations.php` | `QSPanelWords` (Social previews also `window.QS_SOCIAL_CONFIG`) | `oauthProviders`, `socialPreviews`, `translations` |
-| `templates/pages/login.php`, `register.php`, `setup.php` | `QSPanelWords` | `login.showPassword`, `login.hidePassword` (the password field's eye) |
+| `templates/pages/login.php`, `register.php`, `setup.php` | `QSPanelWords` | `login.showPassword`, `login.hidePassword` (the password field's eye); the sign-in page `login.registered` (the assigned username's note); registration `register.passwordMismatch`, `register.usernameNotice`; the first run `setup.tokenWhere.file`, `setup.passwordMismatch`, `register.usernameNotice` |
 
 **The one way a word reaches a script** is `QSPanelWords` (`js/core/panel-words.js`, the first script file of every page's `<head>`, after the inline language bootstrap). A page's template hands its scripts the sections they read, before them, with `<?= __adminWords([paths]) ?>` (`AdminTranslation.php`): each path's whole sub-tree in the panel's language, at its own path, written through `qs_inline_script_json()` so that no word can end the script; a path may be a part of a section another page owns (`complexWizard.storageKeyPicker`). No page writes an object of words of its own, and nothing copies words by hand. A script reads a word by its key's whole path: `QSPanelWords.t(path, params)` fills its `{name}` parts (the one placeholder of a script's word), and a path that holds no word answers the path itself, never English and never empty; `count(path, n)` reads a counted word's `<path>.one` or `<path>.other`, chosen by the browser's `Intl.PluralRules` in the panel's language (French counts 0 as one, English as other), the number written in that language; `parts(path, params)` cuts a word at its `{name}` parts and gives each its value as it is, a string or an element (a version drawn in a `<code>`), so a sentence holding an element stays one word; `list(items, type)` joins items the panel language's way; `number()` and `date()` write a figure and a date in the panel's language, and `QuickSiteUtils.formatSize()` a size, its units words of their own (`common.size.*`). A page's own lookup is a one-line caller with a fixed prefix (`QSComplexWizard.t()`, `complexWizard.`; the Sitemap's `t()`, `sitemapPage.`; `QuickSiteAdmin.t()` and `QuickSiteUtils.tCommon()` take the whole path and `common.` the same way), never a fallback of its own.
 
@@ -493,9 +486,9 @@ This pointer is **not** a command. Which project a person has open is a fact abo
 
 **The header's project list.** It is the panel's searchable dropdown (§9.9.2): its first line is the edited project's name, whole, which the header may cut; under the search are the other projects. Type a part of a project's name or its id, and only the matching projects stay. The account's **starred** projects come first, each with ★ before its name, then the others by name. The header sets no star — the ☆ on the dashboard's first line does, for the edited project, and so does the one on each row of My Memberships → *My projects*; a star set there re-orders this list at once. With one project the header shows a plain badge. A switch the server refuses, or one that fails, puts the list back on the edited project, under the error toast; choosing the edited project again sends nothing.
 
-**Where the list reads from.** It shows the account's own copy of its memberships, kept in its `users.php` entry (`projects`): drawing a page header scans no project folder, reading only the `members.json` and the name of each project the copy lists (and of the selected one). Each project's `members.json` stays the authority — it decides every access, and the dashboard's lists read it (`listProjects`). The two can drift (a membership whose copy was not written, a roster edited by hand), so the copy is **repaired from the authority**: by the **dashboard**'s load, which reads every project's `members.json` before the header is drawn and rewrites the account's entries when they differ, and by a **switch**, which writes the project it opens as a membership in the same write as the selection. The dashboard's repair is kept five minutes per account and dropped by any membership change anywhere, so a burst of reloads costs one scan and your own join or leave shows on the next load. It follows `reconcileMemberships`' rule: a project whose roster lists you (as a member, an invitee or with your own pending request) gets its entry, its date kept; an entry the roster contradicts goes, and so does a member or pending entry of a project that no longer exists; a refused, removed or deleted notice stays; a project whose roster cannot be read is left as it is.
+**Where the list reads from.** It shows the account's own copy of its memberships, kept beside the account (`projects`, ARCHITECTURE.md §3): drawing a page header scans no project folder, reading only the `members.json` and the name of each project the copy lists (and of the selected one). Each project's `members.json` stays the authority — it decides every access, and the dashboard's lists read it (`listProjects`). The two can drift (a membership whose copy was not written, a roster edited by hand), so the copy is **repaired from the authority**: by the **dashboard**'s load, which reads every project's `members.json` before the header is drawn and rewrites the account's entries when they differ, and by a **switch**, which writes the project it opens as a membership in the same write as the selection. The dashboard's repair is kept five minutes per account and dropped by any membership change anywhere, so a burst of reloads costs one scan and your own join or leave shows on the next load. It follows `reconcileMemberships`' rule: a project whose roster lists you (as a member, an invitee or with your own pending request) gets its entry, its date kept; an entry the roster contradicts goes, and so does a member or pending entry of a project that no longer exists; a refused, removed or deleted notice stays; a project whose roster cannot be read is left as it is.
 
-**Starring** is panel state too: `POST /admin/state/project-star` with `{"project": "<id>", "starred": true}` (or `false`; any other value is `400 validation.invalid_type`) writes the account's `starred_projects` in `users.php`. Starring a project you are not a member of is refused as selecting one is (`403 authz.not_a_member`); unstarring always goes through; every write drops the stars of the projects you no longer belong to. A star decides nothing but the order of your own lists. The page receives the stars as `QUICKSITE_CONFIG.starredProjects`; `QuickSiteAdmin.orderProjectSelect()` orders a project dropdown from them and `starredFirst()` a list of rows, each again whenever a star changes (`quicksite:stars-changed`).
+**Starring** is panel state too: `POST /admin/state/project-star` with `{"project": "<id>", "starred": true}` (or `false`; any other value is `400 validation.invalid_type`) writes the account's `starred_projects`, kept beside the account (ARCHITECTURE.md §3). Starring a project you are not a member of is refused as selecting one is (`403 authz.not_a_member`); unstarring always goes through; every write drops the stars of the projects you no longer belong to. A star decides nothing but the order of your own lists. The page receives the stars as `QUICKSITE_CONFIG.starredProjects`; `QuickSiteAdmin.orderProjectSelect()` orders a project dropdown from them and `starredFirst()` a list of rows, each again whenever a star changes (`quicksite:stars-changed`).
 
 An account that is a member of no project has nothing to edit. `/admin/preview` sends it to the dashboard with a note saying the editor needs a project and pointing at creating or joining one — the editor is never opened bound to nothing, and the header's "Back to site" button is hidden, since there is no site to go back to. This applies only when there is no membership at all; asking for a project you are simply not a member of is refused by the usual gates.
 
@@ -1320,7 +1313,7 @@ The AI call is browser-direct via `QSAiCall.call(...)` (see `public/admin/assets
 | **History** (`history.js`) | Its own page at `/admin/history` — see §9.18. Browses `getCommandHistory` for the **currently edited project**, exports what is on screen as CSV, and clears the stored trail. The command history is per-project, so switching projects switches the trail. Actions that belong to no project (creating or importing a project) are recorded server-side but are not shown here; see *Command history storage* in `COMMAND_API.md`. Signing out is recorded in the security log. Admin and owner only. |
 | **Settings** (`settings.js`) | System information (QuickSite's version, from the `VERSION` file as the footer's is, and how many commands `help` documents), the caller's permissions, admin preferences (keyboard shortcuts, toast duration), AI configuration status. |
 | **AI connections** (`pages/ai/ai-connections.js`) | The browser's AI connections, cloud (a key of your own) and local, that the Workflows tool calls — see §9.21. No command: the connections live in this browser (§6). |
-| **My account** (`account.js`) | The caller's own account — change password, sign out everywhere, delete the account. See §9.13. Commands: `logoutSession`. The password change and the deletion are not commands — they go to `/admin/self/change-password` and `/admin/self/delete`. |
+| **My account** (`account.js`) | The caller's own account — its sessions, change password, sign out everywhere, delete the account. See §9.13. No command: each is an operation of the account door. |
 | **My memberships** (`memberships.js`) | Your own memberships: the projects, the invitations, your join requests and proposals, the notices — see §9.12. |
 | **Project members** (`members.js`) | The edited project's roster, queue, invitations and join policy — see §9.12. |
 | **APIs** (`apis.js`) | External API registry — see §9.1. Commands: `listApiEndpoints`, `addApi`, `editApi`, `deleteApi`, `testApiEndpoint`; `listStorageItems` for the storage-key picker. |
@@ -2081,10 +2074,15 @@ A resolver's call under `cookie` carries the visitor's cookies as the request
 brought them, within three limits. The Test panel's call carries none.
 
 - **The engine's own cookies never leave**, on any surface and whatever the
-  registry says: the panel's session (`QSSESSID`), its form token
-  (`qs_form_token`), the OAuth state store's session (`qs_oauth_session`) and
-  every name starting `qsp_`, which is each project's own. A name is compared
-  without case. No API has a use for one of these: the engine alone reads them.
+  registry says: every name starting `qs_` or `qsp_` — the panel's language
+  (`qs_admin_lang`), the shipped user interface's session (`qs_session`), the
+  OAuth state store's session (`qs_oauth_session`) and each project's own
+  (`qsp_<projectId>_…`). Outside a build a name starting `__Host-` or
+  `__Secure-` never leaves either (the shipped session's `__Host-qs_session`
+  among them); in a build those are the site's own and the registry decides. A
+  name is compared without case. No API has a use for one of these: the engine
+  alone reads them. A deployer's own implementation of the user interface names
+  its cookie with one of those prefixes to keep it home.
 - **From a page served over `https` none goes over plain `http`**, on any
   surface: a browser would hold a `Secure` cookie back from that call, and a
   server cannot tell which ones are. A proxy's `X-Forwarded-Proto` counts where the
@@ -2391,7 +2389,7 @@ others). Server-side token custody — provider tokens never reach the browser.
 
 - **OAuth** when you want "Sign in with Google / GitHub / Meta / Amazon"
   branded buttons backed by the provider's identity. Lets users sign in
-  with accounts they already have. Server-side session of 14 days at most (a fixed length, no setting): the record lives in a PHP session whose own cookie ends with the browser session, and PHP may collect an idle session file sooner (`session.gc_maxlifetime`).
+  with accounts they already have. Server-side session of 14 days at most (a fixed length, no setting): the record lives in a PHP session whose own cookie ends with the browser session. While a site is previewed on the installation its visitors' session files are kept in a folder of their own, `<secure>/tmp/visitor-sessions/`, each removed after 30 days unused (by PHP's collector, or by the installation's `session-sweep` tool); a built site keeps them where its PHP keeps sessions, and PHP may collect an idle file sooner (`session.gc_maxlifetime`).
 - **Magic-link (Tier 3)** when you own the identity store (your own
   user database, your own email sender). Browser-side token, you
   control everything end-to-end.
@@ -3994,95 +3992,124 @@ textContent); static structure and all labels live in the PHP templates
 ### 9.13 My account (/admin/account)
 
 The signed-in account's own self-service surface, reached from the account menu,
-which your name in the header opens. It drives one command, `logoutSession` (global-scope, `access: 'any'`), and two routes of the account endpoint
-(`/admin/self`), which answer any signed-in account, so the page is open to **every authenticated user** — including one who belongs to
-no project — and carries no role gate.
+which your name in the header opens. Every operation it drives is one of the account
+door's ([COMMAND_API.md](COMMAND_API.md), *Authentication*), sent by
+`QuickSiteAPI.accountDoor()` with the page's token: none is a command, each acts on the
+caller alone, so the page is open to **every authenticated user** — including one who
+belongs to no project — and carries no role gate. **A part is drawn only while the user
+interface offers its operation** (`qs_user_offered()`): with the shipped implementation,
+the password change and the deletion each follow a setting (`change_password`,
+`delete_account`). When the user interface keeps a person's account elsewhere
+(`account_elsewhere`), the menu's entry leads to that address and this page is not
+shown.
 
-**Identity** is read-only and rendered server-side from the session: display
-name, account id, and the caller's role on the project they are editing. The
-username is deliberately absent — from the page, its script config and every
-placeholder. It is the private half of the sign-in, and this page opens for
-whoever holds the session: a browser left signed in or a stolen cookie would
-otherwise learn half a credential. (Hiding it is not what keeps such a holder from
-locking the owner out: failed password changes and deletions on this page count
-against the owner's login throttle, username or not.) After the login page that
-shows a newly assigned username until a sign-in in that browser — for 24 hours at
-most — nothing in the panel displays it.
+**Identity** is read-only and rendered server-side: display name, account id, and
+the caller's role on the project they are editing. The username is deliberately
+absent — from the page, its script config and every placeholder. It is the private
+half of the sign-in, and this page opens for whoever holds the session: a browser
+left signed in or a stolen cookie would otherwise learn half a credential. (Hiding it
+is not what keeps such a holder from locking the owner out: failed password changes
+and deletions on this page count against the owner's sign-in limit, username or not.)
+After the sign-in page that shows a newly assigned username until a sign-in in that
+browser — for 24 hours at most (§9.14) — nothing in the panel displays it.
 
-**Change password** (`POST /admin/self/change-password`) asks for the current password and the new
-one twice, and enforces `auth.php`'s `min_password_length` client-side before the
-server does. Succeeding ends every **other** session of the account and keeps the
-one that asked — that is the containment story for "someone has my old password".
-A wrong current password answers `401 auth.invalid_credentials`, which the account
-endpoint's caller in `api.js` (`accountRequest()`) hands back to the page like any other
-answer, so the user stays on the page.
-The page says each refusal in the panel's words: *your current password is not
-correct*, followed by the wait it started when it started one (the answer's
-`retry_after`: *too many failed attempts — try again in 30 seconds*); an attempt
-during the wait (`429 auth.throttled`) says how long is left. The wait is put into
-words by `QuickSiteAdmin.durationText()`, the browser's twin of the sign-in pages'
-`__adminDuration()`.
+**Change password** (`changePassword`) asks for the current password and the new one
+twice; the two are compared, and a new password equal to the current one is refused,
+before anything is sent. The page does not know the password's bounds: the door's
+refusal says each (*at least 12 characters*, *at most 72 bytes*). Succeeding keeps
+this session, under a new id, and ends every **other** session of the account — that
+is the containment story for "someone has my old password". A wrong current password
+is said in the page's own words (*your current password is not correct*), with the wait
+it started when it started one; an attempt during the wait says how long is left. Each
+refusal is put into words by `QuickSiteAPI.doorSays()`.
 
-**Sessions** offers *Sign out everywhere* (`logoutSession {everywhere: true}`)
-behind a confirm. It ends every session of the account including the current one,
-then redirects to the login page. There is no list of active sessions to show:
-the kill switch is a single generation counter on the user record, not an index
-(ARCHITECTURE.md §3).
+**Sessions** lists where the account is signed in (`listSessions`), read-only: this
+session marked first, then each other one with its browser, its system, when it signed
+in and when it was last used. Nothing else of a session reaches the page — no address,
+no id, no token. *Sign out everywhere* (`signOutEverywhere`), behind a confirm, ends
+every session of the account including the current one, then goes to the sign-in
+page. There is no button to end one other session: *Sign out everywhere* is how the
+others end.
 
-**Delete my account** (`POST /admin/self/delete`) is irreversible and gated twice — the
-current password, plus typing your username (a string only the account's owner has
-in mind, and one that cannot be clicked through). The page does not hold the
-username, so the server checks it together with the password: a wrong one of
-either is refused the same way, `401 auth.invalid_credentials`, on the login
-throttle, so the page never reveals which half was wrong — the wait a refusal
-starts included, said as the password change says it. The deletion is refused
-(`409 account.sole_owner`) while the caller is the sole owner of any project, since that would leave the
-project unownable and undeletable; the page lists the blocking projects by name
-and member count so the next step is obvious. An externally-managed account (no
-local password) is told so up front and is shown neither password-gated form.
+**Delete my account** (`deleteAccount`) is irreversible and gated twice — the current
+password, plus typing your username (a string only the account's owner has in mind,
+and one that cannot be clicked through). The page does not hold the username, so the
+door checks it together with the password: a wrong one of either is refused the same
+way, on the sign-in limit, so the page never reveals which half was wrong — the wait a
+refusal starts included. The deletion is refused (`409 account.sole_owner`) while the
+caller is the sole owner of any project, since that would leave the project unownable
+and undeletable; the page lists the blocking projects by name and member count so the
+next step is obvious. An account with no password here (its sessions made by a
+platform that embeds QuickSite) is told so by the door's refusal.
 
 The two questions, signing out everywhere and the deletion's final one, are the
 panel's confirm (§5.1): each stays open while its request runs, and a refusal stays
 in it (a wrong password or username, the wait, the projects you still own, which the
-page lists behind it). The blocking-project list is built with `QSDom` helpers; the
-static shell and every label live in `templates/pages/account.php` (en/fr).
+page lists behind it). The sessions' table and the blocking-project list are built with
+`QSDom` helpers; the static shell and every label live in
+`templates/pages/account.php` (en/fr).
+
+**The account menu's two sign-outs** are operations of the door too, each drawn only
+while it is offered: *Sign out* (`signOut`) and *Sign out everywhere*
+(`signOutEverywhere`). `admin.js` (`initAccountSignOut()`) sends them as a POST with
+the page's token — never a link, which any foreign page could follow. The page goes to
+the sign-in page when the door signed the person out, or already recognizes nobody;
+any other answer keeps the page and says the refusal. Both stay offered while signing
+in is not: a session opened before lives until one of its limits ends it, and ending
+it is always allowed.
 
 ---
 
-### 9.14 Operator update notice
+### 9.14 Sign-in, registration and first run (/admin/login, /admin/register, /admin/setup)
 
-A banner above the main content, on every authenticated page, saying that a
-newer QuickSite release exists. It reports; it cannot act. Applying an update is
-done on the server with `git pull`, which has no HTTP surface at all — the
-panel's job is only to tell somebody there is something to do, because a
-procedure cannot.
+The three pages shown to nobody signed in. Each draws its form in PHP and sends it by
+its own script (`pages/login.js`, `register.js`, `setup.js`) to the account door,
+showing the answer in place, in the panel's words for its code
+(`QuickSiteAPI.doorSays()`); nothing reloads, and no page posts a form. A refusal that
+asks to wait says how long, in the largest unit that fits, rounded up (*try again in
+2 minutes*). Attempts are limited per username and per address (ARCHITECTURE.md §3,
+*Sign-in attempts are counted twice*).
 
-**Who sees it** is `secure/management/config/operator.php`: a list of user ids,
-written at first run naming the account that created the install, and edited by
-hand afterwards. An account not on that list receives neither the banner
-container nor `js/core/update-notice.js` — the notice is absent from the page
-rather than hidden in it.
+**Sign-in** (`/admin/login`, `signIn`): the username and the password. A success goes
+to the Dashboard; a refusal keeps the username and empties the password. The page
+offers signing in only while the user interface does: with the shipped
+implementation, while its `sign_in` setting is on. Off, the browser is sent to the
+address the user interface names (`sign_in_elsewhere`), or, with none, the page says
+that signing in is not offered here. A *create one* link shows while registering is
+offered. The page states no session length: how long one lasts is the user
+interface's (with the shipped implementation, a day without a request and thirty days
+in all, ARCHITECTURE.md §3).
 
-**The list grants nothing.** It decides whether a notice renders and nothing
-else. The update check answers any authenticated account; no code path uses the
-list to authorise anything.
-That is what keeps it a display preference rather than an installation-wide
-role, which the authority model does not have (`ARCHITECTURE.md` §3).
+**Registration** (`/admin/register`, `register`): a public name and the password, typed
+twice — the two are compared before anything is sent. The page exists **only** while
+the user interface offers registering (the shipped implementation's `register`
+setting, off as shipped); otherwise the address goes to the sign-in page. The server
+assigns the username, and the form says so before it is submitted.
 
-A missing, unreadable or malformed `operator.php` reads as **nobody** — never as
-everybody — so a notice addressed to whoever maintains the server is never shown
-by accident.
+**First run** (`/admin/setup`). QuickSite ships no account, so while the user
+interface says the first account waits (`first_run`) every admin URL renders this
+page, and once an account exists the page sends the browser to the sign-in. As it
+opens, the page asks the door for the **setup key** (`setupKey`): the shipped
+implementation writes it, 64 hexadecimal characters, to a file of the secure folder
+and answers its place counted from that folder — `<secure>/data/user-examples/setup-key.txt`
+— which the page shows without the folder's real name. Reading that file is the
+authorisation, which is why creating the first account needs neither a command line
+nor a shipped default password. The form then asks for the key, a display name and
+the password, twice; there is no username field. A wrong key costs an attempt and
+starts the same waits as a wrong password. If the key's file cannot be written, the
+page says so.
 
-**How it renders.** `layout.php` emits an empty container and the `isOperator`
-flag; `update-notice.js` calls `GET /admin/api/update-check` and fills it in.
-That is a helper arm of the panel's own API, not a command — checking whether
-the installation has a newer release is not a fact about any project.
-The check is a live network round trip to GitHub, so doing it inline would make
-every panel page wait on a third party. It is throttled to one call per six
-hours per browser (unauthenticated GitHub allows 60 per hour per address) and
-the result is remembered so the banner can re-render in between without another
-call. Dismissing it stores the **version** that was dismissed, so the next
-release shows the notice again instead of it staying gone for good.
+**The assigned username.** Registering and the first run answer the username assigned
+to the account (`data.login`), once. The page keeps it in this browser
+(`QuickSiteAPI.assignedLogin`, the storage key `assignedLogin`, §6) and goes to the
+sign-in page, which shows it — in one box with a warning that it is private, must be
+saved now, and is shown for 24 hours at most — and fills the username field with it.
+The first sign-in in that browser drops it, and so does any read once it is 24 hours
+old. Neither registering nor the first run signs anyone in.
+
+A sign-in (or a refused one), a sign-out, a registration and the first account's
+creation are written to the security trail by the implementation that answers them
+([COMMAND_API.md](COMMAND_API.md), *The security trail*).
 
 ---
 
@@ -4311,31 +4338,6 @@ The index leaves it out, and a search that leaves three commands or fewer the ro
 #### An address that names no command
 
 `/admin/command/<name>` with a name the engine does not route answers `404` and says **Command not found**, naming what was typed, with a link back to the index. There is no form and no `help` request behind it. With the console turned off, the page says that instead.
-
-#### Two commands are documented here but cannot be run here
-
-`login` and `logoutSession` keep their rows in the index and their forms: the
-page opens, the `help` documentation renders, and every parameter is shown. What
-is closed is the submit, with the reason stated above the fields.
-
-Both hazards belong to *this surface* rather than to the commands. Signing in
-from a page that is itself signed in mints a second session on top of the one the
-panel is holding; ending the session from here ends the one rendering the page,
-signing the operator out mid-action. Against the Management API directly, both
-calls are ordinary and necessary — which is why the rows stay. The console's
-value is being a complete view of the command surface, and a row that has quietly
-gone missing is a worse answer to "does this command exist" than a row that
-explains itself.
-
-`register` is in the same category and **is** runnable where the installation
-accepts self-registration: it returns no session and no user id, so neither hazard
-applies to it. Where self-registration is off, its submit is closed with that reason
-above the fields, since the command gates itself on the installation's own
-registration settings.
-
-⚠ Like the console switch above, this is not a security control. Permissions
-authorise both commands server-side exactly as before, and turning the page off
-or leaving it on changes nothing about either.
 
 #### Changing it takes effect immediately
 

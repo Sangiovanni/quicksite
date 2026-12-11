@@ -43,19 +43,20 @@ window.QuickSiteAPI = (function() {
     // ============================================
     // Session token
     // ============================================
-    // The panel's session is the PHP session: the browser holds its cookie and
-    // the server holds everything else. The page is handed ONE value — the
-    // per-session token (QUICKSITE_CONFIG.token) — which every request sends
-    // back as `Authorization: Bearer`. It is not a credential on its own: the
-    // cookie is. Sending it is how a request proves it came from something that
-    // could READ this page, which is what stops another site driving the API
-    // through the visitor's browser.
+    // The panel's session is the user interface's: the browser holds its cookie
+    // and the server holds everything else. The page is handed ONE value — the
+    // token the user interface answered for it (QUICKSITE_CONFIG.token) — which
+    // every request sends back as `Authorization: Bearer`. It is not a
+    // credential on its own: the cookie is. Sending it is how a request proves
+    // it came from something that could READ this page, which is what stops
+    // another site driving the API through the visitor's browser.
     //
     // There is nothing to refresh and nothing to expire client-side. The
-    // session ends when the user signs out, when it goes idle, or when the
-    // account's session generation is bumped ("log out everywhere") — all of
-    // which surface as a 401 on the next call, which sends the user to login.
-    // Nothing auth-related touches localStorage/sessionStorage.
+    // session ends when the person signs out, when it reaches one of its limits,
+    // or when the account's sessions are all ended ("sign out everywhere") —
+    // all of which surface as a 401 on the next call, which sends the person to
+    // the sign-in page. Nothing of the session touches localStorage or
+    // sessionStorage.
 
     // In-memory session token, seeded from the server-rendered page config.
     let currentToken = (window.QUICKSITE_CONFIG && window.QUICKSITE_CONFIG.token) || null;
@@ -164,7 +165,7 @@ window.QuickSiteAPI = (function() {
     // misses is treated as project-scoped, so it gets a project marker, or is
     // refused client-side when no project is selected.
     const FALLBACK_GLOBAL_COMMANDS = [
-        'help', 'login', 'logoutSession', 'register',
+        'help',
         'listProjects', 'createProject', 'importProject', 'getLanguageList'
     ];
 
@@ -436,21 +437,16 @@ window.QuickSiteAPI = (function() {
                 return clientError('client.empty_response', nonJsonMessage(response.status), response.status);
             }
 
-            // A 401 with auth.invalid_credentials is a COMMAND-level credential
-            // check (e.g. the account password change's current password) — the session
-            // itself is alive, so surface it to the caller. Any other 401
-            // means the session is over (signed out, idle, or ended elsewhere)
-            // → login. An embedding platform that plugged its own token source
-            // gets one transparent retry through it first.
+            // A 401 means the session is over (signed out, past a limit, or
+            // ended elsewhere): the person goes to the sign-in page. An embedding
+            // platform that plugged its own token source gets one transparent
+            // retry through it first.
             if (response.status === 401) {
                 if (!_isRetry && customTokenSource) {
                     const fresh = await refreshAccessToken();
                     if (fresh) {
                         return request(command, method, data, urlParams, queryParams, true, opts);
                     }
-                }
-                if (result && result.code === 'auth.invalid_credentials') {
-                    return { ok: false, status: 401, data: result };
                 }
                 if (!redirectingToLogin) {
                     redirectingToLogin = true;
@@ -657,9 +653,6 @@ window.QuickSiteAPI = (function() {
                         return upload(command, formData, urlParams, true);
                     }
                 }
-                if (result && result.code === 'auth.invalid_credentials') {
-                    return { ok: false, status: 401, data: result };
-                }
                 if (!redirectingToLogin) {
                     redirectingToLogin = true;
                     clearToken();
@@ -864,9 +857,10 @@ window.QuickSiteAPI = (function() {
      * Call the panel's ACCOUNT endpoint (/admin/self).
      *
      * NOT commands. The command surface is a CLI for developing a project;
-     * managing the login you sign in with, getting into or out of a project, and
-     * looking a person up in order to invite them are operations on an ACCOUNT,
-     * so they are served here instead.
+     * an account's footprint and permissions, getting into or out of a project,
+     * and looking a person up in order to invite them are about a PERSON, so
+     * they are served here instead. (Signing in and out and an account's own
+     * operations are the account door's: see accountDoor().)
      *
      * Resolves with the same {ok, status, data} shape request() uses, so a
      * caller branches on `res.ok` and reads `res.data.data` / `res.data.message`
@@ -930,6 +924,140 @@ window.QuickSiteAPI = (function() {
             return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
         }
     }
+
+    // ============================================
+    // The account door
+    // ============================================
+
+    /**
+     * Ask the account door (/management/account/<name>): what is about a person
+     * alone is answered there by the installation's user interface, and is no
+     * command. Signing in and out, registering, the first run and an account's
+     * own operations go through here. The answer is JSON alone, and a session's
+     * cookie is set or cleared by the answer itself.
+     *
+     * Resolves with the {ok, status, data} shape request() uses, `data` being
+     * the answer's envelope: `data.code`, `data.message`, `data.data`,
+     * `data.errors`. It never rejects: a request that did not reach the server
+     * answers `ok: false` with `data.code` 'client.network_error'. A 401 is an
+     * answer like any other here (a refused sign-in is one): nothing is
+     * redirected.
+     *
+     * The page's token is sent when it has one, so that an operation for
+     * someone signed in is recognized; signing in needs none.
+     *
+     * @param {string} name - the operation, as the door names it: 'signIn', 'signOut', …
+     * @param {Object} [fields] - the fields it takes
+     * @returns {Promise<{ok: boolean, status: number, data: Object}>}
+     */
+    async function accountDoor(name, fields) {
+        const headers = { 'Content-Type': 'application/json', 'Accept-Language': QSPanelWords.lang };
+        const token = getToken();
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        try {
+            const response = await watchedFetch(`${config.apiBase}/account/${encodeURIComponent(name)}`, {
+                method: 'POST',
+                credentials: 'same-origin',   // the session's cookie is set, sent and cleared by the browser
+                headers: headers,
+                body: JSON.stringify(fields || {})
+            });
+            const body = await readResponseBody(response);
+            // Every answer of the door is an envelope ({status, code, …}). A 2xx
+            // that is not one did not come from the door, and is never read as
+            // a success: on an operation that deletes, a false success is the
+            // worst failure there is.
+            const fromDoor = body && typeof body === 'object'
+                && typeof body.status === 'number' && typeof body.code === 'string';
+            if (response.ok && !fromDoor) {
+                return clientError('client.unexpected_response', QSPanelWords.t('common.request.notAccount'), response.status);
+            }
+            return { ok: response.ok, status: response.status, data: body };
+        } catch (error) {
+            logRequestError('Account door request error:', error);
+            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
+        }
+    }
+
+    /**
+     * The sentence to show for an answer of the account door: the page's own
+     * word for the code when it names one, else the panel's word for the code
+     * (the `door` section: door.account.sign_in_refused, …), else the
+     * answer's own message. A password's minimum length and its byte limit are
+     * filled in from the answer; an answer that carries a wait says it after
+     * its sentence (door.wait), whatever its code.
+     *
+     * @param {{status: number, data: Object}} result - what accountDoor() resolved with
+     * @param {Object<string, string>} [own] - a page's own words, by code: {'account.password_refused': 'account.delete.wrongCredentials'}
+     * @returns {string}
+     */
+    function doorSays(result, own) {
+        const answer = (result && result.data) || {};
+        const code = typeof answer.code === 'string' ? answer.code : '';
+        const detail = (answer.data && typeof answer.data === 'object') ? answer.data : {};
+        const wait = Number(detail.retry_after) || 0;
+        const params = {
+            duration: wait > 0 && window.QuickSiteAdmin ? window.QuickSiteAdmin.durationText(wait) : '',
+            min_length: detail.min_length !== undefined ? QSPanelWords.number(Number(detail.min_length)) : '',
+            max_bytes: detail.max_bytes !== undefined ? QSPanelWords.number(Number(detail.max_bytes)) : ''
+        };
+        let text = '';
+        for (const path of [own && own[code], code && 'door.' + code]) {
+            if (path && QSPanelWords.has(path)) {
+                text = QSPanelWords.t(path, params);
+                break;
+            }
+        }
+        if (!text) {
+            text = answer.message || answer.error || QSPanelWords.t('common.error');
+        }
+        // No word for a code names a wait: an answer that carries one says it after its sentence.
+        if (wait > 0 && QSPanelWords.has('door.wait')) {
+            text += ' ' + QSPanelWords.t('door.wait', params);
+        }
+        return text;
+    }
+
+    /**
+     * The username just assigned to an account made in this browser, by
+     * registration or the first run: kept from the answer that created the
+     * account until the first sign-in here, `hours` hours at most, so that a
+     * closed tab does not lose the only copy its owner was shown. It is private
+     * to its owner: it is kept in this browser alone, and shown on the sign-in
+     * page alone.
+     */
+    const assignedLogin = {
+        /** How long a kept username lasts, in hours: the pages' words say the same figure. */
+        hours: 24,
+        key() {
+            return (window.QuickSiteStorageKeys && window.QuickSiteStorageKeys.assignedLogin) || 'qs_assigned_login';
+        },
+        /** Keep the username an answer just gave. A browser that refuses storage keeps none: the page that showed the answer was then the only copy. */
+        keep(login) {
+            try {
+                localStorage.setItem(this.key(), JSON.stringify({ login: String(login), at: Date.now() }));
+            } catch { /* storage refused */ }
+        },
+        /** The username kept, or '' when there is none; one older than `hours` is dropped. */
+        read() {
+            try {
+                const kept = JSON.parse(localStorage.getItem(this.key()) || 'null');
+                if (kept && typeof kept.login === 'string' && kept.login !== ''
+                    && typeof kept.at === 'number' && Date.now() - kept.at <= this.hours * 3600000) {
+                    return kept.login;
+                }
+            } catch { /* unreadable: as none */ }
+            this.forget();
+            return '';
+        },
+        /** Drop it: a sign-in succeeded in this browser. */
+        forget() {
+            try {
+                localStorage.removeItem(this.key());
+            } catch { /* storage refused */ }
+        }
+    };
 
     // ============================================
     // Write rate — what is left of each window
@@ -1101,9 +1229,15 @@ window.QuickSiteAPI = (function() {
         setProjectStar,
         setPanelMode,
 
-        // Account + membership self-service and directory lookups
+        // An account's footprint, membership self-service and directory lookups
         // (/admin/self) — not commands either. See accountRequest.
         accountRequest,
+
+        // The account door (/management/account/<name>): signing in and out,
+        // registering, the first run, an account's own operations.
+        accountDoor,
+        doorSays,
+        assignedLogin,
 
         // For a caller that hand-rolls its own fetch (the dashboard's Export,
         // which reads a ZIP stream rather than an envelope). Exported so it does

@@ -9,9 +9,15 @@
  *   localStorage.getItem(QuickSiteStorageKeys.aiKeysV2)
  */
 window.QuickSiteStorageKeys = Object.freeze({
-    // Auth / session — nothing auth-related touches browser storage. The
-    // session lives in an HttpOnly cookie the page cannot read, and the
-    // per-session token is in-memory + page-embedded.
+    // Auth / session — the session lives in an HttpOnly cookie the page cannot
+    // read, and the per-session token is held in memory (embedded in the page).
+    // The one auth-related value kept in browser storage is the note of a
+    // username just assigned, below.
+    // The username just assigned to an account made in this browser (by
+    // registration or the first run), as JSON {"login": "…", "at": <milliseconds>},
+    // kept until the first sign-in here and 24 hours at most. Read and written by
+    // QuickSiteAPI.assignedLogin alone.
+    assignedLogin:       'qs_assigned_login',
     adminPrefs:          'quicksite_admin_prefs',
     pendingMessage:      'quicksite_pending_message',
 
@@ -99,19 +105,4 @@ window.QuickSiteStorageKeys = Object.freeze({
     // box that shows the workflows the role cannot run. One per browser, for every
     // project. A missing or malformed part reads as unticked.
     workflowsOptions:    'qs_workflows_options',
-
-    // Operator update notice. Written only in a browser signed in as an account
-    // named in operator.php — nobody else runs update-notice.js at all.
-    //   updateCheckAt      epoch ms of the last update check, so a panel
-    //                      navigation does not spend a GitHub API call each time
-    //                      (unauthenticated GitHub allows 60/hour per address).
-    //   updateNoticeHidden the version string the operator dismissed. Stored as
-    //                      the VERSION, not a boolean, so the next release shows
-    //                      the notice again instead of staying dismissed forever.
-    //   updateLastSeen     the newest version the last check reported, so the
-    //                      banner can be re-shown inside the throttle window
-    //                      without spending another GitHub call.
-    updateCheckAt:       'qs_update_check_at',
-    updateNoticeHidden:  'qs_update_notice_hidden',
-    updateLastSeen:      'qs_update_last_seen',
 });

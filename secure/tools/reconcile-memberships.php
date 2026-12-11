@@ -1,10 +1,10 @@
 <?php
 /**
  * reconcile-memberships.php — brings every account's copy of its memberships
- * (its `projects` in users.php) back to what every project's roster says, and
- * marks an account's entry for a project that no longer exists as deleted. One
- * of the deployer's tools in this folder (see its README.md); the launcher,
- * tools.php, lists it by the three lines below.
+ * (the `projects` the engine keeps beside it) back to what every project's
+ * roster says, and marks an account's entry for a project that no longer exists
+ * as deleted. One of the deployer's tools in this folder (see its README.md);
+ * the launcher, tools.php, lists it by the three lines below.
  *
  * @qs-tool   reconcile-memberships
  * @qs-line   Reconcile every account's memberships against every project's roster
@@ -23,8 +23,8 @@
  *   - an account's member or pending entry for a project whose folder is gone
  *     becomes the `deleted` notice, as deleteProject's cascade marks it
  *     (qs_membership_mark_vanished()), the project's id standing for its name.
- * Each project is one users.php write, made only when something differs, under
- * the lock every writer of users.php takes. No roster is ever written.
+ * Each project is one write of the accounts' records, made only when something
+ * differs, under the lock every writer of them takes. No roster is ever written.
  *
  * WHY THIS IS A SCRIPT AND NOT A COMMAND: the command reconciles one project for
  * the people who manage it; every project at once is the installation's, which
@@ -79,7 +79,7 @@ if ($projects !== null) {
         $result = ($seen['changes'] === [] || $dryRun) ? $seen : qs_membership_reconcile_project($name, false, $today);
         if (!$result['ok']) {
             $report->add('projects/' . $name, ['state' => $result['error'] === 'members.unreadable' ? 'unreadable' : 'failed',
-                'why' => $result['error'] === 'members.unreadable' ? 'its roster could no longer be read' : 'users.php could not be written', 'bytes' => 0]);
+                'why' => $result['error'] === 'members.unreadable' ? 'its roster could no longer be read' : 'the accounts\' records could not be written', 'bytes' => 0]);
             continue;
         }
         rm_changes($report, $result['changes']);
@@ -92,7 +92,7 @@ if ($projects !== null) {
 $vanished = qs_membership_mark_vanished($dryRun, $today);
 rm_changes($report, $vanished['changes']);
 if (!$vanished['ok']) {
-    $report->add('management/config/users.php', ['state' => 'failed', 'why' => 'the deleted notices could not be written', 'bytes' => 0]);
+    $report->add('accounts', ['state' => 'failed', 'why' => 'the deleted notices could not be written', 'bytes' => 0]);
 }
 
 if (!$opts['quiet']) {

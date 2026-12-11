@@ -5,7 +5,7 @@
 // rather than at the ~48 sites that build one. A per-site fix is one whose
 // completeness cannot be proven — the static scan for those sites produced both
 // false positives ('files' => a COUNT) and false negatives (ZipUtilities'
-// zip_path, setupToken's path) — and it would miss the getData()/toArray()
+// zip_path among them) — and it would miss the getData()/toArray()
 // readers that /admin/api and CommandRunner use instead of send().
 require_once __DIR__ . '/../functions/publicPaths.php';
 // qs_is_development() — pre-init safe and dependency-free by construction, so

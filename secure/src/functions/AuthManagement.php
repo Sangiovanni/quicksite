@@ -1,43 +1,45 @@
 <?php
 /**
- * Authentication & CORS Management Functions
+ * Roles, memberships, permissions and CORS: the engine's own people functions.
  *
- * Handles caller authentication, role-based permissions, and CORS headers.
- * Credentials are username + password (users.php `password_hash`); the login
- * establishes a PHP session (SessionManagement.php) and per-request auth is
- * that session's cookie plus, for HTTP API callers, the per-session token it
- * carries in `Authorization: Bearer`. The username is PRIVATE (login-only);
- * public identity is the display `name` + the opaque user id — there is no
- * email field.
+ * Who calls is the user interface's to say (userInterface.php). The accounts,
+ * their passwords and their sessions are an implementation's, the shipped
+ * example's by default (<secure>/user-examples/). What stays here is what the
+ * engine still decides and keeps itself: the roles and what each grants, each
+ * project's roster and its copy beside each account, the permission check, and
+ * the CORS headers of the management API.
  */
 
-require_once __DIR__ . '/SessionManagement.php';
 require_once __DIR__ . '/opcacheHygiene.php';
-require_once __DIR__ . '/setupToken.php';
+// The user interface's contract, which the implementation's classes are written against: loaded here so that a
+// script that requires this file alone (a command-line tool) can still read an account's record.
+require_once __DIR__ . '/userInterface.php';
+// What these functions read and change of an account: loadUsersConfig(),
+// qs_user_record() and qs_users_mutate(), which hand a record over without a
+// username or a password's hash.
+require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
 
 /**
- * Load authentication configuration
+ * The CORS settings of the management API: <secure>/management/config/cors.php,
+ * made from its .example on a first request (public/init.php).
  *
- * @return array Auth configuration
+ * While the file is missing, or says `enabled` false, no CORS header is sent and
+ * no origin is refused here: a browser then lets no page of another origin read
+ * an answer, and a command still needs the session's token, which such a page
+ * cannot hold.
+ *
+ * @return array enabled, allowed_origins, allowed_methods, allowed_headers,
+ *               max_age, and the optional keys handleCors() reads
  */
-function loadAuthConfig(): array {
-    $configPath = SECURE_FOLDER_PATH . '/management/config/auth.php';
-
+function qs_cors_config(): array {
+    $configPath = SECURE_FOLDER_PATH . '/management/config/cors.php';
     if (!file_exists($configPath)) {
-        // Return default restrictive config if file missing
-        return [
-            'authentication' => [
-                'session'      => [],
-                'registration' => ['allow_self_registration' => false],
-            ],
-            'cors' => ['enabled' => false]
-        ];
+        return ['enabled' => false];
     }
-    
-    // Invalidate opcode cache if available (needed for dynamic config changes)
+    // Past the opcode cache, so an edit is seen by the next request.
     qs_opcache_invalidate($configPath);
-    
-    return require $configPath;
+    $config = require $configPath;
+    return is_array($config) ? $config : ['enabled' => false];
 }
 
 /**
@@ -125,43 +127,6 @@ function loadCategoriesConfig(): array {
 }
 
 /**
- * Load the user registry (token identities).
- *
- * @return array ['users' => [ userId => record ]]
- */
-function loadUsersConfig(): array {
-    $configPath = SECURE_FOLDER_PATH . '/management/config/users.php';
-
-    if (!file_exists($configPath)) {
-        return ['users' => []];
-    }
-
-    // Invalidate opcode cache if available (config changes must be seen live)
-    qs_opcache_invalidate($configPath);
-
-    return require $configPath;
-}
-
-/**
- * One account's record by its id, or null when no account has it.
- *
- * For the people files alone (this file and the panel's account functions):
- * the record holds the password's hash and the private username, so no
- * command, template or entry file is handed one. They hold a user id, and
- * ask a function of these files what they need to know of the account.
- *
- * Read from the accounts file at each call, never kept: a function that
- * calls it while it holds the accounts' lock reads what the lock holds.
- */
-function qs_user_record(string $userId): ?array {
-    if ($userId === '') {
-        return null;
-    }
-    $user = loadUsersConfig()['users'][$userId] ?? null;
-    return is_array($user) ? $user : null;
-}
-
-/**
  * Load a project's members.json (AUTHORITATIVE for access).
  * Defensive single-segment guard on $project; empty on anything unsafe.
  *
@@ -180,8 +145,8 @@ function loadProjectMembers(string $project): array {
 }
 
 /**
- * A user's authoritative role on a project (members.json, never the users.php
- * cache).
+ * A user's authoritative role on a project (members.json, never the account's
+ * `projects` cache).
  *
  * @return string|null role name, or null if the user is not a member
  */
@@ -191,11 +156,11 @@ function getUserRoleForProject(string $userId, string $project): ?string {
 }
 
 /**
- * Does this users.php `projects` cache entry describe a REAL membership?
+ * Does this entry of an account's `projects` cache describe a REAL membership?
  * The status mirror: entries carry `status` (pending_invite | pending_request
  * | member | refused | removed | deleted). Only 'member' entries may feed the
- * membership iterators below; a missing status means a legacy entry, which is
- * by definition a membership (readers default missing keys). This is a cheap
+ * membership iterators below; an entry with no status is by definition a
+ * membership (readers default missing keys). This is a cheap
  * pre-filter only — the AUTHORITATIVE members.json check stays the real gate.
  */
 function qs_cache_entry_is_member($entry): bool {
@@ -640,7 +605,7 @@ function qs_membership_note_role_change(string $userId, string $project, string 
 
 /**
  * Write ONE entry of a user's `projects` cache (the status mirror) through the
- * users.php writer — the single mirror-write path for the membership commands
+ * qs_users_mutate() — the single mirror-write path for the membership commands
  * $entry null = remove the entry. Mirror writes are SECONDARY: the failure
  * mode, by design, is silent success + error_log at the caller (access stays
  * correct by construction — members.json already committed;
@@ -749,7 +714,7 @@ function qs_membership_reconciled_entry($current, ?string $status, string $today
  * Every project folder is read. A roster that lists the account in an engaged state gets its
  * mirror entry (its date kept); an entry a readable roster contradicts is dropped, and so is a member
  * or pending entry of a project whose folder is gone; a notice is always kept. A project whose
- * members.json cannot be read keeps whatever entry the account holds for it. One users.php write,
+ * members.json cannot be read keeps whatever entry the account holds for it. One qs_users_mutate() write,
  * only when something differs; selected_project and every other field are left alone.
  *
  * @param int|null $now the clock (the date of a new entry); time() when null
@@ -758,7 +723,7 @@ function qs_membership_reconciled_entry($current, ?string $status, string $today
  */
 function qs_membership_sync_account(string $userId, ?int $now = null): ?bool {
     $today = date('Y-m-d', $now ?? time());
-    // The authority, read outside the users.php lock, as reconcileMemberships reads it: for each
+    // The authority, read outside the accounts' lock, as reconcileMemberships reads it: for each
     // readable roster, the account's status there (null when it lists the account in none).
     $readable = [];
     foreach (glob(SECURE_FOLDER_PATH . '/projects/*', GLOB_ONLYDIR) ?: [] as $dir) {
@@ -820,13 +785,13 @@ function qs_membership_project_gone(string $project): bool {
 }
 
 /**
- * The reconcile of ONE project, applied to a users.php array: every account's entry for $project
+ * The reconcile of ONE project, applied to the accounts' records: every account's entry for $project
  * brought to what its roster gives it ($desired, qs_membership_desired_statuses()), by the one rule
  * (qs_membership_reconciled_entry()): an engaged status gets its mirror entry (added or healed), a
  * notice is kept, an entry the roster contradicts is pruned. The rule of reconcileMemberships and of
  * the operator's `reconcile-memberships`, which calls it for every project.
  *
- * @param array $cfg the users.php array, changed in place
+ * @param array $cfg the records as qs_users_mutate() hands them, changed in place
  * @return array{counts: array<string, int>, changes: array<int, array{account: string, project: string, from: ?string, to: ?string, before: mixed, after: ?array}>}
  *         each change: the entry's status before and after (null: no entry), and the entries themselves
  */
@@ -888,10 +853,10 @@ function qs_membership_reconcile_users(array &$cfg, string $project, array $desi
 }
 
 /**
- * Reconcile every account's entry for ONE project against its roster, in one users.php write (the
- * write is made even when nothing differs, as the command always made it). A roster that cannot be
+ * Reconcile every account's entry for ONE project against its roster, in one qs_users_mutate() write
+ * (the write is made even when nothing differs). A roster that cannot be
  * read is never reconciled against: pruning every membership off a failed read would be the defect.
- * With $dryRun, users.php is read and nothing is written.
+ * With $dryRun, the records are read (loadUsersConfig()) and nothing is written.
  *
  * @return array{ok: bool, error?: string, counts?: array<string, int>, changes?: array}
  *         `error` is `members.unreadable` or `write_failed`
@@ -923,7 +888,7 @@ function qs_membership_reconcile_project(string $project, bool $dryRun = false, 
  * as deleteProject's cascade marks it: a member or pending entry becomes the `deleted` notice, dated
  * today. The cascade names the project by its display name, which went with the folder; the id
  * stands in for it, as the cascade's own does for an account that only asked to join. A notice is
- * kept as it is. One users.php write, only when something is marked; with $dryRun, none.
+ * kept as it is. One qs_users_mutate() write, only when something is marked; with $dryRun, none.
  *
  * @return array{ok: bool, error?: string, changes: array<int, array{account: string, project: string, from: string, to: string, before: mixed, after: array}>}
  */
@@ -1128,7 +1093,7 @@ function resolveDefaultProject(string $userId): ?string {
 
 /**
  * The project ids the user is genuinely a member of (authoritative members.json):
- * their users.php `projects` cache VERIFIED against members.json (a stale cache entry
+ * their account's `projects` cache VERIFIED against members.json (a stale cache entry
  * never lists a project they can't access), plus selected_project. For the "my projects"
  * editing picker. Sorted, deduped. Informational only — never an authz decision.
  *
@@ -1218,9 +1183,8 @@ function getGlobalCommands(): array {
 }
 
 /**
- * Expand a role's granted CATEGORIES to its full PROJECT command list.
- * Replaces the old flat roles.php['commands'] lookup; stable interface (callers
- * still receive a command array or null). Global commands (any-auth + the
+ * Expand a role's granted CATEGORIES to its full PROJECT command list: callers
+ * receive a command array, or null. Global commands (any-auth + the
  * owner-interim system.admin set) are layered on by getTokenPermissions, not here.
  *
  * @param string $roleName The role name
@@ -1299,714 +1263,6 @@ function isValidRole(string $roleName): bool {
 function isBuiltinRole(string $roleName): bool {
     $roles = loadRolesConfig();
     return ($roles[$roleName]['builtin'] ?? false) === true;
-}
-
-/**
- * A user's session GENERATION — the kill switch. Every session stamps the value
- * it saw at login; a session whose stamp no longer matches the record is dead.
- * Bumping the counter therefore ends every existing session of that user at
- * once, with no session index to maintain and nothing to clean up. Absent field
- * = generation 0, so an account minted before the field existed is valid.
- */
-function qs_user_generation(?array $user): int {
-    return (int)(($user['session_generation'] ?? 0));
-}
-
-/**
- * Bump a user's session generation: every session of theirs stops being
- * accepted on its next request. This is what "log out everywhere" does, and
- * what the account password change uses for containment (it then re-stamps the session that
- * performed the change, so only the OTHERS die).
- *
- * @return int|null the new generation, or null when the write failed
- */
-function qs_user_bump_generation(string $userId): ?int {
-    $next = null;
-    $ok = qs_users_mutate(function (array &$cfg) use ($userId, &$next) {
-        if (!isset($cfg['users'][$userId])) {
-            return false;
-        }
-        $next = qs_user_generation($cfg['users'][$userId]) + 1;
-        $cfg['users'][$userId]['session_generation'] = $next;
-        return true;
-    });
-    return ($ok === true) ? $next : null;
-}
-
-/**
- * Resolve the CALLER'S SESSION to a user — the cookie half of authentication.
- *
- * The session cookie names the session; the session names the user. The user
- * must still exist, must not be disabled, and the generation stamped into
- * the session at login must still match the record (the kill switch). A session
- * idle longer than `idle_ttl` is refused and its idle window is otherwise slid
- * forward as the caller works.
- *
- * A request a browser makes to the API must NOT be recognized by this alone —
- * a cookie travels on cross-site requests. validateBearerToken adds the
- * per-session token the caller can only know by having read a page of this
- * session. This function alone is right where no such request exists: a panel
- * page, and a preview answering a plain iframe navigation that carries no
- * header at all.
- *
- * The example implementation of the user interface is its one caller
- * (identify(), for a page; through validateBearerToken for the API). The
- * answer names the account and never holds its record.
- *
- * @return array ['valid'=>bool, 'userId'=>string|null, 'token'=>string|null,
- *                'error'=>string|null, 'code'=>string|null,
- *                'endsIn'=>int|null      seconds left before the session idles out,
- *                'remember'=>bool        the sign-in asked to be remembered,
- *                'renewed'=>bool         this call pushed the idle limit back,
- *                'sessionId'=>string|null the session's id, the cookie's value]
- */
-function qs_session_auth(): array {
-    $refuse = 'qs_session_refusal';
-
-    $session = qs_session_snapshot();
-    if ($session === null) {
-        return $refuse('Not signed in');
-    }
-
-    $knobs = qs_session_config();
-    $idle  = time() - $session['seen'];
-    if ($session['seen'] > 0 && $idle > $knobs['idle_ttl']) {
-        return $refuse('Session expired');
-    }
-
-    $userId = $session['uid'];
-    $user   = loadUsersConfig()['users'][$userId] ?? null;
-    if ($user === null) {
-        return $refuse('Session does not resolve to a user');
-    }
-    // Disabled user — every request of theirs is refused, on every
-    // session, from the moment the status changes. Note this SUSPENDS rather
-    // than REVOKES: the session file is refused, not destroyed, so flipping the
-    // status back to 'active' lets a session that has not idled out resume.
-    // Revoking is qs_user_bump_generation()'s job (below), and an operator who
-    // disables an account because they suspect it is compromised wants both —
-    // which is what users.php.example tells them.
-    if (($user['status'] ?? 'active') === 'disabled') {
-        return $refuse('User account is disabled', $userId);
-    }
-    // The kill switch: a stale stamp means the account revoked its sessions.
-    if ($session['gen'] !== qs_user_generation($user)) {
-        return $refuse('Session has been revoked', $userId);
-    }
-
-    // Slide the idle window, lazily — an ordinary request stays a lock-free
-    // read, and a session in active use never expires under its user.
-    $renewed = false;
-    if ($idle > (int)($knobs['idle_ttl'] / 10)) {
-        $renewed = qs_session_touch();
-    }
-
-    return ['valid' => true, 'userId' => $userId,
-            'token' => $session['token'], 'error' => null, 'code' => null,
-            'endsIn' => $renewed ? $knobs['idle_ttl'] : max(0, $knobs['idle_ttl'] - $idle),
-            'remember' => $session['remember'], 'renewed' => $renewed, 'sessionId' => (string) session_id()];
-}
-
-/**
- * The answer of a session that is not accepted: the one shape qs_session_auth()
- * and validateBearerToken() refuse with.
- */
-function qs_session_refusal(string $error, ?string $userId = null): array {
-    return ['valid' => false, 'userId' => $userId, 'token' => null,
-            'error' => $error, 'code' => 'auth.unauthorized',
-            'endsIn' => null, 'remember' => false, 'renewed' => false, 'sessionId' => null];
-}
-
-/**
- * Authenticate an HTTP API caller: the session cookie AND the per-session token
- * presented as `Authorization: Bearer <token>`.
- *
- * BOTH halves are required, and that is the point. The cookie alone would let
- * any page on the internet drive this API through a visitor's browser — it is
- * sent automatically on cross-site requests. The token alone grants nothing: it
- * is meaningless without the session it belongs to. Together they say "this
- * request was made by something that could read a page of this session", which
- * a foreign origin cannot do (it cannot read the page, and it cannot set an
- * Authorization header cross-origin without a preflight this install refuses).
- *
- * A non-browser client works the same way: `login` returns the token and sets
- * the cookie, so curl needs a cookie jar plus the header.
- *
- * @param string|null $authHeader The Authorization header value
- * @return array qs_session_auth()'s answer
- */
-function validateBearerToken(?string $authHeader): array {
-    $refuse = 'qs_session_refusal';
-
-    // No header provided
-    if (empty($authHeader)) {
-        return $refuse('Authorization header required');
-    }
-
-    // Check Bearer format
-    if (!preg_match('/^Bearer\s+(.+)$/iD', $authHeader, $matches)) {
-        return $refuse('Invalid Authorization header format. Use: Bearer <token>');
-    }
-
-    $auth = qs_session_auth();
-    if (!$auth['valid']) {
-        return $auth;
-    }
-
-    // Constant-time compare — the token is a secret the caller either has or
-    // does not, and a length-leaking comparison is free to avoid.
-    if (!hash_equals((string)$auth['token'], trim($matches[1]))) {
-        return $refuse('Invalid session token', $auth['userId']);
-    }
-    return $auth;
-}
-
-/**
- * Username shape rule: 3–32 chars, lowercase a-z / 0-9 / '_' / '-'.
- * The username is the PRIVATE login identifier (the email field was dropped —
- * a mailer-less system cannot verify or use one): it is never shown to other
- * users. Public identity = the display `name` + the opaque user id.
- */
-function qs_valid_username(string $username): bool {
-    return preg_match('/^[a-z0-9_-]{3,32}$/D', $username) === 1;
-}
-
-/**
- * A username for a new account. Two callers use it two ways: the first-run page
- * OFFERS it in an editable field (the operator may keep it or type their own),
- * and self-registration ASSIGNS it (qs_auth_attempt_register) — nobody registering
- * chooses a username at all.
- *
- * FULLY RANDOM, DELIBERATELY NOT DERIVED FROM THE DISPLAY NAME. The username is
- * the PRIVATE login identifier (see qs_valid_username above): nobody else is
- * shown it, and qs_user_create refuses a username equal to the display name for
- * exactly that reason. A suggestion built out of the name would hand back the
- * property the field exists to have — anyone who knows "Alice Martin" would know
- * to try `alice-martin` — so the generator is told nothing about the person.
- *
- * SHAPE: two lowercase letters, an underscore, six digits (`qk_483927`).
- * Nine characters, inside the 3–32 rule, and made only of characters the rule
- * allows, so what it returns always validates. Letters-then-digits reads as a
- * name rather than a hash, which matters because a human has to be able to see
- * it on one screen and type it on another. ~676 million combinations — not a
- * secret (the password is the secret), just not guessable from a display name.
- *
- * random_int(), not rand(): this is trivially cheap here and choosing the weaker
- * generator for an identifier is a habit worth not having. It can throw only if
- * the platform has no CSPRNG at all, which would already have broken session and
- * token minting; the caller gets the exception rather than a silent weak value.
- */
-function qs_suggest_username(): string {
-    $letters = 'abcdefghijklmnopqrstuvwxyz';
-    $prefix  = $letters[random_int(0, 25)] . $letters[random_int(0, 25)];
-    return $prefix . '_' . str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-}
-
-/**
- * Find a user by USERNAME (the private login identifier).
- * Case-insensitive; users without a username (externally managed ones) are
- * simply never matched. The returned record has its 'id' attached.
- *
- * @return array|null
- */
-function findUserByUsername(string $username): ?array {
-    $needle = strtolower(trim($username));
-    if ($needle === '') {
-        return null;
-    }
-    foreach (loadUsersConfig()['users'] ?? [] as $userId => $user) {
-        $candidate = $user['username'] ?? null;
-        if (is_string($candidate) && strtolower(trim($candidate)) === $needle) {
-            $user['id'] = (string)$userId;
-            return $user;
-        }
-    }
-    return null;
-}
-
-/**
- * The bcrypt cost of every password hash this install writes: 12, PHP 8.4's own
- * default. A convention, not a setting.
- *
- * WHY A NAMED COST. The login gate answers an unknown username by verifying
- * against a dummy hash, so that a real username and an unknown one take the same
- * time. That holds only while the dummy and the stored hashes share one cost,
- * and PASSWORD_DEFAULT promises none: PHP 8.4 raised its bcrypt cost from 10 to
- * 12. At 12 against 10, a real username is refused about 130 ms slower — one
- * request tells them apart. So the cost is named here, every hash is made at it
- * (qs_password_hash), the dummy is built from it (qs_password_dummy_hash), and a
- * hash made at any other cost converges on it at its account's next sign-in
- * (qs_password_needs_rehash).
- */
-const QS_PASSWORD_BCRYPT_COST = 12;
-
-/** Hash a password at the install's algorithm and cost. */
-function qs_password_hash(string $password): string {
-    return password_hash($password, PASSWORD_BCRYPT, ['cost' => QS_PASSWORD_BCRYPT_COST]);
-}
-
-/**
- * Was this stored hash made at anything but the install's algorithm and cost —
- * an older cost, another algorithm, a hash an operator generated by hand?
- */
-function qs_password_needs_rehash(string $hash): bool {
-    return password_needs_rehash($hash, PASSWORD_BCRYPT, ['cost' => QS_PASSWORD_BCRYPT_COST]);
-}
-
-/**
- * A hash no password matches, at the install's algorithm and cost — what the
- * login gate verifies against when there is no real hash to check.
- *
- * Built from the constant rather than written out, so it cannot drift from the
- * cost real hashes are made at. Verifying a bcrypt string costs 2^cost rounds
- * whatever its salt and digest say, and those two here are fixed text in
- * bcrypt's own alphabet: a 22-character salt, a 31-character digest.
- */
-function qs_password_dummy_hash(): string {
-    return sprintf('$2y$%02d$', QS_PASSWORD_BCRYPT_COST)
-        . 'QuickSiteTimingDummy..'
-        . 'NoPasswordEverVerifiesAgainstIt';
-}
-
-/**
- * Re-hash one account's password at the install's cost — called by the login
- * gate once a sign-in has proved the password, for a stored hash made at any
- * other cost or algorithm, so that account converges instead of staying
- * distinguishable by how long its refusals take.
- *
- * Written only while the stored hash is still the one just verified: a password
- * change that lands in between wins. Never fatal — if the new hash cannot be
- * made or written, the old one stays and the next sign-in tries again. Nothing
- * else on the record moves; the session generation in particular is untouched,
- * because nothing about the password changed.
- */
-function qs_password_rehash(string $userId, string $verifiedHash, string $password): void {
-    try {
-        $newHash = qs_password_hash($password);
-    } catch (Throwable $e) {
-        return;
-    }
-    qs_users_mutate(function (array &$cfg) use ($userId, $verifiedHash, $newHash) {
-        if (($cfg['users'][$userId]['password_hash'] ?? null) !== $verifiedHash) {
-            return false;
-        }
-        $cfg['users'][$userId]['password_hash'] = $newHash;
-        return true;
-    });
-}
-
-/**
- * THE login gate — shared by the `login` command and the admin panel's form so
- * there is exactly ONE credential-check path.
- *
- * It checks credentials and nothing else: establishing the session is the
- * caller's job (qs_session_establish), because only the caller knows whether
- * "remember me" was asked for and only the caller can still send headers.
- *
- * Refusals are deliberately uniform ('invalid_credentials' for unknown
- * username, wrong password, passwordless/externally-managed account, disabled
- * user) — no account-existence oracle. Verification is timing-equalized with
- * a dummy hash at the same algorithm and cost when the user has no usable
- * password (qs_password_dummy_hash).
- *
- * The attempt is admitted and counted by the throttle before anything is
- * verified (qs_login_throttle_admit), so a refusal needs nothing more recorded;
- * a success clears the count. The refusal that starts a wait carries it as
- * retry_after, as the next attempt's 'throttled' would: the fifth failure, and
- * the first after each wait, are told at once.
- *
- * @return array {ok:true, user:array}   (user has 'id' attached)
- *             | {ok:false, error:'invalid_credentials'|'throttled', retry_after?:int}
- */
-function qs_auth_attempt_login(string $username, string $password): array {
-    $username = trim($username);
-    if ($username === '' || $password === '') {
-        return ['ok' => false, 'error' => 'invalid_credentials'];
-    }
-
-    $wait = qs_login_throttle_admit($username, $starts);
-    if ($wait > 0) {
-        return ['ok' => false, 'error' => 'throttled', 'retry_after' => $wait];
-    }
-
-    $user = findUserByUsername($username);
-    $hash = is_array($user) ? ($user['password_hash'] ?? null) : null;
-
-    if (is_string($hash) && $hash !== '') {
-        $verified = password_verify($password, $hash);
-    } else {
-        // No such user / no local password: burn the same time as a real check.
-        password_verify($password, qs_password_dummy_hash());
-        $verified = false;
-    }
-
-    if (!$verified || ($user['status'] ?? 'active') === 'disabled') {
-        return $starts > 0
-            ? ['ok' => false, 'error' => 'invalid_credentials', 'retry_after' => $starts]
-            : ['ok' => false, 'error' => 'invalid_credentials'];
-    }
-
-    qs_login_throttle_clear($username);
-    if (qs_password_needs_rehash($hash)) {
-        qs_password_rehash((string)$user['id'], $hash, $password);
-    }
-    return ['ok' => true, 'user' => $user];
-}
-
-/**
- * Serialized read-modify-write on users.php — THE single users-registry writer
- * — createProject, register, the account password change, and the panel's own
- * selected-project write (secure/admin/functions/panelState.php) all come
- * through here. flock sidecar (temp+rename alone would let two simultaneous
- * writers lose an update) + temp + rename
- * (atomic swap for lock-free readers) + opcache_invalidate (readers must see
- * the new file immediately).
- *
- * @param callable $fn function(array &$cfg): mixed — receives the full
- *                     users.php array by reference. Return false to abort
- *                     WITHOUT writing; any other value is passed through
- *                     after a successful write.
- * @return mixed the callback's return value, or false on abort/lock/write failure
- */
-function qs_users_mutate(callable $fn) {
-    $path = SECURE_FOLDER_PATH . '/management/config/users.php';
-    $lock = @fopen($path . '.lock', 'c');
-    if ($lock === false) {
-        return false;
-    }
-    flock($lock, LOCK_EX);
-    try {
-        $cfg = loadUsersConfig(); // opcache-invalidated fresh read
-        $result = $fn($cfg);
-        if ($result === false) {
-            return false;
-        }
-        $content = "<?php\n/**\n * User Registry — stable userId => identity.\n * Engine plumbing (PHP). Atomic write (temp+rename).\n */\n\nreturn " . var_export($cfg, true) . ";\n";
-        $tmp = $path . '.tmp' . getmypid();
-        if (file_put_contents($tmp, $content, LOCK_EX) === false) {
-            @unlink($tmp);
-            return false;
-        }
-        if (!@rename($tmp, $path)) {
-            // Windows: a transient sharing violation (AV scan) can fail the swap once.
-            usleep(50000);
-            if (!@rename($tmp, $path)) {
-                @unlink($tmp);
-                return false;
-            }
-        }
-        qs_opcache_invalidate($path);
-        return $result;
-    } finally {
-        flock($lock, LOCK_UN);
-        fclose($lock);
-    }
-}
-
-/**
- * Mint a NEW user account — THE single identity-creation path (the identity
- * mirror of the login gate): the registration gate (the public `register`
- * command and the admin register page) and the first-run page all come through
- * here. Username uniqueness and the account cap are checked INSIDE the users.php
- * write lock (no TOCTOU) — which is what lets registration draw a username and
- * simply draw again when the one it drew is taken.
- *
- * The bcrypt hash (qs_password_hash) is computed BEFORE the lock: at
- * QS_PASSWORD_BCRYPT_COST it takes a fifth of a second or so, and the write lock
- * must not be held that long.
- *
- * THE FIRST ACCOUNT NEEDS A SETUP TOKEN. While the registry is EMPTY,
- * creating a user requires the install's first-run token (setupToken.php) —
- * proof that the caller can read a file under secure/. Enforced HERE, at the
- * single mint path, for the same reason name_equals_username is: every creation
- * route inherits it, so the public `register` command, an internal call, or any
- * future caller is gated identically and cannot bypass the first-run page.
- * $setupToken defaults to null so a caller that knows nothing about tokens
- * FAILS CLOSED on an empty registry rather than quietly minting an account.
- * The check runs INSIDE the users.php write lock, in the same critical section
- * as the creation, so two concurrent bootstrap attempts cannot both succeed.
- *
- * @param string|null $password   null/'' = externally managed (password_hash null)
- * @param int         $maxUsers   0 = unlimited; refused as 'full' under the lock
- * @param string|null $setupToken required while the registry is empty; must be
- *                                null once an account exists (bootstrap is over)
- * @return array {ok:true, userId:string, username:string} — username as stored
- *             | {ok:false, error:'invalid_username'|'name_equals_username'
- *                |'duplicate'|'full'|'store'|'setup_token'|'setup_complete'}
- */
-function qs_user_create(string $name, string $username, ?string $password, int $maxUsers = 0, ?string $setupToken = null): array {
-    $username = strtolower(trim($username));
-    if (!qs_valid_username($username)) {
-        return ['ok' => false, 'error' => 'invalid_username'];
-    }
-    // Display name: cap at 200 characters + control-strip.
-    $name = preg_replace('/[\x00-\x1F\x7F]/', '', mb_substr(trim($name), 0, 200));
-    // Privacy: the username is the PRIVATE login identifier; the public display
-    // name is shown to other users. Forbid them being equal (case-insensitive)
-    // so the public surface can never directly reveal a valid login identifier.
-    // Enforced HERE at the single mint path so every creation route inherits it.
-    // For registration this is the only check — the gate draws another username
-    // when it fires. For the first-run page it backstops the gate's own check
-    // against a control-char evasion: the name is compared AFTER control-strip.
-    if (strtolower($name) === $username) {
-        return ['ok' => false, 'error' => 'name_equals_username'];
-    }
-    $hash = ($password !== null && $password !== '') ? qs_password_hash($password) : null;
-    $userId = 'usr_' . bin2hex(random_bytes(16));
-
-    $error = null;
-    $bootstrap = false;
-    $result = qs_users_mutate(function (array &$cfg) use ($name, $username, $hash, $userId, $maxUsers, $setupToken, &$error, &$bootstrap) {
-        // THE BOOTSTRAP GATE — both conditions read under the write lock.
-        $bootstrap = ($cfg['users'] ?? []) === [];
-        if ($bootstrap) {
-            // No account exists: the ONLY authorisation is the first-run token.
-            // Absent, wrong, malformed and already-consumed all land here — the
-            // caller must report them identically (no oracle on which it was).
-            if ($setupToken === null || !qs_setup_token_verify($setupToken)) {
-                $error = 'setup_token';
-                return false;
-            }
-        } elseif ($setupToken !== null) {
-            // An account already exists, so bootstrap is over. Refusing a token
-            // here is what makes a lingering token file inert AND closes the
-            // race where two concurrent first-run submissions both pass.
-            $error = 'setup_complete';
-            return false;
-        }
-        if ($maxUsers > 0 && count($cfg['users'] ?? []) >= $maxUsers) {
-            $error = 'full';
-            return false;
-        }
-        foreach (($cfg['users'] ?? []) as $existing) {
-            $candidate = $existing['username'] ?? null;
-            if (is_string($candidate) && strtolower(trim($candidate)) === $username) {
-                $error = 'duplicate';
-                return false;
-            }
-        }
-        $cfg['users'][$userId] = [
-            'name'               => $name,
-            'username'           => $username,
-            'status'             => 'active',
-            'password_hash'      => $hash,
-            'session_generation' => 0, // the kill switch's starting stamp
-            'selected_project'   => null,
-            'projects'           => [],
-        ];
-        return true;
-    });
-
-    if ($result === true) {
-        // Consumed only AFTER users.php is on disk. Burning it inside the
-        // callback would strand the deployer permanently if the write then
-        // failed: token gone, still no account. The window this leaves is
-        // harmless — the registry is no longer empty, so the token is already
-        // refused by the 'setup_complete' branch above.
-        if ($bootstrap) {
-            qs_setup_token_consume();
-        }
-        return ['ok' => true, 'userId' => $userId, 'username' => $username];
-    }
-    return ['ok' => false, 'error' => $error ?? 'store'];
-}
-
-/**
- * THE FIRST-RUN GATE — the bootstrap sibling of qs_auth_attempt_login /
- * qs_auth_attempt_register, so the first-run page holds no rules of its own.
- *
- * Reached ONLY while the user registry is empty. Authorisation is the install's
- * setup token, which the deployer obtains by reading a file under secure/ —
- * see setupToken.php. This gate does the throttling and the friendly
- * validation; qs_user_create() re-verifies the token under the write lock as
- * the authoritative check (the same gate-then-mint-path pattern the project
- * already uses for name_equals_username).
- *
- * Order matters. An incomplete form is answered first and costs no budget — it
- * guessed nothing. The token is then checked AFTER the throttle has admitted and
- * counted the attempt, so guessing costs budget, and BEFORE the password policy,
- * so someone guessing tokens learns nothing about the install's rules. A token
- * that verifies clears the count: the caller has proved what the throttle
- * guards, so nothing refused after that point — a username that does not fit, a
- * password too short, a creation that lost a race — was a guess. A wrong token
- * whose refusal starts a wait carries it as retry_after.
- *
- * Public self-registration is NOT consulted here. Creating the first account is
- * an installation step, not self-registration, and it must work on a default
- * install where allow_self_registration is false.
- *
- * @return array {ok:true, userId:string}
- *             | {ok:false, error:'setup_complete'|'throttled'|'missing_fields'
- *                |'invalid_token'|'invalid_username'|'name_equals_username'
- *                |'password_too_short'|'server',
- *                retry_after?:int, min_length?:int}
- */
-function qs_auth_attempt_setup(string $name, string $username, string $password, string $token): array {
-    if ((loadUsersConfig()['users'] ?? []) !== []) {
-        return ['ok' => false, 'error' => 'setup_complete'];
-    }
-
-    $name = trim($name);
-    $username = strtolower(trim($username));
-    if ($name === '' || $username === '' || $password === '' || trim($token) === '') {
-        return ['ok' => false, 'error' => 'missing_fields'];
-    }
-
-    // Keyed per CALLER, not per install: a single throttle key would let any
-    // stranger lock the deployer out of their own first-run page. Brute force is
-    // not the defence here (256 bits of entropy is) — this is a noise damper. The
-    // caller is its address as every per-address limit counts it (an IPv6 one by
-    // its first 64 bits), and the attempt joins that address's sign-in count too.
-    $throttleKey = 'setup:' . qs_client_address_key();
-    $wait = qs_login_throttle_admit($throttleKey, $starts);
-    if ($wait > 0) {
-        return ['ok' => false, 'error' => 'throttled', 'retry_after' => $wait];
-    }
-
-    if (!qs_setup_token_verify($token)) {
-        // Counted when admitted. The refusal that starts a wait carries it, as the
-        // next attempt's 'throttled' would: it depends on the caller's count alone.
-        return $starts > 0
-            ? ['ok' => false, 'error' => 'invalid_token', 'retry_after' => $starts]
-            : ['ok' => false, 'error' => 'invalid_token'];
-    }
-    qs_login_throttle_clear($throttleKey);
-
-    $cfg = qs_registration_config();
-    if (!qs_valid_username($username)) {
-        return ['ok' => false, 'error' => 'invalid_username'];
-    }
-    // The public display name must differ from the private login identifier
-    // (see qs_user_create — the mint path re-checks after control-strip).
-    if (strtolower($name) === $username) {
-        return ['ok' => false, 'error' => 'name_equals_username'];
-    }
-    if (mb_strlen($password) < $cfg['min_password_length']) {
-        return ['ok' => false, 'error' => 'password_too_short', 'min_length' => $cfg['min_password_length']];
-    }
-
-    $created = qs_user_create($name, $username, $password, $cfg['max_users'], $token);
-    if ($created['ok']) {
-        // FIRST RUN, and the only moment it can happen: give this account the
-        // projects QuickSite shipped (nobody owns them yet — see firstRun.php)
-        // and name it in the operator list. Deliberately AFTER the account is on
-        // disk and deliberately non-fatal: the account must stay usable even if
-        // a directory refuses a write, because the panel is where the deployer
-        // would fix that.
-        require_once __DIR__ . '/firstRun.php';
-        qs_first_run_bootstrap($created['userId']);
-        return ['ok' => true, 'userId' => $created['userId']];
-    }
-    switch ($created['error']) {
-        case 'setup_token':
-            // Lost a race with a concurrent consumer, or the file vanished
-            // between this gate and the lock. Same uniform answer.
-            return ['ok' => false, 'error' => 'invalid_token'];
-        case 'setup_complete':
-            // Someone else finished the bootstrap first.
-            return ['ok' => false, 'error' => 'setup_complete'];
-        case 'name_equals_username':
-            return ['ok' => false, 'error' => $created['error']];
-        default:
-            return ['ok' => false, 'error' => 'server'];
-    }
-}
-
-/**
- * How many usernames one registration may draw before it gives up. A convention,
- * not a setting: qs_suggest_username() has ~676 million names, so even a second
- * draw is rare, and the bound exists so the loop provably ends. Reaching it fails
- * closed — nothing is created.
- */
-const QS_REGISTER_USERNAME_DRAWS = 5;
-
-/**
- * THE registration gate — shared by the public `register` command and the admin
- * register page (the qs_auth_attempt_login pattern): ONE flag-check +
- * flood-control + creation path.
- *
- * NOBODY CHOOSES THE USERNAME. This gate draws one (qs_suggest_username) and
- * mints the account through qs_user_create(), which checks that it is free under
- * the users.php write lock. A drawn name that is taken — or that happens to
- * equal the display name — is drawn again, up to QS_REGISTER_USERNAME_DRAWS
- * times; running out fails closed as 'server'. So a caller supplies no
- * identifier to probe, and a collision happens on a name the caller never sees:
- * there is no taken username to report, or to hide. A taken name costs one more
- * bcrypt (qs_user_create hashes before it takes its lock), so a collision shows
- * as time — which says only that some name nobody asked for was taken.
- *
- * The stored username comes back in the result, because the person registering
- * needs it to sign in and has no other way to learn it. It is the PRIVATE login
- * identifier: a caller hands it to that person — the command's response, the
- * panel's own pre-sign-in session — and to nothing else: never a URL, a log, or
- * a cookie of its own.
- *
- * Flood control counts the REGISTRATION, not the draws, and is admitted before
- * anything is drawn (qs_registration_throttle_admit): one attempt against the
- * caller's IP whatever happens next, and a place in the install-wide hourly cap
- * that only a real creation keeps — every other ending hands it back.
- *
- * Self-registration NEVER bootstraps an install. It passes no setup token, so on
- * an EMPTY registry the mint path refuses it and this gate reports
- * 'setup_required' (while self-registration is off, 'registration_disabled'
- * answers first) — the first account is created only through the first-run
- * page, whose authorisation is a file under secure/. That keeps
- * allow_self_registration meaning exactly what it says ("the public register
- * endpoint is open") and leaves ONE unauthenticated account-creating surface
- * during bootstrap instead of two.
- *
- * @return array {ok:true, userId:string, username:string}
- *             | {ok:false, error:'registration_disabled'|'registration_closed'
- *                |'setup_required'|'missing_fields'|'password_too_short'
- *                |'throttled'|'server', retry_after?:int, min_length?:int}
- */
-function qs_auth_attempt_register(string $name, string $password): array {
-    $cfg = qs_registration_config();
-    if (!$cfg['allow_self_registration']) {
-        return ['ok' => false, 'error' => 'registration_disabled'];
-    }
-    $name = trim($name);
-    if ($name === '' || $password === '') {
-        return ['ok' => false, 'error' => 'missing_fields'];
-    }
-    if (mb_strlen($password) < $cfg['min_password_length']) {
-        return ['ok' => false, 'error' => 'password_too_short', 'min_length' => $cfg['min_password_length']];
-    }
-
-    $hour = null;
-    $wait = qs_registration_throttle_admit($cfg, $hour); // once per registration, however many draws
-    if ($wait > 0) {
-        return ['ok' => false, 'error' => 'throttled', 'retry_after' => $wait];
-    }
-
-    // The hourly place just reserved is kept only by a real creation; every
-    // other way out of this block hands it back, an exception included.
-    $created = null;
-    try {
-        for ($draw = 0; $draw < QS_REGISTER_USERNAME_DRAWS; $draw++) {
-            $created = qs_user_create($name, qs_suggest_username(), $password, $cfg['max_users']);
-            if ($created['ok']) {
-                return ['ok' => true, 'userId' => $created['userId'], 'username' => $created['username']];
-            }
-            if ($created['error'] === 'duplicate' || $created['error'] === 'name_equals_username') {
-                continue; // this name cannot be the new account's — draw another
-            }
-            if ($created['error'] === 'full') {
-                return ['ok' => false, 'error' => 'registration_closed'];
-            }
-            if ($created['error'] === 'setup_token') {
-                // Empty registry: this install has not been bootstrapped yet, and
-                // registration is not the way to do it (see the note above).
-                return ['ok' => false, 'error' => 'setup_required'];
-            }
-            return ['ok' => false, 'error' => 'server'];
-        }
-        return ['ok' => false, 'error' => 'server'];
-    } finally {
-        if (!($created['ok'] ?? false)) {
-            qs_registration_throttle_release($hour);
-        }
-    }
 }
 
 /**
@@ -2132,8 +1388,7 @@ function getTokenPermissions(string $userId): array {
  * @return bool True if origin is allowed, false otherwise
  */
 function handleCors(?string $origin): bool {
-    $config = loadAuthConfig();
-    $corsConfig = $config['cors'] ?? [];
+    $corsConfig = qs_cors_config();
     
     // CORS disabled
     if (!($corsConfig['enabled'] ?? false)) {

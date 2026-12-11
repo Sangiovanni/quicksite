@@ -9,8 +9,8 @@
  * the caller's behalf.
  *
  * There are three of them today:
- *   - public/admin/api/index.php    read-only helper arms (form options, the
- *                                   update check)
+ *   - public/admin/api/index.php    read-only helper arms (form options and
+ *                                   installation-wide lookups)
  *   - public/admin/state/index.php  the panel's own per-user state (writes)
  *   - public/admin/self/index.php   the account and its project memberships
  *

@@ -160,6 +160,33 @@ if (!function_exists('qs_caller_token')) {
     }
 }
 
+if (!function_exists('qs_user_offers')) {
+    /**
+     * What the user interface offers this request, as it answered the engine: the operations on now, by the names the account door answers them under; whether the first account still waits; where to sign in elsewhere; whether registering asks for a login; where a person's account is elsewhere.
+     *
+     * A page is shown, and a part of it drawn, only while what it needs is
+     * offered: the panel reads this as it draws. Where no request was asked
+     * about (a tool, a script), nothing is offered.
+     *
+     * @return array{operations: list<string>, first_run: bool, sign_in_elsewhere: string|null, login_chosen: bool, account_elsewhere: string|null}
+     */
+    function qs_user_offers(): array
+    {
+        return \QuickSite\Caller::current()?->offers
+            ?? ['operations' => [], 'first_run' => false, 'sign_in_elsewhere' => null, 'login_chosen' => false, 'account_elsewhere' => null];
+    }
+}
+
+if (!function_exists('qs_user_offered')) {
+    /**
+     * Whether the user interface offers this request an operation, by the name the account door answers it under.
+     */
+    function qs_user_offered(string $operation): bool
+    {
+        return in_array($operation, qs_user_offers()['operations'], true);
+    }
+}
+
 if (!function_exists('qs_user_crash')) {
     /**
      * Answers the crash answer for a fault of the user interface, in the entry's own shape, and ends the request; the line that says what is wrong goes to PHP's error log.

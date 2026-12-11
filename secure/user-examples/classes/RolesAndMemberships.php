@@ -68,4 +68,88 @@ final class RolesAndMemberships implements UserAccess
             throw new RuntimeException('the selected project could not be saved');
         }
     }
+
+    /**
+     * Returns the projects a person owns, each with its id, its name and how many members it has: what blocks the deletion of their account.
+     *
+     * A project has one owner, and only its owner may transfer or delete it:
+     * a project whose owner's account is gone could never be owned or deleted
+     * again. So the person transfers or deletes each first.
+     *
+     * @return list<array{project: string, name: string, member_count: int}>
+     */
+    public function owned(string $userId): array
+    {
+        require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
+        $owned = [];
+        foreach ($this->projectIds() as $project) {
+            $roster = \loadProjectMembers($project);
+            if (($roster['owner'] ?? null) === $userId) {
+                $owned[] = ['project' => $project, 'name' => \qs_project_display_name($project), 'member_count' => count($roster['members'] ?? [])];
+            }
+        }
+        return $owned;
+    }
+
+    /**
+     * Takes a person out of every project's roster, before their account goes: their membership, an invitation addressed to them, their own request to join; returns how many of each went, and the reason of the first roster that could not be written, or null.
+     *
+     * What names them inside an entry about someone else, as the one who
+     * invited or proposed, is left: removing it would destroy a third
+     * person's pending invitation. A roster that can't be written stops the
+     * pass there: an account half taken out is worse than a deletion refused
+     * and tried again.
+     *
+     * @return array{failure: string|null, memberships: int, invitations: int}
+     */
+    public function forget(string $userId): array
+    {
+        $memberships = 0;
+        $invitations = 0;
+        foreach ($this->projectIds() as $project) {
+            $roster = \loadProjectMembers($project);
+            if (!isset($roster['members'][$userId]) && !isset($roster['invitations'][$userId])) {
+                continue;
+            }
+            $member = false;
+            $invited = false;
+            $failure = null;
+            $written = \qs_members_mutate($project, static function (array &$held) use ($userId, &$member, &$invited) {
+                if (isset($held['members'][$userId])) {
+                    unset($held['members'][$userId]);
+                    $member = true;
+                }
+                if (isset($held['invitations'][$userId])) {
+                    unset($held['invitations'][$userId]);
+                    $invited = true;
+                }
+                return $member || $invited;
+            }, $failure);
+            if ($written !== true) {
+                if ($failure === null) {
+                    // Nothing was left to take out after all: another request did it meanwhile.
+                    continue;
+                }
+                error_log('QuickSite, the example of the user interface: a person could not be taken out of the project ' . $project . ' (' . $failure . '): their account is not deleted.');
+                return ['failure' => (string) $failure, 'memberships' => $memberships, 'invitations' => $invitations];
+            }
+            $memberships += $member ? 1 : 0;
+            $invitations += $invited ? 1 : 0;
+        }
+        return ['failure' => null, 'memberships' => $memberships, 'invitations' => $invitations];
+    }
+
+    /**
+     * Returns the id of every project's folder.
+     *
+     * @return list<string>
+     */
+    private function projectIds(): array
+    {
+        $ids = [];
+        foreach (glob(dirname(__DIR__, 2) . '/projects/*', GLOB_ONLYDIR) ?: [] as $folder) {
+            $ids[] = basename($folder);
+        }
+        return $ids;
+    }
 }

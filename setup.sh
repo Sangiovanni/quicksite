@@ -23,7 +23,7 @@
 #   3. URL space            — serve from a subdirectory (http://domain/web/)
 #   4. Environment          — production (default) or development
 #   5. Self-registration    — may visitors create their own accounts?
-#   6. Setup token          — read the first-run credential off disk
+#   6. Setup key            — read the first-run credential off disk
 #   7. Storage quotas       — per-account size and upload-rate ceilings
 #   8. Command console      — offer the raw command runner at /admin/command?
 #   9. Default language     — the language a new project starts in
@@ -32,13 +32,14 @@
 #  11. Embed security page  — show the embed policy's page in the panel?
 #
 # Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5 and
-# 7-11 write config files under the secure folder. Item 6 only reads.
+# 7-11 write config files under the secure folder: items 5 and 10 the account
+# settings, user/settings/accounts.php. Item 6 only reads.
 #
 # Before anything else, it checks the PHP version: older than 8.3, it stops.
 #
 # WHAT THIS SCRIPT CANNOT DO: create your account. No account exists yet, so
 # there is nobody to be one. That happens in the browser at /admin/, and the
-# setup token (item 6) is what authorises it — see the notes there.
+# setup key (item 6) is what authorises it — see the notes there.
 # ==========================================================
 
 set -euo pipefail
@@ -308,8 +309,8 @@ maybe_place_landing_page() {
 #
 # Created from the shipped .example the first time setup runs, and NEVER
 # overwritten afterwards, so a deployer's own edits are safe (same rule as
-# auth.php / roles.php, which the engine copies from their .example on first
-# load). An absent file means the strictest sandbox — every embed blocked — so
+# roles.php, which the engine copies from its .example on first load). An
+# absent file means the strictest sandbox — every embed blocked — so
 # the .example ships the YouTube default (the host projects most commonly embed).
 ensure_embed_policy() {
     local cfg_dir; cfg_dir="$(CONFIG_DIR)"
@@ -349,18 +350,90 @@ env_label() {
     esac
 }
 
-# 'true' | 'false' | '' when auth.php has not been created yet.
+# The account settings (items 5 and 10). The deployer's accounts.php returns
+# only the keys it changes; every other key keeps the value of the shipped
+# accounts.php.example, which is never edited.
+SETTINGS_FILE() { echo "$SECURE_DIR/user/settings/accounts.php"; }
+SETTINGS_SHIPPED() { echo "$SECURE_DIR/user-examples/settings/accounts.php.example"; }
+
+# The value on a key's own line in file $1 — optional spaces, the quoted key,
+# =>, the value, a comma — or '' when the file or the line is absent. A
+# commented-out line does not start with the key, so it never counts.
+setting_in() {
+    local file="$1" key="$2" line
+    [ -f "$file" ] || { echo ""; return 0; }
+    line=$(grep -E "^[[:space:]]*'$key'[[:space:]]*=>[[:space:]]*[^,]*[^,[:space:]][[:space:]]*," "$file" 2>/dev/null | head -n 1 || true)
+    if [[ "$line" =~ =\>[[:space:]]*([^,]*[^,[:space:]])[[:space:]]*, ]]; then
+        echo "${BASH_REMATCH[1]}"
+    else
+        echo ""
+    fi
+}
+
+# What applies for a key: the deployer's line when it has one, the shipped
+# file's line otherwise, $2 when neither file sets it.
+setting_applies() {
+    local v
+    v="$(setting_in "$(SETTINGS_FILE)" "$1")"
+    [ -n "$v" ] || v="$(setting_in "$(SETTINGS_SHIPPED)" "$1")"
+    [ -n "$v" ] || v="$2"
+    echo "$v"
+}
+
+# Sets key $1 to the PHP value $2 in the deployer's accounts.php: replaces the
+# key's line when the file has one, or inserts it just before the closing ];.
+# No other line changes. The folders and the file are created when missing,
+# not world-readable, and given to the web server's account when the ownership
+# fix above found one. Fails when the file has no closing ];.
+setting_write() {
+    local key="$1" value="$2" file dir tmp d
+    file="$(SETTINGS_FILE)"; dir="$(dirname "$file")"
+    for d in "$(dirname "$dir")" "$dir"; do
+        if [ ! -d "$d" ]; then
+            ( umask 027; mkdir "$d" ) || return 1
+            if [ -n "${WEB_USER:-}" ]; then chown "$WEB_USER:$WEB_USER" "$d" 2>/dev/null || true; fi
+        fi
+    done
+    if [ ! -f "$file" ]; then
+        ( umask 027
+          printf '%s\n' '<?php' \
+            "// The settings of the accounts and sessions this installation changes. Each key here replaces the shipped value" \
+            "// (<secure>/user-examples/settings/accounts.php.example); a key left out keeps it." \
+            'return [' '];' > "$file" ) || return 1
+        if [ -n "${WEB_USER:-}" ]; then chown "$WEB_USER:$WEB_USER" "$file" 2>/dev/null || true; fi
+    fi
+    tmp="$file.setup.$$"
+    # BINMODE=3: a gawk built for Windows would otherwise drop the CR of a line
+    # ending in CRLF; every other awk reads it as an ordinary variable.
+    if ! ( umask 027; awk -v BINMODE=3 -v key="$key" -v line="    '$key' => $value," -v q="'" '
+        BEGIN { pat = "^[ \t]*" q key q "[ \t]*=>[ \t]*[^,]*[^, \t][ \t]*,"; hit = 0; at = 0 }
+        { all[NR] = $0
+          if ($0 ~ pat) { all[NR] = line; hit = 1 }
+          else if ($0 ~ /^[ \t]*\];[ \t\r]*$/) at = NR }
+        END { if (!hit && !at) exit 3
+              for (i = 1; i <= NR; i++) { if (!hit && i == at) print line; print all[i] } }
+        ' "$file" > "$tmp" ); then
+        rm -f "$tmp"
+        return 1
+    fi
+    # Written through, not moved: the file keeps its owner and its mode.
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
+}
+
+# 'true' | 'false' as they apply, or anything else the deployer wrote.
 selfreg_current() {
-    first_capture "$(CONFIG_DIR)/auth.php" \
-        "'allow_self_registration'[[:space:]]*=>[[:space:]]*\\([a-zA-Z]*\\)"
+    setting_applies register false
 }
 
 selfreg_label() {
-    local v; v="$(selfreg_current)"
-    case "$v" in
-        true)  echo -e "${YELLOW}on${NC}   ${DIM}(anyone may create an account at /admin/register)${NC}" ;;
-        false) echo -e "off" ;;
-        *)     echo -e "off  ${DIM}(default — auth.php not created yet)${NC}" ;;
+    local v src=""
+    v="$(selfreg_current)"
+    [ -n "$(setting_in "$(SETTINGS_FILE)" register)" ] || src="default — accounts.php does not set it"
+    case "$(printf '%s' "$v" | tr '[:upper:]' '[:lower:]')" in
+        true)  echo -e "${YELLOW}on${NC}   ${DIM}(${src:+$src; }anyone may create an account at /admin/register)${NC}" ;;
+        false) if [ -n "$src" ]; then echo -e "off  ${DIM}($src)${NC}"; else echo -e "off"; fi ;;
+        *)     echo -e "${YELLOW}?${NC}    ${YELLOW}(value unreadable — check accounts.php)${NC}" ;;
     esac
 }
 
@@ -483,28 +556,22 @@ deflang_label() {
     fi
 }
 
-# The idle sign-out auth.php sets, in seconds, or '' when auth.php has not been
-# created yet or sets none. Read from its own line, which starts with the key, as
-# quota_setting reads its settings: a value the file's comments quote is not it.
+# The idle sign-out the deployer's accounts.php sets, in minutes, as written, or
+# '' when it sets none.
 idle_current() {
-    local file line
-    file="$(CONFIG_DIR)/auth.php"
-    [ -f "$file" ] || { echo ""; return 0; }
-    line=$(grep -E "^[[:space:]]*'idle_ttl'[[:space:]]*=>" "$file" 2>/dev/null | head -n 1 || true)
-    if [[ "$line" =~ =\>[[:space:]]*([0-9]+)[[:space:]]*, ]]; then
-        echo "${BASH_REMATCH[1]}"
-    else
-        echo ""
-    fi
+    setting_in "$(SETTINGS_FILE)" session_idle_minutes
 }
 
-# What the engine applies: auth.php's value, 1 day without one, never under its
-# 5-minute minimum (qs_session_config()).
+# Is $1 a whole number of minutes the engine accepts: 5 to 43200 (30 days)?
+idle_in_range() {
+    [[ "$1" =~ ^[0-9]{1,5}$ ]] && [ $((10#$1)) -ge 5 ] && [ $((10#$1)) -le 43200 ]
+}
+
+# What applies, in minutes: the deployer's value, the shipped one without it,
+# 1 day when neither file sets one.
 idle_effective() {
-    local v; v="$(idle_current)"
-    [ -n "$v" ] || v=86400
-    [ "$v" -ge 300 ] || v=300
-    echo "$v"
+    local v; v="$(setting_applies session_idle_minutes 1440)"
+    if idle_in_range "$v"; then echo $((10#$v)); else echo 1440; fi
 }
 
 # Seconds in the largest unit that holds them whole — 86400 is "1 day", 5400 is
@@ -519,20 +586,18 @@ idle_words() {
     if [ "$n" -eq 1 ]; then echo "1 $unit"; else echo "$n ${unit}s"; fi
 }
 
-# ABSENT MEANS 1 DAY. The label tells "no auth.php yet" from "an auth.php that sets
-# none", and says when a value is under the minimum the engine raises it to.
+# ABSENT MEANS THE SHIPPED VALUE, 1 day. The label tells "accounts.php sets it"
+# from "the shipped value applies", and says when a value is one the engine
+# refuses: a number of minutes outside 5 to 43200 stops QuickSite until it is
+# fixed.
 idle_label() {
-    if [ ! -f "$(CONFIG_DIR)/auth.php" ]; then
-        echo -e "1 day  ${DIM}(default — auth.php not created yet)${NC}"
-        return
-    fi
     local v; v="$(idle_current)"
     if [ -z "$v" ]; then
-        echo -e "1 day  ${DIM}(default — auth.php does not set it)${NC}"
-    elif [ "$v" -lt 300 ]; then
-        echo -e "5 minutes  ${YELLOW}(auth.php says $(idle_words "$v"); the engine never goes below 5 minutes)${NC}"
+        echo -e "$(idle_words $(( $(idle_effective) * 60 )))  ${DIM}(default — accounts.php does not set it)${NC}"
+    elif ! idle_in_range "$v"; then
+        echo -e "${YELLOW}?${NC}  ${YELLOW}(accounts.php says $v; the engine accepts 5 to 43200 minutes — check accounts.php)${NC}"
     else
-        echo -e "$(idle_words "$v")"
+        echo -e "$(idle_words $(( 10#$v * 60 )))"
     fi
 }
 
@@ -1023,9 +1088,7 @@ item_environment() {
 # Item 5 — self-registration
 # ==========================================================
 item_selfreg() {
-    local cfg_dir; cfg_dir="$(CONFIG_DIR)"
-    local live="$cfg_dir/auth.php"
-    local example="$cfg_dir/auth.php.example"
+    local live; live="$(SETTINGS_FILE)"
 
     echo ""
     echo -e "${BOLD}Self-registration${NC}"
@@ -1035,12 +1098,12 @@ item_selfreg() {
     echo "  off  accounts are created by you, from the panel. This is the"
     echo "       default, and what a private install wants."
     echo "  on   anyone who can reach /admin/register can make an account,"
-    echo "       subject to the per-IP and per-hour limits in auth.php."
+    echo "       subject to the per-address and per-hour limits in accounts.php."
     echo ""
     echo -e "  Currently: $(selfreg_label)"
     echo ""
     echo -e "  ${DIM}Either way, the FIRST account is created from the first-run page${NC}"
-    echo -e "  ${DIM}using the setup token — self-registration never bootstraps an${NC}"
+    echo -e "  ${DIM}using the setup key — self-registration never bootstraps an${NC}"
     echo -e "  ${DIM}install.${NC}"
     echo ""
 
@@ -1052,27 +1115,16 @@ item_selfreg() {
         [yY]|[yY][eE][sS]) VALUE="true" ;;
     esac
 
-    if [ ! -d "$cfg_dir" ]; then
-        echo -e "  ${RED}✗ Error: config folder not found:${NC} $cfg_dir"
+    if [ ! -d "$SECURE_DIR" ]; then
+        echo -e "  ${RED}✗ Error: secure folder not found:${NC} $SECURE_DIR"
         return 0
     fi
 
-    # auth.php does not exist yet on a fresh clone — the engine creates it from
-    # the .example on the first page load. Creating it here is the same copy,
-    # done earlier; the engine's copy is create-if-absent and leaves ours alone.
-    if [ ! -f "$live" ]; then
-        if [ -f "$example" ]; then
-            cp "$example" "$live"
-        else
-            echo -e "  ${RED}✗ Error: neither auth.php nor auth.php.example is present${NC}"
-            echo "    $cfg_dir"
-            return 0
-        fi
-    fi
+    # accounts.php does not exist on a fresh clone: it is created holding this
+    # one key, and every other key keeps the shipped value.
+    setting_write register "$VALUE" || true
 
-    sed -i "s#'allow_self_registration'[[:space:]]*=>[[:space:]]*[a-zA-Z]*#'allow_self_registration' => $VALUE#" "$live"
-
-    if [ "$(selfreg_current)" = "$VALUE" ]; then
+    if [ "$(setting_in "$live" register)" = "$VALUE" ]; then
         if [ "$VALUE" = "true" ]; then
             echo -e "  ${GREEN}✓${NC} Self-registration: ${BOLD}on${NC}"
             echo -e "  ${YELLOW}⚠ /admin/register is now open to anyone who can reach it.${NC}"
@@ -1081,102 +1133,105 @@ item_selfreg() {
         fi
     else
         echo -e "  ${RED}✗ Could not set the value automatically.${NC}"
-        echo "    Edit this file by hand and set 'allow_self_registration' => $VALUE:"
+        echo "    Edit this file by hand and set 'register' => $VALUE:"
         echo "    $live"
     fi
 }
 
 # ==========================================================
-# Item 6 — show my setup token
+# Item 6 — show my setup key
 # ==========================================================
 item_token() {
-    local token_file; token_file="$(CONFIG_DIR)/setup-token.txt"
+    local key_file; key_file="$SECURE_DIR/data/user-examples/setup-key.txt"
+    local accounts_file; accounts_file="$SECURE_DIR/data/user-examples/accounts.json"
 
     echo ""
-    echo -e "${BOLD}Setup token${NC}"
+    echo -e "${BOLD}Setup key${NC}"
     echo ""
     echo "  QuickSite ships no default password. The first account is created"
     echo "  in the browser, and what proves you are the person who installed"
     echo "  this — rather than a passer-by who found the address — is being"
-    echo "  able to read a file on the server. That file is the token."
+    echo "  able to read a file on the server. That file holds the key."
     echo ""
 
-    if [ ! -f "$token_file" ]; then
-        # THE ORDERING THAT SURPRISES PEOPLE. The token is minted by the engine
-        # when the first-run page renders, not by this script. On a fresh clone
-        # it genuinely does not exist yet, and printing an empty value here
-        # would look like a broken install.
-        echo -e "  ${YELLOW}The token has not been created yet.${NC}"
+    if [ ! -f "$key_file" ]; then
+        # THE ORDERING THAT SURPRISES PEOPLE. The key is written by the engine
+        # when the first-run page is opened, not by this script, and removed
+        # when the first account is made. No file means one of the two, and
+        # printing an empty value here would look like a broken install.
+        echo -e "  ${YELLOW}There is no setup key on disk.${NC} That means one of two things:"
         echo ""
-        echo "  It is written the first time the admin panel is loaded. Do this,"
-        echo "  in this order:"
+        echo "  - The first-run page has not been opened yet. The key is written"
+        echo "    the first time the admin panel is opened in a browser while no"
+        echo "    account exists. Do this, in this order:"
         echo ""
-        echo -e "    1. Point your vhost DocumentRoot at ${BOLD}$PUBLIC_FOLDER_NAME/${NC} and"
-        echo "       restart your web server."
+        echo -e "      1. Point your vhost DocumentRoot at ${BOLD}$PUBLIC_FOLDER_NAME/${NC} and"
+        echo "         restart your web server."
         if [ -n "$PUBLIC_SPACE" ]; then
-            echo -e "    2. Open ${BOLD}http://your-domain/$PUBLIC_SPACE/admin/${NC} in a browser."
+            echo -e "      2. Open ${BOLD}http://your-domain/$PUBLIC_SPACE/admin/${NC} in a browser."
         else
-            echo -e "    2. Open ${BOLD}http://your-domain/admin/${NC} in a browser."
+            echo -e "      2. Open ${BOLD}http://your-domain/admin/${NC} in a browser."
         fi
-        echo "       Leave the page open — it is the form you will fill in."
-        echo "    3. Come back here and choose this item again."
+        echo "         Leave the page open — it is the form you will fill in."
+        echo "      3. Come back here and choose this item again."
         echo ""
-        echo "  Expected location:"
-        echo "    $token_file"
+        echo "  - The first account exists already. The key is removed the moment"
+        echo "    it is created, and the first-run page is gone for good. Sign in"
+        echo "    at /admin/ instead."
+        echo ""
+        echo "  Expected location of the key:"
+        echo "    $key_file"
+        echo ""
+        echo -e "  ${DIM}Lost the password? There is no reset from here. Delete${NC}"
+        echo -e "  ${DIM}$accounts_file${NC}"
+        echo -e "  ${DIM}and the installation asks for a first account again — every${NC}"
+        echo -e "  ${DIM}account goes with it.${NC}"
         return 0
     fi
 
-    # ⚠ EXISTS BUT UNREADABLE IS NOT "ALREADY USED". The engine mints this file
-    # as the WEB SERVER's user and chmods it 0600 (setupToken.php), so on a real
-    # Linux host it belongs to php-fpm rather than to whoever runs this script.
-    # `-f` above still succeeds — that needs only search permission on the
-    # directory — and the `cat` below then fails silently behind its `|| true`,
-    # leaving an empty value that fails the shape test and lands in the
-    # "already been used" branch. A live token was reported as spent, with
-    # nothing pointing at permissions. Windows never showed it: chmod is a no-op
-    # there, which is why this only appears on a deployed install.
-    if [ ! -r "$token_file" ]; then
-        echo -e "  ${YELLOW}The token exists, but this account cannot read it.${NC}"
+    # ⚠ EXISTS BUT UNREADABLE IS NOT "NO KEY". The engine writes this file as the
+    # WEB SERVER's user, so on a real Linux host it may belong to php-fpm rather
+    # than to whoever runs this script, owner-only. `-f` above still succeeds —
+    # that needs only search permission on the directory — and the `cat` below
+    # would fail silently behind its `|| true`, leaving an empty value that fails
+    # the shape test. Windows never shows it: chmod is a no-op there, which is
+    # why this only appears on a deployed install.
+    if [ ! -r "$key_file" ]; then
+        echo -e "  ${YELLOW}The key exists, but this account cannot read it.${NC}"
         echo ""
         echo "  It is created by the web server and is owner-only, so it belongs"
         echo "  to the PHP-FPM user and not to you:"
         echo ""
-        echo "    $(ls -l "$token_file" 2>/dev/null || echo "$token_file")"
+        echo "    $(ls -l "$key_file" 2>/dev/null || echo "$key_file")"
         echo "    you are $(id -un 2>/dev/null || echo 'this shell user')"
         echo ""
         echo "  Read it as that user, or with elevated rights:"
         echo ""
-        echo -e "    ${BOLD}sudo cat $token_file${NC}"
+        echo -e "    ${BOLD}sudo cat $key_file${NC}"
         echo ""
-        echo -e "  ${DIM}This is not a broken install — the token is live and the${NC}"
+        echo -e "  ${DIM}This is not a broken install — the key is live and the${NC}"
         echo -e "  ${DIM}first-run form will accept it.${NC}"
         return 0
     fi
 
-    local RAW TOKEN
-    RAW="$(cat "$token_file" 2>/dev/null || true)"
-    TOKEN="$(echo "$RAW" | tr -d '[:space:]')"
+    local RAW KEY
+    RAW="$(cat "$key_file" 2>/dev/null || true)"
+    KEY="$(echo "$RAW" | tr -d '[:space:]')"
 
-    if echo "$TOKEN" | grep -qE '^[0-9a-f]{64}$'; then
-        echo -e "  ${GREEN}Your setup token:${NC}"
+    if echo "$KEY" | grep -qE '^[0-9a-f]{64}$'; then
+        echo -e "  ${GREEN}Your setup key:${NC}"
         echo ""
-        echo -e "    ${BOLD}$TOKEN${NC}"
+        echo -e "    ${BOLD}$KEY${NC}"
         echo ""
         echo "  Paste it into the first-run form at /admin/. It is used once and"
-        echo "  destroyed the moment your account is created."
+        echo "  removed the moment your account is created."
     else
-        # Consumed: qs_setup_token_consume() overwrites the value with a marker
-        # before unlinking, so anything here that is not token-shaped means the
-        # bootstrap is over.
-        echo -e "  ${YELLOW}This token has already been used.${NC}"
+        echo -e "  ${YELLOW}The key file does not hold a key.${NC}"
         echo ""
-        echo "  An account exists on this installation, so the first-run page is"
-        echo "  gone for good and the token grants nothing. Sign in at /admin/"
-        echo "  instead."
+        echo "  A key is one line of 64 characters, each 0-9 or a-f. Delete the"
+        echo "  file and open the first-run page again to have a new one written:"
         echo ""
-        echo -e "  ${DIM}Lost the password? There is no reset from here. Delete${NC}"
-        echo -e "  ${DIM}$(CONFIG_DIR)/users.php${NC}"
-        echo -e "  ${DIM}to start the bootstrap over — every account goes with it.${NC}"
+        echo "    $key_file"
     fi
 }
 
@@ -1472,32 +1527,29 @@ item_deflang() {
 # ==========================================================
 # Item 10 — idle sign-out
 # ==========================================================
-# How long a session may go unused before the panel signs it out: auth.php's
-# session.idle_ttl, in seconds. The login page states it under "Keep me signed
-# in". A free-text value, so Enter KEEPS what is there (item 9's rule). The
-# answer is a number and m, h or d, at least 5 minutes — the engine's own
-# minimum — and written as seconds.
+# How long a session may go unused before the panel signs it out: the key
+# session_idle_minutes of accounts.php, in minutes. A free-text value, so
+# Enter KEEPS what is there (item 9's rule). The answer is a number and m, h
+# or d, from 5 minutes to 30 days — the range the engine accepts — and
+# written as minutes.
 #
-# ABSENT MEANS 1 DAY, and choosing 1 day when auth.php does not exist yet LEAVES
-# IT ABSENT (item 9's rule). Otherwise auth.php is created from its .example as
-# item 5 creates it, and only the number on the idle_ttl line changes.
+# ABSENT MEANS THE SHIPPED VALUE, and choosing that value when accounts.php does
+# not set the key LEAVES IT UNSET (item 9's rule). Otherwise the key's line is
+# written as item 5 writes its own.
 item_idle() {
-    local cfg_dir; cfg_dir="$(CONFIG_DIR)"
-    local live="$cfg_dir/auth.php"
-    local example="$cfg_dir/auth.php.example"
+    local live; live="$(SETTINGS_FILE)"
 
     echo ""
     echo -e "${BOLD}Idle sign-out${NC}"
     echo ""
-    echo "  How long the admin panel may go unused before it signs you out. Ticking"
-    echo "  \"Keep me signed in\" keeps a session across browser restarts, never past"
-    echo "  this limit; the login page states it under that box."
+    echo "  How long the admin panel may go unused before it signs you out. A session"
+    echo "  survives a browser restart, never this limit."
     echo ""
     echo -e "  Currently: $(idle_label)"
     echo ""
 
     local ANSWER
-    read -r -p "  Sign out after how long without using the panel? A number and m, h or d (Enter keeps $(idle_words "$(idle_effective)")): " ANSWER || true
+    read -r -p "  Sign out after how long without using the panel? A number and m, h or d (Enter keeps $(idle_words $(( $(idle_effective) * 60 )))): " ANSWER || true
     local VALUE="${ANSWER:-}"
     VALUE="${VALUE//[[:space:]]/}"
     VALUE="$(printf '%s' "$VALUE" | tr '[:upper:]' '[:lower:]')"
@@ -1513,53 +1565,44 @@ item_idle() {
         return 0
     fi
     # 10#: a leading zero is a decimal digit here, not octal
-    local NUM=$((10#${BASH_REMATCH[1]})) MULT=60
+    local NUM=$((10#${BASH_REMATCH[1]})) MULT=1
     case "${BASH_REMATCH[2]}" in
-        h) MULT=3600 ;;
-        d) MULT=86400 ;;
+        h) MULT=60 ;;
+        d) MULT=1440 ;;
     esac
-    local SECS=$((NUM * MULT))
+    local MINS=$((NUM * MULT))
 
-    if [ "$SECS" -lt 300 ]; then
+    if [ "$MINS" -lt 5 ]; then
         echo -e "  ${RED}✗ The shortest idle sign-out is 5 minutes.${NC}"
         echo "    Nothing was written."
         return 0
     fi
-
-    if [ ! -d "$cfg_dir" ]; then
-        echo -e "  ${RED}✗ Error: config folder not found:${NC} $cfg_dir"
+    if [ "$MINS" -gt 43200 ]; then
+        echo -e "  ${RED}✗ The longest idle sign-out is 30 days.${NC}"
+        echo "    Nothing was written."
         return 0
     fi
 
-    if [ "$SECS" -eq 86400 ] && [ ! -f "$live" ]; then
+    if [ ! -d "$SECURE_DIR" ]; then
+        echo -e "  ${RED}✗ Error: secure folder not found:${NC} $SECURE_DIR"
+        return 0
+    fi
+
+    if [ -z "$(idle_current)" ] && [ "$MINS" -eq "$(idle_effective)" ]; then
         echo ""
-        echo -e "  ${GREEN}✓${NC} Idle sign-out stays 1 day — auth.php left absent, which is what a"
-        echo "    fresh install has."
+        echo -e "  ${GREEN}✓${NC} Idle sign-out stays $(idle_words $((MINS * 60))) — the shipped value; accounts.php"
+        echo "    left without the key, which is what a fresh install has."
         return 0
     fi
 
-    # auth.php does not exist yet on a fresh clone — item 5 says why creating it
-    # here is safe.
-    if [ ! -f "$live" ]; then
-        if [ -f "$example" ]; then
-            cp "$example" "$live"
-        else
-            echo -e "  ${RED}✗ Error: neither auth.php nor auth.php.example is present${NC}"
-            echo "    $cfg_dir"
-            return 0
-        fi
-    fi
+    setting_write session_idle_minutes "$MINS" || true
 
-    # Anchored to start-of-line, and only the number changes: the key's spacing and
-    # the comment after it stay. '#' as the delimiter — item 4 says why.
-    sed -i "s#^\([[:space:]]*'idle_ttl'[[:space:]]*=>[[:space:]]*\)[0-9][0-9]*#\1$SECS#" "$live"
-
-    if [ "$(idle_current)" = "$SECS" ]; then
-        echo -e "  ${GREEN}✓${NC} Idle sign-out: ${BOLD}$(idle_words "$SECS")${NC}"
+    if [ "$(idle_current)" = "$MINS" ]; then
+        echo -e "  ${GREEN}✓${NC} Idle sign-out: ${BOLD}$(idle_words $((MINS * 60)))${NC}"
         echo -e "  ${DIM}  Every session follows it from its next request.${NC}"
     else
         echo -e "  ${RED}✗ Could not set the value automatically.${NC}"
-        echo "    Edit this file by hand and set 'idle_ttl' => $SECS:"
+        echo "    Edit this file by hand and set 'session_idle_minutes' => $MINS:"
         echo "    $live"
     fi
 }
@@ -1682,7 +1725,7 @@ show_menu() {
     echo "    3) Change the URL space / prefix"
     echo "    4) Switch environment (development / production)"
     echo "    5) Turn self-registration on / off"
-    echo "    6) Show my setup token"
+    echo "    6) Show my setup key"
     echo "    7) Storage quotas (per user)"
     echo "    8) Offer / withhold the command console (/admin/command)"
     echo "    9) Default language for new projects"
@@ -1766,11 +1809,11 @@ echo "  Next steps:"
 echo "    1. Point your vhost DocumentRoot at the public folder"
 echo "    2. Restart your web server"
 echo "    3. Load http://your-domain/admin/ once — this creates the config"
-echo "       files and mints your setup token"
+echo "       files and writes your setup key"
 echo "    4. On nginx: the page that appears tells you which file to include"
 echo "       in your server block; add it and reload nginx. On Apache: nothing"
 echo "       to do."
-echo "    5. Run ./setup.sh again and choose item 6 to read your setup token,"
+echo "    5. Run ./setup.sh again and choose item 6 to read your setup key,"
 echo "       then create your first account on the /admin/ page."
 echo ""
 echo "  That first account becomes the owner of the starter project, so the"

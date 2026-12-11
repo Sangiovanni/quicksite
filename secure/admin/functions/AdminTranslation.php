@@ -10,6 +10,14 @@ class AdminTranslation {
     private static ?AdminTranslation $instance = null;
     /** Whether this request's language is its Accept-Language header alone (the panel's JSON endpoints). */
     private static bool $fromHeaderOnly = false;
+    /**
+     * The cookie that keeps the language a person picked for the panel, in this browser: a language code, nothing
+     * about anyone. It is the browser's choice, kept whether or not someone is signed in, so that the sign-in page
+     * speaks the language picked before it.
+     */
+    private const LANGUAGE_COOKIE = 'qs_admin_lang';
+    /** How long the choice is kept, in seconds: a year from the last time it was made. */
+    private const LANGUAGE_COOKIE_AGE = 31536000;
     private array $translations = [];
     private string $currentLang = 'en';
     private string $fallbackLang = 'en';
@@ -33,8 +41,6 @@ class AdminTranslation {
     /**
      * The panel's JSON endpoints (/admin/api, /admin/self, /admin/state) answer in the language the panel's own request
      * names: api.js sends the panel's language as Accept-Language. Called by qs_admin_json_boot() before any word is read.
-     * The session is never opened for it: those endpoints read the sign-in through a closed snapshot, and opening the
-     * session for a word would lock and write it on every call.
      */
     public static function takeLanguageFromHeader(): void {
         self::$fromHeaderOnly = true;
@@ -69,47 +75,23 @@ class AdminTranslation {
             return;
         }
 
-        // The admin language rides the SAME session as the login — a bare
-        // session_start() here would open PHP's DEFAULT session instead, giving
-        // the panel a second cookie and, worse, leaving $_SESSION pointing at
-        // the wrong session for anything that reads the login afterwards.
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-
-        // WRITE mode only when this request actually has something to write, or
-        // a session to write it into. This runs on EVERY admin page render,
-        // including anonymous ones: booting for write unconditionally minted a
-        // session — file, cookie and all — for every visitor who so much as
-        // loaded the login page, which is one half of how anonymous sessions
-        // pile up on disk. Reading a preference needs no session of its own.
-        $switching = !empty($_GET['lang']) && is_string($_GET['lang'])
-                     && $this->isValidLanguage($_GET['lang']);
-        if ($switching || qs_session_present()) {
-            qs_session_boot(true);
-        } else {
-            qs_session_boot(false); // read-only; false simply means "anonymous"
-        }
-
-        // URL parameter has HIGHEST priority (user clicking language switcher).
-        // is_string: a query parameter arrives as whatever the caller sent, and
-        // `?lang[]=x` is an ARRAY. Passing it to isValidLanguage(string) raised an
-        // uncaught TypeError — a fatal on every admin page, this one included,
-        // i.e. reachable with no credentials at all.
+        // The address has the last word (a person picking a language in the panel's menu), and the choice is
+        // kept for the pages that follow. is_string: a query parameter arrives as whatever the caller sent, and
+        // `?lang[]=x` is an ARRAY, which isValidLanguage(string) would refuse with an uncaught TypeError.
         if (!empty($_GET['lang']) && is_string($_GET['lang'])) {
             $requestedLang = $_GET['lang'];
             if ($this->isValidLanguage($requestedLang)) {
                 $this->currentLang = $requestedLang;
-                $_SESSION['admin_lang'] = $requestedLang;
+                self::keepLanguage($requestedLang);
                 return;
             }
         }
 
-        // Then check session. Re-validated rather than trusted: it is only ever
-        // written from a checked value above, but a session written BEFORE that
-        // check existed would otherwise keep its bad value alive for the life of
-        // the session.
-        if (!empty($_SESSION['admin_lang']) && is_string($_SESSION['admin_lang'])
-            && $this->isValidLanguage($_SESSION['admin_lang'])) {
-            $this->currentLang = $_SESSION['admin_lang'];
+        // Then the choice this browser kept. Checked as any value a client sends: the cookie is the browser's to
+        // hold, and what it holds becomes a file's name.
+        $kept = $_COOKIE[self::LANGUAGE_COOKIE] ?? null;
+        if (is_string($kept) && $kept !== '' && $this->isValidLanguage($kept)) {
+            $this->currentLang = $kept;
             return;
         }
 
@@ -198,19 +180,23 @@ class AdminTranslation {
     }
 
     /**
-     * Set current language
+     * Keep a language as this browser's choice: the panel's own cookie, for the panel's pages alone, never readable
+     * by a script, sent over HTTPS only where the page was. Nothing is sent once the page has begun to leave.
      */
-    public function setLanguage(string $lang): void {
-        if ($this->isValidLanguage($lang)) {
-            $this->currentLang = $lang;
-            // Storing a preference is a deliberate write, so ask for a session
-            // that can hold one: detectLanguage() opens the session read-only
-            // for a visitor who has none, and a write into a closed session is
-            // discarded without a word.
-            qs_session_boot(true);
-            $_SESSION['admin_lang'] = $lang;
-            $this->loadTranslations();
+    private static function keepLanguage(string $lang): void {
+        if (headers_sent()) {
+            return;
         }
+        require_once SECURE_FOLDER_PATH . '/src/functions/requestRuntime.php';
+        $path = defined('BASE_URL') ? parse_url(rtrim(BASE_URL, '/') . '/admin', PHP_URL_PATH) : null;
+        setcookie(self::LANGUAGE_COOKIE, $lang, [
+            'expires'  => time() + self::LANGUAGE_COOKIE_AGE,
+            // The panel's own base, so that an installation under a URL space scopes the cookie to its real prefix.
+            'path'     => is_string($path) && $path !== '' ? $path : '/admin',
+            'secure'   => qs_request_is_https(), // the one scheme test, as every cookie
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 
     /**
