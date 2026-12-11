@@ -1,8 +1,9 @@
 <?php
 /**
  * The placeholders a page fills when it is served — `{{param:NAME}}` (this address's values), `{{resolved:NAME}}`
- * (what the server-side resolver fetched for this request) and the system ones (`{{__lang}}` and friends, below):
- * one definition of what they mean, which both surfaces call.
+ * (what the server-side resolver fetched for this request), the system ones (`{{__lang}}` and friends, below) and,
+ * in an attribute, `{{word:KEY}}` (a word of the site in the page's language): one definition of what they mean,
+ * which both surfaces call.
  *
  * ⚠ THESE ARE REQUEST-TIME PLACEHOLDERS, not compile-time ones. Their values
  * are not knowable when a page is compiled: a param comes from the URL that is
@@ -36,6 +37,31 @@ require_once __DIR__ . '/projectLanguage.php';
 // A translation's markers: read in a text node, removed from a title (qs_page_title()). A build carries both files.
 require_once __DIR__ . '/textMarkers.php';
 
+if (!defined('QS_WORD_PLACEHOLDER')) {
+    /**
+     * A word of the site named in an attribute: `{{word:KEY}}`, KEY a translation key as an attribute names one
+     * (Translator::isAttributeKey(): dot-separated parts of letters, digits and underscores). An address that
+     * differs by language names its word, as a link to a site with one address per language does.
+     */
+    define('QS_WORD_PLACEHOLDER', '\{\{word:([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+)\}\}');
+}
+
+if (!function_exists('qs_attribute_word_keys')) {
+    /**
+     * The keys an attribute's value names through `{{word:KEY}}`, in order, each once: the words a page shows
+     * through its attributes (the site's used keys count them, the sources read each language's).
+     *
+     * @return list<string>
+     */
+    function qs_attribute_word_keys(string $value): array
+    {
+        if (strpos($value, '{{word:') === false || preg_match_all('/' . QS_WORD_PLACEHOLDER . '/', $value, $m) === 0) {
+            return [];
+        }
+        return array_values(array_unique($m[1]));
+    }
+}
+
 if (!function_exists('qs_fill_placeholders')) {
     /**
      * Every placeholder of a text filled in one pass, from the text as written: no value is read again (the
@@ -48,6 +74,11 @@ if (!function_exists('qs_fill_placeholders')) {
      *   {{__name;key=value;…}}   in an attribute alone ($languageSwitch given): {{__current_page;lang=xx}} is
      *                            this page's address in that language, any other the system value of its name;
      *                            in a text it stays as written
+     *   {{word:KEY}}             in an attribute alone ($languageSwitch given): the site's word at KEY in the
+     *                            page's language (Translator::lookup(), the language both surfaces loaded); a key
+     *                            with no word, and any in a text, stays as written. Filled before the caller
+     *                            checks an address (UrlPolicy), so a word holding a refused address is refused
+     *                            as a written one is
      *
      * @param string        $text           the text, as its author wrote it
      * @param array|null    $system         the system values' context (qs_system_placeholders()), or null:
@@ -63,8 +94,14 @@ if (!function_exists('qs_fill_placeholders')) {
         }
         $map = null;
         return preg_replace_callback(
-            '/\{\{(?:(__\w+)(;[^}]+)?|resolved:([a-zA-Z_][a-zA-Z0-9_.]*)|param:([a-zA-Z_][a-zA-Z0-9_]*))\}\}/',
+            '/\{\{(?:(__\w+)(;[^}]+)?|resolved:([a-zA-Z_][a-zA-Z0-9_.]*)|param:([a-zA-Z_][a-zA-Z0-9_]*))\}\}|' . QS_WORD_PLACEHOLDER . '/',
             static function (array $m) use ($system, $routeParams, &$resolved, $languageSwitch, &$map): string {
+                if (($m[5] ?? '') !== '') {
+                    if ($languageSwitch === null || !class_exists('Translator', false)) {
+                        return $m[0];
+                    }
+                    return Translator::lookup($m[5]) ?? $m[0];
+                }
                 if (($m[4] ?? '') !== '') {
                     return isset($routeParams[$m[4]]) ? (string) $routeParams[$m[4]] : $m[0];
                 }

@@ -52,7 +52,7 @@
         },
         "policy": {
             "title": "Politique des cookies",
-            "intro": "Cette page liste les données de stockage que ce site utilise, générée à partir du registre de stockage du site.",
+            "intro": "Cette page liste ce que ce site garde dans votre navigateur.",
             "change_preferences": "Modifier mes préférences de cookies",
             "col_key": "Nom dans votre navigateur",
             "col_scope": "Stockage",
@@ -82,8 +82,7 @@
             "oauth_session_description": "Sécurise une connexion pendant son passage par le fournisseur, et conserve votre session de connexion sur le serveur.",
             "oauth_user_retention": "14 jours, ou jusqu'à votre déconnexion",
             "oauth_user_description": "Vous garde connecté après une connexion via un fournisseur. Il n'est enregistré que lorsque vous vous connectez.",
-            "none": "Le registre de stockage de ce site ne déclare aucune donnée de stockage.",
-            "disclaimer": "Ce résumé est généré à partir du registre de stockage du site et fourni à titre de transparence. Il ne constitue pas un avis juridique — faites réaliser votre propre vérification juridique."
+            "none": "Le registre de stockage de ce site ne déclare aucune donnée de stockage."
         }
     },
     "freshStart": {
@@ -112,11 +111,59 @@
             "provider_link": "Politique de confidentialité",
             "oauth_title": "Connexion tierce",
             "oauth_intro": "Ce site propose la connexion via les fournisseurs suivants. Consultez la politique de confidentialité de chaque fournisseur pour savoir ce qu'il collecte.",
-            "cookie_title": "Cookies",
-            "cookie_intro": "Ce site utilise du stockage navigateur et des cookies, décrits en détail dans la",
-            "cookie_link": "politique des cookies",
-            "cookie_hint": "Ce site peut utiliser des cookies. Envisagez de publier une politique des cookies qui les répertorie.",
-            "disclaimer": "Ce résumé est généré à partir de la configuration du site et fourni à titre de transparence. Il ne constitue pas un avis juridique — faites réaliser votre propre vérification juridique pour votre juridiction."
+            "who_title": "Qui gère ce site",
+            "who_run": "Ce site est géré par",
+            "who_natural": ", une personne physique.",
+            "who_legal": ", une personne morale.",
+            "who_write": "Écrivez-nous à",
+            "who_notice": "Les mentions légales se trouvent sur le",
+            "who_notice_site": "site de {{name}}",
+            "who_notice_here": "site",
+            "logs_title": "Ce que nos serveurs conservent",
+            "logs_kept": "Comme tout serveur web, les nôtres conservent des journaux d'accès techniques, dont votre adresse IP, pendant",
+            "logs_video_one": "Cela vaut pour ce site et pour le serveur d'où la vidéo est diffusée,",
+            "logs_video_many": "Cela vaut pour ce site et pour les serveurs d'où la vidéo est diffusée,",
+            "logs_server_one": "Cela vaut pour ce site et pour un autre serveur,",
+            "logs_server_many": "Cela vaut pour ce site et pour d'autres serveurs,",
+            "logs_ours_one": ", qui est aussi le nôtre.",
+            "logs_ours_many": ", qui sont aussi les nôtres.",
+            "logs_other": ", qui est aussi le nôtre, les conserve pendant",
+            "logs_use": "Nous ne les conservons que pour garder le site sûr et en état de marche (notre intérêt légitime), et nous ne les partageons avec personne.",
+            "storage_title": "Ce que ce site garde dans votre navigateur",
+            "storage_no_cookie": "Ce site ne dépose aucun cookie.",
+            "storage_cookies": {
+                "one": "Ce site dépose {{count}} cookie.",
+                "other": "Ce site dépose {{count}} cookies."
+            },
+            "storage_theme_only": "Il garde une seule entrée dans votre navigateur, votre choix d'un thème clair ou sombre, et seulement une fois que vous appuyez sur le sélecteur de thème.",
+            "storage_entries": {
+                "one": "Il garde {{count}} entrée dans votre navigateur.",
+                "other": "Il garde {{count}} entrées dans votre navigateur."
+            },
+            "storage_entries_also": {
+                "one": "Il garde aussi {{count}} autre entrée dans votre navigateur.",
+                "other": "Il garde aussi {{count}} autres entrées dans votre navigateur."
+            },
+            "storage_more": "Les détails sont sur",
+            "storage_link": "la page Cookies",
+            "embeds_title": "Contenus provenant d'autres sites",
+            "embeds_load": "Quand vous ouvrez une page, ce site charge des contenus depuis",
+            "embeds_play": "Quand vous lancez la lecture, une vidéo ou un son est chargé depuis",
+            "embeds_rest_one": "Ce site reçoit votre adresse IP et a sa propre politique de confidentialité.",
+            "embeds_rest_many": "Chacun de ces sites reçoit votre adresse IP et a sa propre politique de confidentialité.",
+            "links_title": "Liens vers d'autres sites",
+            "links_lead": "Les liens vers",
+            "links_new_tab": "s'ouvrent dans un nouvel onglet.",
+            "links_lead_plain": "Ce site renvoie vers",
+            "list_and": "et",
+            "links_rest_many": "Rien n'est chargé depuis ces sites tant que vous ne cliquez pas. Chacun a sa propre politique de confidentialité, et votre navigateur lui indique de quel site vous venez.",
+            "links_rest_one": "Rien n'est chargé depuis ce site tant que vous ne cliquez pas. Il a sa propre politique de confidentialité, et votre navigateur lui indique de quel site vous venez.",
+            "rights_title": "Vos droits",
+            "rights_text": "Vous pouvez demander à voir les données que nous détenons sur vous, à les faire corriger ou effacer, à en limiter l'usage, à les recevoir dans un format portable, ou vous y opposer.",
+            "rights_write": "Pour cela, écrivez-nous à",
+            "rights_complain": "Vous pouvez aussi adresser une réclamation",
+            "rights_at": ", sur",
+            "new_tab": "S'ouvre dans un nouvel onglet"
         }
     },
     "visitor": {

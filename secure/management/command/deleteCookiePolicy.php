@@ -1,24 +1,23 @@
 <?php
 /**
- * deleteCookiePolicy Command — remove the generated cookie-policy page (the
- * route recorded in data/consent.json), clear the recorded route, and refresh
- * the banner so it no longer links to a dead page.
+ * deleteCookiePolicy Command — delete the generated cookie page (the route recorded in data/consent.json): its blocks
+ * taken out, the route and its page removed when nothing of the author's is left on it, kept otherwise; the recorded
+ * route cleared, and the banner's link to it taken away (its link node alone).
  *
  * @method POST
  * @route  /management/deleteCookiePolicy
  * @auth   required (write permission)
  *
- * No body — the route comes from consent.json (single source of truth, so the
- * admin can't delete an unrelated route by accident). Deletes the leaf route +
- * its page files; leaves any parent routes intact.
+ * No body — the route comes from consent.json (single source of truth, so the admin can't delete an unrelated route
+ * by accident). A page holding the author's own parts beside the generator's blocks (a page the blocks were added
+ * to) keeps them, and its route (pageKept). Parent routes stay.
  *
- * @return ApiResponse 200 { route, routeDeleted }
+ * @return ApiResponse 200 { route, routeDeleted, pageKept }
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/routeHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/policyPageHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/consentHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/consentLayerHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
@@ -35,58 +34,14 @@ if (!is_string($route) || trim($route, '/') === '') {
         ->send();
 }
 
-$routeTrim = trim($route, '/');
-$segments = array_values(array_filter(explode('/', $routeTrim), fn($s) => $s !== ''));
-$routeDeleted = false;
-
-if (consentRouteExists($routeTrim)) {
-    $oldRoutes = defined('ROUTES') && is_array(ROUTES) ? ROUTES : [];
-    $newRoutes = _dcp_removeRoute($segments, $oldRoutes);
-    $name = end($segments);
-    $jsonDir = PROJECT_PATH . '/templates/model/json/pages/' . implode('/', $segments);
-    $phpDir  = PROJECT_PATH . '/templates/pages/' . implode('/', $segments);
-    $routesContent = '<?php return ' . varExportNested($newRoutes) . '; ?>';
-    // Every write of this command passes the size check as it happens
-    // (qs_small_write_guard). A removal, so none is refused (marked above).
-    if ((defined('ROUTES_PATH') && !qs_small_write_guard(ROUTES_PATH, strlen($routesContent)))
-        || !qs_small_write_guard($jsonDir . '/' . $name . '.json', null)
-        || !qs_small_write_guard($phpDir . '/' . $name . '.php', null)) {
-        qs_small_write_send_refusal();
-    }
-    if (defined('ROUTES_PATH')) {
-        file_put_contents(ROUTES_PATH, $routesContent, LOCK_EX);
-        qs_opcache_invalidate(ROUTES_PATH);
-    }
-    require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
-    foreach (qs_public_artifact_targets('scripts/qs-route-schema.js') as $schema) {
-        qs_small_write_keep($schema);
-    }
-    qs_emit_route_schema($newRoutes);
-    // Delete the leaf page files, then prune now-empty folders.
-    @unlink($jsonDir . '/' . $name . '.json');
-    @unlink($phpDir . '/' . $name . '.php');
-    @rmdir($jsonDir);
-    @rmdir($phpDir);
-    $routeDeleted = true;
-}
+$segments = array_values(array_filter(explode('/', trim($route, '/')), fn($s) => $s !== ''));
+$done = policyDeleteGenerated($segments, COOKIE_POLICY_GENERATOR);
 
 // Forget the route + drop the banner's policy link.
 consentForgetPolicyRoute($cfg);
 
 ApiResponse::create(200, 'success')
-    ->withMessage($routeDeleted ? "Cookie-policy page deleted ($route)" : "Cleared stale cookie-policy route ($route)")
-    ->withData(['route' => $route, 'routeDeleted' => $routeDeleted])
+    ->withMessage($done['routeDeleted'] ? "Cookie-policy page deleted ($route)"
+        : ($done['pageKept'] ? "Cookie-policy blocks removed from $route; the rest of the page stays" : "Cleared stale cookie-policy route ($route)"))
+    ->withData(['route' => $route, 'routeDeleted' => $done['routeDeleted'], 'pageKept' => $done['pageKept']])
     ->send();
-
-/** Remove a route (by segment path) from the nested ROUTES structure. */
-function _dcp_removeRoute(array $segments, array $routes): array {
-    if (count($segments) === 1) {
-        unset($routes[$segments[0]]);
-        return $routes;
-    }
-    $head = array_shift($segments);
-    if (isset($routes[$head]) && is_array($routes[$head])) {
-        $routes[$head] = _dcp_removeRoute($segments, $routes[$head]);
-    }
-    return $routes;
-}

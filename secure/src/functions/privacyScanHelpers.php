@@ -124,6 +124,11 @@ function privacyScanHosts(): array {
  * listed with the others, so its declaration can be seen and changed; its addresses are
  * internal, and it is never among the undeclared.
  *
+ * What the two policy generators wrote is not read (policyGeneratedBlocks()): a server a
+ * policy page names itself (the chosen authority's, a provider's or a declared third
+ * party's privacy policy) needs no declaration. The legal notice's server is the author's
+ * choice, linked from the privacy page: it is listed (`notice`) and counted like a found one.
+ *
  * @return array{hosts: list<array>, undeclared: string[]}
  */
 function privacyOutsideServers(array $reg): array {
@@ -132,7 +137,10 @@ function privacyOutsideServers(array $reg): array {
         $servers[$host] = ['apiIds' => $apiIds, 'found' => null];
     }
     $siteHosts = privacySiteHosts($reg);
-    foreach (qs_site_sources(['declared' => privacyDeclaredHosts($reg), 'siteHosts' => $siteHosts])['hosts'] as $found) {
+    $cookieRoute = loadConsentConfig()['policyRoute'] ?? null;
+    $without = policyGeneratedBlocks(is_string($cookieRoute) ? $cookieRoute : null,
+        is_string($reg['privacyRoute'] ?? null) ? $reg['privacyRoute'] : null);
+    foreach (qs_site_sources(['declared' => privacyDeclaredHosts($reg), 'siteHosts' => $siteHosts, 'without' => $without])['hosts'] as $found) {
         if ($found['outside'] !== true && !in_array($found['host'], $siteHosts, true)) continue;
         $host = (string) $found['host'];
         if (!isset($servers[$host])) $servers[$host] = ['apiIds' => [], 'found' => null];
@@ -142,6 +150,11 @@ function privacyOutsideServers(array $reg): array {
             'loads'   => $found['loads'],
             'structs' => $found['structs'],
         ];
+    }
+    $noticeHost = privacyAddressHost((string) ($reg['operator']['noticeUrl'] ?? ''));
+    if ($noticeHost !== null && !in_array($noticeHost, $siteHosts, true)) {
+        if (!isset($servers[$noticeHost])) $servers[$noticeHost] = ['apiIds' => [], 'found' => null];
+        $servers[$noticeHost]['notice'] = true;
     }
     foreach (array_keys(privacyDeclaredHosts($reg)) as $host) {
         if (!isset($servers[$host])) $servers[$host] = ['apiIds' => [], 'found' => null];
@@ -153,10 +166,19 @@ function privacyOutsideServers(array $reg): array {
         $host = (string) $host;
         $kind = privacyHostKind($reg, $host);
         if ($kind === null) $undeclared[] = $host;
-        $entry = ['host' => $host, 'kind' => $kind, 'apiIds' => $info['apiIds'], 'found' => $info['found']];
+        $entry = ['host' => $host, 'kind' => $kind, 'apiIds' => $info['apiIds'], 'found' => $info['found'],
+            'notice' => !empty($info['notice'])];
+        if ($kind === 'self') {
+            $entry['retention'] = $reg['hosts'][$host]['retention'] ?? null;
+        }
         if ($kind === 'third-party') {
             $entry['name']       = $reg['hosts'][$host]['name'] ?? '';
             $entry['privacyUrl'] = $reg['hosts'][$host]['privacyUrl'] ?? '';
+            // Its name as each language's pages show it ('' where a language has none yet).
+            $entry['names'] = [];
+            foreach (qs_project_language_codes() as $code) {
+                $entry['names'][$code] = (string) (qs_translation_shown_word((string) $code, privacyHostNameKey($host)) ?? '');
+            }
         }
         $hosts[] = $entry;
     }

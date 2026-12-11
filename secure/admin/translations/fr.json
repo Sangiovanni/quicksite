@@ -149,14 +149,20 @@
     },
     "privacy": {
         "dialogs": {
-            "overwritePage": "La route /{route} existe déjà. Écraser son contenu par la page de politique de confidentialité\u00a0?",
-            "deletePage": "Supprimer la page de confidentialité générée\u00a0? Cela supprime la route et sa page.",
+            "deletePage": "Cela supprime la route et sa page.",
             "deleteDatum": "Supprimer «\u00a0{name}\u00a0»\u00a0?",
             "deleteDatumText": "Tous les champs qui lui sont associés sont dissociés.",
             "delete": "Supprimer",
-            "overwrite": "Écraser",
             "unsetMapping": "Dissocier le champ «\u00a0{field}\u00a0»\u00a0?",
-            "unsetMappingText": "Il ne compte plus comme «\u00a0{datum}\u00a0» sur la page de confidentialité. L'API n'est pas modifiée."
+            "unsetMappingText": "Il ne compte plus comme «\u00a0{datum}\u00a0» sur la page de confidentialité. L'API n'est pas modifiée.",
+            "addBlocks": "Ajouter les blocs de la page de confidentialité à /{route}\u00a0?",
+            "addBlocksText": "Cette page existe et n'en contient encore aucun. Tout ce qui s'y trouve déjà reste.",
+            "addBlocksConfirm": "Ajouter les blocs",
+            "rebuildPage": "Reconstruire toute la page /{route}\u00a0?",
+            "rebuildPageText": "Le générateur écrit sa propre page à la place\u00a0: tout ce que vous y avez ajouté est supprimé.",
+            "rebuild": "Reconstruire",
+            "deletePageTitle": "Supprimer la page de confidentialité sur {route}\u00a0?",
+            "deleteBlocks": "Cela retire les blocs de la page de confidentialité de {route}. Le reste de la page et sa route restent."
         },
         "languages": {
             "shownIn": "Libellés et finalités affichés en",
@@ -198,24 +204,41 @@
             "fieldsMapped": "champs associés",
             "unverifiableEndpoints": "endpoints invérifiables",
             "unclassifiedHosts": "serveurs externes non déclarés",
-            "complete": "Complet",
-            "incomplete": "Incomplet"
+            "complete": "Tout est déclaré",
+            "incomplete": "Tout n'est pas déclaré"
         },
         "page": {
             "title": "Page de confidentialité",
             "generatedAt": "Générée sur {route}",
             "update": "Mettre à jour",
-            "updateHint": "«\u00a0Mettre à jour\u00a0» actualise la page à partir des données actuelles. Les descriptions se modifient en direct\u00a0; ne régénérez qu'après un changement des données (nouvelles associations, hôtes modifiés).",
+            "updateHint": "«\u00a0Mettre à jour\u00a0» réécrit chaque bloc de la page là où il se trouve, en gardant sa classe\u00a0: ce que vous ajoutez entre les blocs reste, ce que vous ajoutez dans un bloc est réécrit. Les libellés et les finalités s'affichent en direct, sans mise à jour.",
             "route": "Route de la page",
             "routePlaceholder": "ex.\u00a0: privacy",
             "generate": "Générer",
             "staleRoute": "La route précédente «\u00a0{route}\u00a0» n'existe plus — cliquez sur Générer pour la recréer.",
-            "omitCookies": "Ne pas mentionner les cookies sur cette page"
+            "omitCookies": "Ne pas inclure la section «\u00a0Ce que ce site garde dans votre navigateur\u00a0»",
+            "rebuild": "Reconstruire toute la page",
+            "warning": "Cette page est rédigée à partir de vos réglages. Ce n'est pas un avis juridique, et QuickSite ne voit pas tout ce que fait votre site (un script que vous avez écrit, un service intégré, les journaux de votre serveur). Relisez-la et vérifiez qu'elle couvre bien votre site.",
+            "undeclared": {
+                "one": "{count} serveur externe trouvé sur votre site n'est pas déclaré\u00a0: {hosts}. La page ne le mentionnera pas.",
+                "other": "{count} serveurs externes trouvés sur votre site ne sont pas déclarés\u00a0: {hosts}. La page ne les mentionnera pas."
+            },
+            "stale": "Cette page ne correspond plus à vos réglages.",
+            "olderPage": "Cette page a été écrite en entier par une génération antérieure, dont celle-ci ne reconnaît pas les titres. Cochez «\u00a0Reconstruire toute la page\u00a0» et mettez-la à jour une fois\u00a0: la page devient celle du générateur.",
+            "written": "La page de confidentialité est écrite sur {route}.",
+            "blocksWritten": "Les blocs de la page de confidentialité sont écrits sur {route}\u00a0; le reste de la page est conservé.",
+            "rebuilt": "La page de confidentialité sur {route} est reconstruite en entier.",
+            "seeded": "Ses textes ont été écrits en {languages}.",
+            "seedFailed": "Ses textes n'ont pas pu être écrits en {languages}.",
+            "deletedRoute": "La page de confidentialité et sa route {route} sont supprimées.",
+            "deletedBlocks": "Les blocs de la page de confidentialité sont retirés de {route}\u00a0; le reste de la page et sa route restent.",
+            "deletedStale": "La route enregistrée {route} est oubliée\u00a0: sa page n'existait déjà plus.",
+            "staleAction": "Appuyez sur Mettre à jour pour la réécrire à partir de vos réglages."
         },
         "cookies": {
-            "omitted": "Section cookies\u00a0: omise (à votre demande). La page de confidentialité ne mentionnera pas les cookies.",
-            "detected": "Politique de cookies détectée sur {route} — la page de confidentialité y renverra.",
-            "none": "Pas encore de page de politique de cookies. Vous pouvez en générer une dans Stockage, ou choisir de ne pas mentionner les cookies."
+            "omitted": "La page n'inclut pas sa section «\u00a0Ce que ce site garde dans votre navigateur\u00a0» (à votre demande).",
+            "detected": "Page Cookies sur {route}\u00a0: la section «\u00a0Ce que ce site garde dans votre navigateur\u00a0» y renvoie chaque fois que la page a cette section.",
+            "none": "Pas encore de page Cookies\u00a0: la section de la page de confidentialité sur ce que le site garde dans votre navigateur n'en lie aucune. Vous pouvez en générer une sur la page Stockage."
         },
         "collected": {
             "title": "Données collectées",
@@ -242,7 +265,10 @@
             "none": "Non déclaré",
             "name": "Nom du tiers",
             "namePlaceholder": "Nom, ex.\u00a0: Mailchimp",
-            "privacyUrl": "URL de la politique de confidentialité"
+            "privacyUrl": "URL de la politique de confidentialité",
+            "retention": "Journaux conservés pendant",
+            "retentionHint": "Vide\u00a0: aussi longtemps que les journaux du site (Ce que nos serveurs conservent).",
+            "nameLanguage": "Langue du nom"
         },
         "hosts": {
             "title": "Serveurs externes",
@@ -291,7 +317,9 @@
                 "play": "à la lecture",
                 "click": "au clic",
                 "share": "quand la page est partagée"
-            }
+            },
+            "selfRetention": "votre serveur, journaux conservés {retention}",
+            "notice": "le lien des mentions légales (Qui gère ce site)"
         },
         "signIn": {
             "title": "Connexion détectée",
@@ -309,6 +337,60 @@
             "mappedTo": "→ {datum}",
             "unset": "non associé",
             "noFields": "aucun champ envoyé"
+        },
+        "settings": {
+            "saved": "Enregistré"
+        },
+        "operator": {
+            "title": "Qui gère ce site",
+            "intro": "La section «\u00a0Qui gère ce site\u00a0» de la page de confidentialité, et le contact que donne sa section «\u00a0Vos droits\u00a0». Sans nom, la page n'a pas cette section.",
+            "name": "Nom",
+            "namePlaceholder": "Votre nom, ou celui de votre organisation",
+            "kind": "Le site est géré par",
+            "natural": "une personne physique",
+            "legal": "une personne morale (une société, une association)",
+            "neither": "non précisé sur la page",
+            "contact": "Adresse e-mail de contact",
+            "noticeUrl": "Adresse des mentions légales",
+            "noticeUrlHint": "Une adresse http(s), ou une adresse de ce site (/mentions-legales). La page y renvoie.",
+            "noticeLabel": "Le texte du lien vers les mentions légales",
+            "noticeLabelHint": "Une langue laissée vide affiche «\u00a0site de <nom>\u00a0»\u00a0: le nom que vous avez déclaré pour le serveur des mentions dans Serveurs externes, sinon le serveur lui-même\u00a0; ou «\u00a0site\u00a0» pour une adresse de ce site.",
+            "labelLanguage": "Langue du texte du lien"
+        },
+        "logs": {
+            "title": "Ce que nos serveurs conservent",
+            "intro": "La section de la page de confidentialité sur les journaux de vos serveurs. Rien n'est écrit tant que vous n'avez pas choisi.",
+            "choice": "La page dit",
+            "classic": "Classique",
+            "custom": "Mon propre texte",
+            "none": "Pas de section\u00a0: la retirer de la page",
+            "nothing": "Rien de choisi\u00a0: la page n'a pas cette section.",
+            "retention": "Journaux conservés pendant",
+            "retentionNumber": "Nombre",
+            "retentionUnit": "Unité",
+            "retentionInvalid": "La durée est un nombre entier de 1 à 9999 et une unité.",
+            "previewTitle": "Ce qu'écrit Classique",
+            "previewTitleIn": "Ce qu'écrit Classique en {language}",
+            "previewSaved": "Avec la durée enregistrée.",
+            "previewExample": "Avec une durée d'exemple tant que vous n'avez pas enregistré la vôtre.",
+            "classicSays": "Classique dit que les serveurs sont les vôtres et que vous ne partagez les journaux avec personne. Si une société d'hébergement gère votre serveur, écrivez votre propre texte et nommez-la.",
+            "customText": "Votre texte",
+            "customLanguage": "Langue de votre texte",
+            "customMissing": "Pas encore de texte en {languages}."
+        },
+        "authority": {
+            "title": "Autorité de contrôle",
+            "intro": "L'autorité auprès de laquelle un visiteur peut porter plainte, nommée dans la section «\u00a0Vos droits\u00a0».",
+            "label": "Autorité",
+            "none": "— Aucune",
+            "option": "{country} — {name}",
+            "optionUnverified": "{country} — {name} ({unverified})",
+            "unverified": "adresse tirée de la liste du CEPD, non confirmée sur le site de l'autorité",
+            "unverifiedLine": "Adresse tirée de la liste du CEPD, non confirmée sur le site de l'autorité.",
+            "unknown": "{id} (n'est plus dans la liste)",
+            "hint": "Ce choix n'écrit rien dans la page tant que vous ne la générez pas de nouveau.",
+            "official": "Nom officiel",
+            "address": "Adresse"
         }
     },
     "register": {
@@ -939,7 +1021,14 @@
             "collectedDatumCustom": "Un autre identifiant…",
             "collectedDatumCustomHint": "Saisissez un identifiant absent de la liste\u00a0: la donnée est créée.",
             "collectedDatumPlaceholder": "L'identifiant de la donnée",
-            "collectedDatumExisting": "Données collectées"
+            "collectedDatumExisting": "Données collectées",
+            "allStructures": "Toutes les structures (laisser vide)",
+            "structCustom": "Saisir un autre nom de structure…",
+            "structCustomHint": "Un nom tel que l'éditeur visuel le donne, comme page-<route> ou component-<nom>",
+            "structCustomPlaceholder": "Saisissez un nom de structure",
+            "structPages": "Pages",
+            "structSiteWide": "Sur tout le site",
+            "structComponents": "Composants (leur propre fichier)"
         },
         "empty": {
             "noKeys": "Aucune clé trouvée",
@@ -2154,21 +2243,18 @@
     },
     "storage": {
         "dialogs": {
-            "deletePage": "Supprimer la page de politique de cookies sur {route}\u00a0? Cela supprime la route et sa page.",
-            "overwritePage": "La route /{route} existe déjà. Écraser son contenu par la page de politique de cookies\u00a0?",
             "deleteKey": "Supprimer la clé «\u00a0{id}\u00a0»\u00a0?",
             "deleteKeyText": "Elle quitte le registre. Le code qui la lit ou l'écrit n'est pas modifié\u00a0: l'analyse du stockage signale une clé encore utilisée qui n'est plus déclarée.",
             "delete": "Supprimer",
-            "deleteFailed": "La clé n'a pas pu être supprimée.",
-            "overwrite": "Écraser"
+            "deleteFailed": "La clé n'a pas pu être supprimée."
         },
         "languages": {
             "shownIn": "Descriptions affichées en",
-            "hint": "Chaque langue garde sa propre description, et la page de politique de cookies de chaque langue affiche la sienne, en direct\u00a0: inutile de la générer de nouveau. Changer la langue affichée ne modifie rien. Dans une langue sans description, la page de politique de cookies signale le texte comme manquant, et la page Traductions le liste.",
+            "hint": "Chaque langue garde sa propre description, et la page des cookies de chaque langue affiche la sienne, en direct\u00a0: inutile de la générer de nouveau. Changer la langue affichée ne modifie rien. Dans une langue sans description, la page des cookies signale le texte comme manquant, et la page Traductions le liste.",
             "descriptionLabel": "Description",
             "descriptionLanguage": "Langue de la description",
-            "descriptionHint": "Affichée en direct sur la page de politique de cookies dans cette langue. Chaque langue garde la sienne\u00a0: ce que vous saisissez dans l'une est conservé pendant que vous en consultez une autre, jusqu'à l'enregistrement.",
-            "descriptionHintOne": "Affichée en direct sur la page de politique de cookies\u00a0: inutile de la générer de nouveau.",
+            "descriptionHint": "Affichée en direct sur la page des cookies dans cette langue. Chaque langue garde la sienne\u00a0: ce que vous saisissez dans l'une est conservé pendant que vous en consultez une autre, jusqu'à l'enregistrement.",
+            "descriptionHintOne": "Affichée en direct sur la page des cookies\u00a0: inutile de la générer de nouveau.",
             "noDescription": "Pas encore de description.",
             "noDescriptionIn": "Pas encore de description en {language}.",
             "unread": "Les descriptions en {language} n'ont pas pu être lues\u00a0: rechargez la page.",
@@ -2179,35 +2265,23 @@
             "askAgainHint": "Le choix enregistré de chaque visiteur cesse de compter\u00a0: la bannière s'affiche de nouveau et, tant qu'il n'a pas choisi, rien de non essentiel n'est conservé. Une modification des clés d'une catégorie redemande déjà le consentement pour cette catégorie.",
             "askedAgain": "Le consentement de chaque visiteur est redemandé.",
             "generateHint": "Génère (ou actualise) la bannière de cookies et la fenêtre de préférences à partir de vos clés déclarées, écrit leurs textes dans chaque langue que lisent vos pages (seulement là où une clé n'en a pas, pour qu'un texte modifié reste), et active le dispositif de consentement. Les deux figurent sur chaque page et se modifient dans l'éditeur visuel, et la bannière ne s'affiche pour un visiteur que tant que le site a quelque chose à lui demander.",
-            "routeHint": "Optionnel. Génère une page de politique de cookies déterministe sur cette route, et la bannière, quand elle s'affiche, y renvoie. Si vous la laissez vide, il n'y a pas de page et la bannière ne renvoie vers aucune. Une route qui existe déjà n'est écrasée qu'après votre confirmation.",
-            "noPage": "Aucune page de politique de cookies\u00a0: la route a été laissée vide, la bannière ne renvoie donc vers aucune page. Pour en ajouter une, saisissez une route et cliquez sur Générer.",
             "essentialOnly": "Seules des clés essentielles sont déclarées\u00a0: il n'y a rien à demander à un visiteur et aucune bannière ne s'affiche. La règle de consentement reste active, et une bannière apparaît d'elle-même dès qu'une clé fonctionnelle, analytique ou marketing est déclarée.",
-            "essentialOnlyLimit": "L'absence de bannière ne veut pas dire qu'il n'y a rien à signaler\u00a0: les intégrations tierces et les scripts que vous avez écrits vous-même ne sont pas dans le registre, et aucune bannière ne les a jamais soumis au consentement. C'est une raison de garder une page de politique de cookies.",
+            "essentialOnlyLimit": "L'absence de bannière ne veut pas dire qu'il n'y a rien à signaler\u00a0: les intégrations tierces et les scripts que vous avez écrits vous-même ne sont pas dans le registre, et aucune bannière ne les a jamais soumis au consentement. C'est une raison de garder une page des cookies.",
             "essentialBanner": "Créer quand même une bannière (elle n'est pas obligatoire)",
             "noBanner": "Aucune bannière n'a été créée\u00a0: seules des clés essentielles sont déclarées, il n'y a donc rien à demander à un visiteur. Une bannière apparaît d'elle-même dès qu'une clé fonctionnelle, analytique ou marketing est déclarée.",
             "title": "Dispositif de consentement",
             "loading": "Chargement…",
             "popupRows": "Interrupteurs de la fenêtre de préférences\u00a0: {categories} («\u00a0essentiel\u00a0» est toujours actif et verrouillé).",
-            "policyPage": "Page de politique de cookies",
-            "policyPageHint": "«\u00a0Mettre à jour\u00a0» actualise cette page à partir du registre. Pour la déplacer vers une autre route, supprimez-la et générez-la de nouveau.",
-            "route": "Route de la page de politique de cookies",
-            "routePlaceholder": "ex.\u00a0: cookies (laissez vide pour ne pas créer de page)",
-            "staleRoute": "La route précédente «\u00a0{route}\u00a0» n'existe plus — cliquez sur Générer pour la recréer, ou saisissez-en une autre.",
-            "deletePage": "Supprimer la page",
-            "deletePageFailed": "La suppression a échoué",
-            "pageDeleted": "Page de politique de cookies supprimée. La bannière n'y renvoie plus.",
-            "pageDeletedNoBanner": "Page de politique de cookies supprimée.",
             "update": "Mettre à jour",
             "generate": "Générer",
             "generateFailed": "La génération a échoué",
             "layerGenerated": "Dispositif de consentement généré et activé.",
             "layerUpdated": "Dispositif de consentement mis à jour.",
             "seeded": "Textes initiaux écrits pour\u00a0: {languages}.",
-            "pageCreated": "Page de politique de cookies créée sur {route}.",
-            "pageUpdated": "Page de politique de cookies mise à jour sur {route}.",
-            "pageSkipped": "(Page de politique de cookies ignorée — la route existe, elle n'a pas été écrasée.)",
-            "pageFailed": "(Échec de la page de politique de cookies\u00a0: {reason}.)",
-            "previewBanner": "Ouvrez une page dans l'aperçu pour voir la bannière."
+            "previewBanner": "Ouvrez une page dans l'aperçu pour voir la bannière.",
+            "cookiePageLinked": "La bannière renvoie à la page des cookies sur {route}.",
+            "noCookiePage": "Il n'y a pas encore de page des cookies\u00a0: la bannière n'affiche donc aucun lien. Générez-la dans la section «\u00a0Page des cookies\u00a0» de cette page.",
+            "cookiePageRefreshed": "La page des cookies a été mise à jour aussi."
         },
         "actions": {
             "edit": "Modifier «\u00a0{id}\u00a0»",
@@ -2341,7 +2415,7 @@
             "retentionUnit": "Unité",
             "retentionNumberInvalid": "Saisissez un nombre entier de 1 à 9999.",
             "retentionKept": "«\u00a0{text}\u00a0» (telle que saisie)",
-            "retentionHint": "Durée de vie de la clé — indiquée sur la page de politique de cookies ou de confidentialité.",
+            "retentionHint": "Durée de vie de la clé — indiquée sur la page des cookies ou la page de confidentialité.",
             "cookieDomain": "Domaine du cookie",
             "cookieDomainPlaceholder": "auto (ou .example.com)",
             "cookiePath": "Chemin du cookie",
@@ -2354,6 +2428,55 @@
         },
         "errors": {
             "network": "Erreur réseau"
+        },
+        "cookiePage": {
+            "title": "Page des cookies",
+            "intro": "Une page qui liste ce que votre site conserve dans le navigateur d'un visiteur\u00a0: les clés déclarées ci-dessous et ce que QuickSite conserve lui-même. La bannière de consentement, quand elle s'affiche, y renvoie.",
+            "route": "Route de la page",
+            "routePlaceholder": "ex.\u00a0: cookies",
+            "routeRequired": "Saisissez la route de la page.",
+            "staleRoute": "La route précédente «\u00a0{route}\u00a0» n'existe plus — cliquez sur Générer pour la recréer, ou saisissez-en une autre.",
+            "generatedAt": "Générée sur {route}",
+            "moveHint": "Pour la déplacer vers une autre route, supprimez-la et générez-la de nouveau.",
+            "stale": "Cette page ne correspond plus à vos réglages.",
+            "rebuild": "Reconstruire toute la page",
+            "warning": "Cette page est rédigée à partir de vos réglages. Ce n'est pas un avis juridique, et QuickSite ne voit pas tout ce que fait votre site (un script que vous avez écrit, un service intégré, les journaux de votre serveur). Relisez-la et vérifiez qu'elle couvre bien votre site.",
+            "generate": "Générer",
+            "update": "Mettre à jour",
+            "delete": "Supprimer",
+            "updateHint": "Une régénération réécrit chacun des blocs propres à la page et garde le reste de la page. Ce que vous avez ajouté à l'intérieur de l'un de ses blocs est réécrit aussi.",
+            "readFailed": "L'état de la page des cookies n'a pas pu être lu.",
+            "generateFailed": "La page des cookies n'a pas pu être générée.",
+            "deleteFailed": "La page des cookies n'a pas pu être supprimée.",
+            "written": "La page des cookies a été rédigée sur {route}.",
+            "blocksWritten": "Les blocs de la page des cookies ont été écrits sur {route}\u00a0; le reste de la page a été gardé.",
+            "rebuilt": "La page des cookies sur {route} a été reconstruite\u00a0: toute la page a été réécrite.",
+            "seedFailed": "Ses textes n'ont pas pu être écrits pour\u00a0: {languages}.",
+            "olderPage": "Une génération antérieure a rédigé cette page en entier\u00a0: ses anciennes parties y sont toujours, à côté des nouveaux blocs. Générez-la une fois avec «\u00a0Reconstruire toute la page\u00a0» coché pour que toute la page soit celle du générateur.",
+            "rebuildTitle": "Reconstruire toute la page sur {route}\u00a0?",
+            "rebuildText": "Toute la page est réécrite à partir de vos réglages\u00a0: les parties que vous y avez ajoutées sont supprimées.",
+            "rebuildConfirm": "Reconstruire",
+            "addBlocksTitle": "Ajouter la page des cookies à {route}\u00a0?",
+            "addBlocksText": "Cette route existe déjà\u00a0: les blocs de la page des cookies seraient ajoutés à sa page, et tout ce qu'elle contient d'autre est gardé.",
+            "addBlocks": "Ajouter les blocs",
+            "deleteTitle": "Supprimer la page des cookies sur {route}\u00a0?",
+            "deleteText": "Cela supprime la route et sa page.",
+            "deleted": "La page des cookies a été supprimée, avec sa route.",
+            "deleteBlocksText": "Cela retire les blocs de la page des cookies de {route}. Le reste de la page et sa route restent.",
+            "blocksRemoved": "Les blocs de la page des cookies ont été retirés de {route}\u00a0; le reste de la page et sa route restent.",
+            "forgotten": "La route de la page des cookies n'existait déjà plus\u00a0: elle est oubliée.",
+            "bannerUnlinked": "La bannière n'y renvoie plus.",
+            "staleAction": "Appuyez sur Mettre à jour pour la réécrire à partir de vos réglages."
+        },
+        "builtIn": {
+            "title": "Conservé par QuickSite lui-même",
+            "hint": "QuickSite les conserve dans le navigateur d'un visiteur pour ce site, chacun seulement tant que le réglage qui en a besoin est actif. Ce ne sont pas des clés du registre\u00a0: rien ici ne les modifie ni ne les supprime, et la page des cookies les liste.",
+            "why": {
+                "theme": "Conservée tant que le site laisse ses visiteurs changer de thème.",
+                "record": "Conservé tant que le site interroge ses visiteurs (le dispositif de consentement est activé).",
+                "oauth_session": "Conservé tant qu'un fournisseur de connexion est proposé.",
+                "oauth_user": "Conservé tant qu'un fournisseur de connexion est proposé."
+            }
         }
     },
     "workflows": {

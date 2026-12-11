@@ -102,6 +102,7 @@ secure/management/config/embed-policy.json
 secure/management/config/languages.json
 secure/management/config/default-language.php
 secure/management/config/oauth-providers.json
+secure/management/config/supervisory-authorities.json
 
 # Runtime state, machine-written JSON (auto-created; hashed-key counters): the
 # upload throttle's, plus flock sidecars and atomic-write temp files. The engine

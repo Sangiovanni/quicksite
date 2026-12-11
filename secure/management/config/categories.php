@@ -113,6 +113,7 @@ return [
             'addStorageItem', 'editStorageItem', 'deleteStorageItem',
             'generateConsentLayer', 'generateCookiePolicy', 'deleteCookiePolicy',
             'setCollectedDatum', 'deleteCollectedDatum', 'setPrivacyMapping', 'setPrivacyHost',
+            'setPrivacyOperator', 'setPrivacyLogs', 'setPrivacyAuthority',
             'setPrivacyCookieSection', 'generatePrivacyPolicy', 'deletePrivacyPolicy',
         ],
     ],

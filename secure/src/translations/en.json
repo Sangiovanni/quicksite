@@ -52,7 +52,7 @@
         },
         "policy": {
             "title": "Cookie policy",
-            "intro": "This page lists the browser storage this site uses, generated from the site's storage registry.",
+            "intro": "This page lists what this site keeps in your browser.",
             "change_preferences": "Change my cookie preferences",
             "col_key": "Name in your browser",
             "col_scope": "Storage",
@@ -82,8 +82,7 @@
             "oauth_session_description": "Keeps a sign-in safe while it goes through the provider, and holds your signed-in session on the server.",
             "oauth_user_retention": "14 days, or until you sign out",
             "oauth_user_description": "Keeps you signed in after you sign in with a provider. It is set only when you sign in.",
-            "none": "This site's storage registry declares no browser storage.",
-            "disclaimer": "This summary is generated from the site's storage registry and is provided for transparency. It is not legal advice — obtain your own legal review."
+            "none": "This site's storage registry declares no browser storage."
         }
     },
     "freshStart": {
@@ -112,11 +111,59 @@
             "provider_link": "Privacy policy",
             "oauth_title": "Third-party sign-in",
             "oauth_intro": "This site offers sign-in via the following providers. See each provider's own privacy policy for what they collect.",
-            "cookie_title": "Cookies",
-            "cookie_intro": "This site uses browser storage and cookies, described in detail on the",
-            "cookie_link": "cookie policy",
-            "cookie_hint": "This site may use cookies. Consider publishing a cookie policy that lists them.",
-            "disclaimer": "This summary is generated from the site's configuration and provided for transparency. It is not legal advice — obtain your own legal review for your jurisdiction."
+            "who_title": "Who runs this site",
+            "who_run": "This site is run by",
+            "who_natural": ", a natural person.",
+            "who_legal": ", a legal person.",
+            "who_write": "Write to us at",
+            "who_notice": "The legal notice is on",
+            "who_notice_site": "{{name}}'s website",
+            "who_notice_here": "this site",
+            "logs_title": "What our servers keep",
+            "logs_kept": "Like any web server, ours keep technical access logs, including your IP address, for",
+            "logs_video_one": "This covers this site and the server the video plays from,",
+            "logs_video_many": "This covers this site and the servers the video plays from,",
+            "logs_server_one": "This covers this site and another server,",
+            "logs_server_many": "This covers this site and other servers,",
+            "logs_ours_one": ", which is also ours.",
+            "logs_ours_many": ", which are also ours.",
+            "logs_other": ", which is also ours, keeps them for",
+            "logs_use": "We keep them only to keep the site secure and working (our legitimate interest), and we share them with no one.",
+            "storage_title": "What this site keeps in your browser",
+            "storage_no_cookie": "This site sets no cookie.",
+            "storage_cookies": {
+                "one": "This site sets {{count}} cookie.",
+                "other": "This site sets {{count}} cookies."
+            },
+            "storage_theme_only": "It keeps one entry in your browser, your choice of a light or dark theme, and only once you press the theme switch.",
+            "storage_entries": {
+                "one": "It keeps {{count}} entry in your browser.",
+                "other": "It keeps {{count}} entries in your browser."
+            },
+            "storage_entries_also": {
+                "one": "It also keeps {{count}} other entry in your browser.",
+                "other": "It also keeps {{count}} other entries in your browser."
+            },
+            "storage_more": "Details are on",
+            "storage_link": "the Cookies page",
+            "embeds_title": "Content from other sites",
+            "embeds_load": "When you open a page, this site loads content from",
+            "embeds_play": "When you press play, a video or a sound is loaded from",
+            "embeds_rest_one": "That site receives your IP address and has its own privacy policy.",
+            "embeds_rest_many": "Each of those sites receives your IP address and has its own privacy policy.",
+            "links_title": "Links to other sites",
+            "links_lead": "Links to",
+            "links_new_tab": "open in a new tab.",
+            "links_lead_plain": "This site links to",
+            "list_and": "and",
+            "links_rest_many": "Nothing is loaded from those sites until you click. Each has its own privacy policy, and your browser tells it which site you came from.",
+            "links_rest_one": "Nothing is loaded from that site until you click. It has its own privacy policy, and your browser tells it which site you came from.",
+            "rights_title": "Your rights",
+            "rights_text": "You can ask to see the data we hold about you, to have it corrected or deleted, to limit its use, to receive it in a portable format, or object to it.",
+            "rights_write": "To do so, write to us at",
+            "rights_complain": "You can also complain",
+            "rights_at": ", at",
+            "new_tab": "Opens in a new tab"
         }
     },
     "visitor": {

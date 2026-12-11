@@ -1,0 +1,778 @@
+{
+    "_about": "The supervisory authorities for data protection of the European Economic Area: the 27 member states of the European Union, Iceland, Liechtenstein and Norway, one entry per country, keyed by the country's two-letter code in lower case. A privacy page can name one of them as the authority a visitor can complain to. Each entry's name and address come from the sources it lists (the European Data Protection Board's list of its members and the authority's own website) and were checked on the date it gives; an entry marked \"unverified\" could not be confirmed on the authority's own website on that date. Names and addresses change: an installation's operator adds or replaces entries in a file named supervisory-authorities.json beside this one, by id, and that file wins. A key starting with an underscore is documentation. No entry is a default: whether a privacy page names an authority, and which one, is the site author's choice and responsibility, and this list is not legal advice.",
+    "_fields": {
+        "country": "The country's name, in English (en) and in French (fr).",
+        "official": "The authority's name exactly as the European Data Protection Board's English list of members writes it.",
+        "name": "The authority's name as it reads inside a sentence, in English (en) and in French (fr): with a lower-case article when it is a name in that language, otherwise as the authority writes it, with no article. In French, an authority with no published French name keeps its own-language name, but one whose own-language name is not written in Latin letters takes its English name, as its address leads to its English site.",
+        "complain": "What follows \"You can also complain\" (en) and \"Vous pouvez aussi adresser une réclamation\" (fr): the authority and its country, ready to end the sentence. The name in it follows the same rule as `name`.",
+        "url": "The address of the authority's website in English (en) and in French (fr); the same address in both when the site has no page in that language.",
+        "note": "Something an author should know before choosing this entry, in English (en) and in French (fr). Only some entries have one.",
+        "unverified": "Present and true when the authority's own website could not be reached on the checked date: its address is the one the European Data Protection Board lists, not confirmed on the authority's own site. A name taken from an archived copy of that site lists the copy among the sources.",
+        "sources": "The pages the name and the address were taken from.",
+        "checked": "The date the sources were read, as YYYY-MM-DD."
+    },
+    "at": {
+        "country": {
+            "en": "Austria",
+            "fr": "Autriche"
+        },
+        "official": "Österreichische Datenschutzbehörde",
+        "name": {
+            "en": "the Austrian Data Protection Authority",
+            "fr": "Österreichische Datenschutzbehörde"
+        },
+        "complain": {
+            "en": "to the Austrian Data Protection Authority, Austria's supervisory authority",
+            "fr": "à Österreichische Datenschutzbehörde, l'autorité de contrôle autrichienne"
+        },
+        "url": {
+            "en": "https://data-protection-authority.gv.at",
+            "fr": "https://data-protection-authority.gv.at"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://dsb.gv.at/",
+            "https://data-protection-authority.gv.at/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "be": {
+        "country": {
+            "en": "Belgium",
+            "fr": "Belgique"
+        },
+        "official": "Autorité de la protection des données - Gegevensbeschermingsautoriteit (APD-GBA)",
+        "name": {
+            "en": "the Data Protection Authority",
+            "fr": "l'Autorité de protection des données"
+        },
+        "complain": {
+            "en": "to the Data Protection Authority, Belgium's supervisory authority",
+            "fr": "à l'Autorité de protection des données, l'autorité de contrôle belge"
+        },
+        "url": {
+            "en": "https://www.dataprotectionauthority.be",
+            "fr": "https://www.autoriteprotectiondonnees.be"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.autoriteprotectiondonnees.be",
+            "https://www.gegevensbeschermingsautoriteit.be",
+            "https://www.dataprotectionauthority.be"
+        ],
+        "checked": "2026-12-11"
+    },
+    "bg": {
+        "country": {
+            "en": "Bulgaria",
+            "fr": "Bulgarie"
+        },
+        "official": "Commission for Personal Data Protection",
+        "name": {
+            "en": "the Commission for Personal Data Protection",
+            "fr": "la Commission pour la protection des données personnelles"
+        },
+        "complain": {
+            "en": "to the Commission for Personal Data Protection, Bulgaria's supervisory authority",
+            "fr": "à la Commission pour la protection des données personnelles, l'autorité de contrôle bulgare"
+        },
+        "url": {
+            "en": "https://www.cpdp.bg/",
+            "fr": "https://www.cpdp.bg/"
+        },
+        "unverified": true,
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://web.archive.org/web/20261208081338/https://cpdp.bg/",
+            "https://web.archive.org/web/20261201203100/https://cpdp.bg/en/",
+            "https://web.archive.org/web/20260924073311/https://cpdp.bg/fr/?s=%7Bsearch_term_string%7D"
+        ],
+        "checked": "2026-12-11"
+    },
+    "hr": {
+        "country": {
+            "en": "Croatia",
+            "fr": "Croatie"
+        },
+        "official": "Agencija za zaštitu osobnih podataka (AZOP)",
+        "name": {
+            "en": "the Croatian Personal Data Protection Agency",
+            "fr": "Agencija za zaštitu osobnih podataka"
+        },
+        "complain": {
+            "en": "to the Croatian Personal Data Protection Agency, Croatia's supervisory authority",
+            "fr": "à Agencija za zaštitu osobnih podataka, l'autorité de contrôle croate"
+        },
+        "url": {
+            "en": "https://azop.hr/naslovna-english/",
+            "fr": "https://azop.hr/naslovna-english/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://azop.hr/",
+            "https://azop.hr/naslovna-english/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "cy": {
+        "country": {
+            "en": "Cyprus",
+            "fr": "Chypre"
+        },
+        "official": "Γραφείο Επιτρόπου Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (Cypriot Data Protection Authority)",
+        "name": {
+            "en": "the Office of the Commissioner for Personal Data Protection",
+            "fr": "Office of the Commissioner for Personal Data Protection"
+        },
+        "complain": {
+            "en": "to the Office of the Commissioner for Personal Data Protection, Cyprus's supervisory authority",
+            "fr": "à Office of the Commissioner for Personal Data Protection, l'autorité de contrôle chypriote"
+        },
+        "url": {
+            "en": "https://www.gov.cy/dataprotection/en/",
+            "fr": "https://www.gov.cy/dataprotection/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.gov.cy/dataprotection/",
+            "https://www.gov.cy/dataprotection/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "cz": {
+        "country": {
+            "en": "Czech Republic",
+            "fr": "République tchèque"
+        },
+        "official": "Office for Personal Data Protection",
+        "name": {
+            "en": "the Office for Personal Data Protection",
+            "fr": "Úřad pro ochranu osobních údajů"
+        },
+        "complain": {
+            "en": "to the Office for Personal Data Protection, the Czech Republic's supervisory authority",
+            "fr": "à Úřad pro ochranu osobních údajů, l'autorité de contrôle tchèque"
+        },
+        "url": {
+            "en": "https://uoou.gov.cz/en",
+            "fr": "https://uoou.gov.cz/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://uoou.gov.cz/",
+            "https://uoou.gov.cz/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "dk": {
+        "country": {
+            "en": "Denmark",
+            "fr": "Danemark"
+        },
+        "official": "Datatilsynet",
+        "name": {
+            "en": "the Danish Data Protection Agency",
+            "fr": "Datatilsynet"
+        },
+        "complain": {
+            "en": "to the Danish Data Protection Agency, Denmark's supervisory authority",
+            "fr": "à Datatilsynet, l'autorité de contrôle danoise"
+        },
+        "url": {
+            "en": "https://www.datatilsynet.dk/english",
+            "fr": "https://www.datatilsynet.dk/english"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.datatilsynet.dk/",
+            "https://www.datatilsynet.dk/english"
+        ],
+        "checked": "2026-12-11"
+    },
+    "ee": {
+        "country": {
+            "en": "Estonia",
+            "fr": "Estonie"
+        },
+        "official": "Estonian Data Protection Inspectorate (Andmekaitse Inspektsioon)",
+        "name": {
+            "en": "the Estonian Data Protection Inspectorate",
+            "fr": "Andmekaitse Inspektsioon"
+        },
+        "complain": {
+            "en": "to the Estonian Data Protection Inspectorate, Estonia's supervisory authority",
+            "fr": "à Andmekaitse Inspektsioon, l'autorité de contrôle estonienne"
+        },
+        "url": {
+            "en": "https://www.aki.ee/en",
+            "fr": "https://www.aki.ee/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.aki.ee/",
+            "https://www.aki.ee/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "fi": {
+        "country": {
+            "en": "Finland",
+            "fr": "Finlande"
+        },
+        "official": "Office of the Data Protection Ombudsman",
+        "name": {
+            "en": "the Office of the Data Protection Ombudsman",
+            "fr": "Tietosuojavaltuutetun toimisto"
+        },
+        "complain": {
+            "en": "to the Office of the Data Protection Ombudsman, Finland's supervisory authority",
+            "fr": "à Tietosuojavaltuutetun toimisto, l'autorité de contrôle finlandaise"
+        },
+        "url": {
+            "en": "https://www.tietosuoja.fi/en/front-page/",
+            "fr": "https://www.tietosuoja.fi/en/front-page/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.tietosuoja.fi/en/front-page/",
+            "https://www.tietosuoja.fi/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "fr": {
+        "country": {
+            "en": "France",
+            "fr": "France"
+        },
+        "official": "Commission Nationale de l'Informatique et des Libertés - CNIL",
+        "name": {
+            "en": "the Commission Nationale de l'Informatique et des Libertés (CNIL)",
+            "fr": "la Commission Nationale de l'Informatique et des Libertés (CNIL)"
+        },
+        "complain": {
+            "en": "to the Commission Nationale de l'Informatique et des Libertés (CNIL), France's supervisory authority",
+            "fr": "à la Commission Nationale de l'Informatique et des Libertés (CNIL), l'autorité de contrôle française"
+        },
+        "url": {
+            "en": "https://www.cnil.fr/en",
+            "fr": "https://www.cnil.fr"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.cnil.fr/fr",
+            "https://www.cnil.fr/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "de": {
+        "country": {
+            "en": "Germany",
+            "fr": "Allemagne"
+        },
+        "official": "Die Bundesbeauftragte für den Datenschutz und die Informationsfreiheit (BfDI)",
+        "name": {
+            "en": "the Federal Commissioner for Data Protection and Freedom of Information",
+            "fr": "Bundesbeauftragte für den Datenschutz und die Informationsfreiheit"
+        },
+        "complain": {
+            "en": "to the Federal Commissioner for Data Protection and Freedom of Information, Germany's federal supervisory authority",
+            "fr": "à Bundesbeauftragte für den Datenschutz und die Informationsfreiheit, l'autorité de contrôle fédérale allemande"
+        },
+        "url": {
+            "en": "https://www.bfdi.bund.de/EN/Home/home_node.html",
+            "fr": "https://www.bfdi.bund.de/EN/Home/home_node.html"
+        },
+        "note": {
+            "en": "This is the federal authority, which supervises federal public bodies and a few sectors; for a private website, the authority of your Land is the one to name: add it to the list.",
+            "fr": "C'est l'autorité fédérale, qui contrôle les organismes publics fédéraux et quelques secteurs ; pour un site privé, c'est l'autorité de votre Land qu'il faut nommer : ajoutez-la à la liste."
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.bfdi.bund.de/",
+            "https://www.bfdi.bund.de/EN/Home/home_node.html",
+            "https://www.bfdi.bund.de/EN/Service/Anschriften/Laender/Laender-node.html",
+            "https://www.bfdi.bund.de/EN/Buerger/Inhalte/Allgemein/Datenschutz/Zust%C3%A4ndigkeit-BfDI.html"
+        ],
+        "checked": "2026-12-11"
+    },
+    "gr": {
+        "country": {
+            "en": "Greece",
+            "fr": "Grèce"
+        },
+        "official": "Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (Hellenic Data Protection Authority)",
+        "name": {
+            "en": "the Hellenic Data Protection Authority",
+            "fr": "Hellenic Data Protection Authority"
+        },
+        "complain": {
+            "en": "to the Hellenic Data Protection Authority, Greece's supervisory authority",
+            "fr": "à Hellenic Data Protection Authority, l'autorité de contrôle grecque"
+        },
+        "url": {
+            "en": "https://www.dpa.gr/en",
+            "fr": "https://www.dpa.gr/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.dpa.gr/",
+            "https://www.dpa.gr/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "hu": {
+        "country": {
+            "en": "Hungary",
+            "fr": "Hongrie"
+        },
+        "official": "Hungarian National Authority for Data Protection and Freedom of Information",
+        "name": {
+            "en": "the National Authority for Data Protection and Freedom of Information",
+            "fr": "Nemzeti Adatvédelmi és Információszabadság Hatóság"
+        },
+        "complain": {
+            "en": "to the National Authority for Data Protection and Freedom of Information, Hungary's supervisory authority",
+            "fr": "à Nemzeti Adatvédelmi és Információszabadság Hatóság, l'autorité de contrôle hongroise"
+        },
+        "url": {
+            "en": "https://www.naih.hu/about-the-authority",
+            "fr": "https://www.naih.hu/about-the-authority"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.naih.hu/",
+            "https://www.naih.hu/about-the-authority"
+        ],
+        "checked": "2026-12-11"
+    },
+    "is": {
+        "country": {
+            "en": "Iceland",
+            "fr": "Islande"
+        },
+        "official": "Persónuvernd (Icelandic Data Protection Authority)",
+        "name": {
+            "en": "the Data Protection Authority",
+            "fr": "Persónuvernd"
+        },
+        "complain": {
+            "en": "to the Data Protection Authority, Iceland's supervisory authority",
+            "fr": "à Persónuvernd, l'autorité de contrôle islandaise"
+        },
+        "url": {
+            "en": "https://island.is/en/o/the-data-protection-authority",
+            "fr": "https://island.is/en/o/the-data-protection-authority"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.personuvernd.is",
+            "https://www.dpa.is",
+            "https://island.is/en/o/the-data-protection-authority"
+        ],
+        "checked": "2026-12-11"
+    },
+    "ie": {
+        "country": {
+            "en": "Ireland",
+            "fr": "Irlande"
+        },
+        "official": "Data Protection Commission",
+        "name": {
+            "en": "the Data Protection Commission",
+            "fr": "Data Protection Commission"
+        },
+        "complain": {
+            "en": "to the Data Protection Commission, Ireland's supervisory authority",
+            "fr": "à Data Protection Commission, l'autorité de contrôle irlandaise"
+        },
+        "url": {
+            "en": "https://www.dataprotection.ie",
+            "fr": "https://www.dataprotection.ie"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.dataprotection.ie/",
+            "https://dataprotection.ie/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "it": {
+        "country": {
+            "en": "Italy",
+            "fr": "Italie"
+        },
+        "official": "Garante per la protezione dei dati personali",
+        "name": {
+            "en": "the Italian Data Protection Authority",
+            "fr": "Garante per la protezione dei dati personali"
+        },
+        "complain": {
+            "en": "to the Italian Data Protection Authority, Italy's supervisory authority",
+            "fr": "à Garante per la protezione dei dati personali, l'autorité de contrôle italienne"
+        },
+        "url": {
+            "en": "https://www.garanteprivacy.it/web/garante-privacy-en/home_en",
+            "fr": "https://www.garanteprivacy.it/web/garante-privacy-en/home_en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.garanteprivacy.it/",
+            "https://www.garanteprivacy.it/home_en",
+            "https://www.garanteprivacy.it/web/garante-privacy-en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "lv": {
+        "country": {
+            "en": "Latvia",
+            "fr": "Lettonie"
+        },
+        "official": "Data State Inspectorate",
+        "name": {
+            "en": "the Data State Inspectorate",
+            "fr": "Datu valsts inspekcija"
+        },
+        "complain": {
+            "en": "to the Data State Inspectorate, Latvia's supervisory authority",
+            "fr": "à Datu valsts inspekcija, l'autorité de contrôle lettone"
+        },
+        "url": {
+            "en": "https://www.dvi.gov.lv/en",
+            "fr": "https://www.dvi.gov.lv/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.dvi.gov.lv/",
+            "https://www.dvi.gov.lv/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "li": {
+        "country": {
+            "en": "Liechtenstein",
+            "fr": "Liechtenstein"
+        },
+        "official": "Data Protection Authority, Principality of Liechtenstein",
+        "name": {
+            "en": "the Data Protection Authority",
+            "fr": "Datenschutzstelle"
+        },
+        "complain": {
+            "en": "to the Data Protection Authority, Liechtenstein's supervisory authority",
+            "fr": "à Datenschutzstelle, l'autorité de contrôle liechtensteinoise"
+        },
+        "url": {
+            "en": "https://www.datenschutzstelle.li",
+            "fr": "https://www.datenschutzstelle.li"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.datenschutzstelle.li"
+        ],
+        "checked": "2026-12-11"
+    },
+    "lt": {
+        "country": {
+            "en": "Lithuania",
+            "fr": "Lituanie"
+        },
+        "official": "State Data Protection Inspectorate",
+        "name": {
+            "en": "the State Data Protection Inspectorate",
+            "fr": "Valstybinė duomenų apsaugos inspekcija"
+        },
+        "complain": {
+            "en": "to the State Data Protection Inspectorate, Lithuania's supervisory authority",
+            "fr": "à Valstybinė duomenų apsaugos inspekcija, l'autorité de contrôle lituanienne"
+        },
+        "url": {
+            "en": "https://vdai.lrv.lt/",
+            "fr": "https://vdai.lrv.lt/"
+        },
+        "unverified": true,
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://web.archive.org/web/20261208081400/https://vdai.lrv.lt/lt/",
+            "https://web.archive.org/web/20261107133220/https://vdai.lrv.lt/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "lu": {
+        "country": {
+            "en": "Luxembourg",
+            "fr": "Luxembourg"
+        },
+        "official": "Commission Nationale pour la Protection des Données",
+        "name": {
+            "en": "the National Commission for Data Protection",
+            "fr": "la Commission nationale pour la protection des données"
+        },
+        "complain": {
+            "en": "to the National Commission for Data Protection, Luxembourg's supervisory authority",
+            "fr": "à la Commission nationale pour la protection des données, l'autorité de contrôle luxembourgeoise"
+        },
+        "url": {
+            "en": "https://cnpd.public.lu/en.html",
+            "fr": "https://cnpd.public.lu/fr.html"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://cnpd.public.lu/fr.html",
+            "https://cnpd.public.lu/en.html"
+        ],
+        "checked": "2026-12-11"
+    },
+    "mt": {
+        "country": {
+            "en": "Malta",
+            "fr": "Malte"
+        },
+        "official": "Office of the Information and Data Protection Commissioner",
+        "name": {
+            "en": "the Office of the Information and Data Protection Commissioner",
+            "fr": "Office of the Information and Data Protection Commissioner"
+        },
+        "complain": {
+            "en": "to the Office of the Information and Data Protection Commissioner, Malta's supervisory authority",
+            "fr": "à Office of the Information and Data Protection Commissioner, l'autorité de contrôle maltaise"
+        },
+        "url": {
+            "en": "https://idpc.org.mt",
+            "fr": "https://idpc.org.mt"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://idpc.org.mt/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "nl": {
+        "country": {
+            "en": "Netherlands",
+            "fr": "Pays-Bas"
+        },
+        "official": "Autoriteit Persoonsgegevens",
+        "name": {
+            "en": "Autoriteit Persoonsgegevens",
+            "fr": "Autoriteit Persoonsgegevens"
+        },
+        "complain": {
+            "en": "to Autoriteit Persoonsgegevens, the Netherlands' supervisory authority",
+            "fr": "à Autoriteit Persoonsgegevens, l'autorité de contrôle néerlandaise"
+        },
+        "url": {
+            "en": "https://autoriteitpersoonsgegevens.nl/en",
+            "fr": "https://autoriteitpersoonsgegevens.nl/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://autoriteitpersoonsgegevens.nl/",
+            "https://www.autoriteitpersoonsgegevens.nl/",
+            "https://autoriteitpersoonsgegevens.nl/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "no": {
+        "country": {
+            "en": "Norway",
+            "fr": "Norvège"
+        },
+        "official": "Datatilsynet",
+        "name": {
+            "en": "the Norwegian Data Protection Authority",
+            "fr": "Datatilsynet"
+        },
+        "complain": {
+            "en": "to the Norwegian Data Protection Authority, Norway's supervisory authority",
+            "fr": "à Datatilsynet, l'autorité de contrôle norvégienne"
+        },
+        "url": {
+            "en": "https://www.datatilsynet.no/en/",
+            "fr": "https://www.datatilsynet.no/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.datatilsynet.no",
+            "https://datatilsynet.no/",
+            "https://www.datatilsynet.no/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "pl": {
+        "country": {
+            "en": "Poland",
+            "fr": "Pologne"
+        },
+        "official": "Urząd Ochrony Danych Osobowych (Personal Data Protection Office)",
+        "name": {
+            "en": "the Personal Data Protection Office",
+            "fr": "Urząd Ochrony Danych Osobowych"
+        },
+        "complain": {
+            "en": "to the Personal Data Protection Office, Poland's supervisory authority",
+            "fr": "à Urząd Ochrony Danych Osobowych, l'autorité de contrôle polonaise"
+        },
+        "url": {
+            "en": "https://uodo.gov.pl/en",
+            "fr": "https://uodo.gov.pl/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://uodo.gov.pl/",
+            "https://uodo.gov.pl/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "pt": {
+        "country": {
+            "en": "Portugal",
+            "fr": "Portugal"
+        },
+        "official": "Comissão Nacional de Proteção de Dados - CNPD",
+        "name": {
+            "en": "Comissão Nacional de Proteção de Dados",
+            "fr": "Comissão Nacional de Proteção de Dados"
+        },
+        "complain": {
+            "en": "to Comissão Nacional de Proteção de Dados, Portugal's supervisory authority",
+            "fr": "à Comissão Nacional de Proteção de Dados, l'autorité de contrôle portugaise"
+        },
+        "url": {
+            "en": "https://www.cnpd.pt/en/",
+            "fr": "https://www.cnpd.pt/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.cnpd.pt/",
+            "https://www.cnpd.pt/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "ro": {
+        "country": {
+            "en": "Romania",
+            "fr": "Roumanie"
+        },
+        "official": "The National Supervisory Authority for Personal Data Processing",
+        "name": {
+            "en": "the National Supervisory Authority for Personal Data Processing",
+            "fr": "l'Autorité nationale de contrôle du traitement des données à caractère personnel"
+        },
+        "complain": {
+            "en": "to the National Supervisory Authority for Personal Data Processing, Romania's supervisory authority",
+            "fr": "à l'Autorité nationale de contrôle du traitement des données à caractère personnel, l'autorité de contrôle roumaine"
+        },
+        "url": {
+            "en": "https://www.dataprotection.ro/index.jsp?page=home&lang=en",
+            "fr": "https://www.dataprotection.ro/index.jsp?page=home&lang=fr"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.dataprotection.ro/",
+            "https://www.dataprotection.ro/index.jsp?page=home&lang=en",
+            "https://www.dataprotection.ro/index.jsp?page=home&lang=fr"
+        ],
+        "checked": "2026-12-11"
+    },
+    "sk": {
+        "country": {
+            "en": "Slovakia",
+            "fr": "Slovaquie"
+        },
+        "official": "Úrad na ochranu osobných údajov Slovenskej republiky",
+        "name": {
+            "en": "the Office for Personal Data Protection",
+            "fr": "Úrad na ochranu osobných údajov Slovenskej republiky"
+        },
+        "complain": {
+            "en": "to the Office for Personal Data Protection, Slovakia's supervisory authority",
+            "fr": "à Úrad na ochranu osobných údajov Slovenskej republiky, l'autorité de contrôle slovaque"
+        },
+        "url": {
+            "en": "https://dataprotection.gov.sk/en/",
+            "fr": "https://dataprotection.gov.sk/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.dataprotection.gov.sk/",
+            "https://dataprotection.gov.sk/",
+            "https://dataprotection.gov.sk/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "si": {
+        "country": {
+            "en": "Slovenia",
+            "fr": "Slovénie"
+        },
+        "official": "Information Commissioner of the Republic of Slovenia",
+        "name": {
+            "en": "the Information Commissioner",
+            "fr": "Informacijski pooblaščenec"
+        },
+        "complain": {
+            "en": "to the Information Commissioner, Slovenia's supervisory authority",
+            "fr": "à Informacijski pooblaščenec, l'autorité de contrôle slovène"
+        },
+        "url": {
+            "en": "https://www.ip-rs.si/en/",
+            "fr": "https://www.ip-rs.si/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.ip-rs.si/",
+            "https://www.ip-rs.si/en/"
+        ],
+        "checked": "2026-12-11"
+    },
+    "es": {
+        "country": {
+            "en": "Spain",
+            "fr": "Espagne"
+        },
+        "official": "Agencia Española de Protección de Datos (AEPD)",
+        "name": {
+            "en": "the Spanish Agency for Data Protection",
+            "fr": "Agencia Española de Protección de Datos"
+        },
+        "complain": {
+            "en": "to the Spanish Agency for Data Protection, Spain's supervisory authority",
+            "fr": "à Agencia Española de Protección de Datos, l'autorité de contrôle espagnole"
+        },
+        "url": {
+            "en": "https://www.aepd.es/en",
+            "fr": "https://www.aepd.es/en"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.aepd.es/",
+            "https://www.aepd.es/en"
+        ],
+        "checked": "2026-12-11"
+    },
+    "se": {
+        "country": {
+            "en": "Sweden",
+            "fr": "Suède"
+        },
+        "official": "Integritetsskyddsmyndigheten",
+        "name": {
+            "en": "the Swedish Authority for Privacy Protection",
+            "fr": "Integritetsskyddsmyndigheten"
+        },
+        "complain": {
+            "en": "to the Swedish Authority for Privacy Protection, Sweden's supervisory authority",
+            "fr": "à Integritetsskyddsmyndigheten, l'autorité de contrôle suédoise"
+        },
+        "url": {
+            "en": "https://www.imy.se/en/",
+            "fr": "https://www.imy.se/en/"
+        },
+        "sources": [
+            "https://www.edpb.europa.eu/about-edpb/about-edpb/members_en",
+            "https://www.imy.se/",
+            "https://www.imy.se/en/"
+        ],
+        "checked": "2026-12-11"
+    }
+}

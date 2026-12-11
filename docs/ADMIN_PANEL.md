@@ -400,7 +400,7 @@ store. One rule keeps the three parties apart in it:
 
 The prefix is never hidden from the author: `/admin/storage` shows it as a fixed
 chip in front of the key field while you type, each card carries a `stored as`
-line, and the generated cookie-policy page prints the full physical name a
+line, and the generated Cookies page prints the full physical name a
 visitor will find in their browser. The registry itself stores only the declared
 key — see §9.10.
 
@@ -1193,7 +1193,7 @@ An amber-bordered banner sits at the top of the panel: `⚠ Workflows modify you
 
 #### Fit my cookie banner and Fit my consent pages
 
-Each gives a part of the site that QuickSite generated the site's look: *Fit my cookie banner* the banner and its popup, *Fit my consent pages* the cookie policy page and the privacy page. Generate them first, on the Compliance pages. Each is one short AI answer of style rules: the prompt states the elements' structure, gives the site's stylesheet and QuickSite's default styles for those elements, and asks for rules that follow the first and override the second. Its box **Colours only** sends the site's CSS variables instead of its stylesheet: a much shorter prompt, with no corners, shadows or buttons to match.
+Each gives a part of the site that QuickSite generated the site's look: *Fit my cookie banner* the banner and its popup, *Fit my consent pages* the Cookies page and the privacy page. Generate them first, on the Compliance pages. Each is one short AI answer of style rules: the prompt states the elements' structure, gives the site's stylesheet and QuickSite's default styles for those elements, and asks for rules that follow the first and override the second. Its box **Colours only** sends the site's CSS variables instead of its stylesheet: a much shorter prompt, with no corners, shadows or buttons to match.
 
 An answer may only send `setStyleRule`. A rule must begin with the part's own selector, `#qs-consent-banner` or `#qs-consent-popup`, or `.qs-cookie-policy-page` or `.qs-privacy-policy-page`, since the default styles reach the page after the site's stylesheet and a plainer rule would lose to them. It may style what is inside the part, not what follows it: a `+` or `~` straight after its selector is left out. A rule that sets `display`, `visibility`, `position`, `z-index` or `all` is left out, as is one whose property name is not written plainly (an escape, a comment): QuickSite shows, hides and places these elements, and `all` would reset that. The rules go into the site's stylesheet, so generating the banner or a page again keeps them; a Fresh Start or a Restyle that replaces the stylesheet can lose them, and running the workflow again brings them back.
 
@@ -3504,17 +3504,24 @@ no validation; just a rendered picker.
 
 The storage registry is the single declared list of every browser-storage key
 the site uses (`localStorage` / `sessionStorage` / `cookie`), and the source for
-the GDPR cookie-consent layer generated from it. It is **browser-storage only**;
-third-party data sharing — what the site sends to APIs and sign-in providers — is
-the **privacy helper** (§9.11). The two sit together under the **Compliance** menu
+the GDPR cookie-consent layer and the Cookies page generated from it. It is
+**browser-storage only**; what the site sends out (to APIs and sign-in providers)
+and every outside server it names (what its pages load from or link to) are the
+**privacy helper** (§9.11). The two sit together under the **Compliance** menu
 group.
+
+The page, from the top: the **Cookies page** section (below); the toolbar (**Add
+storage key**, **Scan / reconcile**, **Generate consent layer**, **Refresh**), with
+the scope filter and, on a project of two or more languages, the language selector;
+the scan's results, once a scan has run; then the registry's keys, a card each, and
+under them the group **Kept by QuickSite itself**.
 
 **Registry CRUD.** Each entry has `id` (the key name), `scope`, a GDPR `category`
 (`essential` / `functional` / `analytics` / `marketing`), an optional `retention`
 (enum + custom), and a `description` in each language. A preset retention (`session`,
 `1d`, `7d`, `30d`, `90d`, `1y`, `persistent`, `signout`: *until you sign out*) is stored as that
 value and shown as a word: in the panel's language in the dialog and on the key's card, in the
-page's language on the cookie-policy page. **Custom…** is a duration, a whole number from 1 to
+page's language on the Cookies page. **Custom…** is a duration, a whole number from 1 to
 9999 and a unit (days, weeks, months, years), stored as the number and the unit's letters
 (`13mo`, `2w`) and shown the same way, counted in the reader's language (*13 months*, *13
 mois*). The dialog offers no free text: a key that already holds another text (written before,
@@ -3533,6 +3540,26 @@ in use that is no longer declared), and a refusal stays in the question in the
 server's words.
 Every control of the page that sends a command (add, edit, delete, declare, scan,
 generate) is drawn only for a role that runs that command.
+
+**Kept by QuickSite itself.** Under the registry's keys, a group of its own lists
+what QuickSite itself keeps in a visitor's browser for this site
+(`listStorageItems`' `builtIn`), each entry only while it is kept: the theme
+switch's key, `qs-theme-<projectId>`, while the site lets its visitors switch its
+theme (below); the consent record, `qsp_<projectId>_consent_prefs`, while the site
+asks its visitors something (the consent layer on, and something to ask); and the
+sign-in's two cookies, `qs_oauth_session` and `qsp_<projectId>_qs_oauth_user`, while
+a sign-in provider is offered. Its hint: *QuickSite keeps these in a visitor's
+browser for this site, each only while the setting that needs it is on. They are
+not keys of the registry: nothing here edits or deletes them, and the Cookies page
+lists them.* A row has no pencil and no bin, as no command writes it. It shows the
+name, the scope, the category, *no consent*, how long it is kept and what it is for,
+in the language the page shows, and why it is there: *Kept while the site lets its
+visitors switch its theme.*, *Kept while the site asks its visitors (the consent
+layer is on).*, *Kept while a sign-in provider is offered.* The group stands outside
+the scope filter and its counts: no filter hides it, and the filter counts the
+registry's keys alone. One list gives these rows, the Cookies page's table and the
+privacy page's sentence on what the site keeps in the browser (§9.11), so the three
+cannot disagree.
 
 **The storage-key picker.** The fields of the panel that name a storage key take it
 from one picker, never as typed text: the `data-storage-show`, `data-storage-value`
@@ -3592,11 +3619,12 @@ translation happens once, inside `qs.js`, at the point of the read or write.
   type. (QuickSite writes three cookies for itself: the consent record and the
   signed-in visitor's session, both namespaced per project like storage keys are,
   and the sign-in's state store `qs_oauth_session`, one name on a host. None is a
-  registry entry and none appears in this form.)
+  registry entry and none appears in this form: the page lists them, read-only,
+  under *Kept by QuickSite itself*.)
 - **On each card.** `localStorage` / `sessionStorage` entries carry a `stored as`
   line, so you know what to search for in the browser's developer tools;
   `cookie`-scope entries have none.
-- **On the generated cookie-policy page.** Its first column is the physical name,
+- **On the generated Cookies page.** Its first column is the physical name,
   composed at generation time from the project id, followed by one sentence
   explaining the prefix. The page is a disclosure document — a visitor who checks
   it against their own browser has to find the same names. The sentence appears
@@ -3610,7 +3638,7 @@ the moment the project was imported under a different name.
 **Descriptions and languages.** A description is each language's own word, stored
 as the translation key `storage.desc.<id>` (in the key, each character of the id that
 is not a letter, a digit or `_` becomes `_`), not inline: each language keeps its own,
-and each language's cookie-policy page shows its own, live, with no need to generate
+and each language's Cookies page shows its own, live, with no need to generate
 the page again. On a project of two or more languages the page shows one language
 at a time: **Descriptions shown in**, above the list, picks it, and the cards show
 that language's descriptions, or say that the language has none yet. The language is
@@ -3671,6 +3699,16 @@ does nothing, and a link keeps its own address. The visual editor toolbar gains 
 **Cookie popup** toggles beside Menu/Footer (they reveal the layers in the canvas
 for styling, a banner no visitor would see included; they don't persist). In the canvas
 the rows stay as generated, a category with no key keeping its row hidden.
+
+The dialog, *Consent layer*, writes the banner and the popup alone, and holds no
+route field. It names the page its banner links to, *The banner links to the Cookies
+page at /cookies.*, or says *There is no Cookies page yet, so the banner shows no
+link. Generate it in the Cookies page section of this page.* Its button is
+**Generate** until the layer exists and **Update** after. When the Cookies page
+exists and holds its blocks, `generateConsentLayer` writes those blocks again, never
+as a rebuild (its answer's `policyRefreshed`), so the page's consent parts (below)
+appear with the layer, and the result line and the toast add *The Cookies page was
+updated too.* A page that holds none of the blocks is left as it is.
 
 **The consent rule.** Once the layer is on, a value QuickSite stores is written,
 read and kept only while the visitor consents to its key's category:
@@ -3736,33 +3774,108 @@ alone: while a non-essential key is declared a banner shows whatever it says. **
 visitors again** is hidden while no banner shows, and the result line and the toast say
 that no banner was created and why. *No banner* does not mean *nothing to disclose*:
 third-party embeds and scripts you wrote yourself are not in the registry and a banner
-never gated them, which is a reason to keep the policy page.
+never gated them, which is a reason to keep a Cookies page.
 
-**Cookie-policy page.** In the same modal, an optional route field generates a
-deterministic policy page (`generateCookiePolicy`) — a **Change my cookie
-preferences** button right under its intro (withdrawing consent must be as easy as
-giving it; the button is a node marked `customize`, which a regeneration puts back),
-a table of every declared key (name / scope / category / retention / needs-consent
-/ purpose) and of the cookies QuickSite itself sets for a visitor (the consent record and, on a site whose
-sign-in routes can sign someone in, the sign-in's two cookies: essential, needing no consent, their texts in every
-language the site's pages read, in that language's words where QuickSite has them and in English where not), a sign-in section listing the OAuth providers the project's sign-in
-routes use — named as the installation's provider list names them and linked to
-their `privacy_url` (§9.5), a provider without one listed by name; a route that takes
-its provider from the address lists every provider the project has keys for, in
-either set — and a legal-review note. The route is recorded in `consent.json`; once a page
-exists the modal locks the route and offers **Update** + a red **Delete page**,
-asked first (`getConsentStatus` / `deleteCookiePolicy` drive this), so there is exactly one
-policy page and no accidental duplicates. A policy page's route deleted any other way, on the sitemap or by
-Fresh Start, is forgotten the same way, and the banner loses its link. Overwriting an existing route asks for
-confirmation. Left empty, the layer is generated with no page and a banner links to
-none, and a yellow toast says so.
+**The Cookies page.** A section of its own, at the top of the page, writes a
+deterministic page listing what the site keeps in a visitor's browser
+(`generateCookiePolicy`, and nothing else: the banner and the popup are the
+*Consent layer* dialog's). Its intro: *A page listing what your site keeps in a
+visitor's browser: the keys declared below and what QuickSite itself keeps. The
+consent banner, when one shows, links to it.* The section is drawn for a role that
+may read the consent status (`getConsentStatus`); a status that cannot be read is
+said, *The Cookies page's state could not be read.*, and nothing is offered.
 
-The button's paragraph and the consent record's row are always written and carry
-`data-consent-asks`, which `qs.js` follows at each page load: on a site with nothing to ask
-both hide, as that cookie is set only by a visitor's choice, and a key declared later brings
-both back with no generation again. The new key's own row waits for **Update**, like every
-row. `QS.openConsent()`, and an element of your own marked `customize`, keep working on such
-a site: only what carries the attribute hides.
+- **The route.** Until a page exists, a **Page route** field, prefilled `cookies`;
+  a route recorded whose page is gone is prefilled instead, and said: *The previous
+  route "cookies" no longer exists — generate to recreate it, or type a different
+  one.* Once the page exists its route is locked, *Generated at /cookies*, with *To
+  move it to another route, delete it and generate it again.* The route is recorded
+  in `consent.json`, so there is exactly one Cookies page and no accidental
+  duplicate.
+- **Generate**, which becomes **Update** once the page exists, and beside it a red
+  **Delete** (`deleteCookiePolicy`), asked first: *Delete the Cookies page at
+  /cookies?*, the question naming its case from the status (`getConsentStatus`'
+  `policyOwnParts`). On a page that holds parts of the author's beside the blocks,
+  *This removes the Cookies page's blocks from /cookies. The rest of the page and its
+  route stay.*; on any other, *This removes the route and its page.* A refusal stays
+  in the question, in the server's words. The result line and the toast say which
+  happened: *The Cookies page's blocks were removed from /cookies; the rest of the
+  page and its route stay.*, *The Cookies page was deleted, with its route.*, or, for
+  a recorded route already gone, *The Cookies page's route was already gone: it is
+  forgotten.*; where a banner shows, they add *The banner no longer links to it.*
+  Either way the route is forgotten and the banner loses its link. A Cookies page's
+  route deleted any other way, on the sitemap or by Fresh Start, is forgotten the
+  same way.
+- **Rebuild the whole page**, a box, unticked. Ticked, a route that does not exist
+  yet is written whole with no question, as it would be anyway; on a route that
+  exists the command answers 409 `route.exists` and the section asks once: *Rebuild
+  the whole page at /cookies?*, *The whole page is written anew from your settings:
+  the parts you added to it are dropped.*, a red **Rebuild**, which sends it again
+  with `overwrite`.
+- **The warning**, a yellow box beside the buttons, for a role that may generate
+  the page: *This page is written from your settings. It is not legal advice, and
+  QuickSite cannot see everything your site does (a script you wrote, an embedded
+  service, your server's own logs). Read it and check that it covers your site.* It
+  is the panel's alone: the page carries no such line.
+- **The stale line**, *This page no longer matches your settings.*, while the blocks
+  a generation would write now differ from those the last one wrote
+  (`getConsentStatus`' `policyStale`): a key declared or removed, or its scope,
+  category or retention changed, the theme switch turned on or off, a sign-in
+  provider offered or no longer, the consent layer turned on. The author's own
+  nodes, a block's kept class and a reworded word never make the page stale.
+- **Under Update**, the hint: *A regeneration rewrites each of the page's own blocks
+  and keeps the rest of the page. What you added inside one of its blocks is
+  rewritten too.*
+
+The page is made of **blocks**, each one node QuickSite marks as its own, in this
+order: the title; the intro; a **Change my cookie preferences** button right under
+the intro (withdrawing consent must be as easy as giving it; the button is a node
+marked `customize`); a table of every declared key (name / scope / category /
+retention / needs-consent / purpose) and of what QuickSite itself keeps (the group
+above: essential, needing no consent, their texts in every language the site's pages
+read, in that language's words where QuickSite has them and in English where not);
+the line that stands for an empty table; the note on a name's prefix; and a sign-in
+section listing the OAuth providers the project's sign-in routes use — named as the
+installation's provider list names them and linked to their `privacy_url` (§9.5), a
+provider without one listed by name; a route that takes its provider from the
+address lists every provider the project has keys for, in either set. Each block is
+written only when it has something to say.
+
+A route that does not exist, or an empty page, gets the whole page. On a page that
+exists a generation changes the blocks alone: each one found is written again where
+it stands, its own class kept as the page has it, so a block restyled by a class
+keeps its look; a block with nothing left to say is removed; a missing one is added
+beside its neighbours. The page's wrapper and its classes, and every node of the
+author's before, between and after the blocks, stay. A copy of a block is the
+author's: it loses the mark at the next generation and stays as it is. A route that
+exists and holds none of the page's blocks asks first: *Add the Cookies page to
+/cookies?*, *This route already exists: the Cookies page's blocks would be added to
+its page, and everything else on it stays.*, **Add the blocks** (the command's 409
+`route.exists`, sent again with `overwrite`). A page that already holds them is
+written again with no question, unless **Rebuild the whole page** is ticked (above).
+
+The section then says what was done: *The Cookies page was written at /cookies.*,
+*The Cookies page's blocks were written at /cookies; the rest of the page was
+kept.* or *The Cookies page at /cookies was rebuilt: the whole page was written
+anew.*, then the languages its words were written in, and those that failed (*Its
+words could not be written in:* and the languages, with a warning toast). On a page
+an earlier generation wrote whole, whose parts carry no mark, a second line follows:
+*An earlier generation wrote this page whole: its older parts are still on it,
+beside the new blocks. Generate it once with “Rebuild the whole page” ticked to make
+the whole page the generator's.*
+
+The preferences button's paragraph, the consent record's row and a prefix note only
+that row needs are the page's consent parts, written whenever the consent layer is
+on, each carrying `data-consent-asks`, which `qs.js` follows at each page load: they
+show while the site asks its visitors something (a functional, analytics or marketing
+key declared, or **Create a banner anyway** ticked) and hide while it asks nothing,
+as that cookie is set only by a visitor's choice. A key declared later so shows them
+at the next page load, with no generation; the key's own row waits for **Update**,
+like every row, and the stale line says so meanwhile. With no layer nothing would
+hide them and nothing opens the preferences, so they are never written; the *Consent
+layer* dialog's **Generate** writes the page's blocks again, so they appear with the
+layer. `QS.openConsent()`, and an element of your own marked `customize`, keep
+working on a site with nothing to ask: only what carries the attribute hides.
 
 Such a site keeps no consent record either: at each page load `qs.js` removes it, as the page no
 longer lists that cookie. Every way to the record is the engine's own, and a `customize` control
@@ -3773,12 +3886,14 @@ load, and it fails towards no consent. Declaring the key, which is what the regi
 **Create a banner anyway** keeps it. A consent system of your own, with its own cookie, is
 untouched.
 
-On a site with no key, no theme switch and no sign-in, the consent record's row is the table's
-only row, so the table follows it, and one line beside it says the site's storage registry declares
-no browser storage. It says *declares*: third-party embeds and hand-written scripts are not in the
-registry, so the page cannot say the site stores nothing. That line is written hidden, so with the
-layer off and in the editor the table shows as it does anywhere else; a key declared later brings
-the table and the record's row back and hides the line, with no generation again.
+With no row at all (no key, no theme switch, no sign-in, and no consent layer),
+the page writes, in the table's place, one line saying the site's storage registry
+declares no browser storage. It says *declares*: third-party embeds and hand-written
+scripts are not in the registry, so the page cannot say the site stores nothing.
+When the consent record's row is the table's only row, the table follows it
+(`data-consent-asks`) and the same line is written beside it, hidden, to show in the
+table's place while the site asks nothing; in the visual editor the table shows as
+written.
 
 **The theme switch's key in the policy.** When the project's theme mode and its
 visitor toggle are both on (`setThemeMode`), the table also lists the key the theme
@@ -3786,12 +3901,14 @@ switch keeps a visitor's choice under, `qs-theme-<projectId>`: local storage,
 essential, needing no consent, kept until the visitor clears it, set only by a click
 on the switch. It is outside the registry and the consent rule — the click is the
 visitor's own request to keep that choice — but a visitor checking their storage finds
-it in the table. Like every row, it is the setting when the page is generated: after
-turning the switch on or off, **Update** the page.
+it in the table, and this page lists it under *Kept by QuickSite itself*. Like every
+row, it is the setting when the page is generated: after turning the switch on or
+off, **Update** the page, as the stale line then says.
 
 **Languages.** The banner's, the popup's and the policy pages' texts, the labels a
 screen reader announces included, are written into every translation file the site's
-pages read, only where a key has no text, so an edited text stays. A policy page's
+pages read, only where a key has no text, so an edited text stays; a policy page's
+generation writes only the words its blocks show. A policy page's
 title is one of them: `page.titles.<route>` takes the policy's own title word
 (*Cookie policy*, *Privacy policy*), and a title you wrote stays through every
 **Update**. Each language's words
@@ -3810,13 +3927,40 @@ as missing, and the Translations page lists it (§9.20).
 ### 9.11 Privacy helper (/admin/privacy)
 
 The privacy helper is the data-**sharing** half of the compliance story: what the
-site sends *out* — to the APIs in the registry and to sign-in providers — and the
-servers outside the site that its pages load from or link to. It sits
+site sends *out* — to the APIs in the registry and to sign-in providers — and every
+server outside the site that it names, what its pages load from or link to. It sits
 beside the storage registry under the **Compliance** menu group and mirrors its
 shape: a per-project registry (`data/privacy.json`) reconciled against a live scan,
-then a generated page.
+the settings a privacy page is written from, then a generated page.
 
-**What it scans.** The page reads the API registry (`data/api-endpoints.json`) and
+The page's sections, from the top:
+
+| Section | What it holds | What it sends |
+|---|---|---|
+| The coverage summary | how much of what the scan found is declared (*Coverage*, below) | nothing |
+| *Who runs this site* | who operates the site, and how to reach them | `setPrivacyOperator` |
+| *What our servers keep* | what the privacy page says of the servers' logs | `setPrivacyLogs` |
+| *Supervisory authority* | the authority a visitor can complain to | `setPrivacyAuthority` |
+| *Privacy page* | the page: its route, **Generate** or **Update**, **Delete**, and what it leaves out | `generatePrivacyPolicy`, `deletePrivacyPolicy`, `setPrivacyCookieSection` |
+| *Data collected* | what the site collects, a card each | `setCollectedDatum`, `deleteCollectedDatum` |
+| *Outside servers* | every server outside the site that the site names, and how each is declared | `setPrivacyHost` |
+| *Detected sign-in* | the OAuth and magic-link sign-in found on the site | nothing |
+| *Endpoints sending data* | each field the API registry's endpoints send, and the datum it counts as | `setPrivacyMapping` |
+
+*Who runs this site* and *What our servers keep* are forms, each with one **Save**,
+whose refusal stays in the form's error line in the server's words; the authority's
+picker saves as it is chosen. A save draws the page again from a fresh status, and
+what another form holds unsaved stays in it until its own **Save**. A text that
+differs by language (the legal notice link's words, your own logs text, a third
+party's name, a datum's label and purpose) is a word of the site, edited one
+language at a time: on a project of two or more languages the project's languages
+sit in a picker beside the field, which moves the page's language with it. A page
+that already shows such a word shows an edit of it live; any other setting reaches
+the page when it is generated again, and the *Privacy page* section says when the
+page no longer matches.
+
+**What it scans.** The *Endpoints sending data* section, last on the page, reads the
+API registry (`data/api-endpoints.json`) and
 enumerates every outbound field — an **atom** = a `(endpoint, field)` pair drawn
 from each endpoint's declared `parameters` + `requestSchema` (response schemas are
 ignored — those are the storage registry's concern). The scan never guesses:
@@ -3853,12 +3997,13 @@ names, once each, under its name (in lower case, a port kept), with their count 
 header. An address is outside when it is a full one (`https://`, `http://` or `//`)
 whose server is not the site's own; an address starting with one `/`, or a relative
 one, never is ([ARCHITECTURE.md §4.2](ARCHITECTURE.md), *Where an address leads*).
-The servers come from three places, in this order:
+The servers come from four places, in this order:
 
 | Where the server comes from | What its row says of it |
 |---|---|
 | an API's base address in the API registry (§9.1) | *APIs:* and each API on it |
-| what the site's pages (with the menu, the footer and the consent layer), its stylesheet and its head load from it or link to (`listSiteSources`) | how many of each kind and when a visitor's browser asks for them: *1 picture, 3 links (as the page loads and on a click)*. The kinds: pictures, videos or sounds, embedded frames, scripts, stylesheets, fonts, links; the moments: *as the page loads*, *when played*, *on a click*, *when the page is shared* |
+| what the site's pages (with the menu, the footer and the consent layer), its stylesheet and its head load from it or link to (`listSiteSources`), what the two policy pages' own blocks write left out | how many of each kind and when a visitor's browser asks for them: *1 picture, 3 links (as the page loads and on a click)*. The kinds: pictures, videos or sounds, embedded frames, scripts, stylesheets, fonts, links; the moments: *as the page loads*, *when played*, *on a click*, *when the page is shared* |
+| the legal notice's address under *Who runs this site* | *the legal notice's link (Who runs this site)* |
 | a declared server nothing on the site names | *Nothing on the site names it any more.* |
 
 A server both an API and the pages use shows both lines; a site naming none shows
@@ -3868,43 +4013,185 @@ control:
 | Pill | The server is | Control |
 |---|---|---|
 | *undeclared* | not declared yet | **Declare** |
-| *your server* | one you operate | its pencil |
+| *your server*, or *your server, logs kept 6 months* | one you operate; the second keeps its logs for a retention of its own | its pencil |
 | *this site* | the site itself, reached under this name: an address on it is the site's own | its pencil |
 | *third party*, or *third party:* and the name you gave | someone else's | its pencil |
 
 **Declare** and the pencil open **Declare an outside server** (its × at the top
-right): the server's name, then **A server you operate**, **A third party** (with a
-**Third-party name** and a **Privacy-policy URL**) or **This site itself, under
-another of its addresses**; a server that has a declaration also offers **Not
-declared**, which takes it back. **Save** sends `setPrivacyHost` with the server's
-name as `host`, its `kind` (`self`, `third-party`, `site`, or `none`) and, for a third
-party, `name` and `privacyUrl`; a refusal stays in the dialog. QuickSite cannot tell who runs a server, so the declaration is the
+right): the server's name, then **A server you operate** (with **Logs kept for**, a
+duration as *What our servers keep* takes one: *Empty: as long as the site's logs
+(What our servers keep).*), **A third party** (with a **Third-party name**, per
+language, and a **Privacy-policy URL**) or **This site itself, under another of its
+addresses** (*An address on this server then counts as the site's own: nothing leaves
+the site.*); a server that has a declaration also offers **Not declared**, which
+takes it back. **Save** sends `setPrivacyHost` with the server's name as `host`, its
+`kind` (`self`, `third-party`, `site`, or `none`), for a server you operate its
+`retention`, and for a third party `privacyUrl` and its `name`, one request per
+language typed with its `lang` (while no language holds a name yet, the first is sent
+without `lang` and written in every language); a refusal stays in the dialog. QuickSite cannot tell who runs a server, so the declaration is the
 author's. **One declaration covers every address on the server**: an API's base
 address, a picture a page loads from it, a link to it. **Two names are two
 servers**: `x.com` and `api.x.com` are declared each on its own, as they may be run
 apart. A datum's recipient is *derived* from the atom → endpoint → server chain,
 never stored on the mapping.
 
-**Coverage.** A summary reports *fields mapped*, *unverifiable endpoints* and
-*outside servers not declared*, and reads **Complete** only when every field is
-mapped, no endpoint is unverifiable and every outside server is declared. OAuth and
-magic-link sign-in are auto-detected and surfaced as known data-collection sources
-(each collects a fixed field set) plus their third-party links, the OAuth
-providers named and linked from the installation's provider list as on the cookie
-policy (§9.10).
+**Coverage.** A summary at the top of the page reports *fields mapped*,
+*unverifiable endpoints* and *outside servers not declared*, and reads *Everything
+declared* only when every field is mapped, no endpoint is unverifiable and every
+outside server is declared, *Not everything declared* otherwise. It measures what the
+scan found against what is declared, and nothing more: what QuickSite cannot see is
+the warning's (*The Privacy page*, below). The *Detected sign-in* section shows OAuth and
+magic-link sign-in, auto-detected and surfaced as known data-collection sources
+(each collects a fixed field set) plus their third-party links, the OAuth providers
+named and linked from the installation's provider list as on the Cookies page
+(§9.10).
 
-**Generate the page.** `generatePrivacyPolicy` writes a deterministic page at an
-author-chosen route: a **data-we-collect** table (label / purpose), a per-third-
-party **data-sharing** section (derived from the mappings + host classification),
-a third-party sign-in section (the wired OAuth providers), a **cookies** section,
-and a legal-review note. The cookies section links the cookie-policy page when one
-exists, hints to create one when it doesn't, or is omitted when the author ticks
-*"Don't mention cookies on this page"* (`setPrivacyCookieSection`). Once a page
-exists the section offers **Update** + a red **Delete**, asked first
-(`deletePrivacyPolicy`), and the route is recorded in `privacy.json`. The page's own words reach every language as the
-cookie policy's do (§9.10); the labels and purposes of collected data are the author's, each language's own. Descriptions render live from `translate/`;
-regeneration is only needed after data changes (a datum added or deleted, new
-mappings, host re-classification, the cookie tick, a sign-in provider wired).
+**Who runs this site.** *The privacy page's section “Who runs this site”, and the
+contact its section “Your rights” gives. With no name, the page has no such
+section.* The form: **Name**; **The site is run by**, *a natural person*, *a legal
+person (a company, an association)* or *not said on the page*; **Contact e-mail
+address**; **Legal notice's address**, *An http(s) address, or an address of this
+site (/legal). The page links to it.*; and **The legal notice link's words**, per
+language. Until the author gives some, the link reads its default words: the
+website of the name declared for the notice's server under *Outside servers*, else
+of the server itself (*example.com's website*), or *this site* for an address of
+this site. A language emptied reads the default words at once, written in its own
+language; every language emptied gives the author's words up, and the default reads
+from the next generation, the page keeping the author's words until then. **Save**
+sends `setPrivacyOperator` with the four fields, an emptied one clearing its value,
+then the link's words of each language edited, one request each with its `lang`,
+or, when every language is left empty, one request without `lang`. A legal notice on another server puts
+that server under *Outside servers*, to be declared like any other.
+
+**What our servers keep.** *The privacy page's section on your servers' logs.
+Nothing is written until you choose.* Under *The page says* nothing is ticked until
+the author chooses, and **Save** waits for a choice (*Nothing chosen: the page has
+no such section.*):
+
+- **Classic**, with **Logs kept for**, a whole number from 1 to 9999 and a unit
+  (days, weeks, months, years), as a retention is on the Storage page (§9.10).
+  Beside it, *What Classic writes* (on a project of two or more languages, *What
+  Classic writes in* and the language shown): the sentences in full as the page
+  would write them in that language (`getPrivacyStatus`' `logsPreview`), and *With the retention
+  saved.* or *With an example retention until you save yours.* They state that the
+  site's servers are yours and keep technical access logs, the visitor's IP address
+  included, for that long; that this covers the other servers of yours the pages
+  load from, a server whose retention differs in a sentence of its own; that the
+  logs are kept only to keep the site secure and working, the site's legitimate
+  interest; and that they are shared with no one. Under them: *Classic says the
+  servers are yours and that you share the logs with no one. If a hosting company
+  runs your server, write your own text and name it.* Each sentence is a word of
+  the site, which the author may reword.
+- **My own text**, per language; on a project of two or more languages, the
+  languages with no text yet are named (*No text yet in* and the languages). A
+  language emptied keeps its text.
+- **No section: take it off the page**, offered once one of the two is saved.
+
+**Save** sends `setPrivacyLogs`: `classic` with its `retention`, `custom` with the
+`text` and `lang` of each language typed in, or `none`.
+
+**Supervisory authority.** *The authority a visitor can complain to, named in the
+section “Your rights”.* The **Authority** picker starts on *— None*, as no authority
+is a default, and offers each authority of the list by its country and its name
+(*Belgium — the Data Protection Authority*), in the panel's language when the project
+has it, else in the language shown; one whose address comes from the European Data
+Protection Board's list alone says so beside it, *(address from the EDPB's list, not
+confirmed on the authority's own site)*. Choosing one sends `setPrivacyAuthority` at
+once (*— None* sends `none`): *Choosing one writes nothing into the page until you
+generate it again.* The authority chosen shows its *Official name*, its *Address* (a
+link, in a new tab), the line *Address from the EDPB's list, not confirmed on the
+authority's own site.* when that is so, and its note in a box: Germany's says it is
+the federal authority, and that a private website names the authority of its
+*Land*, which the author adds to the list. An id the list no longer holds shows as
+that id, *(no longer in the list)*. The list ships as
+`<secure>/management/config/supervisory-authorities.json.example`, one authority per
+country of the European Economic Area, and an operator's
+`supervisory-authorities.json` beside it adds an entry or replaces one by id; no
+command writes either file.
+
+**The Privacy page.** The section writes the page (`generatePrivacyPolicy`), the
+twin of the Storage page's *Cookies page* section (§9.10). Until a page exists, a
+**Page route** field (*e.g. privacy*; a route recorded whose page is gone is
+prefilled, and said: *The previous route "/privacy" no longer exists — generate to
+recreate it.*) and **Generate**; once it exists, *Generated at /privacy*, its route
+locked, **Update** and a red **Delete** (`deletePrivacyPolicy`). The route is
+recorded in `privacy.json`. **Delete** asks first, *Delete the privacy page at
+/privacy?*, the question naming its case from the status (`getPrivacyStatus`'
+`pageOwnParts`): on a page that holds parts of the author's beside the blocks, *This
+removes the privacy page's blocks from /privacy. The rest of the page and its route
+stay.*; on any other, *This removes the route and its page.* A refusal stays in the
+question, in the server's words. The result line and the toast say which happened:
+*The privacy page's blocks are removed from /privacy; the rest of the page and its
+route stay.*, *The privacy page and its route /privacy are deleted.*, or, for a
+recorded route already gone, *The recorded route /privacy is forgotten: its page was
+already gone.* Then:
+
+- **Rebuild the whole page**, a box, unticked.
+- **The warning**, the same yellow box as the Cookies page's, for a role that may
+  generate the page: *This page is written from your settings. It is not legal advice, and QuickSite cannot see everything
+  your site does (a script you wrote, an embedded service, your server's own logs).
+  Read it and check that it covers your site.*
+- **The undeclared servers line**, while an outside server found on the site is not
+  declared: *2 outside servers found on your site are not declared:
+  cdn.example.com and maps.example.net. The page will not mention them.* After a
+  generation it names the servers that generation left out (its `undeclaredHosts`),
+  else those the status finds.
+- **The stale line**, *This page no longer matches your settings.*, while the blocks
+  a generation would write now differ from those the last one wrote
+  (`getPrivacyStatus`' `stale`): a datum added or deleted, a field mapped, a server
+  declared, a setting saved, the box below ticked, a sign-in provider wired.
+- **The older-page line**, after a generation on a page an earlier generation wrote
+  whole: *This page was written whole by an earlier generation, whose headings this
+  one does not recognise. Tick “Rebuild the whole page” and update once: the page
+  becomes the generator's.*
+- **Under Update**, the hint: *Update writes each block of the page again where it
+  stands, its class kept: what you add between the blocks stays, what you add inside
+  a block is rewritten. Labels and purposes show live, with no update.*
+- **Leave out the section “What this site keeps in your browser”**, a box sent as it
+  is ticked or unticked (`setPrivacyCookieSection`, `omit` or `auto`), and under it
+  what the page does: *The page leaves out its section “What this site keeps in
+  your browser” (set by you).*, *Cookies page at /cookies: the section “What this site keeps in your
+  browser” links to it whenever the page has that section.*, or *No Cookies page
+  yet: the privacy page's section on what the site keeps in your browser links to
+  none. You can generate one on the Storage page.*
+
+A generation changes the page as the Cookies page's does (§9.10): on a route that
+does not exist or an empty page, the whole page; on a page that exists, only its
+blocks, each written again where it stands with its own class kept, one with nothing
+left to say removed, a missing one added beside its neighbours, every node of the
+author's kept. A route that exists asks once, the command's 409 `route.exists` then
+sent again with `overwrite`: when it holds none of the page's blocks, *Add the
+privacy page's blocks to /privacy?*, *This page exists and holds none of them yet.
+Everything already on it stays.*, **Add the blocks**; with **Rebuild the whole page**
+ticked, *Rebuild the whole page at /privacy?*, *The generator writes its own page in
+its place: everything you added to it is removed.*, a red **Rebuild**. A page that
+already holds its blocks is written again with no question, and so is a new route.
+
+The section then says what was done, in a result line and a toast: *The privacy page
+is written at /privacy.*, *The privacy page's blocks are written at /privacy; the rest
+of the page is kept.* or *The privacy page at /privacy is rebuilt whole.*, then *Its
+words were written in* and the languages; a language its words could not be written
+in is said on a warning line of its own, *Its words could not be written in* and the
+languages, and the toast is then a warning.
+
+The page's blocks, in order, each only when it has something to say: the title and
+the intro; *Who runs this site* (a name is set); *What our servers keep* (*Classic*
+with a retention, or your own text); *Data we collect*, each datum's label and
+purpose; *Data sharing*, each third party a mapped field is sent to — an API whose
+server is declared a third party's under *Outside servers* — with the data it
+receives and a link to its privacy policy when one is declared; *Third-party
+sign-in*, the wired OAuth providers, named and linked as on the Cookies page
+(§9.10); *What this site keeps in your browser*, unless left out: whether the site
+sets a cookie and how many, the other entries, counted from the storage registry and
+from what QuickSite itself keeps, and a link to the Cookies page when it exists;
+*Content from other sites*, the servers declared a third party's that a visitor's
+browser asks for something as a page opens or when play is pressed; *Links to other
+sites*, those the pages only link to, in the order they were declared, the chosen
+authority last; *Your rights* (a contact is set or an authority chosen). A server is
+named by the name declared for it in the page's language, else by itself, and an
+outside server nobody declared is not mentioned. The page's own words reach every
+language as the Cookies page's do (§9.10); the labels and purposes of collected data
+are the author's, each language's own, and show live.
 
 **Import prefill.** A native API import (`/admin/apis` → Import) may carry optional
 `privacy` blocks that populate the registry in one pass: an API-level
@@ -4318,6 +4605,8 @@ The fields come in up to three groups, by what `help` says of each parameter: **
 
 `addNode`'s and `editNode`'s `tag` is a searchable list of every tag the commands accept, grouped and described as the visual editor's **HTML Tag** picker shows them; the tags that picker leaves out sit in its **Other** group. `editNode`'s starts blank, which keeps the node's tag.
 
+`listSiteSources`' `struct` is a searchable list of the structures the command names — each page under *Pages*, the menu, the footer, the consent layer's two parts once generated, the stylesheet and the head under *Site-wide*, and each component's own file (`component-<name>`) under *Components (their own file)* — whose blank row, *All structures (leave empty)*, means every structure and stays in the list, and whose first entry, *Type another structure name…*, opens a text box for a name the list does not hold.
+
 A parameter `help` names in braces (`{lang}`, `{name}`) travels in the command's address, and its field says *(URL segment)*. The console encodes each piece between two slashes before sending it, so `#`, `?`, `+` and `%` reach the command as typed and a slash stays a separator: a nested page name (`guides/getting-started`, `products/:slug`) reaches `getStructure` and `getPageEvents`, which take it in several segments. `getStyleRule`'s selector and media query are each one segment encoded twice, because the command decodes them once more: a media query holding a `/` (`(min-aspect-ratio: 16/9)`) stays whole. The visual editor's readers of a rule (Edit Styles, Copy From…, Animate) send the two the same way, through `QuickSiteAdmin.styleRuleSegments()`.
 
 `getStyleRule`, `setStyleRule` and `deleteStyleRule` add a **CSS Selector Picker** above the fields, listing every rule of the stylesheet by scope. Choosing a rule fills the selector and the media query; in `setStyleRule` it also fills the styles with the rule's current declarations, one per line. The command merges what is sent into the rule: a property sent replaces that property, and the rule's other properties stay — a line deleted from the box is not a property removed, which is what `removeProperties` is for.
@@ -4337,12 +4626,12 @@ The flag is for a command whose name does not say so, and the test is what is lo
 | Flagged | What is lost |
 |---|---|
 | `cleanOrphanTranslations` | The translation files of languages the project no longer has. |
-| `generateConsentLayer` | Any edit made to the banner and popup, which it writes again; and no command turns the layer off afterwards. |
+| `generateConsentLayer` | Any edit made to the banner and popup, which it writes again, and inside the Cookies page's blocks, which it writes again when the page holds them; and no command turns the layer off afterwards. |
 | `restoreBackup` | The project's current state, with no snapshot unless `create_backup` asks for one. |
 | `setOAuthCredentials` | A stored secret, when it clears a key set. A provider will not show it again. |
 | `transferOwnership` | The caller's top role: only the new owner can give it back. |
 
-A command run many times in a sitting stays unflagged (`editStructure`, `editStyles`, `setTranslationKeys`, `editApi`), and so does one that already asks in its own way (`generateCookiePolicy` and `generatePrivacyPolicy` refuse an existing route without `overwrite`). A flag belongs to a command, not to one way of calling it, so it cannot ask only when `setRouteResolver` clears a route or `editApi` replaces every endpoint.
+A command run many times in a sitting stays unflagged (`editStructure`, `editStyles`, `setTranslationKeys`, `editApi`), and so does one that already asks in its own way (`generateCookiePolicy` and `generatePrivacyPolicy` refuse, without `overwrite`, a route that exists and holds none of their blocks, or a rebuild of one that exists). A flag belongs to a command, not to one way of calling it, so it cannot ask only when `setRouteResolver` clears a route or `editApi` replaces every endpoint.
 
 The prompt is a second look, not a control. A role sees no difference and the dispatcher does not read the flag: a caller of `/management/` gets `destructive` in `help` and nothing else. The one other reader is a workflow run (§8.12), which warns of a flagged step as a delete.
 
@@ -4593,7 +4882,7 @@ deep-dive.
 | `data-consent-show` | consent | `granted:<cat>` / `denied:<cat>` | Show/hide on cookie-consent state for a category (e.g. `granted:analytics`) | §9.10 |
 | `data-consent-action` | consent | `customize` / `accept-all` / `refuse-all` / `save` / `close` | A consent control: every action inside the banner and the popup; anywhere else only `customize`, which reopens the cookie preferences | §9.10 |
 | `data-consent-toggle` | consent | `functional` / `analytics` / `marketing` | The checkbox of one cookie category in the popup, ticked from the visitor's choice when the preferences open; its row shows while the category has a declared key | §9.10 |
-| `data-consent-asks` | consent | `true` / `false` | Shows the element only on a site that asks its visitors anything, or with `false` only on a site with nothing to ask, followed at each page load; left alone with the layer off and in the visual editor. The generated cookie policy puts it on its preferences button's paragraph and the consent record's row, and when that row is the table's only row on the table, with a line valued `false` beside it | §9.10 |
+| `data-consent-asks` | consent | `true` / `false` | Shows the element only on a site that asks its visitors anything, or with `false` only on a site with nothing to ask, followed at each page load; left alone with the layer off and in the visual editor. The generated cookie policy puts it on its preferences button's paragraph and the consent record's row, both written whenever the consent layer is on, and when that row is the table's only row on the table, with a line valued `false` beside it | §9.10 |
 | `data-bind` | template | field name | Per-item template field (inside `data-state-list` OR componentList) | §9.2 |
 | `data-bind-attr` | template | attribute name | Variant of `data-bind` — sets the named attribute instead of textContent; never an event handler, `srcdoc`, an iframe's `src` or `sandbox`, a `data-consent-*` name, or a meta's `content` or `http-equiv`; a URL with a scheme outside the allowlist is written as `#`, and one starting with one `/` is composed as a written one is | §9.2 |
 | `data-list-template` | template | `true` | Marks a hidden element as the per-item template for componentList | §9.2 |

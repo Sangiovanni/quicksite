@@ -13,7 +13,7 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 | Layer | Folder | Audience | Purpose |
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
-| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 144 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
+| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 147 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Session + role enforced. AI calls bypass this layer entirely (browser-direct). |
 | **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the panel's own per-user state, and the signed-in account's access to projects — which are served from its own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) rather than being commands. |
 
 ```
@@ -135,6 +135,8 @@ Page structure is JSON rather than HTML for a handful of pragmatic reasons:
 
 An attribute value is a scalar. An array is not a value an attribute can carry: the renderer and the compiler both drop it.
 
+A node may also carry **`generatedBy`**, a key nothing draws: it reaches neither a served page nor a build. It marks a **block** a generator owns. The two policy pages (`generateCookiePolicy`, `generatePrivacyPolicy`) are written as blocks, each one node valued `<generator>.<block id>` (`cookiePolicy.table`, `privacyPolicy.who`). Generated again, a page has each block replaced where it stands, keeping the class the page gives it; a block with nothing left to say is removed, a missing one is added beside its neighbours, and every other node of the page stays. A copy of a block (a second node with the same mark) and a node whose mark was removed are the author's. `rebuild` writes the generator's whole page instead. Deleting the page (`deleteCookiePolicy`, `deletePrivacyPolicy`) takes the blocks out, and deletes the route only when nothing of the author's is left on it. The structure writers keep the key (`editNode`, `moveNode`, `editStructure`), and `duplicateNode` copies it.
+
 #### Special prefixes & placeholders
 
 A small vocabulary of markers controls rendering. They are described by intent — pick the one that matches what you mean.
@@ -144,6 +146,7 @@ A small vocabulary of markers controls rendering. They are described by intent �
 - **`__enums__`** — a root-level metadata block on a component template that derives variables from a single source key. Each entry maps a derived variable name to a value map plus an optional default. Use `listComponents` at runtime to see what a component exposes.
 - **`{{var}}` and `{{$var}}`** — placeholders interpolated from the caller's `data` when a component is inlined. Variable names accept letters, digits, underscores, and hyphens.
 - **`{{__system__}}` placeholders** — request-time values (`{{__lang}}`, `{{__current_page}}`, `{{__current_route}}`, `{{__public_folder}}`, and the language-switch form `{{__current_page;lang=en}}`, which is read in an attribute alone). Substituted in text AND in attributes, identically on the served site and in a build, in one pass with the other placeholders — see §4.2 for why that matters. An address naming one of the site's files in the page's language (`/assets/images/shot-{{__lang}}.webp`) shows the default language's file when the page's language has none (§4.2, *A file in the page's language*).
+- **`{{word:KEY}}`** — in an attribute alone, a word of the site: filled with the site's word at `KEY` in the page's language, in the same pass as the other placeholders and before the address is checked, identically on the served site and in a build (§4.2). An address that differs by language names its word this way, as a link to a site with one address per language does. A key with no word, and the form in a text, stay as written.
 - **Translatable attributes** (`placeholder`, `title`, `alt`, `aria-label`, `aria-placeholder`, `aria-description`: one list, `TagRegistry::TRANSLATABLE_ATTRIBUTES`, which the renderer, the compiler and the commands that copy or remove a node's keys all read) auto-resolve their value as a translation key when it looks like one — lowercase identifiers separated by dots, e.g. `form.contact.placeholder`. Prefix with `__RAW__` to opt out. Where an attribute is meaningful on a tag, the visual editor offers it as a translation-key picker rather than a text box — `alt` on `img` and `area`, `title` on `iframe`. Both commands that write nodes (`addNode`, `editNode`) treat these as ordinary optional params: whatever the author chose is stored verbatim, and choosing nothing writes no attribute.
 - **URL attributes** (`href`, `src`, `data`, `poster`, `action`, `formaction`, `cite`, `srcset`) get base-URL and language-prefix processing automatically. EVERY placeholder inside them is substituted before the URL policy inspects the value, so the policy sees what the browser will receive (§4.2). A `srcset` is a list of files: each file's address gets the same processing and the same policy, its descriptors (`2x`, `480w`) and the commas and spaces between files kept as written.
 
@@ -204,7 +207,7 @@ ApiResponse::create(201, 'route.created')
 
 **One command extends without new commands.** `addComplexElement` dispatches to a registry of **builders** auto-discovered from `secure/src/classes/complexElements/*.php` — each a `ComplexElementBuilder` subclass that turns a wizard config into a node spec (pure: config in, node out, no I/O), which the command splices into the structure under one lock using `addNode`'s insertion helper. A new wizard kind is therefore one PHP file drop: no `routes.php` / `roles.php` / `help.php` edit, no new command, because the dispatcher globs the directory at request time and registers each subclass by its declared `kind()`. What it emits is indistinguishable from a hand-built subtree, so nothing at render time knows the element came from a wizard. A translation key the element names that has no text yet gets the builder's starting text, written where the key has none, its words read by key from `secure/src/translations/<lang>.json`. See [ADMIN_PANEL.md §8.7](ADMIN_PANEL.md#87-complex-element-wizard) for the per-kind catalogue and the client-side half.
 
-The full list of 144 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
+The full list of 147 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
 
 ### Response shape
 
@@ -433,14 +436,15 @@ for.
 A differential harness holds them to it. Each rule below is shared outright or
 mirrored on both sides, and each says where its single definition lives.
 
-**Placeholders.** Four kinds. A translation key is looked up first; the other
-three are then filled together, in one pass.
+**Placeholders.** Five kinds. A translation key is looked up first; the other
+four are then filled together, in one pass.
 
 | Kind | Value known at | Substituted in |
 |---|---|---|
 | `{{__lang}}`, `{{__current_page}}`, `{{__current_route}}`, `{{__public_folder}}` | request time | text and attributes |
 | `{{resolved:NAME}}` | request time (a server-side fetch) | text and attributes |
 | `{{param:NAME}}` | request time (the URL) | text and attributes |
+| `{{word:KEY}}` | request time (the language) | attributes alone |
 | a translation key | request time (the language) | text and translatable attributes |
 
 ⚠ **One pass is a security property.** Every placeholder of a text or an
@@ -466,6 +470,16 @@ The one exception is `{{__current_page;lang=xx}}`, the language switch: it
 resolves to a COMPLETE URL, so both surfaces recognise it *before* substituting
 and exempt the result from being composed against the base a second time. It is
 read in an attribute alone; in a text it stays as written.
+
+**A word in an attribute.** `{{word:KEY}}` is filled with the site's word at
+`KEY` in the page's language (`Translator::lookup()`, the words the surface
+loaded), in an attribute alone and in the same pass as the others, so an address
+that differs by language names its word and the URL policy judges what the word
+holds as it judges a written address: a word holding a refused address is
+refused. A key with no word, and the form in a text, stay as written. A built
+page makes the call for any value holding one
+(`JsonToPhpCompiler::hasPlaceholder()`). The key has a translated attribute's
+shape, and the site's words count it as used (§5).
 
 **A file in the page's language, or the default's.** An address attribute (`src`,
 `href`, `poster`, each file of a `srcset`, any attribute `UrlPolicy` reads as an
@@ -508,13 +522,17 @@ site's routes** only when it is root (the reachability analysis, the editor's ro
 picker). `listSiteSources` reads by this rule every address a visitor's browser may
 ask a server for because of the site — what a page, the menu, the footer, the
 consent layer, the stylesheet and the head load, and where their links and forms
-lead — where a page draws it, at each call, and stores nothing; the privacy helper's
-outside servers are the servers it names, with the API registry's
-([ADMIN_PANEL.md §9.11](ADMIN_PANEL.md); [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md),
+lead — where a page draws it, at each call, and stores nothing. An address naming
+a word of the site (`{{word:KEY}}`) is read in each of the site's languages: listed
+once for each address a language draws, with the languages that draw it, and as
+written when no language has the word. The privacy helper's outside servers are
+the servers it names, with the API registry's and the legal notice's, leaving out
+what a generated policy page writes itself
+(§2, *Node kinds*; [ADMIN_PANEL.md §9.11](ADMIN_PANEL.md); [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md),
 *One reader of an address's form, and each question asked of it*).
 
 **Component slots.** `{{var}}` and `{{$var}}` are a separate mechanism from the
-four above and are bound earlier — when a component is inlined, from the
+five above and are bound earlier — when a component is inlined, from the
 referencing node's `data` (§2, §4) — so the request-time substitutions see a
 node that already reads like any other. A slot name may hold letters, digits,
 underscores and hyphens. `{{var}}` reads the key `var` of `data`; `{{$var}}`
@@ -700,9 +718,9 @@ Health is checked by dedicated commands — four of the translation set, which [
 - `analyzeTranslations` — full report.
 - `getTranslationKeys` — the keys the site uses, grouped by source (`keys_by_source: { 'home': [...], 'menu': [...], 'component:reassurance-item': [...], 'site:media': [...] }`). Drives the Translation Manager's scope picker.
 
-The four share **one answer to which keys a site uses**, `qs_site_translation_keys()` in `translationHelpers.php`, and `deleteNode` reads it too. A key is used where the engine looks it up for something the site shows, by the renderer's own rule, in these places: each page (a page kept in a folder and a special page such as 404 included) with its title, `page.titles.<route>`, its description, `page.descriptions.<route>`, and its page events; the menu; the footer; each component; the consent layer's banner and popup once generated; a text of any of these structures (never a `__RAW__` text nor an unfilled slot); a translated attribute (`alt`, `placeholder`, `title`, `aria-label`, `aria-placeholder`, `aria-description`) holding a key; a component's data where it lands in a text or a translated attribute, its enum's chosen option included; a call argument that is looked up, in an event attribute or a page event; an API's count sentences; the key each picture's description holds in Media; the site's name in link previews, `site.name`; and the words the Storage and Privacy registries own.
+The four share **one answer to which keys a site uses**, `qs_site_translation_keys()` in `translationHelpers.php`, and `deleteNode` reads it too. A key is used where the engine looks it up for something the site shows, by the renderer's own rule, in these places: each page (a page kept in a folder and a special page such as 404 included) with its title, `page.titles.<route>`, its description, `page.descriptions.<route>`, and its page events; the menu; the footer; each component; the consent layer's banner and popup once generated; a text of any of these structures (never a `__RAW__` text nor an unfilled slot); a translated attribute (`alt`, `placeholder`, `title`, `aria-label`, `aria-placeholder`, `aria-description`) holding a key; a word an attribute names, `{{word:KEY}}` (§4.2); a component's data where it lands in a text or a translated attribute, its enum's chosen option included; a call argument that is looked up, in an event attribute or a page event; an API's count sentences; the key each picture's description holds in Media; the site's name in link previews, `site.name`; and the words the Storage and Privacy registries own.
 
-What each one needs follows what a visitor sees. A key a page shows is needed in every language, and a language without its word is missing it: a page's title, every structure's text and translated attribute, the consent layer, a picture's description in Media, an API's sentences. A page's description, the site's name, a call argument that falls back to its own text, a component's own words and its enum's other options, and the registries' words are optional: used where a language holds them, never missing.
+What each one needs follows what a visitor sees. A key a page shows is needed in every language, and a language without its word is missing it: a page's title, every structure's text, translated attribute and word an attribute names, the consent layer, a picture's description in Media, an API's sentences. A page's description, the site's name, a call argument that falls back to its own text, a component's own words and its enum's other options, and the registries' words are optional: used where a language holds them, never missing.
 
 `deleteNode` removes a key the deleted element named only when, once the element is gone, nothing else on the site uses it; a key still used elsewhere, such as a picture's description another page or Media holds, is kept in every language and named in its answer.
 
@@ -846,7 +864,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 144 commands.
+The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 147 commands.
 
 ### 6.3 Routing — exact and parameterised routes
 
@@ -1658,12 +1676,13 @@ files are split along that line so both halves cannot drift:
 The authoring file requires the runtime one, so there is a single definition of
 each and existing callers are unchanged.
 
-**`{{param:NAME}}`, `{{resolved:NAME}}` and the system placeholders are
-request-time placeholders.** Their values are not knowable when a page is
-compiled — a param comes from the URL being served, a resolved value from an
-HTTP call made during that request, a system value from the request's address
-and language — so a compiled page emits a CALL to `runtimePlaceholders.php`
-rather than folding them in. Both surfaces fill them through the same function,
+**`{{param:NAME}}`, `{{resolved:NAME}}`, `{{word:KEY}}` and the system
+placeholders are request-time placeholders.** Their values are not knowable
+when a page is compiled — a param comes from the URL being served, a resolved
+value from an HTTP call made during that request, a system value from the
+request's address and language, a word from the request's language — so a
+compiled page emits a CALL to `runtimePlaceholders.php` rather than folding
+them in. Both surfaces fill them through the same function,
 `qs_fill_placeholders()`, in one pass from the value as written (§4.2): no
 filled value is read again, so nothing an address or a resolver's answer carries
 can bring a placeholder in.

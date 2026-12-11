@@ -188,16 +188,78 @@
 /* The warning on a site that declares no non-essential key: its block's padding is its top margin. */
 .storage-consent-offer > p:first-child { margin-top: 0; }
 
-/* Locked cookie-policy route display in the generate modal */
-.storage-consent-policy { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.storage-consent-policy__route {
+/* The Cookies page section, above the keys: the twin of the Privacy page's own section. Its parts stack, and
+   each wraps inside the page's width, so no width needs a rule of its own. */
+.storage-policy {
+    border: 0.5px solid var(--admin-border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 0 16px;
+    color: var(--admin-text);
+    overflow-wrap: break-word;
+}
+.storage-policy__title { margin: 0 0 6px; font-size: 14px; font-weight: var(--font-weight-semibold); }
+.storage-policy__intro { margin: 0 0 10px; }
+.storage-policy .admin-form-group { margin-bottom: 0; }
+.storage-policy__route-input { width: 100%; max-width: 24rem; }
+/* The route the page was generated at, a <code> inside the sentence that names it (here and in the Consent
+   layer dialog): it breaks anywhere rather than widen its line. */
+.storage-policy__generated { margin: 0; font-size: 13px; }
+.storage-policy__route {
     font-family: var(--font-mono);
     background: var(--admin-bg-tertiary);
     color: var(--admin-text);
-    padding: 3px 8px;
+    padding: 2px 6px;
     border-radius: 6px;
     font-size: 13px;
+    overflow-wrap: anywhere;
 }
+/* An older generation's page: said in the warning colour, no box. */
+.storage-policy__notice { margin: 6px 0 0; color: var(--admin-warning); font-size: 13px; }
+.storage-policy__rebuild { margin-top: 10px; font-size: 13px; }
+/* The warning beside Generate and Update: the alert's own bottom margin gives way to the buttons' gap. */
+.storage-policy__warning { margin: 10px 0 0; font-size: 13px; }
+/* The page no longer matches the settings: a warning box right above the buttons, set apart from the warning
+   beside it by its solid edge, its sign, and its text in the page's own colour (contrast carries the weight, as in
+   admin.css's .admin-alert__note). The sign keeps its width; the text wraps beside it at any width. The Privacy
+   page's .privacy-page-stale is its twin. */
+.storage-policy__stale {
+    margin: 10px 0 0;
+    border: 1px solid var(--admin-warning);
+    border-left-width: 4px;
+    color: var(--admin-text);
+    font-size: 13px;
+}
+.storage-policy__stale-icon { color: var(--admin-warning); font-size: 16px; line-height: 20px; text-align: center; }
+.storage-policy__stale-body { flex: 1 1 auto; min-width: 0; }
+.storage-policy__stale-body p { margin: 0; }
+.storage-policy__stale-body p + p { margin-top: 2px; }
+.storage-policy__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+.storage-policy__result { margin: 8px 0 0; color: var(--admin-success); font-size: 13px; }
+.storage-policy__error { margin: 8px 0 0; color: var(--admin-error); font-size: 13px; }
+
+/* What QuickSite itself keeps, under the keys: read-only cards, set apart by their dashed edge. */
+.storage-builtin { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.storage-builtin__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.storage-builtin__title { margin: 0; font-size: 14px; font-weight: var(--font-weight-semibold); color: var(--admin-text); }
+.storage-builtin__count {
+    font-size: 12px;
+    color: var(--admin-text-muted);
+    background: var(--admin-bg-tertiary);
+    border-radius: 10px;
+    padding: 1px 8px;
+}
+.storage-builtin__hint { margin: 0; }
+.storage-card--builtin { border-style: dashed; }
+/* Its name is the browser's, a project id in it: it breaks anywhere rather than widen the card. */
+.storage-card__name { min-width: 0; overflow-wrap: anywhere; }
+.storage-card__why { margin-top: 4px; color: var(--admin-text-muted); font-size: 12px; }
 
 /* Scan / reconcile panel */
 .storage-scan {

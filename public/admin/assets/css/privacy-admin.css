@@ -162,6 +162,7 @@
 /* Host classify modal */
 .privacy-radio { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 0; cursor: pointer; }
 .privacy-host-tp { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.privacy-host-tp[hidden] { display: none; }
 
 /* Endpoints + atoms */
 .privacy-endpoints { display: flex; flex-direction: column; gap: 8px; }
@@ -206,8 +207,87 @@
 /* Privacy page generate/update/delete */
 .privacy-page-gen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .privacy-page-gen .admin-input { flex: 1 1 auto; min-width: 160px; }
-.privacy-page-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.privacy-page-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .privacy-cookie-toggle { margin: 8px 0 2px; }
+.privacy-rebuild-toggle { margin: 0 0 4px; }
+/* The warning beside Generate and Update, then the lines saying what the page leaves out or no longer matches */
+.privacy-page-warning { margin: 8px 0; font-size: 13px; }
+.privacy-page-line { margin: 4px 0; font-size: 13px; }
+.privacy-page-line--warn { color: var(--admin-warning); }
+/* The page no longer matches the settings: a warning box right above the buttons, set apart from the warning
+   below them by its solid edge, its sign, and its text in the page's own colour (contrast carries the weight, as in
+   admin.css's .admin-alert__note). The sign keeps its width; the text wraps beside it at any width. The Storage
+   page's .storage-policy__stale is its twin. */
+.privacy-page-stale {
+    margin: 0 0 8px;
+    border: 1px solid var(--admin-warning);
+    border-left-width: 4px;
+    color: var(--admin-text);
+    font-size: 13px;
+}
+.privacy-page-stale__icon { color: var(--admin-warning); font-size: 16px; line-height: 20px; text-align: center; }
+.privacy-page-stale__body { flex: 1 1 auto; min-width: 0; }
+.privacy-page-stale__body p { margin: 0; }
+.privacy-page-stale__body p + p { margin-top: 2px; }
+/* What the section's last action did (a generation, a delete) */
+.privacy-page-result { margin: 8px 0 4px; font-size: 13px; color: var(--admin-success); }
+
+/* The settings the privacy page is written from: each a form with one Save */
+.privacy-settings__intro { margin: -4px 0 10px; }
+.privacy-form { display: flex; flex-direction: column; gap: var(--space-sm); }
+.privacy-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+}
+.privacy-field-hint { margin: 0; }
+/* A group of choices, drawn as the page's other fields */
+.privacy-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.privacy-choices > legend { padding: 0; }
+/* A word per language: the project's language, then its text; they wrap under each other where the row is short */
+.privacy-word__input { flex: 1 1 14rem; min-width: 0; }
+.privacy-word__input--text { min-height: 5rem; resize: vertical; }
+/* A duration: a whole number and its unit */
+.privacy-duration { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.privacy-duration__number { flex: 0 1 7rem; min-width: 5rem; }
+.privacy-duration__unit { flex: 0 1 auto; width: auto; max-width: 100%; }
+/* What our servers keep: under each choice what it takes, set in from the radios */
+.privacy-logs__classic,
+.privacy-logs__custom {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin: 4px 0 8px 1.4rem;
+    min-width: 0;
+}
+.privacy-logs__custom[hidden] { display: none; }
+.privacy-logs__preview {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--admin-bg-tertiary);
+}
+.privacy-logs__preview-title {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+    color: var(--admin-text-muted);
+}
+.privacy-logs__preview-text { margin: 0 0 4px; font-size: 13px; }
+/* The supervisory authority chosen: each name above its value */
+.privacy-authority { margin: 10px 0 0; }
+.privacy-authority dt { margin: 6px 0 2px; }
+.privacy-authority dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.privacy-authority a { color: var(--admin-accent); }
+.privacy-authority__note { margin: 10px 0 0; font-size: 13px; }
 
 /* Atom mapping menu (click an atom chip) */
 .privacy-atom-menu {

@@ -46,6 +46,8 @@ quicksite/
 │   │   │   ├── languages.NOTICE.txt # The Unicode License v3 notice the shipped list's language names are used under (tracked, beside languages.json.example)
 │   │   │   ├── default-language.php # The language a new project starts in when none is chosen (gitignored; optional, ABSENT MEANS en)
 │   │   │   ├── oauth-providers.json # The OAuth providers every project may sign in with — the operator edits it, no command writes it (gitignored; optional, ABSENT MEANS the shipped oauth-providers.json.example is the list)
+│   │   │   ├── supervisory-authorities.json.example # The data protection authorities a privacy page may name, one per country of the European Economic Area, each with its sources (tracked; always read, and no entry is a default)
+│   │   │   ├── supervisory-authorities.json # The operator's own entries, each added to the shipped list or replacing the entry of the same id — no command writes either file (gitignored; optional, ABSENT MEANS the shipped list alone)
 │   │   │   └── embed-policy.json # Install-wide iframe embed sandbox policy — which hosts a project's <iframe> may embed (gitignored; created from .example by setup, then by hand)
 │   │   └── routes.php            # Command whitelist
 │   ├── admin/                    # Admin panel backend

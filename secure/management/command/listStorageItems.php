@@ -15,7 +15,16 @@
  * the project's default language when absent. Each language keeps its own word;
  * an item with none in that language has no `description`.
  *
- * @return ApiResponse 200 { items: [...], count, scopes, categories, lang,
+ * `builtIn` lists what QuickSite itself keeps in a visitor's browser for this site,
+ * outside the registry, each only while it is really kept (consentBuiltInEntries(),
+ * the list the generated cookie page's table and privacy page read): the theme
+ * switch's key while the switch is on, the consent record while the site asks its
+ * visitors something, the sign-in's two cookies while a provider is offered. Each
+ * has `id` (theme, record, oauth_session, oauth_user: why it is kept), `name`,
+ * `scope`, `category`, and its `retention` and `description` in the language asked.
+ * No command writes them.
+ *
+ * @return ApiResponse 200 { items: [...], count, builtIn: [...], scopes, categories, lang,
  *                           defaultLanguage, languages, languageNames } | 400
  */
 
@@ -24,6 +33,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/storageHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/consentLayerHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/startingTexts.php';
 
 $params = $trimParametersManagement->params();
 
@@ -66,11 +78,26 @@ foreach ($registry['items'] as $id => $item) {
     $out[] = $row;
 }
 
+// A word as the language's pages show it, else QuickSite's own (the page may not be generated yet).
+$word = static fn(string $key): string => (string) (qs_translation_shown_word($lang, $key) ?? qs_starting_word($lang, $key) ?? '');
+$builtIn = [];
+foreach (consentBuiltInEntries(consentOAuthLinks(), consentAsksNow()) as $entry) {
+    $builtIn[] = [
+        'id'          => $entry['id'],
+        'name'        => $entry['name'],
+        'scope'       => $entry['scope'],
+        'category'    => $entry['category'],
+        'retention'   => $word($entry['retention']),
+        'description' => $word($entry['description']),
+    ];
+}
+
 ApiResponse::create(200, 'success')
     ->withMessage(count($out) . ' storage item' . (count($out) === 1 ? '' : 's'))
     ->withData([
         'items'           => $out,
         'count'           => count($out),
+        'builtIn'         => $builtIn,
         'scopes'          => STORAGE_SCOPES,
         'categories'      => STORAGE_CATEGORIES,
         'lang'            => $lang,

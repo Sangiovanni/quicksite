@@ -149,14 +149,20 @@
     },
     "privacy": {
         "dialogs": {
-            "overwritePage": "Route /{route} already exists. Overwrite its content with the privacy-policy page?",
-            "deletePage": "Delete the generated privacy page? This removes the route and its page.",
+            "deletePage": "This removes the route and its page.",
             "deleteDatum": "Delete “{name}”?",
             "deleteDatumText": "Every field mapped to it becomes unset.",
             "delete": "Delete",
-            "overwrite": "Overwrite",
             "unsetMapping": "Unset the field “{field}”?",
-            "unsetMappingText": "It no longer counts as “{datum}” on the privacy page. The API is not changed."
+            "unsetMappingText": "It no longer counts as “{datum}” on the privacy page. The API is not changed.",
+            "addBlocks": "Add the privacy page's blocks to /{route}?",
+            "addBlocksText": "This page exists and holds none of them yet. Everything already on it stays.",
+            "addBlocksConfirm": "Add the blocks",
+            "rebuildPage": "Rebuild the whole page at /{route}?",
+            "rebuildPageText": "The generator writes its own page in its place: everything you added to it is removed.",
+            "rebuild": "Rebuild",
+            "deletePageTitle": "Delete the privacy page at {route}?",
+            "deleteBlocks": "This removes the privacy page's blocks from {route}. The rest of the page and its route stay."
         },
         "languages": {
             "shownIn": "Labels and purposes shown in",
@@ -198,24 +204,41 @@
             "fieldsMapped": "fields mapped",
             "unverifiableEndpoints": "unverifiable endpoints",
             "unclassifiedHosts": "outside servers not declared",
-            "complete": "Complete",
-            "incomplete": "Incomplete"
+            "complete": "Everything declared",
+            "incomplete": "Not everything declared"
         },
         "page": {
             "title": "Privacy page",
             "generatedAt": "Generated at {route}",
             "update": "Update",
-            "updateHint": "Update refreshes the page from the current data. Descriptions edit live; regenerate only after data changes (new mappings, host changes).",
+            "updateHint": "Update writes each block of the page again where it stands, its class kept: what you add between the blocks stays, what you add inside a block is rewritten. Labels and purposes show live, with no update.",
             "route": "Page route",
             "routePlaceholder": "e.g. privacy",
             "generate": "Generate",
             "staleRoute": "The previous route \"{route}\" no longer exists — generate to recreate it.",
-            "omitCookies": "Don’t mention cookies on this page"
+            "omitCookies": "Leave out the section “What this site keeps in your browser”",
+            "rebuild": "Rebuild the whole page",
+            "warning": "This page is written from your settings. It is not legal advice, and QuickSite cannot see everything your site does (a script you wrote, an embedded service, your server's own logs). Read it and check that it covers your site.",
+            "undeclared": {
+                "one": "{count} outside server found on your site is not declared: {hosts}. The page will not mention it.",
+                "other": "{count} outside servers found on your site are not declared: {hosts}. The page will not mention them."
+            },
+            "stale": "This page no longer matches your settings.",
+            "olderPage": "This page was written whole by an earlier generation, whose headings this one does not recognise. Tick “Rebuild the whole page” and update once: the page becomes the generator's.",
+            "written": "The privacy page is written at {route}.",
+            "blocksWritten": "The privacy page's blocks are written at {route}; the rest of the page is kept.",
+            "rebuilt": "The privacy page at {route} is rebuilt whole.",
+            "seeded": "Its words were written in {languages}.",
+            "seedFailed": "Its words could not be written in {languages}.",
+            "deletedRoute": "The privacy page and its route {route} are deleted.",
+            "deletedBlocks": "The privacy page's blocks are removed from {route}; the rest of the page and its route stay.",
+            "deletedStale": "The recorded route {route} is forgotten: its page was already gone.",
+            "staleAction": "Press Update to write it again from your settings."
         },
         "cookies": {
-            "omitted": "Cookie section: omitted (set by you). The privacy page will not mention cookies.",
-            "detected": "Cookie policy detected at {route} — the privacy page will link to it.",
-            "none": "No cookie-policy page yet. You may want to generate one in Storage, or mark cookies as not applicable."
+            "omitted": "The page leaves out its section “What this site keeps in your browser” (set by you).",
+            "detected": "Cookies page at {route}: the section “What this site keeps in your browser” links to it whenever the page has that section.",
+            "none": "No Cookies page yet: the privacy page's section on what the site keeps in your browser links to none. You can generate one on the Storage page."
         },
         "collected": {
             "title": "Data collected",
@@ -242,7 +265,10 @@
             "none": "Not declared",
             "name": "Third-party name",
             "namePlaceholder": "Name, e.g. Mailchimp",
-            "privacyUrl": "Privacy-policy URL"
+            "privacyUrl": "Privacy-policy URL",
+            "retention": "Logs kept for",
+            "retentionHint": "Empty: as long as the site's logs (What our servers keep).",
+            "nameLanguage": "Language of the name"
         },
         "hosts": {
             "title": "Outside servers",
@@ -291,7 +317,9 @@
                 "play": "when played",
                 "click": "on a click",
                 "share": "when the page is shared"
-            }
+            },
+            "selfRetention": "your server, logs kept {retention}",
+            "notice": "the legal notice's link (Who runs this site)"
         },
         "signIn": {
             "title": "Detected sign-in",
@@ -309,6 +337,60 @@
             "mappedTo": "→ {datum}",
             "unset": "unset",
             "noFields": "no fields sent"
+        },
+        "settings": {
+            "saved": "Saved"
+        },
+        "operator": {
+            "title": "Who runs this site",
+            "intro": "The privacy page's section “Who runs this site”, and the contact its section “Your rights” gives. With no name, the page has no such section.",
+            "name": "Name",
+            "namePlaceholder": "Your name, or your organisation's",
+            "kind": "The site is run by",
+            "natural": "a natural person",
+            "legal": "a legal person (a company, an association)",
+            "neither": "not said on the page",
+            "contact": "Contact e-mail address",
+            "noticeUrl": "Legal notice's address",
+            "noticeUrlHint": "An http(s) address, or an address of this site (/legal). The page links to it.",
+            "noticeLabel": "The legal notice link's words",
+            "noticeLabelHint": "A language left empty reads “<name>'s website”: the name you declared for the notice's server under Outside servers, else the server itself; or “this site” for an address of this site.",
+            "labelLanguage": "Language of the link's words"
+        },
+        "logs": {
+            "title": "What our servers keep",
+            "intro": "The privacy page's section on your servers' logs. Nothing is written until you choose.",
+            "choice": "The page says",
+            "classic": "Classic",
+            "custom": "My own text",
+            "none": "No section: take it off the page",
+            "nothing": "Nothing chosen: the page has no such section.",
+            "retention": "Logs kept for",
+            "retentionNumber": "Number",
+            "retentionUnit": "Unit",
+            "retentionInvalid": "The retention is a whole number from 1 to 9999 and a unit.",
+            "previewTitle": "What Classic writes",
+            "previewTitleIn": "What Classic writes in {language}",
+            "previewSaved": "With the retention saved.",
+            "previewExample": "With an example retention until you save yours.",
+            "classicSays": "Classic says the servers are yours and that you share the logs with no one. If a hosting company runs your server, write your own text and name it.",
+            "customText": "Your text",
+            "customLanguage": "Language of your text",
+            "customMissing": "No text yet in {languages}."
+        },
+        "authority": {
+            "title": "Supervisory authority",
+            "intro": "The authority a visitor can complain to, named in the section “Your rights”.",
+            "label": "Authority",
+            "none": "— None",
+            "option": "{country} — {name}",
+            "optionUnverified": "{country} — {name} ({unverified})",
+            "unverified": "address from the EDPB's list, not confirmed on the authority's own site",
+            "unverifiedLine": "Address from the EDPB's list, not confirmed on the authority's own site.",
+            "unknown": "{id} (no longer in the list)",
+            "hint": "Choosing one writes nothing into the page until you generate it again.",
+            "official": "Official name",
+            "address": "Address"
         }
     },
     "register": {
@@ -939,7 +1021,14 @@
             "collectedDatumCustom": "Another id…",
             "collectedDatumCustomHint": "Type an id the list does not have: the datum is created.",
             "collectedDatumPlaceholder": "The datum's id",
-            "collectedDatumExisting": "Collected data"
+            "collectedDatumExisting": "Collected data",
+            "allStructures": "All structures (leave empty)",
+            "structCustom": "Type another structure name…",
+            "structCustomHint": "A name as the visual editor gives it, such as page-<route> or component-<name>",
+            "structCustomPlaceholder": "Type a structure name",
+            "structPages": "Pages",
+            "structSiteWide": "Site-wide",
+            "structComponents": "Components (their own file)"
         },
         "empty": {
             "noKeys": "No keys found",
@@ -2154,21 +2243,18 @@
     },
     "storage": {
         "dialogs": {
-            "deletePage": "Delete the cookie-policy page at {route}? This removes the route and its page.",
-            "overwritePage": "Route /{route} already exists. Overwrite its content with the cookie-policy page?",
             "deleteKey": "Delete the key “{id}”?",
             "deleteKeyText": "It leaves the registry. The code that reads or writes it is not touched: the storage scan flags a key still in use that is no longer declared.",
             "delete": "Delete",
-            "deleteFailed": "The key could not be deleted.",
-            "overwrite": "Overwrite"
+            "deleteFailed": "The key could not be deleted."
         },
         "languages": {
             "shownIn": "Descriptions shown in",
-            "hint": "Each language keeps its own description, and each language's cookie-policy page shows its own, live: no need to generate it again. Nothing moves when you change the language shown. In a language with no description, the cookie-policy page shows the word as missing, and the Translations page lists it.",
+            "hint": "Each language keeps its own description, and each language's Cookies page shows its own, live: no need to generate it again. Nothing moves when you change the language shown. In a language with no description, the Cookies page shows the word as missing, and the Translations page lists it.",
             "descriptionLabel": "Description",
             "descriptionLanguage": "Language of the description",
-            "descriptionHint": "Shown on the cookie-policy page in this language, live. Each language keeps its own: what you type in one is kept while you look at another, until you save.",
-            "descriptionHintOne": "Shown on the cookie-policy page, live: no need to generate it again.",
+            "descriptionHint": "Shown on the Cookies page in this language, live. Each language keeps its own: what you type in one is kept while you look at another, until you save.",
+            "descriptionHintOne": "Shown on the Cookies page, live: no need to generate it again.",
             "noDescription": "No description yet.",
             "noDescriptionIn": "No description in {language} yet.",
             "unread": "The descriptions in {language} could not be read: reload the page.",
@@ -2179,35 +2265,23 @@
             "askAgainHint": "Every visitor's recorded choice stops counting: the banner shows again, and until they choose, nothing non-essential is kept. A change to a category's keys already asks again for that category.",
             "askedAgain": "Every visitor is asked again.",
             "generateHint": "Generates (or refreshes) the cookie banner + preferences popup from your declared keys, writes their texts in every language your pages read (only where a key has none, so an edited text stays), and enables the consent layer. Both are on every page and editable in the visual editor, and the banner shows to a visitor only while the site has something to ask.",
-            "routeHint": "Optional. Generates a deterministic cookie-policy page at this route, and the banner, when one shows, links to it. Left empty, there is no page and a banner links to none. A route that already exists is overwritten only after you confirm.",
-            "noPage": "No cookie-policy page: the route was left empty, so a banner links to none. To add one, type a route and press Generate.",
             "essentialOnly": "Only essential keys are declared, so there is nothing to ask a visitor and no banner shows. The consent rule stays on, and a banner appears by itself once a functional, analytics or marketing key is declared.",
-            "essentialOnlyLimit": "No banner does not mean nothing to disclose: third-party embeds and scripts you wrote yourself are not in the registry, and a banner never gated them. That is a reason to keep a cookie-policy page.",
+            "essentialOnlyLimit": "No banner does not mean nothing to disclose: third-party embeds and scripts you wrote yourself are not in the registry, and a banner never gated them. That is a reason to keep a Cookies page.",
             "essentialBanner": "Create a banner anyway (it is not mandatory)",
             "noBanner": "No banner was created: only essential keys are declared, so there is nothing to ask a visitor. A banner appears by itself once a functional, analytics or marketing key is declared.",
             "title": "Consent layer",
             "loading": "Loading…",
             "popupRows": "Popup toggle rows: {categories} (Essential is always-on, locked).",
-            "policyPage": "Cookie-policy page",
-            "policyPageHint": "Update refreshes this page from the registry. To move it to another route, delete it and generate again.",
-            "route": "Cookie-policy page route",
-            "routePlaceholder": "e.g. cookies (leave blank to skip the policy page)",
-            "staleRoute": "The previous route \"{route}\" no longer exists — generate to recreate it, or type a different one.",
-            "deletePage": "Delete page",
-            "deletePageFailed": "Delete failed",
-            "pageDeleted": "Cookie-policy page deleted. The banner no longer links to it.",
-            "pageDeletedNoBanner": "Cookie-policy page deleted.",
             "update": "Update",
             "generate": "Generate",
             "generateFailed": "Generation failed",
             "layerGenerated": "Consent layer generated and enabled.",
             "layerUpdated": "Consent layer updated.",
             "seeded": "Seeded copy: {languages}.",
-            "pageCreated": "Cookie-policy page created at {route}.",
-            "pageUpdated": "Cookie-policy page updated at {route}.",
-            "pageSkipped": "(Cookie-policy page skipped — route exists, not overwritten.)",
-            "pageFailed": "(Cookie-policy page failed: {reason}.)",
-            "previewBanner": "Preview a page to see the banner."
+            "previewBanner": "Preview a page to see the banner.",
+            "cookiePageLinked": "The banner links to the Cookies page at {route}.",
+            "noCookiePage": "There is no Cookies page yet, so the banner shows no link. Generate it in the Cookies page section of this page.",
+            "cookiePageRefreshed": "The Cookies page was updated too."
         },
         "actions": {
             "edit": "Edit “{id}”",
@@ -2341,7 +2415,7 @@
             "retentionUnit": "Unit",
             "retentionNumberInvalid": "Type a whole number from 1 to 9999.",
             "retentionKept": "“{text}” (as typed)",
-            "retentionHint": "How long the key lives — disclosed on the cookie/privacy page.",
+            "retentionHint": "How long the key lives — stated on the Cookies page or the Privacy page.",
             "cookieDomain": "Cookie domain",
             "cookieDomainPlaceholder": "auto (or .example.com)",
             "cookiePath": "Cookie path",
@@ -2354,6 +2428,55 @@
         },
         "errors": {
             "network": "Network error"
+        },
+        "cookiePage": {
+            "title": "Cookies page",
+            "intro": "A page listing what your site keeps in a visitor's browser: the keys declared below and what QuickSite itself keeps. The consent banner, when one shows, links to it.",
+            "route": "Page route",
+            "routePlaceholder": "e.g. cookies",
+            "routeRequired": "Type the page's route.",
+            "staleRoute": "The previous route \"{route}\" no longer exists — generate to recreate it, or type a different one.",
+            "generatedAt": "Generated at {route}",
+            "moveHint": "To move it to another route, delete it and generate it again.",
+            "stale": "This page no longer matches your settings.",
+            "rebuild": "Rebuild the whole page",
+            "warning": "This page is written from your settings. It is not legal advice, and QuickSite cannot see everything your site does (a script you wrote, an embedded service, your server's own logs). Read it and check that it covers your site.",
+            "generate": "Generate",
+            "update": "Update",
+            "delete": "Delete",
+            "updateHint": "A regeneration rewrites each of the page's own blocks and keeps the rest of the page. What you added inside one of its blocks is rewritten too.",
+            "readFailed": "The Cookies page's state could not be read.",
+            "generateFailed": "The Cookies page could not be generated.",
+            "deleteFailed": "The Cookies page could not be deleted.",
+            "written": "The Cookies page was written at {route}.",
+            "blocksWritten": "The Cookies page's blocks were written at {route}; the rest of the page was kept.",
+            "rebuilt": "The Cookies page at {route} was rebuilt: the whole page was written anew.",
+            "seedFailed": "Its words could not be written in: {languages}.",
+            "olderPage": "An earlier generation wrote this page whole: its older parts are still on it, beside the new blocks. Generate it once with “Rebuild the whole page” ticked to make the whole page the generator's.",
+            "rebuildTitle": "Rebuild the whole page at {route}?",
+            "rebuildText": "The whole page is written anew from your settings: the parts you added to it are dropped.",
+            "rebuildConfirm": "Rebuild",
+            "addBlocksTitle": "Add the Cookies page to {route}?",
+            "addBlocksText": "This route already exists: the Cookies page's blocks would be added to its page, and everything else on it stays.",
+            "addBlocks": "Add the blocks",
+            "deleteTitle": "Delete the Cookies page at {route}?",
+            "deleteText": "This removes the route and its page.",
+            "deleted": "The Cookies page was deleted, with its route.",
+            "deleteBlocksText": "This removes the Cookies page's blocks from {route}. The rest of the page and its route stay.",
+            "blocksRemoved": "The Cookies page's blocks were removed from {route}; the rest of the page and its route stay.",
+            "forgotten": "The Cookies page's route was already gone: it is forgotten.",
+            "bannerUnlinked": "The banner no longer links to it.",
+            "staleAction": "Press Update to write it again from your settings."
+        },
+        "builtIn": {
+            "title": "Kept by QuickSite itself",
+            "hint": "QuickSite keeps these in a visitor's browser for this site, each only while the setting that needs it is on. They are not keys of the registry: nothing here edits or deletes them, and the Cookies page lists them.",
+            "why": {
+                "theme": "Kept while the site lets its visitors switch its theme.",
+                "record": "Kept while the site asks its visitors (the consent layer is on).",
+                "oauth_session": "Kept while a sign-in provider is offered.",
+                "oauth_user": "Kept while a sign-in provider is offered."
+            }
         }
     },
     "workflows": {

@@ -1,26 +1,30 @@
 <?php
 /**
- * generateCookiePolicy Command — generate (or overwrite) the cookie-policy page
- * at an author-chosen route, as a deterministic table from the registry.
+ * generateCookiePolicy Command — write the cookie page's blocks at an author-chosen route, as a deterministic table
+ * from the registry and from what QuickSite itself keeps in a visitor's browser.
  *
  * @method POST
  * @route  /management/generateCookiePolicy
  * @auth   required (write permission)
  *
  * Body:
- *   { "route": "cookies" }   required — the route to host the policy page
+ *   { "route": "cookies" }   required — the route to host the cookie page
+ *   "overwrite": true         the route exists and its page may change: needed when it holds none of this page's
+ *                             blocks yet (they are added to it), or with rebuild
+ *   "rebuild": true           write the whole page anew, the author's nodes on it dropped (false by default)
  *
- * Builds a page structure (a "Change my cookie preferences" button that reopens
- * the consent popup + one table row per declared key and per cookie QuickSite
- * itself sets for a visitor + a privacy-link section
- * for the OAuth providers the project's sign-in routes use, named and linked
- * from the installation's provider list + a legal-review note) and writes it at
- * the route. If the route already exists, its structure is OVERWRITTEN (warned).
- * Seeds the page's words in every language the pages read (new keys only), a
- * key's retention among them when it is a preset or a duration, and records the
- * route in data/consent.json so the banner links to it.
+ * The page is made of blocks, each one node the generator marks as its own (cookiePolicyBlocks()): the title, the
+ * intro, the way back to the cookie preferences, the table, the line that stands for an empty table, the note on a
+ * name's prefix, the sign-in providers' privacy links. The preferences, the consent record's row and a note that
+ * row alone needs are written only while the site asks its visitors something (the consent layer on, something to
+ * ask). On a page that exists, each block is replaced where it stands (its own class kept), one with nothing to
+ * say is removed, a missing one is added beside its neighbours; the wrapper, its classes and every node of the
+ * author's stay. A new route, an empty page and `rebuild` get the whole page. Seeds the words the blocks show in
+ * every language the pages read (new keys only), records the route in data/consent.json (the banner links to it)
+ * and what was written (the status says when the page no longer matches the settings).
  *
- * @return ApiResponse 200 { route, overwritten, rows, languagesSeeded, languagesFailed? }
+ * @return ApiResponse 200 { route, overwritten, rebuilt, blocks, rows, builtIn, asks, languagesSeeded,
+ *                           languagesFailed?, olderPage? } | 409 route.exists | 400
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -32,13 +36,10 @@ require_once SECURE_FOLDER_PATH . '/src/functions/storageHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/consentHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/consentLayerHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
-require_once SECURE_FOLDER_PATH . '/src/functions/startingTexts.php';
 
 $params = $trimParametersManagement->params();
 
-// ---- Validate route -------------------------------------------------------
 $route = $params['route'] ?? null;
 if (!is_string($route) || trim($route) === '') {
     ApiResponse::create(400, 'validation.required')
@@ -50,80 +51,18 @@ $valid = policyValidateRoute($route);
 if ($valid['error']) {
     ApiResponse::create(400, $valid['error']['code'])->withMessage($valid['error']['message'])->send();
 }
-$route = $valid['route'];
-$segments = $valid['segments'];
 
-// ---- Build the page structure --------------------------------------------
-// Ensure every item's description is keyed in translate/ before the page
-// references storageDescKey() — converges any not-yet-migrated inline copies.
-$registry = loadStorageRegistry();
-$migrated = storageMigrateInlineDescriptions($registry);
-if ($migrated['refused'] !== null) {
-    qs_translation_write_refusal_response($migrated['refused'])->send();
-}
-if ($migrated['changed']) {
-    saveStorageRegistry($registry);
-}
-// Every write of this command passes the size check as it happens
-// (qs_small_write_guard); a refusal takes back what it wrote and is answered.
-qs_small_write_send_refusal();
-$items = $registry['items'];
-$oauthLinks = consentOAuthLinks();
-$structure = buildCookiePolicyStructure($items, $oauthLinks);
-
-// The page carries values the author set elsewhere, so it is checked before
-// any route or page is written.
-$unsafeStructureParam = qs_first_unsafe_structure_param($structure);
-if ($unsafeStructureParam !== null) {
-    qs_unsafe_structure_param_response($unsafeStructureParam)->send();
-}
-
-$routes = defined('ROUTES') && is_array(ROUTES) ? ROUTES : [];
-$overwritten = policyRouteExists($segments, $routes);
-
-// Confirm before overwriting an existing route (the admin shows a prompt and
-// re-calls with overwrite:true).
-$overwrite = !empty($params['overwrite']);
-if ($overwritten && !$overwrite) {
-    ApiResponse::create(409, 'route.exists')
-        ->withMessage("Route /$route already exists — its content would be overwritten with the cookie-policy page.")
-        ->withData(['route' => '/' . $route, 'exists' => true, 'needsConfirm' => true])
+$done = cookiePolicyGenerate($valid['segments'], !empty($params['overwrite']), !empty($params['rebuild']));
+if ($done['refused'] !== null) {
+    ApiResponse::create(409, $done['refused']['code'])
+        ->withMessage($done['refused']['message'])
+        ->withData($done['refused']['data'])
         ->send();
 }
-
-// ---- Create the route (cascade parents) + write the leaf page -------------
-if (!$overwritten && !policyCreateRoute($segments)) {
-    qs_small_write_send_refusal();
-}
-if (!policyWriteLeaf($segments, $structure)) {
-    qs_small_write_send_refusal();
-    ApiResponse::create(500, 'server.operation_failed')
-        ->withMessage('Failed to write the cookie-policy page structure')
-        ->send();
-}
-
-// ---- Record the route + seed copy ----------------------------------------
-saveConsentConfig(array_merge(loadConsentConfig(), ['policyRoute' => '/' . $route]));
-qs_small_write_send_refusal();
-
-// Seed the page's words where a key has none, in every language the pages read (qs_starting_words_seed()),
-// its title (page.titles.<route>) from the policy's own title word, and each duration a key's retention
-// holds from its unit's counted word (consentRetentionSeedEntries()). Per-item descriptions are NOT seeded
-// here: they live independently in translate/ under storageDescKey(), authored via the storage registry
-// and resolved live.
-$seeded = qs_starting_words_seed(['consent.policy', 'consent.category'],
-    array_merge([['key' => 'page.titles.' . $route, 'word' => 'consent.policy.title']], consentRetentionSeedEntries($items)));
-
-$answer = [
-    'route'           => '/' . $route,
-    'overwritten'     => $overwritten,
-    'rows'            => count($items),
-    'languagesSeeded' => $seeded['languagesSeeded'],
-];
-if ($seeded['languagesFailed'] !== []) {
-    $answer['languagesFailed'] = $seeded['languagesFailed'];
-}
+$answer = $done['answer'];
+$route = $answer['route'];
 ApiResponse::create(200, 'success')
-    ->withMessage($overwritten ? "Cookie-policy page regenerated at /$route (existing route overwritten)" : "Cookie-policy page created at /$route")
+    ->withMessage($answer['rebuilt'] ? "Cookie-policy page rebuilt at $route"
+        : ($answer['overwritten'] ? "Cookie-policy page's blocks written at $route" : "Cookie-policy page created at $route"))
     ->withData($answer)
     ->send();

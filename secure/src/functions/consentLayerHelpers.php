@@ -21,7 +21,9 @@
  *                                              on a site that asks its visitors
  *                                              anything (qs_consent_asks()); valued
  *                                              "false", only on a site with nothing
- *                                              to ask
+ *                                              to ask. Written only while the
+ *                                              consent layer is on (consentLayerOn()):
+ *                                              with no layer no script hides them
  *
  * Visible copy uses translation keys (textKey) so the layer shows in the
  * visitor's language from day one. Their words are in
@@ -59,22 +61,83 @@ function consentLayerGenerated(): bool {
 }
 
 /**
- * Forget the cookie policy's route, and regenerate the banner without its link: the banner has no dead
- * link once the page is gone. Each write passes the size check (qs_small_write_guard), so the caller
- * answers qs_small_write_send_refusal() as it does for its own.
+ * Forget the cookie policy's route, and take the banner's link to it away: the banner has no dead link
+ * once the page is gone (consentBannerLinkPolicy()). Each write passes the size check
+ * (qs_small_write_guard), so the caller answers qs_small_write_send_refusal() as it does for its own.
  */
 function consentForgetPolicyRoute(array $config): void {
     require_once __DIR__ . '/quota.php';
     saveConsentConfig(array_merge($config, ['policyRoute' => null]));
     qs_small_write_send_refusal();
-    if (file_exists(consentBannerPath())) {
-        $banner = buildConsentBannerStructure(null);
-        $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-        if (!qs_small_write_guard(consentBannerPath(), qs_json_size($banner, $flags, "\n"))) {
-            qs_small_write_send_refusal();
-        }
-        qs_json_write(consentBannerPath(), $banner, $flags, LOCK_EX, "\n");
+    consentBannerLinkPolicy(null);
+}
+
+/**
+ * The generated banner's link to the cookie page set to $route, or taken away (null), and nothing else of the
+ * banner changed: an author may have restyled or reworded it in the editor. The link is the node classed
+ * qs-consent-banner__policy; with none and a route, one is added at the end of the banner's text
+ * (qs-consent-banner__text), as buildConsentBannerStructure() writes it. A banner that does not exist yet, or
+ * holds neither node, is left as it is: generateConsentLayer writes the link with the banner. The write passes
+ * the size check; a refusal is answered here.
+ */
+function consentBannerLinkPolicy(?string $route): void {
+    require_once __DIR__ . '/quota.php';
+    $path = consentBannerPath();
+    if (!is_file($path)) {
+        return;
     }
+    $banner = json_decode((string) @file_get_contents($path), true);
+    if (!is_array($banner)) {
+        return;
+    }
+    $hasClass = static function ($node, string $class): bool {
+        $value = is_array($node) ? ($node['params']['class'] ?? null) : null;
+        return is_string($value) && in_array($class, preg_split('/\s+/', trim($value), -1, PREG_SPLIT_NO_EMPTY), true);
+    };
+    $found = false;
+    // Each link node set or removed where it stands.
+    $walk = static function (array $nodes) use (&$walk, &$found, $hasClass, $route): array {
+        $out = [];
+        foreach ($nodes as $key => $node) {
+            if ($hasClass($node, 'qs-consent-banner__policy')) {
+                $found = true;
+                if ($route === null) {
+                    continue;
+                }
+                $node['params']['href'] = $route;
+            } elseif (is_array($node) && isset($node['children']) && is_array($node['children'])) {
+                $node['children'] = $walk($node['children']);
+            }
+            $out[$key] = $node;
+        }
+        return array_is_list($nodes) ? array_values($out) : $out;
+    };
+    $changed = $walk($banner);
+    if (!$found && $route !== null) {
+        // No link yet: one at the end of the banner's text.
+        $add = static function (array $nodes) use (&$add, $hasClass, $route): array {
+            foreach ($nodes as $key => $node) {
+                if ($hasClass($node, 'qs-consent-banner__text')) {
+                    $nodes[$key]['children'] = array_merge(is_array($node['children'] ?? null) ? $node['children'] : [],
+                        [_cNode('a', ['href' => $route, 'class' => 'qs-consent-banner__policy'], [_cText('consent.banner.policy_link')])]);
+                    return $nodes;
+                }
+                if (is_array($node) && isset($node['children']) && is_array($node['children'])) {
+                    $nodes[$key]['children'] = $add($node['children']);
+                }
+            }
+            return $nodes;
+        };
+        $changed = $add($changed);
+    }
+    if ($changed === $banner) {
+        return;
+    }
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    if (!qs_small_write_guard($path, qs_json_size($changed, $flags, "\n"))) {
+        qs_small_write_send_refusal();
+    }
+    qs_json_write($path, $changed, $flags, LOCK_EX, "\n");
 }
 
 /** Whether a route (slash path) currently exists in the ROUTES structure. */
@@ -289,9 +352,10 @@ function consentOAuthLinks(): array {
  * sign-in section say the same thing.
  *
  * The consent record is set only by a visitor's choice, so its row follows the same rule as the
- * policy's button (`onlyWhenAsking`): both are always written and carry data-consent-asks, so they
- * follow the registry at run time. Testing the rule here instead would lose the row on the path
- * everyone uses, since the panel generates the policy before the layer.
+ * policy's button (`onlyWhenAsking`): on the cookie page both are written while the consent layer is
+ * on (consentLayerOn()) and carry data-consent-asks, so qs.js shows them exactly while the site asks;
+ * with no layer nothing would hide them, so they are not written. generateConsentLayer writes the
+ * cookie page's blocks again, so they appear with the layer.
  *
  * @return list<array{name: string, text: string, onlyWhenAsking: bool}> `text` starts the row's two
  *         textKeys: consent.policy.<text>_retention and consent.policy.<text>_description
@@ -306,17 +370,79 @@ function consentEngineCookies(array $oauthLinks): array {
 }
 
 /**
- * Cookie-policy page structure (array of nodes) — a button that reopens the
- * cookie preferences, a deterministic table built from the registry (and the
- * theme switch's key when the switch is on, and the cookies QuickSite itself
- * sets: consentEngineCookies()), an OAuth-provider privacy-link
- * section and a legal note. Structural copy, per-key descriptions and a retention
- * that is a preset or a duration use textKeys (translatable); name/scope and a
- * retention held as any other text are baked from the registry and the
- * project's settings at generation time (re-generate to refresh).
- * $oauthLinks = [['name'=>..,'url'=>..|null], ...].
+ * Whether the consent layer is on (data/consent.json `enabled`): then qs.js reads the site's answer at each page
+ * load and shows or hides what carries data-consent-asks. What the cookie page writes its consent parts by.
  */
-function buildCookiePolicyStructure(array $items, array $oauthLinks): array {
+function consentLayerOn(): bool {
+    return !empty(loadConsentConfig()['enabled']);
+}
+
+/**
+ * Whether this site asks its visitors anything NOW: the consent layer is on and the registry has something to ask
+ * (qs_consent_payload()'s `asks`, the one place that says so). What a generated cookie page writes its consent
+ * parts by: with no layer nothing opens the preferences and no record is ever set, so the page says nothing of them.
+ */
+function consentAsksNow(): bool {
+    $payload = qs_consent_payload();
+    return is_array($payload) && ($payload['asks'] ?? false) === true;
+}
+
+/**
+ * What QuickSite itself keeps in a visitor's browser for this site, outside the registry, each entry only while it
+ * is really kept: the theme switch's key while the switch is on (theme mode and the visitor's own toggle), the
+ * consent record while the site asks ($asks), the sign-in's two cookies while a provider is offered ($oauthLinks,
+ * consentOAuthLinks()'s answer). ONE list: the cookie page's table, the Storage page's read-only rows
+ * (listStorageItems' `builtIn`) and the privacy page's sentence all read it, so they cannot disagree. The table
+ * passes whether the consent layer is on (the record's row then written, its carrier showing it only while the site
+ * asks); the rows and the sentence pass whether the site asks now, as the record is set only then.
+ *
+ * @return list<array{id: string, name: string, scope: string, category: string, retention: string,
+ *                    description: string, onlyWhenAsking: bool}> `retention` and `description` are text keys
+ */
+function consentBuiltInEntries(array $oauthLinks, bool $asks): array {
+    $entries = [];
+    if (defined('PROJECT_NAME') && defined('THEME_MODE_ENABLED') && THEME_MODE_ENABLED
+        && defined('THEME_USER_TOGGLE_ENABLED') && THEME_USER_TOGGLE_ENABLED) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/runtimeHandoff.php'; // qs_theme_storage_key
+        $entries[] = ['id' => 'theme', 'name' => qs_theme_storage_key((string) PROJECT_NAME), 'scope' => 'localStorage',
+            'category' => 'essential', 'retention' => 'consent.policy.theme_retention',
+            'description' => 'consent.policy.theme_description', 'onlyWhenAsking' => false];
+    }
+    foreach (consentEngineCookies($oauthLinks) as $cookie) {
+        if ($cookie['onlyWhenAsking'] && !$asks) {
+            continue;
+        }
+        $entries[] = ['id' => $cookie['text'], 'name' => $cookie['name'], 'scope' => 'cookie', 'category' => 'essential',
+            'retention' => 'consent.policy.' . $cookie['text'] . '_retention',
+            'description' => 'consent.policy.' . $cookie['text'] . '_description', 'onlyWhenAsking' => $cookie['onlyWhenAsking']];
+    }
+    return $entries;
+}
+
+/** The generated cookie page's class, and the classes an older generation left behind (COOKIE_POLICY_GENERATOR names its blocks). */
+const COOKIE_POLICY_PAGE_CLASS = 'qs-cookie-policy-page';
+const COOKIE_POLICY_RETIRED_CLASSES = ['qs-cookie-policy__disclaimer'];
+
+/**
+ * The cookie page's blocks, in its order, each one node or null when the page has nothing to say for it
+ * (policyMergeBlocks() writes, replaces or removes each): the title, the intro, the way back to the cookie
+ * preferences, the table built from the registry and from what QuickSite itself keeps (consentBuiltInEntries()),
+ * the line that stands for an empty table, the note on a name's prefix, the sign-in providers' privacy links.
+ * Structural copy, per-key descriptions and a retention that is a preset or a duration use textKeys
+ * (translatable); a name, a scope and a retention held as any other text are written from the registry and the
+ * project's settings as they are at generation (the page is generated again to follow them).
+ *
+ * The consent parts (the preferences, the record's row, a prefix note that row alone needs) are written only while
+ * the consent layer is on ($layerOn, consentLayerOn()), each carrying data-consent-asks: qs.js shows them while the
+ * site asks its visitors something and hides them while it asks nothing, so a key declared later shows them at the
+ * next page load. With no layer nothing would hide them: they are not written. generateConsentLayer refreshes this
+ * page, so they appear with the layer.
+ *
+ * $oauthLinks = [['name'=>..,'url'=>..|null], ...].
+ *
+ * @return array<string, ?array> block id => node
+ */
+function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn): array {
     // Table header row.
     $headCols = ['key', 'scope', 'category', 'retention', 'consent', 'description'];
     $headCells = [];
@@ -364,69 +490,56 @@ function buildCookiePolicyStructure(array $items, array $oauthLinks): array {
         ]);
     }
 
-    // The theme switch's key, when the switch is on (theme mode and the visitor's own
-    // toggle, the one case where a page reads or writes it). QuickSite itself keeps the
-    // visitor's choice under it, outside the registry and the consent rule: only a click
-    // on the switch sets it, to keep the choice that click made, so it needs no consent —
-    // but a visitor checking their storage must find it here. Like every row, it is the
-    // setting at generation: the page is generated again after the switch changes.
-    if (defined('PROJECT_NAME') && defined('THEME_MODE_ENABLED') && THEME_MODE_ENABLED
-        && defined('THEME_USER_TOGGLE_ENABLED') && THEME_USER_TOGGLE_ENABLED) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/runtimeHandoff.php'; // qs_theme_storage_key
-        $bodyRows[] = _cNode('tr', [], [
-            _cNode('td', ['class' => 'qs-cookie-policy__key'], [_cRaw(qs_theme_storage_key((string) PROJECT_NAME))]),
-            _cNode('td', [], [_cRaw('localStorage')]),
-            _cNode('td', [], [_cText('consent.category.essential')]),
-            _cNode('td', [], [_cText('consent.policy.theme_retention')]),
-            _cNode('td', [], [_cText('consent.policy.no')]),
-            _cNode('td', [], [_cText('consent.policy.theme_description')]),
-        ]);
-    }
-
-    // The cookies QuickSite itself sets for a visitor, in the same row. They are outside the registry and
-    // the consent rule, and a visitor checking their cookies must find them here. Like every row, each is
-    // the setting at generation: the page is generated again after the site's sign-in routes change.
-    // The prefix note explains a name a visitor can see: when the consent record is the only name
-    // holding the prefix, the note follows that row.
+    // What QuickSite itself keeps for a visitor, in the same table: outside the registry and the consent rule, and a
+    // visitor checking their browser must find it here. Like every row, each is the setting at generation. The
+    // prefix note explains a name a visitor can see: when the consent record is the only name holding the prefix,
+    // the note follows that row.
     $prefixOnlyWhenAsking = false;
     $onlyWhenAskingRows = 0;
-    foreach (consentEngineCookies($oauthLinks) as $cookie) {
-        if ($cookie['onlyWhenAsking']) {
+    foreach (consentBuiltInEntries($oauthLinks, $layerOn) as $entry) {
+        if ($entry['onlyWhenAsking']) {
             $onlyWhenAskingRows++;
         }
-        if (strpos($cookie['name'], 'qsp_') === 0) {
-            if ($cookie['onlyWhenAsking']) {
+        if (strpos($entry['name'], 'qsp_') === 0) {
+            if ($entry['onlyWhenAsking']) {
                 $prefixOnlyWhenAsking = true;
             } else {
                 $anyPrefixed = true;
             }
         }
-        $bodyRows[] = _cNode('tr', $cookie['onlyWhenAsking'] ? ['data-consent-asks' => true] : [], [
-            _cNode('td', ['class' => 'qs-cookie-policy__key'], [_cRaw($cookie['name'])]),
-            _cNode('td', [], [_cRaw('cookie')]),
-            _cNode('td', [], [_cText('consent.category.essential')]),
-            _cNode('td', [], [_cText('consent.policy.' . $cookie['text'] . '_retention')]),
+        $bodyRows[] = _cNode('tr', $entry['onlyWhenAsking'] ? ['data-consent-asks' => true] : [], [
+            _cNode('td', ['class' => 'qs-cookie-policy__key'], [_cRaw($entry['name'])]),
+            _cNode('td', [], [_cRaw($entry['scope'])]),
+            _cNode('td', [], [_cText('consent.category.' . $entry['category'])]),
+            _cNode('td', [], [_cText($entry['retention'])]),
             _cNode('td', [], [_cText('consent.policy.no')]),
-            _cNode('td', [], [_cText('consent.policy.' . $cookie['text'] . '_description')]),
+            _cNode('td', [], [_cText($entry['description'])]),
         ]);
     }
-    // When the consent record's row is the table's only row, the table follows it: on a site with
-    // nothing to ask it would show a header alone. The line beside it says so instead, written hidden,
-    // so with the layer off, with no script and in the editor the table shows as ever. It says
-    // "declares" on purpose: an embed or a hand-written script is not in the registry, so the page
-    // cannot say the site stores nothing.
-    $onlyTheRecord = $onlyWhenAskingRows > 0 && count($bodyRows) === $onlyWhenAskingRows;
-    $tableParams = ['class' => 'qs-cookie-policy'];
-    if ($onlyTheRecord) {
-        $tableParams['data-consent-asks'] = true;
-    }
-    $table = _cNode('table', $tableParams, [$thead, _cNode('tbody', [], $bodyRows)]);
 
-    // The way back to the cookie preferences, right under the intro: withdrawing consent must be
-    // as easy as giving it, and a visitor reading the policy has often come to change their choice.
-    // qs.js opens the preferences from any element marked customize. The paragraph carries
-    // data-consent-asks, not the button, so a site with nothing to ask keeps no empty gap.
-    $preferences = _cNode('p', ['class' => 'qs-cookie-policy__preferences', 'data-consent-asks' => true], [
+    // The table, or the line that stands for it. With no row at all the line says so: "declares" on purpose, as an
+    // embed or a hand-written script is not in the registry, so the page cannot say the site stores nothing. When
+    // the consent record's row is the table's only row, the table follows it and the line waits hidden beside it:
+    // a site that stops asking shows the line in the table's place at once.
+    $onlyTheRecord = $onlyWhenAskingRows > 0 && count($bodyRows) === $onlyWhenAskingRows;
+    $table = null;
+    $none = null;
+    if ($bodyRows === []) {
+        $none = _cNode('p', ['class' => 'qs-cookie-policy__none'], [_cText('consent.policy.none')]);
+    } else {
+        $tableParams = ['class' => 'qs-cookie-policy'];
+        if ($onlyTheRecord) {
+            $tableParams['data-consent-asks'] = true;
+            $none = _cNode('p', ['class' => 'qs-cookie-policy__none', 'data-consent-asks' => 'false', 'hidden' => true], [_cText('consent.policy.none')]);
+        }
+        $table = _cNode('table', $tableParams, [$thead, _cNode('tbody', [], $bodyRows)]);
+    }
+
+    // The way back to the cookie preferences, right under the intro: withdrawing consent must be as easy as giving
+    // it, and a visitor reading the policy has often come to change their choice. qs.js opens the preferences from
+    // any element marked customize. The paragraph carries data-consent-asks, not the button, so a site that stops
+    // asking keeps no empty gap.
+    $preferences = !$layerOn ? null : _cNode('p', ['class' => 'qs-cookie-policy__preferences', 'data-consent-asks' => true], [
         _cNode('button', [
             'type' => 'button',
             'class' => 'qs-consent-btn qs-consent-btn--primary',
@@ -434,50 +547,150 @@ function buildCookiePolicyStructure(array $items, array $oauthLinks): array {
         ], [_cText('consent.policy.change_preferences')]),
     ]);
 
-    $children = [
-        _cNode('h1', [], [_cText('consent.policy.title')]),
-        _cNode('p', ['class' => 'qs-cookie-policy__intro'], [_cText('consent.policy.intro')]),
-        $preferences,
-        $table,
-    ];
-    if ($onlyTheRecord) {
-        $children[] = _cNode('p', ['class' => 'qs-cookie-policy__none', 'data-consent-asks' => 'false', 'hidden' => true], [_cText('consent.policy.none')]);
-    }
-
-    // One sentence explaining the prefix, and only when there is a prefixed key
-    // to explain. A visitor comparing this table against their browser sees a
-    // name they did not choose; saying why turns an oddity into a disclosure.
+    // One sentence explaining the prefix, and only when there is a prefixed key to explain. A visitor comparing
+    // this table against their browser sees a name they did not choose; saying why turns an oddity into a disclosure.
+    $prefixNote = null;
     if ($anyPrefixed || $prefixOnlyWhenAsking) {
         $noteParams = ['class' => 'qs-cookie-policy__prefix-note'];
         if (!$anyPrefixed) {
             $noteParams['data-consent-asks'] = true;
         }
-        $children[] = _cNode('p', $noteParams, [_cText('consent.policy.prefix_note')]);
+        $prefixNote = _cNode('p', $noteParams, [_cText('consent.policy.prefix_note')]);
     }
 
-    // OAuth provider privacy-policy links (only when providers exist).
-    if (!empty($oauthLinks)) {
-        $liItems = [];
-        foreach ($oauthLinks as $p) {
-            $name = (string) ($p['name'] ?? '');
-            if ($name === '') continue;
-            if (!empty($p['url'])) {
-                $liItems[] = _cNode('li', [], [
-                    _cRaw($name . ' — '),
-                    _cNode('a', ['href' => (string) $p['url'], 'target' => '_blank', 'rel' => 'noopener'], [_cText('consent.policy.provider_link')]),
-                ]);
-            } else {
-                $liItems[] = _cNode('li', [], [_cRaw($name)]);
-            }
-        }
-        if (!empty($liItems)) {
-            $children[] = _cNode('h2', [], [_cText('consent.policy.oauth_title')]);
-            $children[] = _cNode('p', ['class' => 'qs-cookie-policy__oauth-intro'], [_cText('consent.policy.oauth_intro')]);
-            $children[] = _cNode('ul', ['class' => 'qs-cookie-policy__providers'], $liItems);
+    // OAuth provider privacy-policy links (only when providers exist): one block, a section.
+    $oauth = null;
+    $liItems = [];
+    foreach ($oauthLinks as $p) {
+        $name = (string) ($p['name'] ?? '');
+        if ($name === '') continue;
+        if (!empty($p['url'])) {
+            $liItems[] = _cNode('li', [], [
+                _cRaw($name . ' — '),
+                _cNode('a', ['href' => (string) $p['url'], 'target' => '_blank', 'rel' => 'noopener'], [_cText('consent.policy.provider_link')]),
+            ]);
+        } else {
+            $liItems[] = _cNode('li', [], [_cRaw($name)]);
         }
     }
+    if (!empty($liItems)) {
+        $oauth = _cNode('section', ['class' => 'qs-cookie-policy__oauth'], [
+            _cNode('h2', [], [_cText('consent.policy.oauth_title')]),
+            _cNode('p', ['class' => 'qs-cookie-policy__oauth-intro'], [_cText('consent.policy.oauth_intro')]),
+            _cNode('ul', ['class' => 'qs-cookie-policy__providers'], $liItems),
+        ]);
+    }
 
-    $children[] = _cNode('p', ['class' => 'qs-cookie-policy__disclaimer'], [_cText('consent.policy.disclaimer')]);
+    return [
+        'title'       => _cNode('h1', [], [_cText('consent.policy.title')]),
+        'intro'       => _cNode('p', ['class' => 'qs-cookie-policy__intro'], [_cText('consent.policy.intro')]),
+        'preferences' => $preferences,
+        'table'       => $table,
+        'none'        => $none,
+        'prefix-note' => $prefixNote,
+        'oauth'       => $oauth,
+    ];
+}
 
-    return [_cNode('main', ['class' => 'container qs-cookie-policy-page'], $children)];
+/**
+ * The cookie page's blocks as the site's settings make them now: the storage registry, the sign-in providers,
+ * whether the consent layer is on. What a generation writes and what the status compares with the page's recorded
+ * fingerprint.
+ *
+ * @return array<string, ?array>
+ */
+function cookiePolicyCurrentBlocks(): array {
+    return cookiePolicyBlocks(loadStorageRegistry()['items'], consentOAuthLinks(), consentLayerOn());
+}
+
+/**
+ * The cookie page generated at a route: its blocks written into the page (policyPlanGeneration(): replaced where
+ * they stand, the whole page on a new route, an empty page or $rebuild), the route and the fingerprint of what was
+ * written recorded in data/consent.json (the banner links to the page; the status says when the page no longer
+ * matches), its words seeded where the site has none. generateCookiePolicy calls it, and generateConsentLayer to
+ * write the page's blocks again when the banner changes what the page must say (never a rebuild). A refusal of the
+ * size check, or a value of the page no structure may hold, is answered here.
+ *
+ * @return array{refused: ?array, answer: ?array} refused: the 409 policyPlanGeneration() gave; answer: what the
+ *         command answers
+ */
+function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): array {
+    require_once __DIR__ . '/policyPageHelpers.php';
+    require_once __DIR__ . '/nodeParamPolicy.php';
+    require_once __DIR__ . '/quota.php';
+    require_once __DIR__ . '/translationHelpers.php';
+    // Whether the page may be written at all, decided before anything is: a refusal writes nothing.
+    $asks = consentAsksNow();
+    $layerOn = consentLayerOn();
+    $registry = loadStorageRegistry();
+    $plan = policyPlanGeneration($segments, 'cookie-policy', COOKIE_POLICY_GENERATOR,
+        cookiePolicyBlocks($registry['items'], consentOAuthLinks(), $layerOn), COOKIE_POLICY_PAGE_CLASS,
+        COOKIE_POLICY_RETIRED_CLASSES, $overwrite, $rebuild);
+    if ($plan['refused'] !== null) {
+        return ['refused' => $plan['refused'], 'answer' => null];
+    }
+    // Every item's description keyed in translate/ before the page names storageDescKey(): converges any inline copy.
+    $migrated = storageMigrateInlineDescriptions($registry);
+    if ($migrated['refused'] !== null) {
+        qs_translation_write_refusal_response($migrated['refused'])->send();
+    }
+    if ($migrated['changed']) {
+        saveStorageRegistry($registry);
+    }
+    qs_small_write_send_refusal();
+
+    $items = $registry['items'];
+    $blocks = cookiePolicyBlocks($items, consentOAuthLinks(), $layerOn);
+    // The page carries values the author set elsewhere, so it is checked before any route or page is written.
+    $unsafe = qs_first_unsafe_structure_param(array_values(array_filter($blocks)));
+    if ($unsafe !== null) {
+        qs_unsafe_structure_param_response($unsafe)->send();
+    }
+    $plan = policyPlanGeneration($segments, 'cookie-policy', COOKIE_POLICY_GENERATOR, $blocks, COOKIE_POLICY_PAGE_CLASS,
+        COOKIE_POLICY_RETIRED_CLASSES, $overwrite, $rebuild);
+    if ($plan['refused'] !== null) {
+        return ['refused' => $plan['refused'], 'answer' => null];
+    }
+    $seeded = policyWriteGeneration($segments, $plan, $blocks, 'consent.policy.title', consentRetentionSeedEntries($items));
+    saveConsentConfig(array_merge(loadConsentConfig(), [
+        'policyRoute'       => '/' . implode('/', $segments),
+        'policyFingerprint' => policyBlocksFingerprint($blocks),
+    ]));
+    qs_small_write_send_refusal();
+    // A banner generated before the page links to it now, at this route.
+    consentBannerLinkPolicy('/' . implode('/', $segments));
+
+    $answer = [
+        'route'           => '/' . implode('/', $segments),
+        'overwritten'     => $plan['exists'],
+        'rebuilt'         => $plan['rebuilt'],
+        'blocks'          => $plan['blocks'],
+        'rows'            => count($items),
+        'builtIn'         => array_column(consentBuiltInEntries(consentOAuthLinks(), $asks), 'name'),
+        'asks'            => $asks,
+        'consentParts'    => $layerOn,
+        'languagesSeeded' => $seeded['languagesSeeded'],
+    ];
+    if ($plan['olderPage']) {
+        $answer['olderPage'] = true;
+    }
+    if ($seeded['languagesFailed'] !== []) {
+        $answer['languagesFailed'] = $seeded['languagesFailed'];
+    }
+    return ['refused' => null, 'answer' => $answer];
+}
+
+/**
+ * Whether the cookie page no longer matches the settings: the blocks a generation would write now differ from
+ * those the last one wrote. Null when there is no page, or no generation recorded what it wrote.
+ */
+function cookiePolicyStale(): ?bool {
+    require_once __DIR__ . '/policyPageHelpers.php';
+    $cfg = loadConsentConfig();
+    $route = $cfg['policyRoute'] ?? null;
+    $recorded = $cfg['policyFingerprint'] ?? null;
+    if (!is_string($route) || trim($route, '/') === '' || !consentRouteExists($route) || !is_string($recorded) || $recorded === '') {
+        return null;
+    }
+    return policyBlocksFingerprint(cookiePolicyCurrentBlocks()) !== $recorded;
 }

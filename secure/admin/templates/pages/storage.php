@@ -10,6 +10,9 @@
  * The registry is the GDPR / cookie-consent data layer. Each control that sends
  * a command carries its role mark (data-requires-command): a role without it
  * does not see it. storage.js marks the controls it draws the same way.
+ *
+ * Above the keys, the Cookies page section (its route, Generate or Update, Delete,
+ * Rebuild the whole page), which storage.js draws from getConsentStatus.
  */
 
 $baseUrl = rtrim(BASE_URL, '/');
@@ -28,6 +31,9 @@ $baseUrl = rtrim(BASE_URL, '/');
     </h1>
     <p class="admin-page-header__subtitle"><?= adminEscape(__admin('storage.subtitle')) ?></p>
 </div>
+
+<!-- The Cookies page: storage.js draws it from getConsentStatus (a role that cannot read it does not see it). -->
+<div id="storage-cookie-page" data-requires-command="getConsentStatus"></div>
 
 <!-- What a language's description is and where it shows (multilingual projects only): storage.js writes it. -->
 <p id="storage-desclang-hint" class="admin-hint storage-desclang-hint" hidden></p>

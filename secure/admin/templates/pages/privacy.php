@@ -3,9 +3,10 @@
  * Privacy helper admin page (privacy / data-sharing surface).
  *
  * Lean PHP shell — header + hint host + content root + script include. All
- * rendering (collected-data, hosts, endpoint atoms, coverage) and the dialogs
- * (the panel's one modal) live in privacy.js, which calls getPrivacyStatus and
- * marks each control that sends a command with its role mark. Mirrors storage.php.
+ * rendering (the settings the privacy page is written from, the page section,
+ * collected data, hosts, endpoint atoms, coverage) and the dialogs (the panel's
+ * one modal) live in privacy.js, which calls getPrivacyStatus and marks each
+ * control that sends a command with its role mark. Mirrors storage.php.
  *
  * The privacy helper is the data-SHARING half of the compliance story (what the
  * site sends to APIs / third parties); the storage registry is the browser-
@@ -15,8 +16,9 @@
 $baseUrl = rtrim(BASE_URL, '/');
 ?>
 
-<!-- The page's words (QSPanelWords), before its script: its own section; common and nav come from the layout -->
-<?= __adminWords(['privacy']) ?>
+<!-- The page's words (QSPanelWords), before its script: its own section, and the Storage page's duration words
+     (a retention reads alike on both pages); common and nav come from the layout -->
+<?= __adminWords(['privacy', 'storage.retentionUnits', 'storage.retentionUnitNames']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/privacy.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/privacy.js') ?>"></script>
 
 <div class="admin-page-header">

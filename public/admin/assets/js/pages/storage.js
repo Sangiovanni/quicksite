@@ -12,6 +12,13 @@
  * step. Each of the project's languages is read with listStorageItems' `lang`; a
  * save writes the languages edited and only them.
  *
+ * Above the keys, the Cookies page section (getConsentStatus): the page's route, Generate or Update
+ * (generateCookiePolicy, and nothing else), Delete (deleteCookiePolicy), Rebuild the whole page, the warning
+ * that the page is written from the settings, and the line saying the page no longer matches them. Under the
+ * keys, what QuickSite itself keeps in a visitor's browser (listStorageItems' `builtIn`): read-only rows, outside
+ * the registry and its scope filter. The Consent layer dialog writes the banner and the popup alone
+ * (generateConsentLayer), and names the Cookies page its banner links to.
+ *
  * Every control that sends a command carries that command's role mark
  * (data-requires-command), filtered once the role is known.
  *
@@ -73,7 +80,15 @@
         defaultLanguage: DEFAULT_LANG,
         lang: DEFAULT_LANG,            // the language the page shows (the editing language)
         words: {},                     // {code: {id: description}}: each language read, as its pages show it
+        builtIn: {},                   // {code: [entry]}: what QuickSite itself keeps, each language's texts as read
         filter: 'all',
+    };
+
+    // The Cookies page section: the last getConsentStatus answer (null when it could not be read) and what the
+    // last action said ({text, note}), drawn until the section is read again without one.
+    var cookiePage = {
+        status: null,
+        result: null,
     };
 
     // Scan / reconcile state. `data` holds the last scanStorageUsage payload
@@ -303,6 +318,57 @@
         });
     }
 
+    // ====================================================================
+    // What QuickSite itself keeps (read-only)
+    // ====================================================================
+
+    /** What QuickSite itself keeps, in the shown language's texts (the default language's when that read failed). */
+    function _builtInShown() {
+        return state.builtIn[state.lang] || state.builtIn[state.defaultLanguage] || [];
+    }
+
+    /**
+     * One thing QuickSite itself keeps, as a card with no control: its name, scope, category, retention and
+     * description as listStorageItems answers them, and why it is kept (its id: theme, record, oauth_session,
+     * oauth_user). No command writes it, so the card offers none.
+     */
+    function _renderBuiltInCard(entry) {
+        var card = QSDom.el('div', { class: 'storage-card storage-card--builtin' });
+        var main = QSDom.el('div', { class: 'storage-card__main' });
+        var pills = QSDom.el('div', { class: 'storage-card__pills' });
+        pills.appendChild(QSDom.el('code', { class: 'storage-card__id storage-card__name', text: entry.name }));
+        pills.appendChild(_renderPill(entry.scope || '—', 'scope'));
+        pills.appendChild(_renderPill(entry.category ? _categoryWord(entry.category) : '—', 'cat-' + (entry.category || 'essential')));
+        pills.appendChild(_renderPill(QSPanelWords.t('storage.card.noConsent'), 'essential'));
+        if (entry.retention) {
+            pills.appendChild(_renderPill(QSPanelWords.t('storage.card.keeps', { retention: entry.retention }), 'retention'));
+        }
+        main.appendChild(pills);
+        if (entry.description) {
+            main.appendChild(QSDom.el('div', { class: 'storage-card__summary', text: entry.description }));
+        }
+        main.appendChild(QSDom.el('div', { class: 'storage-card__why', text: QSPanelWords.t('storage.builtIn.why.' + entry.id) }));
+        card.appendChild(main);
+        return card;
+    }
+
+    /**
+     * The group "Kept by QuickSite itself", under the registry's keys: its title, its count, what it is, a card each.
+     * Outside the scope filter and its counts, so no filter hides it; null when QuickSite keeps nothing for this site.
+     */
+    function _renderBuiltInGroup() {
+        var entries = _builtInShown();
+        if (!entries.length) return null;
+        var group = QSDom.el('section', { class: 'storage-builtin', 'aria-labelledby': 'storage-builtin-title' });
+        group.appendChild(QSDom.el('div', { class: 'storage-builtin__head' }, [
+            QSDom.el('h2', { class: 'storage-builtin__title', id: 'storage-builtin-title', text: QSPanelWords.t('storage.builtIn.title') }),
+            QSDom.el('span', { class: 'storage-builtin__count', text: QSPanelWords.number(entries.length) }),
+        ]));
+        group.appendChild(QSDom.el('p', { class: 'admin-hint storage-builtin__hint', text: QSPanelWords.t('storage.builtIn.hint') }));
+        entries.forEach(function (entry) { group.appendChild(_renderBuiltInCard(entry)); });
+        return group;
+    }
+
     function renderList() {
         var root = document.getElementById('storage-list');
         if (!root) return;
@@ -317,6 +383,8 @@
         } else {
             filtered.forEach(function (it) { root.appendChild(_renderCard(it)); });
         }
+        var builtIn = _renderBuiltInGroup();
+        if (builtIn) root.appendChild(builtIn);
         _filterControls(root);
         if (focusBack) focusBack.restore();
 
@@ -349,15 +417,24 @@
         return out;
     }
 
+    /** What QuickSite itself keeps, as one language's read answers it (an empty list when it answers none). */
+    function _builtInOf(read) {
+        return Array.isArray(read.builtIn) ? read.builtIn : [];
+    }
+
     /**
      * Read the registry: the project's default language first (the items, the scopes and categories, the
-     * project's languages), then each other language's descriptions. The page shows the editing language.
+     * project's languages), then each other language's descriptions and texts of what QuickSite itself keeps.
+     * The page shows the editing language. The Cookies page section is read again beside it: a key changed
+     * may leave the page no longer matching the settings.
      */
     async function refresh() {
         // The controls drawn depend on the role: wait for it, as every page that draws them does.
         try { await (QuickSiteAdmin.permissionsReady || Promise.resolve()); } catch (e) { /* drawn as a role without them */ }
+        var pageRead = refreshCookiePage(null);
         var first = await _readLanguage(null);
         state.words = {};
+        state.builtIn = {};
         if (first) {
             state.items = first.items;
             if (Array.isArray(first.scopes) && first.scopes.length) state.scopes = first.scopes;
@@ -367,9 +444,14 @@
             var answered = typeof first.lang === 'string' && first.lang ? first.lang : state.languages[0];
             state.defaultLanguage = typeof first.defaultLanguage === 'string' && first.defaultLanguage ? first.defaultLanguage : answered;
             state.words[answered] = _descriptionsOf(first.items, answered);
+            state.builtIn[answered] = _builtInOf(first);
             var others = state.languages.filter(function (code) { return code !== answered; });
             var reads = await Promise.all(others.map(function (code) { return _readLanguage(code); }));
-            reads.forEach(function (read, i) { if (read) state.words[others[i]] = _descriptionsOf(read.items, others[i]); });
+            reads.forEach(function (read, i) {
+                if (!read) return;
+                state.words[others[i]] = _descriptionsOf(read.items, others[i]);
+                state.builtIn[others[i]] = _builtInOf(read);
+            });
         } else {
             state.items = [];
         }
@@ -379,6 +461,7 @@
         renderList();
         renderLanguageBar();
         renderLanguageHint();
+        await pageRead;
     }
 
     // ====================================================================
@@ -990,9 +1073,9 @@
 
     async function openGenerateConsentModal() {
         var dialog = _renderModalShell(QSPanelWords.t('storage.consent.title'));
-        // All body content lives in one container we can clear + rebuild as the
-        // state changes (after Generate / Update / Delete), so the modal always
-        // reflects the real status (e.g. locks the route once a page exists).
+        // All body content lives in one container drawn again from a fresh status after
+        // Generate / Update, so the dialog always says what is true (Generate becomes
+        // Update once the layer exists; the Cookies page it names).
         var content = QSDom.el('div', {});
         dialog.appendChild(content);
         content.appendChild(QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('storage.consent.loading') }));
@@ -1033,13 +1116,44 @@
         return offer;
     }
 
+    /** A command's answer data, or {} when it holds none. */
+    function _payload(r) {
+        return (r && r.data && (r.data.data || r.data)) || {};
+    }
+
+    /** The languages a generation wrote words in (its languagesSeeded: {code: count}). */
+    function _seededLanguages(d) {
+        return d && d.languagesSeeded && typeof d.languagesSeeded === 'object' ? Object.keys(d.languagesSeeded) : [];
+    }
+
+    /** The Cookies page's route while its page exists ('/cookies'), else '': a recorded route whose page is gone is none. */
+    function _cookiePageRoute(status) {
+        return status && status.policyRoute && status.policyRouteExists ? String(status.policyRoute) : '';
+    }
+
+    /** A route as the generator takes it: no slash at either end. */
+    function _routeArgument(route) {
+        return String(route || '').trim().replace(/^\/+|\/+$/g, '');
+    }
+
+    /** A sentence holding a route: one word cut at {route}, the route drawn in a <code>, in a <p> of `cls`. */
+    function _renderRouteSentence(cls, path, route) {
+        var code = QSDom.el('code', { class: 'storage-policy__route', text: route });
+        return QSDom.el('p', { class: cls }, QSPanelWords.parts(path, { route: code }));
+    }
+
+    /**
+     * The Consent layer dialog names the Cookies page its banner links to, or says there is none and that the banner
+     * then shows no link. The page itself is generated in the Cookies page section, never by this dialog.
+     */
+    function _renderConsentPageLine(status) {
+        var route = _cookiePageRoute(status);
+        if (!route) return _renderHint(QSPanelWords.t('storage.consent.noCookiePage'));
+        return _renderRouteSentence('admin-hint', 'storage.consent.cookiePageLinked', route);
+    }
+
     function _renderConsentContent(content, status, message) {
         content.textContent = '';
-
-        // A policy page is "present" only when its route still exists.
-        var hasPage = !!(status && status.policyRoute && status.policyRouteExists);
-        var staleRoute = (status && status.policyRoute && !status.policyRouteExists)
-            ? String(status.policyRoute).replace(/^\/+/, '') : '';
 
         var cats = _declaredNonEssentialCategories();
         content.appendChild(_renderHint(QSPanelWords.t('storage.consent.generateHint')));
@@ -1055,26 +1169,7 @@
             content.appendChild(_renderEssentialBannerOffer(essentialBannerBox));
         }
 
-        // Policy-page section: locked (display only) when a page exists, an
-        // input otherwise — so an existing page can't be duplicated by a typo.
-        var routeInput = null;
-        if (hasPage) {
-            var fixed = QSDom.el('div', { class: 'storage-consent-policy' });
-            fixed.appendChild(QSDom.el('span', { class: 'admin-label', text: QSPanelWords.t('storage.consent.policyPage') }));
-            fixed.appendChild(QSDom.el('code', { class: 'storage-consent-policy__route', text: status.policyRoute }));
-            content.appendChild(_renderGroup(null, fixed,
-                _renderHint(QSPanelWords.t('storage.consent.policyPageHint'))));
-        } else {
-            routeInput = QSDom.el('input', {
-                type: 'text', class: 'admin-input', autocomplete: 'off',
-                placeholder: QSPanelWords.t('storage.consent.routePlaceholder'),
-                value: staleRoute,
-            });
-            content.appendChild(_renderGroup(_renderLabel(QSPanelWords.t('storage.consent.route')), routeInput,
-                _renderHint(staleRoute
-                    ? QSPanelWords.t('storage.consent.staleRoute', { route: staleRoute })
-                    : QSPanelWords.t('storage.consent.routeHint'))));
-        }
+        content.appendChild(_renderConsentPageLine(status));
 
         // The banner shows once the layer is on and the site asks its visitors anything.
         var bannerShows = !!(status && status.enabled && status.asks !== false);
@@ -1098,50 +1193,20 @@
         errBox.hidden = true;
         content.appendChild(errBox);
 
+        // Generate until the banner and the popup exist, Update after.
+        var layerExists = !!(status && status.generated);
         var actions = QSDom.el('div', { class: 'storage-modal-actions' });
-
-        if (hasPage) {
-            var delBtn = _mark(QSDom.el('button', { class: 'admin-btn admin-btn--danger', type: 'button', text: QSPanelWords.t('storage.consent.deletePage') }), 'deleteCookiePolicy');
-            delBtn.addEventListener('click', async function () {
-                if (!(await QuickSiteUtils.confirm(QSPanelWords.t('storage.dialogs.deletePage', { route: status.policyRoute }), {
-                    type: 'danger', confirmText: QSPanelWords.t('storage.dialogs.delete'),
-                }))) return;
-                delBtn.disabled = true; errBox.hidden = true;
-                try {
-                    var dr = await api('deleteCookiePolicy', 'POST', {});
-                    if (!dr || !dr.ok) {
-                        errBox.hidden = false;
-                        errBox.textContent = (dr && dr.data && dr.data.message) || QSPanelWords.t('storage.consent.deletePageFailed');
-                        delBtn.disabled = false;
-                        return;
-                    }
-                    // The command takes the page's link out of the banner: said only where a banner shows.
-                    await _refreshConsentContent(content, bannerShows
-                        ? QSPanelWords.t('storage.consent.pageDeleted')
-                        : QSPanelWords.t('storage.consent.pageDeletedNoBanner'));
-                } catch (e) {
-                    errBox.hidden = false;
-                    errBox.textContent = (e && e.message) || QSPanelWords.t('storage.errors.network');
-                    delBtn.disabled = false;
-                }
-            });
-            actions.appendChild(delBtn);
-        }
-
         var genBtn = _mark(QSDom.el('button', {
             class: 'admin-btn admin-btn--primary', type: 'button',
-            text: hasPage ? QSPanelWords.t('storage.consent.update') : QSPanelWords.t('storage.consent.generate'),
-        }), 'generateConsentLayer,generateCookiePolicy');
+            text: layerExists ? QSPanelWords.t('storage.consent.update') : QSPanelWords.t('storage.consent.generate'),
+        }), 'generateConsentLayer');
         actions.appendChild(genBtn);
         content.appendChild(actions);
         _filterControls(content);
 
         genBtn.addEventListener('click', function () {
-            var policyRoute = hasPage
-                ? String(status.policyRoute).replace(/^\/+|\/+$/g, '')
-                : (routeInput ? routeInput.value.trim().replace(/^\/+|\/+$/g, '') : '');
             _runConsentGenerate({
-                policyRoute: policyRoute, isUpdate: hasPage,
+                isUpdate: layerExists,
                 askAgain: !!(askAgainCb && askAgainCb.checked),
                 essentialBanner: essentialBannerBox ? essentialBannerBox.checked : null,
                 content: content, genBtn: genBtn, resultBox: resultBox, errBox: errBox,
@@ -1149,50 +1214,17 @@
         });
     }
 
+    /**
+     * The consent layer generated: generateConsentLayer alone. It writes the Cookies page's blocks again when the page
+     * holds them (policyRefreshed), so the result says so; the dialog is drawn again from a fresh status, and the
+     * page's list (what QuickSite itself keeps follows the layer) and its Cookies page section are read again.
+     */
     async function _runConsentGenerate(opts) {
         var genBtn = opts.genBtn, resultBox = opts.resultBox, errBox = opts.errBox;
-        var policyRoute = opts.policyRoute;
         errBox.hidden = true; errBox.textContent = '';
         resultBox.hidden = true;
         genBtn.disabled = true;
         try {
-            // 1. Policy page FIRST — it owns consent.json.policyRoute, so the
-            //    route is only wired up when a page is actually created. If the
-            //    user cancels an overwrite, nothing points at that route.
-            var policyMsg = '';   // the policy page's outcome, one sentence
-            var toastType = 'success';
-            if (policyRoute) {
-                var pr = await api('generateCookiePolicy', 'POST', opts.isUpdate ? { route: policyRoute, overwrite: true } : { route: policyRoute });
-                var pd = (pr && pr.data && (pr.data.data || pr.data)) || {};
-                if (pr && !pr.ok && pd.needsConfirm) {
-                    if (await QuickSiteUtils.confirm(QSPanelWords.t('storage.dialogs.overwritePage', { route: policyRoute }), {
-                        type: 'danger', confirmText: QSPanelWords.t('storage.dialogs.overwrite'),
-                    })) {
-                        pr = await api('generateCookiePolicy', 'POST', { route: policyRoute, overwrite: true });
-                        pd = (pr && pr.data && (pr.data.data || pr.data)) || {};
-                    } else {
-                        pr = null;
-                        policyMsg = QSPanelWords.t('storage.consent.pageSkipped');
-                        toastType = 'warning';
-                    }
-                }
-                if (pr && pr.ok) {
-                    var pageRoute = pd.route || ('/' + policyRoute);
-                    policyMsg = pd.overwritten
-                        ? QSPanelWords.t('storage.consent.pageUpdated', { route: pageRoute })
-                        : QSPanelWords.t('storage.consent.pageCreated', { route: pageRoute });
-                } else if (pr) {
-                    policyMsg = QSPanelWords.t('storage.consent.pageFailed', {
-                        reason: (pr.data && pr.data.message) || QSPanelWords.t('common.unknownError'),
-                    });
-                    toastType = 'warning';
-                }
-            } else {
-                policyMsg = QSPanelWords.t('storage.consent.noPage');
-                toastType = 'warning';
-            }
-
-            // 2. Consent layer — banner reads the (now-updated) policy route.
             // The author's answer goes only when the offer was on screen: absent keeps what is stored.
             var layerBody = {};
             if (opts.askAgain) layerBody.askAgain = true;
@@ -1200,12 +1232,12 @@
             var r = await api('generateConsentLayer', 'POST', layerBody);
             if (!r || !r.ok) {
                 errBox.hidden = false;
-                errBox.textContent = (r && r.data && r.data.message) || QSPanelWords.t('storage.consent.generateFailed');
+                errBox.textContent = _serverWords(r, QSPanelWords.t('storage.consent.generateFailed'));
                 genBtn.disabled = false;
                 return;
             }
-            var d = (r.data && (r.data.data || r.data)) || {};
-            var langs = d.languagesSeeded ? Object.keys(d.languagesSeeded) : [];
+            var d = _payload(r);
+            var langs = _seededLanguages(d);
 
             // The outcome, one word per sentence that applies, the sentences in a row.
             var sentences = [opts.isUpdate
@@ -1213,20 +1245,264 @@
                 : QSPanelWords.t('storage.consent.layerGenerated')];
             if (langs.length) sentences.push(QSPanelWords.t('storage.consent.seeded', { languages: QSPanelWords.list(langs, 'unit') }));
             if (d.askedAgain) sentences.push(QSPanelWords.t('storage.consent.askedAgain'));
-            sentences.push(policyMsg);
+            if (d.policyRefreshed) sentences.push(QSPanelWords.t('storage.consent.cookiePageRefreshed'));
             sentences.push(d.asks === false
                 ? QSPanelWords.t('storage.consent.noBanner')
                 : QSPanelWords.t('storage.consent.previewBanner'));
             var msg = sentences.join(' ');
-            QuickSiteUtils.showToast(msg, toastType);
-            // Re-render from fresh status — flips to the locked route + Update/
-            // Delete once a page exists, so a re-generate can't change the route.
-            await _refreshConsentContent(opts.content, msg);
+            QuickSiteUtils.showToast(msg, 'success');
+            await Promise.all([_refreshConsentContent(opts.content, msg), refresh()]);
         } catch (e) {
             errBox.hidden = false;
             errBox.textContent = (e && e.message) || QSPanelWords.t('storage.errors.network');
             genBtn.disabled = false;
         }
+    }
+
+    // ====================================================================
+    // The Cookies page
+    // ====================================================================
+
+    /** Read the consent status and draw the section; `result` is what the last action said ({text, note}), or null. */
+    async function refreshCookiePage(result, focusKey) {
+        var status = null;
+        try {
+            var r = await api('getConsentStatus', 'POST');
+            if (r && r.ok) status = _payload(r);
+        } catch (e) {
+            console.warn('[storage] consent status failed:', e);
+        }
+        cookiePage.status = status;
+        cookiePage.result = result || null;
+        renderCookiePage(focusKey);
+    }
+
+    /**
+     * Draw the section. A redraw under the focus gives it to the control that took its place (Generate becomes
+     * Update); after an action that left the focus on nothing, it goes to the control `focusKey` names.
+     */
+    function renderCookiePage(focusKey) {
+        var host = document.getElementById('storage-cookie-page');
+        if (!host) return;
+        var focusBack = host.contains(document.activeElement) ? QSDom.rememberFocus() : null;
+        host.textContent = '';
+        host.appendChild(_renderCookiePageSection(cookiePage.status, cookiePage.result));
+        _filterControls(host);
+        if (focusBack && focusBack.restore()) return;
+        var active = document.activeElement;
+        if (focusKey && (!active || active === document.body)) {
+            var target = QSDom.byFocusKey(focusKey);
+            if (target) target.focus();
+        }
+    }
+
+    /**
+     * The page no longer matches the settings: a warning box right above the buttons, said to a screen reader when it
+     * appears, its sign only seen. Its second sentence names Update, so it shows where Update does.
+     */
+    function _renderCookiePageStale() {
+        return QSDom.el('div', { class: 'admin-alert admin-alert--warning admin-alert--icon storage-policy__stale', role: 'status' }, [
+            QSDom.el('span', { class: 'admin-alert__icon storage-policy__stale-icon', 'aria-hidden': 'true', text: '⚠' }),
+            QSDom.el('div', { class: 'storage-policy__stale-body' }, [
+                QSDom.el('p', {}, [QSDom.el('strong', { text: QSPanelWords.t('storage.cookiePage.stale') })]),
+                _mark(QSDom.el('p', { text: QSPanelWords.t('storage.cookiePage.staleAction') }), 'generateCookiePolicy'),
+            ]),
+        ]);
+    }
+
+    /**
+     * The Cookies page section: the route (a field while there is no page, prefilled `cookies`; once there is one, the
+     * route it was generated at, so a typo cannot make a second page), the box Rebuild the whole page, the warning,
+     * the box saying the page no longer matches the settings, Generate or Update and Delete, what a regeneration
+     * keeps, and what the last action said. A status that could not be read offers nothing.
+     */
+    function _renderCookiePageSection(s, result) {
+        var sec = QSDom.el('section', { class: 'storage-policy', 'aria-labelledby': 'storage-cookie-page-title' });
+        sec.appendChild(QSDom.el('h2', { class: 'storage-policy__title', id: 'storage-cookie-page-title', text: QSPanelWords.t('storage.cookiePage.title') }));
+        sec.appendChild(QSDom.el('p', { class: 'admin-hint storage-policy__intro', text: QSPanelWords.t('storage.cookiePage.intro') }));
+        if (!s) {
+            sec.appendChild(QSDom.el('p', { class: 'storage-policy__error', role: 'alert', text: QSPanelWords.t('storage.cookiePage.readFailed') }));
+            return sec;
+        }
+
+        var route = _cookiePageRoute(s);
+        var routeInput = null;
+        if (route) {
+            sec.appendChild(_renderRouteSentence('storage-policy__generated', 'storage.cookiePage.generatedAt', route));
+            sec.appendChild(_mark(_renderHint(QSPanelWords.t('storage.cookiePage.moveHint')), 'deleteCookiePolicy,generateCookiePolicy'));
+        } else {
+            // A route recorded whose page is gone is offered again, and said.
+            var recorded = s.policyRoute ? _routeArgument(s.policyRoute) : '';
+            routeInput = QSDom.el('input', {
+                type: 'text', class: 'admin-input storage-policy__route-input', id: 'storage-cookie-page-route', autocomplete: 'off',
+                placeholder: QSPanelWords.t('storage.cookiePage.routePlaceholder'), value: recorded || 'cookies',
+            });
+            var label = QSDom.el('label', { class: 'admin-label', for: 'storage-cookie-page-route', text: QSPanelWords.t('storage.cookiePage.route') });
+            sec.appendChild(_mark(_renderGroup(label, routeInput,
+                recorded ? _renderHint(QSPanelWords.t('storage.cookiePage.staleRoute', { route: recorded })) : null), 'generateCookiePolicy'));
+        }
+
+        var rebuildBox = QSDom.el('input', { type: 'checkbox' });
+        sec.appendChild(_mark(QSDom.el('label', { class: 'storage-consent-check storage-policy__rebuild' },
+            [rebuildBox, ' ' + QSPanelWords.t('storage.cookiePage.rebuild')]), 'generateCookiePolicy'));
+        sec.appendChild(_mark(QSDom.el('div', {
+            class: 'admin-alert admin-alert--warning storage-policy__warning', text: QSPanelWords.t('storage.cookiePage.warning'),
+        }), 'generateCookiePolicy'));
+        if (route && s.policyStale === true) sec.appendChild(_renderCookiePageStale());
+
+        var actions = QSDom.el('div', { class: 'storage-policy__actions' });
+        var genBtn = _mark(QSDom.el('button', {
+            class: 'admin-btn admin-btn--primary', type: 'button', 'data-focus-key': 'cookie-page:generate',
+            text: route ? QSPanelWords.t('storage.cookiePage.update') : QSPanelWords.t('storage.cookiePage.generate'),
+        }), 'generateCookiePolicy');
+        actions.appendChild(genBtn);
+        var delBtn = null;
+        if (route) {
+            delBtn = _mark(QSDom.el('button', {
+                class: 'admin-btn admin-btn--danger', type: 'button', 'data-focus-key': 'cookie-page:delete',
+                text: QSPanelWords.t('storage.cookiePage.delete'),
+            }), 'deleteCookiePolicy');
+            actions.appendChild(delBtn);
+        }
+        sec.appendChild(actions);
+        if (route) sec.appendChild(_mark(_renderHint(QSPanelWords.t('storage.cookiePage.updateHint')), 'generateCookiePolicy'));
+
+        if (result) {
+            sec.appendChild(QSDom.el('p', { class: 'storage-policy__result', text: result.text }));
+            if (result.note) sec.appendChild(QSDom.el('p', { class: 'storage-policy__notice', text: result.note }));
+        }
+        var error = QSDom.el('p', { class: 'storage-policy__error', role: 'alert', hidden: 'hidden' });
+        sec.appendChild(error);
+
+        var ui = {
+            busy: function (on) {
+                genBtn.disabled = on;
+                rebuildBox.disabled = on;
+                if (delBtn) delBtn.disabled = on;
+                if (routeInput) routeInput.disabled = on;
+            },
+            error: function (text) { error.textContent = text; error.hidden = false; },
+            clear: function () { error.textContent = ''; error.hidden = true; },
+        };
+        genBtn.addEventListener('click', function () {
+            ui.clear();
+            var arg = _routeArgument(route || (routeInput && routeInput.value));
+            if (!arg) {
+                ui.error(QSPanelWords.t('storage.cookiePage.routeRequired'));
+                if (routeInput) routeInput.focus();
+                return;
+            }
+            onGenerateCookiePage(arg, rebuildBox.checked, ui);
+        });
+        if (delBtn) delBtn.addEventListener('click', function () { ui.clear(); onDeleteCookiePage(s); });
+        return sec;
+    }
+
+    /**
+     * What a generation did, as the section says it: the page written, its blocks written into a page that existed,
+     * or the page rebuilt; the languages its words were written in, and those that failed; and, for a page an earlier
+     * generation wrote whole (its older parts stay beside the blocks), that ticking Rebuild once makes it the generator's.
+     */
+    function _cookiePageResult(d) {
+        var route = d.route || '';
+        var sentences = [d.rebuilt ? QSPanelWords.t('storage.cookiePage.rebuilt', { route: route })
+            : d.overwritten ? QSPanelWords.t('storage.cookiePage.blocksWritten', { route: route })
+                : QSPanelWords.t('storage.cookiePage.written', { route: route })];
+        var langs = _seededLanguages(d);
+        if (langs.length) sentences.push(QSPanelWords.t('storage.consent.seeded', { languages: QSPanelWords.list(langs, 'unit') }));
+        var failed = Array.isArray(d.languagesFailed) ? d.languagesFailed : [];
+        if (failed.length) sentences.push(QSPanelWords.t('storage.cookiePage.seedFailed', { languages: QSPanelWords.list(failed, 'unit') }));
+        return {
+            text: sentences.join(' '),
+            note: d.olderPage && !d.rebuilt ? QSPanelWords.t('storage.cookiePage.olderPage') : '',
+            warning: failed.length > 0,
+        };
+    }
+
+    /**
+     * Generate or update the Cookies page: generateCookiePolicy, and nothing else, first without overwrite. A route
+     * that does not exist is written whole with no question, Rebuild ticked or not. A route that exists answers 409
+     * route.exists when its page would change in a way the author has not accepted: with Rebuild ticked (`rebuild`
+     * in the answer), asked once that the whole page is written anew and the author's parts dropped; without it (the
+     * page holds none of the blocks), asked that the blocks be added to it. Either is sent again with overwrite. The
+     * section is then read again and says what was done.
+     */
+    async function onGenerateCookiePage(route, rebuild, ui) {
+        var shown = '/' + route;
+        ui.busy(true);
+        try {
+            var r = await api('generateCookiePolicy', 'POST', rebuild ? { route: route, rebuild: true } : { route: route });
+            var d = _payload(r);
+            if (r && !r.ok && d.needsConfirm) {
+                // The question is asked with the section's controls free, so Cancel gives the focus back to Generate.
+                ui.busy(false);
+                var params = { route: d.route || shown };
+                var accepted = await QuickSiteUtils.confirm(d.rebuild
+                    ? QSPanelWords.t('storage.cookiePage.rebuildText') : QSPanelWords.t('storage.cookiePage.addBlocksText'), {
+                    title: d.rebuild
+                        ? QSPanelWords.t('storage.cookiePage.rebuildTitle', params) : QSPanelWords.t('storage.cookiePage.addBlocksTitle', params),
+                    type: d.rebuild ? 'danger' : 'warning',
+                    confirmText: d.rebuild
+                        ? QSPanelWords.t('storage.cookiePage.rebuildConfirm') : QSPanelWords.t('storage.cookiePage.addBlocks'),
+                });
+                if (!accepted) return;
+                ui.busy(true);
+                r = await api('generateCookiePolicy', 'POST', d.rebuild
+                    ? { route: route, overwrite: true, rebuild: true } : { route: route, overwrite: true });
+                d = _payload(r);
+            }
+            if (!r || !r.ok) {
+                ui.busy(false);
+                ui.error(_serverWords(r, QSPanelWords.t('storage.cookiePage.generateFailed')));
+                return;
+            }
+            var result = _cookiePageResult(d);
+            QuickSiteUtils.showToast(result.text, result.warning ? 'warning' : 'success');
+            await refreshCookiePage(result, 'cookie-page:generate');
+        } catch (e) {
+            ui.busy(false);
+            ui.error((e && e.message) || QSPanelWords.t('storage.errors.network'));
+        }
+    }
+
+    /**
+     * What a delete did, as the section says it: the route and its page deleted, or the blocks removed with the
+     * author's page and its route kept (pageKept), or a route already gone forgotten; then, where a banner shows,
+     * that it no longer links to the page (the command takes its link out either way).
+     */
+    function _cookiePageDeleted(d, route, bannerShows) {
+        var sentences = [d.routeDeleted ? QSPanelWords.t('storage.cookiePage.deleted')
+            : d.pageKept ? QSPanelWords.t('storage.cookiePage.blocksRemoved', { route: d.route || route })
+                : QSPanelWords.t('storage.cookiePage.forgotten')];
+        if (bannerShows) sentences.push(QSPanelWords.t('storage.cookiePage.bannerUnlinked'));
+        return sentences.join(' ');
+    }
+
+    /**
+     * Delete the Cookies page, asked first in the panel's one confirm, the question naming the case: a page holding
+     * the author's own parts beside the blocks (policyOwnParts) keeps them and its route, the blocks alone leave;
+     * any other page goes with its route. A refusal stays in the dialog in the server's words. The section is drawn
+     * again before the dialog closes, so the focus goes to Generate (the route is forgotten either way).
+     */
+    async function onDeleteCookiePage(s) {
+        var bannerShows = !!(s.enabled && s.asks !== false);
+        var keepsPage = s.policyOwnParts === true;
+        await QuickSiteUtils.confirm(keepsPage
+            ? QSPanelWords.t('storage.cookiePage.deleteBlocksText', { route: s.policyRoute })
+            : QSPanelWords.t('storage.cookiePage.deleteText'), {
+            title: QSPanelWords.t('storage.cookiePage.deleteTitle', { route: s.policyRoute }),
+            type: 'danger',
+            confirmText: QSPanelWords.t('storage.dialogs.delete'),
+            returnFocus: function () { return QSDom.byFocusKey('cookie-page:generate'); },
+            action: async function () {
+                var r = await api('deleteCookiePolicy', 'POST', {});
+                if (!r || !r.ok) return { ok: false, message: _serverWords(r, QSPanelWords.t('storage.cookiePage.deleteFailed')) };
+                var text = _cookiePageDeleted(_payload(r), s.policyRoute, bannerShows);
+                await refreshCookiePage({ text: text, note: '' }, null);
+                QuickSiteUtils.showToast(text, 'success');
+                return true;
+            },
+        });
     }
 
     // ====================================================================

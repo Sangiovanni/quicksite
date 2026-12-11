@@ -235,9 +235,11 @@ function qs_starting_text_targets(): array
  * language, the file's new content and its size. A file nothing changes in is left out, and so is
  * a file that does not hold a translation tree.
  *
- * An entry is ['key' => <translation key>, 'word' => <key in the word files>, 'params' => [...]]
- * or ['key' => <translation key>, 'text' => <the text, in every language>]. A key named twice
- * takes its first entry; an entry with no usable key or text is skipped.
+ * An entry is ['key' => <translation key>, 'word' => <key in the word files>, 'params' => [...]],
+ * ['key' => <translation key>, 'text' => <the text, in every language>] or ['key' => <translation
+ * key>, 'byLanguage' => [<language code> => <its text>, ...]], where a language the entry does not
+ * name takes its base language's text, else English's (as qs_starting_word() reads a word). A key
+ * named twice takes its first entry; an entry with no usable key or text is skipped.
  *
  * @return array<string, array{file: string, lang: string, data: array, texts: array<string,string>, bytes: int}>
  */
@@ -257,6 +259,8 @@ function qs_starting_texts_plan(array $entries): array
             }
             if (is_string($entry['word'] ?? null)) {
                 $text = qs_starting_word($target['lang'], $entry['word'], is_array($entry['params'] ?? null) ? $entry['params'] : []);
+            } elseif (is_array($entry['byLanguage'] ?? null)) {
+                $text = qs_starting_text_in($entry['byLanguage'], $target['lang']);
             } else {
                 $text = is_string($entry['text'] ?? null) ? trim($entry['text']) : null;
             }
@@ -271,6 +275,28 @@ function qs_starting_texts_plan(array $entries): array
         }
     }
     return $plan;
+}
+
+/**
+ * A text given per language, in $lang: its own, else its base language's (`fr` for `fr-be`), else
+ * English's; null when none is a text.
+ *
+ * @param array<string, mixed> $byLanguage
+ */
+function qs_starting_text_in(array $byLanguage, string $lang): ?string
+{
+    $lang = strtolower($lang);
+    $tries = [$lang];
+    if (($dash = strpos($lang, '-')) !== false) {
+        $tries[] = substr($lang, 0, $dash);
+    }
+    $tries[] = 'en';
+    foreach ($tries as $try) {
+        if (is_string($byLanguage[$try] ?? null) && trim($byLanguage[$try]) !== '') {
+            return trim($byLanguage[$try]);
+        }
+    }
+    return null;
 }
 
 /**
@@ -316,6 +342,38 @@ function qs_starting_words_seed(array $trees, array $others = []): array
             $entries[] = ['key' => $key, 'word' => $key];
         }
     }
+    return qs_starting_texts_seed($entries);
+}
+
+/**
+ * The words a page shows, seeded: each of $keys whose word the word files hold (the key and its word the
+ * same dot path), after $entries (qs_starting_texts_plan()'s, which come first: a key they name takes
+ * theirs). What a generated page seeds: the keys its blocks name (qs_node_translation_keys()) and the
+ * values its sentences turn on, never a whole tree of words the page does not show.
+ *
+ * @param list<string> $keys
+ * @return array{languagesSeeded: array<string, int>, languagesFailed: string[]}
+ */
+function qs_starting_keys_seed(array $keys, array $entries = []): array
+{
+    foreach ($keys as $key) {
+        if (is_string($key) && qs_starting_word('en', $key) !== null) {
+            $entries[] = ['key' => $key, 'word' => $key];
+        }
+    }
+    return qs_starting_texts_seed($entries);
+}
+
+/**
+ * Seed $entries (qs_starting_texts_plan()) in every language the site's pages read, only where a key has
+ * no text: every file passes the size check first (qs_small_write_guard()), and a refusal is answered
+ * here. default.json counts under the default language when no file of that language did, as it is what
+ * a monolingual site reads.
+ *
+ * @return array{languagesSeeded: array<string, int>, languagesFailed: string[]}
+ */
+function qs_starting_texts_seed(array $entries): array
+{
     $plan = qs_starting_texts_plan($entries);
     foreach ($plan as $item) {
         qs_small_write_guard($item['file'], $item['bytes']);

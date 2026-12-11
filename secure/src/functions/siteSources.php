@@ -113,6 +113,8 @@ function qs_site_sources_require(): void
     require_once __DIR__ . '/socialPreview.php';
     require_once __DIR__ . '/../classes/UrlPolicy.php';
     require_once __DIR__ . '/../classes/CssParser.php';
+    require_once __DIR__ . '/runtimePlaceholders.php';  // qs_attribute_word_keys, QS_WORD_PLACEHOLDER
+    require_once __DIR__ . '/policyPageHelpers.php';    // POLICY_BLOCK_KEY: a generator's block, left out on request
 }
 
 /**
@@ -140,13 +142,26 @@ function qs_site_sources_require(): void
  *   dynamic, apiHost  an address a run-time value fills ({{param:…}}, {{resolved:…}}, a bound attribute); the
  *                     server of the API whose answer fills it, when a resolver of the page's route names it
  *   page              a link-preview picture's route, null for the site's own
+ *   player            on a video or a sound (kind `media`): the element that plays it, `video` or `audio` (a
+ *                     `<source>` or a `<track>` says it through its parent)
+ *   newTab            on a link a click follows from an `<a>` or an `<area>`: whether it opens another tab or
+ *                     window (a `target` other than `_self`, `_parent` and `_top`)
+ *   word, languages   on an address naming a word of the site (`{{word:KEY}}`, filled in the page's language): the
+ *                     key, and the languages whose word gives this address; the address is listed as each language
+ *                     draws it, once per distinct address, and as written (`outside` null) when no language has
+ *                     the word
+ *
+ * `without` leaves out what a generator wrote on one page: the nodes inside its blocks (policyMergeBlocks()), so a
+ * page written from the site's sources never reads its own links back.
  *
  * Not sources: an empty address, a fragment, and an address whose scheme names no server (`mailto:`, `tel:`,
  * `data:`): nothing is asked of a server for them. A `<link>` a browser never fetches (`canonical`, `alternate`)
  * and a `cite` are left out the same way; a `<base>` is not followed.
  *
  * @param array{struct?: ?string, siteHosts?: string[], declared?: array<string, string>, projectPath?: string,
- *              contentPath?: ?string} $options `declared`: server name => how the site declares it, for `hosts`
+ *              contentPath?: ?string, without?: ?array} $options `declared`: server name => how the site declares
+ *              it, for `hosts`; `without`: ['struct' => 'page-<route>', 'generator' => 'privacyPolicy'], or a list
+ *              of them
  * @return array{sources: list<array>, hosts: list<array>, counts: array, siteHosts: string[], structs: string[]}
  */
 function qs_site_sources(array $options = []): array
@@ -172,6 +187,7 @@ function qs_site_sources(array $options = []): array
         'languages'     => array_values(array_filter(qs_project_language_codes(), 'is_string')),
         'apis'          => qs_api_load_config($projectPath)['apis'],
         'resolvers'     => qs_resolvers_load_sidecar($projectPath),
+        'without'       => qs_sources_without($options['without'] ?? null),
     ];
 
     // The structures, in the order the answer lists them: each page by its route, the two layout structures,
@@ -228,6 +244,24 @@ function qs_site_sources(array $options = []): array
     ];
 }
 
+/**
+ * The `without` option read: structure => the mark prefixes of the generators whose blocks are left out there
+ * ("privacyPolicy."). Anything not shaped as the option says is ignored.
+ *
+ * @return array<string, list<string>>
+ */
+function qs_sources_without($option): array
+{
+    $list = is_array($option) && isset($option['struct']) ? [$option] : (is_array($option) ? $option : []);
+    $out = [];
+    foreach ($list as $one) {
+        if (is_array($one) && is_string($one['struct'] ?? null) && is_string($one['generator'] ?? null) && $one['generator'] !== '') {
+            $out[$one['struct']][] = $one['generator'] . '.';
+        }
+    }
+    return $out;
+}
+
 /** A structure's sources: one node (its root's id is empty, as the renderer numbers it) or a list of nodes. */
 function qs_sources_of_structure(array $structure, array $place, array $ctx, array &$out, array $stack): void
 {
@@ -252,6 +286,15 @@ function qs_sources_walk($node, array $path, array $place, array $ctx, array &$o
 {
     if (!is_array($node) || isset($node['textKey'])) {
         return;
+    }
+    // A block a generator wrote on this structure, when the caller leaves that generator's blocks out.
+    $mark = $node[POLICY_BLOCK_KEY] ?? null;
+    if (is_string($mark) && !isset($place['component'])) {
+        foreach ($ctx['without'][$place['struct']] ?? [] as $prefix) {
+            if (strncmp($mark, $prefix, strlen($prefix)) === 0) {
+                return;
+            }
+        }
     }
     if (isset($node['component'])) {
         $name = $node['component'];
@@ -342,6 +385,7 @@ function qs_sources_of_node(array $node, array $path, array $place, array $ctx, 
         if ($kind === null) {
             continue;
         }
+        $kind += qs_source_extras($tag, $params, $parentTag, $kind);
         if (UrlPolicy::isSrcsetAttribute($name)) {
             foreach (UrlPolicy::srcsetAddresses($value) as [$at, $length]) {
                 qs_sources_add($out, $where + ['attribute' => $name], substr($value, $at, $length), $kind, $ctx, $place['route'] ?? null);
@@ -365,9 +409,29 @@ function qs_sources_of_node(array $node, array $path, array $place, array $ctx, 
                 'attribute' => $bound, 'address' => null, 'host' => null, 'outside' => null, 'origin' => null,
                 'kind' => $kind['kind'], 'loads' => $kind['loads'], 'dynamic' => true, 'apiHost' => null,
                 'bound' => $params['data-bind'],
-            ];
+            ] + qs_source_extras($tag, $params, $parentTag, $kind);
         }
     }
+}
+
+/**
+ * What a source says beyond its kind: the element that plays a video or a sound (`player`), and whether a link
+ * an `<a>` or an `<area>` follows opens another tab or window (`newTab`). Nothing for any other source.
+ *
+ * @return array{player?: string, newTab?: bool}
+ */
+function qs_source_extras(string $tag, array $params, ?string $parentTag, array $kind): array
+{
+    if ($kind['kind'] === 'media') {
+        $player = in_array($tag, ['video', 'audio'], true) ? $tag
+            : (in_array($parentTag, ['video', 'audio'], true) ? $parentTag : null);
+        return $player !== null ? ['player' => $player] : [];
+    }
+    if ($kind['kind'] === 'link' && $kind['loads'] === 'click' && ($tag === 'a' || $tag === 'area')) {
+        $target = is_string($params['target'] ?? null) ? strtolower(trim($params['target'])) : '';
+        return ['newTab' => !in_array($target, ['', '_self', '_parent', '_top'], true)];
+    }
+    return [];
 }
 
 /**
@@ -456,6 +520,40 @@ function qs_source_kind(string $tag, string $attribute, array $params, ?string $
  */
 function qs_sources_add(array &$out, array $where, string $written, array $kind, array $ctx, ?string $route, ?string $base = null): void
 {
+    // An address an attribute holds naming a word of the site: listed as each language draws it, once per distinct
+    // address. The stylesheet and the head fill no word.
+    $words = in_array($where['struct'] ?? null, ['stylesheet', 'head'], true) ? [] : qs_attribute_word_keys($written);
+    if ($words !== []) {
+        $drawn = [];
+        foreach ($ctx['languages'] !== [] ? $ctx['languages'] : [qs_project_default_language()] as $lang) {
+            $missing = false;
+            $filled = preg_replace_callback('/' . QS_WORD_PLACEHOLDER . '/', static function (array $m) use ($lang, &$missing): string {
+                $word = qs_translation_shown_word((string) $lang, $m[1]);
+                if ($word === null || trim($word) === '') {
+                    $missing = true;
+                    return $m[0];
+                }
+                return $word;
+            }, $written);
+            if (!$missing) {
+                $drawn[$filled][] = (string) $lang;
+            }
+        }
+        $extra = ['word' => implode(' ', $words)];
+        if ($drawn === []) {
+            qs_sources_add_one($out, $where, $written, $kind + $extra + ['languages' => []], $ctx, $route, $base, true);
+        }
+        foreach ($drawn as $filled => $langs) {
+            qs_sources_add_one($out, $where, (string) $filled, $kind + $extra + ['languages' => $langs], $ctx, $route, $base, false);
+        }
+        return;
+    }
+    qs_sources_add_one($out, $where, $written, $kind, $ctx, $route, $base, false);
+}
+
+/** One address added, classified (qs_sources_add()); $unknown: a value no language gives decides where it leads. */
+function qs_sources_add_one(array &$out, array $where, string $written, array $kind, array $ctx, ?string $route, ?string $base, bool $unknown): void
+{
     $address = qs_address_trim($written);
     $form = qs_address_form($address);
     if (in_array($form['form'], ['empty', 'fragment', 'scheme'], true)) {
@@ -464,7 +562,7 @@ function qs_sources_add(array &$out, array $where, string $written, array $kind,
     $dynamic = strpos($address, '{{param:') !== false || strpos($address, '{{resolved:') !== false;
     // An address that starts with a value written later (a run-time value, or a slot of a component read in its
     // own file): where it leads is not known here. A system value ({{__lang}}, the language switch) is the site's.
-    $unknown = preg_match('/^\{\{(?!__)/', $address) === 1;
+    $unknown = $unknown || preg_match('/^\{\{(?!__)/', $address) === 1;
     $outside = $unknown ? null : ($form['form'] === 'absolute' && !in_array($form['host'], $ctx['siteHosts'], true));
     $out[] = $where + [
         'address' => $address,
@@ -475,7 +573,7 @@ function qs_sources_add(array &$out, array $where, string $written, array $kind,
         'loads'   => $kind['loads'],
         'dynamic' => $dynamic,
         'apiHost' => $dynamic ? qs_source_api_host($address, $route, $ctx) : null,
-    ];
+    ] + array_diff_key($kind, ['kind' => true, 'loads' => true]);
 }
 
 /** Where an internal address comes from (QS_SOURCE_ORIGINS). */

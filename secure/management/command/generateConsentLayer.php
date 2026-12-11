@@ -24,7 +24,12 @@
  * Idempotent: re-running refreshes the structures + re-enables, preserving existing
  * translations.
  *
- * @return ApiResponse 200 { categories, languagesSeeded, languagesFailed?, policyRoute, enabled, version, askedAgain, asks, essentialBanner }
+ * Then the cookie page, when it exists and holds its generated blocks, has them
+ * written again (cookiePolicyGenerate(), never a rebuild): the preferences and the
+ * consent record's row are written while the consent layer is on, so they appear on
+ * the page with the layer. A page that holds none of its blocks is left as it is.
+ *
+ * @return ApiResponse 200 { categories, languagesSeeded, languagesFailed?, policyRoute, enabled, version, askedAgain, asks, essentialBanner, policyRefreshed, policyBlocks? }
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -36,6 +41,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 require_once SECURE_FOLDER_PATH . '/src/functions/startingTexts.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/policyPageHelpers.php';
 
 // askAgain: every visitor is asked again. The stored version goes up by one, so
 // every category's fingerprint changes and no recorded choice holds
@@ -137,6 +143,21 @@ $saved = array_merge($config, $update);
 saveConsentConfig($saved);
 qs_small_write_send_refusal();
 
+// 4. The cookie page follows: its blocks written again, so the parts a site that asks needs are on it now.
+$policyRefreshed = false;
+$policyBlocks = null;
+$policySegments = $policyRoute !== null ? policyValidateRoute($policyRoute) : null;
+if ($policySegments !== null && $policySegments['error'] === null && consentRouteExists($policyRoute)) {
+    $policyPage = policyReadLeaf($policySegments['segments']);
+    if ($policyPage !== null && policyHoldsBlocks($policyPage, COOKIE_POLICY_GENERATOR)) {
+        $refreshed = cookiePolicyGenerate($policySegments['segments'], false, false);
+        if ($refreshed['refused'] === null) {
+            $policyRefreshed = true;
+            $policyBlocks = $refreshed['answer']['blocks'];
+        }
+    }
+}
+
 $asks = qs_consent_asks($saved, consentCategoryMap());
 $answer = [
     'categories'      => $categories,
@@ -147,7 +168,11 @@ $answer = [
     'askedAgain'      => $askAgain,
     'asks'            => $asks,
     'essentialBanner' => !empty($saved['essentialBanner']),
+    'policyRefreshed' => $policyRefreshed,
 ];
+if ($policyBlocks !== null) {
+    $answer['policyBlocks'] = $policyBlocks;
+}
 if ($seeded['languagesFailed'] !== []) {
     $answer['languagesFailed'] = $seeded['languagesFailed'];
 }

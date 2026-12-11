@@ -310,6 +310,9 @@ async function loadCommandDocumentation() {
  * `kind` picks the shape (the rows below name the other kinds):
  *   'command'   a command name a filter reads -> the index's commands, searchable, blank
  *               meaning all, and typing stays open for a command the log still holds.
+ *   'structName' a structure's name as the editor names it -> listSiteSources' structures
+ *               and the components' own files, searchable, blank meaning every structure,
+ *               and typing stays open.
  *   'select'    the route must already exist -> a real dropdown of routes.
  *   'suggest'   a valid value may be OUTSIDE the list -> keep the text input,
  *               hang a <datalist> on it and say so in a hint. Only three
@@ -459,6 +462,10 @@ const FIELD_PICKERS = {
     ],
     listStorageItems:     { kind: 'select', param: 'lang', source: 'languages' },
     getPrivacyStatus:     { kind: 'select', param: 'lang', source: 'languages' },
+    // One structure's sources, or the whole site's when the field is left blank. Its list is
+    // listSiteSources' own (config.read) and the components' list (content.read), which every
+    // shipped role granted config.read also holds; a role without it gets no components group.
+    listSiteSources:      { kind: 'structName', param: 'struct' },
 
     // --- Language: the languages the project ALREADY HAS -------------------
     // Labelled with each language's name, and without the default: deleteLang
@@ -580,19 +587,21 @@ const FIELD_PICKERS = {
  *
  * @param {HTMLSelectElement} select
  * @param {string} placeholder  shown on the trigger while nothing is chosen
+ * @param {Object} [extra]      more of the wrapper's options: emptyChoice lists the blank
+ *                              option as a choice, for a field whose blank means "all"
  * @returns {Object|null} the picker instance, also parked on select._qsPicker
  */
-function _makeSearchable(select, placeholder) {
+function _makeSearchable(select, placeholder, extra) {
     if (!select || !window.QSSearchableSelect) return null;
     if (select._qsPicker) return select._qsPicker;
 
     // The search box and the empty state reuse the keys the panel already has
     // for exactly those two strings rather than minting a pair beside them.
-    select._qsPicker = new window.QSSearchableSelect(select, {
+    select._qsPicker = new window.QSSearchableSelect(select, Object.assign({
         placeholder: placeholder,
         searchPlaceholder: QSPanelWords.t('common.search'),
         emptyText: QSPanelWords.t('common.noResults')
-    });
+    }, extra || {}));
     _syncPicker(select);
     return select._qsPicker;
 }
@@ -749,7 +758,9 @@ function _setDisabled(select, flag) {
  *
  * @param {HTMLFormElement} form
  * @param {string} param            the field name
- * @param {Object} opts             {sentinelText, sentinelHint, inputPlaceholder, placeholder}
+ * @param {Object} opts             {sentinelText, sentinelHint, inputPlaceholder, placeholder,
+ *                                  emptyChoice: the blank, which means "all", stays a row of the
+ *                                  list, so it can be chosen again after a value}
  * @returns {{select: HTMLSelectElement, input: HTMLInputElement}|null}
  */
 function _initPickOrType(form, param, opts) {
@@ -821,7 +832,7 @@ function _initPickOrType(form, param, opts) {
     });
     backBtn.addEventListener('click', swapToPicker);
 
-    _makeSearchable(select, opts.placeholder);
+    _makeSearchable(select, opts.placeholder, opts.emptyChoice ? { emptyChoice: true } : null);
     _placeholder(select, opts.placeholder);
 
     // The escape hatch sits at the TOP of the list, where it is seen before the
@@ -894,6 +905,51 @@ function _initCommandPicker(form, cfg) {
     (window.QS_COMMAND_GROUPS || []).forEach(group => {
         built.select.appendChild(QSDom.el('optgroup', { label: group.label }, (group.commands || []).map(name =>
             QSDom.el('option', { value: name, text: name }))));
+    });
+    _syncPicker(built.select);
+}
+
+/**
+ * A structure's name, as the visual editor names it (data-qs-struct): the names listSiteSources
+ * answers in `structures` (each page, the menu, the footer, the consent layer's parts once
+ * generated, the stylesheet, the head), and each component's own file (component-<name>, from
+ * the components' list), searchable. Blank means every structure and stays a row of the list, so
+ * it can be chosen again; a name can still be typed, as a log keeps one the site no longer has.
+ * A read that fails leaves its group out, and a typed name is still sent.
+ *
+ * @param {HTMLFormElement} form
+ * @param {Object} cfg  a FIELD_PICKERS row
+ * @returns {Promise<void>}
+ */
+async function _initStructNamePicker(form, cfg) {
+    const built = _initPickOrType(form, cfg.param, {
+        placeholder: QSPanelWords.t('commandForm.select.allStructures'),
+        sentinelText: QSPanelWords.t('commandForm.select.structCustom'),
+        sentinelHint: QSPanelWords.t('commandForm.select.structCustomHint'),
+        inputPlaceholder: QSPanelWords.t('commandForm.select.structCustomPlaceholder'),
+        emptyChoice: true
+    });
+    if (!built) return;
+
+    // `structures` names every structure whatever `struct` asks for, so the read asks for the
+    // head alone: the smallest part of the site to walk.
+    const [structures, components] = await Promise.all([
+        QuickSiteAdmin.apiRequest('listSiteSources', 'GET', null, [], { struct: 'head' })
+            .then(res => (res && res.ok && res.data && res.data.data && res.data.data.structures) || [])
+            .catch(() => []),
+        QuickSiteAdmin.fetchHelperData('components').catch(() => [])
+    ]);
+    const names = (Array.isArray(structures) ? structures : []).filter(name => typeof name === 'string' && name !== '');
+    const groups = [
+        { label: 'commandForm.select.structPages', values: names.filter(name => name.indexOf('page-') === 0) },
+        { label: 'commandForm.select.structSiteWide', values: names.filter(name => name.indexOf('page-') !== 0) },
+        { label: 'commandForm.select.structComponents', values: (Array.isArray(components) ? components : [])
+            .filter(row => row && row.value).map(row => 'component-' + row.value) }
+    ];
+    groups.forEach(group => {
+        if (!group.values.length) return;
+        built.select.appendChild(QSDom.el('optgroup', { label: QSPanelWords.t(group.label) }, group.values.map(value =>
+            QSDom.el('option', { value: value, text: value }))));
     });
     _syncPicker(built.select);
 }
@@ -1767,6 +1823,8 @@ async function applyPagePickers() {
             await _initLanguagePicker(form, cfg);
         } else if (cfg.kind === 'command') {
             _initCommandPicker(form, cfg);
+        } else if (cfg.kind === 'structName') {
+            await _initStructNamePicker(form, cfg);
         } else if (cfg.kind === 'registry') {
             await _initRegistryPicker(form, cfg);
         }

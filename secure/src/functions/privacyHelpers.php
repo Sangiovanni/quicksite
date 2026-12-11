@@ -15,13 +15,24 @@ require_once __DIR__ . '/projectLanguage.php';
  *       "<apiId>/<endpointId>": { "email": "email", "userId": null }
  *     },
  *     "hosts": {                                  // each outside server, declared once, by its name
- *       "api.example.com":  { "kind": "self" },
+ *       "api.example.com":  { "kind": "self", "retention": "30d" },
  *       "hooks.x.com":      { "kind": "third-party", "name": "X", "privacyUrl": "..." },
  *       "my-site.example":  { "kind": "site" }
  *     },
  *     "privacyRoute": "/privacy" | null,          // null until the page is generated
- *     "cookieSection": "auto" | "omit"            // auto = link/hint the cookie page; omit = hide it
+ *     "cookieSection": "auto" | "omit",           // omit = the page's browser-storage section left out
+ *     "operator": { "name": "...", "kind": "natural" | "legal", "contact": "a@b.c", "noticeUrl": "https://...",
+ *                   "ownNoticeWords": true },        // the notice link reads the author's words, not the default
+ *     "logs": { "mode": "classic", "retention": "30d" } | { "mode": "custom" },   // absent: no logs section
+ *     "authority": "be" | null,                   // a supervisory authority of the shipped list, by its id
+ *     "pageFingerprint": "<sha1>" | null          // what the last generation wrote (the page's staleness)
  *   }
+ *
+ * A text that differs by language is a word of the site, written by the command that sets it:
+ * a third party's name (privacyHostNameKey()), the legal notice link's words
+ * (PRIVACY_NOTICE_LABEL_KEY), the author's own logs text (PRIVACY_LOGS_CUSTOM_KEY). The
+ * registry keeps a third party's `name` as the text a language with no word of its own is
+ * given when the page is generated.
  *
  * A datum's recipient is DERIVED, never stored: atom -> endpoint -> baseUrl ->
  * its server -> that server's declaration. The mapping holds only (endpoint, field)
@@ -44,6 +55,14 @@ require_once SECURE_FOLDER_PATH . '/src/functions/siteSources.php'; // qs_addres
 
 const PRIVACY_HOST_KINDS    = ['site', 'self', 'third-party'];
 const PRIVACY_COOKIE_SECTION = ['auto', 'omit'];
+// Who runs the site: a natural person or a legal person (a company, an association).
+const PRIVACY_OPERATOR_KINDS = ['natural', 'legal'];
+// What the page says the servers keep: the classic sentences, or the author's own text. No default: until the
+// author chooses, the page has no such section.
+const PRIVACY_LOGS_MODES = ['classic', 'custom'];
+// The site words the commands write, per language.
+const PRIVACY_NOTICE_LABEL_KEY = 'privacy.operator.notice_label';
+const PRIVACY_LOGS_CUSTOM_KEY  = 'privacy.logs.custom';
 
 function getPrivacyRegistryPath(?string $projectPath = null): string {
     return ($projectPath ?? PROJECT_PATH) . '/data/privacy.json';
@@ -77,7 +96,69 @@ function loadPrivacyRegistry(?string $projectPath = null): array {
     $reg['hosts'] = $hosts;
     if (!isset($reg['cookieSection']) || !in_array($reg['cookieSection'], PRIVACY_COOKIE_SECTION, true)) $reg['cookieSection'] = 'auto';
     if (!array_key_exists('privacyRoute', $reg))                           $reg['privacyRoute'] = null;
+    $reg['operator'] = privacyNormaliseOperator($reg['operator'] ?? null);
+    $reg['logs'] = privacyNormaliseLogs($reg['logs'] ?? null);
+    $reg['authority'] = is_string($reg['authority'] ?? null) && $reg['authority'] !== '' ? $reg['authority'] : null;
+    $reg['pageFingerprint'] = is_string($reg['pageFingerprint'] ?? null) && $reg['pageFingerprint'] !== '' ? $reg['pageFingerprint'] : null;
     return $reg;
+}
+
+/** Who runs the site, as the registry keeps it: each field a text ('' when unset), `kind` one of PRIVACY_OPERATOR_KINDS or null. */
+function privacyNormaliseOperator($operator): array {
+    $operator = is_array($operator) ? $operator : [];
+    $out = [];
+    foreach (['name', 'contact', 'noticeUrl'] as $field) {
+        $out[$field] = is_string($operator[$field] ?? null) ? trim($operator[$field]) : '';
+    }
+    $out['kind'] = in_array($operator['kind'] ?? null, PRIVACY_OPERATOR_KINDS, true) ? $operator['kind'] : null;
+    $out['ownNoticeWords'] = ($operator['ownNoticeWords'] ?? false) === true;
+    return $out;
+}
+
+/**
+ * What the page says the servers keep: [] until the author chooses; classic holds a duration; custom keeps the
+ * classic duration it was chosen over, if any, so the panel can offer it again for the classic sentences.
+ */
+function privacyNormaliseLogs($logs): array {
+    $mode = is_array($logs) ? ($logs['mode'] ?? null) : null;
+    if ($mode === 'custom') {
+        $retention = $logs['retention'] ?? null;
+        return is_string($retention) && privacyIsDuration($retention) ? ['mode' => 'custom', 'retention' => $retention] : ['mode' => 'custom'];
+    }
+    if ($mode === 'classic' && is_string($logs['retention'] ?? null) && privacyIsDuration($logs['retention'])) {
+        return ['mode' => 'classic', 'retention' => $logs['retention']];
+    }
+    return [];
+}
+
+/**
+ * Whether a text is a duration as the storage registry writes one (a number from 1 to 9999 and a unit of
+ * CONSENT_RETENTION_UNITS: 30d, 6mo, 1y): the one rule a retention follows on both pages.
+ */
+function privacyIsDuration(string $value): bool {
+    require_once __DIR__ . '/consentLayerHelpers.php';
+    return consentRetentionDuration($value) !== null;
+}
+
+/** The site word holding a declared server's name, per language (setPrivacyHost writes it; the privacy page reads it). */
+function privacyHostNameKey(string $host): string {
+    return 'privacy.host.' . _privacySanitizeId($host) . '.name';
+}
+
+/**
+ * A site word written in one language, or in every language a write of the site's words reaches ($lang null:
+ * qs_translation_write_languages()), through the shared writer (its copy into default.json by its own rule).
+ * Null once written; else the writer's refusal, for qs_translation_write_refusal_response().
+ */
+function privacyWriteWord(string $key, ?string $lang, string $text): ?array {
+    $langs = $lang !== null ? [$lang] : array_column(qs_translation_write_languages(), 'lang');
+    foreach ($langs as $code) {
+        $written = writeTranslationsToFile((string) $code, convertDotNotationToNested([$key => $text]), false);
+        if (!$written['ok']) {
+            return $written;
+        }
+    }
+    return null;
 }
 
 /** Write the registry. Creates data/ if missing. Empty maps encode as {} not []. */
@@ -95,6 +176,21 @@ function savePrivacyRegistry(array $reg): bool {
     $out['hosts']         = (isset($reg['hosts']) && is_array($reg['hosts']) && !empty($reg['hosts'])) ? $reg['hosts'] : (object) [];
     $out['cookieSection'] = (isset($reg['cookieSection']) && in_array($reg['cookieSection'], PRIVACY_COOKIE_SECTION, true)) ? $reg['cookieSection'] : 'auto';
     $out['privacyRoute']  = (isset($reg['privacyRoute']) && is_string($reg['privacyRoute']) && $reg['privacyRoute'] !== '') ? $reg['privacyRoute'] : null;
+    // The page's settings, each written only once it holds something.
+    $operator = privacyNormaliseOperator($reg['operator'] ?? null);
+    if (array_filter($operator, static fn($v): bool => $v !== '' && $v !== null && $v !== false) !== []) {
+        $out['operator'] = $operator;
+    }
+    $logs = privacyNormaliseLogs($reg['logs'] ?? null);
+    if ($logs !== []) {
+        $out['logs'] = $logs;
+    }
+    if (is_string($reg['authority'] ?? null) && $reg['authority'] !== '') {
+        $out['authority'] = $reg['authority'];
+    }
+    if (is_string($reg['pageFingerprint'] ?? null) && $reg['pageFingerprint'] !== '') {
+        $out['pageFingerprint'] = $reg['pageFingerprint'];
+    }
 
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     // The size check, write by write (the registry is saved inside chains of
@@ -235,10 +331,13 @@ function privacyHostKey(string $hostOrAddress): ?string {
 }
 
 /**
- * Declare a server: kind = site | self | third-party; name/url stored for third parties.
- * $host is a server's name or any address on it; false when it names none.
+ * Declare a server: kind = site | self | third-party; name/url stored for third parties, a
+ * retention (a duration, privacyIsDuration()) for a server the author operates, which
+ * otherwise keeps its logs as long as the site does. A server declared again keeps its place
+ * in the order of declaration. $host is a server's name or any address on it; false when it
+ * names none.
  */
-function privacySetHost(array &$reg, string $host, string $kind, ?string $name = null, ?string $privacyUrl = null): bool {
+function privacySetHost(array &$reg, string $host, string $kind, ?string $name = null, ?string $privacyUrl = null, ?string $retention = null): bool {
     $key = privacyHostKey($host);
     if ($key === null) {
         return false;
@@ -248,6 +347,9 @@ function privacySetHost(array &$reg, string $host, string $kind, ?string $name =
     if ($kind === 'third-party') {
         if (is_string($name) && $name !== '')             $h['name'] = $name;
         if (is_string($privacyUrl) && $privacyUrl !== '') $h['privacyUrl'] = $privacyUrl;
+    }
+    if ($kind === 'self' && is_string($retention) && privacyIsDuration($retention)) {
+        $h['retention'] = $retention;
     }
     $reg['hosts'][$key] = $h;
     return true;

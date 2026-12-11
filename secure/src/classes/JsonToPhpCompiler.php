@@ -495,14 +495,16 @@ class JsonToPhpCompiler {
 
     /**
      * Does this literal carry a placeholder a page fills when it is served: an
-     * address's value (`{{param:}}`), the resolver's (`{{resolved:}}`) or a
-     * system one (`{{__lang}}` and friends)? A literal with none is written as
-     * it is, with no call.
+     * address's value (`{{param:}}`), the resolver's (`{{resolved:}}`), a
+     * system one (`{{__lang}}` and friends) or, in an attribute, a word of the
+     * site in the page's language (`{{word:}}`)? A literal with none is written
+     * as it is, with no call; one with any is filled and only then checked.
      */
     private function hasPlaceholder(string $text): bool {
         return strpos($text, '{{param:') !== false
             || strpos($text, '{{resolved:') !== false
-            || strpos($text, '{{__') !== false;
+            || strpos($text, '{{__') !== false
+            || strpos($text, '{{word:') !== false;
     }
 
     /**

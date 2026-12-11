@@ -881,6 +881,7 @@ function qs_site_keys_require(): void {
     require_once __DIR__ . '/../classes/TagRegistry.php';
     require_once __DIR__ . '/../classes/CallTransformer.php';
     require_once __DIR__ . '/../classes/Translator.php';   // isAttributeKey()
+    require_once __DIR__ . '/runtimePlaceholders.php';     // qs_attribute_word_keys()
 }
 
 /**
@@ -950,6 +951,12 @@ function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $st
     foreach ($params as $name => $value) {
         if (is_string($value) && preg_match('/^on[a-z]+$/iD', (string) $name) === 1 && strpos($value, '{{call:') !== false) {
             qs_site_keys_call_chain($value, $keys, $asWritten);
+        }
+        // A word an attribute names, `{{word:KEY}}`: the page draws it in its language (qs_fill_placeholders()).
+        if (is_string($value) && $slotFree($value)) {
+            foreach (qs_attribute_word_keys($value) as $wordKey) {
+                qs_site_keys_add($keys, $wordKey, $need);
+            }
         }
     }
     if (isset($node['children']) && is_array($node['children'])) {

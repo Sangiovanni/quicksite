@@ -1,8 +1,9 @@
 <?php
 /**
- * setPrivacyCookieSection Command — set how the privacy page treats cookies:
- * "auto" (link the cookie policy if it exists, else hint) or "omit" (no cookie
- * section at all — for sites that handle cookies elsewhere or use none).
+ * setPrivacyCookieSection Command — set whether the privacy page has its section
+ * "What this site keeps in your browser": "auto" (written when the site keeps
+ * something there, linking the cookie page when it exists) or "omit" (left out —
+ * for a site that says it elsewhere).
  *
  * @method POST
  * @route  /management/setPrivacyCookieSection
