@@ -72,14 +72,16 @@
             <span class="preview-toolbar__cut" id="preview-page-description-cut" hidden></span>
         </div>
 
-        <!-- Theme Preview Toggle (always rendered; visibility managed by JS/config) -->
+        <!-- Theme Preview Toggle (always rendered; visibility managed by JS/config). It starts on the site's saved
+             default mode; a System default has neither button active until the frame resolves it (preview-style-theme.js) -->
+        <?php $themeStart = ($editConfig['THEME_MODE_ENABLED'] ?? false) ? ($editConfig['THEME_DEFAULT'] ?? 'light') : 'light'; ?>
         <div class="preview-toolbar__group" id="preview-theme-toggle-group" style="display: <?= ($editConfig['THEME_MODE_ENABLED'] ?? false) ? '' : 'none' ?>;">
             <label class="preview-toolbar__label"><?= adminEscape(__admin('preview.themePreview')) ?><?= adminEscape(__admin('common.join.colon')) ?></label>
             <div class="preview-toolbar__segmented" id="preview-theme-mode-switcher">
-                <button type="button" class="preview-toolbar__seg-btn preview-toolbar__seg-btn--active" data-theme-preview="light" title="<?= adminAttr(__admin('preview.themeLight')) ?>">
+                <button type="button" class="preview-toolbar__seg-btn<?= $themeStart === 'light' ? ' preview-toolbar__seg-btn--active' : '' ?>" data-theme-preview="light" title="<?= adminAttr(__admin('preview.themeLight')) ?>">
                     <span aria-hidden="true">☀</span> <?= adminEscape(__admin('preview.light')) ?>
                 </button>
-                <button type="button" class="preview-toolbar__seg-btn" data-theme-preview="dark" title="<?= adminAttr(__admin('preview.themeDark')) ?>">
+                <button type="button" class="preview-toolbar__seg-btn<?= $themeStart === 'dark' ? ' preview-toolbar__seg-btn--active' : '' ?>" data-theme-preview="dark" title="<?= adminAttr(__admin('preview.themeDark')) ?>">
                     <span aria-hidden="true">🌙</span> <?= adminEscape(__admin('preview.dark')) ?>
                 </button>
             </div>

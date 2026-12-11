@@ -4501,6 +4501,10 @@
     function initIframeAndControls() {
         function handleIframeLoad() {
             clearTimeout(loadingTimeout);
+            // The Theme preview switch's mode on the new document, under the loading veil (PreviewStyleTheme)
+            if (window.PreviewStyleTheme && typeof PreviewStyleTheme.frameLoaded === 'function') {
+                PreviewStyleTheme.frameLoaded();
+            }
             hideLoading();
             // A new document loaded — previous overlay is gone regardless of flag
             overlayInjected = false;

@@ -217,6 +217,18 @@ function qs_translation_groups(array $tree, array $paths): array {
 }
 
 /**
+ * Whether a write or a removal in a language is also made in default.json, the words a page reads when its language
+ * has no file of its own: every one on a one-language project, so its pages read it; on a multilingual project the
+ * default language's alone, so default.json never holds whichever language was written last; never for 'default'
+ * itself. THE rule: the shared writer (writeTranslationsToFile()), a word's removal (qs_translation_remove_word()) and
+ * deleteTranslationKeys ask it, so a word set and a word deleted keep the two files the same way.
+ */
+function qs_translation_copies_to_default(string $lang): bool {
+    require_once __DIR__ . '/projectLanguage.php';
+    return $lang !== 'default' && (!qs_project_is_multilingual() || $lang === qs_project_default_language());
+}
+
+/**
  * Load → optional collision check → merge → write a translation file,
  * with its copy into default.json (every write on a one-language project,
  * a write in the default language alone on a multilingual one), checked
@@ -240,7 +252,6 @@ function qs_translation_groups(array $tree, array $paths): array {
  */
 function writeTranslationsToFile(string $language, array $newNested, bool $replaceMode = false, array $keep = []): array {
     $translationsFile = PROJECT_PATH . '/translate/' . $language . '.json';
-    $isDefault = ($language === 'default');
 
     // Replace mode with groups to keep: what the file holds under them goes into the new payload,
     // which wins where it names the same key.
@@ -303,10 +314,9 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
     // alone, so it never holds whichever language was written last. It takes the same clash check as the
     // language's file, before anything is written: a word there is never silently replaced by a group, nor
     // a group by a word.
-    require_once __DIR__ . '/projectLanguage.php';
     $defaultFile = PROJECT_PATH . '/translate/default.json';
     $defaultJsonContent = false;
-    if (!$isDefault && (!qs_project_is_multilingual() || $language === qs_project_default_language())) {
+    if (qs_translation_copies_to_default($language)) {
         $existingDefault = [];
         if (file_exists($defaultFile)) {
             $defaultJson = @file_get_contents($defaultFile);
@@ -677,9 +687,8 @@ function qs_translation_any_shown_word(string $dotKey): bool {
  * so the word the pages show goes too and the two files never part. Every other language's word stays.
  */
 function qs_translation_remove_word(string $lang, string $dotKey): void {
-    require_once __DIR__ . '/projectLanguage.php';
     translationUnsetKey($lang, $dotKey);
-    if (!qs_project_is_multilingual() || $lang === qs_project_default_language()) {
+    if (qs_translation_copies_to_default($lang)) {
         translationUnsetKey('default', $dotKey);
     }
 }

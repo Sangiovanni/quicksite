@@ -810,6 +810,15 @@ class JsonToHtmlRenderer {
     }
 
     /**
+     * An address attribute's value filled as substitutedAttributeValue() fills it, with a file's language fallback
+     * (qs_fill_address_placeholders(): a file the page's language has none of is the default language's).
+     */
+    private function substitutedAddressValue(string $value, bool $srcset): string {
+        return qs_fill_address_placeholders($value, $this->systemContext(), $this->context['routeParams'] ?? [],
+            $this->context['resolved'] ?? null, fn(string $lang): string => $this->buildLanguageSwitchUrl($lang), $srcset);
+    }
+
+    /**
      * Render editor mode data attributes
      * 
      * @param bool $isComponentRoot Whether this is the root element of a component
@@ -952,7 +961,9 @@ class JsonToHtmlRenderer {
             if (strpos($value, '{{__') !== false) {
                 $isLanguageSwitch = qs_holds_language_switch($value);
             }
-            $value = $this->substitutedAttributeValue($value);
+            $value = UrlPolicy::isUrlAttribute($name)
+                ? $this->substitutedAddressValue($value, UrlPolicy::isSrcsetAttribute($name))
+                : $this->substitutedAttributeValue($value);
         }
 
         // Special handling for URL attributes. Scheme safety is value-based +
@@ -1111,15 +1122,16 @@ class JsonToHtmlRenderer {
      * Process system placeholders in component data
      * Replaces {{__placeholder}} and {{__placeholder;param=value}} with actual values, as an attribute's are
      * (qs_fill_placeholders() given no address or resolver values: those stay as written here, and are filled
-     * where the data lands)
+     * where the data lands), with a file's language fallback (qs_fill_address_placeholders()): the data may land in
+     * an address, where a built page, which keeps the data as written until there, decides the same
      *
      * @param mixed $data Component data
      * @return mixed Processed data
      */
     private function processDataPlaceholders($data) {
         if (is_string($data)) {
-            return qs_fill_placeholders($data, $this->systemContext(), [], [],
-                fn(string $lang): string => $this->buildLanguageSwitchUrl($lang));
+            return qs_fill_address_placeholders($data, $this->systemContext(), [], [],
+                fn(string $lang): string => $this->buildLanguageSwitchUrl($lang), true);
         }
         
         if (is_array($data)) {

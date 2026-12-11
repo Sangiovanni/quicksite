@@ -89,24 +89,6 @@ ul { list-style: none; }
 .theme-switch { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 2rem; border: 1px solid var(--color-switch-border); background: transparent; color: var(--color-switch-text); font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
 .theme-switch:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
-/* LESS MOTION, for a visitor who asked their system for it */
-@media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { transition: none !important; }
-}
-
-/* PHONE (a screen up to 40rem): the menu scrolls with the page and wraps, its links taking the room left; less room around the content */
-@media (max-width: 40rem) {
-    .site-nav { position: static; padding: 0.75rem 1rem; gap: 0.5rem 1rem; }
-    .nav-links { flex: 1 1 auto; margin-left: 0; gap: 0.25rem 1.25rem; }
-    .hero { padding: 2.5rem 1rem; }
-    .hero-art { max-width: 16rem; }
-    .hero-actions .btn { flex: 1 1 100%; }
-    .section { padding: 2.5rem 1rem; scroll-margin-top: 1rem; }
-    .price-group { padding: 1.25rem 1rem; }
-    .book-band { padding: 2.5rem 1rem; }
-    .site-footer { padding: 2rem 1rem 1rem; }
-}
 :root {
     --color-bg: #faf6f0;
     --color-surface: #ffffff;
@@ -145,4 +127,23 @@ ul { list-style: none; }
     --color-switch-border: #44534c;
     --color-switch-text: #a9b5ae;
     --photo-brightness: 0.9;
+}
+
+/* LESS MOTION, for a visitor who asked their system for it */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+}
+
+/* PHONE (a screen up to 40rem): the menu scrolls with the page and wraps, its links taking the room left; less room around the content */
+@media (max-width: 40rem) {
+    .site-nav { position: static; padding: 0.75rem 1rem; gap: 0.5rem 1rem; }
+    .nav-links { flex: 1 1 auto; margin-left: 0; gap: 0.25rem 1.25rem; }
+    .hero { padding: 2.5rem 1rem; }
+    .hero-art { max-width: 16rem; }
+    .hero-actions .btn { flex: 1 1 100%; }
+    .section { padding: 2.5rem 1rem; scroll-margin-top: 1rem; }
+    .price-group { padding: 1.25rem 1rem; }
+    .book-band { padding: 2.5rem 1rem; }
+    .site-footer { padding: 2rem 1rem 1rem; }
 }

@@ -47,8 +47,11 @@
  * limits, the panel's own: a media query that names a width is `(max-width: 64rem)` or
  * `(max-width: 40rem)`, written so; a stylesheet holds at most one block of each, the
  * tablet's first, and no plain rule after them (it would win over them). A template that
- * breaks it gets no preview, and --check names it. A query that names no width is not
- * this rule's (see docs/WORKFLOW_SYSTEM.md, Site templates).
+ * breaks it gets no preview, and --check names it. The stylesheet a template's run makes is
+ * read by the same rule once the run is built (a command that wrote a block after the width
+ * blocks shows there, never in the template's file): one that breaks it gets no preview
+ * either, its old preview kept as it was. A query that names no width is not this rule's
+ * (see docs/WORKFLOW_SYSTEM.md, Site templates).
  *
  * WHEN A PREVIEW IS STALE. Each preview records the hash of the template it was built
  * from and a fingerprint of the engine's files that built it (the engine's source folder,
@@ -557,6 +560,14 @@ PHP);
             [$st, $json, $raw] = qs_tp_http($panelPort, 'POST', "/management/p/$pid/build", ['name' => 'preview', 'space' => QS_TP_SPACE], $token);
             if ($st !== 201) throw new RuntimeException("$id: its build failed ($st): " . substr($raw, 0, 200));
             $build = "$temp/$secureName/projects/$pid/qs_build/preview";
+            // The stylesheet the run made, read by the rule the template's own texts are read by: a command that wrote
+            // a block after the width blocks shows here, never in the template's file. No preview for it.
+            $sheetWhy = qs_tp_widths(['css' => (string) @file_get_contents("$build/public/" . QS_TP_SPACE . '/style/style.css')]);
+            if ($sheetWhy !== null) {
+                printf("  %-10s %s: the stylesheet its run made: %s\n", 'refused', $id, $sheetWhy);
+                $refused++;
+                continue 2;
+            }
             $manifest = json_decode((string) file_get_contents("$build/build_manifest.json"), true);
             $langs = !empty($manifest['multilingual']) ? array_values((array) $manifest['languages']) : [];
             // The template's own order of languages, whatever order the project holds them in.

@@ -517,6 +517,15 @@ class JsonToPhpCompiler {
         return 'qs_fill_placeholders(' . $expr . ', [\'lang\' => $lang], $__routeParams'
             . ($attribute ? ', null, static fn(string $l): string => buildLanguageSwitchUrl($l)' : '') . ')';
     }
+
+    /**
+     * The call a built page fills an address attribute with: fillCall()'s, with a file's language fallback
+     * (qs_fill_address_placeholders(), the renderer's own call), each file of a `srcset` read on its own.
+     */
+    private function addressFillCall(string $expr, bool $srcset): string {
+        return 'qs_fill_address_placeholders(' . $expr . ', [\'lang\' => $lang], $__routeParams, null, '
+            . 'static fn(string $l): string => buildLanguageSwitchUrl($l), ' . ($srcset ? 'true' : 'false') . ')';
+    }
     
     /**
      * Compile a tag node to PHP code
@@ -774,7 +783,9 @@ class JsonToPhpCompiler {
             // it looks like any address, so it is recognised here, before, as
             // the renderer recognises it (qs_holds_language_switch()).
             $isLanguageSwitch = qs_holds_language_switch($attrValue);
-            $expr = $this->fillCall(var_export($attrValue, true), true);
+            $expr = $isUrlAttr
+                ? $this->addressFillCall(var_export($attrValue, true), $isSrcset)
+                : $this->fillCall(var_export($attrValue, true), true);
             if ($isSrcset) {
                 // Each file made safe and composed once the page fills it, as the preview does.
                 return 'UrlPolicy::mapSrcset(' . $expr . ', ' . $this->srcsetAddressFn($isLanguageSwitch) . ')';

@@ -315,7 +315,8 @@ class CssParser {
 
     /**
      * Set/update CSS custom properties in a specific selector scope.
-     * Creates the scope block if it does not exist (appended at end of stylesheet).
+     * Creates the scope block if it does not exist, where a new rule goes (addBlock()): before the first
+     * top-level @media, and a new :root before an existing [data-theme="dark"] block.
      *
      * @param array  $variables Associative array of variable name => value
      * @param string $selector  CSS selector that owns the variables block
@@ -366,8 +367,10 @@ class CssParser {
                            . $newInner
                            . substr($this->content, $block['innerEnd']);
         } else {
-            // Block doesn't exist — append a new one at the end of the stylesheet
-            $newBlock = "\n" . $selector . " {\n";
+            // Block doesn't exist — a new one, where a new rule goes (addBlock()). A new :root also goes before a
+            // [data-theme="dark"] block the sheet already holds: the two selectors weigh the same, so the later one
+            // wins, and a :root written after it would undo dark mode.
+            $newBlock = $selector . " {\n";
             foreach ($variables as $varName => $varValue) {
                 if (!str_starts_with((string)$varName, '--')) {
                     $varName = '--' . $varName;
@@ -375,8 +378,16 @@ class CssParser {
                 $newBlock        .= "    " . $varName . ': ' . $varValue . ";\n";
                 $added[$varName] = $varValue;
             }
-            $newBlock .= "}\n";
-            $this->content .= $newBlock;
+            $newBlock .= "}";
+            $at = $this->newBlockPoint();
+            if ($this->normalizeSelector($selector) === $this->normalizeSelector(':root')) {
+                $dark = $this->findTopLevelBlock('[data-theme="dark"]');
+                if ($dark !== null) {
+                    $darkAt = $this->withCommentsAbove($dark['start']);
+                    $at = $at === null ? $darkAt : min($at, $darkAt);
+                }
+            }
+            $this->content = $this->spliceBlock($newBlock, $at);
         }
 
         return [
@@ -781,10 +792,10 @@ class CssParser {
                                  . $newMediaContent
                                  . substr($this->content, $mediaBlock['end']);
             } else {
-                // Media query doesn't exist — create it, after one blank line as a new global rule is
+                // Media query doesn't exist — create it, in its order among the width blocks (mediaBlockPoint())
                 $formattedStyles = $this->formatStyles($styles, '        ');
-                $newMediaBlock   = "\n@media " . $mediaQuery . " {\n    " . $selector . " {\n" . $formattedStyles . "\n    }\n}";
-                $this->content   = $this->appendToCustomSection($newMediaBlock);
+                $newMediaBlock   = "@media " . $mediaQuery . " {\n    " . $selector . " {\n" . $formattedStyles . "\n    }\n}";
+                $this->content   = $this->spliceBlock($newMediaBlock, $this->mediaBlockPoint($mediaQuery));
             }
 
         } else {
@@ -808,9 +819,10 @@ class CssParser {
                                . substr($this->content, $block['end']);
                 $action = 'updated';
             } else {
+                // A new rule, before the first top-level @media (addBlock()), so it overrides no conditional block
                 $formattedStyles = $this->formatStyles($styles);
-                $newRule         = "\n" . $selector . " {\n" . $formattedStyles . "\n}";
-                $this->content   = $this->appendToCustomSection($newRule);
+                $newRule         = $selector . " {\n" . $formattedStyles . "\n}";
+                $this->content   = $this->spliceBlock($newRule, $this->newBlockPoint());
             }
         }
 
@@ -931,7 +943,7 @@ class CssParser {
 
     /**
      * Set/update a @keyframes animation. Every block of that name is replaced; with
-     * none, the animation is appended.
+     * none, the animation is written where a new rule goes (addBlock()).
      * @param string $name Animation name
      * @param array $frames Associative array of frame => styles
      * @return array Operation result
@@ -963,7 +975,8 @@ class CssParser {
             }
             $action = 'updated';
         } else {
-            $this->content = $this->appendToCustomSection("\n" . $newKeyframes);
+            // Where a new rule goes (addBlock()): nothing comes after the width blocks
+            $this->content = $this->spliceBlock($newKeyframes, $this->newBlockPoint());
         }
 
         return [
@@ -1035,13 +1048,113 @@ class CssParser {
         return implode("\n", $formatted);
     }
 
+    // =========================================================================
+    // Where a new top-level block goes
+    // =========================================================================
+
     /**
-     * Append content to the end of the stylesheet.
+     * Add one or several top-level blocks (a rule, a variables block, a @keyframes, a snippet's CSS) where a new
+     * rule goes: before the first top-level @media block, and before the comments directly above it, so a block
+     * written later never overrides a conditional one (a stylesheet's width blocks, its reduced-motion block). With
+     * no @media, at the end. One blank line on each side. Returns the stylesheet, which this parser now holds.
+     *
+     * Every writer of a new top-level block goes through here or through mediaBlockPoint(): setStyleRule (a rule),
+     * setVariablesInScope (a :root or a [data-theme="dark"] block), setKeyframes, and injectSnippetCss.
      */
-    private function appendToCustomSection(string $content): string {
-        $existing = rtrim($this->content);
-        // An empty stylesheet starts with the new content, not with the blank line that separates it
-        return $existing === '' ? ltrim($content, "\n") . "\n" : $existing . "\n" . $content . "\n";
+    public function addBlock(string $block): string {
+        $this->content = $this->spliceBlock($block, $this->newBlockPoint());
+        return $this->content;
+    }
+
+    /**
+     * Where a new top-level block goes: the first top-level @media block, the comments directly above it included;
+     * null when the sheet holds none (or is too large to read: the end, as the write cap refuses it anyway).
+     */
+    private function newBlockPoint(): ?int {
+        foreach ($this->parseTopLevelBlocks() as $block) {
+            if ($block['type'] === 'atrule' && strtolower($block['keyword']) === 'media' && empty($block['noBody'])) {
+                return $this->withCommentsAbove($block['start']);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Where a new @media block goes. A query naming one width (max-width or min-width, in px, rem or em) goes in its
+     * order among the width blocks: a max-width before the first with a smaller one (a tablet's before a phone's), a
+     * min-width before the first with a larger one; with none of those, after the last width block; with no width
+     * block at all, where a new rule goes (newBlockPoint()). Any other query goes at the end. Null: the end.
+     */
+    private function mediaBlockPoint(string $query): ?int {
+        $width = self::queryWidth($query);
+        if ($width === null) {
+            return null;
+        }
+        $afterLast = null;
+        foreach ($this->parseTopLevelBlocks() as $block) {
+            if ($block['type'] !== 'atrule' || strtolower($block['keyword']) !== 'media' || !empty($block['noBody'])) {
+                continue;
+            }
+            $existing = self::queryWidth($block['prelude']);
+            if ($existing === null) {
+                continue;
+            }
+            if ($existing[0] === $width[0]
+                && ($width[0] === 'max' ? $existing[1] < $width[1] : $existing[1] > $width[1])) {
+                return $this->withCommentsAbove($block['start']);
+            }
+            $afterLast = $block['end'];
+        }
+        return $afterLast ?? $this->newBlockPoint();
+    }
+
+    /**
+     * The one width a media query names, as [max|min, pixels], 1rem = 1em = 16px (the browsers' default size, which
+     * scales both units alike); null for a query naming no width, several, or another unit.
+     */
+    private static function queryWidth(string $query): ?array {
+        $q = strtolower($query);
+        if (preg_match_all('/\(\s*(max|min)-width\s*:\s*(\d+(?:\.\d+)?|\.\d+)\s*(px|rem|em)\s*\)/', $q, $m, PREG_SET_ORDER) !== 1
+            || substr_count($q, 'width') !== 1) {
+            return null;
+        }
+        return [$m[0][1], (float) $m[0][2] * ($m[0][3] === 'px' ? 1 : 16)];
+    }
+
+    /**
+     * $pos moved up over the comments directly above it: each starting its own line, with only whitespace between it
+     * and what follows. A heading comment stays with its block, and a comment closing a rule's line stays with it.
+     */
+    private function withCommentsAbove(int $pos): int {
+        $at = $pos;
+        while (true) {
+            $before = rtrim(substr($this->content, 0, $at));
+            if (!str_ends_with($before, '*/')) {
+                break;
+            }
+            $open = strrpos($before, '/*');
+            if ($open === false) {
+                break;
+            }
+            $lineStart = strrpos(substr($before, 0, $open), "\n");
+            $lead = substr($before, $lineStart === false ? 0 : $lineStart + 1, $open - ($lineStart === false ? 0 : $lineStart + 1));
+            if (trim($lead) !== '') {
+                break;
+            }
+            $at = $open;
+        }
+        return $at;
+    }
+
+    /**
+     * The stylesheet with $block written at byte $at (null: at the end), one blank line on each side: an empty
+     * stylesheet starts with the block, and a stylesheet ends with one line break.
+     */
+    private function spliceBlock(string $block, ?int $at): string {
+        $block  = trim($block, "\n");
+        $before = rtrim($at === null ? $this->content : substr($this->content, 0, $at));
+        $after  = $at === null ? '' : ltrim(substr($this->content, $at));
+        return ($before === '' ? '' : $before . "\n\n") . $block . ($after === '' ? "\n" : "\n\n" . $after);
     }
 
     /**

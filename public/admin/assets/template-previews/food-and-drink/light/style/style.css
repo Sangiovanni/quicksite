@@ -90,22 +90,6 @@ ul { list-style: none; }
 .theme-switch { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 0.5rem; border: 1px solid var(--color-switch-border); background: transparent; color: var(--color-switch-text); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
 .theme-switch:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
-/* LESS MOTION, for a visitor who asked their system for it */
-@media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; }
-}
-
-/* PHONE (a screen up to 40rem): the bar scrolls with the page and wraps, its links taking the room left; buttons take the whole width */
-@media (max-width: 40rem) {
-    .site-nav { position: static; padding: 0.75rem 1rem; gap: 0.5rem 1rem; }
-    .nav-links { flex: 1 1 auto; margin-left: 0; gap: 0.25rem 1.25rem; }
-    .awning { height: 2rem; }
-    .hero { padding: 2.25rem 1rem 2.75rem; }
-    .actions .btn { flex: 1 1 100%; }
-    .section { padding: 2.5rem 1rem; }
-    .page-head { padding: 2.25rem 1rem 2rem; }
-    .site-footer { padding: 2rem 1rem 1rem; }
-}
 :root {
     --color-bg: #fff9f0;
     --color-surface: #ffffff;
@@ -144,4 +128,21 @@ ul { list-style: none; }
     --color-switch-border: #5a4737;
     --color-switch-text: #c2ae9c;
     --photo-brightness: 0.9;
+}
+
+/* LESS MOTION, for a visitor who asked their system for it */
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+}
+
+/* PHONE (a screen up to 40rem): the bar scrolls with the page and wraps, its links taking the room left; buttons take the whole width */
+@media (max-width: 40rem) {
+    .site-nav { position: static; padding: 0.75rem 1rem; gap: 0.5rem 1rem; }
+    .nav-links { flex: 1 1 auto; margin-left: 0; gap: 0.25rem 1.25rem; }
+    .awning { height: 2rem; }
+    .hero { padding: 2.25rem 1rem 2.75rem; }
+    .actions .btn { flex: 1 1 100%; }
+    .section { padding: 2.5rem 1rem; }
+    .page-head { padding: 2.25rem 1rem 2rem; }
+    .site-footer { padding: 2rem 1rem 1rem; }
 }

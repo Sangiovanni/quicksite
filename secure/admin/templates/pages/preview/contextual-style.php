@@ -85,12 +85,14 @@
                     </div>
                 </div>
 
-                <!-- Light / Dark scope switcher (always rendered; visibility managed by JS/config) -->
+                <!-- Light / Dark scope switcher (always rendered; visibility managed by JS/config): the toolbar's Theme
+                     switch, the same mode, drawn on the site's saved default as it is (a System default: neither active) -->
+                <?php $themeStart = ($editConfig['THEME_MODE_ENABLED'] ?? false) ? ($editConfig['THEME_DEFAULT'] ?? 'light') : 'light'; ?>
                 <div class="preview-theme-scope" id="theme-scope-switcher" style="display: <?= ($editConfig['THEME_MODE_ENABLED'] ?? false) ? '' : 'none' ?>;">
-                    <button type="button" class="preview-theme-scope__btn preview-theme-scope__btn--active" data-scope="light">
+                    <button type="button" class="preview-theme-scope__btn<?= $themeStart === 'light' ? ' preview-theme-scope__btn--active' : '' ?>" data-scope="light">
                         <span aria-hidden="true">☀</span> <?= adminEscape(__admin('preview.light')) ?>
                     </button>
-                    <button type="button" class="preview-theme-scope__btn" data-scope="dark">
+                    <button type="button" class="preview-theme-scope__btn<?= $themeStart === 'dark' ? ' preview-theme-scope__btn--active' : '' ?>" data-scope="dark">
                         <span aria-hidden="true">🌙</span> <?= adminEscape(__admin('preview.dark')) ?>
                     </button>
                 </div>

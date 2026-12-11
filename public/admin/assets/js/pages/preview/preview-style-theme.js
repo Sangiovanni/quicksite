@@ -38,7 +38,9 @@
     let originalThemeVariables = {};    // values for current scope
     let currentThemeVariables = {};     // edited values for current scope
     let lightVariables = {};            // :root values (always loaded)
-    let currentScope = 'light';         // 'light' | 'dark'
+    let currentScope = 'light';         // 'light' | 'dark': the Theme preview switch's mode (startOnSavedMode())
+    let resolvePending = false;         // a System default not resolved yet: the frame's next page says it (frameLoaded())
+    let lastMarkedDoc = null;           // the frame's document last marked, never read again for its own mode
     let _loadAbortCtrl = null;          // AbortController for in-flight loadThemeVariables calls
     
     // ==================== Configuration ====================
@@ -420,25 +422,35 @@
             const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
             if (!iframeDoc) return;
             
-            let previewStyle = iframeDoc.getElementById('quicksite-theme-preview');
-            if (!previewStyle) {
-                previewStyle = iframeDoc.createElement('style');
-                previewStyle.id = 'quicksite-theme-preview';
-                iframeDoc.head.appendChild(previewStyle);
-            }
-            
-            const modifiedVars = Object.entries(currentThemeVariables)
-                .filter(([k, v]) => v !== originalThemeVariables[k])
-                .map(([k, v]) => `${k}: ${v};`)
-                .join('\n    ');
-
-            const selector = currentScope === 'dark' ? '[data-theme="dark"]' : ':root';
-            previewStyle.textContent = `${selector} {\n    ${modifiedVars}\n}`;
+            writeVariablePreview(iframeDoc);
         } catch (e) {
             console.warn('[PreviewStyleTheme] Could not preview theme variable:', e);
         }
     }
     
+    /** The variables edited and not saved yet, as [name, value] pairs. */
+    function modifiedVariables() {
+        return Object.entries(currentThemeVariables).filter(([k, v]) => v !== originalThemeVariables[k]);
+    }
+
+    /**
+     * The frame's live preview of the edited variables: one style element, #quicksite-theme-preview, holding them
+     * in the scope edited (:root, or [data-theme="dark"]).
+     */
+    function writeVariablePreview(iframeDoc) {
+        let previewStyle = iframeDoc.getElementById('quicksite-theme-preview');
+        if (!previewStyle) {
+            previewStyle = iframeDoc.createElement('style');
+            previewStyle.id = 'quicksite-theme-preview';
+            iframeDoc.head.appendChild(previewStyle);
+        }
+        const modifiedVars = modifiedVariables()
+            .map(([k, v]) => `${k}: ${v};`)
+            .join('\n    ');
+        const selector = currentScope === 'dark' ? '[data-theme="dark"]' : ':root';
+        previewStyle.textContent = `${selector} {\n    ${modifiedVars}\n}`;
+    }
+
     // ==================== Save / Reset ====================
     
     /**
@@ -563,7 +575,16 @@
      * Reloads variables and updates iframe preview theme.
      */
     function switchScope(scope) {
-        if (scope === currentScope) return;
+        const wasPending = resolvePending;
+        resolvePending = false;
+        if (scope === currentScope) {
+            // The mode was the placeholder of a System default not resolved yet: it is now the switch's
+            if (wasPending) {
+                showScope();
+                markFrame();
+            }
+            return;
+        }
         currentScope = scope;
 
         // Remove transient preview override from previous scope to avoid stale values
@@ -574,26 +595,11 @@
             iframeDoc?.getElementById('quicksite-theme-preview')?.remove();
         } catch (e) { /* cross-origin guard */ }
 
-        // Update scope switcher buttons
-        document.querySelectorAll('[data-scope]').forEach(btn => {
-            btn.classList.toggle('preview-theme-scope__btn--active', btn.dataset.scope === scope);
-        });
-
-        // Sync toolbar toggle buttons
-        document.querySelectorAll('[data-theme-preview]').forEach(btn => {
-            btn.classList.toggle('preview-toolbar__seg-btn--active', btn.dataset.themePreview === scope);
-        });
+        // The switch's buttons, the toolbar's and the CSS tool's
+        showScope();
 
         // Set data-theme on iframe <html> so the preview renders in the right mode
-        try {
-            const iframe = getIframe();
-            if (iframe) {
-                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                if (iframeDoc?.documentElement) {
-                    iframeDoc.documentElement.setAttribute('data-theme', scope);
-                }
-            }
-        } catch (e) { /* cross-origin guard */ }
+        markFrame();
 
         // Reload variables for the new scope (resets unsaved changes)
         themeVariablesLoaded = false;
@@ -606,6 +612,78 @@
         // banners mid-edit is also possible but risks the user submitting
         // against the wrong scope they intended.
         closeAllAddForms();
+    }
+
+    /**
+     * A new document in the frame (every load: a page or a language picked, Reload, a save's reload, a reload by the
+     * frame's own window): preview.js calls this from its one load handler. The new document shows the site's own
+     * mode, so it is marked with the switch's (the mark on its <html>, as a click puts it) while the editor offers
+     * dark mode, and the variables edited and not saved yet are shown in it again. Nothing is read or fetched.
+     */
+    function frameLoaded() {
+        try {
+            const iframe = getIframe();
+            const iframeDoc = iframe && (iframe.contentDocument || iframe.contentWindow.document);
+            if (!iframeDoc || !iframeDoc.documentElement) return;
+            if (darkModeOffered()) {
+                // A System default is resolved by the frame's own script, which the panel never does (it reads no media
+                // query): the first page marks itself before it loads, and the switch takes that mode. A component's
+                // preview carries no mark of its own: the resolution waits for the next page.
+                const own = iframeDoc !== lastMarkedDoc ? iframeDoc.documentElement.getAttribute('data-theme') : null;
+                if (resolvePending && (own === 'light' || own === 'dark')) {
+                    switchScope(own);
+                }
+                markFrame();
+            }
+            if (modifiedVariables().length > 0 && iframeDoc.head) {
+                writeVariablePreview(iframeDoc);
+            }
+        } catch (e) { /* cross-origin guard */ }
+    }
+
+    /** Whether the editor offers dark mode: the toolbar's group is shown (showSavedThemeMode()) */
+    function darkModeOffered() {
+        const group = document.getElementById('preview-theme-toggle-group');
+        return !!group && group.style.display !== 'none';
+    }
+
+    /** The frame's <html> marked with the switch's mode, as the site's own switch marks it */
+    function markFrame() {
+        try {
+            const iframe = getIframe();
+            const iframeDoc = iframe && (iframe.contentDocument || iframe.contentWindow.document);
+            if (iframeDoc?.documentElement) {
+                iframeDoc.documentElement.setAttribute('data-theme', currentScope);
+                lastMarkedDoc = iframeDoc;
+            }
+        } catch (e) { /* cross-origin guard */ }
+    }
+
+    /**
+     * The switch's buttons, the toolbar's and the CSS tool's: the mode's button active; none while a System default
+     * waits for the frame to resolve it.
+     */
+    function showScope() {
+        const shown = resolvePending ? null : currentScope;
+        document.querySelectorAll('[data-scope]').forEach(btn => {
+            btn.classList.toggle('preview-theme-scope__btn--active', btn.dataset.scope === shown);
+        });
+        document.querySelectorAll('[data-theme-preview]').forEach(btn => {
+            btn.classList.toggle('preview-toolbar__seg-btn--active', btn.dataset.themePreview === shown);
+        });
+    }
+
+    /**
+     * The mode the switch takes from the saved default: Light or Dark as saved; System waits for the frame to resolve
+     * it (frameLoaded()), Light standing in until then. Dark mode not offered: Light.
+     */
+    function takeSavedMode(enabled, mode) {
+        if (enabled && mode === 'system') {
+            resolvePending = true;
+            showScope();
+            return;
+        }
+        switchScope(enabled && mode === 'dark' ? 'dark' : 'light');
     }
 
     // Wire scope switcher buttons (inside style panel)
@@ -675,15 +753,14 @@
         if (!themeConfigEnabled || !saved) return;
         const yes = v => v === true || v === 'true' || v === 1 || v === '1';
         const enabled = yes(saved.enabled);
-        const dark = enabled && saved.default === 'dark';
         themeConfigEnabled.checked = enabled;
-        // The mode saved, System included (the editor's scope follows Light for it, as after Save Settings).
+        // The mode saved, System included (resolved by the frame on its next load, as after Save Settings).
         const mode = enabled && ['light', 'dark', 'system'].indexOf(saved.default) !== -1 ? saved.default : 'light';
         if (themeConfigDefault) themeConfigDefault.value = mode;
         if (themeConfigToggleEl) themeConfigToggleEl.checked = enabled && yes(saved.userToggle);
         syncThemeConfigDependents();
         showSavedThemeMode();
-        switchScope(dark ? 'dark' : 'light');
+        takeSavedMode(enabled, mode);
         invalidate();
     }
 
@@ -692,6 +769,12 @@
         // Run once on init to set correct state based on current PHP-rendered value
         syncThemeConfigDependents();
         showSavedThemeMode();
+        // The switch starts on the site's saved default (the templates draw its button active already)
+        if (themeConfigEnabled.checked && themeConfigDefault && themeConfigDefault.value === 'dark') {
+            currentScope = 'dark';
+        }
+        resolvePending = themeConfigEnabled.checked && !!themeConfigDefault && themeConfigDefault.value === 'system';
+        showScope();
     }
 
     if (themeConfigToggle && themeConfigBody) {
@@ -717,12 +800,8 @@
                     // Reflect new config immediately in this panel and toolbar visibility.
                     showSavedThemeMode();
 
-                    // Keep editor scope aligned with configured default when dark mode is enabled.
-                    if (themeConfigEnabled?.checked) {
-                        switchScope(themeConfigDefault?.value === 'dark' ? 'dark' : 'light');
-                    } else {
-                        switchScope('light');
-                    }
+                    // The switch takes the saved default; a System one is resolved by the reload below.
+                    takeSavedMode(!!themeConfigEnabled?.checked, themeConfigDefault?.value);
 
                     // Theme mode impacts frontend rendering conditions (e.g. visitor toggle).
                     // Force a preview refresh so controls appear/disappear without full tab reload.
@@ -934,6 +1013,7 @@
         invalidate,
         themeModeSaved,
         switchScope,
+        frameLoaded,
         getScope: () => currentScope,
         isLoaded: () => themeVariablesLoaded,
         getOriginal: () => ({ ...originalThemeVariables }),

@@ -72,26 +72,6 @@ ul { list-style: none; }
 .theme-switch { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.9rem; border-radius: 999px; border: 1px solid var(--color-switch-border); background: transparent; color: var(--color-switch-text); font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
 .theme-switch:hover { border-color: var(--color-primary); color: var(--color-text); }
 
-/* LESS MOTION, for a visitor who asked their system for it */
-@media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { transition: none !important; }
-}
-
-/* TABLET (a screen up to 64rem): one column, as on a phone, kept narrow and centred */
-@media (max-width: 64rem) {
-    .site-nav { max-width: 34rem; }
-    .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 34rem; }
-    .profile, .main-col, .about { grid-column: 1; grid-row: auto; }
-}
-
-/* PHONE (a screen up to 40rem): the page to the edges of the screen */
-@media (max-width: 40rem) {
-    .site-nav { padding: 0.75rem 1rem 0; }
-    .page { padding: 1rem 1rem 2.5rem; gap: 1.25rem; }
-    .lately { margin-top: 1.75rem; }
-    .site-footer { padding: 2rem 1rem 1rem; }
-}
 :root {
     --color-bg: #fff5f1;
     --color-surface: #ffffff;
@@ -128,4 +108,25 @@ ul { list-style: none; }
     --color-switch-border: #57405f;
     --color-switch-text: #c0aec4;
     --photo-brightness: 0.9;
+}
+
+/* LESS MOTION, for a visitor who asked their system for it */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+}
+
+/* TABLET (a screen up to 64rem): one column, as on a phone, kept narrow and centred */
+@media (max-width: 64rem) {
+    .site-nav { max-width: 34rem; }
+    .page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 34rem; }
+    .profile, .main-col, .about { grid-column: 1; grid-row: auto; }
+}
+
+/* PHONE (a screen up to 40rem): the page to the edges of the screen */
+@media (max-width: 40rem) {
+    .site-nav { padding: 0.75rem 1rem 0; }
+    .page { padding: 1rem 1rem 2.5rem; gap: 1.25rem; }
+    .lately { margin-top: 1.75rem; }
+    .site-footer { padding: 2rem 1rem 1rem; }
 }

@@ -1416,12 +1416,13 @@ $GLOBALS['__help_commands'] = [
                 'deleted' => ['home.old_key'],
                 'deleted_count' => 1,
                 'not_found' => ['nonexistent.key'],
-                'not_found_count' => 1
+                'not_found_count' => 1,
+                'default_synced' => true
             ]
         ],
         'error_responses' => [
             '400.validation.required' => 'Missing language or keys parameter',
-            '404.resource.not_found' => 'Translation file not found or no keys deleted',
+            '404.resource.not_found' => 'Neither the language\'s file nor, where the delete reaches it, translate/default.json exists; or no key was found in either',
             '500.server.file_write_failed' => 'Failed to write translation file',
             '400.validation.invalid_format' => 'Language code contains invalid characters.',
             '400.validation.unsupported_language' => 'The language is not one of the project\'s; errors[0].allowed lists what it takes',
@@ -1430,7 +1431,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_read_failed' => 'Failed to read translation file.',
             '500.server.internal_error' => 'Failed to parse translation file. Failed to encode translations to JSON.'
         ],
-        'notes' => 'Supports dot notation for nested keys. Use language="default" in mono-language mode. Empty parent objects are automatically cleaned up after deletion.'
+        'notes' => 'Supports dot notation for nested keys. Use language="default" in mono-language mode. Empty parent objects are automatically cleaned up after deletion. The keys also leave translate/default.json where setTranslationKeys copies a write of that language: on a one-language project every delete, on a multilingual one a delete in the project\'s default language alone, never with language="default" itself; default_synced says whether translate/default.json was written. A key counts as deleted when it left either file, and the delete still clears translate/default.json when the language\'s own file does not exist.'
     ],
     
     'getLangList' => [
@@ -2301,7 +2302,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.operation_failed' => 'An unexpected failure while writing the variables; the stylesheet lock is released first. The exception message is returned.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Adds new variables or updates existing ones. Each declaration, as it will be written (--name: value), must be a CSS declaration — its name a custom property\'s, every quote, comment and bracket it opens closed — and passes the stylesheet scan every CSS writer runs (see editStyles). File locking prevents concurrent writes. Creates :root block if not exists.'
+        'notes' => 'Adds new variables or updates existing ones. Each declaration, as it will be written (--name: value), must be a CSS declaration — its name a custom property\'s, every quote, comment and bracket it opens closed — and passes the stylesheet scan every CSS writer runs (see editStyles). File locking prevents concurrent writes. Creates the :root block, or the [data-theme="dark"] block, if it does not exist, where a new rule goes (see setStyleRule): before the first top-level @media block, and a new :root before an existing [data-theme="dark"] block, which would otherwise lose to it.'
     ],
 
     'setThemeMode' => [
@@ -2495,7 +2496,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.operation_failed' => 'An unexpected failure while writing the rule; the stylesheet lock is released first. The exception message is returned.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'The styles are merged into the rule: a property sent replaces that property, and the rule\'s other properties stay (getStyleRule returns what the rule holds). A property sent replaces every declaration of it, in the place of the first, written as sent; a property not sent keeps all of its declarations, a fallback written twice included. Property names compare without case, as CSS reads them (COLOR: red replaces color: blue); a custom property (--name) keeps its case, as CSS compares those as written. No comment in the rule is dropped: one written before a declaration stays where it is when that declaration is replaced or removed. Use removeProperties to delete properties; if that leaves the rule empty, it is deleted (action: deleted). The styles must be CSS declarations: each declaration is property: value, and every quote, comment and bracket it opens is closed, because one left open reads on into the rules after it. Anything else — a quoted string, "color red", a quote left open — answers 400 invalid_format and nothing is written. The selector, the styles, the media query and the rule as it will be written each pass the stylesheet scan every CSS writer runs (see editStyles).'
+        'notes' => 'The styles are merged into the rule: a property sent replaces that property, and the rule\'s other properties stay (getStyleRule returns what the rule holds). A property sent replaces every declaration of it, in the place of the first, written as sent; a property not sent keeps all of its declarations, a fallback written twice included. Property names compare without case, as CSS reads them (COLOR: red replaces color: blue); a custom property (--name) keeps its case, as CSS compares those as written. No comment in the rule is dropped: one written before a declaration stays where it is when that declaration is replaced or removed. Use removeProperties to delete properties; if that leaves the rule empty, it is deleted (action: deleted). The styles must be CSS declarations: each declaration is property: value, and every quote, comment and bracket it opens is closed, because one left open reads on into the rules after it. Anything else — a quoted string, "color red", a quote left open — answers 400 invalid_format and nothing is written. The selector, the styles, the media query and the rule as it will be written each pass the stylesheet scan every CSS writer runs (see editStyles). Where a new rule lands: A rule, a variables block or an animation that does not exist yet is written before the first top-level @media block of the stylesheet (and the comments directly above it), so it never overrides a width block; a stylesheet with no @media gets it at the end. A rule that exists is edited where it is. A new @media block whose query names one width (max-width or min-width, in px, rem or em, 1rem = 16px) goes in its order among the width blocks: a max-width before the first with a smaller one (the tablet\'s before the phone\'s), a min-width before the first with a larger one; with neither, after the last width block; with no width block yet, where a new rule goes. A new @media naming no width (print, a motion preference) goes at the end.'
     ],
     
     'deleteStyleRule' => [
@@ -2716,7 +2717,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.operation_failed' => 'An unexpected failure while writing the keyframes; the stylesheet lock is released first. The exception message is returned.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Frame keys: percentages, decimals included (0%, 12.5%, 100%), keywords (from, to), or a comma-separated list mixing them (0%, 100% or from, to). getKeyframes returns every key exactly as the stylesheet writes it, so its frames can be sent back unchanged. An existing animation is replaced only with allowOverwrite:true. A frame\'s value must be CSS declarations: each declaration is property: value, and every quote, comment and bracket it opens is closed. Each frame, and the block as it will be written, pass the stylesheet scan every CSS writer runs (see editStyles).'
+        'notes' => 'Frame keys: percentages, decimals included (0%, 12.5%, 100%), keywords (from, to), or a comma-separated list mixing them (0%, 100% or from, to). getKeyframes returns every key exactly as the stylesheet writes it, so its frames can be sent back unchanged. An existing animation is replaced only with allowOverwrite:true. A frame\'s value must be CSS declarations: each declaration is property: value, and every quote, comment and bracket it opens is closed. Each frame, and the block as it will be written, pass the stylesheet scan every CSS writer runs (see editStyles). A new animation is written where a new rule goes (see setStyleRule): before the first top-level @media block.'
     ],
     
     'deleteKeyframes' => [
@@ -7257,11 +7258,11 @@ $GLOBALS['__help_commands'] = [
             '200.snippets.css_nothing_to_inject' => 'No CSS rules to inject.',
             '400.project.mismatch' => 'The project named in the body does not match the project in the URL marker. The marker decides; a disagreeing echo is refused rather than ignored.',
             '413.validation.size_limit_exceeded' => 'Injecting this snippet would take the project stylesheet past 512 KB, the ceiling every CSS writer enforces.',
-            '400.validation.security' => 'The snippet\'s CSS, or the block as it will be appended (its comment names the snippet id), fails the stylesheet scan (see editStyles); errors[0].field and errors[0].pattern say where and what. Nothing is written.',
+            '400.validation.security' => 'The snippet\'s CSS, or the block as it will be written (its comment names the snippet id), fails the stylesheet scan (see editStyles); errors[0].field and errors[0].pattern say where and what. Nothing is written.',
             '500.server.file_write_failed' => 'Failed to write stylesheet.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Writes to both the live public stylesheet and the project backup in <secure>/projects/. Includes :root variables referenced by injected rules. In "replace" mode, only global-scope rules are removed (media query rules are left untouched). The snippet\'s CSS and the block appended pass the stylesheet scan every CSS writer runs (see editStyles) — a project snippet can arrive in an imported archive.'
+        'notes' => 'Writes to both the live public stylesheet and the project backup in <secure>/projects/. Includes :root variables referenced by injected rules. In "replace" mode, only global-scope rules are removed (media query rules are left untouched). The snippet\'s CSS and the block written pass the stylesheet scan every CSS writer runs (see editStyles) — a project snippet can arrive in an imported archive. The block is written where a new rule goes (see setStyleRule): before the first top-level @media block, so it never overrides a width block.'
     ],
 
     'getIframeSandbox' => [

@@ -241,7 +241,9 @@ Every preview is fresh.
 - **refused**: the template breaks the rule of the three views (see
   `docs/WORKFLOW_SYSTEM.md`, *Site templates*): its stylesheet names a width other than
   `(max-width: 64rem)` and `(max-width: 40rem)`, holds a second block of either, puts the
-  phone's before the tablet's, or a rule after them. No preview is built for it;
+  phone's before the tablet's, or a rule after them; or the stylesheet the template's run
+  made breaks the same rule (*the stylesheet its run made: …*), read once the run is built.
+  No preview is built for it, and its previous preview is kept;
 - **built**: one line per theme.
 
 A build that fails replaces nothing: the previous preview stays as it was.

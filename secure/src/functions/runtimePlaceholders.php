@@ -96,6 +96,93 @@ if (!function_exists('qs_fill_placeholders')) {
     }
 }
 
+if (!function_exists('qs_fill_address_placeholders')) {
+    /**
+     * An address attribute's placeholders filled as qs_fill_placeholders() fills them, then a file's language
+     * fallback: when the value as written names the page's language (`{{__lang}}`) and that language is not the
+     * project's default, each address in it (the value, or each file of a `srcset`) that names one of the site's own
+     * files (under /assets/) the site does not hold is the address filled with the default language instead, when that
+     * file exists. Neither existing, the page's language stays. A language with no file of its own shows the default
+     * language's, as a language with no word file of its own reads the default language's words (default.json).
+     *
+     * THE one place this is decided: the renderer calls it for every address attribute (a served page, the editor's
+     * frame) and for a component's data, which it fills before the data lands; a built page calls it for every address
+     * attribute, its component data kept as written until there (JsonToPhpCompiler::addressFillCall()). Only an
+     * address naming `{{__lang}}` is ever read, and only on a page in a language other than the default.
+     *
+     * @param bool $srcset the value is a list of files (a `srcset`, or a component's data, which may be one): each
+     *                     file's address is read, the text around them kept as written
+     */
+    function qs_fill_address_placeholders(string $value, ?array $system, array $routeParams, ?array $resolved = null,
+        ?callable $languageSwitch = null, bool $srcset = false): string
+    {
+        $filled = qs_fill_placeholders($value, $system, $routeParams, $resolved, $languageSwitch);
+        if ($system === null || strpos($value, '{{__lang}}') === false || !defined('PUBLIC_CONTENT_PATH')) {
+            return $filled;
+        }
+        $lang = (string) (qs_system_placeholders($system)['__lang'] ?? '');
+        $default = qs_project_default_language();
+        if ($lang === '' || $lang === $default) {
+            return $filled;
+        }
+        $fallback = qs_fill_placeholders($value, ['lang' => $default] + $system, $routeParams, $resolved, $languageSwitch);
+        if (!$srcset) {
+            return qs_language_file_address($filled, $fallback);
+        }
+        if (!class_exists('UrlPolicy')) {
+            require_once __DIR__ . '/../classes/UrlPolicy.php';
+        }
+        $mine = UrlPolicy::srcsetAddresses($filled);
+        $theirs = UrlPolicy::srcsetAddresses($fallback);
+        if (count($mine) !== count($theirs)) {
+            return $filled;
+        }
+        $out = '';
+        $pos = 0;
+        foreach ($mine as $i => [$at, $length]) {
+            $out .= substr($filled, $pos, $at - $pos)
+                . qs_language_file_address(substr($filled, $at, $length), substr($fallback, $theirs[$i][0], $theirs[$i][1]));
+            $pos = $at + $length;
+        }
+        return $out . substr($filled, $pos);
+    }
+}
+
+if (!function_exists('qs_language_file_address')) {
+    /**
+     * The address a page draws: $address, unless it names one of the site's own files that does not exist while
+     * $fallback (the same address in the default language) names one that does.
+     */
+    function qs_language_file_address(string $address, string $fallback): string
+    {
+        if ($address === $fallback) {
+            return $address;
+        }
+        $mine = qs_site_file_path($address);
+        if ($mine === null || is_file($mine)) {
+            return $address;
+        }
+        $theirs = qs_site_file_path($fallback);
+        return $theirs !== null && is_file($theirs) ? $fallback : $address;
+    }
+}
+
+if (!function_exists('qs_site_file_path')) {
+    /**
+     * The file one of the site's own addresses names in its public folder (PUBLIC_CONTENT_PATH: the project's when
+     * served, the build's own in a build): an address under /assets/, its query and fragment left out, decoded. Null
+     * for any other address, and for one holding a `..` segment, a backslash or a NUL.
+     */
+    function qs_site_file_path(string $address): ?string
+    {
+        $path = rawurldecode((string) strtok(trim($address), '?#'));
+        if (!preg_match('#^/?assets/#', $path) || preg_match('#(^|/)\.\.(/|$)#', $path) || strpbrk($path, "\\\0") !== false) {
+            return null;
+        }
+        return rtrim(str_replace('\\', '/', (string) PUBLIC_CONTENT_PATH), '/') . '/' . ltrim($path, '/');
+    }
+}
+
 if (!function_exists('qs_resolved_value')) {
     /**
      * What `{{resolved:NAME}}` / `{{resolved:NAME.dot.path}}` shows, from the values the resolver fetched for this

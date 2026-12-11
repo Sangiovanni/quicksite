@@ -2,7 +2,9 @@
 /**
  * deleteTranslationKeys - Remove specific translation keys
  * 
- * Deletes specified keys from a language file while preserving others.
+ * Deletes specified keys from a language file while preserving others, and from
+ * default.json where the shared writer copies a write of that language
+ * (qs_translation_copies_to_default()), so the two files never part.
  * Supports dot notation for nested keys (e.g., "home.hero.title")
  * 
  * @param string language - Language code (e.g., 'en', 'fr')
@@ -98,27 +100,18 @@ foreach ($keysToDelete as $index => $key) {
     }
 }
 
-$translations_file = PROJECT_PATH . '/translate/' . $language . '.json';
-
-// Check if file exists
-if (!file_exists($translations_file)) {
+// The files the delete writes: the language's own, and default.json where the shared writer copies a write of this
+// language (qs_translation_copies_to_default(): every write on a one-language project, the default language's on a
+// multilingual one), so a word deleted leaves the words the pages show as a word set reaches them. Each file that
+// exists is written; a project whose language has no file of its own still has default.json cleared.
+$files = [$language => PROJECT_PATH . '/translate/' . $language . '.json'];
+if (qs_translation_copies_to_default($language)) {
+    $files['default'] = PROJECT_PATH . '/translate/default.json';
+}
+$files = array_filter($files, 'file_exists');
+if ($files === []) {
     ApiResponse::create(404, 'resource.not_found')
         ->withMessage("Translation file for language '{$language}' not found")
-        ->send();
-}
-
-// Load existing translations
-$existingJson = @file_get_contents($translations_file);
-if ($existingJson === false) {
-    ApiResponse::create(500, 'server.file_read_failed')
-        ->withMessage("Failed to read translation file")
-        ->send();
-}
-
-$translations = json_decode($existingJson, true);
-if (json_last_error() !== JSON_ERROR_NONE) {
-    ApiResponse::create(500, 'server.internal_error')
-        ->withMessage("Failed to parse translation file: " . json_last_error_msg())
         ->send();
 }
 
@@ -155,18 +148,6 @@ function deleteNestedKey(array &$array, string $dotKey): bool {
     return false;
 }
 
-// Track results
-$deleted = [];
-$notFound = [];
-
-foreach ($keysToDelete as $key) {
-    if (deleteNestedKey($translations, $key)) {
-        $deleted[] = $key;
-    } else {
-        $notFound[] = $key;
-    }
-}
-
 // Clean up empty parent objects after deletion
 function cleanEmptyParents(array &$array): void {
     foreach ($array as $key => &$value) {
@@ -179,42 +160,88 @@ function cleanEmptyParents(array &$array): void {
     }
 }
 
-cleanEmptyParents($translations);
-
-// Encode and save
-$json_content = json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-if ($json_content === false) {
-    ApiResponse::create(500, 'server.internal_error')
-        ->withMessage("Failed to encode translations to JSON")
-        ->send();
+// Each file read, its keys deleted and encoded before anything is written: a file that cannot be read stops the
+// command with nothing changed.
+$left = [];       // key => true: the keys that left at least one file
+$contents = [];   // which => the JSON to write
+foreach ($files as $which => $file) {
+    $existingJson = @file_get_contents($file);
+    if ($existingJson === false) {
+        ApiResponse::create(500, 'server.file_read_failed')
+            ->withMessage("Failed to read translation file")
+            ->send();
+    }
+    $translations = json_decode($existingJson, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($translations)) {
+        ApiResponse::create(500, 'server.internal_error')
+            ->withMessage("Failed to parse translation file: " . json_last_error_msg())
+            ->send();
+    }
+    $removedHere = false;
+    foreach ($keysToDelete as $key) {
+        if (deleteNestedKey($translations, $key)) {
+            $left[$key] = true;
+            $removedHere = true;
+        }
+    }
+    // The language's own file is written as it always was; default.json only when a key left it.
+    if ($which !== $language && !$removedHere) {
+        continue;
+    }
+    cleanEmptyParents($translations);
+    $json_content = json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json_content === false) {
+        ApiResponse::create(500, 'server.internal_error')
+            ->withMessage("Failed to encode translations to JSON")
+            ->send();
+    }
+    $contents[$which] = $json_content;
 }
 
 // The size check (qs_small_write_refusal): a removal, so it never refuses (marked above).
-$refusal = qs_small_write_refusal([$translations_file => strlen($json_content)]);
+$sizes = [];
+foreach ($contents as $which => $json_content) {
+    $sizes[$files[$which]] = strlen($json_content);
+}
+$refusal = qs_small_write_refusal($sizes);
 if ($refusal !== null) {
     $refusal->send();
 }
 
-if (file_put_contents($translations_file, $json_content, LOCK_EX) === false) {
-    ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage("Failed to write translation file")
-        ->send();
+foreach ($contents as $which => $json_content) {
+    if (file_put_contents($files[$which], $json_content, LOCK_EX) === false) {
+        ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage("Failed to write translation file")
+            ->send();
+    }
+}
+
+// A key is deleted when it left either file, not found when neither held it.
+$deleted = [];
+$notFound = [];
+foreach ($keysToDelete as $key) {
+    if (isset($left[$key])) {
+        $deleted[] = $key;
+    } else {
+        $notFound[] = $key;
+    }
 }
 
 $status = count($deleted) > 0 ? 200 : 404;
 $code = count($deleted) > 0 ? 'operation.success' : 'resource.not_found';
-$message = count($deleted) > 0 
-    ? 'Translation keys deleted successfully' 
+$message = count($deleted) > 0
+    ? 'Translation keys deleted successfully'
     : 'No keys were found to delete';
 
 ApiResponse::create($status, $code)
     ->withMessage($message)
     ->withData([
         'language' => $language,
-        'file' => $translations_file,
+        'file' => $files[$language] ?? $files['default'],
         'deleted' => $deleted,
         'deleted_count' => count($deleted),
         'not_found' => $notFound,
-        'not_found_count' => count($notFound)
+        'not_found_count' => count($notFound),
+        'default_synced' => isset($contents['default']) && $language !== 'default'
     ])
     ->send();

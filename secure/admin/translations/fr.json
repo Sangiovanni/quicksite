@@ -143,8 +143,8 @@
         },
         "help": {
             "title": "Pas de compte\u00a0?",
-            "text": "Les comptes sont créés par un administrateur (ou par la plateforme qui héberge ce site). Mot de passe perdu\u00a0? Demandez à votre administrateur de le réinitialiser.",
-            "textRegisterOpen": "Utilisez le lien ci-dessus pour créer votre compte. Mot de passe perdu\u00a0? Demandez à votre administrateur de le réinitialiser."
+            "text": "La création de compte n'est pas proposée sur cette installation. Un mot de passe perdu ne peut pas être réinitialisé ici.",
+            "textRegisterOpen": "Utilisez le lien ci-dessus pour créer votre compte. Un mot de passe perdu ne peut pas être réinitialisé ici."
         }
     },
     "privacy": {

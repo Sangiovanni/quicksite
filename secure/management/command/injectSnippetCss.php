@@ -10,8 +10,10 @@
  * @param string $mode Required - "missing" (add only missing selectors) or "replace" (overwrite all)
  * @param string $project Optional - Target project name (defaults to active project)
  * 
- * Mode "missing": appends only CSS rules for selectors not found in the target stylesheet.
- * Mode "replace": removes existing matching rules, then appends the snippet's full CSS block.
+ * Mode "missing": adds only CSS rules for selectors not found in the target stylesheet.
+ * Mode "replace": removes existing matching rules, then adds the snippet's full CSS block.
+ * The block goes where a new rule goes (CssParser::addBlock()): before the first top-level @media, so it never
+ * overrides a width block.
  * Both modes include :root variables referenced by the injected rules.
  */
 
@@ -181,11 +183,11 @@ function __command_injectSnippetCss(array $params = [], array $urlParams = []): 
             ->withData(['injected' => [], 'mode' => $mode]);
     }
 
-    // Append CSS with comment marker
+    // The CSS with a comment marker
     $comment = "/* Snippet: {$snippetId} — " . ($mode === 'missing' ? 'added missing CSS' : 'replaced CSS') . " */";
     $block = $comment . "\n" . $cssToInject;
 
-    // ...and on the block as it will be appended: its comment carries the snippet's
+    // ...and on the block as it will be written: its comment carries the snippet's
     // id, which is CSS text once written.
     foreach (['id' => $comment, 'css' => $block] as $field => $text) {
         $danger = qs_css_first_danger($text);
@@ -197,7 +199,8 @@ function __command_injectSnippetCss(array $params = [], array $urlParams = []): 
                 ]);
         }
     }
-    $newCss = rtrim($existingCss) . "\n\n" . $block . "\n";
+    // Where a new rule goes: before the first top-level @media, one blank line on each side
+    $newCss = (new CssParser($existingCss))->addBlock($block);
 
     // The size check every stylesheet writer runs: the cap (never above
     // CSS_MAX_BYTES, what the CssParser can read back) and growth while the owner

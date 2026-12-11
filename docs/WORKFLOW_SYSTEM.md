@@ -460,8 +460,12 @@ alone, and it fits from the narrowest phone in use, 320 px wide, up.
   template's stylesheet.
 
 The tool below refuses a template whose stylesheet names another width, holds a second block of either, puts the
-phone's before the tablet's, or a plain rule after them: it builds no preview for it, and `--check` names it. A
-media query that names no width (`prefers-reduced-motion`, say) is not this rule's.
+phone's before the tablet's, or a plain rule after them: it builds no preview for it, and `--check` names it. It
+reads the stylesheet each template's run makes by the same rule, once the run is built, and builds no preview for one
+that breaks it (the previous preview is kept). A run's steps keep the widths last: a command that adds a rule, a
+`:root` or `[data-theme="dark"]` block or an animation writes it before the stylesheet's first `@media` block, and a
+new width block in its order (see `setStyleRule` in `help`). A media query that names no width
+(`prefers-reduced-motion`, say) is not this rule's.
 
 **The picture and the preview.** A template's picture is `public/admin/assets/images/templates/<id>.jpg`
 (`.webp` or `.png`); without one its card shows its icon. Its preview is built by a tool, from a shell:

@@ -143,8 +143,8 @@
         },
         "help": {
             "title": "No account?",
-            "text": "Accounts are created by an administrator (or the platform hosting this site). If you lost your password, ask your administrator to reset it.",
-            "textRegisterOpen": "Use the link above to create your account. If you lost your password, ask your administrator to reset it."
+            "text": "Creating an account is not offered on this installation. A lost password cannot be reset here.",
+            "textRegisterOpen": "Use the link above to create your account. A lost password cannot be reset here."
         }
     },
     "privacy": {
