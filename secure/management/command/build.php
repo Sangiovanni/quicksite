@@ -1328,10 +1328,14 @@ DEPLOYMENT STEPS:
    NGINX — .htaccess is not read at all. A snippet describing THIS site is
    included at:
      {$buildSecureName}/nginx_routes.conf
-   Add it inside your server { } block:
-     include /path/to/{$buildSecureName}/nginx_routes.conf;
-   then reload:
+   Copy it where only root can write (for example /etc/nginx/snippets/,
+   under a name of your own) and add that copy inside your server { } block:
+     include /etc/nginx/snippets/your-site.conf;
+   or paste its location block into your server { } block. Then reload:
      nginx -t && nginx -s reload
+   Do not include the file from the site's own folder: nginx loads its
+   configuration as root, and the account PHP runs as can write in
+   {$buildSecureName}/. Copy the new file again after each new build.
 
    If your vhost has more than one server block — some hosting panels
    generate two — the right one is the block containing `location ~ \.php$`.

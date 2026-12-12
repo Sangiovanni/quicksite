@@ -429,6 +429,25 @@
             "text": "Cette page peut créer un compte sans que personne ne soit connecté\u00a0: il faut donc prouver que vous êtes bien la personne qui a installé QuickSite, et non un visiteur qui a trouvé l'adresse. Lire un fichier sur le serveur est cette preuve. Cette page disparaît définitivement dès que le premier compte existe."
         }
     },
+    "routesCheck": {
+        "title": "Vérification des routes du serveur",
+        "subtitle": "nginx ne lit aucun fichier .htaccess\u00a0: les routes de QuickSite lui sont fournies par le script d'installation.",
+        "checking": "Interrogation de chaque adresse de QuickSite…",
+        "noScript": "Cette vérification s'exécute dans le navigateur et a besoin des scripts. Sans eux, continuez vers le panneau\u00a0: une page qui y répond 404 signifie que les routes manquent.",
+        "continue": "Continuer vers le panneau",
+        "failedTitle": "Certaines routes de QuickSite ne répondent pas",
+        "failedText": "Les adresses signalées ci-dessous n'ont pas atteint QuickSite\u00a0: nginx y a répondu lui-même, ou les a envoyées ailleurs.",
+        "ok": "répond",
+        "missing": "ne répond pas",
+        "assets": "{route} (une feuille de style, un script, une image)",
+        "commandTitle": "À exécuter sur le serveur",
+        "commandText": "Depuis le dossier de QuickSite, en tant que root\u00a0:",
+        "commandAfter": "Le script écrit les routes là où seul root peut les modifier, vérifie la configuration de nginx, recharge nginx, et affiche les trois éléments dont votre bloc serveur a besoin\u00a0: la ligne qui inclut les routes, une ligne client_max_body_size, et le bloc nommé {block}. Exécuté sans root, il affiche à la place les routes à coller dans le bloc serveur.",
+        "bodySize": "Lorsqu'il demande la taille maximale d'une requête, répondez {size}\u00a0: un mégaoctet de plus que ce que le PHP de ce serveur accepte. Le bloc serveur prend le même chiffre, dans la ligne client_max_body_size qu'affiche le script\u00a0: nginx applique la limite de chaque location que traverse une requête, et un envoi de fichier aboutit dans le bloc qui exécute PHP.",
+        "projectHint": "Seule l'adresse {route} manque\u00a0: les routes sont en place, mais le bloc nommé {block} est absent, ou sa ligne fastcgi_pass n'atteint pas PHP.",
+        "assetsHint": "Sous {route}, les pages répondent et les fichiers non\u00a0: votre serveur a un second bloc qui répond lui-même aux feuilles de style, aux scripts et aux images. Donnez à ce bloc le relais de {route} que décrit le guide d'installation (Two server blocks).",
+        "again": "Vérifier à nouveau"
+    },
     "memberships": {
         "title": "Mes adhésions",
         "subtitle": "Vos projets, invitations, demandes d'adhésion, propositions et avis — tout ce qui concerne votre appartenance aux projets.",

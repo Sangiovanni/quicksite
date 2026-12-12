@@ -326,9 +326,18 @@ if (!function_exists('qs_site_nginx_config')) {
 # ----------------------------------------------------------
 # INSTALL IT
 # ----------------------------------------------------------
-#   1. include /path/to/{$secure}/nginx_routes.conf;   (inside your server { })
+#   1. Copy this file where only root can write (for example
+#      /etc/nginx/snippets/, under a name of your own), and inside your
+#      server { } write:  include /that/path/that-name.conf;
+#      Or paste the block at the end of this file into your server { }.
 #   2. nginx -t && nginx -s reload
 #   3. FETCH A PAGE. Step 2 is not a test of this file.
+#
+# ⚠ DO NOT INCLUDE THIS FILE FROM THE SITE'S OWN FOLDER. nginx loads its
+# configuration as root, and the account PHP runs as can write in {$secure}/
+# (it holds the site's sessions and logs): whoever holds that account could
+# rewrite a file included from there, and nginx would load it. A copy root owns
+# cannot be rewritten that way. After a new build, copy the new file again.
 #
 # If your vhost has more than one server block, the right one is the block that
 # contains `location ~ \.php$`. See the two-server-block section below.
@@ -367,10 +376,11 @@ if (!function_exists('qs_site_nginx_config')) {
 # ----------------------------------------------------------
 # ⚠ IF THIS SERVER ALSO RUNS A QUICKSITE INSTALLATION
 # ----------------------------------------------------------
-# That installation has its own generated file, `<its secure>/nginx/
-# dynamic_routes.conf`. It is a different file for a different thing, and you
-# must not point this include at it: the site would get routing for namespaces
-# that are not here and none for the ones that are.
+# That installation has routes of its own, which its setup script writes (the
+# file root keeps for it, or the routes pasted into its server block). They are
+# a different file for a different thing, and you must not point this include
+# at them: the site would get routing for namespaces that are not here and none
+# for the ones that are.
 #
 # ⚠ AND DO NOT INCLUDE BOTH FILES IN THE SAME SERVER BLOCK. That file emits a
 # location for each of the installation's own namespaces, and one for its

@@ -429,6 +429,25 @@
             "text": "This page can create an account without anyone signing in first, so it must be proven that you are the person who installed QuickSite — not a passer-by who found the address. Reading a file on the server is that proof. This page disappears for good once the first account exists."
         }
     },
+    "routesCheck": {
+        "title": "Checking the server's routes",
+        "subtitle": "nginx reads no .htaccess file: QuickSite's routes are given to it by the setup script.",
+        "checking": "Asking each of QuickSite's addresses…",
+        "noScript": "This check runs in the browser and needs scripts. Without them, go on to the panel: a page there that answers 404 means the routes are missing.",
+        "continue": "Go on to the panel",
+        "failedTitle": "Some of QuickSite's routes do not answer",
+        "failedText": "The addresses marked below did not reach QuickSite: nginx answered them itself, or sent them somewhere else.",
+        "ok": "answers",
+        "missing": "does not answer",
+        "assets": "{route} (a stylesheet, a script, a picture)",
+        "commandTitle": "What to run on the server",
+        "commandText": "From the QuickSite folder, as root:",
+        "commandAfter": "The script writes the routes where only root can change them, checks nginx's configuration, reloads nginx, and prints the three things your server block needs: the line that includes the routes, a client_max_body_size line, and the block named {block}. Run without root, it prints the routes to paste into the server block instead.",
+        "bodySize": "When it asks for the largest request body, answer {size}: one megabyte above what this server's PHP accepts. The server block takes the same figure, in the client_max_body_size line the script prints: nginx applies the limit of every location a request passes, and an upload ends in the block that runs PHP.",
+        "projectHint": "Only {route} is missing: the routes are in place, and the block named {block} is not, or its fastcgi_pass line does not reach PHP.",
+        "assetsHint": "Pages answer under {route} and files do not: your server has a second block that answers stylesheets, scripts and pictures itself. Give that block the {route} passthrough the install guide describes (Two server blocks).",
+        "again": "Check again"
+    },
     "memberships": {
         "title": "My Memberships",
         "subtitle": "Your projects, invitations, join requests, proposals and notices — everything about where you belong.",

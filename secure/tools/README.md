@@ -8,8 +8,6 @@ to the server is what authorises it. Each one refuses to run from a web request.
 Run them as the web server's user (`www-data` on Debian and Ubuntu), so that what a
 tool writes stays that user's to change. None of them asks a question while it runs.
 
-(The nginx reload fallback is a separate, cron-only script: see `../cron/README.md`.)
-
 ---
 
 ## `tools.php` — the list, and one way in

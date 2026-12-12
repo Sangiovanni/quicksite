@@ -30,6 +30,8 @@ public/admin/assets/js/lib/css-refiner/      → CSS analysis library
 
 Three pages sit outside the authenticated shell: `/admin/login` (the sign-in), `/admin/register` (registration, only while the user interface offers it) and `/admin/setup` (the first run, while no account exists). Each draws a form and sends it by script to the account door, showing the answer in place; none posts to a page. The layout's head scripts, `QUICKSITE_CONFIG` (with no token), `api.js`, `utils.js` and `admin.js` load there too (not the header, `members-badge.js`, `panel-mode.js` or the `apiUrl` line, §2), and they are served with `Cache-Control: no-store`. What each shows, and when, is in §9.14; the door's names and answers are in [COMMAND_API.md](COMMAND_API.md) (*Authentication*).
 
+One page sits outside the layout altogether: **the routes page**, which the router answers on an nginx server, at the panel's entry (`/admin/`, or `/admin/index.php`), to somebody who is not signed in. nginx reads no `.htaccess` file, and the panel's entry is the one address that reaches QuickSite whether or not the server block holds QuickSite's routes: every other address of the panel would be nginx's own 404. So the page asks each namespace's route from the browser, goes on to the sign-in or first-run page when they all answer, and says which are missing and what the operator runs when one does not (§9.14, *The routes page*). It is its own document (`secure/admin/templates/routes-check.php`, with `pages/routes-check.js`), loads the panel's stylesheet and nothing of the signed-in panel, writes nothing, and is served with `Cache-Control: no-store`.
+
 ---
 
 ## 2. Boot flow
@@ -301,6 +303,7 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned (§9.14). |
 | `pages/register.js` | Registration page: sends the display name and the password to the account door, keeps the assigned username in this browser, and goes to the sign-in page (§9.14). |
 | `pages/setup.js` | First-run page: asks the account door for the setup key's file, then sends the key, the display name and the password (§9.14). |
+| `pages/routes-check.js` | The routes page (nginx, the panel's entry, nobody signed in): asks each address the page lists, goes on when every one answers, and shows which do not. Every word is drawn by the template; the script only asks, shows and hides (§9.14). |
 | `pages/command.js` | Command index list, permission-aware filter. |
 | `pages/command-form.js` | Dynamic per-command form, helper widgets, execution. |
 | `pages/history.js` | Command history listing, detail modal, CSV export, clear dialog (§9.18). |
@@ -4436,6 +4439,35 @@ sign-in page, which shows it — in one box with a warning that it is private, m
 saved now, and is shown for 24 hours at most — and fills the username field with it.
 The first sign-in in that browser drops it, and so does any read once it is 24 hours
 old. Neither registering nor the first run signs anyone in.
+
+**The routes page** (`/admin/`, or `/admin/index.php`, on nginx, to nobody signed in).
+nginx reads no `.htaccess` file: its routes are written by the operator's setup script,
+and until the server block holds them every address of the panel but its entry is
+nginx's own 404. So on nginx the entry answers a page, before any redirect, that asks
+each of QuickSite's namespaces from the browser: `/management/`, `/admin/`,
+`/admin/api/`, `/admin/self/`, `/admin/state/` and `/p/` (the generator's own list,
+`qs_nginx_namespaces()`), each at `<namespace>qs_routes_check`, and `/p/` a second
+time under a stylesheet's name, since a project's files take another way than its
+pages wherever a server block answers such files itself. An address answers when its
+response is `204` with `X-QuickSite-Routes: 1`, which `init.php` sends only from the
+entry point the address belongs to ([ARCHITECTURE.md §6.1](ARCHITECTURE.md)): a request
+that a missing route sent to nginx's own 404, or to another entry point, does not.
+
+- **Every address answers:** the browser goes on to the first-run page while no
+  account exists, to the sign-in page otherwise. Somebody signed in never sees the
+  page: the entry redirects them to the Dashboard.
+- **One does not:** the page lists the seven addresses, each marked *answers* or
+  *does not answer*, gives the command the operator runs on the server (`sudo
+  ./setup.sh nginx`), says what that command does and prints, and shows the request
+  body size the PHP serving the page needs nginx to accept: the figure that command
+  asks for, which the server block takes too, in the `client_max_body_size` line the
+  command prints. Two cases get a line of their own: only `/p/` missing (the routes
+  are in place and the `@quicksite_project` block is not), and only a project's files
+  missing (a second server block answers them itself). *Check again* asks anew.
+
+The page writes nothing, names no path of the server, and needs no script but its
+own; without scripts it offers the way on, and says what a 404 there means. On any
+other server than nginx the entry redirects at once.
 
 A sign-in (or a refused one), a sign-out, a registration and the first account's
 creation are written to the security trail by the implementation that answers them

@@ -45,17 +45,17 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
                │  projects/<projectId>/ │  (sites)
                │  admin/                │  (templates + workflows)
                │  user-examples/        │  (who calls: the example)
-               │  tools/ · cron/        │  (operator + deployment
-               │  deploy/ · snippets/   │   scripts and templates)
+               │  tools/ · deploy/      │  (operator + deployment
+               │  snippets/             │   scripts and templates)
                └────────────────────────┘
 ```
 
 Each of the three surfaces answers on more than one HTTP method, so the paths
 above name no verb; §3 and §6.2 give the Management API's.
 
-The split between `public/` and `secure/` is the **security boundary** (see §8). `public/` is the document root and the only thing a web server ever serves — Apache and nginx alike, the difference being that Apache reads the `.htaccess` each namespace carries while nginx is handed the equivalent as generated configuration. Everything in `secure/` is reached only through PHP `require_once` from inside `public/`.
+The split between `public/` and `secure/` is the **security boundary** (see §8). `public/` is the document root and the only thing a web server ever serves — Apache and nginx alike, the difference being that Apache reads the `.htaccess` each namespace carries while nginx is handed the equivalent as **routes**: `location` blocks that the operator's setup script generates (`generate_nginx_config()`, the one generator) and, run as root, installs in a file only root writes, outside the installation, or prints to paste into the server block. No request writes them, and the account PHP runs as writes no file nginx loads: nginx loads its configuration as root. Everything in `secure/` is reached only through PHP `require_once` from inside `public/`.
 
-`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/`, `tmp/` (the sessions of a previewed site's visitors, `tmp/visitor-sessions/`) and `nginx/` (the generated routing file). A deployer's own implementation of the user interface lives in `user/`, with the settings of the shipped one (`user/settings/`), and what an implementation writes in `data/` (the shipped one's accounts, sessions and limits in `data/user-examples/`): neither ships, and git ignores `user/` and `data/user-examples/` (§3, *The user interface*).
+`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/` and `tmp/` (the sessions of a previewed site's visitors, `tmp/visitor-sessions/`). A deployer's own implementation of the user interface lives in `user/`, with the settings of the shipped one (`user/settings/`), and what an implementation writes in `data/` (the shipped one's accounts, sessions and limits in `data/user-examples/`): neither ships, and git ignores `user/` and `data/user-examples/` (§3, *The user interface*).
 
 `secure/tools/` holds the operator's tools, run from a shell on the server and never through the API, because each acts on the whole installation and no project role could authorise it: `php secure/tools/tools.php` lists them, by the header each one carries, and runs one. Three keep the stores above small, each removing only what its store already ignores, under the store's own lock: `log-prune` (log days past an age, 90 days for the command log and 365 for the security trail by default), `cache-prune` (each cache by its own expiry rule) and `session-sweep` (§3); a fourth, `reconcile-memberships`, brings every account's copy of its memberships back to every project's roster. Their `README.md` gives each one's options and cron line.
 
@@ -748,9 +748,11 @@ authoring install.
 GET /p/mysite/fr/about
   │
   ▼  the web server funnels /p/ to public/p/index.php
-     (Apache: the .htaccess there; nginx: the generated routing)
+     (Apache: the .htaccess there; nginx: the routes the setup script wrote)
 init.php  (install-wide constants — shared by every entry point)
   ├── defines PUBLIC_FOLDER_ROOT, SECURE_FOLDER_PATH, ADMIN_ASSET_ROOT
+  ├── answers the routes check and ends there, when the address asks it
+  │     (<namespace>qs_routes_check — below the diagram)
   └── project context is deferred; the request binds its own project
   │
 fatal handler  (registered as soon as SECURE_FOLDER_PATH resolves, so the
@@ -796,6 +798,20 @@ Page template
         then the menu, the page and the footer with no element around them:
         one body on both, the author places the landmarks
 ```
+
+**The routes check.** Every entry point loads `init.php`, and `init.php` answers one fixed
+address before anything else, on every server, writing nothing: a `GET` (or `HEAD`) of
+`<URL space><namespace>qs_routes_check` — `/admin/api/qs_routes_check`, `/p/qs_routes_check` —
+that reached **that namespace's own entry point** is answered `204` with the header
+`X-QuickSite-Routes: 1`. It is how the panel learns, from the browser, that the web server
+sends each of QuickSite's six namespaces where it belongs: on nginx a route missing from the
+server block sends such a request to nginx's own 404, or into the entry point of another
+namespace, and neither answers it. The same address under a stylesheet's name
+(`qs_routes_check.css`) is answered the same way; the panel asks it under `/p/`, since a
+project's stylesheets, scripts and pictures are served through PHP and a server block that
+answers such files itself never hands that request over. The name carries an underscore, so
+no project id, panel page or command can ever have it. The page that asks is the panel's
+routes page ([ADMIN_PANEL.md §9.14](ADMIN_PANEL.md)).
 
 Emitted URLs are **root-relative**: a page links to `/p/mysite/about` on the install's own
 hostname and to `/about` once built and deployed — the same rendered HTML carries no scheme or
@@ -1089,6 +1105,7 @@ Other layered protections:
 | What the panel shows | The panel's mode (`panel_mode`, simple or advanced) and the setup switches (`console.php`, `embed-security.php`) decide which entries the menu draws and whether two pages are offered. **None is a permission:** a page left out of the menu opens at its address for anyone whose role allows it, a page switched off says so, and every command answers on `/management/` exactly as before. They remove reach, never access, and nothing that authorizes reads them. |
 | Per-project serving (`/p/<projectId>/`) | Static sub-resources are served **only** from the project's own `public/` subtree via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/` (members.json), `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, and that decision is taken before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
 | Error + path disclosure | A PHP fatal happens outside every `try` a program can write, so all six entry points (`/management`, `/admin/api`, `/admin/state`, `/admin/self`, `/admin`, and the per-project view at `/p/<projectId>/`) register a shared shutdown handler (`secure/src/functions/errorHygiene.php`) that discards the partial output and answers `500` — as a JSON envelope on the API surfaces, as a plain page on the panel and on the per-project view. An implementation of the user interface that cannot be used, or an answer of it that does not keep the contract, is answered the same way on every one of them (§3). The error's type, message, file and line reach the response **only** on an install that declares itself development (`environment.php`); otherwise they go to the PHP error log. The project view registers it inside `init.php`'s `/p/` block rather than in its own entry file, because that entry file cannot name `secure/` until `SECURE_FOLDER_PATH` has been resolved; registering there also puts the membership gate itself inside the handler's reach. Separately, no response publishes where the installation lives: paths in a response body are rewritten before the envelope is assembled (`secure/src/functions/publicPaths.php`): relative to the project or to the installation, the secure and the public folder written `<secure>` and `<public>` whatever a deployment named them and however it is reached, so neither the disk layout nor the folders' names are disclosed by an ordinary success either. See the note below on `display_errors`. |
+| What root loads and runs | The account PHP runs as (the web account) owns the public and the secure folders, and nothing else of the installation. **It writes no file the web server loads as root:** on nginx the routes are generated and installed by the operator's `setup.sh`, in a file only root writes, outside the installation (refused inside it, or wherever another account could replace it), or printed to paste; no request writes them, and nothing in the engine reloads a server. **And `setup.sh`, run as root, never acts on what that account controls:** `.quicksite.conf` is read as settings, each value held to its shape, never run; the ownership fix gives the web account its two folders and takes back everything else an earlier run gave it (the top folder, the setup scripts, `.git` and its hooks), through no link; the routes generator, which is PHP in that account's folder, runs as that account, cut off from root's terminal, and what it prints is installed only when every line is a comment, a blank or one of the routes' own directive lines for the URL space and the body size the script passed; and every write the script makes inside the two folders is made as the web account, so a link planted there is followed with that account's rights and no more. The panel's routes page checks the routes from the browser and writes nothing ([ADMIN_PANEL.md §9.14](ADMIN_PANEL.md)). |
 
 ### 8.1 Content-Security-Policy — one policy, every surface that serves a page
 
@@ -1857,7 +1874,7 @@ other, so moving a site between them needs no rebuild.
 | Apache | `<public>/[<space>/].htaccess` | `FallbackResource` into the front controller, `Options -Indexes`, the security headers when `mod_headers` is present |
 | Apache | `<public>/.htaccess` (spaced builds only) | makes the document root unbrowsable; deliberately does **not** funnel, because the root is not the site's |
 | Apache | `<secure>/.htaccess` | `Require all denied`: nothing in the secure folder is ever served, and this keeps it so where a document root is set one level too high |
-| nginx | `<secure>/nginx_routes.conf` | one `location` block the deployer includes in their own `server { }` |
+| nginx | `<secure>/nginx_routes.conf` | one `location` block for the deployer's own `server { }`: copied where only root writes and included from there, or pasted in. Never included from the site's own folder, where the account PHP runs as can write and nginx would load it as root; the file's own header and the build's `README.txt` say so |
 
 **A build usually serves before the nginx file is included at all**, and an
 install does not — the same asymmetry as §11.1's "an install has no entry point

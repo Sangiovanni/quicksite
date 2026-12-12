@@ -136,9 +136,8 @@ quicksite/
 │   │   └── custom/               #   personal libraries — one folder per user
 │   │       └── <userId>/         #     that user's own snippets, private to them. The folder
 │   │                             #     name IS the user id, which is minted as usr_ + hex
-│   ├── deploy/                   # Apache + nginx vhost examples for the install
-│   ├── nginx/                    # Auto-generated nginx config, dynamic_routes.conf (gitignored)
-│   ├── cron/                     # Optional cron scripts (nginx reload fallback: root runs its own copy, installed outside the tree)
+│   ├── deploy/                   # Apache + nginx vhost examples for the install (the nginx routes
+│   │                             #   themselves are written by setup, OUTSIDE this tree, or printed)
 │   ├── tools/                    # The deployer's tools: scripts an operator runs on the machine,
 │   │                             #   not through the API, because they act on the whole
 │   │                             #   installation rather than on one project — tools.php lists
@@ -204,9 +203,9 @@ The setup scripts (`setup.sh` / `setup.bat`) handle all folder customization:
 |------|-------------|--------|
 | **1. Public folder** | Renames `public/` to match your vhost DocumentRoot. Updates `init.php`. | `public_html`, `www`, `www.example.com` |
 | **2. Secure folder** | Renames `secure/` for obscurity, supports nesting. Updates `init.php`. | `backend`, `app`, `backends/project1` |
-| **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, nginx config, and `init.php`. | `mysite` → `http://domain/mysite/` |
+| **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, `init.php`, and the nginx routes when setup installed them. | `mysite` → `http://domain/mysite/` |
 
-All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx, changing the space regenerates `secure/nginx/dynamic_routes.conf` and attempts an automatic reload. On Apache, `.htaccess` changes take effect immediately.
+All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx the routes carry the URL space: changing it as root writes them again and reloads nginx when setup installed them (its nginx item, which keeps them in a file only root writes, outside the installation); otherwise run that item again. On Apache, `.htaccess` changes take effect immediately.
 
 ## See also
 

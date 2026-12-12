@@ -154,6 +154,7 @@ re-run, so changing one setting later never means answering the others again:
 | **9** | Default language for new projects | the language a new project starts in when nobody chooses one: the New Project dialog preselects it, and an imported archive that names none gets it. A code from the installation's language list; default `en` |
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
 | **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to any caller whose role allows it |
+| **12** | nginx routes | on an nginx server only. `setup.sh` as root writes the routes nginx needs to a file only root can change, outside the QuickSite folder, tests nginx's configuration and reloads nginx; without root it prints them to paste into the server block. `setup.bat` prints them. `./setup.sh nginx` runs this item alone. See *nginx* under *Manual setup* |
 
 The menu header always shows the values currently on disk, so nothing is
 guessed. Every item is optional — skip anything you do not need.
@@ -171,14 +172,14 @@ setting, so a leaked credential can never flip it.
 **Item 6, the setup key.** It does not exist yet when you first run setup —
 see *Create your first account* below for the order.
 
-Items 1–3 update `init.php` constants and the `.htaccess` routing, and drop the
-generated nginx routing config so the engine rebuilds it for the new layout on
-the next page load. Item 4 writes `environment.php`, and items 5 and 10 edit
+Items 1–3 update `init.php` constants and the `.htaccess` routing; item 3 also
+writes the nginx routes again when setup installed them (item 12), since they
+carry the URL space. Item 4 writes `environment.php`, and items 5 and 10 edit
 the account settings, `secure/user/settings/accounts.php`. Items 7 to 9 and 11 write a config file only when you ask for something
 other than the default — accept the default and the file stays absent, which is
 already what it means, so an install that never opted out never looks as though
 somebody opted in; item 10 does the same while `accounts.php` does not set its key (item 5 writes its key either way).
-Item 6 only reads.
+Item 6 only reads, and item 12 writes nothing inside the QuickSite folder.
 
 Outside the menu, the **first** run does one thing more: if the web root has no
 index file, it copies `secure/deploy/index.html.example` to `public/index.html`
@@ -195,18 +196,21 @@ detect current folder names on restart, even after a partial run or crash.
 > `chmod +x +w setup.sh`  
 > Do this **after** you have read your setup key (menu item 6), not before.
 
-> **Linux servers (recommended workflow):** Clone as `root`, then run `chmod +x setup.sh && ./setup.sh`. The script detects `root` and automatically fixes file ownership to your web server user (CloudPanel site user, `www-data`, `nginx`, or `apache`). If auto-detection fails, run manually:  
-> `chown -R YOUR_WEB_USER:YOUR_WEB_USER /path/to/quicksite`  
-> Replace `YOUR_WEB_USER` with your php-fpm user.
+> **Linux servers (recommended workflow):** Clone as `root`, then run `chmod +x setup.sh && ./setup.sh`. The script detects `root` and gives the public and the secure folders, and only those, to your web server user (CloudPanel site user, `www-data`, `nginx`, or `apache`). The top folder, the setup scripts, `.git` and every other file of the installation stay with the top folder's owner, and whatever of them an earlier version gave the web server user is taken back. If auto-detection fails, run manually:  
+> `chown -R -h YOUR_WEB_USER: /path/to/quicksite/public /path/to/quicksite/secure`  
+> Replace `YOUR_WEB_USER` with your php-fpm user. Never the whole folder: whoever holds the web server's account must find nothing there that root later runs.
+>
+> **Run as root, setup never acts on what the web server's account controls.** It reads `.quicksite.conf` as settings and never runs it; it writes inside the two folders as that account itself, so a link planted there leads nowhere that account could not already reach; and it installs the nginx routes outside the QuickSite folder, after checking every line of them.
 
 You can also pass the public folder name as an argument — it pre-answers item 1,
-then the menu opens as usual:
+then the menu opens as usual. The word `nginx` instead runs item 12 alone and stops:
 
 ```bash
 ./setup.sh www.example.com
+sudo ./setup.sh nginx
 ```
 
-**Don't want to use scripts?** Rename folders manually and edit `init.php` to match (`PUBLIC_FOLDER_NAME`, `SECURE_FOLDER_NAME`, `PUBLIC_FOLDER_SPACE`). On nginx, you'll see a first-load setup page with the exact `include` directive you need.
+**Don't want to use scripts?** Rename folders manually and edit `init.php` to match (`PUBLIC_FOLDER_NAME`, `SECURE_FOLDER_NAME`, `PUBLIC_FOLDER_SPACE`). On nginx the routes still come from the script: `./setup.sh nginx` prints them, or installs them when run as root.
 
 ### Create your first account
 
@@ -269,10 +273,11 @@ No file changes needed — the repo defaults work out of the box with a virtual 
 <details>
 <summary><strong>nginx</strong> (including CloudPanel, RunCloud, etc.)</summary>
 
-nginx ignores `.htaccess` files. QuickSite handles this automatically:
+nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `location` blocks: the **routes**. The setup script generates them, from QuickSite's one generator; you never write or edit them by hand.
 
-- **On first page load**, QuickSite detects nginx and shows a setup page with the two blocks you need to add to your server block, with your install's paths already filled in. Follow it, reload nginx, and you're done.
-- The routing config file (`secure/nginx/dynamic_routes.conf`) is auto-generated — you never edit it manually.
+- **As root**, `sudo ./setup.sh nginx` (or item 12 of the menu) writes the routes to a file only root can change, **outside the QuickSite folder** (`/etc/nginx/quicksite/<name>.conf` unless you choose another place), tests nginx's configuration and reloads nginx when the test passes. A test that fails puts the previous file back and reloads nothing.
+- **Without root**, the same command writes nothing: it prints the routes, to paste inside your `server { }` block. This is the way on a hosting panel whose vhost editor reloads nginx when you save.
+- **Never a file inside the QuickSite folder, and never a page load.** nginx loads its configuration as root, and the account PHP runs as writes in that folder: a routes file kept there is one that account can rewrite. So no request writes the routes, and `NGINX=/path/to/nginx` names another nginx command than the one on the PATH, as `PHP=` does for PHP.
 
 > **CloudPanel: don't rename the public folder.** CloudPanel pre-creates
 > `htdocs/<domain>/` as your document root, so setup's *rename the public folder*
@@ -281,26 +286,28 @@ nginx ignores `.htaccess` files. QuickSite handles this automatically:
 > `…/htdocs/public` instead and skip that item entirely. The rename exists for
 > hosts that force a document-root name; CloudPanel isn't one.
 
-**Quick version** (for those who want to set it up before the first load):
-
-1. **Set your server block's root** to the `public/` folder:
+1. **Set your server block's root** to the `public/` folder, and give it the routes and one named location:
    ```nginx
    server {
        listen 80;
        server_name quicksite.example.com;
        root /path/to/quicksite/public;
 
-       # QuickSite routing (auto-generated — never edited by hand)
-       include /path/to/quicksite/secure/nginx/dynamic_routes.conf;
+       # QuickSite's routes, written by: sudo ./setup.sh nginx
+       # (when setup ran without root: the routes themselves, pasted here)
+       include /etc/nginx/quicksite/quicksite.conf;
+
+       # Uploads: nginx allows a 1 MB request body by default (see below).
+       client_max_body_size 51m;
 
        # REQUIRED, and QuickSite cannot generate it: only your server knows its
-       # PHP upstream. The generated include routes /p/ to this named location.
+       # PHP upstream. The routes send /p/ to this named location.
        location @quicksite_project {
            include fastcgi_params;
            # Hardcoded on purpose — nothing from the request goes into it, so a
            # URL like /photo.jpg/x.php cannot steer PHP at the wrong file.
            # With a URL space this becomes $document_root/<space>/p/index.php;
-           # the setup page prints the exact line for your install.
+           # setup prints the exact line for your install.
            fastcgi_param SCRIPT_FILENAME $document_root/p/index.php;
            fastcgi_pass unix:/run/php/php-fpm.sock;
        }
@@ -318,48 +325,45 @@ nginx ignores `.htaccess` files. QuickSite handles this automatically:
    ```
 
    There is no `index index.php;` — QuickSite has no front controller at the web
-   root, on purpose: the root stays free for your own site. The generated
-   include carries the routing for all six of QuickSite's namespaces
-   (`/admin/api/`, `/admin/self/`, `/admin/state/`, `/management/`, `/admin/`,
-   `/p/`).
+   root, on purpose: the root stays free for your own site. The routes carry the
+   routing for all six of QuickSite's namespaces (`/admin/api/`, `/admin/self/`,
+   `/admin/state/`, `/management/`, `/admin/`, `/p/`).
 
    > **⚠ Uploads: nginx allows a 1 MB request body by default**, which is
    > *smaller* than what a normal PHP configuration accepts — and it refuses the
    > excess with its own HTML error page **before PHP runs**, so QuickSite never
-   > gets to explain. The generated include carries a
-   > `client_max_body_size` line on the `/management/` block, computed from your
-   > server's own `post_max_size`, so a single-server-block vhost needs nothing
-   > extra. **Two server blocks?** Add the same line to the public one as well —
-   > that is the block the client's bytes arrive at. The setup page prints the
-   > exact value for your install.
+   > gets to explain. nginx applies the limit of every `location` a request
+   > passes through. The routes carry a `client_max_body_size` line for
+   > `/management/`, where uploads arrive, and the block that runs PHP needs it
+   > too: that is why the line stands at server level above (inside your
+   > `location ~ \.php$` block works as well). The figure belongs one megabyte
+   > above the `post_max_size` of the PHP that serves the site: the panel's
+   > routes page shows it, and setup's nginx item asks for it and prints the
+   > line with it. **Two server blocks?** Add the same line to the public one
+   > as well — that is the block the client's bytes arrive at.
    >
    > Apache needs nothing here: `LimitRequestBody` is unlimited by default.
-   >
-   > **Already have a `dynamic_routes.conf`?** It is generated when absent and
-   > otherwise left alone, so an install is still serving the file it was first
-   > given, however long ago that was. Delete `secure/nginx/dynamic_routes.conf`,
-   > load any page to regenerate it, and reload nginx.
 
-   **Both blocks are required.** Project pages would still render without
-   `@quicksite_project`, but every stylesheet, script and image would fail — and
-   once the include is in place, project URLs answer `500` with
-   `could not find named location` in the nginx error log.
+   **Both the routes and the named location are required.** Project pages
+   would still render without `@quicksite_project`, but every stylesheet, script
+   and image would fail — and once the routes are in place, project URLs answer
+   `500` with `could not find named location` in the nginx error log.
 
    > **If your vhost already has a static-asset block** — panels usually add
    > something like `location ~* \.(css|js|png|…)$ { expires max; }` — you don't
    > need to change it, **as long as it is in the same server block as the
-   > include**. A project's assets live outside the web root so the membership
-   > gate can run, and the generated `/p/` block uses `^~` precisely so that
+   > routes**. A project's assets live outside the web root so the membership
+   > gate can run, and the routes' `/p/` block uses `^~` precisely so that
    > regex can't claim them.
 
    > **⚠ Two server blocks? (CloudPanel, and panels like it)**
    >
    > Some panels generate *two* `server { }` blocks: a public one on 443 that
    > proxies to a backend one on 8080 — with the static-asset rule in the
-   > **public** block and your QuickSite include in the **backend** one. A
+   > **public** block and QuickSite's routes in the **backend** one. A
    > project stylesheet is then answered from disk by the public block and never
    > proxied at all: **pages render, every asset 404s.** The `^~` in the
-   > generated file cannot help, because the request dies a block earlier.
+   > routes cannot help, because the request dies a block earlier.
    >
    > Add this to the **public** block as well. Don't invent a target — copy the
    > `proxy_pass` line out of that block's own `location / { }`, whatever it
@@ -383,35 +387,23 @@ nginx ignores `.htaccess` files. QuickSite handles this automatically:
    >
    > One server block only? Then there is nothing to do here.
 
-2. **Generate the routing config** — visit any page in your browser. QuickSite detects nginx and auto-generates `secure/nginx/dynamic_routes.conf`, then shows a setup page with both blocks to add. The page answers every request, the panel included, until you run the command its last step prints on the server (`sudo rm` and the path of `secure/nginx/.setup_pending`); no request to the site can end it. On CloudPanel the usual place for the include is right after the existing `include /etc/nginx/global_settings;` line — that's one example, not a requirement; anywhere inside `server { }` works.
-
-   Alternatively, generate it from the command line:
+2. **Write the routes** — from the QuickSite folder:
    ```bash
-   php -r "require 'secure/src/functions/NginxConfig.php'; write_nginx_dynamic_routes('', realpath('secure'));"
+   sudo ./setup.sh nginx
    ```
+   It asks for the largest request body (see *Uploads* above) and, the first time, where to keep the routes file; it then prints the three things your server block needs: the `include` line, the `client_max_body_size` line with that figure, and the `@quicksite_project` block with your URL space in it. Without `sudo` it prints the routes instead: paste them where the `include` line stands above. On CloudPanel the usual place is right after the existing `include /etc/nginx/global_settings;` line — that's one example, not a requirement; anywhere inside `server { }` works.
 
-3. **Test and reload**:
+3. **Test and reload** after you edit the server block:
    ```bash
    sudo nginx -t && sudo nginx -s reload
    ```
    > **CloudPanel users:** You can also just open the vhost tab in CloudPanel and click Save — it triggers a reload automatically.
 
-4. **(Advanced, optional) Enable auto-reload** — when the setup script changes the URL space, it can reload nginx automatically. This requires a sudoers entry naming the two nginx commands, and nothing else:
-   ```bash
-   sudo tee /etc/sudoers.d/quicksite-nginx > /dev/null <<'EOF'
-   www-data ALL=(root) NOPASSWD: /usr/sbin/nginx -t
-   www-data ALL=(root) NOPASSWD: /usr/sbin/nginx -s reload
-   EOF
-   sudo chmod 440 /etc/sudoers.d/quicksite-nginx
-   sudo visudo -cf /etc/sudoers.d/quicksite-nginx
-   ```
-   Replace `www-data` with your PHP process user, and `/usr/sbin/nginx` with the path `command -v nginx` prints if it is another. Never shorten the rule to `NOPASSWD: /usr/sbin/nginx`: sudo reads a command without arguments as *any* arguments, and the web account could then start nginx as root with a configuration of its own choosing. Most users won't need this — reload manually or via your hosting panel.
+4. **Open `http://your-domain/admin/`.** On nginx, while nobody is signed in, that address first asks each of QuickSite's routes from your browser, and goes on to the first-run or sign-in page once they all answer. When one does not, the page says which, and gives the command to run. **If nginx itself answers 403 or 404 at `/admin/`**, the routes are not in the server block at all: open `http://your-domain/admin/index.php` instead, which reaches QuickSite on any server block that runs PHP and shows the same check.
 
-   Where sudo is not possible, `secure/cron/README.md` describes the cron fallback: root runs **its own copy** of `secure/cron/nginx_reload.sh`, installed outside the QuickSite folder (for example `/usr/local/sbin/quicksite-nginx-reload`, owned by root, mode 0755), with the install's secure folder as its argument; root's crontab never names the script inside the folder, which belongs to the web account. **Set up under earlier instructions?** If root's crontab names `…/secure/cron/nginx_reload.sh`, install the copy and point that line at it. Run as root, `setup.sh` warns while such a line is there.
+**Renamed the public folder?** Run `setup.sh` — it handles everything on QuickSite's side; then point the server block's `root` at the new folder. Or manually update `PUBLIC_FOLDER_NAME` in `init.php`.
 
-**Renamed the public folder?** Run `setup.sh` — it handles everything. Or manually update `PUBLIC_FOLDER_NAME` in `init.php`.
-
-For subdirectory installs on nginx (e.g., `example.com/mysite/`), set the URL space with menu item 3 — setup drops the old routing config and the engine regenerates it for the new prefix on the next page load. Reload nginx after that page load, not before.
+For subdirectory installs on nginx (e.g., `example.com/mysite/`), set the URL space with menu item 3. The routes carry the prefix: run as root with a routes file installed, item 3 writes them again and reloads nginx; otherwise run `./setup.sh nginx` again and paste what it prints. The `@quicksite_project` block carries the prefix too (`$document_root/mysite/p/index.php`), and setup prints the line to change.
 
 </details>
 
@@ -441,6 +433,11 @@ PHP, plus the runtime that serves them: a self-contained QuickSite serving
 exactly one site, with resolvers, param routes, server-side auth and
 `serverFetch` all working as they did in development. What it removes is the
 work of re-reading the page structure on every request, not what the site can do.
+
+> **Who should share an installation.** Every project's preview is served from
+> the installation's own host, at `/p/<projectId>/`, so a project's scripts run
+> on the same origin as every other project's pages and as the admin panel.
+> Share an installation only among people who trust each other.
 
 > **Why the install does not serve production directly.** Pointing a domain at
 > the install and declaring which project it serves would put uncompiled pages on
@@ -514,8 +511,10 @@ On first load, QuickSite auto-creates its config files from `.example` templates
 - `secure/management/config/cors.php` — the other sites that may call the API from a browser
 - `secure/management/config/roles.php` — role definitions
 
-On nginx it generates the routing config and
-shows you the `include` line to add.
+On nginx nothing more is written then: the routes are the setup script's (item
+12), and while nobody is signed in the panel's entry, `/admin/`, checks from
+your browser that each of them answers before it shows the first-run or sign-in
+page.
 
 The account files are **not** created then, because they have no subject yet:
 
@@ -540,6 +539,11 @@ first-run setup key.
 cd /path/to/your/site
 git pull
 ```
+
+**Pull as the account that owns the top folder.** After a setup run as root that
+is root: the web server's account owns the public and the secure folders and
+nothing else, so it can neither pull an update nor change what a pull runs
+(`.git` and its hooks are not its own).
 
 That is the whole procedure for a git install, which is how QuickSite is meant to
 be deployed. If you installed with the non-empty-directory variant above, `git
@@ -591,9 +595,9 @@ The setup scripts (`setup.sh` / `setup.bat`) handle all folder customization:
 |------|-------------|--------|
 | **1. Public folder** | Renames `public/` to match your vhost DocumentRoot. Updates `init.php`. | `public_html`, `www`, `www.example.com` |
 | **2. Secure folder** | Renames `secure/` for obscurity, supports nesting. Updates `init.php`. | `backend`, `app`, `backends/project1` |
-| **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, nginx config, and `init.php`. Refuses an empty segment, `.`, `..` and a segment named `p`. | `mysite` → `http://domain/mysite/` |
+| **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, `init.php`, and the nginx routes when setup installed them. Refuses an empty segment, `.`, `..` and a segment named `p`. | `mysite` → `http://domain/mysite/` |
 
-All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx, changing the space regenerates `secure/nginx/dynamic_routes.conf` and attempts an automatic reload. On Apache, `.htaccess` changes take effect immediately.
+All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx, changing the space as root writes the routes again and reloads nginx when setup installed them (item 12); otherwise run item 12 again. On Apache, `.htaccess` changes take effect immediately.
 
 ## API overview
 

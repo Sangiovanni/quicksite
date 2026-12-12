@@ -12,6 +12,12 @@ class AdminRouter {
     private array $params = [];
     private ?string $workflowId = null;  // For workflow routing
     /**
+     * Is the address the panel's entry: /admin/ bare, or its script named outright
+     * (/admin/index.php)? Neither names a page. dispatch() answers the routes page
+     * there, on nginx, to nobody signed in.
+     */
+    private bool $atEntry = false;
+    /**
      * The admin URL namespace — the ONLY first segments that are pages.
      *
      * This list is read: without it the router would be
@@ -107,6 +113,14 @@ class AdminRouter {
             array_shift($parts);
         }
         
+        // The panel's entry: the bare address, or the entry script named outright,
+        // which is the one address a server block without QuickSite's routes always
+        // delivers. Neither names a page.
+        if (count($parts) === 1 && $parts[0] === 'index.php') {
+            $parts = [];
+        }
+        $this->atEntry = empty($parts) || (count($parts) === 1 && $parts[0] === '');
+
         // First segment is the page
         if (!empty($parts) && $parts[0] !== '') {
             $this->page = array_shift($parts);
@@ -456,6 +470,22 @@ class AdminRouter {
             $this->redirect('ai-connections');
         }
 
+        // THE ROUTES PAGE. nginx reads no .htaccess file: its routes come from the
+        // operator's setup script, and the panel's entry is the one address that
+        // reaches this script whether or not the server block holds them. The
+        // redirects below would then send the browser to an address nginx answers
+        // with its own 404. So on nginx, nobody signed in gets a small page here that
+        // asks each namespace's route from the browser, goes on to the sign-in or
+        // first-run page when they all answer, and says which are missing and what
+        // the operator runs when one does not. It writes nothing. Someone signed in
+        // came through a route already and never sees it.
+        if ($this->atEntry && !$this->isAuthenticated()) {
+            require_once SECURE_FOLDER_PATH . '/src/functions/NginxConfig.php';
+            if (qs_server_is_nginx()) {
+                $this->renderRoutesCheck();
+            }
+        }
+
         // FIRST RUN. While the first account waits there is nobody to sign in
         // as, so every admin URL lands on the first-run page instead of a sign-in
         // form that cannot work. The moment an account exists the page is dead:
@@ -549,6 +579,27 @@ class AdminRouter {
 
         // Load the appropriate template
         $this->render();
+    }
+
+    /**
+     * The routes page (dispatch() says when): its own document, outside the
+     * layout, whose scripts are the signed-in panel's. The page goes on to where
+     * the redirects of dispatch() would have led: the first-run page while the
+     * first account waits, the sign-in page otherwise. The body size it shows is
+     * what the PHP serving this request needs nginx to accept: the figure setup's
+     * nginx item asks for, which the command-line PHP may not know.
+     */
+    private function renderRoutesCheck(): never {
+        header('Cache-Control: no-store');
+        require_once SECURE_FOLDER_PATH . '/admin/functions/AdminHelper.php';
+        require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
+        $lang = AdminTranslation::getInstance();
+        $baseUrl = rtrim(BASE_URL, '/');
+        $continueUrl = $this->url($this->needsFirstRun() ? 'setup' : 'login');
+        $namespaces = qs_nginx_namespaces();
+        $bodySize = qs_nginx_client_max_body_size();
+        require SECURE_FOLDER_PATH . '/admin/templates/routes-check.php';
+        exit;
     }
 
     /**

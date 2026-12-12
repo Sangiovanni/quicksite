@@ -216,7 +216,9 @@ secure/cache/membership/
 secure/exports/
 secure/projects/*/exports/
 
-# Nginx config (auto-generated per install)
+# nginx routes written inside the installation. Nothing writes them there: setup
+# installs the routes outside the QuickSite folder, or prints them. The folder
+# stays ignored for an installation that still holds one.
 secure/nginx/
 
 # Custom workflows (user-created, not shipped with QuickSite)

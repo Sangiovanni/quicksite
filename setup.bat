@@ -30,10 +30,13 @@ REM   9. Default language     - the language a new project starts in
 REM  10. Idle sign-out        - how long the panel may go unused before it signs
 REM                             you out
 REM  11. Embed security page  - show the embed policy's page in the panel?
+REM  12. nginx routes         - print the routes nginx needs, to paste into a
+REM                             server block
 REM
 REM Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5
 REM and 7-11 write config files under the secure folder: items 5 and 10 the
-REM account settings, user\settings\accounts.php. Item 6 only reads.
+REM account settings, user\settings\accounts.php. Item 6 only reads, and item
+REM 12 only prints.
 REM
 REM Before anything else, it checks the PHP version: older than 8.3, it stops.
 REM
@@ -53,10 +56,11 @@ setlocal enabledelayedexpansion
 REM ==========================================================
 REM The PHP floor - checked before anything is written
 REM ==========================================================
-REM QuickSite needs PHP 8.3 or later. This script runs no PHP of its own, so it
-REM asks the php on the PATH - or the one the PHP variable names - for its
-REM version, and stops at once when it is older, before any file below is
-REM written. That is the command-line PHP: the web server's own may be a
+REM QuickSite needs PHP 8.3 or later. This script asks the php on the PATH - or
+REM the one the PHP variable names - for its version, and stops at once when it
+REM is older, before any file below is written. Item 12 runs QuickSite's routes
+REM generator with that same php, and nothing else here runs PHP.
+REM That is the command-line PHP: the web server's own may be a
 REM separate install, which is why the README asks for a patched release of
 REM the branch either way. Only the floor is checked here: patch numbers change
 REM with every advisory, so they live in the README.
@@ -182,6 +186,7 @@ echo     8^) Offer / withhold the command console ^(/admin/command^)
 echo     9^) Default language for new projects
 echo    10^) Idle sign-out ^(how long the panel may go unused^)
 echo    11^) Show / hide the Embed Security page ^(/admin/embed-security^)
+echo    12^) Print the nginx routes ^(to paste into a server block^)
 echo     q^) Finish
 echo.
 set "CHOICE="
@@ -198,6 +203,7 @@ if "!CHOICE!"=="8" goto :go_console
 if "!CHOICE!"=="9" goto :go_deflang
 if "!CHOICE!"=="10" goto :go_idle
 if "!CHOICE!"=="11" goto :go_embed
+if "!CHOICE!"=="12" goto :go_nginx
 if /i "!CHOICE!"=="q" goto :finish
 if "!CHOICE!"=="" goto :finish
 echo   Unknown choice: !CHOICE!
@@ -262,6 +268,11 @@ call :item_embed
 call :pause_menu
 goto :menu
 
+:go_nginx
+call :item_nginx
+call :pause_menu
+goto :menu
+
 REM ==========================================================
 REM Finish
 REM ==========================================================
@@ -287,11 +298,11 @@ echo.
 echo   Next steps:
 echo     1. Point your vhost DocumentRoot at the public folder
 echo     2. Restart your web server
-echo     3. Load http://your-domain/admin/ once - this creates the config
-echo        files and writes your setup key
-echo     4. On nginx: the page that appears tells you which file to include
-echo        in your server block; add it and reload nginx. On Apache: nothing
-echo        to do.
+echo     3. On nginx: choose item 12 and paste the routes it prints, with the
+echo        block it names, into your server block. On Apache: nothing to do.
+echo     4. Load http://your-domain/admin/ once - this creates the config
+echo        files and writes your setup key. On nginx that page first checks
+echo        the routes from your browser, and says which one is missing.
 echo     5. Run setup.bat again and choose item 6 to read your setup key,
 echo        then create your first account on the /admin/ page.
 echo.
@@ -689,6 +700,84 @@ goto :eof
 goto :eof
 
 REM ==========================================================
+REM Item 12 - the nginx routes, printed
+REM ==========================================================
+REM nginx reads no .htaccess file: its routes are location blocks, written by ONE
+REM generator, QuickSite's own (generate_nginx_config, NginxConfig.php in the
+REM secure folder). This item runs it with the php checked above and prints what
+REM it writes, to paste inside a server block. It writes nothing and reloads
+REM nothing: on a Linux server, setup.sh run as root installs the routes in a
+REM file only root writes, outside the QuickSite folder, and reloads nginx.
+REM
+REM The size is checked by the generator itself, which refuses one nginx could
+REM not read. No exclamation mark in the PHP below: delayed expansion would eat it.
+:item_nginx
+echo.
+echo nginx routes
+echo.
+echo   nginx reads no .htaccess file, so QuickSite's routes are given to it as
+echo   location blocks. This prints them, to paste inside your server { } block.
+echo   An Apache server needs none of this.
+echo.
+if not defined QS_PHP (
+    echo   X No php command was found, and the routes are written by QuickSite's own
+    echo     generator. Name one before setup.bat:
+    echo       Command Prompt:  set PHP=C:\path\to\php.exe
+    echo       PowerShell:      $env:PHP = 'C:\path\to\php.exe'
+    goto :eof
+)
+if not exist "!SECURE_DIR!\src\functions\NginxConfig.php" (
+    echo   X The routes generator is not where it belongs:
+    echo     !SECURE_DIR!\src\functions\NginxConfig.php
+    goto :eof
+)
+echo   nginx refuses a request body above its own limit before PHP runs, and its
+echo   default is 1 MB. The limit belongs one megabyte above the post_max_size of
+echo   the PHP that SERVES the site. The panel's routes page shows that figure
+echo   (/admin/ on nginx, signed out). Leave the answer empty to take the figure
+echo   of the php on this command line, which may read another php.ini.
+echo.
+set "NGINX_SIZE="
+set /p "NGINX_SIZE=  Largest request body, as nginx writes it (51m), or Enter: "
+echo.
+echo   ---- paste inside server { } ----------------------------------------
+call "!QS_PHP!" -d display_errors=stderr -d display_startup_errors=0 -r "require $argv[1]; echo generate_nginx_config($argv[2], strlen($argv[3]) ? $argv[3] : null);" -- "!SECURE_DIR!\src\functions\NginxConfig.php" "!PUBLIC_SPACE!" "!NGINX_SIZE!" 2>nul
+if errorlevel 1 goto :nginx_refused
+echo   ---------------------------------------------------------------------
+echo.
+echo   Your server { } block needs three things, all required: the routes above,
+echo   pasted, and the two below. The client_max_body_size line goes in the
+echo   server block itself, or inside its location ~ \.php$ block: the routes
+echo   carry the same line, but nginx applies the limit of every location a
+echo   request passes, and an upload ends in the block that runs PHP. The named
+echo   location's fastcgi_pass line is copied from that location ~ \.php$ block.
+echo.
+REM The server block's own body-size line: the size typed, else the one the
+REM generator took, which this same php computes.
+call "!QS_PHP!" -d display_errors=stderr -d display_startup_errors=0 -r "require $argv[1]; echo '      client_max_body_size ', (strlen($argv[2]) ? $argv[2] : qs_nginx_client_max_body_size()), ';', PHP_EOL;" -- "!SECURE_DIR!\src\functions\uploadLimits.php" "!NGINX_SIZE!" 2>nul
+echo.
+echo       location @quicksite_project {
+echo           include        fastcgi_params;
+if defined PUBLIC_SPACE (
+    echo           fastcgi_param  SCRIPT_FILENAME $document_root/!PUBLIC_SPACE!/p/index.php;
+) else (
+    echo           fastcgi_param  SCRIPT_FILENAME $document_root/p/index.php;
+)
+echo           fastcgi_pass   COPY_THIS_FROM_YOUR_OWN_php_BLOCK;
+echo       }
+echo.
+echo   Leave SCRIPT_FILENAME as printed: nothing of the request goes into it.
+echo   Then test and reload nginx, and open /admin/ in a browser: signed out, the
+echo   panel checks every route from the browser.
+goto :eof
+
+:nginx_refused
+echo.
+echo   X The routes could not be generated. A size is a number, or a number and
+echo     k, m or g, as in 51m.
+goto :eof
+
+REM ==========================================================
 REM Landing page - first launch only, and only into an empty root
 REM ==========================================================
 REM QuickSite serves nothing at the web root by design, so a brand-new install
@@ -894,14 +983,16 @@ echo     $oldParent = Split-Path $oldParent >> "%PS_SEC_TEMP%"
 echo   } else { break } >> "%PS_SEC_TEMP%"
 echo } >> "%PS_SEC_TEMP%"
 echo Write-Host "  + Renamed to $name" >> "%PS_SEC_TEMP%"
-REM The vhost holds an ABSOLUTE include pointing INTO the secure folder, so a
-REM rename moves that file out from under it and nginx refuses the next reload.
-REM The failure surfaces later, when nobody connects it back to this menu.
-echo Write-Host "" >> "%PS_SEC_TEMP%"
-echo Write-Host "  ! nginx: your vhost still points at the OLD folder." >> "%PS_SEC_TEMP%"
-echo Write-Host "    Update the include line in your server block to:" >> "%PS_SEC_TEMP%"
-echo Write-Host "      include $dest\nginx\dynamic_routes.conf;" >> "%PS_SEC_TEMP%"
-echo Write-Host "    then reload nginx. An Apache install needs nothing here." >> "%PS_SEC_TEMP%"
+REM nginx: the routes item 12 prints name nothing of this folder, so a rename
+REM changes nothing there. A server block set up by an earlier version may still
+REM include a routes file INSIDE the secure folder, which has now moved.
+echo if (Test-Path (Join-Path $dest 'nginx\dynamic_routes.conf')) { >> "%PS_SEC_TEMP%"
+echo   Write-Host "" >> "%PS_SEC_TEMP%"
+echo   Write-Host "  ! nginx: this installation holds a routes file of an earlier version" >> "%PS_SEC_TEMP%"
+echo   Write-Host "    (nginx\dynamic_routes.conf in the secure folder). If your server block" >> "%PS_SEC_TEMP%"
+echo   Write-Host "    includes it, that line names a folder that moved: run item 12, paste" >> "%PS_SEC_TEMP%"
+echo   Write-Host "    the routes it prints in its place, then delete that nginx folder." >> "%PS_SEC_TEMP%"
+echo } >> "%PS_SEC_TEMP%"
 echo exit 0 >> "%PS_SEC_TEMP%"
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_SEC_TEMP%" <nul
@@ -1035,26 +1126,20 @@ echo     $c = $c -replace 'FallbackResource .*', ('FallbackResource ' + $pair.Fa
 echo     [IO.File]::WriteAllText($pair.File, $c, (New-Object System.Text.UTF8Encoding $false)) >> "%PS_SPACE_TEMP%"
 echo   } >> "%PS_SPACE_TEMP%"
 echo } >> "%PS_SPACE_TEMP%"
-echo # nginx: drop the stale routing config, do NOT rewrite it here. The >> "%PS_SPACE_TEMP%"
-echo # generator lives in ONE place - secure/src/functions/NginxConfig.php - >> "%PS_SPACE_TEMP%"
-echo # and init.php recreates the file on the next page load. This script used >> "%PS_SPACE_TEMP%"
-echo # to keep its own copy of that generator, which silently went stale. >> "%PS_SPACE_TEMP%"
-echo $nginxConf = Join-Path ('!SECURE_DIR!' -replace '/','\') 'nginx\dynamic_routes.conf' >> "%PS_SPACE_TEMP%"
-echo if (Test-Path $nginxConf) { >> "%PS_SPACE_TEMP%"
-echo   Remove-Item $nginxConf -Force >> "%PS_SPACE_TEMP%"
-echo   Write-Host '  + Removed the old nginx routing config' >> "%PS_SPACE_TEMP%"
-echo   Write-Host '  ! nginx: load any page once - that regenerates it for the new' >> "%PS_SPACE_TEMP%"
-echo   Write-Host '    prefix. Reload nginx after that, not before.' >> "%PS_SPACE_TEMP%"
-REM The regenerated include cannot reach the ONE block that lives in the vhost:
-REM location @quicksite_project carries the URL prefix inside SCRIPT_FILENAME and
+echo # nginx: the routes carry the URL space, and this script keeps no copy of >> "%PS_SPACE_TEMP%"
+echo # them: the generator lives in ONE place, NginxConfig.php in the secure >> "%PS_SPACE_TEMP%"
+echo # folder, and item 12 prints what it writes. Apache needs nothing here. >> "%PS_SPACE_TEMP%"
+echo Write-Host '' >> "%PS_SPACE_TEMP%"
+echo Write-Host '  ! nginx: the routes carry the URL space. Run item 12 again and paste' >> "%PS_SPACE_TEMP%"
+echo Write-Host '    what it prints over the routes in your server block.' >> "%PS_SPACE_TEMP%"
+REM The routes cannot carry the ONE block that lives in the server block:
+REM location @quicksite_project holds the URL prefix inside SCRIPT_FILENAME and
 REM is pasted by hand, because it needs a fastcgi_pass only the operator knows.
-REM Left stale, every /p/ request posts at an entry point that is not there.
-echo   Write-Host '' >> "%PS_SPACE_TEMP%"
-echo   Write-Host '  ! nginx: also update the block you pasted by hand.' >> "%PS_SPACE_TEMP%"
-echo   Write-Host '    location @quicksite_project must read:' >> "%PS_SPACE_TEMP%"
-echo   if ($newSpace) { Write-Host "      fastcgi_param SCRIPT_FILENAME `$document_root/$newSpace/p/index.php;" } else { Write-Host "      fastcgi_param SCRIPT_FILENAME `$document_root/p/index.php;" } >> "%PS_SPACE_TEMP%"
-echo   Write-Host '    Miss it and /p/ answers a bare File-not-found while /admin/ works.' >> "%PS_SPACE_TEMP%"
-echo } >> "%PS_SPACE_TEMP%"
+REM Left stale, every /p/ request is handed an entry point that is not there.
+echo Write-Host '  ! nginx: also update the block you pasted by hand.' >> "%PS_SPACE_TEMP%"
+echo Write-Host '    location @quicksite_project must read:' >> "%PS_SPACE_TEMP%"
+echo if ($newSpace) { Write-Host "      fastcgi_param SCRIPT_FILENAME `$document_root/$newSpace/p/index.php;" } else { Write-Host "      fastcgi_param SCRIPT_FILENAME `$document_root/p/index.php;" } >> "%PS_SPACE_TEMP%"
+echo Write-Host '    Miss it and /p/ answers a bare File-not-found while /admin/ works.' >> "%PS_SPACE_TEMP%"
 echo if ($newSpace) { Write-Host "  + Space set: $newSpace" } else { Write-Host '  + Space removed - serving from the root' } >> "%PS_SPACE_TEMP%"
 echo exit 0 >> "%PS_SPACE_TEMP%"
 

@@ -4,8 +4,8 @@
 // helper lives — but utilsManagement's own body requires SECURE_FOLDER_PATH, so
 // requiring it unconditionally makes THIS file unloadable outside a booted
 // engine. It has to be loadable: qs_nginx_client_max_body_size() below is
-// called by the nginx config generator, and README documents a standalone
-// `php -r` invocation of that generator with no constants defined at all.
+// called by the nginx routes generator, and the setup scripts run that
+// generator from the command line (`php -r`), with no constant defined at all.
 //
 // Conditional, therefore, and NOT lazy-inside-the-functions: every engine
 // caller has the constant, so they load exactly what they always loaded and
