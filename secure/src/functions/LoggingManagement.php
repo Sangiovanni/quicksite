@@ -225,17 +225,35 @@ function qs_log_redact_secrets(array $body, int $depth = 0): array {
 }
 
 /**
+ * Replace each of a command's secret parameters (secretParameters.php, the one
+ * list) whole, in a body or in a query string about to be logged.
+ *
+ * The key-name pattern below cannot know that a map an author fills (the extra
+ * headers of a test call, its body) holds a key or a password under a name of
+ * the author's own choosing. The list says which parameters are secrets,
+ * whatever is written inside them: the entry records that one was sent, never
+ * what it held.
+ */
+function qs_log_drop_secret_parameters(string $command, array $values): array {
+    require_once __DIR__ . '/secretParameters.php';
+    foreach (qs_secret_parameters($command) as $name) {
+        if (array_key_exists($name, $values)) {
+            $values[$name] = '[redacted]';
+        }
+    }
+    return $values;
+}
+
+/**
  * Sanitize a request body for logging — DENY BY DEFAULT.
  *
- * This used to be an allowlist keyed by COMMAND with `default: return $body`, so
- * every command not explicitly named logged its body verbatim and a NEW command
- * carrying a credential was exposed the moment it shipped — no edit here, no
- * warning. That is how cleartext passwords reached the command log.
- *
- * The rule is now inverted and command-independent: credential-shaped keys are
- * redacted for EVERY command, always, at every depth. The per-command cases below
- * only RESHAPE bulky bodies; the universal redaction runs last, so no case can
- * bypass it — including any case added later.
+ * The rule is command-independent: credential-shaped keys are redacted for
+ * EVERY command, always, at every depth. A list keyed by command with the body
+ * logged verbatim for every command not named would expose a NEW command
+ * carrying a credential the moment it shipped, with no edit here and no
+ * warning. The per-command cases below only RESHAPE bulky bodies; the command's
+ * own secret parameters are then replaced whole, and the universal redaction
+ * runs last, so no case can bypass it — including any case added later.
  */
 function sanitizeLogBody(string $command, array $body): ?array {
     if (in_array($command, QS_LOG_SKIP_BODY_COMMANDS, true)) {
@@ -268,7 +286,7 @@ function sanitizeLogBody(string $command, array $body): ?array {
     }
 
     // The gate every body passes through, whatever the command.
-    return qs_log_redact_secrets($body);
+    return qs_log_redact_secrets(qs_log_drop_secret_parameters($command, $body));
 }
 
 /**
@@ -315,7 +333,7 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
         $out['url'] = array_values($urlParams);
     }
     if ($query !== []) {
-        $out['query'] = qs_log_redact_secrets($query);
+        $out['query'] = qs_log_redact_secrets(qs_log_drop_secret_parameters($command, $query));
     }
     return $out === [] ? null : $out;
 }

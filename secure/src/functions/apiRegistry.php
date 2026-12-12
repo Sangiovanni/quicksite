@@ -181,6 +181,42 @@ if (!defined('QS_API_AUTH_TYPES')) {
     define('QS_API_RESERVED_HEADERS', ['host', 'content-length', 'transfer-encoding', 'connection', 'authorization', 'cookie']);
 }
 
+if (!defined('QS_API_AUTH_KEYS')) {
+    /**
+     * The keys of an auth object, and of its `csrf`: every one a runtime reads. An auth object names WHERE a
+     * credential is kept (a storage key, a cookie's name), never the credential: it is stored in a registry
+     * that travels in every export, and it is written into the page's script (qs-api-config.js), which any
+     * visitor reads. A key outside these lists is therefore neither stored nor published
+     * (qs_api_auth_known()).
+     */
+    define('QS_API_AUTH_KEYS', ['type', 'tokenSource', 'csrf', 'refreshEndpoint', 'refreshTokenSource',
+        'refreshTokenBodyField', 'responseTokenPath', 'responseRefreshTokenPath']);
+    define('QS_API_AUTH_CSRF_KEYS', ['from', 'to']);
+}
+
+if (!function_exists('qs_api_auth_known')) {
+    /**
+     * An auth object with the keys a runtime reads and no other (QS_API_AUTH_KEYS), its `csrf` likewise.
+     * Asked where an auth object is stored (ApiEndpointManager, an API's and an endpoint's own) and again
+     * where it is written into the page's script, because a registry also arrives by import or by hand.
+     * A value that is no object is answered as it is: it means nothing, and no call goes out under it.
+     *
+     * @param mixed $auth
+     * @return mixed
+     */
+    function qs_api_auth_known($auth)
+    {
+        if (!is_array($auth)) {
+            return $auth;
+        }
+        $known = array_intersect_key($auth, array_flip(QS_API_AUTH_KEYS));
+        if (isset($known['csrf']) && is_array($known['csrf'])) {
+            $known['csrf'] = array_intersect_key($known['csrf'], array_flip(QS_API_AUTH_CSRF_KEYS));
+        }
+        return $known;
+    }
+}
+
 if (!function_exists('qs_http_header_value_is_safe')) {
     /** May a header carry this value? A CR or an LF would end its line and start another, a NUL cuts it short. */
     function qs_http_header_value_is_safe(string $value): bool
@@ -225,6 +261,39 @@ if (!function_exists('qs_cookie_name_is_engine')) {
         $name = strtolower($name);
         $prefixes = defined('QS_BUILD_VERSION') ? QS_ENGINE_COOKIE_PREFIXES : array_merge(QS_ENGINE_COOKIE_PREFIXES, QS_GUARDED_COOKIE_PREFIXES);
         foreach ($prefixes as $prefix) {
+            if (strncmp($name, $prefix, strlen($prefix)) === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+if (!function_exists('qs_cookie_name_is_reserved')) {
+    /**
+     * Is this a name an author may not give a cookie? A name QuickSite's own cookies take: one that starts
+     * with `qs_` or `qsp_` (QS_ENGINE_COOKIE_PREFIXES), once a leading `__Host-` or `__Secure-` is set aside,
+     * compared without case as qs_cookie_name_is_engine() compares, and for its reason.
+     *
+     * Asked where a cookie is NAMED, on every surface alike: the CSRF cookie of an API's auth
+     * (ApiEndpointManager::validateAuth(), and `applyCsrf()` in qs.js, which reads a registry that arrived
+     * by import or by hand), a cookie declared in the storage registry (validateStorageItem()). It is
+     * narrower than qs_cookie_name_is_engine(), which decides what a server call may carry: there every
+     * `__Host-` and `__Secure-` cookie of the installation's host stays home, while here those two prefixes
+     * are an author's to use (`__Host-csrf` is their own server's cookie, a site's `__Secure-…` cookie
+     * belongs in its registry). They are looked through, not reserved, because the installation's session
+     * cookie is `__Host-qs_session` over HTTPS.
+     */
+    function qs_cookie_name_is_reserved(string $name): bool
+    {
+        $name = strtolower($name);
+        foreach (QS_GUARDED_COOKIE_PREFIXES as $guard) {
+            if (strncmp($name, $guard, strlen($guard)) === 0) {
+                $name = substr($name, strlen($guard));
+                break;
+            }
+        }
+        foreach (QS_ENGINE_COOKIE_PREFIXES as $prefix) {
             if (strncmp($name, $prefix, strlen($prefix)) === 0) {
                 return true;
             }

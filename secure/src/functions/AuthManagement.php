@@ -1459,35 +1459,48 @@ function handleCors(?string $origin): bool {
  */
 function handlePreflightRequest(): void {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-    
+
     if (handleCors($origin)) {
         http_response_code(204); // No Content
         exit;
-    } else {
-        http_response_code(403);
-        header('Content-Type: application/json');
-        echo json_encode([
-            'status' => 403,
-            'code' => 'cors.origin_not_allowed',
-            'message' => 'Origin not allowed by CORS policy'
-        ]);
-        exit;
     }
+    qs_cors_refuse();
+}
+
+/**
+ * Answer a request whose origin the CORS settings refuse, and end it: the
+ * request itself (public/management/index.php) or its preflight.
+ *
+ * The API's one answer, built by ApiResponse like every other refusal. It
+ * repeats nothing of the Origin header: what a client sent is not printed back,
+ * and a header that is not valid UTF-8 could not be encoded at all. The hint
+ * names the settings' file by its placeholder, the same on every installation,
+ * because this answer goes out before anyone is recognized.
+ */
+function qs_cors_refuse(): never {
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+
+    ApiResponse::create(403, 'cors.origin_not_allowed')
+        ->withMessage('Origin not allowed by CORS policy')
+        ->withData(['hint' => 'Add this origin to allowed_origins in <secure>/management/config/cors.php'])
+        ->send();
+    exit;
 }
 
 /**
  * Send 401 Unauthorized response.
  *
- * ⚠ BUILT BY ApiResponse, not by hand. Both refusal helpers below used to
- * compose their own array and `echo json_encode(...)`, which cost three things:
- * the response bypassed `qs_scrub_path_string()`, so any path that reached a
- * refusal message would have travelled out unrewritten; it bypassed the
- * envelope's own rules (a missing message became a silent empty string rather
- * than a reported 500); and it bypassed `ApiResponse`'s beforeSend callback, so
- * no refusal could ever be logged no matter what the logging gate said.
+ * ⚠ BUILT BY ApiResponse, not by hand, as the refusal below is: an answer
+ * composed with `echo json_encode(...)` would go round `qs_scrub_path_string()`,
+ * so a path that reached its message would travel out unrewritten; round the
+ * envelope's own rules (a missing message is a reported 500, never a silent
+ * empty string); and round `ApiResponse`'s beforeSend callback, so it could
+ * never be logged whatever the logging gate said.
  *
- * The hint travels under `data`, where every other command puts one. There is
- * no top-level `hint` field on the envelope any more.
+ * The hint travels under `data`, where every command puts one: the envelope has
+ * no top-level `hint`. The challenge HTTP asks a 401 to carry names the scheme
+ * alone, Bearer, how a client sends a session's token: no realm, so no name of
+ * the product is there to go stale.
  *
  * The record goes to the SECURITY log, not the command log: an unauthenticated
  * caller has no user and no project, so the per-project trail has no bucket for
@@ -1518,7 +1531,7 @@ function sendUnauthorizedResponse(
         'reason'  => $code,
     ]);
 
-    header('WWW-Authenticate: Bearer realm="Template Vitrine Management API"');
+    header('WWW-Authenticate: Bearer');
 
     $data = [];
     if ($hint) {
@@ -1536,7 +1549,7 @@ function sendUnauthorizedResponse(
  * Send 403 Forbidden response (for permission denied).
  *
  * The denied command travels under `data`, like every other payload — see the
- * note on sendUnauthorizedResponse for why these are no longer hand-composed.
+ * note on sendUnauthorizedResponse for why these are not hand-composed.
  *
  * This one is NOT logged here: it happens after the dispatcher has resolved the
  * caller and the project, so `ApiResponse`'s beforeSend callback records it in

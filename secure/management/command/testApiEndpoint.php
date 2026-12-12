@@ -19,7 +19,11 @@
  * 
  * Makes an actual HTTP request to the external API endpoint.
  * Returns the response status, headers, and body. The request it reports shows the
- * credential it sent masked.
+ * credential it sent masked, and every extra header's value masked with it.
+ *
+ * `authToken`, `headers` and `testData` are secret parameters (secretParameters.php):
+ * they are read from the body alone, a request that carries one in its address is
+ * refused before this command runs, and the command log records none of them.
  * 
  * ⚠️ Security: This endpoint makes server-side requests to external URLs.
  * Only registered endpoints can be tested - no arbitrary URLs allowed.
@@ -171,7 +175,10 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
     // If no authToken provided, we skip auth - the test will likely fail but that's informative
 
     // Add the endpoint's own headers and the request's, each held to the rule a real call is held to.
-    foreach ([$endpoint['headers'] ?? null, $extraHeaders] as $map) {
+    // A header the request itself adds may carry a key (it is a secret parameter of this command,
+    // secretParameters.php): the answer shows that it was sent, never what it held. The endpoint's
+    // own headers are the registry's, which holds no credential, and are shown as they are.
+    foreach ([[$endpoint['headers'] ?? null, false], [$extraHeaders, true]] as [$map, $fromRequest]) {
         $headerProblem = qs_api_header_map_problem($map, $auth);
         if ($headerProblem !== null) {
             return ApiResponse::create(400, 'api.error.invalid_parameter')
@@ -179,6 +186,9 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
         }
         foreach ($map ?? [] as $key => $value) {
             $headers[$key] = $value;
+            if ($fromRequest) {
+                $maskedHeaders[$key] = '***';
+            }
         }
     }
 
@@ -222,9 +232,14 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
         $duration = round(($endTime - $startTime) * 1000); // ms
         
         if ($response === false) {
+            $errno = curl_errno($ch);
             $error = curl_error($ch);
+            $verifyResult = (int) curl_getinfo($ch, CURLINFO_SSL_VERIFYRESULT);
             curl_close($ch);
-            
+            // A certificate failure is said in the outbound policy's words (tlsFailure()): curl's
+            // own text for a list of authorities it cannot read names that file on the server.
+            $error = OutboundUrlPolicy::tlsFailure($errno, $error, $verifyResult, (string) $ssrf['host']) ?? $error;
+
             return ApiResponse::create(502, 'api.error.external_request_failed')
                 ->withMessage("Request failed: $error")
                 ->withData([
@@ -300,8 +315,11 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
             ]);
             
     } catch (Exception $e) {
+        // What PHP itself wrote goes to the error log; the answer says it only on a development
+        // installation (qs_safe_error_message()).
+        require_once SECURE_FOLDER_PATH . '/src/functions/errorHygiene.php';
         return ApiResponse::create(500, 'api.error.internal_error')
-            ->withMessage('Error testing endpoint: ' . $e->getMessage());
+            ->withMessage('Error testing endpoint: ' . qs_safe_error_message($e, 'testApiEndpoint'));
     }
 }
 

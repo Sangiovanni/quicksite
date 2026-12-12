@@ -17101,3 +17101,97 @@ beta.12. Code: `secure/src/functions/projectLanguage.php` (`qs_project_is_multil
 **Alternatives considered**: the whole page deleted, as before, with the question saying so plainly (the author's own parts lost to one confirmation).
 
 **Source**: the 1.0.0 line, the policy pages' design round of 2026-12-11, ruled by Sangio ("Yes, as proposed"). Code: `secure/src/functions/policyPageHelpers.php` (`policyDeleteGenerated()`, `policyRemoveBlocks()`, `policyHoldsOwnParts()`, `policyPageOwnParts()`, `POLICY_WRAPPER_TAGS`), `secure/src/functions/consentLayerHelpers.php` (`consentBannerLinkPolicy()`), `secure/management/command/deleteCookiePolicy.php`, `deletePrivacyPolicy.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.10 and §9.11, the two commands' `help` entries.
+
+### A build is marked complete only once it has passed its last check (locked 2026-12-11)
+
+**Decision**: `build_manifest.json`, whose presence marks a build complete (`qs_build_is_complete()`), is composed before the size, quota and servability checks and written after the last of them. Its bytes count in the size those checks judge; its write is checked, and a failed one ends the build like any failure (`500 server.file_write_failed`); `abort_build()` and the shutdown hook take it off a build they abandon before they remove the folder (`build_unmark_complete()`). A folder whose removal fails therefore reads incomplete and is never downloaded; should even the manifest's removal fail, the answer's `data.warning` says the folder reads complete and is not. The manifest names nothing of the installation that made the build, and `getBuild` answers no `source` block a manifest holds.
+
+**Reasoning**: The manifest was written before three refusals, so a refused build whose removal failed read complete and downloaded — with the OAuth secrets when the build had been asked to carry them — while the code's comments said it was written last. Written after the last check, those comments and *One build per project, and a second build is refused rather than overwriting* (above) hold as written; the belt in `abort_build()` keeps them true if a check is ever added after the write. The manifest travels in every downloaded build and `getBuild` answers it to every role, so it carries no folder name of the server it came from.
+
+**Alternatives considered**: deleting the manifest in `abort_build()` alone (a request stopped by a fatal error between the write and the last check would still leave a complete-looking build); a separate marker beside the manifest (two files saying one thing).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11. Code: `secure/management/command/build.php` (`build_unmark_complete()`, `abort_build()`, step 6b), `getBuild.php`, `secure/src/functions/utilsManagement.php` (`qs_build_is_complete()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §11.3 and §11.4, the `build` and `getBuild` `help` entries.
+
+### A refused origin is answered in the API's ordinary envelope, repeating nothing of the header (locked 2026-12-11)
+
+**Decision**: A request from an origin the CORS settings refuse, and its preflight, are answered by one function, `qs_cors_refuse()`, through `ApiResponse`: `403 cors.origin_not_allowed`, the message *Origin not allowed by CORS policy*, and `data.hint` naming `<secure>/management/config/cors.php`. Nothing of the `Origin` header is in the answer.
+
+**Reasoning**: The two refusals were written by hand outside the envelope, `origin` and `hint` at the top level, which *A refusal is an ordinary envelope: no field lives outside `data`* (above) rules out everywhere; and the request's copy repeated the header, so one that was not valid UTF-8 could not be encoded and answered a 403 with an empty body. A client gains nothing from its own header sent back.
+
+**Alternatives considered**: keeping `origin` inside `data`, its bytes checked first (an echo nobody reads).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11. Code: `secure/src/functions/AuthManagement.php` (`qs_cors_refuse()`, `handlePreflightRequest()`), `public/management/index.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Response shape*, *Authentication*), `help`'s `cors`.
+
+### A 401 names the scheme alone (locked 2026-12-11)
+
+**Decision**: Every `401` carries `WWW-Authenticate: Bearer` and nothing more: a command's (`sendUnauthorizedResponse()`), the account door's, and the panel's three JSON entries' (`qs_admin_json_boot()`), which sent no challenge.
+
+**Reasoning**: HTTP asks a 401 to carry a challenge, and the scheme is what a client needs: the session's token travels as `Authorization: Bearer`. The realm named a product by a name it no longer has; with none, no name is left to go stale.
+
+**Alternatives considered**: a realm with today's name (one more string to keep in step, read by nobody).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11. Code: `secure/src/functions/AuthManagement.php`, `secure/admin/functions/adminJsonEndpoint.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Authentication*), `help`'s `authentication.unauthorized`.
+
+### An answer writes the two folders a deployment renames as `<secure>` and `<public>` (locked 2026-12-11)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *Paths in a response are relative, scrubbed at one chokepoint, in every environment* (locked 2026-08-07), whose path elsewhere under the installation "with its real folder names" this replaces; the one chokepoint, and its being the same in every environment, stand.
+
+**Decision**: The one rule every answer passes through (`qs_scrub_path_string()`, `publicPaths.php`) writes a path under the secure folder as `<secure>/…` and one under the public folder as `<public>/…`, the words `help` uses (`QS_PATH_SECURE`, `QS_PATH_PUBLIC`); a file of the project stays relative to the project, another file of the installation relative to its top folder. Each folder is known under the spelling it was configured with and under the one the filesystem resolves, so an installation reached through a link answers the same. A command that writes such a path itself takes the placeholder from the constant, never a name glued from `SECURE_FOLDER_NAME`. What leaves the server in a file names nothing of it either: a build's manifest no folder names, an export's `export_info.json` no PHP version. PHP's or curl's own text is said in a fixed sentence (`qs_safe_error_message()`, `OutboundUrlPolicy::tlsFailure()`), the text itself kept in the error log.
+
+**Reasoning**: The secure folder is renamed at setup so that its name cannot be guessed; an answer that printed it to any member of any project undid that, and a deployment behind a `current` link answered absolute paths. `help` already wrote `<secure>` (*`help` names constants; it never prints their values*, above): an answer now says what `help` says, the same on every installation.
+
+**Alternatives considered**: answering only paths inside the project (a personal snippet, a configuration file and another project are outside it); the public folder left under its real name (one rule for the two folders costs nothing more).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/functions/publicPaths.php`; the commands that wrote the folder's name (`listPages`, `listComponents`, `listProjects`, `createProject`, `cloneProject`, `deleteProject`, `exportProject`, `importProject`); `build.php`, `exportProject.php`, `testApiEndpoint.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*File paths in a response are relative*), `help`'s `paths`.
+
+### A secret is read from a request's body alone, and its parameters are listed in one place (locked 2026-12-11)
+
+**Decision**: `secure/src/functions/secretParameters.php` lists, per command, the parameters that carry a secret: `setOAuthCredentials`' `client_secret`, and `testApiEndpoint`'s `authToken`, `headers` and `testData`. The one reader of a command's parameters answers a request carrying one of them in its query string `400 validation.failed` (`reason: in_query_string`), naming the parameter and repeating nothing, before the command runs; the command log replaces each one whole, whatever it holds; `help` marks it `secret: true`, and the console draws it masked and sends no `GET` command whose secret field is filled. `testApiEndpoint` shows every header its request adds as `***`. A new command that takes a secret lists it there and takes it by `POST`.
+
+**Reasoning**: An address is written to the web server's access log, kept in a browser's history and handed on in a `Referer`, and none of it can be taken back. One command refused its secret in the address by a test of its own while another took three from there, and the log redacted by key name, so an extra header an author named freely was logged as sent. One list, read by the reader, the log, `help` and the console, keeps the four from disagreeing. `testData` is on it because a test of a sign-in endpoint carries a password.
+
+**Alternatives considered**: every write command made `POST`-only (a public API change for a hygiene gain: no write is reachable by `GET` with a cookie alone, the session's token being required); refusing by key name (an author's header has any name); `queryParams` and `pathParams` listed too (the author writes them into the tested address by choice).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/functions/secretParameters.php`, `secure/src/classes/TrimParametersManagement.php` (`refuseSecretInAddress()`), `secure/src/functions/LoggingManagement.php` (`qs_log_drop_secret_parameters()`), `help.php` (`__help_with_scope()`), `public/admin/assets/js/pages/command-form.js`, `public/admin/assets/admin.js`, `testApiEndpoint.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Secret parameters*), [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.17.
+
+### The account door reads a POST's fields from its body alone (locked 2026-12-11)
+
+**Decision**: At the account door a `POST`'s fields are its body's, JSON or a form, and none is read from the address. A `POST` whose address carries a query string is refused at the door's third step, after the origin and the method: `400 request.fields_in_address`, each field of a plain name listed in `errors` and no value repeated. The two `GET` names read their query string.
+
+**Reasoning**: The door knows none of an implementation's fields by name, so it cannot tell a password from any other: it reads none of them from an address, which a web server logs. Refusing rather than ignoring tells a client that sent a password there at once; ignored, the field would be answered missing and the client never told why.
+
+**Alternatives considered**: a query string on a `POST` ignored (silent, as above).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/functions/accountDoor.php` (`qs_account_door_fields()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Authentication*), [ARCHITECTURE.md](ARCHITECTURE.md) §3 (*The account door*).
+
+### A cookie an author names never takes QuickSite's prefixes (locked 2026-12-11)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *A site's storage key may have any name: the reserved namespace is gone* (locked 2026-11-05), whose "no command refuses a storage key for starting `qs_`" this narrows for a key of scope `cookie` (a `localStorage` or `sessionStorage` key may still have any name); and *A token comes from the project's own namespace and nowhere else* (locked 2026-11-05), whose CSRF cookie "named `qsp_…`" this widens.
+
+**Decision**: Where an author names a cookie — an API's CSRF cookie (`auth.csrf.from`), a storage item of scope `cookie` — a name starting `qs_` or `qsp_` is refused, compared without case, once one leading `__Host-` or `__Secure-` is set aside (`qs_cookie_name_is_reserved()`, from `QS_ENGINE_COOKIE_PREFIXES`); a storage cookie's name also holds no `;`, `,` or `=`. `addApi`, `editApi`, `addStorageItem`, `editStorageItem` and the import's gate refuse it, and the page's own script ignores such a CSRF cookie in a registry that arrived by import or by hand (`_cookieNameIsReserved()`, its twin). `qs_cookie_name_is_engine()`, what a server call forwards, is another rule and does not move.
+
+**Reasoning**: Every cookie QuickSite sets starts with one of those prefixes (*A cookie is the engine's by its name's prefix, and the panel's language is a cookie of its own*, above): a site that declared one as its own could list it, gate it behind consent or remove it as if it were the site's, and a CSRF cookie so named would send the engine's own value in a header. The two prefixes a browser guards are looked through, not reserved: `__Host-csrf` is an author's own hardened cookie, and the installation's session cookie is `__Host-qs_session`. *The engine's own cookies never leave a server call, and on `/p/` a visitor's cookies go only to the page's own host* (above) declined to reserve every `qs_` name for forwarding, where the list states exactly what stays; naming a cookie is another act, and there a prefix is the one rule a build can carry.
+
+**Alternatives considered**: `qs_cookie_name_is_engine()` applied whole (it refuses `__Host-` and `__Secure-` names authors really use); the import refusing an archive whose API registry names such a cookie (a first check of that file for one field, where the page's script already refuses it where it would be read).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/functions/apiRegistry.php` (`qs_cookie_name_is_reserved()`), `secure/src/classes/ApiEndpointManager.php` (`validateAuth()`), `secure/src/functions/storageHelpers.php` (`validateStorageItem()`), `secure/src/runtime/qs.js` (`applyCsrf()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §6, §9.5 and §9.10.
+
+### An API's auth keeps the keys a runtime reads and no other (locked 2026-12-11)
+
+**Decision**: An auth object, an API's or an endpoint's own, keeps `type`, `tokenSource`, `csrf` (its `from` and `to`), `refreshEndpoint`, `refreshTokenSource`, `refreshTokenBodyField`, `responseTokenPath` and `responseRefreshTokenPath` (`QS_API_AUTH_KEYS`, `qs_api_auth_known()`): any other key is dropped when it is saved, and again when it is written into the page's `qs-api-config.js`.
+
+**Reasoning**: An auth object names where a credential is kept, never the credential, and it travels in every export and is written into a script every visitor reads. Kept whole, a key an author added beside the known ones — a token pasted in the wrong place — was stored, exported and published. The list answers the objection *The build reports what it does, not what it wishes it did* (above) makes to an allowlist: a key a runtime reads that is not on it is dropped at save, where the author sees it gone, and the list sits beside the runtime's readers it mirrors.
+
+**Alternatives considered**: an unknown key refused at save (a registry that arrived by import or by hand would still reach the script).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/functions/apiRegistry.php`, `secure/src/classes/ApiEndpointManager.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) (*An API's `auth` block travels into the client config*), [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.1.
+
+### A password field is never sent by GET, refused where a form is made (locked 2026-12-11)
+
+**Decision**: The form tool refuses a form whose method is `GET`, or whose submit is a request sent by `GET` (a URL submit, or an API endpoint whose method is `GET` or `HEAD`), when it holds a password field, in the panel's words; the engine refuses the same where it builds the form (`FormScaffoldBuilder::build()`), and `addComplexElement` refuses a password field added inside a form whose own `method` attribute is `GET` (the nearest form above the landing place decides; a form with no `method` is left). A URL submit's method is one of the wizard's five.
+
+**Reasoning**: A `GET` form writes its fields in the page's address when it submits, and a `GET` request carries them in its own: a password lands in the history and the logs. The page's script already refuses to send such a request (*A form's submit keeps the page when its chain sends something; a password never goes in a GET*, above), so the tool saved a form that never sent and said nothing. The refusal sits where a form is made, by the one tool that makes one: a form written by `addNode`, `editNode`, `editStructure`, `insertSnippet`, `moveNode` or an import is not checked, since no gate there sees a form with its descendants. That entry leaves a form no chain sends as plain HTML; this rule is narrower than plain HTML on purpose, about a password alone.
+
+**Alternatives considered**: a check at every structure writer (each would read the whole page at every write, a component's inside included, and still miss a button's own `formmethod`); the panel's words alone, with no refusal in the engine (a script or a workflow calling `addComplexElement` could still make one).
+
+**Source**: the 1.0.0 line's security round, design of 2026-12-11, ruled by Sangio ("Yes, all as proposed"). Code: `secure/src/classes/complexElements/FormScaffold.php`, `secure/management/command/addComplexElement.php`, `public/admin/assets/js/pages/preview/contextual-complex/complex-form-scaffold.js`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §8.7, the `addComplexElement` `help` entry.

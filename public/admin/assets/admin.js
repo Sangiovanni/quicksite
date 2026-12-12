@@ -983,6 +983,16 @@ const QuickSiteAdmin = {
             submitBtn.disabled = false;
             submitBtn.textContent = this.t('commands.execute');
         } else {
+            // A secret travels in a body, never in an address (help marks the parameter, the form
+            // marks its field). A GET has no body to carry it: nothing is sent, and the page says why.
+            if (method === 'GET') {
+                const secret = Array.from(form.querySelectorAll('[data-secret]')).find(field => field.value);
+                if (secret) {
+                    this.showToast(this.t('commands.secretNotInAddress', { name: secret.name }), 'error');
+                    return;
+                }
+            }
+
             // Build JSON data
             for (const [key, value] of formData.entries()) {
                 // A URL parameter (marked data-url-param) travels in the address, encoded

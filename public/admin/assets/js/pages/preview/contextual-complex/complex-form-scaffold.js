@@ -515,6 +515,23 @@
                 if (seen.has(f.name)) return t('formScaffold.errors.duplicate', { name: f.name });
                 seen.add(f.name);
             }
+            // A password field is never sent by GET. A form whose method is GET writes its fields
+            // in the page's address when it submits, and a GET request carries them in its own.
+            // The server refuses the first two the same way (FormScaffoldBuilder); the third it
+            // cannot see, and the site's script would not send such a request at all.
+            if (cfg.fields.some(f => f.type === 'password')) {
+                if (cfg.method === 'GET') return t('formScaffold.errors.getPassword');
+                if (cfg.fetchOnSubmit && cfg.submitMode === 'url' && cfg.submitMethod === 'GET') {
+                    return t('formScaffold.errors.getRequestPassword');
+                }
+                if (cfg.fetchOnSubmit && cfg.submitMode === 'api') {
+                    const ep = _getPickedEndpointData();
+                    const epMethod = String((ep && ep.method) || 'GET').toUpperCase();
+                    if (epMethod === 'GET' || epMethod === 'HEAD') {
+                        return t('formScaffold.errors.getRequestPassword');
+                    }
+                }
+            }
             return null;
         }
 

@@ -329,13 +329,28 @@ function release_build_lock() {
 }
 
 /**
+ * Take the completion marker off a build folder that is about to be removed.
+ *
+ * The manifest goes first and on its own: one file's removal succeeds where a
+ * whole tree's may not, and a folder left behind without it reads incomplete
+ * (qs_build_is_complete()), so it is never downloaded as a build.
+ */
+function build_unmark_complete(string $buildFolder): void {
+    $manifest = $buildFolder . '/build_manifest.json';
+    if (is_file($manifest) || is_link($manifest)) {
+        @unlink($manifest);
+    }
+}
+
+/**
  * Abandon a build in progress: release the lock, then remove everything this
  * run created, and answer.
  *
  * The partial must not survive. If the removal itself fails we say so in the
- * response AND leave the build without a manifest — build_manifest.json is
- * written last, so "no manifest" is the durable incomplete marker that getBuild
- * reports and that the next build's refusal message carries.
+ * response AND leave the build without a manifest: build_manifest.json is
+ * written after the build's last check, and removed here before anything else,
+ * so "no manifest" is the durable incomplete marker that getBuild reports and
+ * that the next build's refusal message carries.
  *
  * @param ApiResponse $response The refusal to send once the disk is clean.
  */
@@ -348,6 +363,7 @@ function abort_build(ApiResponse $response) {
 
     $removed = null;
     if (isset($buildFullPath) && $buildFullPath !== '' && is_dir($buildFullPath)) {
+        build_unmark_complete($buildFullPath);
         $removed = deleteDirectory($buildFullPath) && !is_dir($buildFullPath);
     }
     // What the build wrote, and removed, is measured again at the next read.
@@ -355,9 +371,14 @@ function abort_build(ApiResponse $response) {
 
     // withData() REPLACES; merge so the caller's own diagnosis survives.
     if ($removed === false) {
+        // The warning says what is on disk: a manifest that could not be removed either
+        // leaves a folder that reads as complete, and the caller is told it is not.
+        $stillMarked = is_file($buildFullPath . '/build_manifest.json');
         $response->withData(array_merge($response->getData() ?? [], [
             'partial_build_removed' => false,
-            'warning'               => 'The incomplete build directory could not be removed. It carries no build_manifest.json, so getBuild reports it as incomplete; remove it with deleteBuild before building again.'
+            'warning'               => $stillMarked
+                ? 'The incomplete build directory could not be removed, and neither could its build_manifest.json: getBuild reports it as complete, and it is not. Remove it with deleteBuild before building again.'
+                : 'The incomplete build directory could not be removed. It carries no build_manifest.json, so getBuild reports it as incomplete; remove it with deleteBuild before building again.'
         ]));
     } elseif ($removed === true) {
         $response->withData(array_merge($response->getData() ?? [], [
@@ -395,10 +416,11 @@ if (!mkdir($buildFullPath, 0755, true)) {
 // From here until the build passes its last check, a request that ends any other
 // way than through abort_build() — a fatal error, the time or the memory limit —
 // still releases the lock and removes what it built, as abort_build() does. A
-// partial would otherwise stay in qs_build/: holding the OAuth secret when the
-// build was asked to carry it, and, once its manifest is written, reading as a
-// complete build that downloadBuild hands out. Disarmed just before the success
-// answer.
+// partial would otherwise stay in qs_build/, holding the OAuth secret when the
+// build was asked to carry it. The manifest is written after the last check and
+// the hook disarmed right after that write; what the hook removes it unmarks
+// first, so a partial it could not remove never reads as a complete build that
+// downloadBuild hands out.
 $GLOBALS['__qs_build_partial'] = $buildFullPath;
 register_shutdown_function(static function (): void {
     $partial = $GLOBALS['__qs_build_partial'] ?? null;
@@ -407,6 +429,7 @@ register_shutdown_function(static function (): void {
     }
     release_build_lock();
     if (is_dir($partial)) {
+        build_unmark_complete($partial);
         deleteDirectory($partial);
     }
     qs_invalidate_space_cache((string) PROJECT_NAME);
@@ -1390,9 +1413,15 @@ file_put_contents($buildFullPath . '/README.txt', $readme);
 $nginxConfig = qs_site_nginx_config($buildPublicName, $buildSecureName, $buildPublicSpace);
 file_put_contents($buildFullPath . '/' . $buildSecureName . '/nginx_routes.conf', $nginxConfig);
 
-// Step 6b: Create build manifest. Written LAST on purpose: its presence is
-// what marks the build COMPLETE (qs_build_is_complete), which is how a build
-// that survived a failed cleanup stays distinguishable from a good one.
+// Step 6b: The build's manifest. Composed here and WRITTEN AFTER THE LAST CHECK
+// below, on purpose: its presence is what marks the build COMPLETE
+// (qs_build_is_complete), which is how a build that survived a failed cleanup
+// stays distinguishable from a good one. A check that can still discard the
+// build therefore runs before the write. Its bytes are counted now, so the size
+// and the quota judge the build as it will be once the file is there.
+//
+// It names nothing of the installation that made it: the file travels inside
+// every downloaded build, and getBuild answers it to every role.
 $manifest = [
     'name' => $buildFolderName,
     'created' => date('c'), // ISO 8601 format
@@ -1416,17 +1445,12 @@ $manifest = [
     // What the deployed site's sign-in has and lacks (see the OAuth step above), kept here for the
     // same reason: the builds page warns from the manifest.
     'oauth' => $oauthReport,
-    'source' => [
-        'public_folder' => PUBLIC_FOLDER_NAME,
-        'secure_folder' => SECURE_FOLDER_NAME,
-        'public_space' => PUBLIC_FOLDER_SPACE
-    ],
     'quicksite_version' => qs_local_version()
 ];
-qs_json_write($buildFullPath . '/build_manifest.json', $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+$manifestFlags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES;
 
 // Check build size (prevent resource exhaustion)
-$buildSizeBytes = getDirectorySize($buildFullPath);
+$buildSizeBytes = getDirectorySize($buildFullPath) + qs_json_size($manifest, $manifestFlags);
 $buildSizeMB = round($buildSizeBytes / 1024 / 1024, 2);
 $maxBuildSizeMB = CONFIG['MAX_BUILD_SIZE_MB'] ?? 500;
 
@@ -1471,10 +1495,9 @@ if (qs_quota_storage_limited()) {
 // will compute for it, and the 404. Structural, not a render — rendering is
 // proven by serving the build — but it fails on exactly what used to pass.
 //
-// Placed AFTER the manifest so a build that fails here is already marked
-// complete-then-removed rather than half-marked, and it goes out through
-// abort_build() like every other failure: lock released, partial removed,
-// removal verified.
+// The last check, and BEFORE the manifest is written: a build that fails here
+// was never marked complete, and it goes out through abort_build() like every
+// other failure: lock released, partial removed, removal verified.
 $servabilityProblems = qs_site_verify_servable(
     $buildFullPath,
     $buildPublicName,
@@ -1500,7 +1523,17 @@ if (!empty($servabilityProblems)) {
 // there is exactly one copy on disk and the download can never be out of date
 // against it. A zip beside the folder would pay disk for the deliverable twice and could go stale.
 
-// The build passed its last check: it stays, and the shutdown hook stands down.
+// The build passed its last check: its manifest is written, which marks it
+// complete. A manifest that cannot be written leaves a build nothing would ever
+// read as finished, so it ends like any other failure.
+if (!qs_json_write($buildFullPath . '/build_manifest.json', $manifest, $manifestFlags)) {
+    abort_build(
+        ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage('Failed to write the build manifest')
+    );
+}
+
+// The build stays, and the shutdown hook stands down.
 $GLOBALS['__qs_build_partial'] = null;
 
 // Release lock before sending response

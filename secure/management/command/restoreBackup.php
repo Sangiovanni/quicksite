@@ -142,7 +142,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $preRestoreName = 'pre-restore_' . date('Y-m-d_H-i-s');
         $preRestorePath = $backupsDir . '/' . $preRestoreName;
 
-        if (!mkdir($preRestorePath, 0755, true)) {
+        if (!@mkdir($preRestorePath, 0755, true)) {
             qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('Failed to create pre-restore backup');

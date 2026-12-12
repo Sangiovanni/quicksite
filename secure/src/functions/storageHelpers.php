@@ -13,12 +13,18 @@ require_once __DIR__ . '/projectLanguage.php';
  *   {
  *     "scope":       "localStorage" | "sessionStorage" | "cookie",      required
  *     "category":    "essential"|"functional"|"analytics"|"marketing",  required
- *     "retention":   "session" | "30d" | "1y" | "<custom>",             optional (string)
+ *     "retention":   a preset ("session", "1d", "7d", "30d", "90d", "1y",       optional (string)
+ *                    "persistent", "signout"), a duration (a whole number from
+ *                    1 to 9999 and a unit: d, w, mo, y, as in "13mo"), or any
+ *                    other text, shown as written (CONSENT_RETENTION_PRESETS and
+ *                    CONSENT_RETENTION_UNITS, consentLayerHelpers.php)
  *     // cookie scope only:
  *     "domain": "auto", "path": "/", "secure": true, "sameSite": "Lax"
  *   }
  *
- * The item KEY is the storage key name. The VALUE is provided by the site
+ * The item KEY is the storage key name; a cookie's key is the cookie's own name,
+ * held to a cookie name's characters and never one QuickSite's own cookies take
+ * (validateStorageItem()). The VALUE is provided by the site
  * visitor at runtime — the registry NEVER stores it. `consentRequired` is
  * DERIVED from category (essential → false, everything else → true), never
  * stored.
@@ -266,6 +272,19 @@ function validateStorageItem(string $id, array $input): array {
         $errors[] = ['field' => 'scope', 'reason' => 'invalid', 'expected' => implode('|', STORAGE_SCOPES)];
     } else {
         $item['scope'] = $scope;
+    }
+
+    // A cookie's key is the cookie's own name: the author's code sets the cookie under
+    // exactly this name. It is written as a cookie's name is, and it is never a name
+    // QuickSite's own cookies take (qs_cookie_name_is_reserved(): qs_ and qsp_, in any
+    // letter case), which a page could then list, gate or remove as if it were the site's.
+    if ($scope === 'cookie' && $id !== '' && !preg_match('/\s/', $id)) {
+        require_once __DIR__ . '/apiRegistry.php';
+        if (strpbrk($id, ';,=') !== false) {
+            $errors[] = ['field' => 'id', 'reason' => 'invalid_format', 'hint' => 'A cookie\'s name cannot contain ";", "," or "=".'];
+        } elseif (qs_cookie_name_is_reserved($id)) {
+            $errors[] = ['field' => 'id', 'reason' => 'reserved', 'hint' => 'A cookie cannot be named with qs_ or qsp_ at its start: those names are the engine\'s.'];
+        }
     }
 
     // category — required enum.

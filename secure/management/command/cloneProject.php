@@ -13,7 +13,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
  * 
  * @method POST
  * @route /management/p/<projectId>/cloneProject
- * @auth required (admin permission)
+ * @auth required
+ * @permission project.data
  * 
  * @param string $source Source project id (optional echo of the URL marker)
  * @param string $name The clone's name (optional, default: the source's name)
@@ -73,7 +74,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     if (!is_dir($sourcePath)) {
         return ApiResponse::create(404, 'resource.not_found')
             ->withMessage("Source project '$sourceProject' not found")
-            ->withData(['searched_path' => SECURE_FOLDER_NAME . '/projects/' . $sourceProject]);
+            ->withData(['searched_path' => QS_PATH_SECURE . '/projects/' . $sourceProject]);
     }
     
     // Every structure the clone would carry — pages, components, menu, footer,
@@ -168,7 +169,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         'project' => $newName,
         'name' => $cloneName,
         'source' => $sourceProject,
-        'path' => SECURE_FOLDER_NAME . '/projects/' . $newName,
+        'path' => QS_PATH_SECURE . '/projects/' . $newName,
         'files_copied' => $fileCount,
         'cloned' => true,
         'owner_user_id' => $clonerId,

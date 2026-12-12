@@ -11,8 +11,8 @@
  * and this command reports whichever it is. It replaces the old listBuilds:
  * a 0-or-1 element array carried strictly less than this does.
  *
- * Reports COMPLETENESS. build_manifest.json is written last, so its absence
- * means the build did not finish. `build` removes its own partial on failure,
+ * Reports COMPLETENESS. build_manifest.json is written once the build has passed
+ * its last check, so its absence means the build did not finish. `build` removes its own partial on failure,
  * but if that removal itself fails the survivor is reported here as incomplete
  * rather than passing for a usable build.
  */
@@ -54,6 +54,9 @@ function __command_getBuild(array $params = [], array $urlParams = []): ApiRespo
     if ($complete) {
         $manifest = json_decode((string) file_get_contents($buildFolder . '/build_manifest.json'), true);
         if (is_array($manifest)) {
+            // `source`, where a manifest carries one, names the folders of the installation
+            // that made the build: it is not answered.
+            unset($manifest['source']);
             $buildData = array_merge($buildData, $manifest);
         }
     } else {

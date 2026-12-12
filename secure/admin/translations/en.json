@@ -843,6 +843,7 @@
         "executedMsg": "Command executed successfully.",
         "notPermittedHint": "Your role in this project does not allow this command. Open it to read its documentation.",
         "failedMsg": "Command failed",
+        "secretNotInAddress": "{name} is a secret and this command is sent by GET: a secret never travels in an address, so nothing was sent.",
         "jsonEditor": {
             "format": "Format JSON",
             "valid": "Valid JSON",
@@ -5269,7 +5270,9 @@
                 "fieldLabel": "Field \"{name}\" (row {row}): label key is required",
                 "noEndpoint": "Pick an API and endpoint, or uncheck \"Add fetch()\"",
                 "noUrl": "Submit URL is required, or uncheck \"Add fetch()\"",
-                "duplicate": "Duplicate field name: \"{name}\""
+                "duplicate": "Duplicate field name: \"{name}\"",
+                "getPassword": "A form sent by GET cannot hold a password field: its fields are written in the page's address. Choose POST.",
+                "getRequestPassword": "A password field cannot be sent by a GET request: its fields are written in the request's address. Choose another HTTP method or another endpoint."
             },
             "confirmReplace": {
                 "one": "Replace {count} current field with schema defaults? This can't be undone.",

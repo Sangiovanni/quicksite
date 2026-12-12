@@ -251,12 +251,14 @@ class ApiEndpointManager {
             $auth = ['type' => 'none'];
         }
 
-        // Build API definition
+        // Build API definition. Of the auth object, the keys a runtime reads and no other
+        // (qs_api_auth_known()): the registry is exported and its auth is written into the
+        // page's script, so a key an author added beside them is not kept.
         $apiDef = [
             'name' => $name,
             'description' => $description,
             'baseUrl' => $baseUrl,
-            'auth' => $auth,
+            'auth' => qs_api_auth_known($auth),
             'endpoints' => [],
             'created' => date('Y-m-d H:i:s')
         ];
@@ -334,7 +336,7 @@ class ApiEndpointManager {
                     'error' => $authValidation['error']
                 ];
             }
-            $api['auth'] = $updates['auth'];
+            $api['auth'] = qs_api_auth_known($updates['auth']);
         }
         
         // Handle endpoints updates (full replacement or individual operations)
@@ -734,12 +736,13 @@ class ApiEndpointManager {
                     'error' => 'Invalid csrf config. Use: {"from": "cookie:XSRF-TOKEN", "to": "header:X-XSRF-TOKEN"}'
                 ];
             }
-            // This is the author's server's cookie, read by the name it was set under. The
-            // qsp_ names are the engine's, one project's or another's, and none is a CSRF token.
-            if (strpos($from, 'cookie:qsp_') === 0) {
+            // This is the author's server's cookie, read by the name it was set under. A name
+            // QuickSite's own cookies take (qs_cookie_name_is_reserved(): qs_ and qsp_, in any
+            // letter case) is the engine's, and none is a CSRF token.
+            if (qs_cookie_name_is_reserved(substr($from, 7))) {
                 return [
                     'valid' => false,
-                    'error' => 'Invalid csrf config: a cookie whose name starts with qsp_ belongs to the engine.'
+                    'error' => 'Invalid csrf config: a cookie whose name starts with qs_ or qsp_ belongs to the engine.'
                 ];
             }
         }
@@ -810,6 +813,11 @@ class ApiEndpointManager {
             if (array_key_exists($field, $endpoint) && $this->isEmptyEndpointValue($endpoint[$field])) {
                 unset($endpoint[$field]);
             }
+        }
+        // An endpoint's own auth object keeps the keys a runtime reads and no other, as the
+        // API's does (qs_api_auth_known()).
+        if (isset($endpoint['auth']) && is_array($endpoint['auth'])) {
+            $endpoint['auth'] = qs_api_auth_known($endpoint['auth']);
         }
         return $endpoint;
     }
@@ -1208,8 +1216,11 @@ class ApiEndpointManager {
                     // An endpoint whose own `auth` differs from its API's carries it, so the
                     // browser sends what the server sends. A value that means nothing sends
                     // nothing here, as the server refuses to call it.
-                    $apiAuthHere = $api['auth'] ?? ['type' => 'none'];
-                    $ownAuth = qs_api_effective_auth($apiAuthHere, $endpoint['auth'] ?? null) ?? ['type' => 'none'];
+                    // Of each auth object, only the keys a runtime reads go into this script
+                    // (qs_api_auth_known()): any visitor reads it, and a registry that arrived by
+                    // import or by hand may hold others.
+                    $apiAuthHere = qs_api_auth_known($api['auth'] ?? ['type' => 'none']);
+                    $ownAuth = qs_api_auth_known(qs_api_effective_auth($api['auth'] ?? ['type' => 'none'], $endpoint['auth'] ?? null) ?? ['type' => 'none']);
                     if ($ownAuth !== $apiAuthHere) {
                         $apiEndpoints[$endpointId]['auth'] = $ownAuth;
                     }
@@ -1253,7 +1264,7 @@ class ApiEndpointManager {
             $jsConfig[$apiId] = [
                 'name' => $api['name'] ?? $apiId,
                 'baseUrl' => $api['baseUrl'] ?? '',
-                'auth' => $api['auth'] ?? ['type' => 'none'],
+                'auth' => qs_api_auth_known($api['auth'] ?? ['type' => 'none']),
                 'endpoints' => $apiEndpoints
             ];
         }

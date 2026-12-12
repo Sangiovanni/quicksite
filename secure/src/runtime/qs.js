@@ -1292,6 +1292,27 @@
     }
 
     /**
+     * Is this a name an author may not give a cookie? A name QuickSite's own
+     * cookies take: `qs_` or `qsp_` at its start, once a leading `__Host-` or
+     * `__Secure-` is set aside, without regard to letter case.
+     *
+     * The twin of qs_cookie_name_is_reserved() (apiRegistry.php). A registry a
+     * command saved was asked that function; one that arrived by import or by
+     * hand was asked nothing, and is asked here, where its cookie would be read.
+     */
+    function _cookieNameIsReserved(name) {
+        var n = String(name).toLowerCase();
+        var guards = ['__host-', '__secure-'];
+        for (var i = 0; i < guards.length; i++) {
+            if (n.indexOf(guards[i]) === 0) {
+                n = n.slice(guards[i].length);
+                break;
+            }
+        }
+        return n.indexOf('qs_') === 0 || n.indexOf('qsp_') === 0;
+    }
+
+    /**
      * The double-submit CSRF token that most session-cookie APIs require.
      *
      * ⚠ THIS IS THE AUTHOR'S API's CSRF, NOT QUICKSITE'S. QuickSite's own
@@ -1339,10 +1360,10 @@
             console.warn('[QS] auth.csrf ignored: cookie name or header name is empty');
             return;
         }
-        // The author's server's cookie, read by the name it was set under. The qsp_ names are the
-        // engine's, one project's or another's, and none of them goes out in a header.
-        if (cookieName.indexOf(QS_STORAGE_PREFIX) === 0) {
-            console.warn('[QS] auth.csrf ignored: a cookie named ' + QS_STORAGE_PREFIX + '… belongs to the engine');
+        // The author's server's cookie, read by the name it was set under. A name QuickSite's own
+        // cookies take is the engine's, and none of them goes out in a header.
+        if (_cookieNameIsReserved(cookieName)) {
+            console.warn('[QS] auth.csrf ignored: a cookie whose name starts with qs_ or qsp_ belongs to the engine');
             return;
         }
 

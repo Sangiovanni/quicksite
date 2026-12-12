@@ -7,7 +7,7 @@
  * @auth required
  * @permission content.read
  * 
- * Returns all pages from secure/templates/model/json/pages/
+ * Returns all pages of the project (templates/model/json/pages/ in its folder)
  * with their metadata and component usage.
  */
 
@@ -163,7 +163,7 @@ function __command_listPages(array $params = [], array $urlParams = []): ApiResp
             'count' => count($pages),
             'with_routes' => $withRoutes,
             'orphaned' => $orphaned,
-            'directory' => SECURE_FOLDER_NAME . '/projects/' . PROJECT_NAME . '/templates/model/json/pages/'
+            'directory' => QS_PATH_SECURE . '/projects/' . PROJECT_NAME . '/templates/model/json/pages/'
         ]);
 }
 

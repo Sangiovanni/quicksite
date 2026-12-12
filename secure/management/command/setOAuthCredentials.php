@@ -22,7 +22,9 @@
  * answer never contains the secret, only whether one is stored.
  *
  * The secret must come in the request body: a value in the address would be written to the web
- * server's access log.
+ * server's access log. `client_secret` is one of the engine's secret parameters
+ * (secretParameters.php): a request that carries it in its address is refused where every
+ * command's parameters are read, before this command runs.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -31,12 +33,6 @@ require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 function __command_setOAuthCredentials(array $params = [], array $urlParams = []): ApiResponse {
-    if (isset($_GET['client_secret'])) {
-        return ApiResponse::create(400, 'validation.failed')
-            ->withMessage('Send client_secret in the request body, never in the address: an address is written to the web server\'s access log.')
-            ->withErrors([['field' => 'client_secret', 'reason' => 'in_query_string']]);
-    }
-
     $provider = qs_param_string($params, 'provider');
     $set      = qs_param_string($params, 'set');
     $clear    = filter_var($params['clear'] ?? false, FILTER_VALIDATE_BOOLEAN);

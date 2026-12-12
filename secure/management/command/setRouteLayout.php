@@ -209,17 +209,17 @@ $afterLayout = $layoutManager->getEffectiveLayout($route);
 // RESPONSE
 // ============================================================================
 
-$response = ApiResponse::create(200, 'route.layout_updated')
-    ->withMessage("Layout settings updated for route '$route'")
-    ->withData([
-        'route' => $route,
-        'layout' => $afterLayout,
-        'explicit' => $layoutManager->hasExplicitLayout($route)
-    ]);
-
+$data = [
+    'route' => $route,
+    'layout' => $afterLayout,
+    'explicit' => $layoutManager->hasExplicitLayout($route)
+];
 if ($propagate && count($propagatedRoutes) > 0) {
-    $response->withField('propagated_to', $propagatedRoutes);
-    $response->withField('propagated_count', count($propagatedRoutes));
+    $data['propagated_to'] = $propagatedRoutes;
+    $data['propagated_count'] = count($propagatedRoutes);
 }
 
-$response->send();
+ApiResponse::create(200, 'route.layout_updated')
+    ->withMessage("Layout settings updated for route '$route'")
+    ->withData($data)
+    ->send();

@@ -28,7 +28,7 @@ function __command_deletePageEvent(array $params = [], array $urlParams = []): A
     $required = ['pageName', 'event', 'index'];
     $missing = [];
     foreach ($required as $field) {
-        if (!isset($params[$field]) && $params[$field] !== 0) {
+        if (!isset($params[$field])) {
             $missing[] = $field;
         }
     }

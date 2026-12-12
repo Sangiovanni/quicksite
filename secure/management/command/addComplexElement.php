@@ -101,6 +101,39 @@ function __addComplexElement_stripWizardKeys(array $node): array {
 }
 
 /**
+ * Would a subtree added at this place land inside a form sent by GET?
+ *
+ * The nearest form above the landing place decides, by its own `method` (the
+ * first one, in any letter case, as a browser reads it). A form with no method
+ * of its own is left: its chain usually sends it, and a form no chain sends is
+ * plain HTML, whatever it holds.
+ *
+ * @param mixed  $structure    the structure before the subtree is added
+ * @param string $targetNodeId the node the subtree is placed against
+ * @param string $position     before, after or inside
+ */
+function __addComplexElement_landsInGetForm($structure, string $targetNodeId, string $position): bool {
+    $segments = explode('.', $targetNodeId);
+    // The subtree lands in the target itself for "inside", beside it otherwise.
+    if ($position !== 'inside') {
+        array_pop($segments);
+    }
+    while ($segments !== []) {
+        $node = NodeNavigator::getNode($structure, implode('.', $segments));
+        if (is_array($node) && strtolower((string) ($node['tag'] ?? '')) === 'form') {
+            foreach ((array) ($node['params'] ?? []) as $name => $value) {
+                if (strtolower((string) $name) === 'method') {
+                    return is_string($value) && strtolower(trim($value)) === 'get';
+                }
+            }
+            return false;
+        }
+        array_pop($segments);
+    }
+    return false;
+}
+
+/**
  * Shallow validation that the builder returned a usable single root.
  * Deep validation happens at render time (renderer rejects malformed
  * nodes with an HTML comment).
@@ -276,6 +309,17 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
             return ApiResponse::create(404, 'node.not_found')
                 ->withMessage("Target node not found at: {$targetNodeId}");
         }
+    }
+
+    // ----- A password field never lands in a form sent by GET -----
+    // Such a form writes its fields in the page's address when it submits. The form tool
+    // refuses to make one that holds a password field (FormScaffoldBuilder); this is the
+    // same refusal for a field added to a form that is already there, which this command
+    // alone sees.
+    if (!$isRootTarget && FormScaffoldBuilder::holdsPasswordField($newNode)
+        && __addComplexElement_landsInGetForm($structure, (string) $targetNodeId, $position)) {
+        return ApiResponse::create(400, 'complex_element.build_failed')
+            ->withMessage(FormScaffoldBuilder::GET_FORM_PASSWORD_ADDED);
     }
 
     // ----- Splice the subtree -----

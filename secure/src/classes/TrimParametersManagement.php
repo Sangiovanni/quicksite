@@ -54,6 +54,10 @@ class TrimParametersManagement{
     // Start with GET parameters (query string)
     if (!empty($_GET)) {
         self::refuseNonUtf8($_GET, 'A value of the query string is not valid UTF-8');
+        // A secret is read from the body alone: a request that carries one of the
+        // command's secret parameters in its address is answered 400 here, before
+        // the command or the log reads it (refuseSecretInAddress()).
+        self::refuseSecretInAddress($this->command, $_GET);
         $this->params = $_GET;
     }
 
@@ -88,6 +92,25 @@ class TrimParametersManagement{
     require_once __DIR__ . '/ApiResponse.php';
     ApiResponse::create(400, 'validation.invalid_format')
       ->withMessage($message)
+      ->send();
+  }
+
+  /**
+   * Answer 400 when the query string carries one of the command's secret parameters
+   * (secretParameters.php, the one list). The answer names the parameter, which is
+   * the engine's own word, and repeats nothing the request sent. A secret sent in
+   * the body, JSON or form, is read as any parameter.
+   */
+  private static function refuseSecretInAddress(string $command, array $query): void {
+    require_once __DIR__ . '/../functions/secretParameters.php';
+    $name = qs_secret_parameter_in_query($command, $query);
+    if ($name === null) {
+      return;
+    }
+    require_once __DIR__ . '/ApiResponse.php';
+    ApiResponse::create(400, 'validation.failed')
+      ->withMessage('Send ' . $name . ' in the request body, never in the address: an address is written to the web server\'s access log.')
+      ->withErrors([['field' => $name, 'reason' => 'in_query_string']])
       ->send();
   }
 

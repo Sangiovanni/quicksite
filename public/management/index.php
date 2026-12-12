@@ -43,20 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     // Exits here if OPTIONS
 }
 
-// Handle CORS for actual requests
+// Handle CORS for actual requests. A refused origin gets the API's own answer
+// (qs_cors_refuse()), which repeats nothing of the header it was sent.
 if ($origin) {
     $corsAllowed = handleCors($origin);
     if (!$corsAllowed) {
-        http_response_code(403);
-        header('Content-Type: application/json');
-        echo json_encode([
-            'status' => 403,
-            'code' => 'cors.origin_not_allowed',
-            'message' => 'Origin not allowed by CORS policy',
-            'origin' => $origin,
-            'hint' => 'Add this origin to allowed_origins in <secure>/management/config/cors.php'
-        ]);
-        exit;
+        qs_cors_refuse();
     }
 }
 

@@ -40,14 +40,59 @@
  *     parser splits args on commas. Pass query params via the URL
  *     properly (or wait for the fetch-picker overhaul which will
  *     handle escape automatically).
+ *   - A PASSWORD FIELD IS NEVER SENT BY GET. A form whose method is GET
+ *     writes its fields in the page's address when it submits, and a GET
+ *     request carries its fields in the request's address: either way the
+ *     password lands in the browser's history and the servers' logs. A
+ *     scaffold that holds a password field with the method GET, or with a
+ *     GET request in URL mode, is refused. The panel's wizard refuses the
+ *     same before it sends (complex-form-scaffold.js), and addComplexElement
+ *     refuses a password field added to a form that is already sent by GET.
  */
 
 require_once __DIR__ . '/../ComplexElementBuilder.php';
 require_once __DIR__ . '/FieldRow.php';
 
 class FormScaffoldBuilder extends ComplexElementBuilder {
+    /** The HTTP methods a URL-mode submit may use: the wizard's list. */
+    public const SUBMIT_METHODS = ['POST', 'GET', 'PUT', 'PATCH', 'DELETE'];
+
+    /** The refusal of a form sent by GET that holds a password field. */
+    public const GET_FORM_PASSWORD = "A form sent by GET cannot hold a password field: its fields are written in the page's address. Choose POST.";
+
+    /** The refusal of a password field sent by a GET request. */
+    public const GET_REQUEST_PASSWORD = "A password field cannot be sent by a GET request: its fields are written in the request's address. Choose another HTTP method.";
+
+    /** The refusal of a password field added to a form that is already sent by GET. */
+    public const GET_FORM_PASSWORD_ADDED = "A password field cannot be added to a form sent by GET: its fields are written in the page's address.";
+
     public function kind(): string {
         return 'form-scaffold';
+    }
+
+    /**
+     * Does this node, or anything under it, draw a password field?
+     *
+     * @param array $node a structure node, as a builder emits it
+     */
+    public static function holdsPasswordField(array $node): bool {
+        if (strtolower((string) ($node['tag'] ?? '')) === 'input') {
+            foreach ((array) ($node['params'] ?? []) as $name => $value) {
+                if (strtolower((string) $name) === 'type') {
+                    // The first `type` counts, as a browser keeps the first.
+                    if (is_string($value) && strtolower(trim($value)) === 'password') {
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
+        foreach ((array) ($node['children'] ?? []) as $child) {
+            if (is_array($child) && self::holdsPasswordField($child)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function build(array $config): array {
@@ -118,6 +163,18 @@ class FormScaffoldBuilder extends ComplexElementBuilder {
             }
         }
 
+        // ---- a password field is never sent by GET -----
+        $holdsPassword = false;
+        foreach ($fieldNodes as $fieldNode) {
+            if (self::holdsPasswordField($fieldNode)) {
+                $holdsPassword = true;
+                break;
+            }
+        }
+        if ($holdsPassword && $method === 'GET') {
+            throw new ComplexElementBuilderException(self::GET_FORM_PASSWORD);
+        }
+
         // ---- submit button -----
         $submitButton = [
             'tag' => 'button',
@@ -155,6 +212,15 @@ class FormScaffoldBuilder extends ComplexElementBuilder {
                 );
             }
             $submitMethod = strtoupper((string)($config['submitMethod'] ?? $method));
+            // The method is written into the chain as it stands, so it is one of the wizard's.
+            if (!in_array($submitMethod, self::SUBMIT_METHODS, true)) {
+                throw new ComplexElementBuilderException(
+                    "submitMethod must be one of: " . implode(', ', self::SUBMIT_METHODS)
+                );
+            }
+            if ($holdsPassword && $submitMethod === 'GET') {
+                throw new ComplexElementBuilderException(self::GET_REQUEST_PASSWORD);
+            }
             $onsubmitCalls[] = '{{call:fetch:' . $submitMethod . ',' . $url . ',body=#' . $id . '}}';
         }
 

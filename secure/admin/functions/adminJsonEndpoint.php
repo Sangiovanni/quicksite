@@ -34,7 +34,8 @@ if (!function_exists('qs_admin_json_boot')) {
      * surface's crash answer.
      *
      * Exits 401 when nobody is recognized — a caller that gets a return value
-     * is always recognized.
+     * is always recognized. The 401 carries the challenge HTTP asks of one,
+     * the scheme alone (Bearer), as a command's and the account door's do.
      *
      * @return string The caller's user id, never empty.
      */
@@ -64,6 +65,7 @@ if (!function_exists('qs_admin_json_boot')) {
 
         if ($callerId === null) {
             http_response_code(401);
+            header('WWW-Authenticate: Bearer');
             echo json_encode(['error' => __admin('answers.unauthorized')]);
             exit;
         }

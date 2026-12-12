@@ -843,6 +843,7 @@
         "executedMsg": "Commande exécutée avec succès.",
         "notPermittedHint": "Votre rôle dans ce projet ne permet pas cette commande. Ouvrez-la pour lire sa documentation.",
         "failedMsg": "Échec de la commande",
+        "secretNotInAddress": "{name} est un secret et cette commande est envoyée en GET\u00a0: un secret ne voyage jamais dans une adresse, rien n'a donc été envoyé.",
         "jsonEditor": {
             "format": "Formater le JSON",
             "valid": "JSON valide",
@@ -5269,7 +5270,9 @@
                 "fieldLabel": "Champ «\u00a0{name}\u00a0» (ligne {row})\u00a0: la clé de libellé est requise",
                 "noEndpoint": "Choisissez une API et un endpoint, ou décochez «\u00a0Ajouter fetch()\u00a0»",
                 "noUrl": "L'URL d'envoi est requise, sinon décochez «\u00a0Ajouter fetch()\u00a0»",
-                "duplicate": "Nom de champ en double\u00a0: «\u00a0{name}\u00a0»"
+                "duplicate": "Nom de champ en double\u00a0: «\u00a0{name}\u00a0»",
+                "getPassword": "Un formulaire envoyé en GET ne peut pas contenir de champ mot de passe\u00a0: ses champs sont écrits dans l'adresse de la page. Choisissez POST.",
+                "getRequestPassword": "Un champ mot de passe ne peut pas être envoyé par une requête GET\u00a0: ses champs sont écrits dans l'adresse de la requête. Choisissez une autre méthode HTTP ou un autre endpoint."
             },
             "confirmReplace": {
                 "one": "Remplacer {count} champ actuel par les champs par défaut du schéma\u00a0? Cette action est irréversible.",

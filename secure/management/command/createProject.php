@@ -8,7 +8,8 @@
  *
  * @method POST
  * @route /management/createProject
- * @auth required (admin permission)
+ * @auth required
+ * @permission projects.create
  *
  * @param string $name The project's name (required): free text, the rule of
  *                     qs_project_name_problem(). It also seeds the site's own
@@ -225,7 +226,7 @@ HTACCESS;
     $result = [
         'project' => $projectName,
         'name' => $name,
-        'path' => SECURE_FOLDER_NAME . '/projects/' . $projectName,
+        'path' => QS_PATH_SECURE . '/projects/' . $projectName,
         'default_language' => $defaultLang,
         'owner_user_id' => $creatorId,
         'created' => true,

@@ -35,7 +35,7 @@ function __command_editInteraction(array $params = [], array $urlParams = []): A
     $missing = [];
     
     foreach ($required as $field) {
-        if (!isset($params[$field]) && $params[$field] !== 0) {
+        if (!isset($params[$field])) {
             $missing[] = $field;
         }
     }

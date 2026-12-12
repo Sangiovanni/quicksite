@@ -5068,7 +5068,9 @@ function renderCommandForm(doc) {
  */
 function renderFormField(rawName, param, required) {
     const type = param.type || 'string';
-    const uiType = param.ui_type || null; // Custom UI type for special inputs
+    // Custom UI type for special inputs. A text parameter help marks `secret` (the engine reads it from
+    // the body alone) is typed masked, like any password.
+    const uiType = param.ui_type || ((param.secret === true && type === 'string') ? 'password' : null);
     const description = param.description || '';
     // An example that offers alternatives cannot be typed as it stands, so it is never
     // the placeholder: the field shows it as a hint instead (below the description).
@@ -5097,6 +5099,8 @@ function renderFormField(rawName, param, required) {
         const props = Object.assign({ name: name, id: inputId }, extra || {});
         if (required) props.required = 'required';
         if (isUrlParam) props['data-url-param'] = '';
+        // What the submit reads: a secret field never travels in an address.
+        if (param.secret === true) props['data-secret'] = '';
         return props;
     }
 
@@ -5188,8 +5192,8 @@ function renderFormField(rawName, param, required) {
             type: 'text', class: 'admin-input', placeholder: String(example || '')
         }));
     } else if (uiType === 'password') {
-        // Masked input + visibility toggle (login/register params declare
-        // ui_type 'password' in help.php).
+        // Masked input + visibility toggle: a parameter help.php gives the ui_type
+        // 'password', or marks secret.
         const toggle = QSDom.el('button', {
             type: 'button',
             'aria-label': QSPanelWords.t('commandForm.field.showPassword'),

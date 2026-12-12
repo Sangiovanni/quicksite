@@ -109,10 +109,11 @@ function qs_build_current(): ?string
 /**
  * Is this build complete?
  *
- * `build_manifest.json` is written last, so its presence is the completion
- * marker. This is the belt to cleanup-on-failure's braces: if the cleanup
- * itself fails, the survivor is still identifiable as incomplete instead of
- * passing for a good build.
+ * `build_manifest.json` is written once the build has passed its last check,
+ * and a build that is abandoned loses it before anything else is removed, so
+ * its presence is the completion marker. This is the belt to
+ * cleanup-on-failure's braces: if the cleanup itself fails, the survivor is
+ * still identifiable as incomplete instead of passing for a good build.
  */
 function qs_build_is_complete(string $buildName): bool
 {

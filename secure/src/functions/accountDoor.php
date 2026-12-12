@@ -22,7 +22,8 @@
  *
  *   1. a POST a page of another origin sent                     403 request.cross_site
  *   2. the method: POST, or GET for whoAmI and accountOptions   405 request.method_not_allowed
- *   3. a body PHP dropped                                       413 request.body_too_large
+ *   3. a POST that carries fields in its address                400 request.fields_in_address
+ *      a body PHP dropped                                       413 request.body_too_large
  *      a body that is neither JSON nor a form                   415 request.unsupported_media_type
  *      a value that is not UTF-8                                400 request.invalid_utf8
  *      a JSON body that is no object                            400 request.malformed_body
@@ -38,6 +39,12 @@
  * door is where a session's cookie is set. A script or another server sends
  * neither Origin nor Sec-Fetch-Site and passes; an operation meant for one
  * authenticates it itself.
+ *
+ * A POST's fields are its BODY's alone. The door knows none of an
+ * implementation's fields by name, so it cannot tell a password from any other:
+ * it reads none of them from an address, which a web server writes to its
+ * access log, and refuses a POST that carries a query string at all rather than
+ * leave a client sending one there untold.
  */
 
 declare(strict_types=1);
@@ -151,18 +158,26 @@ if (!function_exists('qs_account_door_other_origin')) {
 
 if (!function_exists('qs_account_door_fields')) {
     /**
-     * The fields a request sent: its query string's values, then its body's, a body's value winning over the query's of its name; or the refusal of a body that cannot be read.
+     * The fields a request sent: a GET's are its query string's, a POST's are its body's alone; or the refusal of a POST that carries fields in its address, or of a body that cannot be read.
      *
-     * Only a POST's body is read. A JSON body's values are taken as JSON
-     * holds them, an object as a stdClass; a query's and a form's are text.
-     * Nothing is checked or left out: their shape is the operation's to
-     * check, a field it does not expect included.
+     * A JSON body's values are taken as JSON holds them, an object as a
+     * stdClass; a query's and a form's are text. Nothing is checked or left
+     * out: their shape is the operation's to check, a field it does not
+     * expect included. The refusal of fields in an address names each one
+     * whose name is plain, and never what it held.
      *
      * @return array<array-key, mixed>
      */
     function qs_account_door_fields(string $method): array
     {
-        $fields = $_GET;
+        $fields = $method === 'POST' ? [] : $_GET;
+        if ($method === 'POST' && $_GET !== []) {
+            $errors = [];
+            foreach (array_keys($_GET) as $field) {
+                $errors[] = ['field' => is_string($field) && preg_match('/^[A-Za-z0-9_]{1,64}\z/', $field) === 1 ? $field : '', 'code' => 'validation.in_address', 'message' => 'This field was sent in the address.'];
+            }
+            qs_account_door_answer(400, 'request.fields_in_address', 'A POST\'s fields are read from its body, never from the address.', [], $errors);
+        }
         $utf8 = static function (mixed $value) use (&$utf8): bool {
             if (is_array($value)) {
                 foreach ($value as $key => $item) {
@@ -194,9 +209,9 @@ if (!function_exists('qs_account_door_fields')) {
                 if (!$decoded instanceof \stdClass) {
                     qs_account_door_answer(400, 'request.malformed_body', 'The body is not a JSON object.');
                 }
-                $fields = get_object_vars($decoded) + $fields;
+                $fields = get_object_vars($decoded);
             } elseif ($hasBody && $type !== QS_ACCOUNT_DOOR_JSON) {
-                $fields = $_POST + $fields;
+                $fields = $_POST;
             }
         }
         if (!$utf8($fields)) {

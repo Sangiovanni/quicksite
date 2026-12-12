@@ -98,7 +98,7 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
         ->withData([
             'projects' => $projects,
             'count' => count($projects),
-            'projects_path' => SECURE_FOLDER_NAME . '/projects/'
+            'projects_path' => QS_PATH_SECURE . '/projects/'
         ]);
 }
 
@@ -113,7 +113,7 @@ function getProjectInfo(string $projectPath, string $projectName): array {
     $info = [
         'project' => $projectName,
         'name' => qs_project_name_in($projectPath) ?? $projectName,
-        'path' => SECURE_FOLDER_NAME . '/projects/' . $projectName,
+        'path' => QS_PATH_SECURE . '/projects/' . $projectName,
         'exists' => true,
         'has_config' => file_exists($projectPath . '/config.php'),
         'has_routes' => file_exists($projectPath . '/routes.php'),

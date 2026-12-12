@@ -7,7 +7,7 @@
  * @auth required
  * @permission content.read
  * 
- * Returns all components from secure/templates/model/json/components/
+ * Returns all components of the project (templates/model/json/components/ in its folder)
  * with their structure, metadata, and variable type detection.
  */
 
@@ -99,7 +99,7 @@ function __command_listComponents(array $params = [], array $urlParams = []): Ap
             'components' => $components,
             'count' => count($components),
             'removal_order' => qs_component_removal_order($usesByName),
-            'directory' => SECURE_FOLDER_NAME . '/projects/' . PROJECT_NAME . '/templates/model/json/components/'
+            'directory' => QS_PATH_SECURE . '/projects/' . PROJECT_NAME . '/templates/model/json/components/'
         ]);
 }
 

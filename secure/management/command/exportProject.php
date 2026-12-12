@@ -17,10 +17,11 @@
  * - public/assets/, public/style/
  *
  * @method GET
- * @route /management/exportProject
- * @auth required (admin permission)
+ * @route /management/p/<projectId>/exportProject
+ * @auth required
+ * @permission project.data
  *
- * @param string $name Project name (optional, defaults to active project)
+ * @param string $name The project's id (optional): an echo of the address's project, refused when it differs
  * @param bool $include_public Include public files (optional, default: true)
  * @param bool $include_oauth_secrets Carry the project's OAuth build keys, secrets included (optional, default: false)
  * @param bool $save Save to exports folder instead of streaming (optional, default: false)
@@ -97,7 +98,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     if (!is_dir($projectPath)) {
         return ApiResponse::create(404, 'resource.not_found')
             ->withMessage("Project '$projectName' not found")
-            ->withData(['searched_path' => SECURE_FOLDER_NAME . '/projects/' . $projectName]);
+            ->withData(['searched_path' => QS_PATH_SECURE . '/projects/' . $projectName]);
     }
     
     // Check ZipArchive is available
@@ -307,7 +308,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
             ->withData([
                 'project' => $projectName,
                 'filename' => $zipFileName,
-                'path' => SECURE_FOLDER_NAME . '/projects/' . $projectName . '/exports/' . $zipFileName,
+                'path' => QS_PATH_SECURE . '/projects/' . $projectName . '/exports/' . $zipFileName,
                 'size' => qs_format_size((int) $zipSize),
                 'size_bytes' => $zipSize,
                 'files_count' => $stats['files'],
@@ -594,13 +595,14 @@ function createExportMetadata(string $projectName, string $projectPath, array $s
         }
     }
     
+    // The archive leaves the server: this file says what it holds, and nothing of the
+    // server that made it (no PHP version, no path).
     return [
         'export_info' => [
             'version' => '2.0',
             'format' => 'secure-json-only',
             'exported_at' => date('Y-m-d H:i:s'),
             'exported_by' => 'QuickSite Engine',
-            'php_version' => PHP_VERSION,
             'note' => 'PHP files excluded for security. They will be rebuilt on import from JSON structures.'
         ],
         'project' => [

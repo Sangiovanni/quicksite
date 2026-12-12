@@ -245,7 +245,7 @@ $currentFilename = $filename;
 
 // 1. Rename file if requested
 if ($newFilename !== null) {
-    if (!rename($sourcePath, $categoryDir . '/' . $newFilename)) {
+    if (!@rename($sourcePath, $categoryDir . '/' . $newFilename)) {
         ApiResponse::create(500, 'asset.rename_failed')
             ->withMessage('Failed to rename file')
             ->send();
