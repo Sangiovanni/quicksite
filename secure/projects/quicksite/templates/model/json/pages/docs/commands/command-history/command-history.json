@@ -1,0 +1,1644 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page commands-page"
+        },
+        "children": [
+            {
+                "component": "commands-nav",
+                "data": {
+                    "href": "/docs/commands/command-history",
+                    "title": "commands.categories.command-history"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "commands.categories.command-history"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note commands-english"
+                },
+                "children": [
+                    {
+                        "textKey": "commands.docsInEnglish"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "command-list"
+                },
+                "children": [
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__getCommandHistory"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/getCommandHistory"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-getCommandHistory"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Retrieves command execution history with optional filtering and pagination. Useful for audit trails, debugging, and AI context."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.admin"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__start_date"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filter from date (inclusive)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.default"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__7 days ago"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__2025-12-01"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.format"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__YYYY-MM-DD"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__end_date"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filter to date (inclusive)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.default"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__today"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__2025-12-14"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.format"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__YYYY-MM-DD"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__command"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filter by command name (partial match)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__editStructure"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__status"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filter by result status. The log keeps successes and refused permissions, so error finds the refusals."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__success"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__success|error"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__token_name"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filter by the display name of the account that ran the command, held in publisher.token_name (partial match)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__Your Name"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__page"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__integer"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Page number"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.default"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__1"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__limit"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__integer"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Entries per page, from 1 to 500"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.default"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__100"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.max"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__500"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__dates_only"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__boolean"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__If true, only return list of available log dates with summary"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__true"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/getCommandHistory?command=editStructure&status=success&limit=50"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"data\": {\n    \"project\": \"h4w8tn3ra\",\n    \"entries\": [\n      {\n        \"id\": \"log_20251214_120000_abc123\",\n        \"timestamp\": \"2025-12-14T12:00:00+00:00\",\n        \"command\": \"editStructure\",\n        \"method\": \"PATCH\",\n        \"params\": null,\n        \"body\": {\n          \"type\": \"page\",\n          \"name\": \"home\"\n        },\n        \"publisher\": {\n          \"user_id\": \"usr_a1b2c3...\",\n          \"token_name\": \"Your Name\"\n        },\n        \"result\": {\n          \"http_status\": 200,\n          \"code\": \"operation.success\"\n        },\n        \"duration_ms\": 45.2\n      }\n    ],\n    \"pagination\": {\n      \"page\": 1,\n      \"limit\": 50,\n      \"total\": 150,\n      \"pages\": 3\n    },\n    \"filters_applied\": {\n      \"command\": \"editStructure\",\n      \"status\": \"success\",\n      \"page\": 1,\n      \"limit\": 50\n    }\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_date"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Invalid date format (expected YYYY-MM-DD)"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.project.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the secret parameters of a command (setOAuthCredentials client_secret; testApiEndpoint authToken, headers and testData) are recorded [redacted] whole, whatever they hold, in the body and in the query string; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "delete"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__clearCommandHistory"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/clearCommandHistory"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-clearCommandHistory"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Deletes command log files older than a specified date, for the project named by the URL marker only. Requires confirmation to execute."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.admin"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__before"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Delete logs before this date (exclusive)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__2025-12-01"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.format"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__YYYY-MM-DD"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__confirm"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__boolean"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Must be true to execute deletion. Without it, shows preview of what would be deleted."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__true"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/clearCommandHistory with body: {\"before\": \"2025-12-01\", \"confirm\": true}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Command history cleared successfully\",\n  \"data\": {\n    \"project\": \"h4w8tn3ra\",\n    \"deleted\": {\n      \"deleted_files\": 5,\n      \"deleted_entries\": 324,\n      \"space_freed_bytes\": 160153,\n      \"space_freed_kb\": 156.4\n    },\n    \"before_date\": \"2025-12-01\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.preview"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.preview\",\n  \"message\": \"Preview: Add \\\"confirm\\\": true to execute deletion\",\n  \"data\": {\n    \"project\": \"h4w8tn3ra\",\n    \"would_delete\": {\n      \"files\": 5,\n      \"entries\": 324,\n      \"size_kb\": 156.4\n    },\n    \"dates_affected\": [\n      \"2025-11-25\",\n      \"2025-11-26\",\n      \"2025-11-27\"\n    ],\n    \"stored_days\": [\n      {\n        \"date\": \"2025-11-25\",\n        \"entries\": 108,\n        \"size_bytes\": 53248\n      },\n      {\n        \"date\": \"2025-12-02\",\n        \"entries\": 61,\n        \"size_bytes\": 29696\n      }\n    ]\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.missing_parameter"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing required parameter: before"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_date"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Invalid date format or future date"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__200.operation.preview"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Preview: Add \"confirm\": true to execute deletion."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.project.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__PROJECT-SCOPED: deletes only inside <secure>/logs/p/<projectId>/ for the project named by the URL marker, so clearing one project's history can never affect another's. Without confirm=true, returns a preview showing what would be deleted, plus stored_days listing every day the project holds. DELETION IS DAY-GRANULAR: history is stored one file per day and a whole day is removed at a time, and the day comes from the FILE NAME rather than from any record's own timestamp — editing a timestamp inside a file does not move that record to another day. A future \"before\" date is refused, and days are deleted strictly BEFORE the date given, so the day in progress cannot be cleared. Requires admin permission ON THAT PROJECT."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

@@ -1,0 +1,2219 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page commands-page"
+        },
+        "children": [
+            {
+                "component": "commands-nav",
+                "data": {
+                    "href": "/docs/commands/language-management",
+                    "title": "commands.categories.language-management"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "commands.categories.language-management"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note commands-english"
+                },
+                "children": [
+                    {
+                        "textKey": "commands.docsInEnglish"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "command-list"
+                },
+                "children": [
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__getLangList"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/getLangList"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-getLangList"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns the project's languages, its default language, and whether it is multilingual"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.viewer"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noParameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/getLangList"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Language list retrieved successfully\",\n  \"data\": {\n    \"multilingual_enabled\": true,\n    \"languages\": [\n      \"en\",\n      \"fr\"\n    ],\n    \"default_language\": \"en\",\n    \"language_names\": {\n      \"en\": \"English\",\n      \"fr\": \"Français\"\n    }\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.internal_error"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Configuration not loaded."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns configuration from config.php. Useful for UI language selectors and checking current mode. multilingual_enabled is true when the project has two or more languages: the switch is the language count, and nothing else is stored (addLang adding the second language and deleteLang removing down to one change it). language_names gives each of the project's codes its name from the installation's language list (the code itself when the list does not hold it): a project stores codes only."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__getLanguageList"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/getLanguageList"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-getLanguageList"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns the installation's language list: every language a project can add, with its name — and the installation's default language, the one a new project starts in when none is chosen. It belongs to the installation, not to a project, so it is called without a project marker — for the languages a project has, use getLangList."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.any"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noParameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.address"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/getLanguageList"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/getLanguageList"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Language list retrieved successfully\",\n  \"data\": {\n    \"languages\": [\n      {\n        \"code\": \"en\",\n        \"name\": \"English\"\n      },\n      {\n        \"code\": \"fr\",\n        \"name\": \"Français\"\n      },\n      {\n        \"code\": \"es\",\n        \"name\": \"Español\"\n      },\n      \"... one entry per language in the list\"\n    ],\n    \"default_language\": \"en\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noErrors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__The list belongs to the installation: <secure>/management/config/languages.json when the installation has made its own copy of the shipped languages.json.example beside it, and the shipped list otherwise — so two installations can answer differently, and nothing a project does changes it. The shipped list holds every ISO 639-1 language and the most widely used languages that have only a three-letter code. Each entry has a \"code\" — an ISO 639 code as BCP 47 writes it: two letters, or three when the language has no two-letter code — and a \"name\", the language's own name (e.g. \"Français\", \"日本語\"), which is what QuickSite shows for that language everywhere. A NEW language must be in the list: createProject, addLang, importProject and setDefaultLang on a one-language project refuse a code it does not hold. Pair it with getLangList to show which of them a project already has. \"default_language\" is the installation's default language: the language a new project starts in when none is chosen — createProject's default and the one the admin panel preselects for a new project. An imported archive names its own languages. The operator sets it in <secure>/management/config/default-language.php (the shipped default-language.php.example documents it, and setup.sh / setup.bat offer it). It is en when that file is absent, and also when the file cannot be used — unreadable, broken, or naming a code the list does not hold — which is written to the PHP error log. A project that already exists never reads it."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__checkStructureMulti"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/checkStructureMulti"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-checkStructureMulti"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Scans all structures (pages, menu, footer, components) for lang-specific content. Use before removing a site's languages down to one with deleteLang."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.viewer"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noParameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/checkStructureMulti"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Found 4 multilingual-specific pattern(s). Review before removing the languages down to one.\",\n  \"data\": {\n    \"status\": \"has_multilingual_content\",\n    \"total_findings\": 4,\n    \"findings_by_source\": {\n      \"page:home\": [\n        {\n          \"path\": \"0.children.1.params.href\",\n          \"pattern\": \"lang= parameter\",\n          \"match\": \"lang=en\",\n          \"value\": \"/about?lang=en\"\n        }\n      ]\n    },\n    \"affected_sources\": [\n      \"page:home\",\n      \"footer\"\n    ],\n    \"scanned\": {\n      \"pages\": [\n        \"404\",\n        \"guides/getting-started\",\n        \"home\"\n      ],\n      \"menu\": true,\n      \"footer\": true,\n      \"components\": [\n        \"menu-link\",\n        \"...\"\n      ]\n    },\n    \"recommendation\": \"Remove or update lang-specific content before removing the languages down to one with deleteLang, or these links may break.\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noErrors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Detects patterns like lang=XX, {{__current_page;lang=XX}}, ?lang= query params, and /XX/ path segments. A source is named page:<route>, component:<name>, menu or footer; a page reads by its route, nested and parameter routes included. Returns \"clean\" status if no multilingual content found, with findings_by_source empty. Useful to audit before deleteLang removes the second language of two: the site then has one language, and its addresses lose their language segment (/en/x becomes /x)."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "post"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__addLang"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/addLang"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-addLang"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Adds a language to the project, from the installation's language list. Adding the second language makes the site multilingual: each page then has an address per language."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__code"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The language to add. \"lang\" and \"language\" are accepted as other spellings; the first present wins, in the order code, lang, language. One of the three is required."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__es"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.alias"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__lang"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__A code in the installation's language list (getLanguageList returns it), and not already one of the project's languages"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__POST /management/p/<projectId>/addLang with body: {\"code\": \"es\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 201,\n  \"code\": \"operation.success\",\n  \"message\": \"Language added successfully\",\n  \"data\": {\n    \"code\": \"es\",\n    \"name\": \"Español\",\n    \"config_updated\": true,\n    \"translation_file\": \"translate/es.json\",\n    \"copied_from\": \"en\",\n    \"multilingual_enabled\": true,\n    \"sync\": {\n      \"direction\": \"default.json → en.json\",\n      \"keys_added\": 42,\n      \"keys_replaced\": 0\n    }\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing code/lang parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The code is not a string. Or, adding the second language, a key is a word in default.json and a group of words in the default language's file (or the reverse): nothing is changed; the message is the clash's words, errors[] and data.collisions name each clash."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.unsupported_language"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The code is not in the installation's language list (getLanguageList returns it)"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__409.conflict.duplicate"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Language already exists"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to update config or create translation file, or, adding the second language, a word file that cannot be read as a JSON object (the message names it); what the command wrote is put back"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Configuration file not found."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.internal_error"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to create config lock file. Failed to acquire config lock. Failed to parse configuration file."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__A project with two or more languages is multilingual: the switch is the language count, and nothing else is stored. Adding the second language makes a one-language site multilingual: each page then has an address per language (/en/x, /fr/x), and /x still shows the default language. Its words cross first, through the shared translation writer: the words of default.json, which every page read until then, go into the default language's file, replacing a different word there (the words the site showed win) and keeping the keys only that file holds; sync reports it (keys_added where the file had no word, keys_replaced where it had another). A key that is a word in one file and a group of words in the other refuses the addition with nothing changed. Then, as for every language added, the new language's file is a copy of the default language's. Updates config.php. A failure after the first write puts back everything the command wrote. The language's name is not stored: it comes from the installation's language list wherever it is shown, and data.name carries it. translation_file is relative to the project."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "delete"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__deleteLang"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/deleteLang"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-deleteLang"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Deletes one of the project's languages and its translation file. Removing down to one language makes the site one-language: its addresses lose their language."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__code"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The language to delete"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__es"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__One of the project's languages (getLangList returns them); not the default language, and not the last one"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteLang with body: {\"code\": \"es\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Language removed successfully\",\n  \"data\": {\n    \"code\": \"es\",\n    \"config_updated\": true,\n    \"translation_file_deleted\": true,\n    \"remaining_languages\": [\n      \"en\",\n      \"fr\"\n    ],\n    \"multilingual_enabled\": true\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing code parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__code is not a string, or it is the default or the last language. Or, removing down to one language, a key is a word in the default language's file and a group of words in default.json (or the reverse): nothing is changed; the message is the clash's words, errors[] and data.collisions name each clash."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.route.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The language is not one of the project's"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to update config or delete the translation file, or, removing down to one language, a word file that cannot be read as a JSON object (the message names it); what the command wrote is put back"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.internal_error"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to create config lock file. Failed to acquire config lock. Failed to parse configuration file."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__A project with two or more languages is multilingual: the switch is the language count, and nothing else is stored. Removing down to one language makes the site one-language: its addresses lose their language segment (/en/x becomes /x, and an old /en/… link stops working; checkStructureMulti lists the site's own links that name a language), and its pages read default.json. Its words cross first, through the shared translation writer: the default language's words, which its pages showed until then, go into default.json, replacing a different word there (the words the site showed win) and keeping the keys only default.json holds; data.sync reports it (keys_added, keys_replaced). A key that is a word in one file and a group of words in the other refuses the removal with nothing changed. The language's file is then deleted and config.php written last; a failure puts back everything the command wrote. Cannot delete the default language (setDefaultLang moves it first) or the last remaining one. A language the installation's list no longer holds can still be deleted. Only removes content: never refused by the size cap or the storage quota, the words it carries included."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "patch"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__setDefaultLang"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/setDefaultLang"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-setDefaultLang"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Sets the site's default language. On a multilingual site it must be one of the project's languages; on a one-language site it changes the site's one language."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__lang"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The language to make the default"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__fr"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__On a multilingual site, one of the project's languages (getLangList returns them); on a one-language site, a code in the installation's language list (getLanguageList returns it). Upper case is lowered first"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__PATCH /management/p/<projectId>/setDefaultLang with body: {\"lang\": \"fr\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Default language updated successfully\",\n  \"data\": {\n    \"new_default\": {\n      \"code\": \"fr\",\n      \"name\": \"Français\"\n    },\n    \"previous_default\": {\n      \"code\": \"en\",\n      \"name\": \"English\"\n    },\n    \"config_updated\": true,\n    \"multilingual_enabled\": true,\n    \"languages\": [\n      \"en\",\n      \"fr\"\n    ]\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__200.operation.no_change"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Language is already the default"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing lang parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__lang is not a string"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.unsupported_language"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__On a one-language site: the code is not in the installation's language list (getLanguageList returns it)"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.not_found.language"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__On a multilingual site: the language is not one of the project's"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__409.conflict.duplicate"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__On a one-language site: a word file for the new code is already on disk, one no language of the project reads (cleanOrphanTranslations removes it). Nothing was changed."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to update config file, or to rename the language's translation file; what the command wrote is put back"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Configuration file not found."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.internal_error"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to create config lock file. Failed to acquire config lock. Failed to parse configuration file."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__On a multilingual site (two or more languages) the language must first be added using addLang; this changes LANGUAGE_DEFAULT alone: an address with no language in it shows the site in that language, and a language added later starts as a copy of its words. On a one-language site it changes the site's one language: LANGUAGES_SUPPORTED becomes the new code alone and LANGUAGE_DEFAULT the same; the site's words (default.json, the file its pages read) and its addresses stay as they are, the old language's word file is renamed to the new code (data.translation_file_renamed, null when there was none), and data.languages lists the languages after."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

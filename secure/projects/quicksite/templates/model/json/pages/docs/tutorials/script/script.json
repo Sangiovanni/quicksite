@@ -1,0 +1,178 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page tutorial"
+        },
+        "children": [
+            {
+                "component": "tutorial-nav",
+                "data": {
+                    "href": "/docs/tutorials/script",
+                    "title": "tutorials.script.title"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "tutorials.script.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "lead"
+                },
+                "children": [
+                    {
+                        "textKey": "tutorials.script.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "ol",
+                "params": {
+                    "class": "steps"
+                },
+                "children": [
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s1"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -c session.txt https://your-domain/management/account/signIn \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"login\": \"your-username\", \"password\": \"…\"}'"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s2"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -b session.txt https://your-domain/management/listProjects \\\n  -H \"Authorization: Bearer <token>\""
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s3"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -b session.txt https://your-domain/management/p/<projectId>/addRoute \\\n  -H \"Authorization: Bearer <token>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"route\": \"about\"}'"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s4"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -b session.txt -X PATCH https://your-domain/management/p/<projectId>/setTranslationKeys \\\n  -H \"Authorization: Bearer <token>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"language\": \"en\", \"translations\": {\"pages\": {\"about\": {\"title\": \"About us\"}}}}'"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s5"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -b session.txt -X PATCH https://your-domain/management/p/<projectId>/editStructure \\\n  -H \"Authorization: Bearer <token>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"type\": \"page\", \"name\": \"about\", \"structure\": [{\"tag\": \"h1\", \"children\": [{\"textKey\": \"pages.about.title\"}]}]}'"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s6"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.script.s7"
+                            },
+                            {
+                                "tag": "pre",
+                                "children": [
+                                    {
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl https://your-domain/management/help/editStructure"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

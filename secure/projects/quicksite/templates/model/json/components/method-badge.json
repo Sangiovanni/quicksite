@@ -1,0 +1,33 @@
+{
+    "tag": "span",
+    "params": {
+        "class": "method-badge {{tone}}"
+    },
+    "children": [
+        {
+            "textKey": "{{word}}"
+        }
+    ],
+    "__enums__": {
+        "tone": {
+            "source": "method",
+            "map": {
+                "get": "method-badge--get",
+                "post": "method-badge--post",
+                "put": "method-badge--put",
+                "patch": "method-badge--patch",
+                "delete": "method-badge--delete"
+            }
+        },
+        "word": {
+            "source": "method",
+            "map": {
+                "get": "__RAW__GET",
+                "post": "__RAW__POST",
+                "put": "__RAW__PUT",
+                "patch": "__RAW__PATCH",
+                "delete": "__RAW__DELETE"
+            }
+        }
+    }
+}

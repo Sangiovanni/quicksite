@@ -1,0 +1,24 @@
+{
+    "collectedData": [],
+    "mappings": {},
+    "hosts": {
+        "www.sangiostuff.com": {
+            "kind": "third-party"
+        },
+        "github.com": {
+            "kind": "third-party",
+            "name": "GitHub"
+        },
+        "buymeacoffee.com": {
+            "kind": "third-party",
+            "name": "Buy Me a Coffee"
+        },
+        "diapasonhub.com": {
+            "kind": "third-party",
+            "name": "DiapasonHub"
+        }
+    },
+    "cookieSection": "auto",
+    "privacyRoute": "/privacy",
+    "pageFingerprint": "a704f4a75eeb99003285a7d43dd29b38933cdcd2"
+}

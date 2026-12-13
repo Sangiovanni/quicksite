@@ -1,0 +1,1378 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page commands-page"
+        },
+        "children": [
+            {
+                "component": "commands-nav",
+                "data": {
+                    "href": "/docs/commands/site-customization",
+                    "title": "commands.categories.site-customization"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "commands.categories.site-customization"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note commands-english"
+                },
+                "children": [
+                    {
+                        "textKey": "commands.docsInEnglish"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "command-list"
+                },
+                "children": [
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "post"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__editFavicon"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/editFavicon"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-editFavicon"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Points the site favicon at an existing image in assets/images. Writes CONFIG[FAVICON_PATH]; copies nothing."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__imageName"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string|null"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Filename of an existing asset in assets/images. Pass null to clear the favicon and fall back to the site default."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__logo.svg"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__Must exist in assets/images/ and be a favicon-capable format: ico, png, svg, gif, jpg, jpeg, webp, avif"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__POST /management/p/<projectId>/editFavicon with body: {\"imageName\": \"logo.svg\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Favicon updated successfully\",\n  \"data\": {\n    \"favicon_path\": \"/assets/images/logo.svg\",\n    \"previous_path\": \"/assets/images/old.png\",\n    \"source_image\": \"logo.svg\",\n    \"changed\": true\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.missing_field"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing imageName parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_type"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__imageName is not a string"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Invalid filename, or a format that cannot be a favicon"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_length"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Filename exceeds 100 characters"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Named image does not exist in assets/images/"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Could not read or write the project config"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Stores a POINTER, not a copy: the chosen asset stays where it is and no favicon.png or favicon_backup_* file is written. The value is written with var_export and the filename is validated before the write, so it lands in config.php as data. Selecting a different asset REPLACES the pointer (exactly one favicon per site). Renaming the chosen asset follows the pointer; deleting it clears the pointer. Because a build copies config.php verbatim, the choice travels into a built site. File validity is uploadAsset's job and is not re-checked here."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "patch"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__editTitle"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/editTitle"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-editTitle"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Updates page title for a specific route and language in the translation file (page.titles.{route} structure)"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__route"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The page whose title is set, by its route path: nested and parameter routes included (guides/installation, products/:slug). A leading or trailing slash is dropped."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__home"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__The rule every page command shares: each segment letters, digits, hyphens and underscores, or \":\" and a parameter name (products/:slug); an existing route or a special page (404, 500, 403, 401); at most 200 bytes; no \"..\", backslash or NUL byte"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__lang"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The language of the title"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__en"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__One of the project's languages (getLangList returns them)"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__title"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__New title text for the page"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__Home - My Site"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__Max 200 chars, no null bytes"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__PATCH /management/p/<projectId>/editTitle with body: {\"route\": \"home\", \"lang\": \"en\", \"title\": \"Home - My Site\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success.title_updated\",\n  \"message\": \"Page title updated successfully\",\n  \"data\": {\n    \"route\": \"home\",\n    \"language\": \"en\",\n    \"title\": \"Home - My Site\",\n    \"translation_key\": \"page.titles.home\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.missing_field"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing route, lang, or title parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_type"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__route, lang, or title must be a string"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Invalid characters in lang (path traversal blocked); a route with \"..\", a backslash or a NUL byte (reason path_traversal_attempt), or a segment that is neither letters, digits, hyphens and underscores nor \":\" and a parameter name; or the title key collides with a translation of another shape (the message is the clash's words; errors[] and data.collisions name it, data.language the language)"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_length"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__route too long (>200 bytes), lang too long (>10) or title too long (>200 chars)"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.route.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The route is neither a route of the project nor a special page"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Translation file not found for language"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_read_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to read translation file"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to write updated translation file"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.unsupported_language"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The language is not one of the project's; errors[0].allowed lists what it takes"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.invalid_json"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Translation file contains invalid JSON."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.internal_error"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The words could not be encoded. data.language names the language."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Updates ONE language at a time for single route. Updates page.titles.{route} key in the specified language translation file, and keeps translate/default.json in step, as setTranslationKeys does (every write on a one-language project, a write in the default language on a multilingual one): a single-language site reads default.json. Creates nested page.titles object if it doesn't exist. A page reads the key page.titles.<route path>, so a nested page and a parameter route's page have a title of their own (one title for all of a parameter route's values). The route must exist, and the language must be one of the project's."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

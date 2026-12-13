@@ -186,7 +186,12 @@ template's photos are kept once for its two themes, byte for byte.
 A preview holds the template's own pages and nothing else. A link that leads out of
 it (a booking page, a call, a letter, a page the preview does not hold) is switched
 off in the preview's copy, and a press on it makes the panel say that the link works
-on a real site. The site a run makes keeps its links.
+on a real site. The site a run makes keeps its links. A page whose tags carry an
+attribute only the site's runtime serves (a search field's event handler, a binding)
+is left out of the preview, since a preview runs none of the site's scripts; a link to
+it is then one that leads out. A template whose home page needs the runtime gets no
+preview. A preview holds what its visitor can reach: a page no kept page leads to,
+following the links from the home page, is left out too.
 
 It touches no account and no project of the installation. It copies QuickSite's own
 files to a temporary folder, serves that copy with PHP's built-in server on a free
@@ -232,10 +237,14 @@ QuickSite template previews
 Every preview is fresh.
 ```
 
+A template with pages left out says so on its line: `built      quicksite, light: 142
+steps, 12 pages in en, fr; left out, as they need the site's runtime: docs/commands, …;
+left out, as no kept page leads to them: 27 pages`.
+
 - **fresh**: built from this template's file, by this engine;
 - **stale**: *it has no preview*, *its template changed*, *it was built by another
-  engine*, *a file of it is missing*, or *its template is gone* (the preview is then
-  removed);
+  engine*, *a photo of it changed*, *a file of it is missing*, or *its template is gone*
+  (the preview is then removed);
 - **refused**: the template breaks the rule of the three views (see
   `docs/WORKFLOW_SYSTEM.md`, *Site templates*): its stylesheet names a width other than
   `(max-width: 64rem)` and `(max-width: 40rem)`, holds a second block of either, puts the
@@ -248,6 +257,83 @@ A build that fails replaces nothing: the previous preview stays as it was.
 
 Exit code: `0` when every preview is fresh; `1` when it refused to run, a build
 failed, `--check` found a stale preview, or a template was refused.
+
+---
+
+## `template-from-project.php` — a site template from a project
+
+### What it does
+
+It writes a site template from a project, so that *Start from a template* makes that
+site again on any project. QuickSite's own website is kept that way: the QuickSite
+template (`secure/admin/workflows/templates/quicksite.json`) is written by this tool
+from the project that holds the site, and the starter project is that template's
+output.
+
+It reads the project's own files and never writes them: its settings, its addresses,
+every page, component, menu and footer, its words in each language, its stylesheet,
+its pictures with their alt keys, its privacy settings. It writes the template, every
+structure and word list as the template's data, and copies the pictures into
+`secure/admin/workflows/templates/photos/` under their own names (a picture of the
+template's that the project no longer holds is removed; another template's never).
+The template's head (its icon, its name's key, its kind) is kept from the file when
+there is one.
+
+A site made from a template is someone else's, so the template leaves out what says
+who runs this one: the operator, the servers' logs, the supervisory authority, and the
+operator's own servers as their own (a copy declares them third parties). With
+`--deployment=<file>`, those settings are written to that file as a step list in a
+template's shape, for the site itself to run after the template.
+
+It refuses, writing nothing, a project holding something no step of a template makes:
+a file among its media that is not a recorded picture, aliases, an API, a layout per
+route, a consent layer, declared collected data, a setting of `config.php` no command
+writes, a snippet of its own, a data or config file it does not know; a picture whose
+name is not a template photo's (lowercase letters, digits and hyphens, led by the
+template's id); a structure or a word holding `$if`, `$each` or a starting word, which
+a run would read as its own.
+
+### When you need it
+
+- the site a template is made from changed: run it, then `template-previews.php`, then
+  refresh the starter when the template is the QuickSite template (`MAINTAINING.md`
+  says how);
+- before a release: `--check` says whether the template is still what the project
+  gives.
+
+### How to run it
+
+From the installation's root folder:
+
+```bash
+php secure/tools/template-from-project.php <project-id> <template-id>          # write the template and its photos
+php secure/tools/template-from-project.php <project-id> <template-id> --check  # write nothing; is it current?
+php secure/tools/template-from-project.php <project-id> <template-id> --deployment=<file>
+php secure/tools/template-from-project.php <project-id> <template-id> --from=<projects folder>
+php secure/tools/template-from-project.php --help
+```
+
+`--from` reads the project from another installation's projects folder. If the
+`secure` folder was renamed at setup, use its new name.
+
+### What it prints
+
+```
+QuickSite — template quicksite from project <project-id>
+  photo        quicksite-logo.svg
+  written      128 steps (addRoute 35, uploadAsset 29, …), 29 pictures, 1527711 bytes
+  deployment   5 steps
+```
+
+- **photo**: a picture copied, new or changed; **removed**: a picture of the template's
+  the project no longer holds;
+- **no record**: a picture with no record in `photos.json`, which says where it comes
+  from and its terms: add it;
+- with `--check`, **current** or one **not current** line per reason.
+
+Exit code: `0` when written, or `--check` found everything current; `1` when it
+refused; `2` when a picture has no record, or `--check` found the template or a photo
+not current.
 
 ---
 

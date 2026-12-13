@@ -1,0 +1,784 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page commands-page"
+        },
+        "children": [
+            {
+                "component": "commands-nav",
+                "data": {
+                    "href": "/docs/commands/style-management",
+                    "title": "commands.categories.style-management"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "commands.categories.style-management"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note commands-english"
+                },
+                "children": [
+                    {
+                        "textKey": "commands.docsInEnglish"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "command-list"
+                },
+                "children": [
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__getStyles"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/getStyles"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-getStyles"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Retrieves the content of the main SCSS/CSS file"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.viewer"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noParameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/getStyles"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Style file retrieved successfully\",\n  \"data\": {\n    \"content\": \"/* CSS content here */\",\n    \"file\": \"public/style/style.css\",\n    \"size\": 12345,\n    \"modified\": \"2025-12-03 10:30:15\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Style file not found"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to read style file"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns the complete content of style.css. Use this to retrieve current styles before editing."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "put"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__editStyles"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/editStyles"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-editStyles"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Updates the content of the main SCSS/CSS file"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.designer"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__content"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Complete CSS/SCSS content (replaces existing file). An empty content empties the stylesheet. Can use \"css\" as alias."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__body { margin: 0; }"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.alias"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__css"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__A string of at most 512 KB that passes the stylesheet scan (see notes); empty is accepted"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__PUT /management/p/<projectId>/editStyles with body: {\"content\": \"body { margin: 0; }\"} or {\"css\": \"body { margin: 0; }\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Style file updated successfully\",\n  \"data\": {\n    \"file\": \"public/style/style.css\",\n    \"project_file\": \"public/style/style.css\",\n    \"new_size\": 1234,\n    \"old_size\": 1200,\n    \"backup_content\": \"/* old content */\",\n    \"modified\": \"2025-12-03 10:35:20\"\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.required"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing content parameter"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_format"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The content fails the stylesheet scan (see notes); errors[0].pattern names what was found"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.file.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Style file not found"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.server.file_write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to read or write style file"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.validation.invalid_type"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The content parameter must be a string."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Completely replaces style.css content; an empty content leaves the site with no style at all. Response includes backup_content for manual rollback if needed. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

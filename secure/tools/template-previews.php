@@ -24,6 +24,15 @@
  * kept once for both themes, beside them, byte for byte. The panel shows a preview in a frame that is given no access to
  * the panel.
  *
+ * A PAGE THAT NEEDS THE SITE'S RUNTIME. A preview carries no script of the site's, so a page
+ * whose tags carry an attribute only the site's runtime serves (an event handler, a binding,
+ * QS_TP_NEEDS_RUNTIME) is left out of the preview: the preview holds the template's other
+ * pages, and a link to that one leads out of it, as below. The attribute is read in the
+ * tags alone: a page whose text quotes one (a reference page showing code) is kept. A
+ * template whose home page needs the runtime gets no preview. A preview then holds what its
+ * visitor can reach: a page no kept page leads to, following the links from the home page,
+ * is left out too (a page whose every link passes through a page left out).
+ *
  * A LINK THAT LEADS OUT OF A PREVIEW. A preview holds its own pages and languages, as the
  * build wrote them, and nothing else. A link to anything else (a booking page, a call, a
  * letter, a page the preview does not hold) is switched off in the preview's copy: its
@@ -82,7 +91,7 @@ const QS_TP_PROJECT = 'template-preview';
 /** The row a template is run through, and the workflows that run goes through. */
 const QS_TP_WORKFLOW = 'start-from-template';
 const QS_TP_WORKFLOWS = ['start-from-template', 'fresh-start', 'setup-languages', 'update-lang-switch', 'setup-theme-switch'];
-/** An attribute only the site's runtime serves: a page that carries one cannot be previewed without it. */
+/** An attribute only the site's runtime serves, by its name: a page whose tags carry one is left out of the preview. */
 const QS_TP_NEEDS_RUNTIME = '/\s(on[a-z]+|data-bind[a-z-]*|data-list-template|data-(?:state|storage|auth|consent)-[a-z-]+)=/i';
 /** What marks a link of a preview page that leads out of the preview: its address is gone, and a press on it tells the panel's dialog. */
 const QS_TP_OUTSIDE = 'data-preview-outside';
@@ -404,6 +413,64 @@ function qs_tp_relative(string $target, array $langs, array $pages, string $up, 
 }
 
 /**
+ * The first attribute of a page's tags that only the site's runtime serves (QS_TP_NEEDS_RUNTIME), or null. Each tag is
+ * read with its quoted values emptied, so an attribute is found by its name alone: a page's text, or a value that quotes
+ * code, is not read.
+ */
+function qs_tp_needs_runtime(string $html): ?string {
+    preg_match_all('#<[A-Za-z][^>]*>#', $html, $tags);
+    foreach ($tags[0] as $tag) {
+        $names = (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $tag);
+        if (preg_match(QS_TP_NEEDS_RUNTIME, $names, $m)) return strtolower($m[1]);
+    }
+    return null;
+}
+
+/**
+ * The page a link of a built page leads to, as qs_tp_relative() reads the address (the preview's URL space, a language
+ * first when the template has several, the home page for none), or null for an address that is no page of the site (a
+ * file, another host, a call).
+ */
+function qs_tp_page_of(string $target, array $langs): ?string {
+    $prefix = '/' . QS_TP_SPACE . '/';
+    if (strpos($target, $prefix) !== 0) return null;
+    $rest = preg_replace('/[?#].*$/', '', substr($target, strlen($prefix)));
+    if (preg_match('/\.[A-Za-z0-9]{2,5}$/', $rest)) return null;
+    $parts = $rest === '' ? [] : explode('/', trim($rest, '/'));
+    if ($langs !== [] && $parts !== [] && in_array($parts[0], $langs, true)) array_shift($parts);
+    return $parts === [] ? 'home' : implode('/', $parts);
+}
+
+/**
+ * The pages a visitor of a preview reaches from its home page by its links, among $pages: each page's links read in every
+ * language (a page reached in one language is kept in all).
+ */
+function qs_tp_reachable(array $fetched, array $pages, array $langs): array {
+    $links = [];
+    foreach ($fetched as $byPage) {
+        foreach ($byPage as $page => $html) {
+            if (!in_array($page, $pages, true)) continue;
+            preg_match_all('/\bhref="([^"]*)"/', $html, $m);
+            foreach ($m[1] as $href) {
+                $to = qs_tp_page_of(html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $langs);
+                if ($to !== null && in_array($to, $pages, true)) $links[$page][$to] = true;
+            }
+        }
+    }
+    $reached = ['home' => true];
+    $queue = ['home'];
+    while ($queue !== []) {
+        foreach (array_keys($links[array_shift($queue)] ?? []) as $to) {
+            if (!isset($reached[$to])) {
+                $reached[$to] = true;
+                $queue[] = $to;
+            }
+        }
+    }
+    return array_values(array_filter($pages, static fn($p) => isset($reached[$p])));
+}
+
+/**
  * Whether a link's address, as a preview keeps it, leads out of the preview, asked of the engine's rule (qs_address_form()):
  * one qs_tp_relative() left as it is whose form is absolute, scheme or root (a web address, a call, a letter, a path of the
  * site's host), or the `#` it gives a page the preview does not hold. The preview's own pages and languages, as the build
@@ -555,10 +622,12 @@ PHP);
                     if ($st < 200 || $st >= 300) throw new RuntimeException("$id: its step {$step['command']} failed ($st): " . substr($raw, 0, 200));
                 }
             }
-            // The dark preview opens in the dark theme: the one thing this tool sets that a run does not.
-            if ($theme === 'dark') {
-                [$st] = qs_tp_http($panelPort, 'POST', "/management/p/$pid/setThemeMode", ['default' => 'dark'], $token);
-                if ($st !== 200) throw new RuntimeException("$id: its dark theme could not be made the first ($st)");
+            // Each preview opens in its own theme, the one thing this tool sets that a run does not: the dark one in the dark
+            // theme, and the light one in the light theme, which a site that follows the visitor's system would otherwise
+            // not be on a dark system.
+            if ($t['dark']) {
+                [$st] = qs_tp_http($panelPort, 'POST', "/management/p/$pid/setThemeMode", ['default' => $theme], $token);
+                if ($st !== 200) throw new RuntimeException("$id: its $theme theme could not be made the first ($st)");
             }
             [$st, $json, $raw] = qs_tp_http($panelPort, 'POST', "/management/p/$pid/build", ['name' => 'preview', 'space' => QS_TP_SPACE], $token);
             if ($st !== 201) throw new RuntimeException("$id: its build failed ($st): " . substr($raw, 0, 200));
@@ -586,24 +655,40 @@ PHP);
             $site = qs_tp_serve($buildPublic, $siteRouter, $sitePort, "$temp/site.log");
             $assets = [];
             $count = 0;
+            // Every page fetched first: a page that needs the site's runtime in any language is left out of the preview
+            // before any page is written, so every link to it is marked as leading out of the preview.
+            $fetched = [];
+            $runtime = [];
             foreach ($langs !== [] ? $langs : [''] as $lang) {
                 foreach ($pages as $page) {
                     $uri = '/' . QS_TP_SPACE . ($lang !== '' ? "/$lang" : '') . ($page === 'home' ? '/' : "/$page");
                     [$st, , $html] = qs_tp_http($sitePort, 'GET', $uri);
                     if ($st !== 200 || stripos($html, '<html') === false) throw new RuntimeException("$id: its built page $uri did not answer ($st)");
-                    if (preg_match(QS_TP_NEEDS_RUNTIME, $html, $m)) {
-                        throw new RuntimeException("$id: its page $uri carries " . trim($m[1]) . ', which needs the site\'s runtime: a preview does not carry it');
-                    }
-                    $rel = "$theme/" . ($lang !== '' ? "$lang/" : '') . "$page.html";
-                    $up = str_repeat('../', substr_count($rel, '/') - 1);
-                    if (!is_dir(dirname("$work/$rel"))) mkdir(dirname("$work/$rel"), 0755, true);
-                    file_put_contents("$work/$rel", qs_tp_page($html, $pid, $langs, $pages, $up, $assets, $scripts));
-                    $written[] = $rel;
-                    $count++;
+                    if (($attr = qs_tp_needs_runtime($html)) !== null) $runtime[$page] ??= $attr;
+                    $fetched[$lang][$page] = $html;
                 }
             }
             qs_tp_stop($site);
             $site = null;
+            if (isset($runtime['home'])) {
+                throw new RuntimeException("$id: its home page carries {$runtime['home']}, which needs the site's runtime: a preview does not carry it");
+            }
+            $left = array_keys($runtime);
+            $pages = array_values(array_diff($pages, $left));
+            // What a visitor of the preview can reach from its home page: a page only a left-out page leads to goes too.
+            $reachable = qs_tp_reachable($fetched, $pages, $langs);
+            $unreached = array_values(array_diff($pages, $reachable));
+            $pages = $reachable;
+            foreach ($fetched as $lang => $byPage) {
+                foreach ($pages as $page) {
+                    $rel = "$theme/" . ($lang !== '' ? "$lang/" : '') . "$page.html";
+                    $up = str_repeat('../', substr_count($rel, '/') - 1);
+                    if (!is_dir(dirname("$work/$rel"))) mkdir(dirname("$work/$rel"), 0755, true);
+                    file_put_contents("$work/$rel", qs_tp_page($byPage[$page], $pid, $langs, $pages, $up, $assets, $scripts));
+                    $written[] = $rel;
+                    $count++;
+                }
+            }
             foreach (array_keys($assets) as $rel) {
                 $from = "$buildPublic/" . QS_TP_SPACE . "/$rel";
                 if (strpos($rel, '..') !== false || !is_file($from)) continue;
@@ -619,7 +704,9 @@ PHP);
                 file_put_contents("$work/$to", $bytes);
                 if (!in_array($to, $written, true)) $written[] = $to;
             }
-            printf("  built      %s, %s: %d steps, %d pages%s\n", $id, $theme, $steps, $count, $langs !== [] ? ' in ' . implode(', ', $langs) : '');
+            printf("  built      %s, %s: %d steps, %d pages%s%s\n", $id, $theme, $steps, $count, $langs !== [] ? ' in ' . implode(', ', $langs) : '',
+                ($left !== [] ? '; left out, as they need the site\'s runtime: ' . implode(', ', $left) : '')
+                . ($unreached !== [] ? '; left out, as no kept page leads to them: ' . count($unreached) . ' pages' : ''));
         }
         sort($written);
         $preview = [
@@ -628,6 +715,10 @@ PHP);
             'themes' => $t['dark'] ? ['light', 'dark'] : ['light'],
             'languages' => count($t['languages']) > 1 ? $t['languages'] : [],
             'pages' => $pages,
+            // The pages left out: each needs the site's runtime (QS_TP_NEEDS_RUNTIME); a link to one leads out of the preview.
+            'left' => $left,
+            // The pages left out as no kept page leads to them, following the links from the home page.
+            'unreached' => $unreached,
             // Whether a page kept a script (the theme switch's): the frame that shows the preview lets scripts run only then.
             'scripts' => $scripts,
             'photos' => qs_tp_photos($t['file']),

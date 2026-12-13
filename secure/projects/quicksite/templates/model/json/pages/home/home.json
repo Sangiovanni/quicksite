@@ -1,339 +1,516 @@
 [
     {
-        "tag": "section",
+        "tag": "main",
         "params": {
-            "class": "hero",
-            "data-app-id": "123"
+            "class": "content home"
         },
         "children": [
             {
-                "tag": "div",
+                "tag": "section",
                 "params": {
-                    "class": "hero-content"
+                    "class": "hero"
                 },
                 "children": [
                     {
-                        "tag": "h1",
+                        "tag": "img",
                         "params": {
-                            "class": "hero-title"
-                        },
+                            "class": "hero-mark",
+                            "src": "/assets/images/quicksite-logo.svg",
+                            "alt": "photos.quicksite.logo",
+                            "width": "247",
+                            "height": "229"
+                        }
+                    },
+                    {
+                        "tag": "h1",
                         "children": [
                             {
-                                "textKey": "home.hero.title"
+                                "textKey": "pages.home.title"
                             }
                         ]
                     },
                     {
                         "tag": "p",
                         "params": {
-                            "class": "hero-subtitle"
+                            "class": "hero-sentence"
                         },
                         "children": [
                             {
-                                "textKey": "home.hero.subtitle"
+                                "textKey": "home.hero.sentence"
                             }
                         ]
                     },
                     {
                         "tag": "div",
                         "params": {
-                            "class": "hero-buttons"
+                            "class": "hero-actions"
                         },
                         "children": [
                             {
                                 "tag": "a",
                                 "params": {
-                                    "href": "/get-started",
-                                    "class": "btn btn-primary"
+                                    "class": "button",
+                                    "href": "https://diapasonhub.com",
+                                    "target": "_blank",
+                                    "rel": "noopener"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "home.hero.cta_start"
+                                        "textKey": "home.hero.try"
                                     }
                                 ]
                             },
                             {
                                 "tag": "a",
                                 "params": {
-                                    "href": "/docs",
-                                    "class": "btn btn-secondary"
+                                    "class": "button button-secondary",
+                                    "href": "/docs/get-started"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "home.hero.cta_docs"
+                                        "textKey": "home.hero.install"
                                     }
                                 ]
                             }
                         ]
-                    }
-                ]
-            }
-        ]
-    },
-    {
-        "tag": "section",
-        "params": {
-            "class": "features"
-        },
-        "children": [
-            {
-                "tag": "h2",
-                "params": {
-                    "class": "section-title"
-                },
-                "children": [
+                    },
                     {
-                        "textKey": "home.features.title"
+                        "tag": "p",
+                        "params": {
+                            "class": "hero-note"
+                        },
+                        "children": [
+                            {
+                                "textKey": "home.hero.tryNote"
+                            }
+                        ]
                     }
                 ]
             },
             {
-                "tag": "div",
+                "tag": "section",
                 "params": {
-                    "class": "features-grid"
+                    "class": "what"
                 },
                 "children": [
                     {
-                        "tag": "div",
-                        "params": {
-                            "class": "feature-card"
-                        },
+                        "tag": "h2",
                         "children": [
                             {
-                                "tag": "div",
-                                "params": {
-                                    "class": "feature-icon"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "__RAW__⚡"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "h3",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.api.title"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "p",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.api.desc"
-                                    }
-                                ]
+                                "textKey": "home.what.title"
                             }
                         ]
                     },
                     {
-                        "tag": "div",
+                        "tag": "p",
                         "params": {
-                            "class": "feature-card"
+                            "class": "lead"
                         },
                         "children": [
                             {
-                                "tag": "div",
-                                "params": {
-                                    "class": "feature-icon"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "__RAW__🌍"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "h3",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.i18n.title"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "p",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.i18n.desc"
-                                    }
-                                ]
+                                "textKey": "home.what.positioning"
                             }
                         ]
                     },
                     {
-                        "tag": "div",
-                        "params": {
-                            "class": "feature-card"
-                        },
+                        "tag": "p",
                         "children": [
                             {
-                                "tag": "div",
-                                "params": {
-                                    "class": "feature-icon"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "__RAW__🎨"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "h3",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.css.title"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "p",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.css.desc"
-                                    }
-                                ]
+                                "textKey": "home.what.text"
                             }
                         ]
                     },
                     {
-                        "tag": "div",
-                        "params": {
-                            "class": "feature-card"
-                        },
+                        "tag": "p",
                         "children": [
                             {
-                                "tag": "div",
-                                "params": {
-                                    "class": "feature-icon"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "__RAW__📦"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "h3",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.build.title"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "p",
-                                "children": [
-                                    {
-                                        "textKey": "home.features.build.desc"
-                                    }
-                                ]
+                                "textKey": "home.what.forWhom"
                             }
                         ]
                     }
                 ]
-            }
-        ]
-    },
-    {
-        "tag": "section",
-        "params": {
-            "class": "stats"
-        },
-        "children": [
+            },
             {
-                "tag": "div",
+                "tag": "section",
                 "params": {
-                    "class": "stats-grid"
+                    "class": "video-section"
                 },
                 "children": [
                     {
-                        "tag": "div",
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "home.video.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "video",
                         "params": {
-                            "class": "stat"
+                            "class": "intro-video",
+                            "controls": "controls",
+                            "preload": "none",
+                            "playsinline": "playsinline",
+                            "poster": "/assets/images/quicksite-video-poster.webp",
+                            "width": "1920",
+                            "height": "1080",
+                            "aria-label": "home.video.label"
                         },
                         "children": [
                             {
-                                "tag": "span",
+                                "tag": "source",
                                 "params": {
-                                    "class": "stat-number"
+                                    "src": "https://www.sangiostuff.com/quicksite-media/quicksite-presentation.mp4",
+                                    "type": "video/mp4"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "showcase"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "home.rows.title"
+                            }
+                        ]
+                    },
+                    {
+                        "component": "showcase-row",
+                        "data": {
+                            "title": "home.rows.editor.title",
+                            "text": "home.rows.editor.text",
+                            "picture": "/assets/images/quicksite-editor-{{__lang}}.webp",
+                            "alt": "photos.quicksite.editor"
+                        }
+                    },
+                    {
+                        "component": "showcase-row",
+                        "data": {
+                            "title": "home.rows.templates.title",
+                            "text": "home.rows.templates.text",
+                            "picture": "/assets/images/quicksite-templates-{{__lang}}.webp",
+                            "alt": "photos.quicksite.templates"
+                        }
+                    },
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "showcase-row"
+                        },
+                        "children": [
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "showcase-text"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "__RAW__114+"
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "home.rows.api.title"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "home.rows.api.text"
+                                            }
+                                        ]
                                     }
                                 ]
                             },
                             {
-                                "tag": "span",
+                                "tag": "pre",
                                 "params": {
-                                    "class": "stat-label"
+                                    "class": "showcase-code",
+                                    "aria-label": "home.rows.api.codeLabel"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "home.stats.commands"
+                                        "tag": "code",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__curl -c session.txt https://your-domain/management/account/signIn \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"login\": \"your-username\", \"password\": \"…\"}'\n\ncurl -b session.txt https://your-domain/management/p/<projectId>/addRoute \\\n  -H \"Authorization: Bearer <token>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"route\": \"about\"}'"
+                                            }
+                                        ]
                                     }
                                 ]
                             }
                         ]
                     },
                     {
-                        "tag": "div",
-                        "params": {
-                            "class": "stat"
-                        },
+                        "component": "showcase-row",
+                        "data": {
+                            "title": "home.rows.members.title",
+                            "text": "home.rows.members.text",
+                            "picture": "/assets/images/quicksite-members-{{__lang}}.webp",
+                            "alt": "photos.quicksite.members"
+                        }
+                    },
+                    {
+                        "component": "showcase-row",
+                        "data": {
+                            "title": "home.rows.privacy.title",
+                            "text": "home.rows.privacy.text",
+                            "picture": "/assets/images/quicksite-consent-{{__lang}}.webp",
+                            "alt": "photos.quicksite.consent"
+                        }
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "cards"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
                         "children": [
                             {
-                                "tag": "span",
-                                "params": {
-                                    "class": "stat-number"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "__RAW__100%"
-                                    }
-                                ]
-                            },
-                            {
-                                "tag": "span",
-                                "params": {
-                                    "class": "stat-label"
-                                },
-                                "children": [
-                                    {
-                                        "textKey": "home.stats.api"
-                                    }
-                                ]
+                                "textKey": "home.cards.title"
                             }
                         ]
                     },
                     {
                         "tag": "div",
                         "params": {
-                            "class": "stat"
+                            "class": "card-grid"
                         },
                         "children": [
                             {
-                                "tag": "span",
+                                "component": "card",
+                                "data": {
+                                    "title": "home.cards.ai.title",
+                                    "text": "home.cards.ai.text"
+                                }
+                            },
+                            {
+                                "component": "card",
+                                "data": {
+                                    "title": "home.cards.languages.title",
+                                    "text": "home.cards.languages.text"
+                                }
+                            },
+                            {
+                                "component": "card",
+                                "data": {
+                                    "title": "home.cards.build.title",
+                                    "text": "home.cards.build.text"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "why"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "home.why.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "div",
+                        "params": {
+                            "class": "card-grid reason-grid"
+                        },
+                        "children": [
+                            {
+                                "component": "reason",
+                                "data": {
+                                    "title": "home.why.files.title",
+                                    "text": "home.why.files.text",
+                                    "icon": "files"
+                                }
+                            },
+                            {
+                                "component": "reason",
+                                "data": {
+                                    "title": "home.why.nothingHidden.title",
+                                    "text": "home.why.nothingHidden.text",
+                                    "icon": "open"
+                                }
+                            },
+                            {
+                                "component": "reason",
+                                "data": {
+                                    "title": "home.why.ai.title",
+                                    "text": "home.why.ai.text",
+                                    "icon": "frame"
+                                }
+                            },
+                            {
+                                "component": "reason",
+                                "data": {
+                                    "title": "home.why.html.title",
+                                    "text": "home.why.html.text",
+                                    "icon": "html"
+                                }
+                            },
+                            {
+                                "component": "reason",
+                                "data": {
+                                    "title": "home.why.leave.title",
+                                    "text": "home.why.leave.text",
+                                    "icon": "leave"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "fit"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "home.fit.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "home.fit.good"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "home.fit.not"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "home.fit.api"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "div",
+                        "params": {
+                            "class": "card-grid card-grid-wide"
+                        },
+                        "children": [
+                            {
+                                "component": "question",
+                                "data": {
+                                    "title": "home.fit.free.title",
+                                    "text": "home.fit.free.text"
+                                }
+                            },
+                            {
+                                "component": "question",
+                                "data": {
+                                    "title": "home.fit.database.title",
+                                    "text": "home.fit.database.text"
+                                }
+                            },
+                            {
+                                "component": "question",
+                                "data": {
+                                    "title": "home.fit.aiKey.title",
+                                    "text": "home.fit.aiKey.text"
+                                }
+                            },
+                            {
+                                "component": "question",
+                                "data": {
+                                    "title": "home.fit.shop.title",
+                                    "text": "home.fit.shop.text"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "closing"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "home.closing.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "div",
+                        "params": {
+                            "class": "closing-actions"
+                        },
+                        "children": [
+                            {
+                                "tag": "a",
                                 "params": {
-                                    "class": "stat-number"
+                                    "class": "button button-large",
+                                    "href": "https://diapasonhub.com",
+                                    "target": "_blank",
+                                    "rel": "noopener"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "__RAW__0"
+                                        "textKey": "home.closing.try"
                                     }
                                 ]
                             },
                             {
-                                "tag": "span",
+                                "tag": "a",
                                 "params": {
-                                    "class": "stat-label"
+                                    "class": "button button-large button-secondary",
+                                    "href": "/docs"
                                 },
                                 "children": [
                                     {
-                                        "textKey": "home.stats.dependencies"
+                                        "textKey": "home.closing.docs"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "a",
+                                "params": {
+                                    "class": "button button-large button-secondary",
+                                    "href": "https://github.com/Sangiovanni/quicksite",
+                                    "target": "_blank",
+                                    "rel": "noopener"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "home.closing.github"
                                     }
                                 ]
                             }

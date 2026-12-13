@@ -1,0 +1,1302 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page commands-page"
+        },
+        "children": [
+            {
+                "component": "commands-nav",
+                "data": {
+                    "href": "/docs/commands/alias-management",
+                    "title": "commands.categories.alias-management"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "commands.categories.alias-management"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note commands-english"
+                },
+                "children": [
+                    {
+                        "textKey": "commands.docsInEnglish"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "command-list"
+                },
+                "children": [
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "post"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__createAlias"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/createAlias"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-createAlias"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Creates a URL redirect alias that points to an existing route. Supports 301 redirects or internal (transparent) routing."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__alias"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The alias URL path (with or without leading /)"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__/old-page or legacy/path"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__target"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The target route to redirect to"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__/home or /docs/getting-started"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__type"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Alias type: \"redirect\" (301 HTTP redirect) or \"internal\" (transparent). Default: redirect"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__redirect"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.validation"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "params": {
+                                                                    "lang": "en"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__Must be \"redirect\" or \"internal\""
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__POST /management/p/<projectId>/createAlias with body: {\"alias\": \"/old-home\", \"target\": \"/home\", \"type\": \"redirect\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Alias '/old-home' created successfully\",\n  \"data\": {\n    \"alias\": \"/old-home\",\n    \"target\": \"/home\",\n    \"type\": \"redirect\",\n    \"redirect_code\": 301\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.api.error.invalid_parameter"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__One of: type is neither \"redirect\" nor \"internal\"; the alias is not alphanumerics, dashes, underscores and slashes; the alias points at itself; or the target is neither an existing route nor a page."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.api.error.invalid_request"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The request body is not valid JSON."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.api.error.missing_parameter"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing or invalid \"alias\" parameter. Missing or invalid \"target\" parameter."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__409.api.error.conflict"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Alias conflicts with existing route. Alias uses a reserved path. Alias already exists. Use deleteAlias first to modify it."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__413.validation.size_limit_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.api.error.write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to save aliases."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__507.quota.storage_exceeded"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Aliases cannot conflict with existing routes or reserved paths (management, assets, build, init, api). Delete an alias first to modify its target. Stored per project in <secure>/projects/<projectId>/data/aliases.json."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "delete"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__deleteAlias"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/deleteAlias"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-deleteAlias"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Deletes an existing URL redirect alias."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.editor"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "command-params"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__alias"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.required"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__The alias URL path to delete"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__/old-page"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteAlias with body: {\"alias\": \"/old-home\"}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Alias '/old-home' deleted successfully\",\n  \"data\": {\n    \"deleted\": {\n      \"alias\": \"/old-home\",\n      \"target\": \"/home\",\n      \"type\": \"redirect\"\n    },\n    \"remaining_count\": 5\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.api.error.invalid_request"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__The request body is not valid JSON."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__400.api.error.missing_parameter"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Missing or invalid \"alias\" parameter."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__404.api.error.not_found"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Alias not found (no aliases exist). Alias not found."
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.api.error.write_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to save aliases."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns list of available aliases if the requested alias is not found."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "details",
+                        "params": {
+                            "class": "command"
+                        },
+                        "children": [
+                            {
+                                "tag": "summary",
+                                "params": {
+                                    "class": "command-summary"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "command-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
+                                                    "method": "get"
+                                                }
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-name"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__listAliases"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "code",
+                                                "params": {
+                                                    "class": "command-endpoint"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__/management/p/<projectId>/listAliases"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "command-body",
+                                    "id": "command-listAliases"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-description",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Lists all URL redirect aliases with their targets and types."
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-access"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-label"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.labels.access"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "command-access-who"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "commands.access.viewer"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.parameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.noParameters"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.examples"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/listAliases"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.success"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Aliases listed successfully\",\n  \"data\": {\n    \"aliases\": [\n      {\n        \"alias\": \"/old-home\",\n        \"target\": \"/home\",\n        \"type\": \"redirect\",\n        \"redirect_code\": 301,\n        \"created\": \"2025-01-15 10:30:00\"\n      }\n    ],\n    \"count\": 2,\n    \"by_type\": {\n      \"redirect\": 2,\n      \"internal\": 0\n    }\n  }\n}"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.errors"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "dl",
+                                        "params": {
+                                            "class": "command-facts command-errors"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__500.api.error.read_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Failed to parse aliases file."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "h3",
+                                        "children": [
+                                            {
+                                                "textKey": "commands.labels.notes"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "p",
+                                        "params": {
+                                            "class": "command-notes",
+                                            "lang": "en"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__Returns empty array if no aliases defined. Use createAlias to add new aliases."
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

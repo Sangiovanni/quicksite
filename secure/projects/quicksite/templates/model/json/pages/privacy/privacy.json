@@ -1,22 +1,186 @@
 [
-  {
-    "tag": "h1",
-    "params": {},
-    "children": [
-      {
-        "textKey": "privacy.title"
-      }
-    ]
-  },
-  {
-    "tag": "div",
-    "params": {
-      "class": "center"
-    },
-    "children": [
-      {
-        "textKey": "privacy.content"
-      }
-    ]
-  }
+    {
+        "tag": "main",
+        "params": {
+            "class": "content policy-page qs-privacy-policy-page"
+        },
+        "children": [
+            {
+                "tag": "h1",
+                "generatedBy": "privacyPolicy.title",
+                "children": [
+                    {
+                        "textKey": "privacy.policy.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "generatedBy": "privacyPolicy.intro",
+                "params": {
+                    "class": "qs-privacy-policy__intro"
+                },
+                "children": [
+                    {
+                        "textKey": "privacy.policy.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "generatedBy": "privacyPolicy.storage",
+                "params": {
+                    "class": "qs-privacy-policy__section qs-privacy-policy__storage"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.storage_title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.storage_no_cookie"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.storage_theme_only"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.storage_more"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "tag": "a",
+                                "params": {
+                                    "href": "/cookies"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "privacy.policy.storage_link"
+                                    }
+                                ]
+                            },
+                            {
+                                "textKey": "__RAW__."
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "generatedBy": "privacyPolicy.embeds",
+                "params": {
+                    "class": "qs-privacy-policy__section qs-privacy-policy__embeds"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.embeds_title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.embeds_play"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "__RAW__www.sangiostuff.com"
+                            },
+                            {
+                                "textKey": "__RAW__."
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.embeds_rest_one"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "generatedBy": "privacyPolicy.links",
+                "params": {
+                    "class": "qs-privacy-policy__section qs-privacy-policy__links"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.links_title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "privacy.policy.links_lead"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.host.github_com.name"
+                            },
+                            {
+                                "textKey": "__RAW__, "
+                            },
+                            {
+                                "textKey": "privacy.host.buymeacoffee_com.name"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.list_and"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.host.diapasonhub_com.name"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.links_new_tab"
+                            },
+                            {
+                                "textKey": "__RAW__ "
+                            },
+                            {
+                                "textKey": "privacy.policy.links_rest_many"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
 ]

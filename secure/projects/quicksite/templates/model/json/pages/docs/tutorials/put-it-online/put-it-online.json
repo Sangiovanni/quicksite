@@ -1,0 +1,100 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page tutorial"
+        },
+        "children": [
+            {
+                "component": "tutorial-nav",
+                "data": {
+                    "href": "/docs/tutorials/put-it-online",
+                    "title": "tutorials.online.title"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "tutorials.online.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "lead"
+                },
+                "children": [
+                    {
+                        "textKey": "tutorials.online.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "ol",
+                "params": {
+                    "class": "steps"
+                },
+                "children": [
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s1"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s2"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s3"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s4"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s5"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s6"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.online.s7"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

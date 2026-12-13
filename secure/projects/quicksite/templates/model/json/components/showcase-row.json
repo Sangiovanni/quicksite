@@ -1,0 +1,43 @@
+{
+    "tag": "section",
+    "params": {
+        "class": "showcase-row"
+    },
+    "children": [
+        {
+            "tag": "div",
+            "params": {
+                "class": "showcase-text"
+            },
+            "children": [
+                {
+                    "tag": "h3",
+                    "children": [
+                        {
+                            "textKey": "{{title}}"
+                        }
+                    ]
+                },
+                {
+                    "tag": "p",
+                    "children": [
+                        {
+                            "textKey": "{{text}}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "tag": "img",
+            "params": {
+                "class": "showcase-picture",
+                "src": "{{picture}}",
+                "alt": "{{alt}}",
+                "width": "1440",
+                "height": "900",
+                "loading": "lazy"
+            }
+        }
+    ]
+}

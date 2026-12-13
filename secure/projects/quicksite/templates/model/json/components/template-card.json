@@ -1,0 +1,69 @@
+{
+    "tag": "article",
+    "params": {
+        "class": "template-card",
+        "id": "template-{{id}}"
+    },
+    "children": [
+        {
+            "tag": "img",
+            "params": {
+                "class": "template-card-picture",
+                "src": "{{picture}}",
+                "alt": "{{alt}}",
+                "width": "768",
+                "height": "432",
+                "loading": "lazy"
+            }
+        },
+        {
+            "tag": "h3",
+            "children": [
+                {
+                    "textKey": "{{title}}"
+                }
+            ]
+        },
+        {
+            "tag": "p",
+            "params": {
+                "class": "template-card-line"
+            },
+            "children": [
+                {
+                    "textKey": "{{text}}"
+                }
+            ]
+        },
+        {
+            "tag": "p",
+            "params": {
+                "class": "template-card-facts"
+            },
+            "children": [
+                {
+                    "tag": "span",
+                    "params": {
+                        "class": "template-card-languages"
+                    },
+                    "children": [
+                        {
+                            "textKey": "{{languages}}"
+                        }
+                    ]
+                },
+                {
+                    "tag": "span",
+                    "params": {
+                        "class": "template-card-theme"
+                    },
+                    "children": [
+                        {
+                            "textKey": "{{theme}}"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

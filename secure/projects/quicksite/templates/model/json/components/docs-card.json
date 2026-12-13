@@ -1,0 +1,32 @@
+{
+    "tag": "article",
+    "params": {
+        "class": "card docs-card"
+    },
+    "children": [
+        {
+            "tag": "h2",
+            "children": [
+                {
+                    "tag": "a",
+                    "params": {
+                        "href": "{{href}}"
+                    },
+                    "children": [
+                        {
+                            "textKey": "{{title}}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "tag": "p",
+            "children": [
+                {
+                    "textKey": "{{text}}"
+                }
+            ]
+        }
+    ]
+}

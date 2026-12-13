@@ -1,167 +1,156 @@
 [
     {
-        "tag": "nav",
+        "tag": "header",
         "params": {
-            "class": "menu"
+            "class": "site-header"
         },
         "children": [
             {
-                "tag": "div",
+                "tag": "nav",
                 "params": {
-                    "class": "menu-logo"
+                    "class": "site-nav",
+                    "aria-label": "menu.label"
                 },
                 "children": [
                     {
                         "tag": "a",
                         "params": {
-                            "href": "/home"
+                            "class": "brand",
+                            "href": "/"
                         },
                         "children": [
                             {
                                 "tag": "img",
                                 "params": {
-                                    "src": "/assets/images/logo.png",
-                                    "alt": "QuickSite Logo",
-                                    "class": "logo-img"
-                                }
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "menu-label"
-                },
-                "children": [
-                    {
-                        "tag": "a",
-                        "params": {
-                            "href": "/home"
-                        },
-                        "children": [
-                            {
-                                "tag": "img",
-                                "params": {
-                                    "src": "/assets/images/home.png",
-                                    "alt": "",
-                                    "class": "menu-icon"
+                                    "class": "brand-mark",
+                                    "src": "/assets/images/quicksite-logo.svg",
+                                    "alt": "photos.quicksite.logo",
+                                    "width": "247",
+                                    "height": "229"
                                 }
                             },
                             {
-                                "textKey": "menu.home"
+                                "tag": "img",
+                                "params": {
+                                    "class": "brand-word",
+                                    "src": "/assets/images/quicksite-wordmark.svg",
+                                    "alt": "photos.quicksite.wordmark",
+                                    "width": "1025",
+                                    "height": "323"
+                                }
                             }
                         ]
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "menu-label"
-                },
-                "children": [
+                    },
                     {
-                        "tag": "a",
+                        "tag": "ul",
                         "params": {
-                            "href": "/docs"
+                            "class": "nav-links"
                         },
                         "children": [
                             {
-                                "tag": "img",
-                                "params": {
-                                    "src": "/assets/images/documentation.png",
-                                    "alt": "",
-                                    "class": "menu-icon"
-                                }
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "/templates"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "menu.templates"
+                                            }
+                                        ]
+                                    }
+                                ]
                             },
                             {
-                                "textKey": "menu.docs"
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "/docs"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "menu.docs"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "https://github.com/Sangiovanni/quicksite",
+                                            "target": "_blank",
+                                            "rel": "noopener"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "menu.github"
+                                            },
+                                            {
+                                                "tag": "span",
+                                                "params": {
+                                                    "class": "visually-hidden"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "site.newTab"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
                             }
                         ]
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "menu-label"
-                },
-                "children": [
+                    },
                     {
-                        "tag": "a",
+                        "tag": "details",
                         "params": {
-                            "href": "/get-started"
+                            "class": "lang-menu"
                         },
                         "children": [
                             {
-                                "tag": "img",
-                                "params": {
-                                    "src": "/assets/images/get_started.png",
-                                    "alt": "",
-                                    "class": "menu-icon"
-                                }
+                                "tag": "summary",
+                                "children": [
+                                    {
+                                        "tag": "span",
+                                        "params": {
+                                            "class": "visually-hidden"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "menu.language.label"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "span",
+                                        "params": {
+                                            "class": "lang-menu-current"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "menu.language.current"
+                                            }
+                                        ]
+                                    }
+                                ]
                             },
                             {
-                                "textKey": "menu.getstarted"
+                                "component": "lang-switch"
                             }
                         ]
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "menu-label"
-                },
-                "children": [
+                    },
                     {
-                        "tag": "a",
-                        "params": {
-                            "href": "/guides"
-                        },
-                        "children": [
-                            {
-                                "tag": "img",
-                                "params": {
-                                    "src": "/assets/images/documentation.png",
-                                    "alt": "",
-                                    "class": "menu-icon"
-                                }
-                            },
-                            {
-                                "textKey": "menu.guides"
-                            }
-                        ]
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "menu-label github-link"
-                },
-                "children": [
-                    {
-                        "tag": "a",
-                        "params": {
-                            "href": "https://github.com/Sangiovanni/quicksite",
-                            "target": "_blank"
-                        },
-                        "children": [
-                            {
-                                "tag": "img",
-                                "params": {
-                                    "src": "/assets/images/git-hub-logo-white.png",
-                                    "alt": "GitHub",
-                                    "class": "github-icon"
-                                }
-                            },
-                            {
-                                "textKey": "menu.github"
-                            }
-                        ]
+                        "component": "theme-switch",
+                        "data": []
                     }
                 ]
             }

@@ -1,0 +1,340 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content templates-page"
+        },
+        "children": [
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "pages.templates.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "lead"
+                },
+                "children": [
+                    {
+                        "textKey": "templates.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "templates-actions"
+                },
+                "children": [
+                    {
+                        "tag": "a",
+                        "params": {
+                            "class": "button",
+                            "href": "https://diapasonhub.com",
+                            "target": "_blank",
+                            "rel": "noopener"
+                        },
+                        "children": [
+                            {
+                                "textKey": "templates.tryHub"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "a",
+                        "params": {
+                            "class": "button button-secondary",
+                            "href": "/docs/get-started"
+                        },
+                        "children": [
+                            {
+                                "textKey": "templates.tryOwn"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "div",
+                "params": {
+                    "class": "template-kinds"
+                },
+                "children": [
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "template-kind",
+                            "id": "kind-services"
+                        },
+                        "children": [
+                            {
+                                "tag": "h2",
+                                "children": [
+                                    {
+                                        "textKey": "templates.kinds.services"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "template-grid"
+                                },
+                                "children": [
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "appointments",
+                                            "picture": "/assets/images/quicksite-template-appointments.webp",
+                                            "alt": "photos.quicksite.templateAppointments",
+                                            "title": "templates.items.appointments.title",
+                                            "text": "templates.items.appointments.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "professional",
+                                            "picture": "/assets/images/quicksite-template-professional.webp",
+                                            "alt": "photos.quicksite.templateProfessional",
+                                            "title": "templates.items.professional.title",
+                                            "text": "templates.items.professional.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "trades",
+                                            "picture": "/assets/images/quicksite-template-trades.webp",
+                                            "alt": "photos.quicksite.templateTrades",
+                                            "title": "templates.items.trades.title",
+                                            "text": "templates.items.trades.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "template-kind",
+                            "id": "kind-hospitality"
+                        },
+                        "children": [
+                            {
+                                "tag": "h2",
+                                "children": [
+                                    {
+                                        "textKey": "templates.kinds.hospitality"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "template-grid"
+                                },
+                                "children": [
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "food-and-drink",
+                                            "picture": "/assets/images/quicksite-template-food-and-drink.webp",
+                                            "alt": "photos.quicksite.templateFoodAndDrink",
+                                            "title": "templates.items.foodAndDrink.title",
+                                            "text": "templates.items.foodAndDrink.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "stay",
+                                            "picture": "/assets/images/quicksite-template-stay.webp",
+                                            "alt": "photos.quicksite.templateStay",
+                                            "title": "templates.items.stay.title",
+                                            "text": "templates.items.stay.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "template-kind",
+                            "id": "kind-shops"
+                        },
+                        "children": [
+                            {
+                                "tag": "h2",
+                                "children": [
+                                    {
+                                        "textKey": "templates.kinds.shops"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "template-grid"
+                                },
+                                "children": [
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "portfolio",
+                                            "picture": "/assets/images/quicksite-template-portfolio.webp",
+                                            "alt": "photos.quicksite.templatePortfolio",
+                                            "title": "templates.items.portfolio.title",
+                                            "text": "templates.items.portfolio.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "shop",
+                                            "picture": "/assets/images/quicksite-template-shop.webp",
+                                            "alt": "photos.quicksite.templateShop",
+                                            "title": "templates.items.shop.title",
+                                            "text": "templates.items.shop.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "template-kind",
+                            "id": "kind-gatherings"
+                        },
+                        "children": [
+                            {
+                                "tag": "h2",
+                                "children": [
+                                    {
+                                        "textKey": "templates.kinds.gatherings"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "template-grid"
+                                },
+                                "children": [
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "club",
+                                            "picture": "/assets/images/quicksite-template-club.webp",
+                                            "alt": "photos.quicksite.templateClub",
+                                            "title": "templates.items.club.title",
+                                            "text": "templates.items.club.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "event",
+                                            "picture": "/assets/images/quicksite-template-event.webp",
+                                            "alt": "photos.quicksite.templateEvent",
+                                            "title": "templates.items.event.title",
+                                            "text": "templates.items.event.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "section",
+                        "params": {
+                            "class": "template-kind",
+                            "id": "kind-general"
+                        },
+                        "children": [
+                            {
+                                "tag": "h2",
+                                "children": [
+                                    {
+                                        "textKey": "templates.kinds.general"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "template-grid"
+                                },
+                                "children": [
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "landing-page",
+                                            "picture": "/assets/images/quicksite-template-landing-page.webp",
+                                            "alt": "photos.quicksite.templateLandingPage",
+                                            "title": "templates.items.landingPage.title",
+                                            "text": "templates.items.landingPage.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "personal",
+                                            "picture": "/assets/images/quicksite-template-personal.webp",
+                                            "alt": "photos.quicksite.templatePersonal",
+                                            "title": "templates.items.personal.title",
+                                            "text": "templates.items.personal.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card",
+                                        "data": {
+                                            "id": "starter-business",
+                                            "picture": "/assets/images/quicksite-template-starter-business.webp",
+                                            "alt": "photos.quicksite.templateStarterBusiness",
+                                            "title": "templates.items.starterBusiness.title",
+                                            "text": "templates.items.starterBusiness.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

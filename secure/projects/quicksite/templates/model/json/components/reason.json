@@ -1,0 +1,32 @@
+{
+    "tag": "article",
+    "params": {
+        "class": "card reason"
+    },
+    "children": [
+        {
+            "tag": "span",
+            "params": {
+                "class": "reason-icon icon-{{icon}}",
+                "aria-hidden": "true"
+            },
+            "children": []
+        },
+        {
+            "tag": "h3",
+            "children": [
+                {
+                    "textKey": "{{title}}"
+                }
+            ]
+        },
+        {
+            "tag": "p",
+            "children": [
+                {
+                    "textKey": "{{text}}"
+                }
+            ]
+        }
+    ]
+}

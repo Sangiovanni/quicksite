@@ -1,0 +1,92 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page tutorial"
+        },
+        "children": [
+            {
+                "component": "tutorial-nav",
+                "data": {
+                    "href": "/docs/tutorials/languages",
+                    "title": "tutorials.languages.title"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "tutorials.languages.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "lead"
+                },
+                "children": [
+                    {
+                        "textKey": "tutorials.languages.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "ol",
+                "params": {
+                    "class": "steps"
+                },
+                "children": [
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s1"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s2"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s3"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s4"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s5"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.languages.s6"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

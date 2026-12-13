@@ -2579,6 +2579,9 @@
             "shop": {
                 "title": "Shop window",
                 "description": "For a shop: the new arrivals with their prices, the shelves, the hours, buttons to order or call. Terracotta."
+            },
+            "quicksite": {
+                "title": "QuickSite"
             }
         },
         "specs": {
@@ -2709,10 +2712,6 @@
                         "help": "Where the template's main button leads (book, order, join): the page of the service you use, starting with https://. Left empty, a sample link."
                     }
                 }
-            },
-            "buildQuicksite": {
-                "title": "Build QuickSite",
-                "description": "Rebuilds the full QuickSite website from scratch: languages, routes, page structures, translations, styles, and favicon. Uses fresh-start as pre-workflow and update-lang-switch as post-workflow."
             },
             "keyframesPresets": {
                 "title": "Keyframe Animation Presets",

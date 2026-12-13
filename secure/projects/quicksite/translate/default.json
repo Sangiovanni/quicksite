@@ -1,341 +1,625 @@
 {
-    "footer": {
-        "language": "language",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Use",
-        "madeWith": "Made with love for developers",
-        "copyright": "© 2025 QuickSite. Built with ❤️ and APIs."
-    },
-    "menu": {
-        "home": "Home",
-        "about": "About",
-        "contact": "Contact",
-        "terms": "Terms of Use",
-        "external1": "Google",
-        "features": "Features",
-        "docs": "Documentation",
-        "getstarted": "Get Started",
-        "github": "GitHub",
-        "guides": "Guides"
-    },
-    "home": {
-        "title": "Home",
-        "welcomeMessage": "Welcome to our website!",
-        "hero": {
-            "title": "QuickSite",
-            "subtitle": "Build and manage websites entirely through a REST API. No frontend framework needed.",
-            "cta_start": "Get Started",
-            "cta_docs": "View Docs"
-        },
-        "features": {
-            "title": "Features",
-            "api": {
-                "title": "Full API Control",
-                "desc": "114+ commands to manage every aspect of your site - routes, pages, styles, translations, assets, and more."
-            },
-            "i18n": {
-                "title": "Multi-Language",
-                "desc": "Built-in internationalization with automatic language detection and easy translation management."
-            },
-            "css": {
-                "title": "Dynamic Styling",
-                "desc": "Modify CSS variables, rules, and animations on the fly. No build step required."
-            },
-            "build": {
-                "title": "One-Click Deploy",
-                "desc": "Generate production-ready builds with compiled PHP, sanitized configs, and ZIP packaging."
-            }
-        },
-        "stats": {
-            "commands": "API Commands",
-            "api": "API-Driven",
-            "dependencies": "Dependencies"
-        }
-    },
-    "404": {
-        "pageNotFound": "Page Not Found",
-        "message": "Sorry, the page you are looking for does not exist or has been moved.",
-        "backHome": "Back to Home"
-    },
-    "privacy": {
-        "title": "Privacy Policy",
-        "content": "This is the privacy policy of our website. We respect your privacy and are committed to protecting your personal information."
-    },
-    "termOfUse": {
-        "title": "Terms of Use",
-        "content": "These are the terms of use for our website. By using our site, you agree to these terms."
-    },
-    "cta": {
-        "viewDocs": "View Docs",
-        "github": "GitHub",
-        "getStarted": "Get Started",
-        "learnMore": "Learn More"
-    },
     "site": {
-        "tagline": "File-Based CMS",
-        "name": "Quicksite"
+        "name": "QuickSite",
+        "newTab": "(opens in a new tab)"
     },
     "page": {
         "titles": {
-            "about": "About - Quicksite",
-            "features": "Features - Quicksite",
-            "home": "QuickSite - Build Websites via API",
-            "docs": "Documentation - QuickSite",
-            "get-started": "Get Started - QuickSite",
-            "privacy": "Privacy Policy - QuickSite",
-            "terms": "Terms of Use - QuickSite",
-            "404": "Page Not Found - QuickSite",
-            "guides": "Guides - QuickSite",
-            "test": "test title"
+            "home": "QuickSite",
+            "404": "Page not found – QuickSite",
+            "templates": "Templates – QuickSite",
+            "docs": "Docs – QuickSite",
+            "docs/get-started": "Get started – QuickSite",
+            "docs/commands": "Commands – QuickSite",
+            "docs/tutorials": "Tutorials and FAQ – QuickSite",
+            "privacy": "Privacy – QuickSite",
+            "cookies": "Cookies – QuickSite",
+            "docs/tutorials/ai-with-your-key": "Make a site with AI and your own key – QuickSite",
+            "docs/tutorials/languages": "Add a language and translate – QuickSite",
+            "docs/tutorials/put-it-online": "Put your site online – QuickSite",
+            "docs/tutorials/script": "Drive it from a script – QuickSite",
+            "docs/commands/interaction-verbs": "Interaction verbs – Commands – QuickSite",
+            "docs/commands/route-management": "Route Management – Commands – QuickSite",
+            "docs/commands/structure-management": "Structure Management – Commands – QuickSite",
+            "docs/commands/node-management": "Node Management – Commands – QuickSite",
+            "docs/commands/alias-management": "URL Aliases – Commands – QuickSite",
+            "docs/commands/translation-management": "Translations – Commands – QuickSite",
+            "docs/commands/language-management": "Languages – Commands – QuickSite",
+            "docs/commands/asset-management": "Assets – Commands – QuickSite",
+            "docs/commands/style-management": "Styles – Commands – QuickSite",
+            "docs/commands/css-variables-rules": "CSS Variables & Rules – Commands – QuickSite",
+            "docs/commands/css-animations": "CSS Animations – Commands – QuickSite",
+            "docs/commands/site-customization": "Site Customization – Commands – QuickSite",
+            "docs/commands/builds": "Builds – Commands – QuickSite",
+            "docs/commands/project-management": "Project Management – Commands – QuickSite",
+            "docs/commands/member-management": "Project Members – Commands – QuickSite",
+            "docs/commands/command-history": "Command History – Commands – QuickSite",
+            "docs/commands/js-functions": "JavaScript Functions / Interactions – Commands – QuickSite",
+            "docs/commands/api-registry": "API Registry – Commands – QuickSite",
+            "docs/commands/oauth-providers": "OAuth Providers – Commands – QuickSite",
+            "docs/commands/storage-registry": "Storage Registry – Commands – QuickSite",
+            "docs/commands/privacy-registry": "Privacy – Commands – QuickSite",
+            "docs/commands/snippet-management": "Snippets – Commands – QuickSite",
+            "docs/commands/embed-security": "Embed Security – Commands – QuickSite",
+            "docs/commands/documentation": "Documentation – Commands – QuickSite"
+        },
+        "descriptions": {
+            "home": "QuickSite builds websites from plain files, with no database: a visual editor, a complete API and workflows, in one language or several.",
+            "templates": "QuickSite's site templates, by kind: each one starts a site in one run, with no AI, ready to edit.",
+            "docs": "QuickSite's docs for developers: get started, the commands, tutorials and FAQ.",
+            "docs/get-started": "What QuickSite needs and how to install it: clone it, point the web server at its public folder, run the setup, open /admin/.",
+            "docs/tutorials": "Four QuickSite tutorials step by step: AI with your own key, languages, putting a site online, a script; then the FAQ.",
+            "docs/tutorials/ai-with-your-key": "Describe your site; an AI model writes it with QuickSite's commands, which you review. With your key, or any chat assistant.",
+            "docs/tutorials/languages": "Add a language, then translate by hand, on the page itself, or with AI.",
+            "docs/tutorials/put-it-online": "Build your site, download it, and serve it on your own domain.",
+            "docs/tutorials/script": "Sign in, add a page and give it its words and its content, all with curl.",
+            "docs/commands": "QuickSite's commands as its panel groups them: how to call them, then each one's address, parameters, answers and errors, and who can call it.",
+            "docs/commands/interaction-verbs": "The QS verbs a page's elements call from their events: what each does, its arguments, an example.",
+            "docs/commands/route-management": "QuickSite's Route Management commands: addRoute, deleteRoute, setRouteLayout, setRouteResolver, getRoutes, getSiteMap, setSiteMapConfig, getSocialPreview, setSocialPreview, analyzeReachability.",
+            "docs/commands/structure-management": "QuickSite's Structure Management commands: getStructure, editStructure, getComponent, listComponents, listPages, findComponentUsages, renameComponent, duplicateComponent.",
+            "docs/commands/node-management": "QuickSite's Node Management commands: moveNode, deleteNode, addNode, addComplexElement, duplicateNode, editNode, addComponentToNode, editComponentToNode.",
+            "docs/commands/alias-management": "QuickSite's URL Aliases commands: createAlias, deleteAlias, listAliases.",
+            "docs/commands/translation-management": "QuickSite's Translations commands: getTranslation, getTranslations, setTranslationKeys, deleteTranslationKeys, getTranslationKeys, validateTranslations, getUnusedTranslationKeys, analyzeTranslations, cleanOrphanTranslations, importStructureTranslations.",
+            "docs/commands/language-management": "QuickSite's Languages commands: getLangList, getLanguageList, checkStructureMulti, addLang, deleteLang, setDefaultLang.",
+            "docs/commands/asset-management": "QuickSite's Assets commands: uploadAsset, deleteAsset, listAssets, editAsset.",
+            "docs/commands/style-management": "QuickSite's Styles commands: getStyles, editStyles.",
+            "docs/commands/css-variables-rules": "QuickSite's CSS Variables & Rules commands: getRootVariables, setRootVariables, setThemeMode, listStyleRules, getStyleRule, setStyleRule, deleteStyleRule.",
+            "docs/commands/css-animations": "QuickSite's CSS Animations commands: listKeyframes, getKeyframes, getAnimatedSelectors, setKeyframes, deleteKeyframes.",
+            "docs/commands/site-customization": "QuickSite's Site Customization commands: editFavicon, editTitle.",
+            "docs/commands/builds": "QuickSite's Builds commands: build, getBuild, deleteBuild, cleanResolverCache, downloadBuild.",
+            "docs/commands/project-management": "QuickSite's Project Management commands: listProjects, createProject, cloneProject, renameProject, deleteProject, exportProject, importProject, downloadExport, clearExports, backupProject, listBackups, restoreBackup, deleteBackup.",
+            "docs/commands/member-management": "QuickSite's Project Members commands: listMembers, getProjectRoster, inviteMember, cancelInvitation, changeMemberRole, removeMember, transferOwnership, approveJoinRequest, denyJoinRequest, proposeMember, setJoinPolicy, reconcileMemberships.",
+            "docs/commands/command-history": "QuickSite's Command History commands: getCommandHistory, clearCommandHistory.",
+            "docs/commands/js-functions": "QuickSite's JavaScript Functions / Interactions commands: listJsFunctions, listDataBindings, listInteractions, addInteraction, editInteraction, deleteInteraction, getPageEvents, addPageEvent, editPageEvent, deletePageEvent, getStateStores, setStateStores.",
+            "docs/commands/api-registry": "QuickSite's API Registry commands: listApiEndpoints, getApiEndpoint, addApi, editApi, deleteApi, testApiEndpoint.",
+            "docs/commands/oauth-providers": "QuickSite's OAuth Providers commands: listOAuthProviders, setOAuthCredentials.",
+            "docs/commands/storage-registry": "QuickSite's Storage Registry commands: listStorageItems, addStorageItem, editStorageItem, deleteStorageItem, scanStorageUsage, getConsentStatus, generateConsentLayer, generateCookiePolicy, deleteCookiePolicy.",
+            "docs/commands/privacy-registry": "QuickSite's Privacy commands: getPrivacyStatus, listSiteSources, setCollectedDatum, deleteCollectedDatum, setPrivacyMapping, setPrivacyHost, setPrivacyOperator, setPrivacyLogs, setPrivacyAuthority, generatePrivacyPolicy, deletePrivacyPolicy, setPrivacyCookieSection.",
+            "docs/commands/snippet-management": "QuickSite's Snippets commands: listSnippets, getSnippet, createSnippet, deleteSnippet, duplicateSnippet, insertSnippet, injectSnippetCss.",
+            "docs/commands/embed-security": "QuickSite's Embed Security commands: getIframeSandbox.",
+            "docs/commands/documentation": "QuickSite's Documentation commands: help.",
+            "privacy": "Who runs QuickSite's website, what its servers keep and for how long, and your rights.",
+            "cookies": "QuickSite's website sets no cookie: it keeps one entry in your browser, the theme you choose."
+        }
+    },
+    "404": {
+        "title": "Page not found",
+        "message": "This page does not exist, or it has moved.",
+        "backHome": "Back to the home page"
+    },
+    "themeSwitch": {
+        "toggle": "Toggle light/dark theme",
+        "dark": "Dark mode"
+    },
+    "pages": {
+        "home": {
+            "title": "QuickSite"
+        },
+        "templates": {
+            "title": "Templates"
+        },
+        "docs": {
+            "title": "Docs"
+        },
+        "getStarted": {
+            "title": "Get started"
+        },
+        "commands": {
+            "title": "Commands"
+        },
+        "tutorials": {
+            "title": "Tutorials and FAQ"
+        }
+    },
+    "menu": {
+        "label": "Main menu",
+        "templates": "Templates",
+        "docs": "Docs",
+        "github": "GitHub",
+        "language": {
+            "label": "Language",
+            "current": "English"
+        }
+    },
+    "photos": {
+        "quicksite": {
+            "logo": "QuickSite",
+            "wordmark": "home page",
+            "robot": "A robot crying over a page that is not there",
+            "videoPoster": "The QuickSite logo, the first image of the video",
+            "editor": "The visual editor, a page's heading selected",
+            "templates": "The template picker, each template with its picture and a preview button",
+            "members": "A project's members, each with a role",
+            "consent": "A site's consent banner, its cookie preferences open",
+            "templateAppointments": "The Appointments template's home page",
+            "templateProfessional": "The Professional office template's home page",
+            "templateTrades": "The Trades and home services template's home page",
+            "templateFoodAndDrink": "The Food and drink template's home page",
+            "templateStay": "The Stay template's home page",
+            "templatePortfolio": "The Portfolio template's home page",
+            "templateShop": "The Shop window template's home page",
+            "templateClub": "The Club or association template's home page",
+            "templateEvent": "The Event template's home page",
+            "templateLandingPage": "The Landing Page template's home page",
+            "templatePersonal": "The Personal page template's home page",
+            "templateStarterBusiness": "The Starter Business template's home page"
+        }
+    },
+    "footer": {
+        "github": "GitHub",
+        "releases": "Releases",
+        "licence": "Licence",
+        "privacy": "Privacy",
+        "cookies": "Cookies",
+        "madeBy": "Made by Sangio",
+        "madeWith": "Made with QuickSite",
+        "coffee": "Buy Me a Coffee",
+        "project": "Project",
+        "legal": "Legal"
+    },
+    "home": {
+        "hero": {
+            "sentence": "Websites from plain files, no database: edit them visually, change them through an API, or let a workflow change the whole site at once.",
+            "try": "Try it online",
+            "install": "Install it",
+            "tryNote": "Try QuickSite online, nothing to install, on DiapasonHub."
+        },
+        "what": {
+            "title": "What it is, and who it is for",
+            "positioning": "QuickSite is a file-based, API-first website operations platform with a visual editor and workflow engine for deterministic and AI-assisted site changes.",
+            "text": "Each site is a folder of plain files on your own server: its pages, its words, its styles and its pictures. You build it in your browser with the visual editor, and every change you make is a command that the server checks and records.",
+            "forWhom": "It is for sites that need no database: a business, a portfolio, an event, a landing page, documentation, in one language or several. People who do not write code use the editor and the templates; developers drive the same site through its API."
+        },
+        "video": {
+            "title": "See it at work",
+            "label": "The QuickSite presentation video"
+        },
+        "rows": {
+            "title": "What you can do with it",
+            "editor": {
+                "title": "Visual editor",
+                "text": "Click any element of a page to change its text, its look or its place. You see the real page as you work, in each language, in the light and dark themes, at the width of a computer, a tablet or a phone. What you edit is real HTML and CSS, shown as it is."
+            },
+            "templates": {
+                "title": "Workflows and templates",
+                "text": "Start a site from a ready-made template, in one language or several, with a dark mode if you want one. Workflows change a whole site in steps, each one a command: the steps that need no judgement run on their own, and an AI model is asked only for the rest."
+            },
+            "api": {
+                "title": "A complete API",
+                "text": "Every change the panel makes is a command you can send yourself: sign in, then send JSON. GET /management/help describes every command, on every installation.",
+                "codeLabel": "Signing in, then adding a page, with curl"
+            },
+            "members": {
+                "title": "Projects and roles",
+                "text": "One installation holds as many sites as you need, each with its own members. Six roles, from viewer to owner, decide what each person may do on each project, and the server checks the role on every command."
+            },
+            "privacy": {
+                "title": "Privacy tools",
+                "text": "Declare what your site keeps in a visitor's browser, and QuickSite writes the consent banner, the cookie policy and the privacy policy from it. Until a visitor accepts a category, the site reads none of its keys."
+            }
+        },
+        "cards": {
+            "title": "Also built in",
+            "ai": {
+                "title": "AI with your own key",
+                "text": "Connect OpenAI, Anthropic, Google, Mistral and others, or a model running on your own computer. The panel calls the provider straight from your browser: your key never reaches the server."
+            },
+            "languages": {
+                "title": "Several languages",
+                "text": "A site in one language or several, each page at its own address in each language, with a language switch. QuickSite checks that no text is missing in any language."
+            },
+            "build": {
+                "title": "Build, and your own domain",
+                "text": "One command turns a project into a site of its own: its pages compiled to PHP, ready to download as a zip and to put on its own domain, under Apache or nginx."
+            }
+        },
+        "why": {
+            "title": "Why it is built this way",
+            "files": {
+                "title": "Plain files, no database",
+                "text": "A site is a folder of JSON, PHP, CSS and pictures. You can read it, copy it, keep it in git and move it to any server that runs PHP."
+            },
+            "nothingHidden": {
+                "title": "Nothing hidden",
+                "text": "Every change to a site is a command, whether it comes from the panel, a script or an AI, and the History page lists who ran which. The editor shows real HTML and CSS, so what you learn is the web itself."
+            },
+            "ai": {
+                "title": "AI with room to work, inside a frame",
+                "text": "An AI model changes your site only through QuickSite's commands. The server checks each one before it runs. By default you review every step first, and anything that deletes or changes your content always asks you. Everything that needs no judgement runs without AI: templates, languages, the theme switch. Your key stays in your browser."
+            },
+            "html": {
+                "title": "Plain HTML for search and answer engines",
+                "text": "Every page is real HTML at its own address, its content in the first answer of the server: no script has to run before a search engine, or an AI that answers questions, can read it."
+            },
+            "leave": {
+                "title": "Easy to leave",
+                "text": "Nothing locks you in. A build is a website of its own that any server running PHP can serve, and the project behind it is plain files you can keep editing by hand, with QuickSite or without it."
+            }
+        },
+        "fit": {
+            "title": "Is it for you?",
+            "good": "QuickSite fits a site made of pages and words: a business, a portfolio, an event, a landing page, documentation, on a server you choose.",
+            "not": "QuickSite has no database and no business logic of its own. When a site needs data that changes, such as products, orders or members, that data comes from an API, yours or a service's, and the pages show it and send forms to it.",
+            "api": "Have an API of your own? Import its OpenAPI description and build a quick front for it: pages that show its data and send its forms. A resolver can fetch the data on the server, so a page arrives with it already in place.",
+            "free": {
+                "title": "Is it free?",
+                "text": "Yes. QuickSite is open source under the AGPL-3.0: you can use it, change it and host it yourself at no cost. If you offer it to others as a hosted service, you share your changes under the same licence. DiapasonHub, where you can try it online, is a separate service: trying it is free, and its plans are on its own site."
+            },
+            "database": {
+                "title": "Does it need a database?",
+                "text": "No. Everything is files: there is nothing to install or migrate beside PHP and a web server."
+            },
+            "aiKey": {
+                "title": "Do I need an AI key?",
+                "text": "No. The editor, the templates, the languages and the build all work without AI. A key only adds the workflows that ask a model."
+            },
+            "shop": {
+                "title": "Can I run a shop with it?",
+                "text": "Yes, with an API that takes the orders and the payments, your own or a shop service's: the pages show its products and send it the orders. QuickSite itself keeps no cart and takes no payment; without an API, the Shop template links each product to where people order."
+            }
+        },
+        "closing": {
+            "title": "Try it, read the docs, or read the code",
+            "try": "Try it online",
+            "docs": "Docs",
+            "github": "GitHub"
+        }
+    },
+    "templates": {
+        "intro": "Each template starts a site in one run, with no AI. Try them on DiapasonHub, or in your own installation.",
+        "tryHub": "Try them on DiapasonHub",
+        "tryOwn": "In your own installation",
+        "languageSets": {
+            "enFr": "English and French"
+        },
+        "themes": {
+            "lightDark": "Light and dark modes"
+        },
+        "items": {
+            "appointments": {
+                "title": "Appointments",
+                "description": "One page for a salon or a practice: services with times and prices, the team, hours, a button to book. Green."
+            },
+            "professional": {
+                "title": "Professional office",
+                "description": "For an accountant, a lawyer or an adviser: areas of practice, the team, how a first meeting goes, a button to book one. Burgundy."
+            },
+            "trades": {
+                "title": "Trades and home services",
+                "description": "Home and quote pages: services, the area served, why trust you, a button to ask for a quote. Navy and amber."
+            },
+            "foodAndDrink": {
+                "title": "Food and drink",
+                "description": "Phone first: a home page and a menu with prices, the hours, the address, buttons to call or order. Red."
+            },
+            "stay": {
+                "title": "Stay",
+                "description": "For a B&B or a holiday rental: the rooms with their prices, breakfast, what is nearby, a button to check availability. Blue and sand."
+            },
+            "portfolio": {
+                "title": "Portfolio",
+                "description": "Your work first: a grid of pieces with their captions, an about page, a button to write to you. Black and white."
+            },
+            "shop": {
+                "title": "Shop window",
+                "description": "For a shop: the new arrivals with their prices, the shelves, the hours, buttons to order or call. Terracotta."
+            },
+            "club": {
+                "title": "Club or association",
+                "description": "For a sports club or an association: the week's sessions, the dates to come, the committee, how to join. Green and orange."
+            },
+            "event": {
+                "title": "Event",
+                "description": "One page for a conference, a festival or an open day: the date and the place, the programme, the speakers, tickets by a link. Yellow and black."
+            },
+            "landingPage": {
+                "title": "Landing Page",
+                "description": "One page: a hero, three features and a call to action. Purple."
+            },
+            "personal": {
+                "title": "Personal page",
+                "description": "Phone first: one page with your photo, a line about you and your links as large buttons. Pink."
+            },
+            "starterBusiness": {
+                "title": "Starter Business",
+                "description": "Four pages (home, about, services, contact) with a menu and a footer. Teal."
+            }
+        },
+        "kinds": {
+            "services": "Services",
+            "hospitality": "Food and stays",
+            "shops": "Shops and makers",
+            "gatherings": "Events and groups",
+            "general": "General"
         }
     },
     "docs": {
-        "title": "API Documentation",
-        "intro": "Complete reference for all QuickSite management commands. All endpoints require authentication.",
-        "auth": {
-            "title": "Authentication",
-            "desc": "Include your API token in the Authorization header for all requests:"
+        "nav": {
+            "label": "Breadcrumb",
+            "docs": "Docs",
+            "getStarted": "Get started",
+            "commands": "Commands",
+            "tutorials": "Tutorials and FAQ"
         },
-        "cat": {
-            "route": "Route Management",
-            "structure": "Structure Management",
-            "alias": "URL Aliases",
-            "translation": "Translation Management",
-            "language": "Language Management",
-            "asset": "Asset Management",
-            "style": "Style Management",
-            "css_vars": "CSS Variables & Rules",
-            "animations": "CSS Animations",
-            "customize": "Site Customization",
-            "build": "Build & Deploy",
-            "auth": "Token Management",
-            "docs": "Documentation",
-            "project": "Project Management",
-            "snippets": "Snippets"
-        },
-        "cmd": {
-            "listProjects": {
-                "desc": "List all available projects with metadata including routes, pages, languages, and size."
+        "intro": "For developers: how to install QuickSite, how to call its commands, and tutorials step by step.",
+        "cards": {
+            "getStarted": {
+                "title": "Get started",
+                "text": "What you need, and the steps to install QuickSite on your own server."
             },
-            "createProject": {
-                "desc": "Create a new project with default structure and configuration.",
-                "params": {
-                    "name": "Name for the new project (lowercase, alphanumeric, hyphens, underscores).",
-                    "activate": "Whether to switch to the new project after creation (default: false)."
-                }
+            "commands": {
+                "title": "Commands",
+                "text": "How to call QuickSite's commands, one by one."
             },
-            "deleteProject": {
-                "desc": "Permanently delete a project and all its data.",
-                "params": {
-                    "project": "Name of the project to delete.",
-                    "confirm": "Must be true to confirm deletion (safety parameter)."
-                }
-            },
-            "exportProject": {
-                "desc": "Export a project as a ZIP archive for backup or migration.",
-                "params": {
-                    "project": "Project to export (default: active project)."
-                }
-            },
-            "importProject": {
-                "desc": "Import a project from a ZIP archive.",
-                "params": {
-                    "file": "ZIP file containing the project to import.",
-                    "activate": "Whether to switch to the imported project (default: false)."
-                }
-            },
-            "downloadExport": {
-                "desc": "Download a previously exported project ZIP file.",
-                "params": {
-                    "filename": "Name of the export file to download."
-                }
+            "tutorials": {
+                "title": "Tutorials and FAQ",
+                "text": "Four tutorials step by step, then the questions developers ask."
             }
         }
     },
-    "tutorial": {
-        "title": "Getting Started with QuickSite",
-        "intro": "Follow this step-by-step guide to set up your first QuickSite project in minutes.",
-        "step1": {
-            "title": "1. Install Prerequisites",
-            "desc": "Make sure you have PHP 7.4+ (tested up to 8.4) and a web server (Apache, Nginx, or WAMP/XAMPP) installed on your system."
+    "getStarted": {
+        "hub": {
+            "question": "Rather not install anything?",
+            "link": "Try QuickSite online on DiapasonHub."
         },
-        "step2": {
-            "title": "2. Clone the Repository",
-            "desc": "Clone the QuickSite template repository from GitHub and configure your web server to point to the public directory."
+        "need": {
+            "title": "What you need",
+            "php": "PHP 8.3 or later, with its branch's latest security release.",
+            "server": "Apache with mod_rewrite, or nginx, and a virtual host of its own: QuickSite does not run in a subfolder of localhost.",
+            "extensions": "The PHP extensions json, mbstring, fileinfo, zip and curl: a stock PHP has all five.",
+            "git": "git, to install it and to update it.",
+            "database": "No database.",
+            "more": "Requirements, in the README"
         },
-        "step3": {
-            "title": "3. Configure Your Site",
-            "desc": "Edit the configuration files in the secure/config directory to set up your site name, languages, and API token."
-        },
-        "step4": {
-            "title": "4. Create Your First Route",
-            "desc": "Use the addRoute API command to create a new page, then add content with the editStructure command."
-        },
-        "step5": {
-            "title": "5. Build & Deploy",
-            "desc": "Compile your site with the build command, then upload the result to your hosting provider — a build is a self-contained copy of your site, ready to serve."
+        "install": {
+            "title": "Install it",
+            "clone": "Clone QuickSite where your web server can reach it:",
+            "vhost": "Point your web server's virtual host at the <b>public</b> folder, then restart the web server.",
+            "setup": "From the QuickSite folder, run the setup: a menu where every setting is optional.",
+            "admin": "Open https://your-domain/admin/: it asks for a setup key, written on your server as the page opens (the page names the file; the setup's item 6 prints it), with a display name and a password. Your username is then shown to you once: write it down.",
+            "adminMore": "Create your first account, in the README",
+            "root": "The domain's root stays empty on purpose: QuickSite lives at /admin/, and your own site can live at the root.",
+            "more": "Installation, in the README"
         },
         "next": {
-            "title": "Next Steps",
-            "desc": "Now that your site is running, explore more features:",
-            "docs": "Read the full API documentation",
-            "github": "Star us on GitHub"
+            "title": "Going further",
+            "intro": "Three sections of the README:",
+            "domain": "Putting a project on its own domain",
+            "proxy": "Behind a proxy that ends HTTPS",
+            "update": "Keeping QuickSite up to date"
         }
     },
-    "guides": {
-        "i18n": {
-            "title": "Internationalization",
-            "add": {
-                "desc": "Add or update translation keys safely. setTranslationKeys performs a deep merge, so existing keys are preserved."
-            },
-            "intro": "Build multilingual sites with translation keys. QuickSite supports multiple languages with shared page structures.",
-            "health": {
-                "desc": "Check translation completeness across all languages. Find missing keys, unused translations, and get recommendations."
-            },
-            "newlang": {
-                "desc": "Add a new language to your site. This creates the translation file and registers the language in config."
-            }
+    "tutorials": {
+        "intro": "Four tutorials, each a few steps in the panel or from a script, then the questions developers ask.",
+        "ai": {
+            "title": "Make a site with AI and your own key",
+            "intro": "An AI model writes the site through QuickSite's commands, and you review them before they run. Your key stays in your browser. You need the <b>designer</b> role or higher.",
+            "s1": "In the menu, open <b>Settings</b> › <b>AI</b>, then press <b>Add connection</b>.",
+            "s2": "Pick your provider, or a model on your own computer, give the connection a <b>Name</b>, paste your <b>API key</b>, and press <b>Add connection</b>.",
+            "s3": "The key stays in this browser, for this session only unless you tick <b>Keep cloud keys after closing the browser (localStorage)</b>. It never reaches the server.",
+            "s4": "Open <b>Build</b> › <b>Visual Editor</b>, press <b>Workflows</b>, then <b>Create Website: one AI request</b>.",
+            "s5": "Describe your site in <b>Your prompt</b>, choose the options, and press <b>Send to AI</b>. The run first empties the project with <b>Fresh Start</b>: press <b>Delete and continue</b>.",
+            "s6": "The model's answer becomes a list of commands. Read it, then press the button under it, which names what the commands do, such as <b>Execute commands</b>.",
+            "s7": "<b>Run without stopping</b> is off by default. Turned on, the commands run as soon as the answer arrives; anything that deletes or changes your content still asks you first.",
+            "s8": "No key? The same workflow works by hand: press <b>Run</b>; once <b>Fresh Start</b> has run, copy the prompt under <b>General prompt</b> into any chat assistant, paste its reply in <b>AI response</b>, and run the commands as above.",
+            "note": "No API key, or rather not give one? Every step works with any chat assistant: the workflow gives you its prompt to copy, and you paste the assistant's answer back."
         },
-        "structure": {
-            "actions": {
-                "desc": "Use actions to insert, delete, or move nodes relative to others. insertAfter, insertBefore, and delete give you full control."
-            },
-            "showids": {
-                "desc": "Use showIds to see node identifiers for surgical editing. Each node gets a dot-notation ID like 0.2.1 for precise targeting."
-            },
-            "json": {
-                "desc": "QuickSite pages are defined as JSON trees. Each node has a tag (HTML element), optional params (attributes), and children (nested elements or text)."
-            },
-            "nodeid": {
-                "desc": "Target specific nodes for updates using their nodeId. This allows precise edits without replacing the entire structure."
-            },
-            "title": "Structure Editing",
-            "intro": "Master the JSON-based page structure system. Every element is a node with tag, params, and children."
+        "languages": {
+            "title": "Add a language and translate",
+            "intro": "Each page gets its own address in each language, and QuickSite shows which words are still to translate. The <b>editor</b> role is enough.",
+            "s1": "In the menu, open <b>Site</b> › <b>Translations</b>.",
+            "s2": "Under <b>Languages</b>, choose a language in <b>Add a language</b>, press <b>Add</b>, and confirm. Its words start as a copy of the default language's.",
+            "s3": "If your site has a language switch, press <b>Update the language switch</b> when the page offers it.",
+            "s4": "To translate by hand: under <b>Words</b>, the filter <b>Same as the default language</b> shows what is left; the pencil opens a word, and <b>Save</b> writes it.",
+            "s5": "Or on the page itself: in the <b>Visual Editor</b>, choose the language in the toolbar's <b>Language</b>, then edit the words with the <b>Text</b> tool.",
+            "s6": "With AI: in the editor's <b>Workflows</b>, press <b>Translate Site</b>, choose <b>Translate from</b> and <b>Language to write</b>, then <b>Send to AI</b>. With no key, <b>Generate prompt</b> gives a prompt to copy into a chat assistant: paste its reply back and press <b>Change and run</b>."
         },
-        "deploy": {
-            "title": "Deployment",
-            "space": {
-                "desc": "Configure the URL prefix for sites running in a subdirectory. Updates all internal links automatically."
-            },
-            "intro": "Build and deploy your site. Create optimized production builds with customizable folder names.",
-            "build": {
-                "desc": "Create a timestamped production build. Customize public and secure folder names for your hosting environment."
-            }
+        "online": {
+            "title": "Put your site online",
+            "intro": "A build is a site of its own: its pages precompiled to PHP, with what serves them, for any web server that runs PHP 8.3 or later. No database. You need the <b>developer</b> role or higher.",
+            "s1": "Optional, first: in <b>Site</b> › <b>Sitemap</b>, set the <b>Base URL</b> to your domain and press <b>Generate sitemap.txt</b>. A build holds the sitemap only when one was made.",
+            "s2": "Open <b>Build</b> › <b>Builds</b> and press <b>Build now</b>.",
+            "s3": "Press <b>Download</b>: a ZIP holding a public folder, a secure folder and a README.txt.",
+            "s4": "On your host, put the two folders side by side and point your domain's document root at the public folder.",
+            "s5": "Apache needs mod_rewrite, with AllowOverride letting the .htaccess files work. nginx needs the build's nginx_routes.conf: copy it where only root can write and include that copy in your server block (or paste its block there), never the file in the site's own folder, and copy it again after each new build. The README.txt gives the exact lines.",
+            "s6": "Open the home page, one other page, and an address that does not exist: it must show your own 404.",
+            "s7": "A project keeps one build at a time: to build again, press <b>Delete</b> first (the page offers to download the build before)."
         },
-        "urls": {
-            "title": "URL Management",
-            "intro": "Create URL aliases and redirects. Map multiple URLs to the same content or redirect old URLs.",
-            "redirect": {
-                "desc": "Create URL mappings with two types: redirect (301 HTTP redirect) or internal (transparent routing)."
-            }
+        "script": {
+            "title": "Drive it from a script",
+            "intro": "Every change to a site is a command at /management/. Sign in once at the account door, /management/account/signIn (it is no command), then send each command with the session cookie and the token. These commands need the <b>editor</b> role on the project.",
+            "s1": "Sign in with your username and password. The cookie goes to session.txt; the answer's data.token is your token.",
+            "s2": "Find your project's id: the panel shows each project as Name #id, or list them (each project's id is its data.projects[].project).",
+            "s3": "Add a page.",
+            "s4": "Give it its words: a key and its text, sent once per language of your site.",
+            "s5": "Give it its content: its structure in JSON, here a heading that shows that key's text. Mind the PATCH: help gives each command's method.",
+            "s6": "Open https://your-domain/p/<projectId>/about: the heading reads About us. On a site with several languages, the address carries the language: /p/<projectId>/en/about.",
+            "s7": "help describes every other command, with no sign-in: /management/help for all of them, /management/help/<command> for one."
         },
-        "title": "Practical Guides",
-        "toc": {
-            "assets": "Assets & Branding",
-            "deploy": "Deployment",
-            "security": "API Security",
-            "urls": "URL Management",
-            "css": "CSS & Theming",
-            "structure": "Structure Editing",
-            "i18n": "Internationalization",
-            "docs": "Documentation",
-            "title": "Table of Contents",
-            "pages": "Building Pages",
-            "projects": "Project Management"
+        "list": {
+            "title": "Tutorials"
         },
-        "intro": "Learn QuickSite through task-oriented tutorials. Each guide covers related API commands in real-world workflows.",
-        "footer": {
-            "title": "Ready to Build?",
-            "api": "API Reference",
-            "desc": "Explore the full API reference or check out the source code on GitHub.",
-            "github": "View on GitHub"
-        },
-        "assets": {
-            "title": "Assets & Branding",
-            "intro": "Manage media files and branding elements. Upload images, fonts, and other assets via the API.",
-            "favicon": {
-                "desc": "Set the site favicon from an uploaded image. The image should be square (ideally 32x32 or larger)."
-            },
-            "upload": {
-                "desc": "Upload files to categorized folders. Supports images, scripts, fonts, audio, and video files."
-            },
-            "pagetitle": {
-                "desc": "Update page titles per language. Titles appear in the browser tab and search results."
-            }
-        },
-        "security": {
-            "title": "API Security",
-            "create": {
-                "desc": "Generate new API tokens with specific permissions. Use * for full access or read for read-only access."
-            },
-            "intro": "Manage API access with tokens. Create, list, and revoke tokens with customizable permissions.",
-            "manage": {
-                "desc": "View existing tokens (values masked for security) and revoke tokens that are no longer needed."
-            }
-        },
-        "css": {
-            "title": "CSS & Theming",
-            "intro": "Control your site's appearance through the API. Manage CSS variables, rules, and animations programmatically.",
-            "variables": {
-                "desc": "CSS variables (custom properties) are defined in :root and can be changed instantly across your entire site."
-            },
-            "rules": {
-                "desc": "Add or update CSS rules for any selector. Styles are provided as key-value pairs and merged with existing rules."
-            },
-            "animations": {
-                "desc": "Create CSS keyframe animations that can be applied to elements using the animation property."
-            }
-        },
-        "docs": {
-            "title": "API Documentation",
-            "intro": "Access built-in help for all API endpoints. The help command provides detailed documentation.",
-            "help": {
-                "desc": "Get comprehensive documentation for all commands or detailed help for a specific endpoint."
-            }
-        },
-        "projects": {
-            "title": "Project Management",
-            "intro": "Manage multiple projects from a single QuickSite installation. Switch between projects, create backups, and migrate data.",
-            "architecture": {
-                "desc": "QuickSite uses a multi-project architecture where all project data lives in secure/projects/. Each project has its own templates, translations, routes, and configuration, and is served from its own folder at /p/<projectId>/. No project is privileged: which project a production domain serves is a web-server mapping."
-            },
-            "working": {
-                "desc": "Use listProjects to see the projects you are a member of, with metadata. Change which one your admin panel edits with setSelectedProject. Create new projects with createProject for isolated testing environments."
-            },
-            "backup": {
-                "desc": "Export projects as ZIP archives for backup or migration. Use exportProject to create a timestamped ZIP in secure/exports/, then downloadExport to retrieve it. Import projects with importProject by uploading a ZIP file."
-            }
-        },
-        "pages": {
-            "list": {
-                "desc": "View all pages in your project with their metadata, including routes and file locations."
-            },
-            "title": "Building Pages",
-            "create": {
-                "result": "This creates a new page at /about-us with an empty JSON structure ready for content.",
-                "desc": "Use addRoute to create a new page. This creates both the PHP file and the JSON structure file."
-            },
-            "intro": "Create, list, and delete pages in your QuickSite project. Each page consists of a PHP handler and a JSON structure file.",
-            "delete": {
-                "desc": "Remove a page completely. This deletes both the PHP handler and JSON structure file."
-            }
+        "search": {
+            "label": "Search the tutorials and the questions",
+            "empty": "Nothing matches your search."
         }
     },
-    "test": {
-        "key": "value",
-        "title": "title test"
-    },
-    "testSection": {
-        "title": "Test Section",
-        "intro": "This is a test introduction with longer text to verify the command works.",
-        "nested": {
-            "key3": "Value 3",
-            "key1": "Value 1",
-            "key2": "Value 2"
+    "faq": {
+        "title": "FAQ",
+        "needs": {
+            "title": "What does QuickSite need?",
+            "text": "PHP 8.3 or later, Apache with mod_rewrite or nginx, five common PHP extensions, and git. No database. Get started lists them."
+        },
+        "domain": {
+            "title": "How do I put a site on its own domain?",
+            "text": "Build it, download the build, and serve it on that domain: a build serves exactly one site, and the installation where you edit stays off the public web. The tutorial Put your site online goes step by step."
+        },
+        "update": {
+            "title": "How do I update QuickSite?",
+            "text": "Run git pull in the installation's folder. Your accounts, your settings and your projects are not in git, so an update never overwrites them."
+        },
+        "content": {
+            "title": "Where does my content live?",
+            "text": "In plain files, one folder per project in the installation's secure folder (projects/<projectId>/): the pages as JSON structures, the words as one JSON file per language, one stylesheet, the pictures. Read them, copy them, keep them under version control."
+        },
+        "api": {
+            "title": "Can I use my own API?",
+            "text": "Yes. In <b>Build</b> › <b>API Endpoints</b> (the advanced menu), <b>Import JSON</b> takes its OpenAPI 3 description. Your pages can then show its data and send its forms, and a resolver can fetch the data on the server, so a page arrives with it."
         }
     },
-    "fileTest": {
-        "title": "File Test",
-        "desc": "Testing file-based approach for large payloads"
+    "commands": {
+        "labels": {
+            "parameters": "Parameters",
+            "noParameters": "No parameters.",
+            "required": "required",
+            "optional": "optional",
+            "conditional": "required in some cases",
+            "default": "Default",
+            "example": "Example",
+            "validation": "Validation",
+            "enum": "One of",
+            "format": "Format",
+            "max": "At most",
+            "alias": "Also accepted as",
+            "examples": "Examples",
+            "address": "Address",
+            "success": "Success response",
+            "preview": "Preview response",
+            "errors": "Error responses",
+            "noErrors": "No error response listed.",
+            "notes": "Notes",
+            "contentType": "Content type",
+            "textResponse": "Text response",
+            "destructive": "Changes or deletes content for good.",
+            "access": "Who can call it:",
+            "segments": "Address segments",
+            "sizeLimits": "Size limits",
+            "allowedTypes": "Allowed types",
+            "arguments": "Arguments",
+            "noArguments": "No arguments.",
+            "events": "Events",
+            "secret": "Secret"
+        },
+        "access": {
+            "public": "Anyone, without signing in",
+            "any": "Any signed-in account",
+            "viewer": "Viewer and above",
+            "editor": "Editor and above",
+            "designer": "Designer and above",
+            "developer": "Developer and above",
+            "admin": "Admin and above",
+            "owner": "Owner only"
+        },
+        "intro": {
+            "title": "How a command is called",
+            "address": "A command that works on a project is called at that project's address; a command of the installation itself, without one. Each command below shows its own address.",
+            "method": "Its badge gives its method. A GET sends its parameters in the address; the other methods send them as a JSON body, and a file is uploaded as a form (multipart/form-data).",
+            "session": "Every call but help carries your session: its cookie, and its token in this header.",
+            "signIn": "How to sign in and get both: the tutorial Drive it from a script",
+            "answer": "Every answer is JSON in the same shape: the HTTP status again, a code, a message and the data. An error answers the same way, with its own status and code: each command lists its own.",
+            "roles": "Roles are per project, and each holds everything the roles below it hold: viewer, editor, designer, developer, admin, owner. A command your role on that project does not carry answers 403. Each command says who can call it.",
+            "help": "This reference is written from the help command, which answers without signing in: the whole list, or one command."
+        },
+        "search": {
+            "label": "Search the commands",
+            "empty": "No command matches your search.",
+            "verbsLabel": "Search the verbs",
+            "verbsEmpty": "No verb matches your search."
+        },
+        "verbs": {
+            "title": "Interaction verbs",
+            "line": "The QS verbs a page's elements call from their events, without writing a script: show, hide, fetch, filter and more.",
+            "intro": "An element's event calls a verb, written {{call:verb:arguments}}: the panel's interactions write these for you. Each verb here: what it does, its arguments, an example, and the events it can be called from.",
+            "english": "The verbs' descriptions stay in English, as in the panel.",
+            "categories": {
+                "dom-toggle": "DOM toggles",
+                "nav": "Navigation",
+                "display": "Rendering / display",
+                "focus": "DOM focus",
+                "general": "General",
+                "fetch": "Fetch / network",
+                "form": "Forms",
+                "auth": "Auth",
+                "state-store": "State stores"
+            }
+        },
+        "patterns": {
+            "title": "{label} – Commands – QuickSite",
+            "description": "QuickSite's {label} commands: {names}."
+        },
+        "docsInEnglish": "Commands are advanced elements: their documentation (descriptions, parameters, validation rules, examples) stays in English, to avoid any ambiguity.",
+        "categories": {
+            "route-management": "Route Management",
+            "structure-management": "Structure Management",
+            "node-management": "Node Management",
+            "alias-management": "URL Aliases",
+            "translation-management": "Translations",
+            "language-management": "Languages",
+            "asset-management": "Assets",
+            "style-management": "Styles",
+            "css-variables-rules": "CSS Variables & Rules",
+            "css-animations": "CSS Animations",
+            "site-customization": "Site Customization",
+            "builds": "Builds",
+            "project-management": "Project Management",
+            "member-management": "Project Members",
+            "command-history": "Command History",
+            "js-functions": "JavaScript Functions / Interactions",
+            "api-registry": "API Registry",
+            "oauth-providers": "OAuth Providers",
+            "storage-registry": "Storage Registry",
+            "privacy-registry": "Privacy",
+            "snippet-management": "Snippets",
+            "embed-security": "Embed Security",
+            "documentation": "Documentation"
+        }
+    },
+    "privacy": {
+        "host": {
+            "github_com": {
+                "name": "GitHub"
+            },
+            "buymeacoffee_com": {
+                "name": "Buy Me a Coffee"
+            },
+            "diapasonhub_com": {
+                "name": "DiapasonHub"
+            }
+        },
+        "policy": {
+            "title": "Privacy policy",
+            "intro": "This page describes the personal data this site collects and who it is shared with.",
+            "storage_title": "What this site keeps in your browser",
+            "storage_no_cookie": "This site sets no cookie.",
+            "storage_theme_only": "It keeps one entry in your browser, your choice of a light or dark theme, and only once you press the theme switch.",
+            "storage_more": "Details are on",
+            "storage_link": "the Cookies page",
+            "embeds_title": "Content from other sites",
+            "embeds_play": "When you press play, a video or a sound is loaded from",
+            "embeds_rest_one": "That site receives your IP address and has its own privacy policy.",
+            "links_title": "Links to other sites",
+            "links_lead": "Links to",
+            "list_and": "and",
+            "links_new_tab": "open in a new tab.",
+            "links_rest_many": "Nothing is loaded from those sites until you click. Each has its own privacy policy, and your browser tells it which site you came from."
+        }
+    },
+    "consent": {
+        "policy": {
+            "title": "Cookie policy",
+            "intro": "This page lists what this site keeps in your browser.",
+            "col_key": "Name in your browser",
+            "col_scope": "Storage",
+            "col_category": "Category",
+            "col_retention": "Retention",
+            "col_consent": "Needs consent",
+            "col_description": "Purpose",
+            "theme_retention": "Until you clear it",
+            "no": "No",
+            "theme_description": "Remembers the light or dark theme you chose. It is set only when you click the theme switch."
+        },
+        "category": {
+            "essential": "Essential"
+        }
     }
 }

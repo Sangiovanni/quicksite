@@ -8,7 +8,8 @@
             "tag": "a",
             "params": {
                 "href": "{{__current_page;lang=en}}",
-                "class": "lang-link"
+                "class": "lang-btn",
+                "data-lang": "en"
             },
             "children": [
                 {
@@ -20,7 +21,8 @@
             "tag": "a",
             "params": {
                 "href": "{{__current_page;lang=fr}}",
-                "class": "lang-link"
+                "class": "lang-btn",
+                "data-lang": "fr"
             },
             "children": [
                 {

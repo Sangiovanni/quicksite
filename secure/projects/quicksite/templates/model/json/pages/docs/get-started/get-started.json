@@ -1,0 +1,351 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page get-started"
+        },
+        "children": [
+            {
+                "component": "docs-nav",
+                "data": {
+                    "href": "/docs/get-started",
+                    "title": "docs.nav.getStarted"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "pages.getStarted.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "docs-hub"
+                },
+                "children": [
+                    {
+                        "textKey": "getStarted.hub.question"
+                    },
+                    {
+                        "textKey": "__RAW__ "
+                    },
+                    {
+                        "tag": "a",
+                        "params": {
+                            "href": "https://diapasonhub.com",
+                            "target": "_blank",
+                            "rel": "noopener"
+                        },
+                        "children": [
+                            {
+                                "textKey": "getStarted.hub.link"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "docs-section"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "getStarted.need.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "ul",
+                        "params": {
+                            "class": "docs-list"
+                        },
+                        "children": [
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.php"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.server"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.extensions"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.git"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.database"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "params": {
+                            "class": "docs-more"
+                        },
+                        "children": [
+                            {
+                                "tag": "a",
+                                "params": {
+                                    "href": "https://github.com/Sangiovanni/quicksite#requirements",
+                                    "target": "_blank",
+                                    "rel": "noopener"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.need.more"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "docs-section"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "getStarted.install.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "ol",
+                        "params": {
+                            "class": "steps"
+                        },
+                        "children": [
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.install.clone"
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__git clone https://github.com/Sangiovanni/quicksite.git"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.install.vhost"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.install.setup"
+                                    },
+                                    {
+                                        "tag": "pre",
+                                        "children": [
+                                            {
+                                                "tag": "code",
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__# Linux, macOS\nchmod +x setup.sh\n./setup.sh\n\n# Windows\nsetup.bat"
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.install.admin"
+                                    },
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "class": "step-link",
+                                            "href": "https://github.com/Sangiovanni/quicksite#create-your-first-account",
+                                            "target": "_blank",
+                                            "rel": "noopener"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "getStarted.install.adminMore"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "params": {
+                            "class": "note"
+                        },
+                        "children": [
+                            {
+                                "textKey": "getStarted.install.root"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "params": {
+                            "class": "docs-more"
+                        },
+                        "children": [
+                            {
+                                "tag": "a",
+                                "params": {
+                                    "href": "https://github.com/Sangiovanni/quicksite#installation",
+                                    "target": "_blank",
+                                    "rel": "noopener"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "getStarted.install.more"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "tag": "section",
+                "params": {
+                    "class": "docs-section"
+                },
+                "children": [
+                    {
+                        "tag": "h2",
+                        "children": [
+                            {
+                                "textKey": "getStarted.next.title"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "p",
+                        "children": [
+                            {
+                                "textKey": "getStarted.next.intro"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "ul",
+                        "params": {
+                            "class": "docs-list"
+                        },
+                        "children": [
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "https://github.com/Sangiovanni/quicksite#putting-a-project-on-its-own-domain",
+                                            "target": "_blank",
+                                            "rel": "noopener"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "getStarted.next.domain"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "https://github.com/Sangiovanni/quicksite#behind-a-proxy-that-ends-https",
+                                            "target": "_blank",
+                                            "rel": "noopener"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "getStarted.next.proxy"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "li",
+                                "children": [
+                                    {
+                                        "tag": "a",
+                                        "params": {
+                                            "href": "https://github.com/Sangiovanni/quicksite#keeping-quicksite-up-to-date",
+                                            "target": "_blank",
+                                            "rel": "noopener"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "getStarted.next.update"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

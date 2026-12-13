@@ -94,7 +94,8 @@ quicksite/
 │   │                             #   setup-key.txt (while no account exists), trail-key.txt,
 │   │                             #   each changed under its .lock
 │   ├── projects/                 # Project data: one folder per project, named by its id
-│   │   └── quicksite/            # The starter project as shipped. First run copies it to an
+│   │   └── quicksite/            # The starter project as shipped: QuickSite's own website, the
+│   │       │                     #   QuickSite template's output. First run copies it to an
 │   │       │                     #   id drawn for the first account and leaves this folder as
 │   │       │                     #   it came: no roster, so it is served to nobody
 │   │       ├── config.php        # Project config (languages, settings)
@@ -146,7 +147,8 @@ quicksite/
 │   │                             #   need, session-sweep.php tidies the session stores,
 │   │                             #   reconcile-memberships.php brings every account's memberships
 │   │                             #   back to the rosters, template-previews.php builds the site
-│   │                             #   templates' previews; README.md says how to run each
+│   │                             #   templates' previews, template-from-project.php writes a
+│   │                             #   site template from a project; README.md says how to run each
 │   │   └── lib/                  #   what the tools share (not a tool: not listed)
 │   ├── cache/                    # Generated caches, safe to delete (gitignored)
 │   │   ├── membership/           #   each account's last dashboard repair, and the token

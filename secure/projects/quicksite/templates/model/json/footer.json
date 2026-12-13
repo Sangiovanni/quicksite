@@ -1,65 +1,264 @@
 [
     {
         "tag": "footer",
-        "params": [],
+        "params": {
+            "class": "site-footer"
+        },
         "children": [
             {
                 "tag": "div",
                 "params": {
-                    "class": "footer-lang"
+                    "class": "footer-inner"
                 },
                 "children": [
                     {
-                        "tag": "span",
+                        "tag": "div",
                         "params": {
-                            "class": "lang-label"
+                            "class": "footer-cols"
                         },
                         "children": [
                             {
-                                "textKey": "footer.language"
+                                "tag": "div",
+                                "params": {
+                                    "class": "footer-col"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "footer-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "footer.project"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "footer-links"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "children": [
+                                                    {
+                                                        "tag": "a",
+                                                        "params": {
+                                                            "href": "https://github.com/Sangiovanni/quicksite",
+                                                            "target": "_blank",
+                                                            "rel": "noopener"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "footer.github"
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "visually-hidden"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "site.newTab"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "children": [
+                                                    {
+                                                        "tag": "a",
+                                                        "params": {
+                                                            "href": "https://github.com/Sangiovanni/quicksite/releases",
+                                                            "target": "_blank",
+                                                            "rel": "noopener"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "footer.releases"
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "visually-hidden"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "site.newTab"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "children": [
+                                                    {
+                                                        "tag": "a",
+                                                        "params": {
+                                                            "href": "https://github.com/Sangiovanni/quicksite/blob/main/LICENSE",
+                                                            "target": "_blank",
+                                                            "rel": "noopener"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "footer.licence"
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "visually-hidden"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "site.newTab"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "div",
+                                "params": {
+                                    "class": "footer-col"
+                                },
+                                "children": [
+                                    {
+                                        "tag": "h2",
+                                        "params": {
+                                            "class": "footer-heading"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "footer.legal"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "ul",
+                                        "params": {
+                                            "class": "footer-links"
+                                        },
+                                        "children": [
+                                            {
+                                                "tag": "li",
+                                                "children": [
+                                                    {
+                                                        "tag": "a",
+                                                        "params": {
+                                                            "href": "/privacy"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "footer.privacy"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "children": [
+                                                    {
+                                                        "tag": "a",
+                                                        "params": {
+                                                            "href": "/cookies"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "footer.cookies"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
                             }
                         ]
                     },
                     {
-                        "component": "lang-switch"
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "footer-links"
-                },
-                "children": [
-                    {
-                        "component": "footer-link",
-                        "data": {
-                            "href": "/terms",
-                            "label": "footer.terms",
-                            "target": "_self"
-                        }
-                    },
-                    {
-                        "component": "footer-link",
-                        "data": {
-                            "href": "/privacy",
-                            "label": "footer.privacy",
-                            "target": "_self"
-                        }
-                    }
-                ]
-            },
-            {
-                "tag": "div",
-                "params": {
-                    "class": "footer-copyright"
-                },
-                "children": [
-                    {
                         "tag": "p",
+                        "params": {
+                            "class": "footer-made"
+                        },
                         "children": [
                             {
-                                "textKey": "footer.copyright"
+                                "tag": "span",
+                                "children": [
+                                    {
+                                        "textKey": "footer.madeBy"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "span",
+                                "params": {
+                                    "aria-hidden": "true"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "__RAW__·"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "span",
+                                "children": [
+                                    {
+                                        "textKey": "footer.madeWith"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "span",
+                                "params": {
+                                    "aria-hidden": "true"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "__RAW__·"
+                                    }
+                                ]
+                            },
+                            {
+                                "tag": "a",
+                                "params": {
+                                    "href": "https://buymeacoffee.com/sangio",
+                                    "target": "_blank",
+                                    "rel": "noopener"
+                                },
+                                "children": [
+                                    {
+                                        "textKey": "footer.coffee"
+                                    },
+                                    {
+                                        "tag": "span",
+                                        "params": {
+                                            "class": "visually-hidden"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "site.newTab"
+                                            }
+                                        ]
+                                    }
+                                ]
                             }
                         ]
                     }

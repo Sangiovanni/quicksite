@@ -415,9 +415,12 @@ content that cannot pass for real: every business and person name carries *Sampl
 `example.com` or of a street and a town that do not exist, every phone number is one that is never assigned, and a review says that
 it is a sample. Nothing it shows comes from outside: its pictures are its own photos (below) or what its stylesheet draws. A way
 to book, call, order or ask for a quote is a link (`tel:`, `mailto:`, or the address of the service the author uses), not a form.
+One template is the exception, by design: *QuickSite* is QuickSite's own website (below), so its facts, its links and its marks are
+real.
 
 **Photos in a template.** A template's photos are QuickSite's own, shipped in `<secure>/admin/workflows/templates/photos/`
-beside `photos.json`, the record of how each was made (the model, the prompt, any edit, the terms; the photos are CC0). One
+beside `photos.json`, the record of how each was made (the model, the prompt, any edit, the terms; the photos are CC0, but the
+QuickSite template's, whose records each name their source and their own licence). One
 folder holds every template's photos: a photo's name starts with its template's id, and is the asset's name in a project. A run
 brings each into the project's images with one `uploadAsset` step, before the pages that show it:
 
@@ -484,6 +487,38 @@ button until the tool has run again. `--check` builds nothing and says which pre
 that list is the build's, so nothing is written in a template for it. A link to anything else (the sample's booking page, a
 call, a letter, a page the preview does not hold) is switched off in the preview's copy, and a press on it makes the dialog
 say, in the panel's language, that the link works on a real site. The site a run makes keeps every link.
+
+**A page that needs the site's runtime is left out of the preview.** A preview runs none of the site's scripts, so a page whose
+tags carry an attribute only the site's runtime serves (an event handler such as a search field's, a binding) is not among the
+preview's pages, and a link to it is one of the links above. The tool reads the attributes of the tags alone: a page whose text
+quotes such an attribute, as a reference page does, is kept. A template whose home page needs the runtime gets no preview.
+A preview then holds what its visitor can reach: a page no kept page leads to, following the links from the home page, is left
+out too, as is a page whose every link passes through one left out. The tool names the pages it leaves out, and `preview.json`
+lists them (`left` for the runtime's, `unreached` for the others).
+
+**QuickSite's own site is a template.** *QuickSite* (`quicksite.json`) is QuickSite's own website: its home page, its templates
+gallery, its docs and its commands reference, in English and French, with a dark mode. It is the exception to *What a shipped
+template shows*: its facts, its links and its marks are real by design, its pictures are QuickSite's own marks and pictures of its
+panel, and their records in `photos.json` name their source and their licence. The starter project QuickSite ships
+(`<secure>/projects/quicksite/`) is this template's output: a run with both languages, English first, and dark mode. A site made
+from it says nothing about who runs it: its Privacy page names no operator, no servers' logs and no supervisory authority, and
+declares the server the presentation video plays from as a third party; a new owner sets their own on the panel's Privacy page.
+
+**A template made from a project.** That template is not written by hand: a tool reads a project and writes the template
+from it, re-run whenever the site changes.
+
+```
+php <secure>/tools/template-from-project.php <project-id> <template-id>
+php <secure>/tools/template-from-project.php <project-id> <template-id> --check
+```
+
+It writes every address, picture, component, page, the menu and the footer, each language's words, the stylesheet with its
+palette, and the privacy settings a copy may carry, then each policy generator; every structure and word list is the template's
+data. It leaves out what describes who runs the site (the operator, the servers' logs, the supervisory authority, the
+operator's own servers as their own), which `--deployment=<file>` writes as a step list for that site to run after the template.
+It refuses a project holding anything no template step can make (another kind of media, an API, aliases, a consent layer, a
+setting no command writes, and the like), and a picture whose name is not a template photo's. `--check` writes nothing and says
+whether the template and its photos are still what the project gives. Then build the previews again.
 
 ---
 

@@ -1,0 +1,47 @@
+{
+    "tag": "nav",
+    "params": {
+        "class": "breadcrumb",
+        "aria-label": "docs.nav.label"
+    },
+    "children": [
+        {
+            "tag": "ol",
+            "children": [
+                {
+                    "tag": "li",
+                    "children": [
+                        {
+                            "tag": "a",
+                            "params": {
+                                "href": "/docs"
+                            },
+                            "children": [
+                                {
+                                    "textKey": "docs.nav.docs"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "tag": "li",
+                    "children": [
+                        {
+                            "tag": "a",
+                            "params": {
+                                "href": "{{href}}",
+                                "aria-current": "page"
+                            },
+                            "children": [
+                                {
+                                    "textKey": "{{title}}"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

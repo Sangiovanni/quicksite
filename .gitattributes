@@ -20,3 +20,9 @@
 # reason for the pair to disagree. Keeping the rule means a future one cannot
 # arrive with the wrong endings — a defect this project has already paid for.
 *.ps1 text eol=crlf
+
+# A site template's photos and the starter project's pictures are brought into a project byte for byte, and their
+# hashes are recorded (photos.json, each template preview's preview.json): an SVG among them keeps the same bytes on
+# every checkout, so a run on Windows stores what a run on Linux stores and a preview is fresh on both.
+secure/admin/workflows/templates/photos/*.svg -text
+secure/projects/quicksite/public/assets/images/*.svg -text

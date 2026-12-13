@@ -2579,6 +2579,9 @@
             "shop": {
                 "title": "Vitrine de magasin",
                 "description": "Pour un magasin\u00a0: les nouveautés avec leurs prix, les rayons, les horaires, des boutons pour commander ou appeler. Terre cuite."
+            },
+            "quicksite": {
+                "title": "QuickSite"
             }
         },
         "specs": {
@@ -2709,10 +2712,6 @@
                         "help": "Là où mène le bouton principal du modèle (réserver, commander, adhérer)\u00a0: la page du service que vous utilisez, commençant par https://. Laissé vide, un lien d'exemple."
                     }
                 }
-            },
-            "buildQuicksite": {
-                "title": "Construire le site QuickSite",
-                "description": "Reconstruit entièrement le site QuickSite à partir de zéro\u00a0: langues, routes, structures des pages, traductions, styles et favicon. Lance Nouveau départ avant, et la mise à jour du sélecteur de langue après."
             },
             "keyframesPresets": {
                 "title": "Préréglages d'animations keyframes",

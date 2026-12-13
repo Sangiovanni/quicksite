@@ -1,0 +1,24 @@
+{
+    "tag": "article",
+    "params": {
+        "class": "question"
+    },
+    "children": [
+        {
+            "tag": "h3",
+            "children": [
+                {
+                    "textKey": "{{title}}"
+                }
+            ]
+        },
+        {
+            "tag": "p",
+            "children": [
+                {
+                    "textKey": "{{text}}"
+                }
+            ]
+        }
+    ]
+}

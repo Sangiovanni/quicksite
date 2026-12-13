@@ -1,0 +1,119 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content docs-page tutorial"
+        },
+        "children": [
+            {
+                "component": "tutorial-nav",
+                "data": {
+                    "href": "/docs/tutorials/ai-with-your-key",
+                    "title": "tutorials.ai.title"
+                }
+            },
+            {
+                "tag": "h1",
+                "children": [
+                    {
+                        "textKey": "tutorials.ai.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "lead"
+                },
+                "children": [
+                    {
+                        "textKey": "tutorials.ai.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "params": {
+                    "class": "note"
+                },
+                "children": [
+                    {
+                        "textKey": "tutorials.ai.note"
+                    }
+                ]
+            },
+            {
+                "tag": "ol",
+                "params": {
+                    "class": "steps"
+                },
+                "children": [
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s1"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s2"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s3"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s4"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s5"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s6"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s7"
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "li",
+                        "children": [
+                            {
+                                "textKey": "tutorials.ai.s8"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]

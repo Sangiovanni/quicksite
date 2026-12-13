@@ -1,0 +1,159 @@
+[
+    {
+        "tag": "main",
+        "params": {
+            "class": "content policy-page qs-cookie-policy-page"
+        },
+        "children": [
+            {
+                "tag": "h1",
+                "generatedBy": "cookiePolicy.title",
+                "children": [
+                    {
+                        "textKey": "consent.policy.title"
+                    }
+                ]
+            },
+            {
+                "tag": "p",
+                "generatedBy": "cookiePolicy.intro",
+                "params": {
+                    "class": "qs-cookie-policy__intro"
+                },
+                "children": [
+                    {
+                        "textKey": "consent.policy.intro"
+                    }
+                ]
+            },
+            {
+                "tag": "table",
+                "generatedBy": "cookiePolicy.table",
+                "params": {
+                    "class": "qs-cookie-policy"
+                },
+                "children": [
+                    {
+                        "tag": "thead",
+                        "children": [
+                            {
+                                "tag": "tr",
+                                "children": [
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_key"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_scope"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_category"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_retention"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_consent"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "th",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.col_description"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "tag": "tbody",
+                        "children": [
+                            {
+                                "tag": "tr",
+                                "children": [
+                                    {
+                                        "tag": "td",
+                                        "params": {
+                                            "class": "qs-cookie-policy__key"
+                                        },
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__qs-theme-quicksite"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "td",
+                                        "children": [
+                                            {
+                                                "textKey": "__RAW__localStorage"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "td",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.category.essential"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "td",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.theme_retention"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "td",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.no"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "td",
+                                        "children": [
+                                            {
+                                                "textKey": "consent.policy.theme_description"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]
