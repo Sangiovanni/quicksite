@@ -1,6 +1,6 @@
 {
     "template": "944d92b120c43dac4ee8870e2d681df6d2933b39a566e98b6d2b345d35c70f1d",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -13,6 +13,8 @@
         "home",
         "shelves"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": {
         "shop-basket.webp": "39d8c59902318f190da866ccc0ceab89efb45ea84f3e97dcd92d0edb10eea392",

@@ -68,6 +68,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require __DIR__ . '/lib/cli.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/filePolicy.php'; // qs_is_template_photo_name()
 
 /** The components a run's options make, each with the option's condition: a template never writes them itself. */
 const QS_TFP_OPTION_COMPONENTS = ['lang-switch' => 'param.multilingual === true', 'theme-switch' => 'param.darkMode === true'];
@@ -77,8 +78,6 @@ const QS_TFP_OWNED_WORDS = ['privacy', 'consent'];
 const QS_TFP_KEEP = ['consent', 'storage.desc', 'privacy.collected', 'privacy.policy'];
 /** The settings of config.php a template makes again; any other is refused. */
 const QS_TFP_SETTINGS = ['LANGUAGE_DEFAULT', 'LANGUAGES_SUPPORTED', 'FAVICON_PATH', 'THEME_MODE_ENABLED', 'THEME_DEFAULT', 'THEME_USER_TOGGLE_ENABLED'];
-/** The name of a template photo: templatePhoto's own rule (uploadAsset.php). */
-const QS_TFP_PHOTO = '/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:webp|jpe?g|png|avif|svg)$/D';
 
 $help = "QuickSite — a site template from a project\n\n"
     . '  php ' . basename(__FILE__) . " <project> <template>                 write the template and its photos\n"
@@ -267,7 +266,7 @@ foreach (is_file("$project/data/assets_metadata.json") ? qs_tfp_json("$project/d
     $rel = (string) $rel;
     if (!str_starts_with($rel, 'images/')) qs_tool_refuse("$projectId holds $rel: a template brings pictures alone");
     $name = substr($rel, 7);
-    if (!preg_match(QS_TFP_PHOTO, $name) || strlen($name) > 100 || !str_starts_with($name, "$templateId-")) {
+    if (!qs_is_template_photo_name($name) || !str_starts_with($name, "$templateId-")) {
         qs_tool_refuse("The picture $name is no template photo's name: lowercase letters, digits and hyphens, led by \"$templateId-\"");
     }
     if (!is_file("$project/public/assets/images/$name")) qs_tool_refuse("The picture $name is recorded but not there");

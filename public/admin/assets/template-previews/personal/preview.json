@@ -1,6 +1,6 @@
 {
     "template": "ff129bbc4bebc86f26dd3aa8d1012e95b6a21c29c9a479db596536da304bf38f",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -12,6 +12,8 @@
     "pages": [
         "home"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": {
         "personal-cover.webp": "02bc8cd1345b25e51c2e61ac5e0eb8880218d4f768f4447ee6c89a0c35029690",

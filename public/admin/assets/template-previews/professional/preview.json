@@ -1,6 +1,6 @@
 {
     "template": "fe2a8ba129820806c4a191eb58c5af3ddae47a4e87f17426f096202acc3eb121",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -13,6 +13,8 @@
         "home",
         "expertise"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": {
         "professional-desk.webp": "b01a4815d63f9d1949af6925230a7b107825394e4b85ec1dddc676794b1f8420",

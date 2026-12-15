@@ -1,6 +1,6 @@
 {
     "template": "44771808eba838579d912fa501daa7da4441838776a5b6687e078a96607032e6",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -12,6 +12,8 @@
     "pages": [
         "home"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": {
         "appointments-salon.webp": "f7c9e01c562e687115f156075202b648719e1d158ee106bd404f8f0d9b3b5d2e",

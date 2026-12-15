@@ -50,7 +50,9 @@
  * server on a free local port, makes an account there for the run and signs in with
  * it, both through the copy's account door, runs each template on a project of that
  * copy as the panel runs it, builds it, serves the build the same way, fetches every
- * page, and removes the copy. It needs PHP's command line alone.
+ * page, and removes the copy. The write rate is off in that copy, and nowhere else: its
+ * one account runs every template, more commands than the default hour allows. It needs
+ * PHP's command line alone.
  *
  * WHAT IT REFUSES. A template fits a phone, a tablet and a computer at QuickSite's two
  * limits, the panel's own: a media query that names a width is `(max-width: 64rem)` or
@@ -84,6 +86,8 @@ define('QS_TP_SECURE', str_replace('\\', '/', dirname(__DIR__)));
 define('QS_TP_ROOT', dirname(QS_TP_SECURE));
 /** Where an address leads: the engine's own rule, qs_address_form(). */
 require_once QS_TP_SECURE . '/src/functions/siteSources.php';
+/** What a template photo's name is: templatePhoto's own rule, qs_is_template_photo_name(). */
+require_once QS_TP_SECURE . '/src/functions/filePolicy.php';
 /** The URL prefix every preview is built for, taken out of each page afterwards. */
 const QS_TP_SPACE = 'qs-template-preview';
 /** The project name written where a page names its project, in place of the run's own. */
@@ -177,7 +181,7 @@ function qs_tp_photos(string $templateFile): array {
     foreach ((array) ($t['steps'] ?? []) as $step) {
         if (!is_array($step) || ($step['command'] ?? null) !== 'uploadAsset') continue;
         $name = $step['params']['templatePhoto'] ?? null;
-        if (!is_string($name) || !preg_match('/^[a-z0-9-]+\.[a-z]+$/', $name)) continue;
+        if (!is_string($name) || !qs_is_template_photo_name($name)) continue;
         $file = QS_TP_SECURE . '/admin/workflows/templates/photos/' . $name;
         $photos[$name] = is_file($file) ? hash_file('sha256', $file) : '';
     }
@@ -547,6 +551,9 @@ try {
             qs_tp_copy($f, "$temp/$secureName/management/config/$base");
         }
     }
+    // One account runs every template here, and all of them together pass the default write rate (1,000 commands an hour):
+    // the rate is off in this copy alone. Every other limit keeps its default, as quota.php names this key alone.
+    file_put_contents("$temp/$secureName/management/config/quota.php", "<?php\nreturn ['write_rate' => []];\n");
     qs_tp_copy(QS_TP_SECURE . '/projects/quicksite', "$temp/$secureName/projects/quicksite", ['backups/', 'qs_build/']);
     foreach (['.quicksite.conf', 'VERSION', 'LICENSE'] as $entry) qs_tp_copy(QS_TP_ROOT . "/$entry", "$temp/$entry");
     foreach (['logs', 'cache'] as $dir) @mkdir("$temp/$secureName/$dir", 0755, true);

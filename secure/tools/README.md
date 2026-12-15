@@ -196,7 +196,8 @@ following the links from the home page, is left out too.
 It touches no account and no project of the installation. It copies QuickSite's own
 files to a temporary folder, serves that copy with PHP's built-in server on a free
 local port, runs each template there as the panel runs it, builds it, fetches every
-page, and removes the copy.
+page, and removes the copy. The write rate (`quota.php`) is off in that copy alone, as
+one account there runs every template: your installation's limits stay as they are.
 
 ### When you need it
 

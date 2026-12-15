@@ -1,6 +1,6 @@
 {
     "template": "83c48f8acba9b42e9accc617a84d1a52d2221b4390f34cadbe731070fa3bf546",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -13,6 +13,8 @@
         "home",
         "menu"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": {
         "food-and-drink-garden.webp": "ab7effb22205eb581e2002f9d726138cc5b19abfe6e5650b3d8080d46fcf2eb2",

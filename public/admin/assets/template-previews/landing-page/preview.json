@@ -1,6 +1,6 @@
 {
     "template": "3c49ff4b65cc8deb735ee225863c2572abc6755b663f58e02d2f5922be77c76e",
-    "engine": "7af0484f44577cbb9217aac9f9cf30c51db22a670530ba0a1e29d3d3681a0626",
+    "engine": "9a91b6ff793df09e6566de5a49b2aea8c87682857ca0c502e83c289b78dad258",
     "themes": [
         "light",
         "dark"
@@ -12,6 +12,8 @@
     "pages": [
         "home"
     ],
+    "left": [],
+    "unreached": [],
     "scripts": true,
     "photos": [],
     "files": [
