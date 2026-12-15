@@ -426,8 +426,9 @@ brings each into the project's images with one `uploadAsset` step, before the pa
 ```
 
 `templatePhoto` reads that folder alone and fetches nothing, so a run brings its photos the same way on a server and on a local
-install; the photo then goes through every check of an upload. A second run on the same project finds the same photo there and
-adds no copy. A page shows a photo as an image (`"tag": "img"`, `"src": "/assets/images/trades-job.webp"`), never as a stylesheet
+install. It accepts `.webp`, `.jpg`, `.jpeg`, `.png`, `.avif` and `.svg` file names. The photo goes through every check of an
+upload, including SVG sanitization. A second run reuses the same photo under that name. For SVG, the sanitized shipped bytes
+must match the stored file. A page shows a photo as an image (`"tag": "img"`, `"src": "/assets/images/trades-job.webp"`), never as a stylesheet
 background, so an author swaps it in the editor like any image; its `alt` is a key of the template's texts, so it follows the
 language. The step that brings the photo in passes that same key as `alt` (`photos.trades.job` above), so the project's asset
 carries it: Media shows the photo's text in each of the project's languages, and a text changed there changes every page that

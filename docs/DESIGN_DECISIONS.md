@@ -17241,3 +17241,13 @@ beta.12. Code: `secure/src/functions/projectLanguage.php` (`qs_project_is_multil
 **Alternatives considered**: the line in the server block alone, none in the routes (rejected — an operator who puts it in the PHP location, as the install guide allows, would find `/management/` refusing at nginx's default); a named location as `/management/`'s fallback, as `/p/` has (observed to let the body through; not taken — a second block the operator writes by hand, with their PHP upstream in it, where one line does); an upload test on the routes page (rejected — more than a megabyte sent at every signed-out visit of the entry).
 
 **Source**: the 1.0.0 line's security round, found on 2026-12-12 while the routes were proven on a real nginx. Code: `setup.sh` (`show_server_block_needs()`), `setup.bat` (`:item_nginx`), `secure/src/functions/NginxConfig.php` (the routes' comment). Behaviour: `README.md` (*nginx*, *Uploads*), [COMMAND_API.md](COMMAND_API.md) *A fourth ceiling that is not PHP's*, `secure/deploy/nginx-vhosts.conf.example`.
+
+### A template reuses the SVG bytes it would store (locked 2026-12-15)
+
+**Decision**: a shipped SVG goes through the upload checks and the SVG sanitizer. To check for reuse, the command sanitizes the shipped SVG in memory and compares the resulting bytes with the same-named file in the project. A match returns the SVG MIME type and leaves out dimensions, as a new SVG upload does.
+
+**Reasoning**: the sanitizer can change the shipped bytes on the first upload. Comparing what the sanitizer would store makes a second run reuse that file and lets the author keep any edits they made to it.
+
+**Alternatives considered**: comparing the shipped bytes directly would miss any SVG the sanitizer changed. Sanitizing both versions before comparison could hide edits to the project file. Recording a separate source hash in asset metadata would add state and still require comparing the current file to detect edits.
+
+**Source**: the 1.0.0 line, on 2026-12-15, for a site template that ships SVG pictures. Code: `secure/management/command/uploadAsset.php`, `secure/src/functions/filePolicy.php` (`qs_is_template_photo_name()`). Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) *Photos in a template*.

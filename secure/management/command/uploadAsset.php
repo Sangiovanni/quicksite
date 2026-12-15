@@ -19,8 +19,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
  * Supports three sources:
  *   1. Multipart file upload ($_FILES['file'])
  *   2. HTTPS URL download (url parameter); a file upload wins over it
- *   3. A photo QuickSite ships for its site templates (templatePhoto parameter), copied from
- *      that one folder with no network; refused beside either of the other two
+ *   3. A WebP, JPEG, PNG, AVIF or SVG QuickSite ships for its site templates (templatePhoto),
+ *      copied from that one folder with no network; refused beside either of the other two
  * Category passed via POST/multipart form data.
  * Optional description for AI context.
  */
@@ -404,11 +404,9 @@ if ($hasFileUpload) {
             ->send();
     }
 
-    // A file name and nothing else: no separator can pass, so no path and no traversal,
-    // and only the photo types.
-    if (strlen($templatePhoto) > 100 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:webp|jpe?g|png|avif)$/D', $templatePhoto)) {
+    if (!qs_is_template_photo_name($templatePhoto)) {
         ApiResponse::create(400, 'validation.invalid_format')
-            ->withMessage('The templatePhoto parameter is the file name of a photo shipped for the site templates: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png or .avif.')
+            ->withMessage('The templatePhoto parameter is the file name of a photo shipped for the site templates: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png, .avif or .svg.')
             ->withErrors([['field' => 'templatePhoto', 'reason' => 'invalid_format']])
             ->send();
     }
@@ -428,17 +426,46 @@ if ($hasFileUpload) {
     // is: nothing written, no quota spent, no second copy under another name.
     $photoCategory = $metaManager->resolveCategory($templatePhoto);
     $existing = $photoCategory !== null ? PUBLIC_CONTENT_PATH . '/assets/' . $photoCategory . '/' . $templatePhoto : null;
-    if ($existing !== null && is_file($existing) && hash_file('sha256', $existing) === hash_file('sha256', $photoPath)) {
-        $existingInfo = @getimagesize($existing);
+    $photoHash = false;
+    $svgMime = null;
+    if ($existing !== null && is_file($existing)) {
+        if (str_ends_with($templatePhoto, '.svg')) {
+            // Compare the bytes an upload would store, leaving any edits in the project visible.
+            $photoSize = filesize($photoPath);
+            if ($photoSize !== false && $photoSize <= $sizeLimits[$photoCategory]) {
+                $photoMime = $metaManager->detectFileInfo($photoPath)['mime_type'] ?? null;
+                if ($photoMime === 'image/svg+xml' && in_array($photoMime, qs_asset_mime_types()[$photoCategory], true)) {
+                    $svgMime = $photoMime;
+                    $rawSvg = file_get_contents($photoPath);
+                    $sanitized = $rawSvg !== false ? SvgSanitizer::sanitize($rawSvg) : false;
+                    if ($sanitized !== false) {
+                        $photoHash = hash('sha256', $sanitized);
+                    }
+                }
+            }
+        } else {
+            $photoHash = hash_file('sha256', $photoPath);
+        }
+    }
+    if ($photoHash !== false && hash_file('sha256', $existing) === $photoHash) {
         $reused = [
             'filename' => $templatePhoto,
             'category' => $photoCategory,
             'path' => '/assets/' . $photoCategory . '/' . $templatePhoto,
             'size' => filesize($existing),
         ];
-        if ($existingInfo) {
-            $reused['mime_type'] = $existingInfo['mime'];
-            $reused['dimensions'] = $existingInfo[0] . 'x' . $existingInfo[1];
+        if ($svgMime !== null) {
+            $reused['mime_type'] = $svgMime;
+            $existingInfo = $metaManager->detectFileInfo($existing);
+            if (isset($existingInfo['dimensions'])) {
+                $reused['dimensions'] = $existingInfo['dimensions'];
+            }
+        } else {
+            $existingInfo = @getimagesize($existing);
+            if ($existingInfo) {
+                $reused['mime_type'] = $existingInfo['mime'];
+                $reused['dimensions'] = $existingInfo[0] . 'x' . $existingInfo[1];
+            }
         }
         $reused['reused'] = true;
         ApiResponse::create(200, 'operation.success')

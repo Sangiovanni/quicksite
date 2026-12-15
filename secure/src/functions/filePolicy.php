@@ -59,6 +59,12 @@ function qs_asset_extensions(): array
     return qs_file_policy()['asset_extensions'];
 }
 
+/** A template photo is named by a bare, lowercase file name of at most 100 bytes: no separator passes, so no path does. */
+function qs_is_template_photo_name(string $name): bool
+{
+    return strlen($name) <= 100 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:webp|jpe?g|png|avif|svg)$/D', $name) === 1;
+}
+
 /**
  * Flat extension => category lookup, derived from the taxonomy above.
  *

@@ -1884,9 +1884,9 @@ $GLOBALS['__help_commands'] = [
             'templatePhoto' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'The file name of a photo QuickSite ships for its site templates, in <secure>/admin/workflows/templates/photos/. It is copied from that folder, with no network, then checked as any upload. A site template\'s run sends it. Not with file or url. When the project\'s images already hold the same photo under that name, nothing is added (200, reused: true).',
+                'description' => 'The file name of a photo QuickSite ships for its site templates, in <secure>/admin/workflows/templates/photos/. It is copied from that folder, with no network, then checked as any upload. A site template\'s run sends it. Not with file or url. When the project\'s images already hold the same photo under that name, nothing is added (200, reused: true). For SVG, the stored file is compared with the sanitized shipped SVG.',
                 'example' => 'trades-job.webp',
-                'validation' => 'A file name only: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png or .avif. Max 100 characters. A file of that folder.'
+                'validation' => 'A file name only: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png, .avif or .svg. Max 100 characters. A file of that folder.'
             ],
             'description' => [
                 'required' => false,
@@ -1930,7 +1930,7 @@ $GLOBALS['__help_commands'] = [
                 'path' => '/assets/images/logo.png',
                 'size' => 45678,
                 'mime_type' => 'image/png',
-                'dimensions' => '(images only) 400x120'
+                'dimensions' => '(when detected; omitted for SVG) 400x120'
             ]
         ],
         'error_responses' => [
@@ -1944,7 +1944,7 @@ $GLOBALS['__help_commands'] = [
             '404.asset.template_photo_not_found' => 'No photo of that name is shipped for the site templates.',
             '400.validation.invalid_extension' => 'The file extension — on the uploaded file or on the url — is not one this install recognises, so the asset category cannot be determined.',
             '400.validation.invalid_file' => 'Invalid or missing filename. Could not determine filename from URL. URL must point to a file with a recognized extension. Invalid filename provided. File must have a valid extension. Could not determine file type. Filename cannot be empty. SVG file could not be sanitized — it may contain malformed XML.',
-            '400.validation.invalid_format' => 'Filename contains only invalid characters. The templatePhoto parameter is not a file name of the shipped photos\' form.',
+            '400.validation.invalid_format' => 'Filename contains only invalid characters. The templatePhoto parameter must name a shipped .webp, .jpg, .jpeg, .png, .avif or .svg file.',
             '400.validation.invalid_length' => 'The description parameter must not exceed 500 characters. The alt parameter must not exceed 250 characters. URL must not exceed 2048 characters. Filename must not exceed 100 characters. Filename with uniqueness counter exceeds 100 characters. Please use a shorter filename.',
             '400.validation.invalid_mime_type' => 'File type not allowed for category.',
             '400.validation.invalid_type' => 'The description parameter must be a string. The alt parameter must be a string. The url parameter must be a string. The templatePhoto parameter must be a string.',
@@ -1960,7 +1960,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_write_failed' => 'The file could not be added to the asset list (where its description, alt text and star are kept), so it was not kept. data: filename and category. Or a template photo could not be copied for the upload.',
             '507.quota.storage_exceeded' => 'Storing this file would take the owner over their configured storage quota. Charged to the project owner, so the refusal is generic when the caller is not that owner.'
         ],
-        'notes' => 'Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). SVG files are sanitized to remove scripts. URL downloads require HTTPS and block private IPs. A template photo is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed).'
+        'notes' => 'Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). SVG files are sanitized to remove scripts. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed).'
     ],
     
     'deleteAsset' => [
