@@ -141,8 +141,8 @@ window.QSMediaAlt = (function () {
         return out;
     }
 
-    const set = (lang, key, text) => ({ command: 'setTranslationKeys', body: { language: lang, translations: nested(key, text) } });
-    const del = (lang, key) => ({ command: 'deleteTranslationKeys', body: { language: lang, keys: [key] } });
+    const set = (lang, key, text) => ({ command: 'setTranslationKeys', method: 'PATCH', body: { language: lang, translations: nested(key, text) } });
+    const del = (lang, key) => ({ command: 'deleteTranslationKeys', method: 'DELETE', body: { language: lang, keys: [key] } });
 
     /**
      * The writes one save makes, in order, each with what takes it back. The words first, then editAsset: the picture
@@ -206,12 +206,12 @@ window.QSMediaAlt = (function () {
         const body = { filename: o.filename };
         if (newAlt !== undefined) body.alt = newAlt;
         if (o.description && clean(o.description.to) !== clean(o.description.from)) body.description = clean(o.description.to);
-        if (!needsKey && Object.keys(body).length > 1) steps.push({ command: 'editAsset', body: body, lang: null, undo: [] });
+        if (!needsKey && Object.keys(body).length > 1) steps.push({ command: 'editAsset', method: 'POST', body: body, lang: null, undo: [] });
         return { steps: needsKey ? [] : steps, changed: changed, key: key, alt: newAlt, needsKey: needsKey };
     }
 
     /**
-     * Send a plan's steps in order through `api(command, body)` (a promise of {ok, status, data}). The first refusal
+     * Send a plan's steps in order through `api(command, method, body)` (a promise of {ok, status, data}). The first refusal
      * stops the save and takes back every step already done, newest first.
      *
      * @returns {Promise<{ok: boolean, failed: ?Object, response: ?Object, notTakenBack: Object[]}>}
@@ -221,13 +221,13 @@ window.QSMediaAlt = (function () {
         const done = [];
         for (const step of steps) {
             let res = null;
-            try { res = await api(step.command, step.body); } catch (e) { res = { ok: false, status: 0, data: { message: e.message } }; }
+            try { res = await api(step.command, step.method, step.body); } catch (e) { res = { ok: false, status: 0, data: { message: e.message } }; }
             if (!res?.ok) {
                 const notTakenBack = [];
                 for (const prior of done.slice().reverse()) {
                     for (const back of prior.undo) {
                         let r = null;
-                        try { r = await api(back.command, back.body); } catch (e) { r = null; }
+                        try { r = await api(back.command, back.method, back.body); } catch (e) { r = null; }
                         if (!r?.ok) { notTakenBack.push(prior); break; }
                     }
                 }

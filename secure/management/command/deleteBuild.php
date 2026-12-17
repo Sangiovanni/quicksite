@@ -2,7 +2,7 @@
 /**
  * Delete Build Command - Removes the project's build
  *
- * Method: POST
+ * Method: DELETE
  * Endpoint: /management/deleteBuild
  *
  * Takes no parameters. Retention is N = 1, so there is nothing to choose

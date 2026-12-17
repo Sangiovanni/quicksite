@@ -14,7 +14,7 @@
  * approveJoinRequest / denyJoinRequest — cancelling one here would be a
  * silent deny that dodges the mandatory refusal note.
  *
- * @method POST
+ * @method DELETE
  * @route /management/p/<projectId>/cancelInvitation
  * @auth required (project.members — admin, owner)
  *

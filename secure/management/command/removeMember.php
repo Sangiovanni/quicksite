@@ -12,7 +12,7 @@
  * Leaving voluntarily is the self-service door, and it is an account
  * operation rather than a command.
  *
- * @method POST
+ * @method DELETE
  * @route /management/p/<projectId>/removeMember
  * @auth required (project.members — admin, owner)
  *

@@ -2030,7 +2030,7 @@
             
             try {
                 // Send empty structure to delete
-                const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+                const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                     type: 'component',
                     name: name,
                     structure: []
@@ -2129,7 +2129,7 @@
             return;
         }
         const route = currentEditName;
-        const result = await QuickSiteAdmin.apiRequest('editTitle', 'POST', {
+        const result = await QuickSiteAdmin.apiRequest('editTitle', 'PATCH', {
             route: route,
             lang: getCurrentLang(),
             title: value
@@ -2521,7 +2521,7 @@
             
             try {
                 // Create component via editStructure API with starter template
-                const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+                const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                     type: 'component',
                     name: trimmed,
                     structure: { tag: 'div', children: [
@@ -9052,7 +9052,7 @@
             console.log('[Preview] Creating component:', { name, structure: componentStructure });
 
             // Use editStructure API (same as "Create Component" button)
-            const response = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+            const response = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                 type: 'component',
                 name: name,
                 structure: componentStructure
@@ -9749,7 +9749,7 @@
             if (!updated) throw new Error(QSPanelWords.t('preview.nodeNotFoundAt', { node: nodeId }));
             
             // Send full structure to backend
-            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                 type: 'component',
                 name: currentEditName,
                 structure: variablesPanelStructure
@@ -9789,7 +9789,7 @@
             targetNode.params[paramName] = newValue;
             
             // Send full structure to backend
-            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                 type: 'component',
                 name: currentEditName,
                 structure: variablesPanelStructure
@@ -10439,7 +10439,7 @@
             enumsPanelStructure.__enums__[currentVarName] = enumDef;
             
             // Save via editStructure API
-            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                 type: 'component',
                 name: currentEditName,
                 structure: enumsPanelStructure
@@ -10486,7 +10486,7 @@
                 }
             }
             
-            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PUT', {
+            const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                 type: 'component',
                 name: currentEditName,
                 structure: enumsPanelStructure
@@ -11060,7 +11060,7 @@
             for (const cls of classNames) {
                 const selector = '.' + cls;
                 try {
-                    const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+                    const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                         selector: selector,
                         styles: ''
                     });

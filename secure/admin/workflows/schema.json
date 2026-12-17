@@ -443,10 +443,7 @@
           "description": "API command name to execute (mutually exclusive with template)"
         },
         "method": {
-          "type": "string",
-          "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"],
-          "description": "HTTP method to use for the command. Default: POST for workflow steps.",
-          "default": "POST"
+          "description": "Ignored. The server uses the HTTP method declared by the command."
         },
         "params": {
           "type": "object",

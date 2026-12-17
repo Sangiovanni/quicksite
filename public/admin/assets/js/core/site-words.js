@@ -501,7 +501,7 @@ window.QSSiteWords = (function () {
     async function write(code, words) {
         _followProject();
         const language = writeLanguage(_list, code);
-        const res = await _request('setTranslationKeys', 'POST', { language: language, translations: nested(words) });
+        const res = await _request('setTranslationKeys', 'PATCH', { language: language, translations: nested(words) });
         if (!res || !res.ok) return { ok: false, message: serverWords(res), response: res };
         // The words just written stay offered while the list reads again: an older read's answer is dropped.
         _patchWrite(language, words);
@@ -524,7 +524,7 @@ window.QSSiteWords = (function () {
             sent.forEach(function (l) { if (languages.indexOf(l) === -1) languages.push(l); });
         });
         for (const language of languages) {
-            const res = await _request('deleteTranslationKeys', 'POST', { language: language, keys: removed });
+            const res = await _request('deleteTranslationKeys', 'DELETE', { language: language, keys: removed });
             if (res?.ok) {
                 done.push(language);
                 _patchRemove(language, removed);
@@ -602,9 +602,9 @@ window.QSSiteWords = (function () {
 
     // -------- the languages ------------------------------------------------------------------------------------
 
-    async function _languageCommand(command, body) {
+    async function _languageCommand(command, method, body) {
         _followProject();
-        const res = await _request(command, 'POST', body);
+        const res = await _request(command, method, body);
         if (!res || !res.ok) return { ok: false, message: serverWords(res), response: res };
         _announce({ command: command, languagesChanged: true }, false);
         return { ok: true, response: res };
@@ -616,7 +616,7 @@ window.QSSiteWords = (function () {
      * words into the default language's file first, so the copy holds them. Answers {ok, message?}.
      */
     function addLanguage(code) {
-        return _languageCommand('addLang', { code: code });
+        return _languageCommand('addLang', 'POST', { code: code });
     }
 
     /**
@@ -625,7 +625,7 @@ window.QSSiteWords = (function () {
      * default.json, the file its pages then read.
      */
     function removeLanguage(code) {
-        return _languageCommand('deleteLang', { code: code });
+        return _languageCommand('deleteLang', 'DELETE', { code: code });
     }
 
     /**
@@ -633,7 +633,7 @@ window.QSSiteWords = (function () {
      * a language of the installation's list, which becomes the site's one language (its words stay as they are).
      */
     function setDefaultLanguage(code) {
-        return _languageCommand('setDefaultLang', { lang: code });
+        return _languageCommand('setDefaultLang', 'PATCH', { lang: code });
     }
 
     // -------- the editing language ------------------------------------------------------------------------------

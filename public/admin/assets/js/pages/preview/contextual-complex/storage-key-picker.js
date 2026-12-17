@@ -64,7 +64,7 @@
         if (_reading) return _reading;
         const generation = ++_generation;
         _reading = Promise.resolve()
-            .then(function () { return window.QuickSiteAdmin.apiRequest('listStorageItems', 'POST', {}); })
+            .then(function () { return window.QuickSiteAdmin.apiRequest('listStorageItems', 'GET'); })
             .then(function (response) {
                 const payload = (response.ok && response.data && response.data.data) || null;
                 if (!payload || !Array.isArray(payload.items)) throw new Error('no storage items');

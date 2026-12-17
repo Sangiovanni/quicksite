@@ -9,7 +9,7 @@
  * This is for INTERNAL backups (same server, instant restore).
  * For external sharing, use exportProject instead.
  * 
- * @method GET
+ * @method POST
  * @route /management/backupProject
  * @auth required
  * @param string $name Optional - project name (defaults to active project)

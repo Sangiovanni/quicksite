@@ -17383,3 +17383,27 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: Deleting by key prefix alone could erase an author's words. Keeping every seeded word would leave stale descriptions and labels in the unused-words list.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A command declares one HTTP method (locked 2026-12-17)
+
+**Decision**: Each command declares one method in `help`. A read uses `GET`. A command that deletes, removes, clears, cleans or cancels uses `DELETE`. Project backup and export use `POST`, including a streamed export. The panel sends `GET` parameters in the address and JSON parameters for other methods in the request body.
+
+**Reasoning**: A command's method tells a client whether it reads or acts on the site. Even a streamed export creates an archive, and a saved export uses the same command.
+
+**Alternatives considered**: Use separate methods for streamed and saved exports. One method covers both forms, with `downloadExport` reserved for fetching a saved archive.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### A workflow step takes its command's method (locked 2026-12-17)
+
+**Decision**: The server supplies each step's method from its command's `help` entry. A method written by the workflow author or returned by a model is ignored. The runner uses the server's method and sends `GET` parameters in the address. Resuming kept steps uses the current command declarations.
+
+**Reasoning**: Workflow authors and models need only know which command to call and what parameters it takes. A single declaration also covers model answers, deterministic steps and resumed runs.
+
+**Alternatives considered**: Let a step override its method, or default every step to `POST`. Either can send a method other than the command's declared one.
+
+**Source**: the 1.0.0 line.

@@ -4652,7 +4652,7 @@
     async function loadStateStores() {
         if (!currentPageName) return;
         try {
-            var response = await QuickSiteAdmin.apiRequest('getStateStores', 'POST', { route: currentPageName });
+            var response = await QuickSiteAdmin.apiRequest('getStateStores', 'GET', null, [], { route: currentPageName });
             if (!response.ok) throw new Error('Failed to fetch state stores');
             var result = response.data || {};
             // getForRoute returns [] (array) when empty, or an object map otherwise.
@@ -5208,7 +5208,7 @@
         var allStores = {};
         try {
             // No `route` → backend returns the full map: {<route>: {<storeId>: def}, ...}.
-            var response = await QuickSiteAdmin.apiRequest('getStateStores', 'POST', {});
+            var response = await QuickSiteAdmin.apiRequest('getStateStores', 'GET');
             if (!response.ok) throw new Error(QSPanelWords.t('preview.stateStoresFetchFailed'));
             var result = response.data || {};
             allStores = (result.data && result.data.stores) || {};

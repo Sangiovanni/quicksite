@@ -488,7 +488,7 @@
         setPreviewText(QSPanelWords.t('common.loading'), 'info');
         try {
             const result = await QuickSiteAdmin.apiRequest(
-                'clearCommandHistory', 'POST', { before: before }
+                'clearCommandHistory', 'DELETE', { before: before }
             );
             const data = result.data?.data;
             const d = data?.would_delete;
@@ -551,7 +551,7 @@
         const before = clearBefore.value;
         if (!before) return { ok: false, message: QSPanelWords.t('history.clear.pickDate') };
         const result = await QuickSiteAdmin.apiRequest(
-            'clearCommandHistory', 'POST', { before: before, confirm: true }
+            'clearCommandHistory', 'DELETE', { before: before, confirm: true }
         );
         if (result.ok) return true;
         return { ok: false, message: result.data?.message || QSPanelWords.t('history.clear.failed') };

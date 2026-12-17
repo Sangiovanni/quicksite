@@ -38,6 +38,17 @@ A URL segment is percent-decoded before a command reads it. A value that is not 
 
 **These commands develop a project.** Anything about the installation itself, your account, your access to projects, or the admin panel's own state is deliberately *not* here: what is about a person alone — signing in and out, registering, the first account, a password change, an account's deletion — is answered at the account door (*Authentication* below), and the rest is served by the panel's own endpoints (`/admin/api`, `/admin/state`, `/admin/self`), so a script driving this API gets a surface that is about websites and nothing else. If you are looking for one of those, see *What is deliberately not a command* below.
 
+### HTTP methods
+
+Each command declares one HTTP method in `help`: a read uses `GET`, and a command that deletes, removes, clears, cleans or cancels uses `DELETE`.
+`GET` carries parameters in the address. JSON parameters for `POST`, `PUT`, `PATCH` and `DELETE` go in the request body.
+
+| Method | Examples |
+|---|---|
+| `GET` | `getStateStores` (optional `route`), `listStorageItems` and `getPrivacyStatus` (optional `lang`), `scanStorageUsage`, `getConsentStatus` |
+| `DELETE` | `deleteBuild`, `deleteStorageItem`, `deleteCookiePolicy`, `deleteCollectedDatum`, `deletePrivacyPolicy`, `cancelInvitation`, `removeMember`, `clearExports`, `cleanResolverCache` |
+| `POST` | `backupProject` and `exportProject` both can write a file on the server. A streamed export also uses `POST`. Fetch an already saved archive with `GET` on `downloadExport`. |
+
 ### Secret parameters
 
 A secret is read from a request's body, never from its address: an address is written to the web server's access log, kept in a browser's history and handed on in a `Referer`. The parameters that carry one are listed in one place, `<secure>/src/functions/secretParameters.php`: `setOAuthCredentials`' `client_secret`, and `testApiEndpoint`'s `authToken`, `headers` (an API key may travel as an extra header) and `testData` (the body of a test call, which holds a password when a sign-in endpoint is tested). A request that carries one of them in its query string is answered `400 validation.failed` before the command runs, with the message *Send `<name>` in the request body, never in the address: an address is written to the web server's access log.* and `errors: [{field: <name>, reason: in_query_string}]`; the value is repeated nowhere, and the command log keeps no record of the refusal. In the body, JSON or a form, a secret is read as any parameter is, and the command log records it as `[redacted]` whole, whatever it holds. `help` marks each one `secret: true`.
@@ -65,6 +76,8 @@ Every command but `help` answers only someone the installation recognizes. **Who
 Authorization is **per project**: a user's role comes from the target project's `config/members.json`. The six fixed roles (`viewer` … `owner`) are defined by trust-coherent command **categories** in `categories.php`; `roles.php` grants each role a `rank` and its categories, expanded to a per-command allowlist at load time. There is no superadmin and no custom roles.
 
 The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, created from its `.example` on a first request (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `max_age`): a browser call from an origin that is neither this installation nor listed is refused `403 cors.origin_not_allowed` before authentication, its preflight alike. The refusal is the usual envelope: the message *Origin not allowed by CORS policy*, and a `data.hint` naming the file to edit. Nothing of the `Origin` header is repeated, so the answer has a body whatever the header holds.
+
+For cross-origin browser clients, list the caller's origin and the command methods it needs in the CORS settings. The example ships with an empty origin list and allows `POST` and `OPTIONS`. Add `GET`, `PUT`, `PATCH` and `DELETE` as used by the client, and keep `OPTIONS` for preflight requests.
 
 ### The account door
 

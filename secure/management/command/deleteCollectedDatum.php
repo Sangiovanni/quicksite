@@ -3,7 +3,7 @@
  * deleteCollectedDatum Command — remove a "data collected" entry. Nulls any atom
  * mappings that pointed at it and clears its label/purpose keys from translate/.
  *
- * @method POST
+ * @method DELETE
  * @route  /management/deleteCollectedDatum
  * @auth   required (write permission)
  *

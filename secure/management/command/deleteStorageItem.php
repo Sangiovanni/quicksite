@@ -2,7 +2,7 @@
 /**
  * deleteStorageItem Command — remove a storage item from the registry.
  *
- * @method POST
+ * @method DELETE
  * @route  /management/deleteStorageItem
  * @auth   required (write permission)
  *

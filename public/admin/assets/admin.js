@@ -1023,19 +1023,13 @@ const QuickSiteAdmin = {
             QSDom.setButtonBusy(submitBtn, this.t('commands.executing'));
             
             try {
-                // A command declared 'binary' in help.php streams a FILE. Route it
-                // through downloadFile, which fetches with the Authorization header
-                // and hands the blob to the browser. apiRequest would read the ZIP
-                // as text, fail to parse it, and print the mangled bytes into the
-                // response panel.
-                // A GET carries its parameters in the QUERY STRING, not a body:
-                // the dispatcher reads $_GET into the command's $params. Passing
-                // them as the body on GET dropped them entirely, so any GET
-                // command with a non-URL parameter answered as if the field had
-                // been left blank. downloadFile below has always passed them
-                // correctly; this is the same handling for the JSON path.
-                const result = form.dataset.binaryResponse === '1'
-                    ? await this.downloadFile(command, urlParams, method === 'GET' ? data : {})
+                // Streaming answers go through the authenticated download path. A saved export
+                // answers with JSON and its download URL.
+                const streams = form.dataset.binaryResponse === '1' || (command === 'exportProject' && !data.save);
+                const result = streams
+                    ? await this.downloadFile(command, urlParams, method === 'GET' ? data : {}, {
+                        method, body: method === 'GET' ? null : data
+                    })
                     : await this.apiRequest(
                         command,
                         method,

@@ -967,7 +967,7 @@
             const body = { route };
             if (hasChildren) body.force = true;
 
-            const result = await QuickSiteAdmin.apiRequest('deleteRoute', 'POST', body);
+            const result = await QuickSiteAdmin.apiRequest('deleteRoute', 'DELETE', body);
             if (result.ok) {
                 saveExpandedState();
                 expandedNodes.delete(route);
@@ -3284,7 +3284,7 @@
         const baseUrl = (document.getElementById('sitemap-base-url')?.value || '').trim();
         if (!baseUrl) return;
         try {
-            const result = await QuickSiteAdmin.apiRequest('getSiteMap', 'POST', { baseUrl });
+            const result = await QuickSiteAdmin.apiRequest('getSiteMap', 'GET', null, [], { baseUrl });
             if (!result.ok || !result.data?.data) {
                 QuickSiteAdmin.showToast(result.data?.message || t('error'), 'error');
                 return;
@@ -3355,7 +3355,7 @@
      * answer reaches apiRequest as `message`.
      */
     async function showGeneratedSitemap(baseUrl) {
-        const result = await QuickSiteAdmin.apiRequest('getSiteMap', 'POST', { baseUrl }, ['text']);
+        const result = await QuickSiteAdmin.apiRequest('getSiteMap', 'GET', null, ['text'], { baseUrl });
         const text = result.ok && typeof result.data?.message === 'string' ? result.data.message : null;
         if (text === null) {
             QuickSiteAdmin.showToast(result.data?.message || t('error'), 'error');

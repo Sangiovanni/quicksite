@@ -482,7 +482,7 @@
             const body = { variables: changedVariables };
             if (currentScope === 'dark') body.themeTarget = 'dark';
 
-            const result = await QuickSiteAdmin.apiRequest('setRootVariables', 'POST', body);
+            const result = await QuickSiteAdmin.apiRequest('setRootVariables', 'PATCH', body);
             if (!result.ok) {
                 throw new Error(result.data?.message || result.data?.error || 'Failed to save theme variables');
             }
@@ -974,7 +974,7 @@
         const body = { variables: { [name]: value } };
         if (scope === 'dark') body.themeTarget = 'dark';
 
-        const result = await QuickSiteAdmin.apiRequest('setRootVariables', 'POST', body);
+        const result = await QuickSiteAdmin.apiRequest('setRootVariables', 'PATCH', body);
         if (!result.ok) {
             throw new Error((result.data && (result.data.message || result.data.error)) || QSPanelWords.t('common.saveFailed'));
         }

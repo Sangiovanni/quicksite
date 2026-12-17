@@ -3,7 +3,7 @@
  * scanStorageUsage Command — scan the build for storage-key references and
  * reconcile them against the declared registry.
  *
- * @method POST
+ * @method GET
  * @route  /management/scanStorageUsage
  * @auth   required (read permission)
  *

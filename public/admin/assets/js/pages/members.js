@@ -276,7 +276,7 @@
                 var body = { user_id: m.user_id };
                 var note = noteInput.value.trim();
                 if (note) body.note = note;
-                var res = await api('removeMember', 'POST', body);
+                var res = await api('removeMember', 'DELETE', body);
                 await refreshLists();
                 notifyMembershipChange();
                 if (!res || !res.ok) return answered(res);
@@ -417,7 +417,7 @@
             [el('p', {}, [el('strong', { text: q.name || q.user_id }), ' — ', _renderRoleChip(q.role)])],
             QSPanelWords.t('members.queue.withdrawInvite'), true,
             async function () {
-                var res = await api('cancelInvitation', 'POST', { user_id: q.user_id });
+                var res = await api('cancelInvitation', 'DELETE', { user_id: q.user_id });
                 await refreshLists();
                 notifyMembershipChange();
                 if (!res || !res.ok) return answered(res);

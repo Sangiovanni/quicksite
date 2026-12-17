@@ -16,7 +16,7 @@
  * - data/*.json, but the project's OAuth keys only when asked, and then the build set alone
  * - public/assets/, public/style/
  *
- * @method GET
+ * @method POST
  * @route /management/p/<projectId>/exportProject
  * @auth required
  * @permission project.data
@@ -53,7 +53,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
  * @return ApiResponse
  */
 function __command_exportProject(array $params = [], array $urlParams = []): ApiResponse {
-    // Merge query parameters for GET requests
+    // Read address parameters as well as the request parameters.
     $params = array_merge($_GET, $params);
 
     // CONTAINMENT (confused deputy): the exported project is BOUND to

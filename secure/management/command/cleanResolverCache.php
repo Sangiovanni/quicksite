@@ -3,7 +3,7 @@
  * cleanResolverCache Command — Manual cleanup for the server-side
  * data-resolver response cache.
  *
- * @method POST
+ * @method DELETE
  * @route /management/cleanResolverCache
  * @auth required (write permission)
  *

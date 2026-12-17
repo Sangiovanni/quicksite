@@ -797,7 +797,15 @@ switch ($action) {
 
         try {
             if (!array_key_exists('phase', $input)) {
-                echo json_encode(['success' => true, 'data' => ['phases' => $manager->planPhases($workflow, $userParams)]]);
+                $data = ['phases' => $manager->planPhases($workflow, $userParams)];
+                // A resumed run keeps its remaining steps, so refresh their methods from the live catalogue.
+                if (is_array($input['keptCommands'] ?? null)) {
+                    $data['keptMethods'] = array_map(
+                        fn($command) => is_string($command) ? $manager->stepMethod($command) : null,
+                        array_values($input['keptCommands'])
+                    );
+                }
+                echo json_encode(['success' => true, 'data' => $data]);
                 break;
             }
             $options = ['prompt' => !empty($input['prompt'])];

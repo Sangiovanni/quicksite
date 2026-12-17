@@ -85,13 +85,15 @@
         expanded: { ok: false, orphan: false },
     };
 
-    function api(cmd, method, body) {
+    function api(cmd, method, params) {
         var adminApi = window.QuickSiteAdmin;
         if (!adminApi || typeof adminApi.apiRequest !== 'function') {
             // Its message is shown: the dialog's error line, the scan panel's error.
             return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
         }
-        return adminApi.apiRequest(cmd, method, body);
+        return method === 'GET'
+            ? adminApi.apiRequest(cmd, method, null, [], params)
+            : adminApi.apiRequest(cmd, method, params);
     }
 
     /** A refusal in the server's own words (QSSiteWords.serverWords()), else its message. */
@@ -400,7 +402,7 @@
     /** One language's read of the registry ({items, …}), or null when it failed. */
     async function _readLanguage(code) {
         try {
-            var r = await api('listStorageItems', 'POST', code ? { lang: code } : {});
+            var r = await api('listStorageItems', 'GET', code ? { lang: code } : {});
             var payload = r && r.ok && r.data && (r.data.data || r.data);
             return payload && Array.isArray(payload.items) ? payload : null;
         } catch (e) {
@@ -843,7 +845,7 @@
             type: 'danger',
             confirmText: QSPanelWords.t('storage.dialogs.delete'),
             action: async function () {
-                var r = await api('deleteStorageItem', 'POST', { id: item.id });
+                var r = await api('deleteStorageItem', 'DELETE', { id: item.id });
                 if (!r || !r.ok) return { ok: false, message: _serverWords(r, QSPanelWords.t('storage.dialogs.deleteFailed')) };
                 await refresh();
                 return true;
@@ -1018,7 +1020,7 @@
         scan.error = null;
         renderScanPanel();
         try {
-            var r = await api('scanStorageUsage', 'POST');
+            var r = await api('scanStorageUsage', 'GET');
             if (!r || !r.ok) {
                 // A refused scan says so: it never reads as a scan that found every key declared.
                 scan.error = _serverWords(r, QSPanelWords.t('storage.scan.failed'));
@@ -1100,7 +1102,7 @@
     async function _refreshConsentContent(content, message) {
         var status = {};
         try {
-            var s = await api('getConsentStatus', 'POST');
+            var s = await api('getConsentStatus', 'GET');
             status = (s && s.data && (s.data.data || s.data)) || {};
         } catch (e) { /* treat as fresh */ }
         if (!content.isConnected) return; // modal closed during the fetch
@@ -1279,7 +1281,7 @@
     async function refreshCookiePage(result, focusKey) {
         var status = null;
         try {
-            var r = await api('getConsentStatus', 'POST');
+            var r = await api('getConsentStatus', 'GET');
             if (r && r.ok) status = _payload(r);
         } catch (e) {
             console.warn('[storage] consent status failed:', e);
@@ -1507,7 +1509,7 @@
             confirmText: QSPanelWords.t('storage.dialogs.delete'),
             returnFocus: function () { return QSDom.byFocusKey('cookie-page:generate'); },
             action: async function () {
-                var r = await api('deleteCookiePolicy', 'POST', {});
+                var r = await api('deleteCookiePolicy', 'DELETE', {});
                 if (!r || !r.ok) return { ok: false, message: _serverWords(r, QSPanelWords.t('storage.cookiePage.deleteFailed')) };
                 var text = _cookiePageDeleted(_payload(r), s.policyRoute, bannerShows);
                 await refreshCookiePage({ text: text, note: '' }, null);

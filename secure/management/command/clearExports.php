@@ -4,7 +4,7 @@
  * 
  * Clears the exports folder (removes saved export ZIP files).
  * 
- * @method POST
+ * @method DELETE
  * @route /management/clearExports
  * @auth required (admin permission)
  * 

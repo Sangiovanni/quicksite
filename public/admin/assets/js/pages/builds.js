@@ -519,7 +519,7 @@
             type: 'danger',
             confirmText: QSPanelWords.t('builds.deleteBtn'),
             action: async function () {
-                var res = await api('deleteBuild', 'POST', {});
+                var res = await api('deleteBuild', 'DELETE', {});
                 if (!res || !res.ok) return { ok: false, message: serverMessage(res, QSPanelWords.t('builds.deleteFailed')) };
                 return true;
             },

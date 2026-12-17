@@ -88,7 +88,7 @@
             // the appropriate "no stores" message.
             return Promise.resolve({});
         }
-        return api.apiRequest('getStateStores', 'POST', { route: route }).then(function (res) {
+        return api.apiRequest('getStateStores', 'GET', null, [], { route: route }).then(function (res) {
             var payload = (res && res.data && (res.data.data || res.data)) || {};
             var stores = payload.stores;
             // getStateStores returns the per-route map for that route.

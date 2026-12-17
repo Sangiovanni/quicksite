@@ -60,13 +60,15 @@
         QuickSiteUtils.showToast(text, 'error');
     }
 
-    function api(cmd, method, body) {
+    function api(cmd, method, params) {
         var adminApi = window.QuickSiteAdmin;
         if (!adminApi || typeof adminApi.apiRequest !== 'function') {
             // Its message is shown: a dialog's error line, an error toast.
             return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
         }
-        return adminApi.apiRequest(cmd, method, body);
+        return method === 'GET'
+            ? adminApi.apiRequest(cmd, method, null, [], params)
+            : adminApi.apiRequest(cmd, method, params);
     }
 
     /** A refusal in the server's own words (QSSiteWords.serverWords()), else its message. */
@@ -1018,7 +1020,7 @@
             type: 'danger',
             confirmText: QSPanelWords.t('privacy.dialogs.delete'),
             action: async function () {
-                var r = await api('deleteCollectedDatum', 'POST', { id: d.id });
+                var r = await api('deleteCollectedDatum', 'DELETE', { id: d.id });
                 if (!r || !r.ok) return { ok: false, message: _serverWords(r, QSPanelWords.t('privacy.errors.deleteFailed')) };
                 await refresh();
                 return true;
@@ -1455,7 +1457,7 @@
             confirmText: QSPanelWords.t('privacy.dialogs.delete'),
             returnFocus: function () { return QSDom.byFocusKey('page:update') || QSDom.byFocusKey('page:generate'); },
             action: async function () {
-                var r = await api('deletePrivacyPolicy', 'POST', {});
+                var r = await api('deletePrivacyPolicy', 'DELETE', {});
                 if (!r || !r.ok) return { ok: false, message: _serverWords(r, QSPanelWords.t('privacy.errors.deleteFailed')) };
                 var d = _payload(r);
                 var said = d.routeDeleted ? 'privacy.page.deletedRoute' : d.pageKept ? 'privacy.page.deletedBlocks' : 'privacy.page.deletedStale';
@@ -1526,7 +1528,7 @@
     /** One language's status, or null when the read failed. */
     async function _readLanguage(code) {
         try {
-            var r = await api('getPrivacyStatus', 'POST', code ? { lang: code } : {});
+            var r = await api('getPrivacyStatus', 'GET', code ? { lang: code } : {});
             var payload = r && r.ok && r.data && (r.data.data || r.data);
             return payload && Array.isArray(payload.collectedData) ? payload : null;
         } catch (e) {

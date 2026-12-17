@@ -835,7 +835,7 @@
             storesPromise = Promise.resolve({});
             return storesPromise;
         }
-        storesPromise = api.apiRequest('getStateStores', 'POST', { route: route }).then(function (res) {
+        storesPromise = api.apiRequest('getStateStores', 'GET', null, [], { route: route }).then(function (res) {
             var payload = (res && res.data && (res.data.data || res.data)) || {};
             var stores = payload.stores;
             if (!stores || typeof stores !== 'object' || Array.isArray(stores)) return {};

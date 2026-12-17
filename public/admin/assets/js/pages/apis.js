@@ -1254,7 +1254,7 @@
             ? QSPanelWords.count('apis.confirm.deleteApiEndpoints', endpointCount)
             : '';
         return _askDelete(QSPanelWords.t('apis.confirm.deleteApi', { name: api?.name || apiId }), message,
-            () => QuickSiteAdmin.apiRequest('deleteApi', 'POST', { apiId: apiId }));
+            () => QuickSiteAdmin.apiRequest('deleteApi', 'DELETE', { apiId: apiId }));
     }
 
     /** An endpoint's delete, asked first. */
@@ -2245,7 +2245,7 @@
         if (sources.length === 0) return [];
         let items = null;
         try {
-            const answer = await QuickSiteAdmin.apiRequest('listStorageItems', 'POST', {});
+            const answer = await QuickSiteAdmin.apiRequest('listStorageItems', 'GET');
             if (answer.ok && Array.isArray(answer.data?.data?.items)) items = answer.data.data.items;
         } catch (e) {
             items = null;

@@ -4,7 +4,7 @@
  * taken out, the route and its page removed when nothing of the author's is left on it, kept otherwise; the recorded
  * route cleared, and the banner's link to it taken away (its link node alone).
  *
- * @method POST
+ * @method DELETE
  * @route  /management/deleteCookiePolicy
  * @auth   required (write permission)
  *

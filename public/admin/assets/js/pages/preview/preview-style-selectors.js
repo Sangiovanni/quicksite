@@ -885,7 +885,7 @@
      */
     async function createNewSelector(selector) {
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', { selector: selector, styles: '/* empty */' });
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', { selector: selector, styles: '/* empty */' });
 
             const result = response.data || {};
             

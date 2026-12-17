@@ -992,7 +992,7 @@
         }
         
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', requestBody);
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', requestBody);
 
             const result = response.data || {};
             

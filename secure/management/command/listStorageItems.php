@@ -2,7 +2,7 @@
 /**
  * listStorageItems Command — return the project's storage registry.
  *
- * @method POST
+ * @method GET
  * @route  /management/listStorageItems
  * @auth   required (read permission)
  *
@@ -10,7 +10,7 @@
  * plus the `scopes` + `categories` enums so the admin page can drive its
  * pickers from the single source of truth.
  *
- * Body (optional): { "lang": "fr" } — the language each item's description is
+ * Query (optional): ?lang=fr — the language each item's description is
  * answered in, as that language's pages show it: one of the project's languages,
  * the project's default language when absent. Each language keeps its own word;
  * an item with none in that language has no `description`.

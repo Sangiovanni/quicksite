@@ -5,7 +5,7 @@
  * and its Cookies page section (the route locked once the page exists, Generate ↔
  * Update ↔ Delete, the line saying the page no longer matches the settings).
  *
- * @method POST
+ * @method GET
  * @route  /management/getConsentStatus
  * @auth   required (read permission)
  *

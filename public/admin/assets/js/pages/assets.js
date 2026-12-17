@@ -1534,7 +1534,7 @@
                 _setStatus(status, QSPanelWords.t('media.noChanges'), 'var(--admin-text-muted)');
                 return;
             }
-            const out = await QSMediaAlt.run(p.steps, (command, body) => QuickSiteAdmin.apiRequest(command, 'POST', body));
+            const out = await QSMediaAlt.run(p.steps, (command, method, body) => QuickSiteAdmin.apiRequest(command, method, body));
             if (!out.ok) {
                 const message = (out.response && out.response.data && out.response.data.message) || QSPanelWords.t('media.failed');
                 let said = out.failed && out.failed.lang
@@ -1582,7 +1582,7 @@
             action: async () => {
                 let result;
                 try {
-                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'POST', { filename });
+                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filename });
                 } catch (error) {
                     return { ok: false, message: QSPanelWords.t('media.deleteFailedDetail', { message: error.message }) };
                 }
@@ -1745,7 +1745,7 @@
             action: async () => {
                 let result;
                 try {
-                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'POST', { filenames });
+                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filenames });
                 } catch (error) {
                     return { ok: false, message: QSPanelWords.t('media.deleteFailedDetail', { message: error.message }) };
                 }

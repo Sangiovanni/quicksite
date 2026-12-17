@@ -579,7 +579,7 @@ class WorkflowManager {
                     $resolvedParams = $this->resolveDefinedStepParams($step, $context);
                     $resolvedStep = [
                         'command' => $step['command'],
-                        'method' => $step['method'] ?? 'POST',
+                        'method' => $this->stepMethod($step['command']),
                         'params' => $resolvedParams
                     ];
                     
@@ -1003,7 +1003,7 @@ class WorkflowManager {
             if (!is_string($command) || $command === '') continue;
             $step = [
                 'command' => $command,
-                'method' => is_string($entry['method'] ?? null) ? $entry['method'] : 'POST',
+                'method' => $this->stepMethod($command),
                 'params' => is_array($entry['params'] ?? null) ? $entry['params'] : [],
             ];
             foreach (['abortOnFail', 'retryOn', 'maxRetries', 'retryDelayMs'] as $prop) {
@@ -1238,7 +1238,7 @@ class WorkflowManager {
             $resolvedParams = $this->resolveDefinedStepParams($step, $itemContext);
             $resolvedStep = [
                 'command' => $step['command'],
-                'method' => $step['method'] ?? 'POST',
+                'method' => $this->stepMethod($step['command']),
                 'params' => $resolvedParams
             ];
             
@@ -2515,6 +2515,11 @@ class WorkflowManager {
             }
         }
         return null;
+    }
+
+    /** The declared method for a step. An unknown command still goes to the dispatcher for its refusal. */
+    public function stepMethod(string $command): string {
+        return $this->resolveHelpForCommand($command)['method'] ?? 'POST';
     }
 
     /**

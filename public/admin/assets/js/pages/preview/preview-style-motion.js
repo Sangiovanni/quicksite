@@ -1489,7 +1489,7 @@
         try {
             stopKeyframePreviewInIframe();
             
-            const response = await QuickSiteAdmin.apiRequest('setKeyframes', 'POST', {
+            const response = await QuickSiteAdmin.apiRequest('setKeyframes', 'PATCH', {
                 name: name,
                 frames: framesObj,
                 allowOverwrite: allowOverwrite
@@ -1500,7 +1500,7 @@
             if (data.status === 409) {
                 const confirmOverwrite = await _askReplaceKeyframe(name);
                 if (confirmOverwrite) {
-                    const retryResponse = await QuickSiteAdmin.apiRequest('setKeyframes', 'POST', {
+                    const retryResponse = await QuickSiteAdmin.apiRequest('setKeyframes', 'PATCH', {
                         name: name,
                         frames: framesObj,
                         allowOverwrite: true
@@ -1553,7 +1553,7 @@
         }
         
         try {
-            const response = await QuickSiteAdmin.apiRequest('deleteKeyframes', 'POST', { name: keyframeName });
+            const response = await QuickSiteAdmin.apiRequest('deleteKeyframes', 'DELETE', { name: keyframeName });
 
             const data = response.data || {};
             
@@ -1798,7 +1798,7 @@
             });
             let ok = false;
             let errMsg = '';
-            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', body);
+            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', body);
             ok = !!result.ok;
             errMsg = (result.data && (result.data.message || result.data.error)) || '';
             if (!ok) throw new Error(errMsg || QSPanelWords.t('common.unknownError'));
@@ -1870,7 +1870,7 @@
             };
             let ok = false;
             let errMsg = '';
-            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', body);
+            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', body);
             ok = !!result.ok;
             errMsg = (result.data && (result.data.message || result.data.error)) || '';
             if (!ok) throw new Error(errMsg || QSPanelWords.t('common.unknownError'));
@@ -2184,7 +2184,7 @@
             });
             let ok = false;
             let errMsg = '';
-            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', body);
+            const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', body);
             ok = !!result.ok;
             errMsg = (result.data && (result.data.message || result.data.error)) || '';
             if (!ok) throw new Error(errMsg || QSPanelWords.t('common.unknownError'));

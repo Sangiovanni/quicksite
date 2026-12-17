@@ -2,7 +2,7 @@
 /**
  * getPrivacyStatus Command — full privacy-helper state for /admin/privacy.
  *
- * @method POST
+ * @method GET
  * @route  /management/getPrivacyStatus
  * @auth   required (read permission)
  *
@@ -11,7 +11,7 @@
  * declared), the cookie-page cross-link signal, the supervisory authorities an author picks from, and whether the
  * generated page still matches the settings.
  *
- * Body (optional): { "lang": "fr" } — the language the collected data's label and purpose, the authorities' names
+ * Query (optional): ?lang=fr — the language the collected data's label and purpose, the authorities' names
  * and the classic logs sentences are answered in, as its pages show them: one of the project's languages, the
  * project's default language when absent. Each language keeps its own words; a language with none answers ''.
  *

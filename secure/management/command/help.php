@@ -248,7 +248,7 @@ $GLOBALS['__help_commands'] = [
 
     'cleanResolverCache' => [
         'description' => 'Deletes entries from the server-side data-resolver response cache. With no parameters it is a housekeeping pass that removes only expired entries; the other parameters target a single endpoint, a single API, everything stored before a timestamp, or the whole cache.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'url_structure' => '/management/p/<projectId>/cleanResolverCache',
         'parameters' => [
             'endpoint' => [
@@ -279,7 +279,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Cast to an integer, which must be positive. A numeric string is accepted; 0, a negative number and a non-numeric string are refused.'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/cleanResolverCache with body: {} (housekeeping: expired entries only) or {"endpoint": "@books-api/get-book"} or {"apiId": "books-api"} or {"before": 1717900000} or {"all": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/cleanResolverCache with body: {} (housekeeping: expired entries only) or {"endpoint": "@books-api/get-book"} or {"apiId": "books-api"} or {"before": 1717900000} or {"all": true}',
         'success_response' => [
             'status' => 200,
             'code' => 'cache.cleared',
@@ -454,9 +454,9 @@ $GLOBALS['__help_commands'] = [
     
     'deleteBuild' => [
         'description' => 'Deletes the build of this project. Takes no parameters: there is one build or none.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [],
-        'example_post' => 'POST /management/p/<projectId>/deleteBuild with an empty body',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteBuild with an empty body',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4291,7 +4291,7 @@ $GLOBALS['__help_commands'] = [
 
     'cancelInvitation' => [
         'description' => 'Withdraws a pending INVITATION (direction "invite") before the invitee answers. Plain removal on both sides - a withdrawn offer leaves no notice in the invitee\'s cache (it is not a decision against them). Join requests/proposals are NOT cancellable here: answer them with approveJoinRequest / denyJoinRequest (a cancel would be a silent deny dodging the mandatory refusal note).',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4299,7 +4299,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Invitee\'s user id'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/cancelInvitation with body: {"user_id": "usr_..."}',
+        'example_delete' => 'DELETE /management/p/<projectId>/cancelInvitation with body: {"user_id": "usr_..."}',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4367,7 +4367,7 @@ $GLOBALS['__help_commands'] = [
 
     'removeMember' => [
         'description' => 'Removes a member from the project (rank rule: strictly below the actor). The removed user keeps a dismissable "removed" notice in their own cache - with the optional note as the reason - so the removal is visible to them (other-initiated terminations leave a notice; self-initiated exits do not).',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4380,7 +4380,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Optional reason shown to the removed user (control characters stripped, 500 chars max)'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/removeMember with body: {"user_id": "usr_...", "note": "project wrapped up"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/removeMember with body: {"user_id": "usr_...", "note": "project wrapped up"}',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4686,7 +4686,7 @@ $GLOBALS['__help_commands'] = [
 
     'exportProject' => [
         'description' => 'Exports the targeted project as a ZIP. Streams the archive by default; set save=true to store it in the project\'s exports folder and get a download URL instead.',
-        'method' => 'GET',
+        'method' => 'POST',
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -4712,7 +4712,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/exportProject (streams the ZIP) or GET /management/p/<projectId>/exportProject?save=true&include_public=false (stores it, returns JSON)',
+        'example_post' => 'POST /management/p/<projectId>/exportProject (streams the ZIP) or POST /management/p/<projectId>/exportProject with body: {"save": true, "include_public": false} (stores it, returns JSON)',
         'success_response' => [
             'status' => 200,
             'code' => 'resource.exported',
@@ -4869,7 +4869,7 @@ $GLOBALS['__help_commands'] = [
     
     'backupProject' => [
         'description' => 'Creates a timestamped backup of a project (internal backup, not for sharing)',
-        'method' => 'GET',
+        'method' => 'POST',
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -4884,8 +4884,8 @@ $GLOBALS['__help_commands'] = [
                 'example' => 5
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/backupProject',
-        'example_get_with_params' => 'GET /management/p/<projectId>/backupProject?name=<projectId>&max_backups=3',
+        'example_post' => 'POST /management/p/<projectId>/backupProject',
+        'example_post_with_params' => 'POST /management/p/<projectId>/backupProject with body: {"max_backups": 3}',
         'success_response' => [
             'status' => 200,
             'code' => 'backup.created',
@@ -5072,7 +5072,7 @@ $GLOBALS['__help_commands'] = [
     
     'clearExports' => [
         'description' => 'Clears the exported project ZIP files belonging to the targeted project. Useful to free up disk space after exports have been downloaded.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [
             'confirm' => [
                 'required' => true,
@@ -5087,7 +5087,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'h4w8tn3ra'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/clearExports with body: {"confirm": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/clearExports with body: {"confirm": true}',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5841,7 +5841,7 @@ $GLOBALS['__help_commands'] = [
 
     'getStateStores' => [
         'description' => 'Reads per-page state-store definitions. A state store is a named, endpoint-bound client view-model that gives interactions memory (pagination, search, filters, infinite scroll, auth state). Returns the store-set for a single route, or every route when "route" is omitted.',
-        'method' => 'POST',
+        'method' => 'GET',
         'parameters' => [
             'route' => [
                 'required' => false,
@@ -5851,7 +5851,7 @@ $GLOBALS['__help_commands'] = [
                 'alias' => 'pageName'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/getStateStores with body: {"route": "home"} (single route) or {} (all routes)',
+        'example_get' => 'GET /management/p/<projectId>/getStateStores?route=home (single route) or GET /management/p/<projectId>/getStateStores (all routes)',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6085,11 +6085,11 @@ $GLOBALS['__help_commands'] = [
 
     'listStorageItems' => [
         'description' => 'List the project storage registry — every declared browser-storage key (localStorage / sessionStorage / cookie) with category, retention, its description in one language, and derived consentRequired — and what QuickSite itself keeps in a visitor\'s browser for the site (builtIn, read-only). Drives /admin/storage + the storageKey picker. The GDPR / cookie-consent data layer.',
-        'method' => 'POST',
+        'method' => 'GET',
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language each description, and each builtIn entry\'s retention and description, is answered in, as that language\'s pages show it. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_post' => 'POST /management/p/<projectId>/listStorageItems with body: {"lang":"fr"}',
+        'example_get' => 'GET /management/p/<projectId>/listStorageItems?lang=fr',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6197,11 +6197,11 @@ $GLOBALS['__help_commands'] = [
     ],
     'deleteStorageItem' => [
         'description' => 'Remove a storage item from the project registry.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The key name of the item to remove (listStorageItems gives them).']
         ],
-        'example_post' => 'POST /management/p/<projectId>/deleteStorageItem with body: {"id":"cartSession"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteStorageItem with body: {"id":"cartSession"}',
         'success_response' => [
             'status' => 200,
             'code' => 'storage.deleted',
@@ -6216,9 +6216,9 @@ $GLOBALS['__help_commands'] = [
     ],
     'scanStorageUsage' => [
         'description' => 'Scan the build for storage-key references and reconcile against the declared registry. Triggered, warn-style check (not blocking). Walks structures (data-storage-* attrs + saveToken/store/clearToken chains), api-endpoints auth sources, page-events handler chains, and state-store init. Buckets keys into ok / incomplete (used but undeclared) / dangling_read (read but never written) / orphan (declared but unreferenced).',
-        'method' => 'POST',
+        'method' => 'GET',
         'parameters' => [],
-        'example_post' => 'POST /management/p/<projectId>/scanStorageUsage',
+        'example_get' => 'GET /management/p/<projectId>/scanStorageUsage',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6325,9 +6325,9 @@ $GLOBALS['__help_commands'] = [
 
     'getConsentStatus' => [
         'description' => 'Current consent-layer state for the project in the URL marker: whether it is enabled, whether the banner/popup structures are generated, the recorded cookie-policy route, whether that route still exists, whether the cookie page no longer matches the settings, whether it holds anything of the author\'s beside its blocks, whether the site asks its visitors anything, and the author\'s answer for a site with only essential keys. Read-only; drives the /admin/storage consent layer dialog and its cookie page section (Generate, Update, Delete, and the line saying the page no longer matches the settings).',
-        'method' => 'POST',
+        'method' => 'GET',
         'parameters' => [],
-        'example_post' => 'POST /management/p/<projectId>/getConsentStatus',
+        'example_get' => 'GET /management/p/<projectId>/getConsentStatus',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6339,9 +6339,9 @@ $GLOBALS['__help_commands'] = [
 
     'deleteCookiePolicy' => [
         'description' => 'Delete the generated cookie page (the route recorded in consent.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way, and the banner\'s link to it taken away (its link node alone: the rest of the banner stays). No body — the route is read from consent.json so an unrelated route can not be deleted by accident.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [],
-        'example_post' => 'POST /management/p/<projectId>/deleteCookiePolicy',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteCookiePolicy',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6356,11 +6356,11 @@ $GLOBALS['__help_commands'] = [
 
     'getPrivacyStatus' => [
         'description' => 'Full privacy-helper state for /admin/privacy: the privacy registry (collected data, each outside server\'s declaration, the page\'s settings - who runs the site, what the servers keep, the supervisory authority, cookieSection - and privacyRoute) joined with a live scan of the API registry (data/api-endpoints.json) for outbound data atoms — (endpoint, field) pairs from declared parameters + requestSchema.properties (response schemas ignored) — plus every outside server the site names, once each (the API registry\'s base addresses, what its pages, stylesheet and head load from or link to: listSiteSources, and the notice link\'s server), coverage (unmapped atoms, body-bearing endpoints with no request schema, outside servers not declared), the cookie-page cross-link signal, the supervisory authorities an author picks from, the classic logs sentences as the page would write them, whether the generated page still matches the settings, and whether it holds anything of the author\'s beside its blocks. Read-only; the scan never guesses undeclared fields.',
-        'method' => 'POST',
+        'method' => 'GET',
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language the collected data\'s label and purpose, the authorities\' countries, names, addresses and notes, and the classic logs sentences are answered in, as that language\'s pages show them. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_post' => 'POST /management/p/<projectId>/getPrivacyStatus with body: {"lang":"fr"}',
+        'example_get' => 'GET /management/p/<projectId>/getPrivacyStatus?lang=fr',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6450,11 +6450,11 @@ $GLOBALS['__help_commands'] = [
     ],
     'deleteCollectedDatum' => [
         'description' => 'Remove a "data collected" entry. Nulls any atom mappings that pointed at it and clears its label/purpose keys from translate/.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The id of the collected datum to remove (getPrivacyStatus gives them).']
         ],
-        'example_post' => 'POST /management/p/<projectId>/deleteCollectedDatum with body: {"id":"email"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteCollectedDatum with body: {"id":"email"}',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6645,9 +6645,9 @@ $GLOBALS['__help_commands'] = [
     ],
     'deletePrivacyPolicy' => [
         'description' => 'Delete the generated privacy-policy page (the route recorded in data/privacy.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way. No body — the route is read from privacy.json so an unrelated route cannot be deleted by accident. Parent routes stay.',
-        'method' => 'POST',
+        'method' => 'DELETE',
         'parameters' => [],
-        'example_post' => 'POST /management/p/<projectId>/deletePrivacyPolicy',
+        'example_delete' => 'DELETE /management/p/<projectId>/deletePrivacyPolicy',
         'success_response' => ['status' => 200, 'code' => 'success', 'data' => ['translationsRemoved' => [], 'route' => '/privacy', 'routeDeleted' => true, 'pageKept' => false]],
         'error_responses' => ['400.privacy.no_policy_route' => 'No privacy-policy route is configured for this project.',
             '500.server.operation_failed' => 'The page kept could not be written without the blocks.'],

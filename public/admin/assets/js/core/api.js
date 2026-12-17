@@ -370,7 +370,7 @@ window.QuickSiteAPI = (function() {
      * const result = await QuickSiteAPI.request('getCommandHistory', 'GET', null, [], { limit: 50, offset: 0 });
      *
      * // Target a SPECIFIC project (the dashboard's bin on a row): opts.project sets the marker
-     * const result = await QuickSiteAPI.request('deleteProject', 'POST', { confirm: true }, [], {}, false, { project: 'prj_x' });
+     * const result = await QuickSiteAPI.request('deleteProject', 'DELETE', { confirm: true }, [], {}, false, { project: 'prj_x' });
      *
      * @param {Object} [opts] - { project?: string } marker override for this call; { origin?: string } a mark the
      *        answer's quicksite:command-answered event carries back (announceAnswer())
@@ -396,7 +396,7 @@ window.QuickSiteAPI = (function() {
         if (Object.keys(queryParams).length > 0) {
             const searchParams = new URLSearchParams();
             for (const [key, value] of Object.entries(queryParams)) {
-                if (value !== null && value !== undefined && value !== '') {
+                if (value !== null && value !== undefined) {
                     searchParams.append(key, value);
                 }
             }
@@ -512,7 +512,7 @@ window.QuickSiteAPI = (function() {
      * @param {string} command - Command that streams a file (downloadBuild, downloadExport)
      * @param {Array}  [urlParams=[]] - URL path segments
      * @param {Object} [queryParams={}] - Query string parameters
-     * @param {Object} [opts] - { project?: string, filename?: string }
+     * @param {Object} [opts] - { project?: string, filename?: string, method?: string, body?: Object }
      * @returns {Promise<{ok: boolean, status: number, data: Object|null, filename?: string}>}
      *
      * @example
@@ -546,11 +546,16 @@ window.QuickSiteAPI = (function() {
 
         let response;
         try {
-            response = await watchedFetch(url, {
-                method: 'GET',
+            const options = {
+                method: opts.method || 'GET',
                 credentials: 'same-origin',
                 headers: { 'Authorization': `Bearer ${token}` }
-            });
+            };
+            if (options.method !== 'GET' && opts.body) {
+                options.headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(opts.body);
+            }
+            response = await watchedFetch(url, options);
         } catch (error) {
             logRequestError('Download error:', error);
             return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);

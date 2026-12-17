@@ -2,12 +2,12 @@
 /**
  * getStateStores - read per-page state-store definitions
  *
- * @method POST
+ * @method GET
  * @url /management/getStateStores
  * @auth required
  * @permission content.read
  *
- * Body (JSON): { "route": "home" }   // optional; omit for all routes
+ * Query: ?route=home (optional, omit for all routes)
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';

@@ -741,7 +741,7 @@ window.PreviewTransitionEditor = (function() {
             returnFocus: () => (target === 'base' ? transitionBaseAddToggle : transitionTriggerAddToggle),
             action: async () => {
                 try {
-                    const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+                    const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                         ...ruleMediaQuery(),
                         selector: selector,
                         styles: '',
@@ -773,7 +773,7 @@ window.PreviewTransitionEditor = (function() {
             : transitionEditorSelector + transitionEditorCurrentPseudo;
 
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: selector,
                 styles: `${property}: ${value};`
@@ -1112,7 +1112,7 @@ window.PreviewTransitionEditor = (function() {
         const animationValue = `${keyframeName} 1000ms ease forwards`;
 
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: selector,
                 styles: `animation: ${animationValue};`
@@ -1163,7 +1163,7 @@ window.PreviewTransitionEditor = (function() {
             returnFocus: () => (target === 'base' ? transitionBaseAnimAddBtn : transitionTriggerAnimAddBtn),
             action: async () => {
                 try {
-                    const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+                    const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                         ...ruleMediaQuery(),
                         selector: selector,
                         styles: '',
@@ -1244,7 +1244,7 @@ window.PreviewTransitionEditor = (function() {
         const animationValue = `${animation.name} ${duration}ms ease ${iterations === 'infinite' ? 'infinite' : ''} forwards`.replace(/\s+/g, ' ').trim();
 
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: selector,
                 styles: `animation: ${animationValue};`
@@ -1341,7 +1341,7 @@ window.PreviewTransitionEditor = (function() {
         }
 
         try {
-            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'POST', {
+            const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: transitionEditorSelector,
                 styles: `transition: ${transitionValue};`

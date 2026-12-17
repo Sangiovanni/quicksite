@@ -524,7 +524,7 @@
             try {
                 // Target the project being deleted via the URL marker (opts.project); the server
                 // authorizes THAT project (owner-only) and refuses if the body name disagrees.
-                const result = await QuickSiteAdmin.apiRequest('deleteProject', 'POST', {
+                const result = await QuickSiteAdmin.apiRequest('deleteProject', 'DELETE', {
                     name: project.project,
                     confirm: true
                 }, [], {}, { project: project.project });
@@ -922,7 +922,7 @@
                 }))) return;
                 this.disabled = true;
                 try {
-                    const res = await QuickSiteAdmin.apiRequest('deleteBuild', 'POST', {});
+                    const res = await QuickSiteAdmin.apiRequest('deleteBuild', 'DELETE', {});
                     if (res.ok) {
                         const focusBack = QSDom.rememberFocus(this);
                         item.remove();
@@ -999,7 +999,7 @@
             }))) return;
             this.disabled = true;
             try {
-                const res = await QuickSiteAdmin.apiRequest('clearExports', 'POST', { confirm: true });
+                const res = await QuickSiteAdmin.apiRequest('clearExports', 'DELETE', { confirm: true });
                 if (res.ok) {
                     const focusBack = QSDom.rememberFocus(this);
                     section.style.display = 'none';
@@ -1443,9 +1443,12 @@
                 // envelope, and keeps the write allowance current like every call.
                 const target = currentProject;
                 const withKeys = document.getElementById('export-include-secrets').checked;
-                const res = await QuickSiteAdmin.downloadFile('exportProject', [],
-                    withKeys ? { include_oauth_secrets: 'true' } : {},
-                    { project: target, filename: target + '_export.zip' });
+                const res = await QuickSiteAdmin.downloadFile('exportProject', [], {}, {
+                    method: 'POST',
+                    body: withKeys ? { include_oauth_secrets: true } : {},
+                    project: target,
+                    filename: target + '_export.zip'
+                });
 
                 if (res.ok) {
                     closeDialog('modal-export-project');
@@ -1533,7 +1536,7 @@
             QSDom.setButtonBusy(this, QSPanelWords.t('dashboard.projects.backing_up'));
 
             try {
-                const result = await QuickSiteAdmin.apiRequest('backupProject', 'GET', null, [], {}, { project: currentProject });
+                const result = await QuickSiteAdmin.apiRequest('backupProject', 'POST', null, [], {}, { project: currentProject });
 
                 if (result.ok && result.data?.data?.backup) {
                     const backup = result.data.data.backup;

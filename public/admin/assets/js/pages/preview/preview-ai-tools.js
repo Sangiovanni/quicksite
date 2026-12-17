@@ -291,7 +291,7 @@ window.PreviewAiTools = (function () {
             : null;
         // Through the panel's API client, like every management call: it carries the
         // project marker and keeps the write allowance current.
-        window.QuickSiteAdmin.apiRequest('backupProject', 'GET').then(function (res) {
+        window.QuickSiteAdmin.apiRequest('backupProject', 'POST').then(function (res) {
             var json = res.data || {};
             if (!res.ok) {
                 throw new Error(json.error || json.message || ('HTTP ' + res.status));
@@ -3126,7 +3126,12 @@ window.PreviewAiTools = (function () {
         _updateActionStates();
         _morphPrimary(_t('aiToolsRunActive'));
         try {
-            run.plan = await _fetchPlan(run.params);
+            var keptSteps = opts.resume && opts.resume.steps;
+            var plan = await _workflowRequest({
+                params: run.params,
+                keptCommands: keptSteps ? keptSteps.map(function (step) { return step.command || step.name; }) : undefined
+            });
+            run.plan = Array.isArray(plan.phases) ? plan.phases : [];
             run.index = run.first;
             // A kept rest resumes only where its phase still is: a fresh plan with another phase there
             // (or none) is the plan changed. A rest kept without its phase's key resumes as it was.
@@ -3135,9 +3140,12 @@ window.PreviewAiTools = (function () {
                 throw _planChangedError();
             }
             // Kept steps take the place of their phase's steps: the rest of the phase they stopped in.
-            if (opts.resume && opts.resume.steps && run.plan[run.first]) {
+            if (keptSteps && run.plan[run.first]) {
+                var steps = keptSteps.map(function (step, index) {
+                    return Object.assign({}, step, { method: plan.keptMethods[index] });
+                });
                 run.plan[run.first] = Object.assign({}, run.plan[run.first],
-                    { steps: opts.resume.steps, effects: opts.resume.effects || [], kept: true });
+                    { steps: steps, effects: opts.resume.effects || [], kept: true });
             }
             _plan = run.plan.slice();
             _renderRunLine();
@@ -4062,8 +4070,10 @@ window.PreviewAiTools = (function () {
     async function _executeOneCommand(cmd) {
         var commandName = cmd.command || cmd.name;
         if (!commandName) return { ok: false, status: 0, error: _t('workflowsStepMissingCommand') };
-        var method = String(cmd.method || 'POST').toUpperCase();
-        var res = await window.QuickSiteAdmin.apiRequest(commandName, method, method !== 'GET' ? (cmd.params || null) : null);
+        var params = cmd.params || {};
+        var res = cmd.method === 'GET'
+            ? await window.QuickSiteAdmin.apiRequest(commandName, cmd.method, null, [], params)
+            : await window.QuickSiteAdmin.apiRequest(commandName, cmd.method, params);
         var data = res.data || {};
         if (res.status === 429 && data.code === 'quota.rate_limited') {
             return {

@@ -60,7 +60,7 @@ User fills parameters in the Workflows panel
         │                    │
         └────────┬───────────┘
                  ▼
-   Each command POSTed to /management/p/<projectId>/<command>
+   Each command sent to /management/p/<projectId>/<command> with its declared method
    in turn, with the caller's session cookie + bearer token
 ```
 
@@ -125,8 +125,9 @@ without it is refused with `400`:
 | `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`) |
 
 Resolved commands are **not** executed through a batch endpoint. The client runs
-them one at a time against the Management API — `POST
-/management/p/<projectId>/<command>`, carrying the session cookie and the
+them one at a time against the Management API at
+`/management/p/<projectId>/<command>`, using the command's declared method,
+the session cookie and the
 caller's bearer token — so every step passes the same authorization as any other
 API call. The marker is part of the base URL the panel hands the runner, which is
 why a step never names a project itself.
@@ -772,12 +773,13 @@ panel names it. Each is optional.
 | `forbiddenProperties` | A step whose `styles` declare one of these is left out, whatever the case of its name. An object's values are read as declarations too, and a property name with anything but letters, digits, `-` and `_` (an escape, say) is refused, as a browser could read it as one of these. | `["display", "position"]` |
 
 #### `steps` (array)
-For manual workflows. Each step:
+For manual workflows. A step names its command and parameters. The server takes the method from the command's `help` entry. A `method` field in a workflow or in an AI answer is ignored. The runner sends `GET` parameters in the address and other methods' JSON parameters in the body.
+
+Each step:
 
 ```json
 {
     "command": "deleteRoute",
-    "method": "POST",                     // default: POST
     "comment": "Remove all non-home routes", // optional, ignored during execution
     "params": {
         "route": "{{$value}}"             // resolved from context
@@ -1045,7 +1047,7 @@ Fallback: checks `$fetchedData[key]`. Unknown placeholders are left as-is.
 7. Client validates the JSON response structure
 8. The same request with { phase, answer } reads the commands back, with what each
    deletes or changes and, in "refused", what the workflow does not allow; each kept
-   command is POSTed to /management/p/<projectId>/{command} in turn, results shown
+   command is sent with its declared method to /management/p/<projectId>/{command} in turn, results shown
    per-row in the Batch panel
 9. Each post-workflow phase runs
 ```
@@ -1073,8 +1075,8 @@ assets: replace it, or it may disappear." A run with none shows no list.
 3. The phases and their steps shown in the Batch panel
 4. User clicks "Run"
 5. Each phase is resolved again when the run reaches it
-   ({ workflowId, params, phase }), then its steps are POSTed one by one to the
-   Management API; between two phases, a review (unless Run without stopping)
+   ({ workflowId, params, phase }), then its steps are sent one by one to the
+   Management API using their declared methods; between two phases, a review (unless Run without stopping)
 ```
 
 ### Step Generation Pipeline (one phase)

@@ -4,7 +4,7 @@
  * blocks taken out, the route and its page removed when nothing of the author's is left on it, kept otherwise; the
  * recorded route cleared.
  *
- * @method POST
+ * @method DELETE
  * @route  /management/deletePrivacyPolicy
  * @auth   required (write permission)
  *
