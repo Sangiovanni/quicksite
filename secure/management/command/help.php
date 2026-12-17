@@ -6175,8 +6175,7 @@ $GLOBALS['__help_commands'] = [
                 'item' => [
                     'scope' => 'localStorage',
                     'category' => 'functional',
-                    'setBy' => ['required' => false, 'type' => 'string', 'description' => 'Cookie only. Use site for this site, or the name or an address of a declared outside server. Empty or omitted clears the disclosure. On edit an existing outside setter may be kept even if its declaration is gone.'],
-            'retention' => '90d',
+                    'retention' => '90d',
                     'id' => 'cartSession',
                     'consentRequired' => true
                 ],
