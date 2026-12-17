@@ -5002,7 +5002,7 @@ function renderCommandForm(doc) {
 
     // Generate form fields
     const params = doc.parameters || {};
-    const paramKeys = Object.keys(params);
+    const paramKeys = Object.keys(params).filter(key => COMMAND_NAME !== 'editStyles' || key !== 'preservePalette');
 
     QSDom.clear(paramsContainer);
 

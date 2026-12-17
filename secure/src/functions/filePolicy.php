@@ -121,6 +121,25 @@ function qs_asset_mime_types(): array
 }
 
 /**
+ * Detect the content of an asset. The supplied name may differ from its temporary path.
+ */
+function qs_asset_detect_mime(string $filePath, ?string $filename = null): string|false
+{
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo !== false ? finfo_file($finfo, $filePath) : false;
+
+    if (strtolower(pathinfo($filename ?? $filePath, PATHINFO_EXTENSION)) !== 'svg'
+        || in_array($mime, qs_asset_mime_types()['images'], true)) {
+        return $mime;
+    }
+
+    // Fileinfo can miss an SVG when a comment comes before the root element.
+    require_once __DIR__ . '/../classes/SvgSanitizer.php';
+    $content = file_get_contents($filePath);
+    return $content !== false && SvgSanitizer::hasSvgRoot($content) ? 'image/svg+xml' : $mime;
+}
+
+/**
  * Image types a browser will actually render as a favicon.
  *
  * Narrower than the `images` category on purpose: `<link rel="icon">` is not a

@@ -113,7 +113,7 @@ if (!in_array($themeTarget, ['light', 'dark'], true)) {
         ->withMessage('themeTarget must be "light" or "dark"')
         ->send();
 }
-$cssScope = ($themeTarget === 'dark') ? '[data-theme="dark"]' : ':root';
+$cssScope = ($themeTarget === 'dark') ? CssParser::DARK_SCOPE : CssParser::ROOT_SCOPE;
 
 $styleFile    = cssLivePath();
 $projectStyleFile = cssProjectPath();

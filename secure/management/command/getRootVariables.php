@@ -30,7 +30,7 @@ function __command_getRootVariables(array $params = [], array $urlParams = []): 
         return ApiResponse::create(400, 'validation.invalid_format')
             ->withMessage('themeTarget must be "light" or "dark"');
     }
-    $cssScope = ($themeTarget === 'dark') ? '[data-theme="dark"]' : ':root';
+    $cssScope = ($themeTarget === 'dark') ? CssParser::DARK_SCOPE : CssParser::ROOT_SCOPE;
 
     // Check file exists
     if (!file_exists($styleFile)) {

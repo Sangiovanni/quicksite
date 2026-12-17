@@ -1080,7 +1080,7 @@ Selectors, media queries, variable names, and declaration blocks additionally ma
 | CSS | `public/admin/assets/admin.css` (`.preview-source-canvas__*`, `.preview-source-sidebar__*`, `.preview-contextual-style-source-btn*`, `.qs-code-editor__*`, `.qs-tk-*`, `.qs-search-match*`) |
 | Storage key | `styleSourceDraft` in `js/core/storage-keys.js` (see §6) |
 | Server: read | `getStyles` (returns `{ content, file, size, modified }`) |
-| Server: write | `editStyles` (whole-file replace; the stylesheet scan every CSS writer runs; writes both live + project copies; answers with `backup_content`, the content it replaced) |
+| Server: write | `editStyles` (whole-file replace with `preservePalette: false`; the stylesheet scan every CSS writer runs; writes both live + project copies; answers with `backup_content`, the content it replaced) |
 
 ### 8.11 Motion tab (CSS mode)
 
@@ -3157,7 +3157,9 @@ the server enforces in `addRoute.php`:
   (starts with a letter or underscore, then letters / digits / underscores).
 
 Separators are `/` for nested paths. An invalid segment surfaces inline
-("Invalid segment `:UPPER`…") without hitting the API.
+("Invalid segment `:UPPER`…") without hitting the API. The Sitemap form reports
+an existing route as an error. In the command console, enabling `skipExisting`
+reports that the route was skipped and leaves the existing page intact.
 
 **Conflict warnings**. When the server accepts the route but flags it as
 ambiguous (param at a level with exact siblings, or two params at the same
@@ -4535,6 +4537,8 @@ The upload queue and the address import have no alt field: a picture's alt text 
 
 #### A picture shown large
 
+Media accepts SVG files that begin with an XML comment, including files without an XML declaration. Uploads are sanitized before Media can display them.
+
 A click on a picture's thumbnail — a raster or an SVG — shows it in the panel's dialog: the picture, its file name, and an × at the top right; Escape, the × or a click beside it closes it, and the focus goes back to the thumbnail. The thumbnail is a button, so Tab reaches it and Enter or Space opens it. The picture shows at its own size, or smaller to fit the window, sized by the stylesheet alone; an SVG, which has no size in pixels, shows 24rem wide, or the window's width when that is narrower. A video and a sound keep their play buttons, a font its specimen. In **Select** mode a click selects the card and nothing opens: the pencils, the bin, the star and the favicon button are not drawn, and only a video's or a sound's play button still acts. Outside it the pencil opens the details. The details are a part of the page, not a dialog, and the page stays usable around them. Opened from a card, their first field takes the focus; Escape inside them or their × closes them and gives the focus back to the pencil that opened them, or to the one drawn in its place.
 
 #### What each role sees
@@ -4624,6 +4628,10 @@ Three routes. The menu entry needs `editStructure` as well as `getBuild`; the ot
 ### 9.17 Command console (/admin/command)
 
 A form for every command in the Management API, generated from the same `help` metadata the API serves, plus a searchable index of them by category. It is the escape hatch into the raw API from inside the panel: everything the purpose-built pages do, and everything they do not. Command history is its own page (§9.18), not a tab here; `/admin/command?tab=history` redirects there.
+
+In the Components category, `deleteComponent` deletes a named definition and reports references in pages, menu and footer. References from another component block the deletion. The visual editor uses the same rules through `editStructure`.
+
+The `editStyles` form loads the current stylesheet and submits the whole file, including any palette edits or removal.
 
 #### What a parameter's field shows
 

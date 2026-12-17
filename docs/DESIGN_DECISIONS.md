@@ -17275,3 +17275,75 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: the template refused (no preview at all); the page kept without its handler (a search field that does nothing); the site's scripts run in the preview (the frame is given scripts only for the theme switch, by design); a list of pages to leave out written in the template (it drifts from what the pages hold); every other page kept, reachable or not (megabytes of pages nobody can open in the preview).
 
 **Source**: design round 2026-12-13, on the QuickSite template's previews (Sangio: the three search pages left out, their links marked as leading outside; then what a visitor can reach). `secure/tools/template-previews.php` (`qs_tp_needs_runtime()`, `qs_tp_reachable()`). Behaviour: `docs/WORKFLOW_SYSTEM.md` (*Site templates*), `docs/ADMIN_PANEL.md` (*Start from a template*), `secure/tools/README.md`.
+
+---
+
+### A palette-free stylesheet edit keeps the site palette (locked 2026-12-15)
+
+**Decision**: `editStyles` keeps the current palette when a nonempty replacement supplies no light or dark variables. Supplying either scope makes the submitted palette authoritative. The console form, Optimize, CSS Source and the site templates request an exact replacement.
+
+**Reasoning**: A caller can replace layout CSS without having to reconstruct the site colours. In a whole-file editor, deleting theme variables expresses the author's intent. A site template writes its own palette right after its stylesheet, so a kept one would leave the replaced site's variables behind.
+
+**Alternatives considered**: Always replacing every byte can erase site colours. Merging missing scopes into a supplied palette can restore a theme the caller deliberately removed.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### Adding an existing route can succeed without writing (locked 2026-12-15)
+
+**Decision**: The `skipExisting` option lets an existing route finish with a successful skip. The option defaults to false.
+
+**Reasoning**: A repeated step list can reuse a route without replacing the files it already owns. The default still reports collisions to callers that expect to create a route.
+
+**Alternatives considered**: Making every duplicate succeed would take collision detection away from existing callers.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### Deleting absent translation keys succeeds (locked 2026-12-15)
+
+**Decision**: `deleteTranslationKeys` returns success when the requested keys are already absent, with an empty `deleted` list and no file write. Language validation still applies.
+
+**Reasoning**: Replaying a deletion reaches the same result and leaves translation files untouched.
+
+**Alternatives considered**: Returning a missing-resource response forces clients to treat missing keys as a special case and can hide a refused request.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### Replacing a language removes its dropped words from the fallback (locked 2026-12-15)
+
+**Decision**: The shared translation writer removes the words dropped by a replacement from the fallback whenever the language writes there. Named `keep` groups survive in both files.
+
+**Reasoning**: A word removed by a replace should stop appearing through the same file that received it on write. Words held only in the fallback of a multilingual site can still serve other pages.
+
+**Alternatives considered**: Replacing the complete fallback would erase words beyond the language being replaced. A merge-only copy leaves dropped words available to pages.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### SVG MIME detection can use the document root (locked 2026-12-15)
+
+**Decision**: For a file named `.svg`, when the normal MIME check does not recognize an image, a parsed XML root named `svg` in the SVG namespace identifies the file as `image/svg+xml`. All uploads identified as SVG go through the sanitizer.
+
+**Reasoning**: SVG editors can put a comment before the root, and fileinfo may then identify the file as text. The namespace and the root distinguish an SVG document from unrelated markup.
+
+**Alternatives considered**: Trusting the extension accepts unrelated markup. Trusting only fileinfo rejects valid SVG files with a comment before the root.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### Component deletion is a command and a structure operation (locked 2026-12-15)
+
+**Decision**: The `deleteComponent` command and an empty component sent to `editStructure` share one deletion rule. References from another component block deletion. References from pages, menu and footer are reported while the deletion proceeds.
+
+**Reasoning**: API callers can discover the deletion command and the editor keeps the answers it already uses. A single rule keeps their behavior aligned.
+
+**Alternatives considered**: A separate deletion implementation could drift from the editor operation. Changing the editor operation would change existing API responses.
+
+**Source**: the 1.0.0 line.

@@ -36,7 +36,7 @@ function getCommandCategories(): array {
         'structure_management' => [
             'label' => __admin('commands.categoryNames.structure_management'),
             'icon' => 'structure',
-            'commands' => ['getStructure', 'editStructure', 'getComponent', 'listComponents', 'listPages', 'findComponentUsages', 'renameComponent', 'duplicateComponent']
+            'commands' => ['getStructure', 'editStructure', 'getComponent', 'listComponents', 'listPages', 'findComponentUsages', 'renameComponent', 'deleteComponent', 'duplicateComponent']
         ],
         'node_management' => [
             'label' => __admin('commands.categoryNames.node_management'),

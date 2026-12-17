@@ -210,12 +210,6 @@ window.QSMediaAlt = (function () {
         return { steps: needsKey ? [] : steps, changed: changed, key: key, alt: newAlt, needsKey: needsKey };
     }
 
-    /** Whether a write did what it was for: a removal of a word a file did not hold has nothing to do, which is fine. */
-    function succeeded(call, res) {
-        if (res && res.ok) return true;
-        return call.command === 'deleteTranslationKeys' && !!res && res.status === 404;
-    }
-
     /**
      * Send a plan's steps in order through `api(command, body)` (a promise of {ok, status, data}). The first refusal
      * stops the save and takes back every step already done, newest first.
@@ -228,13 +222,13 @@ window.QSMediaAlt = (function () {
         for (const step of steps) {
             let res = null;
             try { res = await api(step.command, step.body); } catch (e) { res = { ok: false, status: 0, data: { message: e.message } }; }
-            if (!succeeded(step, res)) {
+            if (!res?.ok) {
                 const notTakenBack = [];
                 for (const prior of done.slice().reverse()) {
                     for (const back of prior.undo) {
                         let r = null;
                         try { r = await api(back.command, back.body); } catch (e) { r = null; }
-                        if (!succeeded(back, r)) { notTakenBack.push(prior); break; }
+                        if (!r?.ok) { notTakenBack.push(prior); break; }
                     }
                 }
                 return { ok: false, failed: step, response: res, notTakenBack: notTakenBack };

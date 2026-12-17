@@ -16,6 +16,9 @@
  */
 class CssParser {
 
+    public const ROOT_SCOPE = ':root';
+    public const DARK_SCOPE = '[data-theme="dark"]';
+
     private string $content;
 
     /**
@@ -286,8 +289,41 @@ class CssParser {
      * @return array Associative array of variable name => value
      */
     public function getRootVariables(): array {
-        return $this->getVariablesInScope(':root');
+        return $this->getVariablesInScope(self::ROOT_SCOPE);
     }
+    /**
+     * Copy the current palette only into a stylesheet with no variables in either theme.
+     */
+    public function preservePaletteFrom(CssParser $current): bool {
+        $scopes = [self::ROOT_SCOPE, self::DARK_SCOPE];
+        foreach ($scopes as $scope) {
+            if ($this->getVariablesInScope($scope) !== []) {
+                return false;
+            }
+        }
+
+        $light = $current->getRootVariables();
+        $dark = $current->getVariablesInScope(self::DARK_SCOPE);
+        if ($light !== [] && $dark !== []) {
+            // A later light rule would undo dark mode. Leave the author's rules in place
+            // and insert a light block before the dark declarations and the first media query.
+            $root = $this->findTopLevelBlock(self::ROOT_SCOPE);
+            $theme = $this->findTopLevelBlock(self::DARK_SCOPE);
+            $at = $this->newBlockPoint();
+            $darkAt = $theme['start'] ?? $at;
+            if ($root !== null && $darkAt !== null && $root['start'] > $darkAt) {
+                $block = new self('');
+                $block->setVariablesInScope($light, self::ROOT_SCOPE);
+                $before = $this->withCommentsAbove($darkAt);
+                $this->content = $this->spliceBlock($block->getContent(), $at === null ? $before : min($at, $before));
+                $light = [];
+            }
+        }
+        if ($light !== []) $this->setVariablesInScope($light, self::ROOT_SCOPE);
+        if ($dark !== []) $this->setVariablesInScope($dark, self::DARK_SCOPE);
+        return $light !== [] || $dark !== [];
+    }
+
     /**
      * Get CSS custom properties defined in a specific selector scope.
      *
@@ -300,15 +336,10 @@ class CssParser {
 
         $inner = substr($this->content, $block['innerStart'], $block['innerEnd'] - $block['innerStart']);
         $variables = [];
-        // The semicolon after the LAST declaration in a block is optional in CSS,
-        // so the terminator is "a semicolon or the end of the block". Requiring
-        // the semicolon silently dropped the final variable of any hand-authored
-        // stylesheet that omitted it, and the Theme panel then never showed it.
-        // The value class still cannot cross a semicolon, so every earlier
-        // declaration terminates exactly where it did before.
-        preg_match_all('/(--.+?)\s*:\s*([^;]+)(?:;|$)/s', $inner, $matches, PREG_SET_ORDER);
-        foreach ($matches as $match) {
-            $variables[trim($match[1])] = trim($match[2]);
+        foreach ($this->parseStyleDeclarations($inner) as $entry) {
+            if (str_starts_with($entry['name'], '--')) {
+                $variables[$entry['name']] = $entry['value'];
+            }
         }
         return $variables;
     }
@@ -380,8 +411,8 @@ class CssParser {
             }
             $newBlock .= "}";
             $at = $this->newBlockPoint();
-            if ($this->normalizeSelector($selector) === $this->normalizeSelector(':root')) {
-                $dark = $this->findTopLevelBlock('[data-theme="dark"]');
+            if ($this->normalizeSelector($selector) === $this->normalizeSelector(self::ROOT_SCOPE)) {
+                $dark = $this->findTopLevelBlock(self::DARK_SCOPE);
                 if ($dark !== null) {
                     $darkAt = $this->withCommentsAbove($dark['start']);
                     $at = $at === null ? $darkAt : min($at, $darkAt);

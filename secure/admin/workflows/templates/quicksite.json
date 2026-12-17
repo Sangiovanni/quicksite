@@ -123,7 +123,7 @@
         {"command":"setTranslationKeys","condition":"param.multilingual === true","forEach":"param.languages","filter":"{{$value}} in {{template.languages}}","params":{"language":"{{$value}}","translations":"{{texts.{{$value}}}}","replace":true,"keep":["consent","storage.desc","privacy.collected","privacy.policy"]}},
         {"command":"setTranslationKeys","condition":"param.multilingual !== true","forEach":"param.language","filter":"{{$value}} in {{template.languages}}","params":{"language":"{{$value}}","translations":"{{texts.{{$value}}}}","replace":true,"keep":["consent","storage.desc","privacy.collected","privacy.policy"]}},
         {"command":"setTranslationKeys","forEach":"param.language","filter":"{{$value}} in {{template.languages}}","params":{"language":"default","translations":"{{texts.{{$value}}}}","replace":true,"keep":["consent","storage.desc","privacy.collected","privacy.policy"]}},
-        {"command":"editStyles","params":{"content":"{{styles}}"}},
+        {"command":"editStyles","params":{"content":"{{styles}}","preservePalette":false}},
         {"command":"setRootVariables","params":{"variables":"{{light}}"}},
         {"command":"setRootVariables","condition":"param.darkMode === true","params":{"themeTarget":"dark","variables":"{{dark}}"}},
         {"command":"setThemeMode","params":{"enabled":"{{param.darkMode}}","default":"system","userToggle":"{{param.darkMode}}"}},

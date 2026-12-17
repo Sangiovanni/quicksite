@@ -433,7 +433,7 @@ if ($hasFileUpload) {
             // Compare the bytes an upload would store, leaving any edits in the project visible.
             $photoSize = filesize($photoPath);
             if ($photoSize !== false && $photoSize <= $sizeLimits[$photoCategory]) {
-                $photoMime = $metaManager->detectFileInfo($photoPath)['mime_type'] ?? null;
+                $photoMime = qs_asset_detect_mime($photoPath, $templatePhoto);
                 if ($photoMime === 'image/svg+xml' && in_array($photoMime, qs_asset_mime_types()[$photoCategory], true)) {
                     $svgMime = $photoMime;
                     $rawSvg = file_get_contents($photoPath);
@@ -605,9 +605,7 @@ if ($quotaBreach !== null) {
 $allowedMimes = qs_asset_mime_types();
 
 // Get actual MIME type (server-side detection, not client-provided)
-$finfo = finfo_open(FILEINFO_MIME_TYPE);
-$mimeType = finfo_file($finfo, $file['tmp_name']);
-finfo_close($finfo);
+$mimeType = qs_asset_detect_mime($file['tmp_name'], $originalName);
 
 // Validate MIME type detected
 if ($mimeType === false || empty($mimeType)) {

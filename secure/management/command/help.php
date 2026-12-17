@@ -34,6 +34,13 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Parent route to prepend. Alternative to using slashes in route param (e.g., parent="documentation", route="commands" is equivalent to route="documentation/commands").',
                 'example' => 'documentation',
                 'validation' => 'Prepended as it is, its slashes trimmed; a parent that does not exist yet is created on the way, as a nested route path creates it'
+            ],
+            'skipExisting' => [
+                'required' => false,
+                'type' => 'boolean',
+                'description' => 'If the requested route already exists, return 200 route.skipped with data.route and data.skipped=true without writing.',
+                'default' => false,
+                'example' => true
             ]
         ],
         'example_post' => 'POST /management/p/<projectId>/addRoute with body: {"route": "documentation/commands"} or {"route": "commands", "parent": "documentation"} or {"route": "products/:slug"}',
@@ -54,7 +61,8 @@ $GLOBALS['__help_commands'] = [
         'error_responses' => [
             '400.validation.required' => 'Missing route parameter (or its other name, "name")',
             '400.route.invalid_segment' => 'Invalid segment. Literal: lowercase / numbers / hyphens. Param: ":name" with a lowercase identifier.',
-            '400.route.already_exists' => 'Route already exists',
+            '400.route.already_exists' => 'Route already exists and skipExisting was not enabled',
+            '200.route.skipped' => 'Route already exists and skipExisting was enabled. data contains route and skipped=true.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '200.route.special_page' => 'The first segment names a special-page template (404, 500, 403 or 401), which already exists — nothing was created and no route entry is needed. A 200, not an error.',
             '400.route.too_deep' => 'Route path exceeds maximum depth of 5 levels.',
@@ -1250,7 +1258,7 @@ $GLOBALS['__help_commands'] = [
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.',
             '400.validation.unsafe_param' => 'A node of the structure about to be written holds an attribute the write gate refuses: a name outside letters, digits, underscore, colon and hyphen, a raw on* handler (use {{call:...}} syntax), a disallowed URL scheme (only http, https, mailto, tel), a data-bind-attr naming an attribute a binding cannot write (an event handler, srcdoc, a name outside those characters, a name starting data-consent-, an iframe\'s src or sandbox, or a meta\'s content or http-equiv), a meta refreshing the page to an address with a disallowed URL scheme (its http-equiv refresh, and the address in its content), or two names that differ only in case. errors[0] names the node and the attribute, and gives the reason. Nothing is written.'
         ],
-        'notes' => 'Two modes: (1) Full replacement - sends complete structure. (2) Targeted edit - use nodeId to modify single node. Use getStructure/page/name/showIds to see node identifiers first. Actions: update (replace), delete (remove), insertBefore/insertAfter (add sibling); the last three need a nodeId. A page, menu or footer left empty, by a full replacement with [] or by deleting its last node, is saved empty: nothing is added in its place. A component given an empty structure is deleted instead: its file goes, and the answer is type, name, deleted and warnings (where it is still used); it is refused while another component uses it. A full replacement answers type, name, file, structure_size, node_count and created; a targeted edit answers type, name, nodeId, action, insertedAt (the new node\'s index, after an insert) and file. Security: max 10,000 nodes, max 50 levels deep. **Component node paths**: For type=component, the root object is "" (empty) and children are "0", "1", etc. This differs from pages where root elements are "0", "1".'
+        'notes' => 'Two modes: (1) Full replacement - sends complete structure. (2) Targeted edit - use nodeId to modify single node. Use getStructure/page/name/showIds to see node identifiers first. Actions: update (replace), delete (remove), insertBefore/insertAfter (add sibling); the last three need a nodeId. A page, menu or footer left empty, by a full replacement with [] or by deleting its last node, is saved empty: nothing is added in its place. A component given an empty structure is deleted by the same rule as deleteComponent: its file goes, and the answer is type, name, deleted and warnings (where it is still used); it is refused while another component uses it. A full replacement answers type, name, file, structure_size, node_count and created; a targeted edit answers type, name, nodeId, action, insertedAt (the new node\'s index, after an insert) and file. Security: max 10,000 nodes, max 50 levels deep. **Component node paths**: For type=component, the root object is "" (empty) and children are "0", "1", etc. This differs from pages where root elements are "0", "1".'
     ],
     
     'getTranslation' => [
@@ -1339,7 +1347,7 @@ $GLOBALS['__help_commands'] = [
             'replace' => [
                 'required' => false,
                 'type' => 'boolean',
-                'description' => 'If true, replaces entire file instead of merging (useful for fresh start)',
+                'description' => 'If true, replaces the language file and removes its dropped words from the fallback file where writes are copied there.',
                 'example' => 'true',
                 'default' => false,
                 'validation' => 'Boolean value'
@@ -1347,7 +1355,7 @@ $GLOBALS['__help_commands'] = [
             'keep' => [
                 'required' => false,
                 'type' => 'array',
-                'description' => 'With replace only: dotted groups of the file that survive the replace. The translations sent win where they name the same key. A group the file does not hold is skipped.',
+                'description' => 'With replace only: dotted groups of the file that survive the replace. The translations sent win where they name the same key. The named groups also survive in the fallback file where a replace updates it.',
                 'example' => '["consent", "storage.desc"]',
                 'validation' => 'A list of dotted group names; refused without replace: true'
             ]
@@ -1378,7 +1386,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.internal_error' => 'The translation file could not be written for a reason other than a failed write or invalid JSON; the underlying reason is returned in the message.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'SAFE by default: Merges with existing translations. Use language="default" in mono-language mode to edit default.json. New keys are added, existing keys are updated, other keys are preserved. Set replace=true to completely replace the file (used by fresh-start workflow). default_synced says whether translate/default.json was kept in step, as a single-language site reads it: on a one-language project every write is copied there, on a multilingual one a write in the project\'s default language alone. A key may not be both a word and a group: a write that would turn a word into a group or a group into a word, in the language\'s file or in that copy, is refused (400 validation.invalid_format, errors listing each clash with its path) and nothing is written.'
+        'notes' => 'SAFE by default: Merges with existing translations. Use language="default" in mono-language mode to edit default.json. New keys are added, existing keys are updated, other keys are preserved. Set replace=true to replace the language file. In the fallback, the words dropped by that replacement are also removed where writes reach it, and keep protects the named groups. default_synced says whether translate/default.json was kept in step, as a single-language site reads it: on a one-language project every write is copied there, on a multilingual one a write in the project\'s default language alone. A key may not be both a word and a group: a write that would turn a word into a group or a group into a word, in the language\'s file or in that copy, is refused (400 validation.invalid_format, errors listing each clash with its path) and nothing is written.'
     ],
     
     'deleteTranslationKeys' => [
@@ -1417,7 +1425,6 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.validation.required' => 'Missing language or keys parameter',
-            '404.resource.not_found' => 'Neither the language\'s file nor, where the delete reaches it, translate/default.json exists; or no key was found in either',
             '500.server.file_write_failed' => 'Failed to write translation file',
             '400.validation.invalid_format' => 'Language code contains invalid characters.',
             '400.validation.unsupported_language' => 'The language is not one of the project\'s; errors[0].allowed lists what it takes',
@@ -1426,7 +1433,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_read_failed' => 'Failed to read translation file.',
             '500.server.internal_error' => 'Failed to parse translation file. Failed to encode translations to JSON.'
         ],
-        'notes' => 'Supports dot notation for nested keys. Use language="default" in mono-language mode. Empty parent objects are automatically cleaned up after deletion. The keys also leave translate/default.json where setTranslationKeys copies a write of that language: on a one-language project every delete, on a multilingual one a delete in the project\'s default language alone, never with language="default" itself; default_synced says whether translate/default.json was written. A key counts as deleted when it left either file, and the delete still clears translate/default.json when the language\'s own file does not exist.'
+        'notes' => 'Supports dot notation for nested keys. Use language="default" in mono-language mode. Empty parent objects are automatically cleaned up after deletion. The keys also leave translate/default.json where setTranslationKeys copies a write of that language: on a one-language project every delete, on a multilingual one a delete in the project\'s default language alone, never with language="default" itself; default_synced says whether translate/default.json was written. A key counts as deleted when it left either file, and the delete still clears translate/default.json when the language\'s own file does not exist. When no file holds any requested key, the command returns 200 with deleted empty and not_found listing the requested keys, and leaves the files untouched.'
     ],
     
     'getLangList' => [
@@ -1960,7 +1967,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_write_failed' => 'The file could not be added to the asset list (where its description, alt text and star are kept), so it was not kept. data: filename and category. Or a template photo could not be copied for the upload.',
             '507.quota.storage_exceeded' => 'Storing this file would take the owner over their configured storage quota. Charged to the project owner, so the refusal is generic when the caller is not that owner.'
         ],
-        'notes' => 'Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). SVG files are sanitized to remove scripts. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed).'
+        'notes' => 'Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). If server MIME detection misses a .svg file, it is accepted as image/svg+xml when it parses as XML with an svg root in the SVG namespace. SVG uploads are always sanitized, including template photos. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed).'
     ],
     
     'deleteAsset' => [
@@ -2178,6 +2185,13 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'body { margin: 0; }',
                 'validation' => 'A string of at most 512 KB that passes the stylesheet scan (see notes); empty is accepted',
                 'alias' => 'css'
+            ],
+            'preservePalette' => [
+                'required' => false,
+                'type' => 'boolean',
+                'description' => 'Keep the current light and dark palette when the submitted stylesheet is nonempty and contains no variables in either theme scope.',
+                'default' => true,
+                'example' => false
             ]
         ],
         'example_put' => 'PUT /management/p/<projectId>/editStyles with body: {"content": "body { margin: 0; }"} or {"css": "body { margin: 0; }"}',
@@ -2190,6 +2204,7 @@ $GLOBALS['__help_commands'] = [
                 'project_file' => 'public/style/style.css',
                 'new_size' => 1234,
                 'old_size' => 1200,
+                'palette_preserved' => true,
                 'backup_content' => '/* old content */',
                 'modified' => '2025-12-03 10:35:20'
             ]
@@ -2200,10 +2215,11 @@ $GLOBALS['__help_commands'] = [
             '404.file.not_found' => 'Style file not found',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'Failed to read or write style file',
+            '500.server.lock_failed' => 'Could not acquire the stylesheet lock',
             '400.validation.invalid_type' => 'The content parameter must be a string.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Completely replaces style.css content; an empty content leaves the site with no style at all. Response includes backup_content for manual rollback if needed. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses.'
+        'notes' => 'A nonempty stylesheet without variables in :root or [data-theme="dark"] keeps the current palette by default. Variables in either scope make the submitted palette authoritative. Set preservePalette to false for an exact replacement. Empty or whitespace-only content empties the stylesheet. The response includes palette_preserved and backup_content, and the size and scan apply to the stored CSS. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses.'
     ],
     
     // ==========================================================================
@@ -3026,6 +3042,42 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'Renames file and updates all references atomically. Use findComponentUsages first to preview impact.'
     ],
     
+    'deleteComponent' => [
+        'description' => 'Deletes a component definition. Refuses deletion while another component uses it. Warns about references in pages, menu and footer.',
+        'method' => 'DELETE',
+        'parameters' => [
+            'name' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'Name of the component to delete',
+                'example' => 'menu-card',
+                'validation' => 'A letter, then letters, digits, hyphens and underscores, up to 64 characters, never a path'
+            ]
+        ],
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteComponent with body: {"name": "menu-card"}',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Component deleted successfully (with warnings)',
+            'data' => [
+                'type' => 'component',
+                'name' => 'menu-card',
+                'deleted' => true,
+                'warnings' => ['Used in 1 page(s): home', 'Used in menu', 'Used in footer']
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.required' => 'Missing name parameter',
+            '400.validation.invalid_type' => 'The name parameter must be a string',
+            '400.validation.invalid_format' => 'The name does not follow the shared component naming rule',
+            '400.operation.denied' => 'Another component uses this one. data.used_by_components lists the components to edit first.',
+            '403.auth.forbidden' => 'The role does not hold the content.write category',
+            '404.file.not_found' => 'The named component does not exist',
+            '500.server.file_delete_failed' => 'Failed to delete component file'
+        ],
+        'notes' => 'Uses the same deletion rule as an empty component structure in editStructure. Only the component definition is removed. Use findComponentUsages to see where it is used. Warnings are null when there are no references.'
+    ],
+
     'duplicateComponent' => [
         'description' => 'Creates a copy of an existing component with a new name. References are NOT updated - creates independent copy.',
         'method' => 'POST',
@@ -7715,7 +7767,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'session_workflow' => '1) sign in at the account door, which is no command: POST /management/account/signIn with {login, password} - the response sets the session cookie and returns the session token, 2) send BOTH on every later call: the cookie, and the token as Authorization: Bearer, 3) POST /management/account/signOut to end the session, or POST /management/account/signOutEverywhere to end every session of the account.',
                 'role_workflow' => 'There is no role-management workflow: the role set is FIXED (viewer, editor, designer, developer, admin, owner) and there are no custom roles, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project as my_role in listProjects, and read the catalogue from the admin panel rather than from a command.',
                 'alias_workflow' => '1) listAliases to see existing redirects, 2) createAlias to add URL redirects, 3) deleteAlias to remove redirects.',
-                'component_workflow' => '1) listComponents to see available reusable components, 2) getComponent?name=... to view full details with preview, 3) editStructure with type="component" to create/update/delete.',
+                'component_workflow' => '1) listComponents to see available reusable components, 2) getComponent?name=... to view full details with preview, 3) editStructure with type="component" to create or update, 4) findComponentUsages before deletion, 5) deleteComponent to delete a definition.',
                 'sitemap_workflow' => '1) getSiteMap for JSON data with route details and coverage, 2) getSiteMap/text to generate plain text sitemap.txt for SEO crawlers.',
                 'project_workflow' => '1) listProjects to see the projects you are a member of, 2) createProject to start a new one, 3) deleteProject to remove (requires confirm=true). There is no current project to set: every other project command names its target in the URL marker (/management/p/<projectId>/<command>), and every project is edited, previewed and served at /p/<projectId>/. No project is privileged - which project a production domain serves is a web-server mapping, not a command.',
                 'membership_workflow' => '1) confirm the {user_id, name} pair by public display name (a panel lookup, not a command - user_id is what inviteMember takes), 2) inviteMember (admin/owner, by user_id) to offer a role, 3) the invitee answers from their membership inbox in the admin panel; nothing is granted until they accept, 4) manage the roster with listMembers / changeMemberRole / removeMember (cancelInvitation to withdraw an offer), 5) transferOwnership (owner-only, member target, confirm=true) to rotate the top role. Leaving a project yourself and clearing a refused/removed/deleted notice are account operations rather than commands - both live on your memberships page.',

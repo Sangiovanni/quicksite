@@ -34,7 +34,8 @@
  *     `default`, the copy of the default language's words, which a replace in the default language does not reset.
  *     The groups the privacy and consent registries own (`privacy`, `consent`) are left to them: their commands and the
  *     generators write them;
- *   - editStyles with the stylesheet, its `:root` and `[data-theme="dark"]` blocks emptied, then setRootVariables with
+ *   - editStyles with the stylesheet, its `:root` and `[data-theme="dark"]` blocks emptied (`preservePalette` false: the
+ *     palette of the site it replaces is not kept), then setRootVariables with
  *     each palette (the dark one under the dark-mode option), so the blocks are written back where they stood; then
  *     setThemeMode;
  *   - the privacy settings a copy of the site may carry (the cookie section, the servers), then each policy generator.
@@ -352,7 +353,7 @@ $css = str_replace("\r\n", "\n", (string) @file_get_contents("$project/public/st
 $data['styles'] = $css;
 $data['light'] = $light;
 $data['dark'] = $dark;
-$steps[] = ['command' => 'editStyles', 'params' => ['content' => '{{styles}}']];
+$steps[] = ['command' => 'editStyles', 'params' => ['content' => '{{styles}}', 'preservePalette' => false]];
 if ($light !== []) $steps[] = ['command' => 'setRootVariables', 'params' => ['variables' => '{{light}}']];
 if ($dark !== []) $steps[] = ['command' => 'setRootVariables', 'condition' => 'param.darkMode === true', 'params' => ['themeTarget' => 'dark', 'variables' => '{{dark}}']];
 $steps[] = ['command' => 'setThemeMode', 'params' => ['enabled' => '{{param.darkMode}}', 'default' => (string) ($config['THEME_DEFAULT'] ?? 'light'), 'userToggle' => '{{param.darkMode}}']];

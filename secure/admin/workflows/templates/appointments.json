@@ -23,7 +23,7 @@
         {"command":"setTranslationKeys","condition":"param.multilingual !== true && param.email","forEach":"param.language","filter":"{{$value}} in {{template.languages}}","params":{"language":"{{$value}}","translations":{"contact":{"email":"{{param.email}}"}}}},
         {"command":"setTranslationKeys","condition":"param.multilingual === true && param.address","forEach":"param.languages","filter":"{{$value}} in {{template.languages}}","params":{"language":"{{$value}}","translations":{"contact":{"address":"{{param.address}}"}}}},
         {"command":"setTranslationKeys","condition":"param.multilingual !== true && param.address","forEach":"param.language","filter":"{{$value}} in {{template.languages}}","params":{"language":"{{$value}}","translations":{"contact":{"address":"{{param.address}}"}}}},
-        {"command":"editStyles","params":{"content":"{{styles}}"}},
+        {"command":"editStyles","params":{"content":"{{styles}}","preservePalette":false}},
         {"command":"setRootVariables","params":{"variables":"{{light}}"}},
         {"command":"setRootVariables","condition":"param.darkMode === true","params":{"themeTarget":"dark","variables":"{{dark}}"}},
         {"command":"setThemeMode","params":{"enabled":"{{param.darkMode}}","default":"light","userToggle":"{{param.darkMode}}"}}

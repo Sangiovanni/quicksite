@@ -380,7 +380,7 @@
                 QuickSiteUtils.showToast(t('styleSourceConflictNotSaved'), 'warning');
                 return null;
             }
-            return QuickSiteAPI.request('editStyles', 'POST', { content: content });
+            return QuickSiteAPI.request('editStyles', 'POST', { content: content, preservePalette: false });
         }, function (err) {
             QuickSiteUtils.showToast(t('styleSourceCheckFailed', { error: errorText(err) }), 'error');
             return null;

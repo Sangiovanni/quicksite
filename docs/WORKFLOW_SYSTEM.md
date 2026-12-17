@@ -424,6 +424,11 @@ to book, call, order or ask for a quote is a link (`tel:`, `mailto:`, or the add
 One template is the exception, by design: *QuickSite* is QuickSite's own website (below), so its facts, its links and its marks are
 real.
 
+**The palette of a template.** A template brings its whole palette, so nothing of the replaced site's stays: its `editStyles`
+step sends `"preservePalette": false`, then one `setRootVariables` step writes each theme's colours. Without that parameter,
+`editStyles` keeps the palette the site has when the stylesheet sent holds none (see `help`), and the old variables stay in the
+stylesheet beside the template's.
+
 **Photos in a template.** A template's photos are QuickSite's own, shipped in `<secure>/admin/workflows/templates/photos/`
 beside `photos.json`, the record of how each was made (the model, the prompt, any edit, the terms; the photos are CC0, but the
 QuickSite template's, whose records each name their source and their own licence). One
@@ -436,7 +441,7 @@ brings each into the project's images with one `uploadAsset` step, before the pa
 
 `templatePhoto` reads that folder alone and fetches nothing, so a run brings its photos the same way on a server and on a local
 install. It accepts `.webp`, `.jpg`, `.jpeg`, `.png`, `.avif` and `.svg` file names. The photo goes through every check of an
-upload, including SVG sanitization. A second run reuses the same photo under that name. For SVG, the sanitized shipped bytes
+upload, including SVG sanitization. A comment before the root is accepted when the file is XML with an SVG root in the SVG namespace. A second run reuses the same photo under that name. For SVG, the sanitized shipped bytes
 must match the stored file. A page shows a photo as an image (`"tag": "img"`, `"src": "/assets/images/trades-job.webp"`), never as a stylesheet
 background, so an author swaps it in the editor like any image; its `alt` is a key of the template's texts, so it follows the
 language. The step that brings the photo in passes that same key as `alt` (`photos.trades.job` above), so the project's asset

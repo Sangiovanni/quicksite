@@ -109,56 +109,6 @@ if (qs_translation_copies_to_default($language)) {
     $files['default'] = PROJECT_PATH . '/translate/default.json';
 }
 $files = array_filter($files, 'file_exists');
-if ($files === []) {
-    ApiResponse::create(404, 'resource.not_found')
-        ->withMessage("Translation file for language '{$language}' not found")
-        ->send();
-}
-
-/**
- * Delete a key - handles both flat keys and dot notation for nested
- * First checks if the exact key exists at root level (flat key like "menu.home")
- * Then tries to delete via nested path (menu -> home)
- * Returns true if key was found and deleted, false otherwise
- */
-function deleteNestedKey(array &$array, string $dotKey): bool {
-    // First, check if this exact key exists at root level (flat key)
-    if (isset($array[$dotKey])) {
-        unset($array[$dotKey]);
-        return true;
-    }
-    
-    // Then try nested deletion using dot notation
-    $keys = explode('.', $dotKey);
-    $lastKey = array_pop($keys);
-    
-    $current = &$array;
-    foreach ($keys as $key) {
-        if (!is_array($current) || !isset($current[$key])) {
-            return false; // Path doesn't exist
-        }
-        $current = &$current[$key];
-    }
-    
-    if (isset($current[$lastKey])) {
-        unset($current[$lastKey]);
-        return true;
-    }
-    
-    return false;
-}
-
-// Clean up empty parent objects after deletion
-function cleanEmptyParents(array &$array): void {
-    foreach ($array as $key => &$value) {
-        if (is_array($value)) {
-            cleanEmptyParents($value);
-            if (empty($value)) {
-                unset($array[$key]);
-            }
-        }
-    }
-}
 
 // Each file read, its keys deleted and encoded before anything is written: a file that cannot be read stops the
 // command with nothing changed.
@@ -179,16 +129,15 @@ foreach ($files as $which => $file) {
     }
     $removedHere = false;
     foreach ($keysToDelete as $key) {
-        if (deleteNestedKey($translations, $key)) {
+        if (qs_translation_delete_tree_key($translations, $key)) {
             $left[$key] = true;
             $removedHere = true;
         }
     }
-    // The language's own file is written as it always was; default.json only when a key left it.
-    if ($which !== $language && !$removedHere) {
+    if (!$removedHere) {
         continue;
     }
-    cleanEmptyParents($translations);
+    qs_translation_clean_empty_groups($translations);
     $json_content = json_encode($translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json_content === false) {
         ApiResponse::create(500, 'server.internal_error')
@@ -227,17 +176,15 @@ foreach ($keysToDelete as $key) {
     }
 }
 
-$status = count($deleted) > 0 ? 200 : 404;
-$code = count($deleted) > 0 ? 'operation.success' : 'resource.not_found';
-$message = count($deleted) > 0
+$message = $deleted !== []
     ? 'Translation keys deleted successfully'
     : 'No keys were found to delete';
 
-ApiResponse::create($status, $code)
+ApiResponse::create(200, 'operation.success')
     ->withMessage($message)
     ->withData([
         'language' => $language,
-        'file' => $files[$language] ?? $files['default'],
+        'file' => $files[$language] ?? $files['default'] ?? PROJECT_PATH . '/translate/' . $language . '.json',
         'deleted' => $deleted,
         'deleted_count' => count($deleted),
         'not_found' => $notFound,

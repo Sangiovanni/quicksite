@@ -229,6 +229,89 @@ function qs_translation_copies_to_default(string $lang): bool {
 }
 
 /**
+ * Delete a key - handles both flat keys and dot notation for nested
+ * First checks if the exact key exists at root level (flat key like "menu.home")
+ * Then tries to delete via nested path (menu -> home)
+ * Replacement drops only words. An explicit deletion may also target a group.
+ */
+function qs_translation_delete_tree_key(array &$array, string $dotKey, bool $wordsOnly = false): bool {
+    // First, check if this exact key exists at root level (flat key)
+    if (isset($array[$dotKey])) {
+        if ($wordsOnly && is_array($array[$dotKey])) return false;
+        unset($array[$dotKey]);
+        return true;
+    }
+
+    // Then try nested deletion using dot notation
+    $keys = explode('.', $dotKey);
+    $lastKey = array_pop($keys);
+
+    $current = &$array;
+    foreach ($keys as $key) {
+        if (!is_array($current) || !isset($current[$key])) {
+            return false; // Path doesn't exist
+        }
+        $current = &$current[$key];
+    }
+
+    // A numeric segment can index a string, but only a group has keys to delete.
+    if (is_array($current) && isset($current[$lastKey]) && (!$wordsOnly || !is_array($current[$lastKey]))) {
+        unset($current[$lastKey]);
+        return true;
+    }
+
+    return false;
+}
+
+// Clean up empty parent objects after deletion
+function qs_translation_clean_empty_groups(array &$array): void {
+    foreach ($array as $key => &$value) {
+        if (is_array($value)) {
+            qs_translation_clean_empty_groups($value);
+            if (empty($value)) {
+                unset($array[$key]);
+            }
+        }
+    }
+}
+
+/**
+ * The dotted names of the words, whether a file stores a dotted key or a nested group.
+ *
+ * @return array<string|int, true>
+ */
+function qs_translation_word_paths(array $tree, string $prefix = ''): array {
+    $paths = [];
+    foreach ($tree as $key => $value) {
+        $path = $prefix . $key;
+        if (is_array($value)) {
+            $paths += qs_translation_word_paths($value, $path . '.');
+        } else {
+            $paths[$path] = true;
+        }
+    }
+    return $paths;
+}
+
+/**
+ * Remove the copies of words that a replace drops from its language file.
+ * A protected word may exist in the fallback alone.
+ */
+function qs_translation_prune_replaced(array $fallback, array $current, array $replacement, array $keep): array {
+    $retained = qs_translation_word_paths($replacement) + qs_translation_word_paths(qs_translation_groups($fallback, $keep));
+    $removed = false;
+    foreach (array_diff_key(qs_translation_word_paths($current), $retained) as $path => $_) {
+        if (qs_translation_delete_tree_key($fallback, (string) $path, wordsOnly: true)) {
+            $removed = true;
+        }
+    }
+    if ($removed) {
+        qs_translation_clean_empty_groups($fallback);
+    }
+    return $fallback;
+}
+
+/**
  * Load → optional collision check → merge → write a translation file,
  * with its copy into default.json (every write on a one-language project,
  * a write in the default language alone on a multilingual one), checked
@@ -253,25 +336,24 @@ function qs_translation_copies_to_default(string $lang): bool {
 function writeTranslationsToFile(string $language, array $newNested, bool $replaceMode = false, array $keep = []): array {
     $translationsFile = PROJECT_PATH . '/translate/' . $language . '.json';
 
-    // Replace mode with groups to keep: what the file holds under them goes into the new payload,
-    // which wins where it names the same key.
-    if ($replaceMode && $keep !== [] && file_exists($translationsFile)) {
-        $current = json_decode((string) @file_get_contents($translationsFile), true);
-        if (is_array($current)) {
-            $newNested = mergeTranslations(qs_translation_groups($current, $keep), $newNested);
-        }
+    $current = is_file($translationsFile) ? json_decode((string) @file_get_contents($translationsFile), true) : null;
+    $current = is_array($current) ? $current : null;
+
+    $defaultFile = PROJECT_PATH . '/translate/default.json';
+    $copiesToDefault = qs_translation_copies_to_default($language);
+    $defaultBeforeReplace = [];
+    if ($copiesToDefault && is_file($defaultFile)) {
+        $decoded = json_decode((string) @file_get_contents($defaultFile), true);
+        $defaultBeforeReplace = is_array($decoded) ? $decoded : [];
     }
 
-    // Load existing (skip in replace mode — the new payload replaces it)
-    $existingTranslations = [];
-    if (!$replaceMode && file_exists($translationsFile)) {
-        $existingJson = @file_get_contents($translationsFile);
-        if ($existingJson !== false) {
-            $decoded = json_decode($existingJson, true);
-            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-                $existingTranslations = $decoded;
-            }
-        }
+    // A one-language project's words can live only in its fallback file.
+    $prior = $current ?? ($copiesToDefault && !qs_project_is_multilingual() ? $defaultBeforeReplace : []);
+
+    // Only merge mode counts matches against the existing language file.
+    $existingTranslations = $replaceMode ? [] : ($current ?? []);
+    if ($replaceMode && $keep !== []) {
+        $newNested = mergeTranslations(qs_translation_groups($prior, $keep), $newNested);
     }
 
     // Collision check (merge mode only). In replace mode we're nuking
@@ -314,19 +396,11 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
     // alone, so it never holds whichever language was written last. It takes the same clash check as the
     // language's file, before anything is written: a word there is never silently replaced by a group, nor
     // a group by a word.
-    $defaultFile = PROJECT_PATH . '/translate/default.json';
     $defaultJsonContent = false;
-    if (qs_translation_copies_to_default($language)) {
-        $existingDefault = [];
-        if (file_exists($defaultFile)) {
-            $defaultJson = @file_get_contents($defaultFile);
-            if ($defaultJson !== false) {
-                $decoded = json_decode($defaultJson, true);
-                if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-                    $existingDefault = $decoded;
-                }
-            }
-        }
+    if ($copiesToDefault) {
+        $existingDefault = $replaceMode
+            ? qs_translation_prune_replaced($defaultBeforeReplace, $prior, $newNested, $keep)
+            : $defaultBeforeReplace;
         $collisions = detectTranslationCollisions($existingDefault, $newNested);
         if (!empty($collisions)) {
             foreach ($collisions as &$collision) {
@@ -341,7 +415,7 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
             ];
         }
         $mergedDefault = mergeTranslations($existingDefault, $newNested);
-        if ($mergedDefault !== $existingDefault) {
+        if ($mergedDefault !== $defaultBeforeReplace) {
             $defaultJsonContent = json_encode(
                 $mergedDefault,
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -386,6 +460,14 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
             return $refused();
         }
         $defaultUpdated = file_put_contents($defaultFile, $defaultJsonContent, LOCK_EX) !== false;
+        if ($replaceMode && !$defaultUpdated) {
+            qs_small_write_rollback(qs_small_write_journal());
+            return [
+                'ok' => false,
+                'reason' => 'file_write_failed',
+                'message' => 'Failed to write default translations',
+            ];
+        }
     }
 
     return [

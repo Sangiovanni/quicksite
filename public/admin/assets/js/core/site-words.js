@@ -510,9 +510,8 @@ window.QSSiteWords = (function () {
     }
 
     /**
-     * Remove keys from each language given, one language after another. A language that does not hold them
-     * (404) is not a failure. Answers {ok, failures: [{language, message}]}; every language answered ok is
-     * removed from the list.
+     * Remove keys from each language given, one language after another. The command succeeds even when the keys
+     * are already absent. Answers {ok, failures: [{language, message}]}; every successful removal updates the cache.
      */
     async function remove(codes, removed) {
         _followProject();
@@ -526,7 +525,7 @@ window.QSSiteWords = (function () {
         });
         for (const language of languages) {
             const res = await _request('deleteTranslationKeys', 'POST', { language: language, keys: removed });
-            if (res && (res.ok || res.status === 404)) {
+            if (res?.ok) {
                 done.push(language);
                 _patchRemove(language, removed);
             } else {

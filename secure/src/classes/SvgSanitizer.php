@@ -90,31 +90,10 @@ class SvgSanitizer
      */
     public static function sanitize(string $svgContent): string|false
     {
-        // Suppress DOMDocument warnings for malformed markup
-        $prev = libxml_use_internal_errors(true);
-
-        // Block XXE. LIBXML_NONET stops NETWORK entity
-        // fetches but NOT file:// ones, and LIBXML_NOENT would then
-        // substitute a DOCTYPE's external SYSTEM entity into the output —
-        // a local-file-disclosure. Install a null external-entity loader
-        // (so no external entity can ever resolve) and load WITHOUT
-        // LIBXML_NOENT (so DTD-declared entities are not expanded at all).
-        // Predefined/numeric XML entities are unaffected — legit SVGs
-        // round-trip unchanged.
-        libxml_set_external_entity_loader(static function () { return null; });
-
-        $dom = new DOMDocument();
-        // Load as XML (SVG is XML-based)
-        if (!$dom->loadXML($svgContent, LIBXML_NONET)) {
-            libxml_clear_errors();
-            libxml_use_internal_errors($prev);
-            libxml_set_external_entity_loader(null);
+        $dom = self::parseXml($svgContent);
+        if ($dom === null) {
             return false;
         }
-
-        libxml_clear_errors();
-        libxml_use_internal_errors($prev);
-        libxml_set_external_entity_loader(null);
 
         // Remove dangerous elements
         self::removeDangerousElements($dom);
@@ -139,6 +118,36 @@ class SvgSanitizer
 
         // Prepend XML declaration for well-formed SVG
         return '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $result;
+    }
+
+    /**
+     * Whether an XML document has an SVG root in the SVG namespace.
+     */
+    public static function hasSvgRoot(string $content): bool
+    {
+        $root = self::parseXml($content)?->documentElement;
+        return $root !== null && $root->localName === 'svg' && $root->namespaceURI === 'http://www.w3.org/2000/svg';
+    }
+
+    private static function parseXml(string $content): ?DOMDocument
+    {
+        if ($content === '') {
+            return null;
+        }
+
+        $previousErrors = libxml_use_internal_errors(true);
+        $previousLoader = libxml_get_external_entity_loader();
+        // Keep external entities unavailable, including local files.
+        libxml_set_external_entity_loader(static function () { return null; });
+
+        try {
+            $dom = new DOMDocument();
+            return $dom->loadXML($content, LIBXML_NONET) ? $dom : null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrors);
+            libxml_set_external_entity_loader($previousLoader);
+        }
     }
 
     /**

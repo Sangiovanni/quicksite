@@ -94,7 +94,7 @@
     }
 
     async function saveStyles(css) {
-        const res = await QuickSiteAPI.request('editStyles', 'POST', { content: css });
+        const res = await QuickSiteAPI.request('editStyles', 'POST', { content: css, preservePalette: false });
         if (!res.ok) throw new Error(QSPanelWords.t('optimize.cssRefiner.errEditStyles', { error: res.data?.error || res.status }));
         return res.data;
     }

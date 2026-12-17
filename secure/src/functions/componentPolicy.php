@@ -602,8 +602,8 @@ if (!function_exists('qs_component_usages')) {
      * other component, each with the node ids of its placements and their count. A
      * structure file that cannot be read or parsed places nothing.
      *
-     * findComponentUsages answers it; editStructure reads it to refuse deleting a
-     * component another component uses.
+     * findComponentUsages answers it; the component deletion rule reads it to
+     * refuse deleting a component another component uses.
      *
      * @return array{pages: list<array>, menu: ?array, footer: ?array, components: list<array>}
      */
@@ -665,6 +665,56 @@ if (!function_exists('qs_component_usages')) {
             }
         }
         return $usages;
+    }
+}
+
+if (!function_exists('qs_delete_component')) {
+    /**
+     * Delete a validated component name, refusing component references and warning about page parts.
+     */
+    function qs_delete_component(string $projectPath, string $name): ApiResponse {
+        $file = $projectPath . '/templates/model/json/components/' . $name . '.json';
+        if (!file_exists($file)) {
+            return ApiResponse::create(404, 'file.not_found')
+                ->withMessage("Component '{$name}' does not exist");
+        }
+
+        $usages = qs_component_usages($projectPath, $name);
+        if (!empty($usages['components'])) {
+            return ApiResponse::create(400, 'operation.denied')
+                ->withMessage("Cannot delete component '{$name}': used by other components")
+                ->withData([
+                    'component' => $name,
+                    'used_by_components' => array_column($usages['components'], 'name'),
+                    'hint' => 'Remove references from these components first'
+                ]);
+        }
+
+        $warnings = [];
+        if (!empty($usages['pages'])) {
+            $warnings[] = 'Used in ' . count($usages['pages']) . ' page(s): ' . implode(', ', array_column($usages['pages'], 'name'));
+        }
+        if ($usages['menu']) {
+            $warnings[] = 'Used in menu';
+        }
+        if ($usages['footer']) {
+            $warnings[] = 'Used in footer';
+        }
+
+        if (!unlink($file)) {
+            return ApiResponse::create(500, 'server.file_delete_failed')
+                ->withMessage('Failed to delete component file')
+                ->withData(['file' => $file]);
+        }
+
+        return ApiResponse::create(200, 'operation.success')
+            ->withMessage('Component deleted successfully' . ($warnings !== [] ? ' (with warnings)' : ''))
+            ->withData([
+                'type' => 'component',
+                'name' => $name,
+                'deleted' => true,
+                'warnings' => $warnings ?: null
+            ]);
     }
 }
 

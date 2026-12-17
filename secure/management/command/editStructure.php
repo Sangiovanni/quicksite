@@ -7,7 +7,7 @@ require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/IframeSandbox.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
-require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php'; // qs_component_usages
+require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php'; // qs_delete_component
 
 // SECURITY: Blocked tags are defined in TagRegistry::BLOCKED_TAGS
 
@@ -308,60 +308,9 @@ if (!file_exists($json_file) && $type !== 'component') {
         ->send();
 }
 
-// For components with empty structure, delete the component file
+// For components with empty structure, delete the component file.
 if ($type === 'component' && is_array($structure) && empty($structure)) {
-    if (file_exists($json_file)) {
-        // Check if component is used by other components (block delete)
-        // Where it is placed, by the one walk (qs_component_usages(), componentPolicy.php)
-        $usages = qs_component_usages(PROJECT_PATH, $name);
-        
-        if (!empty($usages['components'])) {
-            $usingComponents = array_map(fn($c) => $c['name'], $usages['components']);
-            ApiResponse::create(400, 'operation.denied')
-                ->withMessage("Cannot delete component '{$name}': used by other components")
-                ->withData([
-                    'component' => $name,
-                    'used_by_components' => $usingComponents,
-                    'hint' => 'Remove references from these components first'
-                ])
-                ->send();
-        }
-        
-        // Warn about page/menu/footer usage but allow delete
-        $warnings = [];
-        if (!empty($usages['pages'])) {
-            $warnings[] = 'Used in ' . count($usages['pages']) . ' page(s): ' . implode(', ', array_map(fn($p) => $p['name'], $usages['pages']));
-        }
-        if ($usages['menu']) {
-            $warnings[] = 'Used in menu';
-        }
-        if ($usages['footer']) {
-            $warnings[] = 'Used in footer';
-        }
-        
-        if (!unlink($json_file)) {
-            ApiResponse::create(500, 'server.file_delete_failed')
-                ->withMessage("Failed to delete component file")
-                ->withData(['file' => $json_file])
-                ->send();
-        }
-        
-        // Success - component deleted
-        ApiResponse::create(200, 'operation.success')
-            ->withMessage('Component deleted successfully' . (!empty($warnings) ? ' (with warnings)' : ''))
-            ->withData([
-                'type' => $type,
-                'name' => $name,
-                'deleted' => true,
-                'warnings' => $warnings ?: null
-            ])
-            ->send();
-    } else {
-        // Component doesn't exist, nothing to delete
-        ApiResponse::create(404, 'file.not_found')
-            ->withMessage("Component '{$name}' does not exist")
-            ->send();
-    }
+    qs_delete_component(PROJECT_PATH, $name)->send();
 }
 
 // For components, ensure directory exists

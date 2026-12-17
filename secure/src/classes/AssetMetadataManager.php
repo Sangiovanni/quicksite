@@ -125,9 +125,7 @@ class AssetMetadataManager
 
         $info['size'] = filesize($filePath);
 
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $filePath);
-        finfo_close($finfo);
+        $mime = qs_asset_detect_mime($filePath);
         if ($mime) {
             $info['mime_type'] = $mime;
         }

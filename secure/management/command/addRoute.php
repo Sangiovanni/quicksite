@@ -145,6 +145,12 @@ $currentRoutes = ROUTES;
 
 // Check if full path already exists
 if (routePathExists($segments, $currentRoutes)) {
+    if (filter_var($params['skipExisting'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        ApiResponse::create(200, 'route.skipped')
+            ->withMessage("Route '$routePath' already exists and was skipped")
+            ->withData(['route' => $routePath, 'skipped' => true])
+            ->send();
+    }
     ApiResponse::create(400, 'route.already_exists')
         ->withMessage("Route '$routePath' already exists")
         ->withData(['route' => $routePath])

@@ -1,5 +1,6 @@
 <?php
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+require_once SECURE_FOLDER_PATH . '/src/classes/CssParser.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsStyleManagement.php';
 
 $params = $trimParametersManagement->params();
@@ -28,6 +29,40 @@ if (!is_string($newContent)) {
 // An empty content empties the stylesheet, as one space does: the panel's CSS Source asks
 // before it saves one.
 
+$styleFile = PUBLIC_CONTENT_PATH . '/style/style.css';
+$projectStyleFile = PROJECT_PATH . '/public/style/style.css';
+
+// Check if live file exists
+if (!file_exists($styleFile)) {
+    ApiResponse::create(404, 'file.not_found')
+        ->withMessage("Style file not found")
+        ->withData(['file' => $styleFile])
+        ->send();
+}
+
+$lock = cssAcquireLock($styleFile);
+if ($lock === null) {
+    ApiResponse::create(500, 'server.lock_failed')
+        ->withMessage('Could not acquire file lock')
+        ->send();
+}
+
+// Read current content (for backup in response)
+$oldContent = @file_get_contents($styleFile);
+if ($oldContent === false) {
+    ApiResponse::create(500, 'server.file_write_failed')
+        ->withMessage("Failed to read current style file")
+        ->send();
+}
+
+$palettePreserved = false;
+$preservePalette = filter_var($params['preservePalette'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+if ($preservePalette !== false && trim($newContent) !== '' && strlen($newContent) <= CSS_MAX_BYTES) {
+    $incoming = new CssParser($newContent);
+    $palettePreserved = $incoming->preservePaletteFrom(new CssParser($oldContent));
+    $newContent = $incoming->getContent();
+}
+
 // SECURITY: the scan every stylesheet writer runs (qs_css_first_danger) — one
 // denylist on the normalised text, and a PHP opening tag on the raw bytes.
 $danger = qs_css_first_danger($newContent);
@@ -40,15 +75,11 @@ if ($danger !== null) {
         ->send();
 }
 
-$styleFile = PUBLIC_CONTENT_PATH . '/style/style.css';
-$projectStyleFile = PROJECT_PATH . '/public/style/style.css';
-
-// Check if live file exists
-if (!file_exists($styleFile)) {
-    ApiResponse::create(404, 'file.not_found')
-        ->withMessage("Style file not found")
-        ->withData(['file' => $styleFile])
-        ->send();
+// The size check every stylesheet writer runs: the cap (never above CSS_MAX_BYTES,
+// what the CssParser can read back) and growth while the owner is over quota.
+$refusal = cssWriteRefusal($newContent, $styleFile, $projectStyleFile);
+if ($refusal !== null) {
+    $refusal->send();
 }
 
 // Ensure project style directory exists (kept in sync with live stylesheet)
@@ -57,21 +88,6 @@ if (!is_dir($projectStyleDir) && !mkdir($projectStyleDir, 0755, true)) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to create project style directory")
         ->send();
-}
-
-// Read current content (for backup in response)
-$oldContent = @file_get_contents($styleFile);
-if ($oldContent === false) {
-    ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage("Failed to read current style file")
-        ->send();
-}
-
-// The size check every stylesheet writer runs: the cap (never above CSS_MAX_BYTES,
-// what the CssParser can read back) and growth while the owner is over quota.
-$refusal = cssWriteRefusal($newContent, $styleFile, $projectStyleFile);
-if ($refusal !== null) {
-    $refusal->send();
 }
 
 // Write new content to live stylesheet and project stylesheet copy
@@ -87,6 +103,8 @@ if ($projectStyleFile !== $styleFile && file_put_contents($projectStyleFile, $ne
         ->send();
 }
 
+cssReleaseLock($lock);
+
 // Success - include old content for manual rollback if needed
 ApiResponse::create(200, 'operation.success')
     ->withMessage('Style file updated successfully')
@@ -95,6 +113,7 @@ ApiResponse::create(200, 'operation.success')
         'project_file' => $projectStyleFile,
         'new_size' => strlen($newContent),
         'old_size' => strlen($oldContent),
+        'palette_preserved' => $palettePreserved,
         'backup_content' => $oldContent, // For rollback
         'modified' => date('Y-m-d H:i:s')
     ])

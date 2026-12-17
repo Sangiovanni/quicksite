@@ -1015,6 +1015,11 @@ const QuickSiteAdmin = {
                 }
             }
             
+            if (command === 'editStyles') {
+                data.preservePalette = false;
+                if (formData.has('content')) data.content = formData.get('content');
+            }
+
             QSDom.setButtonBusy(submitBtn, this.t('commands.executing'));
             
             try {
@@ -1051,12 +1056,19 @@ const QuickSiteAdmin = {
                 
                 // Show toast notification
                 if (result.ok) {
-                    this.showToast(
-                        result.filename
-                            ? this.t('commands.downloaded', { file: result.filename })
-                            : this.t('commands.executedMsg'),
-                        'success'
-                    );
+                    let message = this.t('commands.executedMsg');
+                    if (result.filename) {
+                        message = this.t('commands.downloaded', { file: result.filename });
+                    } else if (result.data?.code === 'route.skipped') {
+                        message = this.t('commands.routeSkipped');
+                    } else if (command === 'deleteTranslationKeys' && result.data?.data?.deleted_count === 0) {
+                        message = this.t('commands.translationKeysAlreadyAbsent');
+                    }
+                    if (command === 'deleteComponent' && result.data?.data?.warnings?.length) {
+                        this.showToast(this.t('commands.componentDeletedWithReferences'), 'warning');
+                    } else {
+                        this.showToast(message, 'success');
+                    }
                     
                     // Dispatch custom event for command success
                     // This allows forms to react (e.g., refresh selects after deletion)

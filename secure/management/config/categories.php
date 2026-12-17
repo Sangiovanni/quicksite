@@ -60,7 +60,7 @@ return [
         'scope' => 'project',
         'commands' => [
             'editStructure', 'addNode', 'editNode', 'moveNode', 'deleteNode', 'duplicateNode',
-            'addComplexElement', 'addComponentToNode', 'editComponentToNode', 'renameComponent',
+            'addComplexElement', 'addComponentToNode', 'editComponentToNode', 'renameComponent', 'deleteComponent',
             'duplicateComponent', 'createSnippet', 'deleteSnippet', 'duplicateSnippet',
             'insertSnippet', 'editTitle',
         ],
