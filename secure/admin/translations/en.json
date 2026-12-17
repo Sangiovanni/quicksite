@@ -2601,7 +2601,7 @@
                     },
                     "includeAssets": {
                         "label": "Include my starred assets in the prompt",
-                        "help": "The AI will use your starred assets (images, fonts, etc.) instead of placeholders. Star them on the Media page first."
+                        "help": "Offer your starred assets to the AI. Star them on the Media page first."
                     },
                     "includeFavicon": {
                         "label": "Include favicon documentation",
@@ -2912,6 +2912,11 @@
         "aiToolsAiResponseInvalid": "Invalid JSON: {error}",
         "aiToolsAiResponseEmpty": "No commands found in response.",
         "aiToolsFooterTouches": "Touches",
+        "aiToolsChooseTemplateLanguage": "Choose a language",
+        "aiToolsNoSharedTemplateLanguage": "This template shares no language with the site. Choose a language to continue.",
+        "aiToolsMissingWebsiteTitles": "Missing page titles — {pages}",
+        "aiToolsWebsiteTitlesUnchecked": "QuickSite could not check the page titles.",
+        "aiToolsNoPicturesHint": "With neither picture option selected, the site may look a little simpler.",
         "aiToolsValidationRequired": "Required",
         "aiToolsValidationMinItems": "Pick at least {n}",
         "aiToolsValidationMaxItems": "Pick at most {n}",

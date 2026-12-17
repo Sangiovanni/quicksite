@@ -43,11 +43,9 @@ You are creating a multi-page website from a blank QuickSite project.
 
 3. **Translations** — the default language only:
    - `setTranslationKeys` with `"language": "{{data.langData.default_language}}"` → MUST cover ALL textKeys used in structures
-{{#if param.onePage === true}}
-   - Set `page.titles.home` too
-{{else}}
-   - Note: `addRoute` auto-creates `page.titles.$routeName` - set this too!
-{{/if}}
+   - Write the title of every page under `page.titles`, including `home` and `404`. Use the full route name as the key. `addRoute` writes no title. The later translation phases translate these same keys into each remaining language.
+
+   {{> per-language-404-keys}}
 
    {{> warning.no-extra-keys}}
 
@@ -393,8 +391,8 @@ The dark colours are designed in a later phase, with the rest of the look: do no
     "params": {
       "language": "en",
       "translations": {
-        "404": { "title": "Page Not Found", "message": "The page you are looking for does not exist.", "backHome": "Back to Home" },
-        "page": { "titles": { "home": "Home | My Website", "about": "About | My Website", "services": "Services | My Website", "contact": "Contact | My Website" } },
+        "404": { "pageNotFound": "Page Not Found", "message": "The page you are looking for does not exist." },
+        "page": { "titles": { "404": "Page Not Found | My Website", "home": "Home | My Website", "about": "About | My Website", "services": "Services | My Website", "contact": "Contact | My Website" } },
         "menu": { "logo": "MyBrand", "home": "Home", "about": "About", "services": "Services", "contact": "Contact" },
         "home": { "hero": { "title": "Welcome to Our Company", "subtitle": "We deliver excellence", "cta": "Get in Touch" } },
         "about": { "title": "About Us", "content": "Our story..." },

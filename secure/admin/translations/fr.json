@@ -2601,7 +2601,7 @@
                     },
                     "includeAssets": {
                         "label": "Inclure mes fichiers favoris dans le prompt",
-                        "help": "L'IA utilisera vos fichiers favoris (images, polices, etc.) au lieu d'éléments de substitution. Mettez-les d'abord en favori sur la page Médias."
+                        "help": "Propose vos fichiers favoris à l’IA. Mettez-les d’abord en favori sur la page Médias."
                     },
                     "includeFavicon": {
                         "label": "Inclure la documentation favicon",
@@ -2912,6 +2912,11 @@
         "aiToolsAiResponseInvalid": "JSON invalide\u00a0: {error}",
         "aiToolsAiResponseEmpty": "Aucune commande trouvée dans la réponse.",
         "aiToolsFooterTouches": "Utilise",
+        "aiToolsChooseTemplateLanguage": "Choisir une langue",
+        "aiToolsNoSharedTemplateLanguage": "Ce modèle ne propose aucune langue du site. Choisissez une langue pour continuer.",
+        "aiToolsMissingWebsiteTitles": "Titres de page manquants — {pages}",
+        "aiToolsWebsiteTitlesUnchecked": "QuickSite n’a pas pu vérifier les titres des pages.",
+        "aiToolsNoPicturesHint": "Sans ces deux options d’image, le site peut paraître un peu plus simple.",
         "aiToolsValidationRequired": "Requis",
         "aiToolsValidationMinItems": "Choisissez-en au moins {n}",
         "aiToolsValidationMaxItems": "Choisissez-en au plus {n}",

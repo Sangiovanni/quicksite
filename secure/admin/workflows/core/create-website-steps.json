@@ -1,7 +1,7 @@
 {
     "$schema": "../schema.json",
     "id": "create-website-steps",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "meta": {
         "icon": "🌐",
         "titleKey": "ai.specs.createWebsiteSteps.title",
@@ -9,13 +9,15 @@
         "category": "start",
         "tags": ["create", "website", "multi-page", "single-page", "landing", "from-scratch", "phased"]
     },
+    "checkPageTitles": true,
+    "simplerSitePictureOptions": ["aiPictures", "includeAssets"],
     "parameters": [
         {
             "id": "multilingual",
             "type": "checkbox",
             "labelKey": "workflows.specs.setupLanguages.params.multilingual.label",
             "helpKey": "workflows.specs.setupLanguages.params.multilingual.help",
-            "default": false
+            "default": "{{data.langData.multilingual_enabled}}"
         },
         {
             "id": "languages",

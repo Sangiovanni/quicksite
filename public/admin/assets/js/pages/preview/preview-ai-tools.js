@@ -1030,6 +1030,8 @@ window.PreviewAiTools = (function () {
             var visible = _isParamVisible(p);
             el.classList.toggle('preview-contextual-ai-tools__param--hidden', !visible);
         }
+        var picturesHint = _runnerView.querySelector('[data-workflow-pictures-hint]');
+        if (picturesHint) picturesHint.hidden = _pictureHintHidden();
     }
 
     function _onParamChanged(changedParamId) {
@@ -1716,14 +1718,28 @@ window.PreviewAiTools = (function () {
         return wrap;
     }
 
+    function _pictureHintHidden() {
+        var options = _activeWorkflowSpec.simplerSitePictureOptions;
+        return Array.isArray(options) && options.some(function (id) { return !!_paramValues[id]; });
+    }
+
     function _renderSectionParameters(params) {
         var s = _renderCollapsibleSection({
             title: _t('aiToolsSectionParameters'),
             defaultOpen: true,
             dataKey: 'parameters'
         });
+        var pictureOptions = _activeWorkflowSpec.simplerSitePictureOptions;
         for (var i = 0; i < params.length; i++) {
             s.body.appendChild(_renderParamField(params[i]));
+            if (Array.isArray(pictureOptions) && params[i].id === pictureOptions[pictureOptions.length - 1]) {
+                var hint = document.createElement('p');
+                hint.className = 'preview-contextual-ai-tools__param-help';
+                hint.dataset.workflowPicturesHint = '';
+                hint.textContent = _t('aiToolsNoPicturesHint');
+                hint.hidden = _pictureHintHidden();
+                s.body.appendChild(hint);
+            }
         }
         return s.section;
     }
@@ -1832,6 +1848,9 @@ window.PreviewAiTools = (function () {
                 : _resolveOptionsFromData(param);
             if (!options || options.length === 0) {
                 return _renderEmptyOptionsPlaceholder();
+            }
+            if (_activeWorkflowSpec.templateLanguageDefaults && pid === _activeWorkflowSpec.templateLanguageDefaults.main) {
+                options = [{ value: '', label: _t('aiToolsChooseTemplateLanguage') }].concat(options);
             }
             var held = false;
             for (var i = 0; i < options.length; i++) {
@@ -1987,17 +2006,32 @@ window.PreviewAiTools = (function () {
         return out;
     }
 
-    /**
-     * What a picked template sets in the other fields: a list its languages filter starts with all of them ticked, and
-     * a tick box the template does not offer (its condition no longer holds) goes back to unticked, on screen too.
-     */
+    function _templateLanguageOverlap(template, fields) {
+        var site = _fetchedData[fields.data] || {};
+        return (site.languages || []).filter(function (code) {
+            return template.languages.indexOf(code) !== -1;
+        });
+    }
+
+    /** Set the language fields and clear any checkbox the template no longer offers. */
     function _applyTemplateChoice(picker) {
         var template = _chosenTemplate(picker);
+        var fields = _activeWorkflowSpec.templateLanguageDefaults;
+        var useOverlap = fields && fields.picker === picker.id;
+        if (useOverlap && template) {
+            var site = _fetchedData[fields.data] || {};
+            var overlap = _templateLanguageOverlap(template, fields);
+            _paramValues[fields.languages] = overlap;
+            _paramValues[fields.multilingual] = overlap.length > 1;
+            _paramValues[fields.main] = overlap.indexOf(site.default_language) !== -1 ? site.default_language : (overlap[0] || '');
+            var multilingual = _runnerView && _runnerView.querySelector('[data-param-control="' + fields.multilingual + '"]');
+            if (multilingual) multilingual.checked = _paramValues[fields.multilingual];
+        }
         var params = (_activeWorkflowSpec && _activeWorkflowSpec.parameters) || [];
         for (var i = 0; i < params.length; i++) {
             var p = params[i];
             var of = p.optionsFrom;
-            if (p.type === 'tag-select' && of && typeof of === 'object' && [].concat(of.filterFrom || []).indexOf(picker.id) !== -1) {
+            if ((!useOverlap || p.id !== fields.languages) && p.type === 'tag-select' && of && typeof of === 'object' && [].concat(of.filterFrom || []).indexOf(picker.id) !== -1) {
                 _paramValues[p.id] = template && Array.isArray(template.languages) ? template.languages.slice() : [];
             }
             if (p.type === 'checkbox' && p.condition && _paramValues[p.id] && !_isParamVisible(p)) {
@@ -3133,6 +3167,7 @@ window.PreviewAiTools = (function () {
             }
             // A run that had no step to run says so: the project was already as asked.
             if (!run.ran) toaster(_t('aiToolsNoChanges'), 'success');
+            if (run.ran) await _checkPageTitles(_activeWorkflowSpec, toaster);
         } catch (err) {
             if (err && err.planChanged) {
                 // What ran stays done; nothing is kept: the rest was planned against a plan that no longer holds.
@@ -3392,6 +3427,30 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── What a phase deletes or changes ───────
 
+    async function _checkPageTitles(spec, toaster) {
+        if (!spec.checkPageTitles) return;
+        try {
+            var status = await window.QuickSiteAdmin.apiRequest('getLangList', 'GET');
+            var languages = status.ok && status.data && status.data.data;
+            if (!languages) throw new Error('No project languages');
+            var response = await window.QuickSiteAdmin.apiRequest('validateTranslations', 'GET', null,
+                languages.multilingual_enabled ? [] : ['default']);
+            var results = response.ok && response.data && response.data.data && response.data.data.validation_results;
+            if (!results) throw new Error('No validation results');
+            var missing = [];
+            Object.keys(results).forEach(function (lang) {
+                var code = lang === 'default' ? languages.default_language : lang;
+                var name = QSPanelWords.languageName(code, code) || code;
+                results[lang].missing_keys.forEach(function (key) {
+                    if (key.startsWith('page.titles.')) missing.push(key.slice('page.titles.'.length) + ' (' + name + ')');
+                });
+            });
+            if (missing.length) toaster(_t('aiToolsMissingWebsiteTitles', { pages: missing.join(', ') }), 'warning');
+        } catch (error) {
+            toaster(_t('aiToolsWebsiteTitlesUnchecked'), 'warning');
+        }
+    }
+
     /** The warned steps' effects (the server's, null for a step that is neither). */
     function _warnedEffects(effects) {
         return (effects || []).filter(function (e) { return e && (e.effect === 'delete' || e.effect === 'change'); });
@@ -3490,8 +3549,11 @@ window.PreviewAiTools = (function () {
             var verb = g.effect === 'delete' ? _t('aiToolsEffectDeletes') : _t('aiToolsEffectChanges');
             var line = g.does ? _t(g.does.line) : verb + ' — ' + _whatWord(g.what);
             if (g.targets.length > 0) {
-                var shown = g.targets.slice(0, EFFECT_LIST_MAX).join(', ');
-                if (g.targets.length > EFFECT_LIST_MAX) {
+                var removingLanguages = g.effect === 'delete' && g.what === 'languages';
+                var shown = removingLanguages
+                    ? g.targets.map(function (code) { return QSPanelWords.languageName(code, code) || code; }).join(', ')
+                    : g.targets.slice(0, EFFECT_LIST_MAX).join(', ');
+                if (!removingLanguages && g.targets.length > EFFECT_LIST_MAX) {
                     shown = _t('aiToolsEffectMore', { n: QSPanelWords.number(g.targets.length - EFFECT_LIST_MAX), items: shown });
                 }
                 line += QSPanelWords.t('common.join.colon') + ' ' + shown;
@@ -4820,7 +4882,10 @@ window.PreviewAiTools = (function () {
                 || value === ''
                 || (Array.isArray(value) && value.length === 0);
             if (isEmpty) {
-                msgs.push(_t('aiToolsValidationRequired'));
+                var fields = _activeWorkflowSpec.templateLanguageDefaults;
+                var template = fields && param.id === fields.main ? _chosenTemplates()[fields.picker] : null;
+                var disjoint = template && _templateLanguageOverlap(template, fields).length === 0;
+                msgs.push(_t(disjoint ? 'aiToolsNoSharedTemplateLanguage' : 'aiToolsValidationRequired'));
                 return msgs;
             }
         }

@@ -784,6 +784,13 @@
     // FETCH / API CALLS
     // =========================================================================
     
+    function parseFetchOption(opts, option) {
+        const separator = option ? option.indexOf('=') : -1;
+        if (separator !== -1) {
+            opts[option.slice(0, separator).trim()] = option.slice(separator + 1).trim();
+        }
+    }
+
     /**
      * Make an API fetch call
      * Supports two modes:
@@ -812,13 +819,9 @@
         // Set late in direct-URL mode once we know the URL.
         let ref = target;
 
-        options.forEach(opt => {
-            if (opt.includes('=')) {
-                const [key, val] = opt.split('=');
-                opts[key.trim()] = val.trim();
-            }
-        });
-        
+        const direct = !target.startsWith('@');
+        options.slice(direct ? 1 : 0).forEach(opt => parseFetchOption(opts, opt));
+
         // Registry mode: @apiId/endpointId or @endpointId
         if (target.startsWith('@')) {
             const resolved = resolveEndpoint(target.substring(1));
@@ -852,14 +855,6 @@
             method = target.toUpperCase();
             url = options[0];
             ref = method + ' ' + (url || '');
-            // Re-parse remaining options (skip URL)
-            for (let i = 1; i < options.length; i++) {
-                const opt = options[i];
-                if (opt && opt.includes('=')) {
-                    const [key, val] = opt.split('=');
-                    opts[key.trim()] = val.trim();
-                }
-            }
         }
         
         if (!url) {
@@ -952,18 +947,15 @@
         }
 
         if (opts.body) {
-            const bodyData = collectBody(opts.body);
-            if (bodyData) {
+            const fields = collectBody(opts.body);
+            if (fields) {
                 if (isBodyless) {
-                    // Each top-level field → its own query param.
-                    for (const k in bodyData) {
-                        if (!Object.prototype.hasOwnProperty.call(bodyData, k)) continue;
-                        const v = bodyData[k];
-                        if (v === undefined || v === null || v === '') continue;
-                        queryParts.push(encodeURIComponent(k) + '=' + encodeURIComponent(v));
+                    for (const [name, value] of fields) {
+                        if (value === undefined || value === null || value === '') continue;
+                        queryParts.push(encodeURIComponent(name) + '=' + encodeURIComponent(value));
                     }
                 } else {
-                    fetchOpts.body = JSON.stringify(bodyData);
+                    fetchOpts.body = JSON.stringify(jsonBody(fields));
                     fetchOpts.headers['Content-Type'] = 'application/json';
                 }
             }
@@ -2085,49 +2077,60 @@
         return Array.prototype.some.call(fields, isPassword);
     }
 
-    /**
-     * Collect body data from a form or input elements
-     * @param {string} selector - Form selector (#form) or inputs selector
-     * @returns {object|null} JSON data
-     */
+    /** Collect the answered fields in order, preserving their original names. */
     function collectBody(selector) {
         const el = document.querySelector(selector);
         if (!el) {
             console.warn('[QS] Body selector not found:', selector);
             return null;
         }
-        
-        // If it's a form, use FormData
-        if (el.tagName === 'FORM') {
-            const formData = new FormData(el);
-            const data = {};
-            formData.forEach((value, key) => {
-                data[key] = value;
-            });
-            return data;
+        if (el.tagName === 'FORM') return new FormData(el);
+
+        const inputs = Array.from(el.querySelectorAll('input, textarea, select'));
+        const nameOf = input => input.name || input.id;
+        const names = new Map();
+        for (const input of inputs) {
+            const name = nameOf(input);
+            if (name) names.set(name, (names.get(name) || 0) + 1);
         }
-        
-        // Otherwise, find all inputs within the element
-        const inputs = el.querySelectorAll('input, textarea, select');
-        const data = {};
-        inputs.forEach(input => {
-            const name = input.name || input.id;
-            if (name) {
-                if (input.type === 'checkbox') {
-                    data[name] = input.checked;
-                } else if (input.type === 'radio') {
-                    if (input.checked) {
-                        data[name] = input.value;
-                    }
-                } else {
-                    data[name] = input.value;
+
+        const fields = [];
+        for (const input of inputs) {
+            const name = nameOf(input);
+            if (!name) continue;
+            const grouped = name.endsWith('[]') || names.get(name) > 1;
+            if (grouped && input.matches(':disabled')) continue;
+            if (input.type === 'checkbox' && !grouped) {
+                fields.push([name, input.checked]);
+            } else if (input.type === 'checkbox' || input.type === 'radio') {
+                if (input.checked) fields.push([name, input.value]);
+            } else if (input.tagName === 'SELECT' && (grouped || input.multiple || input.type === 'select-multiple')) {
+                for (const option of input.selectedOptions) {
+                    if (!grouped || !option.matches(':disabled')) fields.push([name, option.value]);
                 }
+            } else {
+                fields.push([name, input.value]);
             }
-        });
-        
-        return Object.keys(data).length > 0 ? data : null;
+        }
+        return fields.length > 0 ? fields : null;
     }
-    
+
+    /** Group JSON answers by name. Brackets make even a single answer a list. */
+    function jsonBody(fields) {
+        const groups = new Map();
+        for (const [name, value] of fields) {
+            const list = name.endsWith('[]');
+            const key = list ? name.slice(0, -2) : name;
+            if (!groups.has(key)) groups.set(key, { list: false, values: [] });
+            const group = groups.get(key);
+            group.list = group.list || list;
+            group.values.push(value);
+        }
+        return Object.fromEntries(Array.from(groups, ([name, group]) => [
+            name, group.list || group.values.length > 1 ? group.values : group.values[0]
+        ]));
+    }
+
     /**
      * Apply response bindings to DOM.
      *

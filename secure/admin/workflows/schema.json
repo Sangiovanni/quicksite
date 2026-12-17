@@ -315,6 +315,31 @@
       "type": "boolean",
       "description": "The commands are pasted by hand and no model is asked: the workflow's row says No AI, and how many requests a run sends counts none for it. Its promptTemplate is what the paste box asks for."
     },
+    "templateLanguageDefaults": {
+      "type": "object",
+      "description": "On each template choice, select the languages shared with the project. Require a main language choice if they share none.",
+      "required": ["picker", "data", "multilingual", "languages", "main"],
+      "additionalProperties": false,
+      "properties": {
+        "picker": { "type": "string", "description": "ID of the template parameter" },
+        "data": { "type": "string", "description": "Data requirement ID for the data from getLangList" },
+        "multilingual": { "type": "string", "description": "ID of the multilingual checkbox" },
+        "languages": { "type": "string", "description": "ID of the language tag-select" },
+        "main": { "type": "string", "description": "ID of the required main language select" }
+      }
+    },
+    "checkPageTitles": {
+      "type": "boolean",
+      "description": "After completing the run, check the project's current languages and report missing page titles."
+    },
+    "simplerSitePictureOptions": {
+      "type": "array",
+      "description": "IDs of two picture checkboxes. Show the simpler-site hint below the last field when both are unticked.",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "type": "string" }
+    },
     "answerRules": {
       "type": "object",
       "description": "What an AI answer of this workflow may run. Whatever the rules refuse is left out of the run, and the panel says so. With none of them, an answer sends only the commands relatedCommands names.",

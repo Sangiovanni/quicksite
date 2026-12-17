@@ -160,6 +160,10 @@ of the three below adds to the prompt only when it is ticked:
 | Let the AI bring its own pictures | `param.aiPictures` | The prompt teaches `uploadAsset` by `url` and its rules: the same link wherever the picture shows, its upload first, a link that stays reachable for at least an hour or no picture, a picture the author may use, its `alt` a key of the group `alt` with its words. Unticked, the prompt does not name the command and an answer's `uploadAsset` is left out. The run then puts the stored file in the link's place (*AI Workflow Execution* below). |
 | Include my starred assets | `param.includeAssets` | The starred assets (at most 15) with their descriptions, the author's own words and the first thing to go by; an asset's `alt` is a key of the site's texts, which the AI writes as the picture's `alt`, its words the author's (which *Fresh Start* keeps); and a note to look at the pictures if the author attached them. The panel lists the starred pictures to attach (`attachStarred`). |
 
+With neither picture option selected, the form explains that the site may look a little simpler.
+
+Both Create Website forms initially select the site's languages. The confirmation names each language the run will remove. At the end, Create Website checks for missing page titles and reports the affected pages and languages.
+
 Both Create Websites run *Fresh Start* with *Keep Languages*, as *Start from a template* does: the project's languages stay, each reset as the default is (*Manual Workflows* above), and *Setup Languages* then adds and removes only what the run asks for. A picture's alt text and the consent, storage and privacy words written in a language the run keeps stay in that language's words; a language the run adds starts as a copy of the default language's.
 
 ### Hybrid Workflows
@@ -395,6 +399,8 @@ Languages* adds the languages chosen with `addLang` (adding the second carries t
 language's file), sets the default with `setDefaultLang`, and removes the others with `deleteLang` (removing down to
 one carries them back into `default.json`). The languages are set
 before the template's steps, since a language's texts can only be sent once the language exists.
+
+Picking a template initially selects the languages it shares with the site. When they share none, choose a language before running. The confirmation names every language the run will remove.
 
 **The kinds are the picker's own list.** The row's `template` parameter lists them as its `options`, in the order the picker
 shows them: each a kind's id (`value`) and the key of its name (`labelKey`). A template states one of those ids as its `kind`.
@@ -832,6 +838,26 @@ The `in` / `not_in` operators are the foundation of diff-style workflows. For ex
 ```
 
 Paired with the symmetric `not_in` step against `param.languages` filtered by `data.langData.languages`, this lets a workflow synchronise the project state with the user's selection — only adding new items and only deleting absent ones, leaving the rest untouched.
+
+#### `templateLanguageDefaults` (object)
+
+Names the template picker (`picker`), a data requirement that extracts the
+`getLangList` data (`data`), the checkbox for several languages (`multilingual`),
+the language tag selector (`languages`), and the required main language select
+(`main`). Filter both language fields by the template and filter the main
+language by the visible list of chosen languages. Each template choice selects
+the overlap with the project. The project default is preferred when supported.
+If there is no overlap, the main language starts empty and the panel asks for a choice.
+
+#### `checkPageTitles` (boolean)
+
+When true, the panel checks the project's current languages after a completed
+run and names any missing page titles.
+
+#### `simplerSitePictureOptions` (array)
+
+Names two picture checkbox parameters. When both are unticked, the panel shows
+the simpler-site hint next to the second checkbox.
 
 #### `stepsFrom` (string)
 The id of one of the workflow's parameters, of type `template`. The workflow's steps are then the picked template's, and the template's `data` is the run's static data; the workflow's own `steps` stays empty. A run with no template picked has no phase. A run that names something that is no template is refused whole: none of its phases is resolved, the workflows before its steps included. A workflow with `stepsFrom` has no `promptTemplate`. See *Site templates*.

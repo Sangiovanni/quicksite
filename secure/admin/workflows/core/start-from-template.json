@@ -23,6 +23,13 @@
         },
         { "id": "setup-theme-switch", "condition": "param.darkMode === true" }
     ],
+    "templateLanguageDefaults": {
+        "picker": "template",
+        "data": "langData",
+        "multilingual": "multilingual",
+        "languages": "languages",
+        "main": "language"
+    },
     "parameters": [
         {
             "id": "template",
@@ -42,7 +49,7 @@
             "type": "checkbox",
             "labelKey": "workflows.specs.startFromTemplate.params.multilingual.label",
             "helpKey": "workflows.specs.startFromTemplate.params.multilingual.help",
-            "default": false,
+            "default": "{{data.langData.multilingual_enabled}}",
             "condition": "chosen.template && chosen.template.languages.length > 1"
         },
         {
@@ -52,6 +59,7 @@
             "helpKey": "workflows.specs.startFromTemplate.params.languages.help",
             "optionsFrom": { "data": "allLanguages", "named": "language", "value": "code", "label": "name", "filterFrom": "template" },
             "condition": "chosen.template && multilingual === true",
+            "required": true,
             "validation": { "minItems": 2 }
         },
         {
@@ -60,7 +68,8 @@
             "labelKey": "workflows.specs.startFromTemplate.params.language.label",
             "helpKey": "workflows.specs.startFromTemplate.params.language.help",
             "optionsFrom": { "data": "allLanguages", "named": "language", "value": "code", "label": "name", "filterFrom": ["template", "languages"] },
-            "condition": "chosen.template"
+            "condition": "chosen.template",
+            "required": true
         },
         {
             "id": "darkMode",
@@ -112,6 +121,11 @@
         }
     ],
     "dataRequirements": [
+        {
+            "id": "langData",
+            "command": "getLangList",
+            "extract": "data"
+        },
         {
             "id": "allLanguages",
             "command": "getLanguageList",

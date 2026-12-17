@@ -1,7 +1,7 @@
 {
     "$schema": "../schema.json",
     "id": "create-website",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "meta": {
         "icon": "🌐",
         "titleKey": "ai.specs.createWebsite.title",
@@ -10,13 +10,15 @@
         "answerLength": "long",
         "tags": ["create", "website", "multi-page", "single-page", "landing", "from-scratch"]
     },
+    "checkPageTitles": true,
+    "simplerSitePictureOptions": ["aiPictures", "includeAssets"],
     "parameters": [
         {
             "id": "multilingual",
             "type": "checkbox",
             "labelKey": "workflows.specs.setupLanguages.params.multilingual.label",
             "helpKey": "workflows.specs.setupLanguages.params.multilingual.help",
-            "default": false
+            "default": "{{data.langData.multilingual_enabled}}"
         },
         {
             "id": "languages",

@@ -46,11 +46,7 @@ You are creating a complete multi-page website from a blank QuickSite project.
 {{else}}
    - Language: {{data.langData.default_language}}
 {{/if}}
-{{#if param.onePage === true}}
-   - Set `page.titles.home` too
-{{else}}
-   - Note: `addRoute` auto-creates `page.titles.$routeName` - set this too!
-{{/if}}
+   - Write the title of every page under `page.titles`, including `home` and `404`. Use the full route name as the key. `addRoute` writes no title. Do this in every language of the run.
 {{#if param.multilingual === true}}
 
    {{> per-language-404-keys}}
@@ -401,8 +397,8 @@ When using a component, the `data` object maps variable names to their values:
     "params": {
       "language": "en",
       "translations": {
-        "404": { "title": "Page Not Found", "message": "The page you are looking for does not exist.", "backHome": "Back to Home" },
-        "page": { "titles": { "home": "Home | My Website", "about": "About | My Website", "services": "Services | My Website", "contact": "Contact | My Website" } },
+        "404": { "pageNotFound": "Page Not Found", "message": "The page you are looking for does not exist." },
+        "page": { "titles": { "404": "Page Not Found | My Website", "home": "Home | My Website", "about": "About | My Website", "services": "Services | My Website", "contact": "Contact | My Website" } },
         "menu": { "logo": "MyBrand", "home": "Home", "about": "About", "services": "Services", "contact": "Contact" },
         "home": { "hero": { "title": "Welcome to Our Company", "subtitle": "We deliver excellence", "cta": "Get in Touch" } },
         "about": { "title": "About Us", "content": "Our story..." },

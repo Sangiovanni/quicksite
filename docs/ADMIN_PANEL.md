@@ -1207,8 +1207,8 @@ One row of *Start a new site* builds a ready-made site: it runs *Fresh Start* an
 - **Template** — a group of radio cards, one per template: its picture (its icon when it has none), its name and, when it has one, a line. The arrow keys move between them, as for any group of radios, and each is named by its template. **Run** stays off until one is picked.
 - **The kinds** — the cards come kind by kind, each kind under its name (*Services*, *Food and stays*, *Shops and makers*, *Events and groups*, *General*). Above them, a row of buttons named **Show**: **All**, then one per kind, each with the number of its templates. A press shows that kind's cards alone, and the button says it is pressed; the buttons wrap where the panel is narrow. The card picked is never hidden: it stays under its own kind's name when another kind is shown. The kind shown lasts while the editor's page is open, and nothing of it is stored. The kinds are the row's own list, and each template states its kind in its file.
 - **Preview** — under a card whose template has a built preview. It opens the panel's dialog on the pages the engine built for that template, with every option on: all its languages, and its light/dark button. **Light** and **Dark** open the preview in either theme, for a template that has both. The pages sit in a frame that is given no access to the panel: it has no same-origin, and it runs scripts only when the preview keeps one (the theme switch's, and the one that speaks for its outside links). **A link that leads out of the preview** (the sample's booking page, a call, a letter) goes nowhere there: a press on it shows a line under the dialog's note, *This link is switched off in the preview. On your site, it works.*, read aloud by a screen reader, which goes when the frame shows another page. The dialog acts on that one message alone, from its own frame's window alone, and shows only its own words: a message from anywhere else, or of another shape, changes nothing. The dialog closes by the **×** at its top right, by Escape while the focus is outside the frame, or by a click beside it. The × is the panel's own, named *Close* for a screen reader, and it stays at the top right at every width: **Light** and **Dark** sit beside the title where there is room and under it where there is not.
-- **Several languages** — shown once a template written in more than one language is picked. Ticked, it shows **Languages**, the template's own, all ticked at first; **Run** stays off while fewer than two are ticked (*Pick at least 2*).
-- **Main language** — the language a visitor gets first: one of the template's, or one of those ticked.
+- **Several languages** — shown once a template written in more than one language is picked. Ticked, it shows **Languages**. Picking a template starts with the languages it shares with the site. **Run** stays off while fewer than two are ticked (*Pick at least 2*).
+- **Main language** — the language a visitor gets first: one of the template's, or one of those ticked. If the site and template share no language, choose one before running. The confirmation names each language the run will remove.
 - **Include dark mode** — shown for a template that has dark colours. Ticked, the site gets them and a light/dark button in its menu; a visitor sees the light theme first.
 - **Name**, **Phone number**, **E-mail address**, **Address**, **Booking or ordering link** — shown only for a template that asks for them (the templates by type of business), all optional. What is typed lands in every place the site shows it, in each language, and in the links that call, write or book. A field left empty keeps the template's sample, which says of itself that it is one. **Run** stays off while a phone number, an e-mail address or a link is not written as one.
 
@@ -1920,6 +1920,13 @@ Hidden when the effective method is GET or DELETE. qs.js puts a GET's
 (or a HEAD's) fields in the query string, so a GET whose body source
 holds a password field is not sent at all: the console says why.
 Otherwise free-text — typically `#form-id`.
+In a form and for grouped fields, fields with no answers are omitted. Outside a form, a standalone checkbox supplies a boolean and a standalone disabled field still supplies its value. JSON uses a list for repeated answers and
+for any answered name ending in `[]`, with the brackets removed from the key.
+If both forms of the name occur, their answers share that list. A single answer
+without brackets stays a single value. GET and HEAD repeat the original field
+name in the query string for each nonempty answer.
+In options such as `next=/shop?size=m`, the first equals sign separates the key
+from its value.
 
 **Toast messages** (Advanced fold)
 
