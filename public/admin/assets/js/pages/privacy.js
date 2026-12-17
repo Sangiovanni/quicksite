@@ -51,13 +51,6 @@
     // The settings forms drawn now: {key, read(), discarded}. render() keeps what each holds unsaved.
     var liveForms = [];
 
-    // A retention is a duration as the storage registry writes one: a whole number from 1 to 9999 and a unit (days,
-    // weeks, months, years), stored as 30d, 6mo. The engine reads it by the same rule (consentLayerHelpers.php
-    // CONSENT_RETENTION_UNITS and consentRetentionDuration(), through privacyIsDuration()), and so does the Storage
-    // page's retention field (storage.js): the three change together. Its words are the Storage page's, which
-    // privacy.php hands with the page's own.
-    var RETENTION_UNITS = ['d', 'w', 'mo', 'y'];
-    var RETENTION_DURATION = new RegExp('^([1-9][0-9]{0,3})(' + RETENTION_UNITS.join('|') + ')$');
 
     // The page's words are the `privacy` section of the panel's words, which privacy.php hands: each is read
     // by its key's whole path through QSPanelWords (core/panel-words.js).
@@ -187,21 +180,9 @@
         };
     }
 
-    /** A duration read: {count: 30, unit: 'd'} for "30d", else null. */
-    function _duration(value) {
-        var m = RETENTION_DURATION.exec(String(value || ''));
-        return m ? { count: parseInt(m[1], 10), unit: m[2] } : null;
-    }
-
-    /** A duration in the panel's words ("30 days"): the Storage page's counted words; any other text as written. */
-    function _durationWord(value) {
-        var d = _duration(value);
-        return d ? QSPanelWords.count('storage.retentionUnits.' + d.unit, d.count) : String(value || '');
-    }
-
     /** A duration as its field holds it: {count: '30', unit: 'd'} (an empty count when none). */
     function _durationParts(value) {
-        var d = _duration(value);
+        var d = QSDuration.parse(value);
         return d ? { count: String(d.count), unit: d.unit } : { count: '', unit: 'd' };
     }
 
@@ -212,14 +193,14 @@
      */
     function _renderDurationField(start, focusKey) {
         var number = QSDom.el('input', {
-            type: 'number', class: 'admin-input privacy-duration__number', min: '1', max: '9999', step: '1', inputmode: 'numeric',
+            type: 'number', class: 'admin-input privacy-duration__number', min: QSDuration.min, max: QSDuration.max, step: '1', inputmode: 'numeric',
             'aria-label': QSPanelWords.t('privacy.logs.retentionNumber'), value: start.count, 'data-focus-key': focusKey + ':number',
         });
         var unit = QSDom.el('select', {
             class: 'admin-input privacy-duration__unit', 'aria-label': QSPanelWords.t('privacy.logs.retentionUnit'), 'data-focus-key': focusKey + ':unit',
         });
-        RETENTION_UNITS.forEach(function (u) {
-            var o = QSDom.el('option', { value: u, text: QSPanelWords.t('storage.retentionUnitNames.' + u) });
+        QSDuration.units.forEach(function (u) {
+            var o = QSDom.el('option', { value: u, text: QSDuration.unitName(u) });
             if (u === start.unit) o.selected = true;
             unit.appendChild(o);
         });
@@ -228,10 +209,7 @@
             number: number,
             parts: function () { return { count: String(number.value).trim(), unit: unit.value }; },
             read: function () {
-                var typed = String(number.value).trim();
-                if (typed === '') return '';
-                var count = /^[0-9]+$/.test(typed) ? parseInt(typed, 10) : 0;
-                return count >= 1 && count <= 9999 ? count + unit.value : null;
+                return QSDuration.fromParts(number.value, unit.value);
             },
         };
     }
@@ -1177,7 +1155,7 @@
             return _pill(named ? QSPanelWords.t('privacy.hosts.thirdPartyNamed', { name: named }) : QSPanelWords.t('privacy.hosts.thirdParty'), 'third');
         }
         if (h.kind === 'self') {
-            return _pill(h.retention ? QSPanelWords.t('privacy.hosts.selfRetention', { retention: _durationWord(h.retention) })
+            return _pill(h.retention ? QSPanelWords.t('privacy.hosts.selfRetention', { retention: QSDuration.word(h.retention) })
                 : QSPanelWords.t('privacy.hosts.self'), 'self');
         }
         if (h.kind === 'site') return _pill(QSPanelWords.t('privacy.hosts.site'), 'self');
@@ -1314,9 +1292,9 @@
      * appears, its sign only seen. Its second sentence names Update, so it shows where Update does.
      */
     function _renderPrivacyPageStale() {
-        return QSDom.el('div', { class: 'admin-alert admin-alert--warning admin-alert--icon privacy-page-stale', role: 'status' }, [
-            QSDom.el('span', { class: 'admin-alert__icon privacy-page-stale__icon', 'aria-hidden': 'true', text: '⚠' }),
-            QSDom.el('div', { class: 'privacy-page-stale__body' }, [
+        return QSDom.el('div', { class: 'admin-alert admin-alert--warning admin-alert--icon admin-alert--stale privacy-page-stale', role: 'status' }, [
+            QSDom.el('span', { class: 'admin-alert__icon', 'aria-hidden': 'true', text: '⚠' }),
+            QSDom.el('div', { class: 'admin-alert__body' }, [
                 QSDom.el('p', {}, [QSDom.el('strong', { text: QSPanelWords.t('privacy.page.stale') })]),
                 _mark(QSDom.el('p', { text: QSPanelWords.t('privacy.page.staleAction') }), 'generatePrivacyPolicy'),
             ]),
@@ -1374,6 +1352,11 @@
             if (result.failed) sec.appendChild(QSDom.el('p', { class: 'privacy-page-line privacy-page-line--warn', text: result.failed }));
         }
 
+        return sec;
+    }
+
+    function _renderBrowserSection(s) {
+        var sec = _section(QSPanelWords.t('privacy.cookies.title'), null);
         var cb = QSDom.el('input', { type: 'checkbox', 'data-focus-key': 'page:omit-browser' });
         if (s.cookieSection === 'omit') cb.checked = true;
         cb.addEventListener('change', function () { onToggleCookieSection(cb.checked); });
@@ -1524,15 +1507,19 @@
             root.appendChild(QSDom.el('p', { class: 'privacy-empty', text: QSPanelWords.t('privacy.errors.loadFailed') }));
             return;
         }
+        root.appendChild(_renderPrivacyPageSection(s));
         root.appendChild(_renderCoverage(s.coverage));
         root.appendChild(_renderOperatorSection(s));
         root.appendChild(_renderLogsSection(s));
-        root.appendChild(_renderAuthoritySection(s));
-        root.appendChild(_renderPrivacyPageSection(s));
         root.appendChild(_renderCollectedSection(s.collectedData));
-        root.appendChild(_section(QSPanelWords.t('privacy.hosts.title'), QSPanelWords.number(s.hosts.length), _renderHosts(s.hosts)));
-        root.appendChild(_section(QSPanelWords.t('privacy.signIn.title'), null, _renderAuthSeed(s.authSeed)));
         root.appendChild(_section(QSPanelWords.t('privacy.endpoints.title'), QSPanelWords.number(s.endpoints.length), _renderEndpoints(s.endpoints)));
+        root.appendChild(_section(QSPanelWords.t('privacy.signIn.title'), null, _renderAuthSeed(s.authSeed)));
+        root.appendChild(_renderBrowserSection(s));
+        var hosts = _section(QSPanelWords.t('privacy.hosts.title'), QSPanelWords.number(s.hosts.length));
+        hosts.appendChild(QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('privacy.hosts.hint') }));
+        hosts.appendChild(_renderHosts(s.hosts));
+        root.appendChild(hosts);
+        root.appendChild(_renderAuthoritySection(s));
         _filterControls(root);
     }
 

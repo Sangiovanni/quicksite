@@ -3447,6 +3447,18 @@ kbd {
     flex-shrink: 0;
 }
 
+/* A stale policy has a solid edge and a sign beside text that wraps at any width. */
+.admin-alert--stale {
+    border: 1px solid var(--admin-warning);
+    border-left-width: 4px;
+    color: var(--admin-text);
+    font-size: 13px;
+}
+.admin-alert--stale .admin-alert__icon { color: var(--admin-warning); font-size: 16px; line-height: 20px; text-align: center; }
+.admin-alert--stale .admin-alert__body { flex: 1 1 auto; min-width: 0; }
+.admin-alert--stale .admin-alert__body p { margin: 0; }
+.admin-alert--stale .admin-alert__body p + p { margin-top: 2px; }
+
 /* The one value in an alert the reader has to take away (the username the
    server just assigned): larger, so it is where the eye lands first and it is
    easy to copy exactly. */

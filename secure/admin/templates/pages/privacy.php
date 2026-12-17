@@ -19,6 +19,7 @@ $baseUrl = rtrim(BASE_URL, '/');
 <!-- The page's words (QSPanelWords), before its script: its own section, and the Storage page's duration words
      (a retention reads alike on both pages); common and nav come from the layout -->
 <?= __adminWords(['privacy', 'storage.retentionUnits', 'storage.retentionUnitNames']) ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/duration.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/duration.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/privacy.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/privacy.js') ?>"></script>
 
 <div class="admin-page-header">

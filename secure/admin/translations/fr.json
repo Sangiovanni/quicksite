@@ -236,6 +236,7 @@
             "staleAction": "Appuyez sur Mettre à jour pour la réécrire à partir de vos réglages."
         },
         "cookies": {
+            "title": "Ce que ce site conserve dans votre navigateur",
             "omitted": "La page n'inclut pas sa section «\u00a0Ce que ce site garde dans votre navigateur\u00a0» (à votre demande).",
             "detected": "Page Cookies sur {route}\u00a0: la section «\u00a0Ce que ce site garde dans votre navigateur\u00a0» y renvoie chaque fois que la page a cette section.",
             "none": "Pas encore de page Cookies\u00a0: la section de la page de confidentialité sur ce que le site garde dans votre navigateur n'en lie aucune. Vous pouvez en générer une sur la page Stockage."
@@ -271,6 +272,7 @@
             "nameLanguage": "Langue du nom"
         },
         "hosts": {
+            "hint": "Cette section couvre toutes les sources et tous les liens qui mènent hors du serveur du site.",
             "title": "Serveurs externes",
             "empty": "Le site ne nomme aucun serveur externe.",
             "thirdParty": "tiers",
@@ -2409,6 +2411,7 @@
             }
         },
         "card": {
+            "setBy": "Défini par {name}",
             "needsConsent": "consentement requis",
             "noConsent": "sans consentement",
             "keeps": "durée\u00a0: {retention}",
@@ -2416,6 +2419,9 @@
             "storedAsTitle": "Tous les projets de cet hôte partagent une même origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. C'est le nom que vous trouverez dans les outils de développement du navigateur."
         },
         "keyDialog": {
+            "setBy": "Défini par",
+            "setBySite": "Ce site",
+            "setByNone": "Non précisé",
             "titleAdd": "Ajouter une clé de stockage",
             "titleEdit": "Modifier «\u00a0{id}\u00a0»",
             "titleDeclare": "Déclarer «\u00a0{id}\u00a0»",
@@ -2424,9 +2430,9 @@
             "prefixTitle": "Ajouté automatiquement. Tous les projets de cet hôte partagent une même origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne saisissez pas cette partie, et le registre ne l'enregistre pas.",
             "keyHint": {
                 "prefixed": "La clé de stockage telle qu'elle est écrite dans le code. Sans espaces. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; vous ne saisissez que la partie qui suit, et seule cette partie est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
-                "cookie": "La clé de stockage telle qu'elle est écrite dans le code. Sans espaces. Les cookies ne sont pas préfixés — un cookie est écrit exactement sous ce nom. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
+                "cookie": "QuickSite n’écrit pas ce cookie. Le déclarer l’ajoute à la page Cookies du site et, sauf s’il est essentiel, demande aux visiteurs d’accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d’espaces. La valeur est fournie par le visiteur lors de l’utilisation du site et n’est jamais enregistrée ici.",
                 "declarePrefixed": "Trouvée sur le site par l'analyse — la déclarer l'ajoute au registre. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; vous ne saisissez que la partie qui suit, et seule cette partie est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
-                "declareCookie": "Trouvée sur le site par l'analyse — la déclarer l'ajoute au registre. Les cookies ne sont pas préfixés — un cookie est écrit exactement sous ce nom. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici."
+                "declareCookie": "L’analyse a trouvé ce cookie sur le site. QuickSite n’écrit pas ce cookie. Le déclarer l’ajoute à la page Cookies du site et, sauf s’il est essentiel, demande aux visiteurs d’accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d’espaces. La valeur est fournie par le visiteur lors de l’utilisation du site et n’est jamais enregistrée ici."
             },
             "scope": "Type de stockage",
             "category": "Catégorie",

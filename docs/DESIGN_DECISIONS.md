@@ -17347,3 +17347,39 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: A separate deletion implementation could drift from the editor operation. Changing the editor operation would change existing API responses.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A cookie setter references a Privacy server (locked 2026-12-15)
+
+**Decision**: The storage registry keeps an optional setter on cookies, either the site itself or a server declared in Privacy. The Storage page reads choices from the registry response, and the Cookies page adds a setter column only when a cookie names its setter.
+
+**Reasoning**: A shared server identity lets the Cookies page use the same translated name as the Privacy page. Keeping the address after a declaration disappears preserves what the author said, including through export and import.
+
+**Alternatives considered**: A free-text name would require a second set of translations. Requiring a live declaration on every save would make unrelated cookie edits fail after a server declaration is removed.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### A project copy rebinds generated Cookies table keys (locked 2026-12-15)
+
+**Decision**: The first-run copy, project clone and archive import update the physical key names in the generated Cookies table. Imported metadata must contain a valid source project id to make that change. A copied fingerprint records the namespace in which it was calculated.
+
+**Reasoning**: A visitor sees keys that belong to the copy. The prior fingerprint still compares the generation with current settings even after a project id changes, and authored content keeps its original wording.
+
+**Alternatives considered**: Regenerating would apply settings that the author may not have published yet. Substituting every mention of the id would also edit authored text. Reconstructing the fingerprint from the stored page could count restyling as a settings change.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### A policy takes back unused starting words (locked 2026-12-15)
+
+**Decision**: Updating or deleting a generated policy removes a word only when a generated block stopped using it, the site's translation scan finds no other use, and the text in that file exactly matches its starting text. A source that cannot be read keeps all candidate words.
+
+**Reasoning**: A generated block can stop needing a word that another page uses or an author has translated. Checking the reference and the text preserves both uses.
+
+**Alternatives considered**: Deleting by key prefix alone could erase an author's words. Keeping every seeded word would leave stale descriptions and labels in the unused-words list.
+
+**Source**: the 1.0.0 line.

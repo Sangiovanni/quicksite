@@ -62,7 +62,7 @@ function _policyWriteAncestorPage(array $segments): bool {
     require_once __DIR__ . '/quota.php';
     $name = end($segments);
     $phpPath = PROJECT_PATH . '/templates/pages/' . implode('/', $segments) . '/' . $name . '.php';
-    $jsonPath = PROJECT_PATH . '/templates/model/json/pages/' . implode('/', $segments) . '/' . $name . '.json';
+    $jsonPath = policyLeafStructurePath($segments);
     $json = generate_page_json($name);
     $php = generate_page_template(implode('/', $segments));
     if ((!file_exists($phpPath) && !qs_small_write_guard($phpPath, strlen($php)))
@@ -172,7 +172,7 @@ function policyWriteLeaf(array $segments, array $structure): bool {
     require_once __DIR__ . '/quota.php';
     $name = end($segments);
     $phpPath = PROJECT_PATH . '/templates/pages/' . implode('/', $segments) . '/' . $name . '.php';
-    $jsonPath = PROJECT_PATH . '/templates/model/json/pages/' . implode('/', $segments) . '/' . $name . '.json';
+    $jsonPath = policyLeafStructurePath($segments);
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $php = generate_page_template(implode('/', $segments));
     // The size check (qs_small_write_guard): false when refused, and the command
@@ -590,19 +590,21 @@ function policyPageOwnParts(array $segments, string $generator): ?bool {
  *
  * @return array{routeDeleted: bool, pageKept: bool} both false when the route was already gone
  */
-function policyDeleteGenerated(array $segments, string $generator): array {
+function policyDeleteGenerated(array $segments, string $generator, ?array $noticeSeed = null): array {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
     require_once __DIR__ . '/quota.php';
     $routes = defined('ROUTES') && is_array(ROUTES) ? ROUTES : [];
     if (!policyRouteExists($segments, $routes)) {
-        return ['routeDeleted' => false, 'pageKept' => false];
+        return ['routeDeleted' => false, 'pageKept' => false, 'translationsRemoved' => []];
     }
-    $left = policyRemoveBlocks(policyReadLeaf($segments) ?? [], $generator);
+    $current = policyReadLeaf($segments) ?? [];
+    $left = policyRemoveBlocks($current, $generator);
     if (!policyHoldsOwnParts($left)) {
         if (!policyDeleteRoute($segments)) {
             qs_small_write_send_refusal();
         }
-        return ['routeDeleted' => true, 'pageKept' => false];
+        return ['routeDeleted' => true, 'pageKept' => false,
+            'translationsRemoved' => policyPruneTranslations($current, [], $generator, $noticeSeed)];
     }
     if (!policyWriteLeaf($segments, $left)) {
         qs_small_write_send_refusal();
@@ -610,13 +612,18 @@ function policyDeleteGenerated(array $segments, string $generator): array {
             ->withMessage('Failed to write the page at /' . implode('/', $segments))
             ->send();
     }
-    return ['routeDeleted' => false, 'pageKept' => true];
+    return ['routeDeleted' => false, 'pageKept' => true,
+        'translationsRemoved' => policyPruneTranslations($current, [], $generator, $noticeSeed)];
+}
+
+/** The structure path for a validated route in the current project or a newly copied one. */
+function policyLeafStructurePath(array $segments, ?string $projectPath = null): string {
+    return ($projectPath ?? PROJECT_PATH) . '/templates/model/json/pages/' . implode('/', $segments) . '/' . end($segments) . '.json';
 }
 
 /** The structure a leaf page holds now, or null when it has none (no file, or one that is no structure). */
 function policyReadLeaf(array $segments): ?array {
-    $name = end($segments);
-    $jsonPath = PROJECT_PATH . '/templates/model/json/pages/' . implode('/', $segments) . '/' . $name . '.json';
+    $jsonPath = policyLeafStructurePath($segments);
     if (!is_file($jsonPath)) {
         return null;
     }
@@ -682,11 +689,13 @@ function policyPlanGeneration(array $segments, string $label, string $generator,
  * @param array<string, ?array> $blocks the generator's blocks, as built
  * @return array{languagesSeeded: array<string, int>, languagesFailed: string[]}
  */
-function policyWriteGeneration(array $segments, array $plan, array $blocks, string $titleWord, array $seed): array {
+function policyWriteGeneration(array $segments, array $plan, array $blocks, string $generator, string $titleWord,
+    array $seed, ?array $noticeSeed = null): array {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
     require_once __DIR__ . '/quota.php';
     require_once __DIR__ . '/translationHelpers.php';
     require_once __DIR__ . '/startingTexts.php';
+    $current = $plan['exists'] ? (policyReadLeaf($segments) ?? []) : [];
     if (!$plan['exists'] && !policyCreateRoute($segments)) {
         qs_small_write_send_refusal();
     }
@@ -697,6 +706,90 @@ function policyWriteGeneration(array $segments, array $plan, array $blocks, stri
             ->send();
     }
     $keys = qs_node_translation_keys(array_values(array_filter($blocks)), PROJECT_PATH, false);
-    return qs_starting_keys_seed($keys, array_merge(
+    $seeded = qs_starting_keys_seed($keys, array_merge(
         [['key' => 'page.titles.' . implode('/', $segments), 'word' => $titleWord]], $seed));
+    return $seeded + ['translationsRemoved' => policyPruneTranslations($current, $keys, $generator, $noticeSeed)];
+}
+
+
+/** Remove old starting texts only where the site no longer has a reference to their keys. */
+function policyPruneTranslations(array $current, array $newKeys, string $generator, ?array $noticeSeed = null): array {
+    require_once __DIR__ . '/translationHelpers.php';
+    require_once __DIR__ . '/startingTexts.php';
+    require_once __DIR__ . '/quota.php';
+    $blocks = [];
+    $prefix = $generator . '.';
+    $walk = static function (array $nodes) use (&$walk, &$blocks, $prefix): void {
+        foreach ($nodes as $node) {
+            if (!is_array($node)) continue;
+            $mark = $node[POLICY_BLOCK_KEY] ?? null;
+            if (is_string($mark) && str_starts_with($mark, $prefix)) {
+                $blocks[$mark] ??= $node;
+            } elseif (is_array($node['children'] ?? null)) {
+                $walk($node['children']);
+            }
+        }
+    };
+    $walk(policyIsSingleNode($current) ? [$current] : $current);
+    $candidates = array_diff(qs_node_translation_keys(array_values($blocks), PROJECT_PATH, false), $newKeys);
+    if ($candidates === []) return [];
+
+    // A source that cannot be read could still use any candidate.
+    try {
+        $sites = qs_site_translation_keys(PROJECT_PATH, $complete);
+    } catch (Throwable $e) {
+        return [];
+    }
+    if (!$complete) return [];
+
+    $entries = [];
+    foreach (array_diff($candidates, array_keys(qs_site_translation_keys_named($sites))) as $key) {
+        $entry = null;
+        if ($generator === COOKIE_POLICY_GENERATOR) {
+            if (str_starts_with($key, 'consent.policy.') || str_starts_with($key, 'consent.category.')) {
+                $entry = ['key' => $key, 'word' => $key];
+            }
+            if (str_starts_with($key, 'consent.policy.retention_') && qs_starting_word('en', $key) === null) {
+                $entry = consentDurationSeedEntry($key, substr($key, strlen('consent.policy.retention_')));
+            }
+        } elseif ($generator === PRIVACY_POLICY_GENERATOR) {
+            require_once __DIR__ . '/privacyPageHelpers.php';
+            $entry = privacyPolicyPruneSeed($key, $noticeSeed);
+            if ($entry === null && str_starts_with($key, 'privacy.policy.')) {
+                $entry = ['key' => $key, 'word' => $key];
+            }
+        }
+        if ($entry !== null) $entries[$key] = $entry;
+    }
+    if ($entries === []) return [];
+
+    $targets = [];
+    foreach (qs_project_language_codes() as $lang) {
+        if (!RegexPatterns::match('language_code', $lang)) continue;
+        $targets[$lang] = $lang;
+        if (qs_translation_copies_to_default($lang)) $targets['default'] = qs_project_default_language();
+    }
+    $removed = [];
+    foreach ($targets as $name => $lang) {
+        $file = PROJECT_PATH . '/translate/' . $name . '.json';
+        $original = is_file($file) ? @file_get_contents($file) : false;
+        $tree = is_string($original) ? json_decode($original, true) : null;
+        if (!is_array($tree)) continue;
+
+        $keys = [];
+        foreach ($entries as $key => $entry) {
+            $expected = qs_starting_entry_text($entry, $lang);
+            if ($expected !== null && $expected !== '' && qs_translation_tree_text($tree, $key) === $expected
+                && qs_translation_unset_tree_key($tree, $key)) {
+                $keys[] = $key;
+            }
+        }
+        if ($keys !== [] && @file_get_contents($file) === $original
+            && qs_small_write_guard($file, qs_json_size($tree, QS_STARTING_TEXTS_JSON_FLAGS))
+            && qs_json_write($file, $tree, QS_STARTING_TEXTS_JSON_FLAGS, LOCK_EX)) {
+            $removed[$name] = $keys;
+        }
+        qs_small_write_send_refusal();
+    }
+    return $removed;
 }

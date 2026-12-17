@@ -54,6 +54,8 @@
             "title": "Cookie policy",
             "intro": "This page lists what this site keeps in your browser.",
             "change_preferences": "Change my cookie preferences",
+            "col_set_by": "Set by",
+            "set_by_site": "This site",
             "col_key": "Name in your browser",
             "col_scope": "Storage",
             "col_category": "Category",

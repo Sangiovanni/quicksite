@@ -43,5 +43,5 @@ consentForgetPolicyRoute($cfg);
 ApiResponse::create(200, 'success')
     ->withMessage($done['routeDeleted'] ? "Cookie-policy page deleted ($route)"
         : ($done['pageKept'] ? "Cookie-policy blocks removed from $route; the rest of the page stays" : "Cleared stale cookie-policy route ($route)"))
-    ->withData(['route' => $route, 'routeDeleted' => $done['routeDeleted'], 'pageKept' => $done['pageKept']])
+    ->withData(['route' => $route, 'routeDeleted' => $done['routeDeleted'], 'pageKept' => $done['pageKept'], 'translationsRemoved' => $done['translationsRemoved']])
     ->send();

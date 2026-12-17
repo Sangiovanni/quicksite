@@ -519,7 +519,7 @@ page.
 The account files are **not** created then, because they have no subject yet:
 
 - `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in), so no credential ever ships in the repository.
-- The starter project's copy, under a drawn id, with its `config/members.json` — also written then, making that account its owner. `secure/projects/quicksite/` itself stays as it shipped.
+- The starter project's copy, under a drawn id, with that id in any generated Cookies page key cells and with its `config/members.json` — also written then, making that account its owner. `secure/projects/quicksite/` itself stays as it shipped.
 
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you

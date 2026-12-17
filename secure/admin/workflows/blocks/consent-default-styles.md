@@ -27,4 +27,3 @@
 .qs-cookie-policy__key{font-family:ui-monospace,Menlo,Consolas,monospace}
 .qs-cookie-policy__providers{line-height:1.7}
 .qs-cookie-policy__preferences{margin:12px 0 16px}
-.qs-cookie-policy__disclaimer{margin-top:20px;font-size:12px;color:#6b7280;font-style:italic}

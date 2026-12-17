@@ -353,6 +353,38 @@ function privacyJoinNames(array $names): array {
     return $out;
 }
 
+/** The word a count in the browser storage section reads. */
+function privacyCountSeedEntry(string $word, int $count): array {
+    $base = 'privacy.policy.' . $word;
+    return ['key' => $base . '_' . $count, 'word' => $base . ($count === 1 ? '.one' : '.other'),
+        'params' => ['count' => $count]];
+}
+
+/** A dynamic Privacy word whose starting text can still be established. */
+function privacyPolicyPruneSeed(string $key, ?array $noticeSeed): ?array {
+    if (str_starts_with($key, 'privacy.policy.duration_')) {
+        return consentDurationSeedEntry($key, substr($key, strlen('privacy.policy.duration_')));
+    }
+    if (preg_match('/^privacy\.policy\.(storage_cookies|storage_entries|storage_entries_also)_([1-9][0-9]*)$/D', $key, $parts)) {
+        return privacyCountSeedEntry($parts[1], (int) $parts[2]);
+    }
+    if (str_starts_with($key, 'privacy.authority.')) {
+        foreach (array_keys(privacyAuthorities()) as $id) {
+            $words = privacyAuthorityWords($id);
+            foreach (['name', 'complain', 'url', 'site'] as $word) {
+                if (privacyAuthorityKey($id, $word) === $key) {
+                    return ['key' => $key, 'byLanguage' => $words[$word]];
+                }
+            }
+        }
+    }
+    $name = $noticeSeed['params']['name'] ?? null;
+    if (is_string($name) && privacyNoticeSiteKey($name) === $key) {
+        return ['key' => $key, 'word' => 'privacy.policy.who_notice_site', 'params' => ['name' => $name]];
+    }
+    return null;
+}
+
 /**
  * The privacy page's blocks, in its order, each one node or null when the page has nothing to say for it
  * (policyMergeBlocks() writes, replaces or removes each), and the words the blocks need that no word file holds as
@@ -377,9 +409,7 @@ function privacyPolicyBlocks(array $in): array {
     $section = static fn(string $id, array $children): array
         => _cNode('section', ['class' => 'qs-privacy-policy__section qs-privacy-policy__' . $id], $children);
     $duration = static function (string $value) use (&$seed): array {
-        $d = consentRetentionDuration($value);
-        $seed[] = ['key' => privacyDurationKey($value), 'word' => 'consent.duration.' . $d['unit'] . ($d['count'] === 1 ? '.one' : '.other'),
-            'params' => ['count' => $d['count']]];
+        $seed[] = consentDurationSeedEntry(privacyDurationKey($value), $value);
         return _cText(privacyDurationKey($value));
     };
     $hostCode = static fn(string $host): array => _cNode('code', ['class' => 'qs-privacy-policy__host'], [_cRaw($host)]);
@@ -553,9 +583,9 @@ function privacyPolicyBlocks(array $in): array {
     $others = (int) ($storage['others'] ?? 0);
     if (empty($storage['omit']) && $cookies + $others > 0) {
         $counted = static function (string $word, int $count) use (&$seed): array {
-            $key = 'privacy.policy.' . $word . '_' . $count;
-            $seed[] = ['key' => $key, 'word' => 'privacy.policy.' . $word . ($count === 1 ? '.one' : '.other'), 'params' => ['count' => $count]];
-            return _cText($key);
+            $entry = privacyCountSeedEntry($word, $count);
+            $seed[] = $entry;
+            return _cText($entry['key']);
         };
         $text = [$cookies === 0 ? _cText('privacy.policy.storage_no_cookie') : $counted('storage_cookies', $cookies)];
         if ($others > 0) {
@@ -684,7 +714,15 @@ function privacyPolicyGenerate(array $segments, bool $overwrite, bool $rebuild):
     if ($plan['refused'] !== null) {
         return ['refused' => $plan['refused'], 'answer' => null];
     }
-    $seeded = policyWriteGeneration($segments, $plan, $blocks, 'privacy.policy.title', $built['seed']);
+    $seeded = policyWriteGeneration($segments, $plan, $blocks, PRIVACY_POLICY_GENERATOR, 'privacy.policy.title',
+        $built['seed'], $reg['pageNoticeSeed'] ?? null);
+    unset($reg['pageNoticeSeed']);
+    foreach ($built['seed'] as $entry) {
+        if (str_starts_with($entry['key'], 'privacy.operator.notice_site.')) {
+            $reg['pageNoticeSeed'] = $entry;
+            break;
+        }
+    }
     $reg['privacyRoute'] = '/' . implode('/', $segments);
     $reg['pageFingerprint'] = policyBlocksFingerprint($blocks);
     savePrivacyRegistry($reg);
@@ -699,6 +737,7 @@ function privacyPolicyGenerate(array $segments, bool $overwrite, bool $rebuild):
         'thirdParties'    => count($in['sharing']),
         'undeclaredHosts' => $in['undeclaredHosts'],
         'languagesSeeded' => $seeded['languagesSeeded'],
+        'translationsRemoved' => $seeded['translationsRemoved'],
     ];
     if ($plan['olderPage']) {
         $answer['olderPage'] = true;

@@ -68,6 +68,12 @@ function loadStorageRegistry(): array {
     if (!isset($decoded['items']) || !is_array($decoded['items'])) {
         $decoded['items'] = [];
     }
+    foreach ($decoded['items'] as &$item) {
+        if (is_array($item) && ($item['scope'] ?? null) === 'cookie' && is_string($item['setBy'] ?? null)) {
+            $item['setBy'] = storageCookieSetter($item['setBy']) ?? $item['setBy'];
+        }
+    }
+    unset($item);
     return $decoded;
 }
 
@@ -244,13 +250,25 @@ function storageMigrateInlineDescriptions(array &$registry): array {
     return ['changed' => $changed, 'refused' => null];
 }
 
+/** A cookie's setter is this site or the canonical name of a server. */
+function storageCookieSetter(string $value): ?string {
+    require_once __DIR__ . '/privacyHelpers.php';
+    return $value === 'site' ? $value : privacyHostKey($value);
+}
+
+/** Declarations eligible to set a cookie, indexed by server name. */
+function storageCookieSetterHosts(array $privacy): array {
+    require_once __DIR__ . '/privacyHelpers.php';
+    return array_filter(privacyDeclaredHosts($privacy), static fn(string $kind, $host): bool => $kind !== 'site' && $host !== 'site', ARRAY_FILTER_USE_BOTH);
+}
+
 /**
  * Validate + normalise a single item from a raw params payload.
  *
  * @return array{item: array, errors: array} On success `errors` is empty and
  *               `item` is the cleaned shape to store.
  */
-function validateStorageItem(string $id, array $input): array {
+function validateStorageItem(string $id, array $input, bool $requireDeclaredSetter = false, ?string $heldSetter = null): array {
     $errors = [];
     $item = [];
 
@@ -338,6 +356,19 @@ function validateStorageItem(string $id, array $input): array {
 
     // Cookie-only conditional fields.
     if (($item['scope'] ?? null) === 'cookie') {
+        if (array_key_exists('setBy', $input) && $input['setBy'] !== '') {
+            $value = $input['setBy'];
+            $setter = is_string($value) ? storageCookieSetter($value) : null;
+            if ($setter === null) {
+                $errors[] = ['field' => 'setBy', 'reason' => is_string($value) ? 'invalid_format' : 'invalid_type',
+                    'expected' => 'site or a server name or address'];
+            } elseif ($requireDeclaredSetter && $setter !== 'site' && $setter !== $heldSetter
+                && !isset(storageCookieSetterHosts(loadPrivacyRegistry())[$setter])) {
+                $errors[] = ['field' => 'setBy', 'reason' => 'not_declared', 'expected' => 'site or a declared outside server'];
+            } else {
+                $item['setBy'] = $setter;
+            }
+        }
         if (isset($input['domain']) && is_string($input['domain'])) {
             $item['domain'] = $input['domain'];
         }

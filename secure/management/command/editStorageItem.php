@@ -67,7 +67,8 @@ if (is_string($newId) && $newId !== '' && $newId !== $id) {
     $targetId = $newId;
 }
 
-$result = validateStorageItem($targetId, $params);
+$heldSetter = $registry['items'][$id]['setBy'] ?? null;
+$result = validateStorageItem($targetId, $params, true, is_string($heldSetter) ? $heldSetter : null);
 if (!empty($result['errors'])) {
     ApiResponse::create(400, 'validation.invalid')
         ->withMessage('Invalid storage item — see errors')

@@ -674,7 +674,12 @@ function translationGetKey(string $lang, string $dotKey): ?string {
     if (!file_exists($file)) return null;
     $decoded = json_decode((string) @file_get_contents($file), true);
     if (!is_array($decoded)) return null;
-    $cur = $decoded;
+    return qs_translation_tree_text($decoded, $dotKey);
+}
+
+/** The stored text at a nested key, with no fallback or normalization. */
+function qs_translation_tree_text(array $tree, string $dotKey): ?string {
+    $cur = $tree;
     foreach (explode('.', $dotKey) as $part) {
         if (!is_array($cur) || !array_key_exists($part, $cur)) return null;
         $cur = $cur[$part];
@@ -693,14 +698,25 @@ function translationUnsetKey(string $lang, string $dotKey): void {
     if (!file_exists($file)) return;
     $decoded = json_decode((string) @file_get_contents($file), true);
     if (!is_array($decoded)) return;
+    if (!qs_translation_unset_tree_key($decoded, $dotKey)) return;
+    require_once __DIR__ . '/quota.php';
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    if (!qs_small_write_guard($file, qs_json_size($decoded, $flags))) {
+        return;
+    }
+    qs_json_write($file, $decoded, $flags, LOCK_EX);
+}
+
+/** Remove a nested key and the groups that its removal leaves empty. */
+function qs_translation_unset_tree_key(array &$decoded, string $dotKey): bool {
     $parts = explode('.', $dotKey);
     $leaf  = array_pop($parts);
     $cur = &$decoded;
     foreach ($parts as $part) {
-        if (!is_array($cur) || !isset($cur[$part]) || !is_array($cur[$part])) return;
+        if (!is_array($cur) || !isset($cur[$part]) || !is_array($cur[$part])) return false;
         $cur = &$cur[$part];
     }
-    if (!array_key_exists($leaf, $cur)) return;
+    if (!array_key_exists($leaf, $cur)) return false;
     unset($cur[$leaf]);
     unset($cur);
     // The groups left empty, deepest first.
@@ -719,12 +735,7 @@ function translationUnsetKey(string $lang, string $dotKey): void {
         unset($parent);
         break;
     }
-    require_once __DIR__ . '/quota.php';
-    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
-    if (!qs_small_write_guard($file, qs_json_size($decoded, $flags))) {
-        return;
-    }
-    qs_json_write($file, $decoded, $flags, LOCK_EX);
+    return true;
 }
 
 /**
@@ -817,23 +828,40 @@ function qs_translation_remove_word(string $lang, string $dotKey): void {
  * @param string $projectPath the project's folder
  * @return array<string, array<string, string>> source => key => 'required' | 'optional'
  */
-function qs_site_translation_keys(string $projectPath): array {
+function qs_site_translation_keys(string $projectPath, ?bool &$complete = null): array {
     qs_site_keys_require();
 
     $projectPath = rtrim(str_replace('\\', '/', $projectPath), '/');
     $json = $projectPath . '/templates/model/json';
     $componentsDir = $json . '/components';
     $sources = [];
+    $complete = true;
+    $read = static function (string $path, bool $required = false) use (&$complete): ?array {
+        if (!$required && !file_exists($path) && !is_link($path)) {
+            return null;
+        }
+        $contents = @file_get_contents($path);
+        $data = is_string($contents) ? json_decode($contents, true) : null;
+        if (!is_array($data)) {
+            $complete = false;
+            return null;
+        }
+        return $data;
+    };
 
     // Pages: each structure file by its route, then every route's title and description.
     $pages = [];
     foreach (scanAllPageJsonFiles($projectPath) as $page) {
         $keys = [];
-        qs_site_keys_walk(loadJsonStructure($page['path']), $keys, $componentsDir, [], false);
+        qs_site_keys_walk($read($page['path'], true), $keys, $componentsDir, [], false);
+        foreach ($pages[$page['route']] ?? [] as $key => $need) {
+            qs_site_keys_add($keys, (string) $key, $need);
+        }
         $pages[$page['route']] = $keys;
     }
     $routesFile = $projectPath . '/routes.php';
-    $routes = is_file($routesFile) ? (static function (string $f) { return include $f; })($routesFile) : [];
+    $routes = file_exists($routesFile) ? (static function (string $f) { return @include $f; })($routesFile) : [];
+    if (!is_array($routes)) $complete = false;
     $routes = is_array($routes) ? flattenRoutes($routes) : [];
     foreach ($routes as $route) {
         $pages[$route] = $pages[$route] ?? [];
@@ -846,7 +874,7 @@ function qs_site_translation_keys(string $projectPath): array {
         }
     }
     // Page events: each route's chains, joined per event as both page shells join them.
-    $events = json_decode((string) @file_get_contents($projectPath . '/data/page-events.json'), true);
+    $events = $read($projectPath . '/data/page-events.json');
     foreach (is_array($events) ? $events : [] as $route => $byEvent) {
         if (!is_array($byEvent)) {
             continue;
@@ -866,19 +894,23 @@ function qs_site_translation_keys(string $projectPath): array {
 
     // The two layout structures.
     foreach (['menu', 'footer'] as $layout) {
-        if (is_file("$json/$layout.json")) {
+        if (file_exists("$json/$layout.json") || is_link("$json/$layout.json")) {
             $keys = [];
-            qs_site_keys_walk(loadJsonStructure("$json/$layout.json"), $keys, $componentsDir, [], false);
+            qs_site_keys_walk($read("$json/$layout.json", true), $keys, $componentsDir, [], false);
             $sources[$layout] = $keys;
         }
     }
 
     // Each component as its file stands: what it writes itself, and each enum option written into it.
-    $componentFiles = is_dir($componentsDir) ? (glob($componentsDir . '/*.json') ?: []) : [];
+    $componentFiles = is_dir($componentsDir) ? glob($componentsDir . '/*.json', GLOB_ERR) : [];
+    if ($componentFiles === false || (is_dir($componentsDir) && !is_readable($componentsDir))) {
+        $complete = false;
+        $componentFiles = [];
+    }
     sort($componentFiles, SORT_STRING);
     foreach ($componentFiles as $file) {
         $name = basename($file, '.json');
-        $template = loadJsonStructure($file);
+        $template = $read($file, true);
         $keys = [];
         if (is_array($template)) {
             $enums = is_array($template['__enums__'] ?? null) ? $template['__enums__'] : [];
@@ -902,9 +934,9 @@ function qs_site_translation_keys(string $projectPath): array {
     $consent = [];
     $generated = false;
     foreach (['consent-banner', 'consent-popup'] as $part) {
-        if (is_file("$json/$part.json")) {
+        if (file_exists("$json/$part.json") || is_link("$json/$part.json")) {
             $generated = true;
-            qs_site_keys_walk(loadJsonStructure("$json/$part.json"), $consent, $componentsDir, [], false);
+            qs_site_keys_walk($read("$json/$part.json", true), $consent, $componentsDir, [], false);
         }
     }
     if ($generated) {
@@ -913,7 +945,7 @@ function qs_site_translation_keys(string $projectPath): array {
 
     // The key each Media picture's alt holds (Media's own test of a key: QSMediaAlt.isKey()).
     $media = [];
-    $metadata = json_decode((string) @file_get_contents($projectPath . '/data/assets_metadata.json'), true);
+    $metadata = $read($projectPath . '/data/assets_metadata.json');
     foreach (is_array($metadata) ? $metadata : [] as $entry) {
         $alt = is_array($entry) && is_string($entry['alt'] ?? null) ? trim($entry['alt']) : '';
         if (strpos($alt, '__RAW__') !== 0 && Translator::isAttributeKey($alt)) {
@@ -924,7 +956,7 @@ function qs_site_translation_keys(string $projectPath): array {
     // An API's count sentences: the keys qs_api_count_strings() hands a served page.
     $api = [];
     require_once __DIR__ . '/apiRegistry.php';
-    foreach (qs_api_count_sentence_keys(qs_api_load_config($projectPath)) as $place) {
+    foreach (qs_api_count_sentence_keys($read(qs_api_config_path($projectPath)) ?? []) as $place) {
         qs_site_keys_add($api, $place['key'], 'required');
     }
 
@@ -932,16 +964,22 @@ function qs_site_translation_keys(string $projectPath): array {
     require_once __DIR__ . '/storageHelpers.php';
     require_once __DIR__ . '/privacyHelpers.php';
     $storage = [];
-    $storageRegistry = json_decode((string) @file_get_contents($projectPath . '/data/storage.json'), true);
+    $storageRegistry = $read($projectPath . '/data/storage.json');
     foreach (is_array($storageRegistry['items'] ?? null) ? $storageRegistry['items'] : [] as $id => $item) {
         qs_site_keys_add($storage, storageDescKey((string) $id), 'optional');
     }
     $privacy = [];
-    $privacyRegistry = json_decode((string) @file_get_contents($projectPath . '/data/privacy.json'), true);
+    $privacyRegistry = $read($projectPath . '/data/privacy.json');
     foreach (is_array($privacyRegistry['collectedData'] ?? null) ? $privacyRegistry['collectedData'] : [] as $id) {
         if (is_string($id) && $id !== '') {
             qs_site_keys_add($privacy, privacyLabelKey($id), 'optional');
             qs_site_keys_add($privacy, privacyPurposeKey($id), 'optional');
+        }
+    }
+
+    foreach ($privacyRegistry['hosts'] ?? [] as $host => $declaration) {
+        if (($declaration['kind'] ?? null) === 'third-party') {
+            qs_site_keys_add($privacy, privacyHostNameKey((string) $host), 'optional');
         }
     }
 

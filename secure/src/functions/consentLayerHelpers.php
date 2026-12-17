@@ -219,15 +219,18 @@ function consentRetentionSeedEntries(array $items): array {
         if ($retention === '' || in_array($retention, CONSENT_RETENTION_PRESETS, true)) {
             continue;
         }
-        $duration = consentRetentionDuration($retention);
-        if ($duration === null || isset($entries[$retention])) {
-            continue;
-        }
-        $entries[$retention] = ['key' => 'consent.policy.retention_' . $retention,
-            'word' => 'consent.duration.' . $duration['unit'] . ($duration['count'] === 1 ? '.one' : '.other'),
-            'params' => ['count' => $duration['count']]];
+        $entry = consentDurationSeedEntry('consent.policy.retention_' . $retention, $retention);
+        if ($entry !== null) $entries[$retention] = $entry;
     }
     return array_values($entries);
+}
+
+/** A policy's translated word for a stored duration. */
+function consentDurationSeedEntry(string $key, string $value): ?array {
+    $duration = consentRetentionDuration($value);
+    return $duration === null ? null : ['key' => $key,
+        'word' => 'consent.duration.' . $duration['unit'] . ($duration['count'] === 1 ? '.one' : '.other'),
+        'params' => ['count' => $duration['count']]];
 }
 
 /** Banner structure (array of one root node). */
@@ -442,9 +445,25 @@ const COOKIE_POLICY_RETIRED_CLASSES = ['qs-cookie-policy__disclaimer'];
  *
  * @return array<string, ?array> block id => node
  */
-function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn): array {
+function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn, array &$setterSeeds = []): array {
+    $hasSetter = false;
+    foreach ($items as $item) {
+        if (is_array($item) && ($item['scope'] ?? null) === 'cookie' && is_string($item['setBy'] ?? null) && $item['setBy'] !== '') {
+            $hasSetter = true;
+            break;
+        }
+    }
+    $setterHosts = [];
+    $privacy = [];
+    if ($hasSetter) {
+        require_once __DIR__ . '/privacyHelpers.php';
+        $privacy = loadPrivacyRegistry();
+        $setterHosts = storageCookieSetterHosts($privacy);
+    }
+
     // Table header row.
     $headCols = ['key', 'scope', 'category', 'retention', 'consent', 'description'];
+    if ($hasSetter) $headCols[] = 'set_by';
     $headCells = [];
     foreach ($headCols as $c) {
         $headCells[] = _cNode('th', [], [_cText('consent.policy.col_' . $c)]);
@@ -461,8 +480,8 @@ function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn): arr
     //
     // Composed HERE, at generation, from the live project id — never persisted
     // into the registry (see qs_storage_physical_key). There is no rename
-    // command, so a composed id cannot drift out from under a generated page;
-    // clone and import create NEW projects, which generate their own.
+    // command. A project copied under a new id rebinds its generated key cells
+    // without regenerating the rest of the page.
     ksort($items);
     $bodyRows = [];
     $anyPrefixed = false;
@@ -480,14 +499,32 @@ function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn): arr
         // in the page's language. The cell is drawn when any of the project's
         // languages holds a description; empty when none does.
         $hasDesc = storageItemHasDescription((string) $id, $item);
-        $bodyRows[] = _cNode('tr', [], [
+        $cells = [
             _cNode('td', ['class' => 'qs-cookie-policy__key'], [_cRaw($physical)]),
             _cNode('td', [], [_cRaw($scope)]),
             _cNode('td', [], [_cText('consent.category.' . $cat)]),
             _cNode('td', [], [consentRetentionCell($item['retention'] ?? '')]),
             _cNode('td', [], [_cText($consentKey)]),
             _cNode('td', [], $hasDesc ? [_cText(storageDescKey((string) $id))] : []),
-        ]);
+        ];
+        if ($hasSetter) {
+            $setter = $scope === 'cookie' ? ($item['setBy'] ?? '') : '';
+            $setterText = [];
+            if ($setter === 'site') {
+                $setterText[] = _cText('consent.policy.set_by_site');
+            } elseif ($setter !== '') {
+                $name = ($setterHosts[$setter] ?? null) === 'third-party' ? ($privacy['hosts'][$setter]['name'] ?? '') : '';
+                if ($name !== '') {
+                    $key = privacyHostNameKey($setter);
+                    $setterSeeds[$key] = ['key' => $key, 'text' => $name];
+                    $setterText[] = _cText($key);
+                } else {
+                    $setterText[] = _cRaw($setter);
+                }
+            }
+            $cells[] = _cNode('td', [], $setterText);
+        }
+        $bodyRows[] = _cNode('tr', [], $cells);
     }
 
     // What QuickSite itself keeps for a visitor, in the same table: outside the registry and the consent rule, and a
@@ -507,14 +544,16 @@ function cookiePolicyBlocks(array $items, array $oauthLinks, bool $layerOn): arr
                 $anyPrefixed = true;
             }
         }
-        $bodyRows[] = _cNode('tr', $entry['onlyWhenAsking'] ? ['data-consent-asks' => true] : [], [
+        $cells = [
             _cNode('td', ['class' => 'qs-cookie-policy__key'], [_cRaw($entry['name'])]),
             _cNode('td', [], [_cRaw($entry['scope'])]),
             _cNode('td', [], [_cText('consent.category.' . $entry['category'])]),
             _cNode('td', [], [_cText($entry['retention'])]),
             _cNode('td', [], [_cText('consent.policy.no')]),
             _cNode('td', [], [_cText($entry['description'])]),
-        ]);
+        ];
+        if ($hasSetter) $cells[] = _cNode('td', [], [_cText('consent.policy.set_by_site')]);
+        $bodyRows[] = _cNode('tr', $entry['onlyWhenAsking'] ? ['data-consent-asks' => true] : [], $cells);
     }
 
     // The table, or the line that stands for it. With no row at all the line says so: "declares" on purpose, as an
@@ -640,7 +679,8 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
     qs_small_write_send_refusal();
 
     $items = $registry['items'];
-    $blocks = cookiePolicyBlocks($items, consentOAuthLinks(), $layerOn);
+    $setterSeeds = [];
+    $blocks = cookiePolicyBlocks($items, consentOAuthLinks(), $layerOn, $setterSeeds);
     // The page carries values the author set elsewhere, so it is checked before any route or page is written.
     $unsafe = qs_first_unsafe_structure_param(array_values(array_filter($blocks)));
     if ($unsafe !== null) {
@@ -651,7 +691,7 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
     if ($plan['refused'] !== null) {
         return ['refused' => $plan['refused'], 'answer' => null];
     }
-    $seeded = policyWriteGeneration($segments, $plan, $blocks, 'consent.policy.title', consentRetentionSeedEntries($items));
+    $seeded = policyWriteGeneration($segments, $plan, $blocks, COOKIE_POLICY_GENERATOR, 'consent.policy.title', array_merge(consentRetentionSeedEntries($items), array_values($setterSeeds)));
     saveConsentConfig(array_merge(loadConsentConfig(), [
         'policyRoute'       => '/' . implode('/', $segments),
         'policyFingerprint' => policyBlocksFingerprint($blocks),
@@ -670,6 +710,7 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
         'asks'            => $asks,
         'consentParts'    => $layerOn,
         'languagesSeeded' => $seeded['languagesSeeded'],
+        'translationsRemoved' => $seeded['translationsRemoved'],
     ];
     if ($plan['olderPage']) {
         $answer['olderPage'] = true;
@@ -692,5 +733,124 @@ function cookiePolicyStale(): ?bool {
     if (!is_string($route) || trim($route, '/') === '' || !consentRouteExists($route) || !is_string($recorded) || $recorded === '') {
         return null;
     }
-    return policyBlocksFingerprint(cookiePolicyCurrentBlocks()) !== $recorded;
+    $blocks = cookiePolicyCurrentBlocks();
+    $parts = explode(':', $recorded, 2);
+    if (count($parts) === 2 && is_valid_project_name($parts[0])) {
+        if ($blocks['table'] !== null) {
+            cookiePolicyRebindKeys($blocks['table'], (string) PROJECT_NAME, $parts[0]);
+        }
+        $recorded = $parts[1];
+    }
+    return policyBlocksFingerprint($blocks) !== $recorded;
+}
+
+/** Change only the physical-name cells in a generated Cookies table. */
+function cookiePolicyRebindKeys(array &$table, string $source, string $target): bool {
+    require_once __DIR__ . '/runtimeHandoff.php';
+    if (($table['tag'] ?? null) !== 'table' || ($table['children'][1]['tag'] ?? null) !== 'tbody'
+        || !is_array($table['children'][1]['children'] ?? null)) {
+        return false;
+    }
+    $oldTheme = '__RAW__' . qs_theme_storage_key($source);
+    $oldPrefix = '__RAW__' . qs_storage_physical_key('', 'localStorage', $source);
+    $newPrefix = '__RAW__' . qs_storage_physical_key('', 'localStorage', $target);
+    $changed = false;
+    foreach ($table['children'][1]['children'] as &$row) {
+        $text = $row['children'][0]['children'][0]['textKey'] ?? null;
+        // A restyled key cell still has the generated scope and category beside it.
+        $scope = $row['children'][1]['children'][0]['textKey'] ?? null;
+        $category = $row['children'][2]['children'][0]['textKey'] ?? null;
+        if (($row['tag'] ?? null) !== 'tr' || !is_string($text)
+            || ($row['children'][0]['tag'] ?? null) !== 'td'
+            || (!in_array('qs-cookie-policy__key', policyNodeClasses($row['children'][0]), true)
+                && !(is_string($category) && str_starts_with($category, 'consent.category.')
+                    && in_array($scope, ['__RAW__cookie', '__RAW__localStorage', '__RAW__sessionStorage'], true)))) {
+            continue;
+        }
+        if ($text === $oldTheme && $scope === '__RAW__localStorage') {
+            $row['children'][0]['children'][0]['textKey'] = '__RAW__' . qs_theme_storage_key($target);
+        } elseif (str_starts_with($text, $oldPrefix)) {
+            $row['children'][0]['children'][0]['textKey'] = $newPrefix . substr($text, strlen($oldPrefix));
+        } else {
+            continue;
+        }
+        $changed = true;
+    }
+    unset($row);
+    return $changed;
+}
+
+/**
+ * Rebind the first generated table in a new copy. The fingerprint keeps the
+ * namespace in which it was recorded so staleness compares the same inputs
+ * even if the table has been restyled or its settings have since changed.
+ */
+function rebindCopiedCookiePolicy(string $projectPath, string $source, string $target): ?ApiResponse {
+    require_once __DIR__ . '/policyPageHelpers.php';
+    require_once __DIR__ . '/nodeParamPolicy.php';
+    require_once __DIR__ . '/quota.php';
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+    $config = loadConsentConfig($projectPath);
+    $route = $config['policyRoute'] ?? null;
+    if ($source === $target || !is_string($route)) {
+        return null;
+    }
+    $parsed = policyValidateRoute($route);
+    if ($parsed['error'] !== null) {
+        return null;
+    }
+    $path = policyLeafStructurePath($parsed['segments'], $projectPath);
+    $raw = is_file($path) ? @file_get_contents($path) : false;
+    $structure = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($structure)) {
+        return null;
+    }
+
+    $walk = static function (array &$node) use (&$walk, $source, $target): ?bool {
+        if (($node[POLICY_BLOCK_KEY] ?? null) === COOKIE_POLICY_GENERATOR . '.table') {
+            return cookiePolicyRebindKeys($node, $source, $target);
+        }
+        if (is_array($node['children'] ?? null)) {
+            foreach ($node['children'] as &$child) {
+                if (is_array($child) && ($changed = $walk($child)) !== null) {
+                    return $changed;
+                }
+            }
+        }
+        return null;
+    };
+    $changed = null;
+    if (policyIsSingleNode($structure)) {
+        $changed = $walk($structure);
+    } else {
+        foreach ($structure as &$node) {
+            if (is_array($node) && ($changed = $walk($node)) !== null) {
+                break;
+            }
+        }
+        unset($node);
+    }
+    if ($changed !== true) {
+        return null;
+    }
+    $unsafe = qs_first_unsafe_structure_param($structure);
+    if ($unsafe !== null) {
+        return qs_unsafe_structure_param_response($unsafe);
+    }
+
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    $fingerprint = $config['policyFingerprint'] ?? null;
+    if (!qs_small_write_guard($path, qs_json_size($structure, $flags, "\n"))
+        || !qs_json_write($path, $structure, $flags, LOCK_EX, "\n")) {
+        return qs_small_write_refused() ?? ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage('Failed to write the copied Cookies page');
+    }
+    if (is_string($fingerprint) && $fingerprint !== '' && !str_contains($fingerprint, ':')) {
+        $config['policyFingerprint'] = $source . ':' . $fingerprint;
+        if (!saveConsentConfig($config, $projectPath)) {
+            return qs_small_write_refused() ?? ApiResponse::create(500, 'server.file_write_failed')
+                ->withMessage('Failed to write the copied Cookies page settings');
+        }
+    }
+    return null;
 }

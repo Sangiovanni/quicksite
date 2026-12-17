@@ -132,6 +132,13 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             ->withMessage('Failed to clone project files');
     }
     
+    require_once SECURE_FOLDER_PATH . '/src/functions/consentLayerHelpers.php';
+    $policyRefusal = rebindCopiedCookiePolicy($targetPath, $sourceProject, $newName);
+    if ($policyRefusal !== null) {
+        qs_delete_tree_rollback($targetPath, 'cloneProject');
+        return $policyRefusal;
+    }
+
     // The clone's name, in its own file. The site itself is copied as it is: its
     // config.php and its translations (site.name, the text visitors read) are
     // the source's, for the clone's owner to change.

@@ -257,13 +257,7 @@ function qs_starting_texts_plan(array $entries): array
             if (!isValidTranslationKey($key) || isset($texts[$key]) || qs_starting_text_slot($data, $key) !== 'none') {
                 continue;
             }
-            if (is_string($entry['word'] ?? null)) {
-                $text = qs_starting_word($target['lang'], $entry['word'], is_array($entry['params'] ?? null) ? $entry['params'] : []);
-            } elseif (is_array($entry['byLanguage'] ?? null)) {
-                $text = qs_starting_text_in($entry['byLanguage'], $target['lang']);
-            } else {
-                $text = is_string($entry['text'] ?? null) ? trim($entry['text']) : null;
-            }
+            $text = qs_starting_entry_text($entry, $target['lang']);
             if ($text === null || $text === '') {
                 continue;
             }
@@ -275,6 +269,18 @@ function qs_starting_texts_plan(array $entries): array
         }
     }
     return $plan;
+}
+
+/** The text a starting entry supplies in one language. */
+function qs_starting_entry_text(array $entry, string $lang): ?string
+{
+    if (is_string($entry['word'] ?? null)) {
+        return qs_starting_word($lang, $entry['word'], is_array($entry['params'] ?? null) ? $entry['params'] : []);
+    }
+    if (is_array($entry['byLanguage'] ?? null)) {
+        return qs_starting_text_in($entry['byLanguage'], $lang);
+    }
+    return is_string($entry['text'] ?? null) ? trim($entry['text']) : null;
 }
 
 /**

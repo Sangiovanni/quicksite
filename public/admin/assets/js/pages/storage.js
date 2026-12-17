@@ -35,12 +35,6 @@
     // The retention presets, as the registry stores them. The generated cookie policy names the same list
     // (consentLayerHelpers.php CONSENT_RETENTION_PRESETS): the two change together.
     var RETENTION_PRESETS = ['session', '1d', '7d', '30d', '90d', '1y', 'persistent', 'signout'];
-    // A retention may also be a duration: a whole number from 1 to 9999 and a unit (days, weeks, months, years), stored
-    // as 13mo, 2w. The policy reads it by the same rule (consentLayerHelpers.php CONSENT_RETENTION_UNITS and
-    // consentRetentionDuration()): the two change together. Any other retention is a text a key already holds (typed
-    // before, or sent through the API), kept and shown as written; the dialog offers no free text.
-    var RETENTION_UNITS = ['d', 'w', 'mo', 'y'];
-    var RETENTION_DURATION = new RegExp('^([1-9][0-9]{0,3})(' + RETENTION_UNITS.join('|') + ')$');
 
     // The page's words are the `storage` section of the panel's words, which storage.php hands: each is read
     // by its key's whole path through QSPanelWords (core/panel-words.js).
@@ -54,20 +48,10 @@
         if (value === '__custom__') return QSPanelWords.t('storage.keyDialog.retentionCustom');
         return QSPanelWords.t('storage.retentionPresets.' + value);
     }
-    /** A duration unit's name in the unit list (days, weeks, months, years). */
-    function _retentionUnitName(unit) {
-        return QSPanelWords.t('storage.retentionUnitNames.' + unit);
-    }
-    /** A retention read as a duration: {count: 13, unit: 'mo'} for "13mo", else null. */
-    function _retentionDuration(value) {
-        var m = RETENTION_DURATION.exec(String(value || ''));
-        return m ? { count: parseInt(m[1], 10), unit: m[2] } : null;
-    }
     /** A key's retention as the panel shows it: a preset's word, a duration's counted word, or a held text as written. */
     function _retentionWord(retention) {
         if (RETENTION_PRESETS.indexOf(retention) !== -1) return _retentionOptionWord(retention);
-        var duration = _retentionDuration(retention);
-        return duration ? QSPanelWords.count('storage.retentionUnits.' + duration.unit, duration.count) : retention;
+        return QSDuration.word(retention);
     }
     var SAMESITE_OPTIONS = ['Lax', 'Strict', 'None'];
 
@@ -80,6 +64,7 @@
         defaultLanguage: DEFAULT_LANG,
         lang: DEFAULT_LANG,            // the language the page shows (the editing language)
         words: {},                     // {code: {id: description}}: each language read, as its pages show it
+        cookieSetters: {},
         builtIn: {},                   // {code: [entry]}: what QuickSite itself keeps, each language's texts as read
         filter: 'all',
     };
@@ -248,6 +233,17 @@
         });
     }
 
+    function _setterOptions() {
+        return state.cookieSetters[state.lang] || state.cookieSetters[state.defaultLanguage] || [];
+    }
+
+    function _setterWord(value) {
+        if (value === 'site') return QSPanelWords.t('storage.keyDialog.setBySite');
+        if (value === '') return QSPanelWords.t('storage.keyDialog.setByNone');
+        var option = _setterOptions().find(function (entry) { return entry.value === value; });
+        return option ? option.label : value;
+    }
+
     function _renderCard(item) {
         var card = QSDom.el('div', { class: 'storage-card' });
         var row = QSDom.el('div', { class: 'storage-card__row' });
@@ -270,6 +266,12 @@
         var physical = _renderPhysicalKey(item);
         if (physical) main.appendChild(physical);
 
+        if (item.scope === 'cookie' && item.setBy) {
+            main.appendChild(QSDom.el('div', {
+                class: 'storage-card__why',
+                text: QSPanelWords.t('storage.card.setBy', { name: _setterWord(item.setBy) }),
+            }));
+        }
         main.appendChild(_renderDescription(item));
         row.appendChild(main);
 
@@ -435,6 +437,7 @@
         var first = await _readLanguage(null);
         state.words = {};
         state.builtIn = {};
+        state.cookieSetters = {};
         if (first) {
             state.items = first.items;
             if (Array.isArray(first.scopes) && first.scopes.length) state.scopes = first.scopes;
@@ -445,12 +448,14 @@
             state.defaultLanguage = typeof first.defaultLanguage === 'string' && first.defaultLanguage ? first.defaultLanguage : answered;
             state.words[answered] = _descriptionsOf(first.items, answered);
             state.builtIn[answered] = _builtInOf(first);
+            state.cookieSetters[answered] = first.cookieSetters || [];
             var others = state.languages.filter(function (code) { return code !== answered; });
             var reads = await Promise.all(others.map(function (code) { return _readLanguage(code); }));
             reads.forEach(function (read, i) {
                 if (!read) return;
                 state.words[others[i]] = _descriptionsOf(read.items, others[i]);
                 state.builtIn[others[i]] = _builtInOf(read);
+                state.cookieSetters[others[i]] = read.cookieSetters || [];
             });
         } else {
             state.items = [];
@@ -554,7 +559,7 @@
      */
     function _renderRetentionField(held) {
         held = held || '';
-        var duration = _retentionDuration(held);
+        var duration = QSDuration.parse(held);
         // A preset first: 30d is a preset as well as a duration's form.
         var preset = RETENTION_PRESETS.indexOf(held) !== -1;
         var kept = held !== '' && !preset && !duration;
@@ -565,11 +570,11 @@
             return value === '__text__' ? QSPanelWords.t('storage.keyDialog.retentionKept', { text: held }) : _retentionOptionWord(value);
         });
         var number = QSDom.el('input', {
-            type: 'number', class: 'admin-input storage-retention-number', min: '1', max: '9999', step: '1', inputmode: 'numeric',
+            type: 'number', class: 'admin-input storage-retention-number', min: QSDuration.min, max: QSDuration.max, step: '1', inputmode: 'numeric',
             'aria-label': QSPanelWords.t('storage.keyDialog.retentionNumber'),
             value: duration ? String(duration.count) : '',
         });
-        var unit = _renderSelect(RETENTION_UNITS, duration ? duration.unit : 'd', _retentionUnitName);
+        var unit = _renderSelect(QSDuration.units, duration ? duration.unit : 'd', QSDuration.unitName);
         unit.classList.add('storage-retention-unit');
         unit.setAttribute('aria-label', QSPanelWords.t('storage.keyDialog.retentionUnit'));
         var durationRow = QSDom.el('div', { class: 'storage-retention-duration' }, [number, unit]);
@@ -585,9 +590,7 @@
             read: function () {
                 if (select.value === '__text__') return held;
                 if (select.value !== '__custom__') return select.value;
-                var typed = String(number.value).trim();
-                var count = /^[0-9]+$/.test(typed) ? parseInt(typed, 10) : 0;
-                return count >= 1 && count <= 9999 ? count + unit.value : null;
+                return QSDuration.fromParts(number.value, unit.value) || null;
             },
         };
     }
@@ -649,6 +652,14 @@
 
         // cookie-only conditional fields
         var cookieWrap = QSDom.el('div', { class: 'storage-cookie-fields' });
+        var heldSetter = (isEdit && item.setBy) || '';
+        var setterChoices = ['', 'site'].concat(_setterOptions().map(function (entry) { return entry.value; }));
+        if (setterChoices.indexOf(heldSetter) === -1) setterChoices.push(heldSetter);
+        var setterSelect = _renderSelect(setterChoices, heldSetter, _setterWord);
+        var setterLabel = _renderLabel(QSPanelWords.t('storage.keyDialog.setBy'));
+        setterSelect.id = 'storage-cookie-setter';
+        setterLabel.htmlFor = setterSelect.id;
+        cookieWrap.appendChild(_renderGroup(setterLabel, setterSelect));
         var domainInput = QSDom.el('input', { type: 'text', class: 'admin-input', placeholder: QSPanelWords.t('storage.keyDialog.cookieDomainPlaceholder'), value: (isEdit && item.domain) || '' });
         var pathInput = QSDom.el('input', { type: 'text', class: 'admin-input', placeholder: '/', value: (isEdit && item.path) || '' });
         var sameSiteSelect = _renderSelect(SAMESITE_OPTIONS, (isEdit && item.sameSite) || 'Lax');
@@ -702,6 +713,7 @@
             var descriptions = description.changes(isEdit);
             if (Object.keys(descriptions).length) body.description = descriptions;
             if (scopeSelect.value === 'cookie') {
+                if (setterSelect.value) body.setBy = setterSelect.value;
                 if (domainInput.value.trim()) body.domain = domainInput.value.trim();
                 if (pathInput.value.trim()) body.path = pathInput.value.trim();
                 body.secure = !!secureCb.checked;
@@ -1301,9 +1313,9 @@
      * appears, its sign only seen. Its second sentence names Update, so it shows where Update does.
      */
     function _renderCookiePageStale() {
-        return QSDom.el('div', { class: 'admin-alert admin-alert--warning admin-alert--icon storage-policy__stale', role: 'status' }, [
-            QSDom.el('span', { class: 'admin-alert__icon storage-policy__stale-icon', 'aria-hidden': 'true', text: '⚠' }),
-            QSDom.el('div', { class: 'storage-policy__stale-body' }, [
+        return QSDom.el('div', { class: 'admin-alert admin-alert--warning admin-alert--icon admin-alert--stale storage-policy__stale', role: 'status' }, [
+            QSDom.el('span', { class: 'admin-alert__icon', 'aria-hidden': 'true', text: '⚠' }),
+            QSDom.el('div', { class: 'admin-alert__body' }, [
                 QSDom.el('p', {}, [QSDom.el('strong', { text: QSPanelWords.t('storage.cookiePage.stale') })]),
                 _mark(QSDom.el('p', { text: QSPanelWords.t('storage.cookiePage.staleAction') }), 'generateCookiePolicy'),
             ]),

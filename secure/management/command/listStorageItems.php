@@ -92,12 +92,25 @@ foreach (consentBuiltInEntries(consentOAuthLinks(), consentAsksNow()) as $entry)
     ];
 }
 
+require_once SECURE_FOLDER_PATH . '/src/functions/privacyHelpers.php';
+$privacy = loadPrivacyRegistry();
+$cookieSetters = [];
+foreach (storageCookieSetterHosts($privacy) as $host => $kind) {
+    $host = (string) $host;
+    $label = $kind === 'third-party' ? (qs_translation_shown_word($lang, privacyHostNameKey($host)) ?? '') : '';
+    if ($label === '' && $kind === 'third-party') {
+        $label = $privacy['hosts'][$host]['name'] ?? '';
+    }
+    $cookieSetters[] = ['value' => $host, 'label' => $label !== '' ? $label : $host];
+}
+
 ApiResponse::create(200, 'success')
     ->withMessage(count($out) . ' storage item' . (count($out) === 1 ? '' : 's'))
     ->withData([
         'items'           => $out,
         'count'           => count($out),
         'builtIn'         => $builtIn,
+        'cookieSetters'   => $cookieSetters,
         'scopes'          => STORAGE_SCOPES,
         'categories'      => STORAGE_CATEGORIES,
         'lang'            => $lang,

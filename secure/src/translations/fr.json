@@ -54,6 +54,8 @@
             "title": "Politique des cookies",
             "intro": "Cette page liste ce que ce site garde dans votre navigateur.",
             "change_preferences": "Modifier mes préférences de cookies",
+            "col_set_by": "Défini par",
+            "set_by_site": "Ce site",
             "col_key": "Nom dans votre navigateur",
             "col_scope": "Stockage",
             "col_category": "Catégorie",

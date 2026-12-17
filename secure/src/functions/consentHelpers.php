@@ -33,13 +33,13 @@ require_once SECURE_FOLDER_PATH . '/src/functions/storageHelpers.php';
 
 const CONSENT_CONFIG_DEFAULTS = ['enabled' => false, 'policyRoute' => null, 'version' => 1, 'essentialBanner' => false];
 
-function getConsentConfigPath(): string {
-    return PROJECT_PATH . '/data/consent.json';
+function getConsentConfigPath(?string $projectPath = null): string {
+    return ($projectPath ?? PROJECT_PATH) . '/data/consent.json';
 }
 
 /** Load the consent config, merged over defaults. Missing/invalid → disabled. */
-function loadConsentConfig(): array {
-    $path = getConsentConfigPath();
+function loadConsentConfig(?string $projectPath = null): array {
+    $path = getConsentConfigPath($projectPath);
     if (!file_exists($path)) {
         return CONSENT_CONFIG_DEFAULTS;
     }
@@ -52,8 +52,8 @@ function loadConsentConfig(): array {
 }
 
 /** Persist the consent config. Creates data/ if missing. */
-function saveConsentConfig(array $config): bool {
-    $path = getConsentConfigPath();
+function saveConsentConfig(array $config, ?string $projectPath = null): bool {
+    $path = getConsentConfigPath($projectPath);
     $merged = array_merge(CONSENT_CONFIG_DEFAULTS, $config);
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     // The size check, write by write (it runs inside chains of helpers); a

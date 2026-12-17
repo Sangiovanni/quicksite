@@ -2,7 +2,7 @@ Each line is one element: its tag, then its classes after `.`. Indentation shows
 
 QuickSite writes each page as blocks, and a block with nothing to say is not on the page. On a page the site already had, the blocks sit among the site's own elements, inside its first `main`, which carries the page's class; a block keeps a class the site gave it.
 
-The cookie page. Its button and the row of the consent record are on it only on a site with a cookie banner, and show only while the banner asks visitors something. Its table has one row per stored key, then a row for each thing QuickSite itself keeps; with no row at all, the line `p.qs-cookie-policy__none` stands in its place:
+The cookie page. Its button and the row of the consent record are on it only on a site with a cookie banner, and show only while the banner asks visitors something. Its table has one row per stored key, then a row for each thing QuickSite itself keeps. A Set by column appears when a declared cookie names its setter; with no row at all, the line `p.qs-cookie-policy__none` stands in its place:
 
 ```
 main.container.qs-cookie-policy-page

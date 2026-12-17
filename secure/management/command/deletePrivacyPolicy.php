@@ -34,10 +34,11 @@ if (!is_string($route) || trim($route, '/') === '') {
 }
 
 $segments = array_values(array_filter(explode('/', trim($route, '/')), fn($s) => $s !== ''));
-$done = policyDeleteGenerated($segments, PRIVACY_POLICY_GENERATOR);
+$done = policyDeleteGenerated($segments, PRIVACY_POLICY_GENERATOR, $reg['pageNoticeSeed'] ?? null);
 
 $reg['privacyRoute'] = null;
 $reg['pageFingerprint'] = null;
+unset($reg['pageNoticeSeed']);
 savePrivacyRegistry($reg);
 // A removal, so the size check never refuses (marked above); answered like every
 // chain all the same (qs_small_write_guard).
@@ -46,5 +47,5 @@ qs_small_write_send_refusal();
 ApiResponse::create(200, 'success')
     ->withMessage($done['routeDeleted'] ? "Privacy-policy page deleted ($route)"
         : ($done['pageKept'] ? "Privacy-policy blocks removed from $route; the rest of the page stays" : "Cleared stale privacy-policy route ($route)"))
-    ->withData(['route' => $route, 'routeDeleted' => $done['routeDeleted'], 'pageKept' => $done['pageKept']])
+    ->withData(['route' => $route, 'routeDeleted' => $done['routeDeleted'], 'pageKept' => $done['pageKept'], 'translationsRemoved' => $done['translationsRemoved']])
     ->send();

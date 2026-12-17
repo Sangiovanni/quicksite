@@ -197,6 +197,10 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
         return qs_unsafe_structure_param_response($archiveFailure);
     }
 
+    $metadata = $zip->getFromName($projectFolder['prefix'] . 'export_info.json');
+    $metadata = is_string($metadata) ? json_decode($metadata, true) : null;
+    $sourceId = $metadata['project']['id'] ?? null;
+
     // The new project's name: the one sent, else the archive's own.
     $projectDisplayName = $sentName ?? importArchiveName($zip, $projectFolder);
     if ($projectDisplayName === null) {
@@ -290,6 +294,15 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             ->withMessage('Failed to write the project name');
     }
     
+    if (is_string($sourceId) && is_valid_project_name($sourceId)) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/consentLayerHelpers.php';
+        $policyRefusal = rebindCopiedCookiePolicy($projectPath, $sourceId, $projectName);
+        if ($policyRefusal !== null) {
+            qs_delete_tree_rollback($projectPath, 'importProject');
+            return $policyRefusal;
+        }
+    }
+
     // BIRTH-WRITE: an imported archive's config/members.json is UNTRUSTED
     // input — it could name any owner and any roster (a membership-hijack plant),
     // or be absent entirely (an ownerless, inaccessible project). Discard whatever

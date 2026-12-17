@@ -60,7 +60,7 @@ if (isset($registry['items'][$id])) {
         ->send();
 }
 
-$result = validateStorageItem($id, $params);
+$result = validateStorageItem($id, $params, true);
 if (!empty($result['errors'])) {
     ApiResponse::create(400, 'validation.invalid')
         ->withMessage('Invalid storage item — see errors')

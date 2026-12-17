@@ -83,6 +83,10 @@ function qs_first_run_copy_project(string $source, string $userId): ?string {
     $to = SECURE_FOLDER_PATH . '/projects/' . $id;
     $ok = qs_copy_tree($from, $to, ['backups', 'exports', 'qs_build'])['ok']
         && qs_project_name_write($to, qs_project_display_name($source));
+    if ($ok) {
+        require_once __DIR__ . '/consentLayerHelpers.php';
+        $ok = rebindCopiedCookiePolicy($to, $source, $id) === null;
+    }
     // A roster or its lock carried over would make the copy someone else's: the
     // source has none (that is why it is copied), but a stale lock is not ours.
     @unlink($to . '/config/members.json.lock');

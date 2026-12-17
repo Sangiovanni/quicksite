@@ -190,6 +190,9 @@ function savePrivacyRegistry(array $reg): bool {
     }
     if (is_string($reg['pageFingerprint'] ?? null) && $reg['pageFingerprint'] !== '') {
         $out['pageFingerprint'] = $reg['pageFingerprint'];
+        if (is_array($reg['pageNoticeSeed'] ?? null)) {
+            $out['pageNoticeSeed'] = $reg['pageNoticeSeed'];
+        }
     }
 
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;

@@ -219,21 +219,7 @@
 .storage-policy__rebuild { margin-top: 10px; font-size: 13px; }
 /* The warning beside Generate and Update: the alert's own bottom margin gives way to the buttons' gap. */
 .storage-policy__warning { margin: 10px 0 0; font-size: 13px; }
-/* The page no longer matches the settings: a warning box right above the buttons, set apart from the warning
-   beside it by its solid edge, its sign, and its text in the page's own colour (contrast carries the weight, as in
-   admin.css's .admin-alert__note). The sign keeps its width; the text wraps beside it at any width. The Privacy
-   page's .privacy-page-stale is its twin. */
-.storage-policy__stale {
-    margin: 10px 0 0;
-    border: 1px solid var(--admin-warning);
-    border-left-width: 4px;
-    color: var(--admin-text);
-    font-size: 13px;
-}
-.storage-policy__stale-icon { color: var(--admin-warning); font-size: 16px; line-height: 20px; text-align: center; }
-.storage-policy__stale-body { flex: 1 1 auto; min-width: 0; }
-.storage-policy__stale-body p { margin: 0; }
-.storage-policy__stale-body p + p { margin-top: 2px; }
+.storage-policy__stale { margin: 10px 0 0; }
 .storage-policy__actions {
     display: flex;
     flex-wrap: wrap;

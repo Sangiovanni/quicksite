@@ -106,6 +106,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/api.js` | `QuickSiteAPI.request` + `upload`; announces each answered command on the page (`quicksite:command-answered`: its name, whether it succeeded, the project and its sender's mark, nothing it carried or answered); in-memory session token sent with the session cookie (`setTokenSource` seam for embedders); keeps the write allowance current from each answer's headers (`getWriteRate`, `countsAsWrite`) and emits `quicksite:write-rate`. A request still out when the page leaves, a reload included, answers `client.network_error` like any failed request, without a console error. A command answers an envelope, so an empty 2xx, a 204 included, answers `client.empty_response`: it came from something in between, and it is never read as a success. The account door's client: `accountDoor(name, fields)` (a POST of JSON to `/management/account/<name>`, with the page's token when it has one; a promise of `{ok, status, data}`, never a rejection), `doorSays(result, own)` (the sentence for an answer: the page's own word for its code, else the panel's `door` word, else the answer's `message`) and `assignedLogin` (`keep()`, `read()`, `forget()`: the username just assigned, kept in this browser, §6). |
 | `js/core/utils.js` | `QuickSiteUtils`: toasts, the panel's one modal (`openModal()`, which its questions `confirm()` and `prompt()` and every dialog a page draws are drawn in: *Dialogs* below) and where a list or popup a control opens is drawn (`popupHost()`: the dialog's layer the control sits in, else the page's body), escaping, prefs storage, pending messages, a storage key's fixed prefix and its chip (`storageKeyPrefix()`, `renderStorageKeyPrefixChip()`: §9.10). |
 | `js/core/storage-keys.js` | Constants for the panel's localStorage / sessionStorage keys (`window.QuickSiteStorageKeys`); the admin language's key, `quicksite_admin_lang`, is written in `layout.php` (§6). |
+| `js/core/duration.js` | `window.QSDuration` reads, validates and names the retention durations on the Storage and Privacy pages. |
 | `js/core/dom.js` | `window.QSDom`: shared `el()` element factory + `svgIcon()` + `icon(name)` (the panel's named icons: one map of names to drawings, each built with `createElementNS` in the text's colour; a new icon is one entry) + `tableWrapper()` (the scroller of a table of the panel) + `clear()` + `setSelectPlaceholder()` (resets a `<select>` to a single placeholder option) — the createElement/textContent idiom for dynamic DOM — and `followPointer()`, the one drag routine of the panel's handles (the editor's options panel, the device frame's edges), on pointer events, and `rememberFocus()` / `byFocusKey()`, which give the focus back to a control a redraw put in place of the one that held it. Loaded in `<head>` so page scripts can use it at parse time. |
 | `js/core/controls.js` | `window.QSControls`: the panel's edit, delete and close controls, one look each (*Edit, delete and close: one look each*, below): `edit()` and `bin()` (an item's pencil and bin), `close()` (a dialog's ×), `removeRow()` (the small × of a form row), and `drawIcons()`, which gives a template's `data-qs-icon` buttons their icon once the page has loaded. Every icon is `QuickSiteUtils.ICON_PATHS`'. Loaded in `<head>`. |
 | `js/core/bubble.js` + `css/bubble.css` | The panel's hover bubble: every `title` in the panel shows through it (*Tooltips* below). Loaded in `<head>`; exposes nothing — it listens on the document. |
@@ -3542,7 +3543,11 @@ or sent through `addStorageItem` / `editStorageItem`, which accept any) shows it
 its dialog opens on that text, kept by a save. A key may have no retention: the list's first
 choice, **— None**, is the dialog's choice for a key that has none, and a save of it stores none
 (`editStorageItem` replaces the item whole); a new key starts on **Session**. Picking `cookie` scope reveals
-`domain` / `path` / `secure` / `sameSite`. `consentRequired` is derived —
+`domain` / `path` / `secure` / `sameSite` and **Set by**. Choose **Unspecified**,
+**This site**, or a server declared under **Outside servers** in Privacy. The card
+shows the setter when supplied. If a server declaration is removed, its address
+stays on the card and remains the selected option when editing that cookie.
+`consentRequired` is derived —
 `essential` never needs consent; everything else does. Commands:
 `listStorageItems` / `addStorageItem` / `editStorageItem` / `deleteStorageItem`.
 A card's pencil opens the item dialog, in the panel's one modal (§5.1): the × at its
@@ -3791,10 +3796,16 @@ that no banner was created and why. *No banner* does not mean *nothing to disclo
 third-party embeds and scripts you wrote yourself are not in the registry and a banner
 never gated them, which is a reason to keep a Cookies page.
 
+When a policy is updated or deleted, QuickSite removes starting words its
+generated blocks no longer need if the site uses them nowhere else and their
+text still matches the starting text. An unreadable source keeps the words.
+
 **The Cookies page.** A section of its own, at the top of the page, writes a
-deterministic page listing what the site keeps in a visitor's browser
-(`generateCookiePolicy`, and nothing else: the banner and the popup are the
-*Consent layer* dialog's). Its intro: *A page listing what your site keeps in a
+deterministic page listing what the site keeps in a visitor's browser. The table
+adds a **Set by** column when a declared cookie names a setter. It shows **This
+site** for cookies marked that way and for entries QuickSite itself keeps, the
+outside server's name or address where specified, and an empty cell otherwise.
+The *Consent layer* dialog writes the banner and the popup. Its intro: *A page listing what your site keeps in a
 visitor's browser: the keys declared below and what QuickSite itself keeps. The
 consent banner, when one shows, links to it.* The section is drawn for a role that
 may read the consent status (`getConsentStatus`); a status that cannot be read is
@@ -3946,21 +3957,22 @@ site sends *out* — to the APIs in the registry and to sign-in providers — an
 server outside the site that it names, what its pages load from or link to. It sits
 beside the storage registry under the **Compliance** menu group and mirrors its
 shape: a per-project registry (`data/privacy.json`) reconciled against a live scan,
-the settings a privacy page is written from, then a generated page.
+the generated page and the settings it is written from.
 
 The page's sections, from the top:
 
 | Section | What it holds | What it sends |
 |---|---|---|
+| *Privacy page* | the page: its route, **Generate** or **Update**, **Delete**, and its out-of-date alert | `generatePrivacyPolicy`, `deletePrivacyPolicy` |
 | The coverage summary | how much of what the scan found is declared (*Coverage*, below) | nothing |
 | *Who runs this site* | who operates the site, and how to reach them | `setPrivacyOperator` |
 | *What our servers keep* | what the privacy page says of the servers' logs | `setPrivacyLogs` |
-| *Supervisory authority* | the authority a visitor can complain to | `setPrivacyAuthority` |
-| *Privacy page* | the page: its route, **Generate** or **Update**, **Delete**, and what it leaves out | `generatePrivacyPolicy`, `deletePrivacyPolicy`, `setPrivacyCookieSection` |
 | *Data collected* | what the site collects, a card each | `setCollectedDatum`, `deleteCollectedDatum` |
-| *Outside servers* | every server outside the site that the site names, and how each is declared | `setPrivacyHost` |
-| *Detected sign-in* | the OAuth and magic-link sign-in found on the site | nothing |
 | *Endpoints sending data* | each field the API registry's endpoints send, and the datum it counts as | `setPrivacyMapping` |
+| *Detected sign-in* | the OAuth and magic-link sign-in found on the site | nothing |
+| *What this site keeps in your browser* | whether the generated page includes this section and whether it links to a Cookies page | `setPrivacyCookieSection` |
+| *Outside servers* | every server outside the site that the site names, and how each is declared | `setPrivacyHost` |
+| *Supervisory authority* | the authority a visitor can complain to | `setPrivacyAuthority` |
 
 *Who runs this site* and *What our servers keep* are forms, each with one **Save**,
 whose refusal stays in the form's error line in the server's words; the authority's
@@ -3974,7 +3986,7 @@ that already shows such a word shows an edit of it live; any other setting reach
 the page when it is generated again, and the *Privacy page* section says when the
 page no longer matches.
 
-**What it scans.** The *Endpoints sending data* section, last on the page, reads the
+**What it scans.** The *Endpoints sending data* section reads the
 API registry (`data/api-endpoints.json`) and
 enumerates every outbound field — an **atom** = a `(endpoint, field)` pair drawn
 from each endpoint's declared `parameters` + `requestSchema` (response schemas are
@@ -4154,7 +4166,7 @@ already gone.* Then:
 - **The stale line**, *This page no longer matches your settings.*, while the blocks
   a generation would write now differ from those the last one wrote
   (`getPrivacyStatus`' `stale`): a datum added or deleted, a field mapped, a server
-  declared, a setting saved, the box below ticked, a sign-in provider wired.
+  declared, a setting saved, the browser-storage box ticked, a sign-in provider wired.
 - **The older-page line**, after a generation on a page an earlier generation wrote
   whole: *This page was written whole by an earlier generation, whose headings this
   one does not recognise. Tick “Rebuild the whole page” and update once: the page
@@ -4162,7 +4174,8 @@ already gone.* Then:
 - **Under Update**, the hint: *Update writes each block of the page again where it
   stands, its class kept: what you add between the blocks stays, what you add inside
   a block is rewritten. Labels and purposes show live, with no update.*
-- **Leave out the section “What this site keeps in your browser”**, a box sent as it
+
+In *What this site keeps in your browser*, **Leave out the section “What this site keeps in your browser”**, a box sent as it
   is ticked or unticked (`setPrivacyCookieSection`, `omit` or `auto`), and under it
   what the page does: *The page leaves out its section “What this site keeps in
   your browser” (set by you).*, *Cookies page at /cookies: the section “What this site keeps in your

@@ -236,6 +236,7 @@
             "staleAction": "Press Update to write it again from your settings."
         },
         "cookies": {
+            "title": "What this site keeps in your browser",
             "omitted": "The page leaves out its section “What this site keeps in your browser” (set by you).",
             "detected": "Cookies page at {route}: the section “What this site keeps in your browser” links to it whenever the page has that section.",
             "none": "No Cookies page yet: the privacy page's section on what the site keeps in your browser links to none. You can generate one on the Storage page."
@@ -271,6 +272,7 @@
             "nameLanguage": "Language of the name"
         },
         "hosts": {
+            "hint": "This section covers every source and link that leads outside the site’s own server.",
             "title": "Outside servers",
             "empty": "The site names no outside server.",
             "thirdParty": "third party",
@@ -2409,6 +2411,7 @@
             }
         },
         "card": {
+            "setBy": "Set by {name}",
             "needsConsent": "needs consent",
             "noConsent": "no consent",
             "keeps": "keeps: {retention}",
@@ -2416,6 +2419,9 @@
             "storedAsTitle": "Every project on this host shares one browser-storage origin, so qs.js prefixes each key with the project id. This is the name you will find in the browser’s developer tools."
         },
         "keyDialog": {
+            "setBy": "Set by",
+            "setBySite": "This site",
+            "setByNone": "Unspecified",
             "titleAdd": "Add storage key",
             "titleEdit": "Edit \"{id}\"",
             "titleDeclare": "Declare \"{id}\"",
@@ -2424,9 +2430,9 @@
             "prefixTitle": "Added automatically. Every project on this host shares one browser-storage origin, so qs.js prefixes each key with the project id. You do not type this part, and the registry does not store it.",
             "keyHint": {
                 "prefixed": "The storage key as written in code. No spaces. The greyed prefix is added by qs.js and is what you will find in devtools; you type only the part after it, and only that part is stored here. The value is provided by the visitor at runtime — never stored here.",
-                "cookie": "The storage key as written in code. No spaces. Cookies are not prefixed — a cookie is written under exactly this name. The value is provided by the visitor at runtime — never stored here.",
+                "cookie": "QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. Enter that exact name. No spaces. The value comes from the visitor at runtime and is never stored here.",
                 "declarePrefixed": "Found in the build by the scan — declaring it adds it to the registry. The greyed prefix is added by qs.js and is what you will find in devtools; you type only the part after it, and only that part is stored here. The value is provided by the visitor at runtime — never stored here.",
-                "declareCookie": "Found in the build by the scan — declaring it adds it to the registry. Cookies are not prefixed — a cookie is written under exactly this name. The value is provided by the visitor at runtime — never stored here."
+                "declareCookie": "The scan found this cookie on the site. QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. Enter that exact name. No spaces. The value comes from the visitor at runtime and is never stored here."
             },
             "scope": "Scope",
             "category": "Category",

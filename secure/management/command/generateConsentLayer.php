@@ -146,6 +146,7 @@ qs_small_write_send_refusal();
 // 4. The cookie page follows: its blocks written again, so the parts a site that asks needs are on it now.
 $policyRefreshed = false;
 $policyBlocks = null;
+$translationsRemoved = [];
 $policySegments = $policyRoute !== null ? policyValidateRoute($policyRoute) : null;
 if ($policySegments !== null && $policySegments['error'] === null && consentRouteExists($policyRoute)) {
     $policyPage = policyReadLeaf($policySegments['segments']);
@@ -154,6 +155,7 @@ if ($policySegments !== null && $policySegments['error'] === null && consentRout
         if ($refreshed['refused'] === null) {
             $policyRefreshed = true;
             $policyBlocks = $refreshed['answer']['blocks'];
+            $translationsRemoved = $refreshed['answer']['translationsRemoved'];
         }
     }
 }
@@ -169,6 +171,7 @@ $answer = [
     'asks'            => $asks,
     'essentialBanner' => !empty($saved['essentialBanner']),
     'policyRefreshed' => $policyRefreshed,
+    'translationsRemoved' => $translationsRemoved,
 ];
 if ($policyBlocks !== null) {
     $answer['policyBlocks'] = $policyBlocks;
