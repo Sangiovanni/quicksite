@@ -524,6 +524,117 @@
                                                         ]
                                                     }
                                                 ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__preservePalette"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__boolean"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Keep the current light and dark palette when the submitted stylesheet is nonempty and contains no variables in either theme scope."
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "dl",
+                                                        "params": {
+                                                            "class": "command-facts"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.default"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__true"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dt",
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.example"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "dd",
+                                                                "children": [
+                                                                    {
+                                                                        "tag": "code",
+                                                                        "children": [
+                                                                            {
+                                                                                "textKey": "__RAW__false"
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         ]
                                     },
@@ -563,7 +674,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Style file updated successfully\",\n  \"data\": {\n    \"file\": \"public/style/style.css\",\n    \"project_file\": \"public/style/style.css\",\n    \"new_size\": 1234,\n    \"old_size\": 1200,\n    \"backup_content\": \"/* old content */\",\n    \"modified\": \"2025-12-03 10:35:20\"\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Style file updated successfully\",\n  \"data\": {\n    \"file\": \"public/style/style.css\",\n    \"project_file\": \"public/style/style.css\",\n    \"new_size\": 1234,\n    \"old_size\": 1200,\n    \"palette_preserved\": true,\n    \"backup_content\": \"/* old content */\",\n    \"modified\": \"2025-12-03 10:35:20\"\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -710,6 +821,30 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
+                                                                "textKey": "__RAW__500.server.lock_failed"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dd",
+                                                "params": {
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Could not acquire the stylesheet lock"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "dt",
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "children": [
+                                                            {
                                                                 "textKey": "__RAW__400.validation.invalid_type"
                                                             }
                                                         ]
@@ -769,7 +904,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Completely replaces style.css content; an empty content leaves the site with no style at all. Response includes backup_content for manual rollback if needed. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses."
+                                                "textKey": "__RAW__A nonempty stylesheet without variables in :root or [data-theme=\"dark\"] keeps the current palette by default. Variables in either scope make the submitted palette authoritative. Set preservePalette to false for an exact replacement. Empty or whitespace-only content empties the stylesheet. The response includes palette_preserved and backup_content, and the size and scan apply to the stored CSS. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses."
                                             }
                                         ]
                                     }

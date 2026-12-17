@@ -297,7 +297,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"items\": \"[{id, scope, category, description?, retention?, consentRequired, ...}]\",\n    \"count\": 0,\n    \"builtIn\": \"[{id: theme|record|oauth_session|oauth_user, name, scope, category, retention, description}]\",\n    \"scopes\": [\n      \"localStorage\",\n      \"sessionStorage\",\n      \"cookie\"\n    ],\n    \"categories\": [\n      \"essential\",\n      \"functional\",\n      \"analytics\",\n      \"marketing\"\n    ],\n    \"lang\": \"fr\",\n    \"defaultLanguage\": \"en\",\n    \"languages\": [\n      \"en\",\n      \"fr\"\n    ],\n    \"languageNames\": {\n      \"en\": \"English\",\n      \"fr\": \"Français\"\n    }\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"items\": \"[{id, scope, category, description?, retention?, setBy?, consentRequired, ...}]\",\n    \"count\": 0,\n    \"builtIn\": \"[{id: theme|record|oauth_session|oauth_user, name, scope, category, retention, description}]\",\n    \"cookieSetters\": \"[{value: server name, label: display name in lang}]\",\n    \"scopes\": [\n      \"localStorage\",\n      \"sessionStorage\",\n      \"cookie\"\n    ],\n    \"categories\": [\n      \"essential\",\n      \"functional\",\n      \"analytics\",\n      \"marketing\"\n    ],\n    \"lang\": \"fr\",\n    \"defaultLanguage\": \"en\",\n    \"languages\": [\n      \"en\",\n      \"fr\"\n    ],\n    \"languageNames\": {\n      \"en\": \"English\",\n      \"fr\": \"Français\"\n    }\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -359,7 +359,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__consentRequired is derived (essential => false, else => true), never stored. The key VALUE is provided by the site visitor at runtime; the registry never holds it. Each language keeps its own description: an item is answered with description {lang: text} for the language asked, and without description when that language has none (another language's word is never answered in its place). On a one-language project the word is the one its pages read (default.json). builtIn lists what QuickSite itself keeps in a visitor's browser for this site, outside the registry and the consent rule, each only while it is kept: theme, the theme switch's key qs-theme-<projectId> in local storage, while the project's theme mode and its visitor toggle are both on (setThemeMode); record, the consent record cookie qsp_<projectId>_consent_prefs, while the site asks its visitors something (the consent layer on, and something to ask); oauth_session and oauth_user, the sign-in's two cookies, while a sign-in provider is offered. Each is essential, its name the one a browser shows, its retention and description the site's words in lang where it has them and QuickSite's otherwise. No command writes them: it is the one list the generated cookie page's table and the privacy page's browser section read."
+                                                "textKey": "__RAW__For a cookie that names its setter, setBy is site or the server name. cookieSetters lists the declared outside servers and their labels in lang. A saved setter whose declaration is gone stays in setBy. consentRequired is derived (essential => false, else => true), never stored. The key VALUE is provided by the site visitor at runtime; the registry never holds it. Each language keeps its own description: an item is answered with description {lang: text} for the language asked, and without description when that language has none (another language's word is never answered in its place). On a one-language project the word is the one its pages read (default.json). builtIn lists what QuickSite itself keeps in a visitor's browser for this site, outside the registry and the consent rule, each only while it is kept: theme, the theme switch's key qs-theme-<projectId> in local storage, while the project's theme mode and its visitor toggle are both on (setThemeMode); record, the consent record cookie qsp_<projectId>_consent_prefs, while the site asks its visitors something (the consent layer on, and something to ask); oauth_session and oauth_user, the sign-in's two cookies, while a sign-in provider is offered. Each is essential, its name the one a browser shows, its retention and description the site's words in lang where it has them and QuickSite's otherwise. No command writes them: it is the one list the generated cookie page's table and the privacy page's browser section read."
                                             }
                                         ]
                                     }
@@ -432,7 +432,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Declare a new storage key in the project registry. id is the key name; scope + category required. Cookie scope accepts domain/path/secure/sameSite. description is each language's own word, as a {lang: text} map."
+                                                "textKey": "__RAW__Declare a new storage key in the project registry. id is the key name; scope + category required. Cookie scope accepts domain/path/secure/sameSite/setBy. description is each language's own word, as a {lang: text} map."
                                             }
                                         ]
                                     },
@@ -918,6 +918,67 @@
                                                                 },
                                                                 "children": [
                                                                     {
+                                                                        "textKey": "__RAW__setBy"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Cookie only. Use site for this site, or the name or an address of a declared outside server. Empty or omitted clears the disclosure. On edit an existing outside setter may be kept even if its declaration is gone."
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
                                                                         "textKey": "__RAW__domain"
                                                                     }
                                                                 ]
@@ -1274,7 +1335,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__A field is refused; errors[] names each with its reason, and what it expects where that applies: the id (whitespace, or the reserved name; for a cookie, a ;, , or = in it, or a name starting with qs_ or qsp_, reason reserved), scope, category, description (a language that is not one of the project's: reason not_a_project_language, allowed listing them), retention or sameSite. Nothing was written."
+                                                        "textKey": "__RAW__A field is refused; errors[] names each with its reason, and what it expects where that applies: the id (whitespace, or the reserved name; for a cookie, a ;, , or = in it, or a name starting with qs_ or qsp_, reason reserved), scope, category, description (a language that is not one of the project's: reason not_a_project_language, allowed listing them), retention, setBy or sameSite. Nothing was written."
                                                     }
                                                 ]
                                             },
@@ -1970,6 +2031,67 @@
                                                                 },
                                                                 "children": [
                                                                     {
+                                                                        "textKey": "__RAW__setBy"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-type"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "__RAW__string"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "tag": "span",
+                                                                "params": {
+                                                                    "class": "command-param-required"
+                                                                },
+                                                                "children": [
+                                                                    {
+                                                                        "textKey": "commands.labels.optional"
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-description",
+                                                            "lang": "en"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__Cookie only. Use site for this site, or the name or an address of a declared outside server. Empty or omitted clears the disclosure. On edit an existing outside setter may be kept even if its declaration is gone."
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "li",
+                                                "params": {
+                                                    "class": "command-param"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "p",
+                                                        "params": {
+                                                            "class": "command-param-head"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "tag": "code",
+                                                                "params": {
+                                                                    "class": "command-param-name"
+                                                                },
+                                                                "children": [
+                                                                    {
                                                                         "textKey": "__RAW__retention"
                                                                     }
                                                                 ]
@@ -2304,7 +2426,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Cookie-only fields (domain, path, secure, sameSite) are read when scope is cookie, and dropped otherwise. renamedFrom holds the old id after a rename and null otherwise. A rename carries every language's description to the new key. item.description echoes the words written."
+                                                "textKey": "__RAW__Cookie-only fields (domain, path, secure, sameSite, setBy) are read when scope is cookie, and dropped otherwise. renamedFrom holds the old id after a rename and null otherwise. A rename carries every language's description to the new key. item.description echoes the words written."
                                             }
                                         ]
                                     }
@@ -3418,7 +3540,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"categories\": \"[declared non-essential categories]\",\n    \"languagesSeeded\": \"{lang: keysAdded}\",\n    \"languagesFailed\": \"[\\\"fr\\\"] (present only when a translation file could not be written; the layer is written)\",\n    \"policyRoute\": \"string|null\",\n    \"enabled\": true,\n    \"version\": \"int (the consent version now)\",\n    \"askedAgain\": \"bool\",\n    \"asks\": \"bool (whether the site asks its visitors anything: false means no banner shows)\",\n    \"essentialBanner\": \"bool (the answer stored)\",\n    \"policyRefreshed\": \"bool (the cookie page's blocks were written again)\",\n    \"policyBlocks\": \"{id: written|replaced|removed|absent} (present only when policyRefreshed is true: what happened to each of the cookie page's blocks, as generateCookiePolicy answers blocks)\"\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"translationsRemoved\": [],\n    \"categories\": \"[declared non-essential categories]\",\n    \"languagesSeeded\": \"{lang: keysAdded}\",\n    \"languagesFailed\": \"[\\\"fr\\\"] (present only when a translation file could not be written; the layer is written)\",\n    \"policyRoute\": \"string|null\",\n    \"enabled\": true,\n    \"version\": \"int (the consent version now)\",\n    \"askedAgain\": \"bool\",\n    \"asks\": \"bool (whether the site asks its visitors anything: false means no banner shows)\",\n    \"essentialBanner\": \"bool (the answer stored)\",\n    \"policyRefreshed\": \"bool (the cookie page's blocks were written again)\",\n    \"policyBlocks\": \"{id: written|replaced|removed|absent} (present only when policyRefreshed is true: what happened to each of the cookie page's blocks, as generateCookiePolicy answers blocks)\"\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -3600,7 +3722,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Idempotent. The consent rule only applies once this enables the layer: then a value the site's storage verbs store is written, read and kept only while the visitor consents to its key's category (an essential key always, an undeclared one never), and a refused category's declared keys are deleted from the browser when the choice refuses it and at every page load. A consent counts only while its category's fingerprint - the consent version and the category's declared keys - is the one recorded with the choice, so a key added to, moved into or out of, or removed from a category asks the visitor again for that category. The page carries the fingerprints (a build precomputes them: rebuild after a registry change). Once generated, the layer stays on: no command turns it off, so a site that declares a non-essential key keeps asking its visitors. A site that declares only essential keys has nothing to ask and shows no banner unless essentialBanner asks for one; the answer says so through asks, and the message states it. On such a site qs.js removes a visitor's consent record at each page load, as the policy no longer lists that cookie: a choice an author's own script makes through QS.setConsent() lasts until the next page load and fails towards no consent, and declaring the key or setting essentialBanner keeps it. A consent system of the author's own, with its own cookie, is untouched. That is no off switch: the rule still holds there (an undeclared key is still refused), both structure files are still written, and declaring a non-essential key brings the banner and its popup row back by itself, on the next page load, with no generation again (a build at its next build). The page reads this from window.QS_CONSENT's asks. askAgain is accepted on such a site and raises the version, with nobody to ask until a banner shows. The cookie page follows the same way: its consent parts, written while the layer is on, show while the site asks and hide while it asks nothing, at each page load. Running this again refreshes the banner and the popup, writes the cookie page's blocks again, and leaves the layer on. It does not need generateCookiePolicy before or after it. Drives the /admin/storage \"Generate consent layer\" button, its \"Ask visitors again\" box and its \"Create a banner anyway\" box."
+                                                "textKey": "__RAW__When a Cookies page is refreshed, translationsRemoved lists the unchanged starting words removed, by translation file name without its extension. Idempotent. The consent rule only applies once this enables the layer: then a value the site's storage verbs store is written, read and kept only while the visitor consents to its key's category (an essential key always, an undeclared one never), and a refused category's declared keys are deleted from the browser when the choice refuses it and at every page load. A consent counts only while its category's fingerprint - the consent version and the category's declared keys - is the one recorded with the choice, so a key added to, moved into or out of, or removed from a category asks the visitor again for that category. The page carries the fingerprints (a build precomputes them: rebuild after a registry change). Once generated, the layer stays on: no command turns it off, so a site that declares a non-essential key keeps asking its visitors. A site that declares only essential keys has nothing to ask and shows no banner unless essentialBanner asks for one; the answer says so through asks, and the message states it. On such a site qs.js removes a visitor's consent record at each page load, as the policy no longer lists that cookie: a choice an author's own script makes through QS.setConsent() lasts until the next page load and fails towards no consent, and declaring the key or setting essentialBanner keeps it. A consent system of the author's own, with its own cookie, is untouched. That is no off switch: the rule still holds there (an undeclared key is still refused), both structure files are still written, and declaring a non-essential key brings the banner and its popup row back by itself, on the next page load, with no generation again (a build at its next build). The page reads this from window.QS_CONSENT's asks. askAgain is accepted on such a site and raises the version, with nobody to ask until a banner shows. The cookie page follows the same way: its consent parts, written while the layer is on, show while the site asks and hide while it asks nothing, at each page load. Running this again refreshes the banner and the popup, writes the cookie page's blocks again, and leaves the layer on. It does not need generateCookiePolicy before or after it. Drives the /admin/storage \"Generate consent layer\" button, its \"Ask visitors again\" box and its \"Create a banner anyway\" box."
                                             }
                                         ]
                                     }
@@ -4071,7 +4193,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"route\": \"/cookies\",\n    \"overwritten\": false,\n    \"rebuilt\": false,\n    \"blocks\": {\n      \"title\": \"written\",\n      \"intro\": \"written\",\n      \"preferences\": \"written\",\n      \"table\": \"written\",\n      \"none\": \"absent\",\n      \"prefix-note\": \"written\",\n      \"oauth\": \"absent\"\n    },\n    \"rows\": \"int (the registry keys listed)\",\n    \"builtIn\": \"[\\\"qsp_<projectId>_consent_prefs\\\"] (the names of what QuickSite itself keeps now: the consent record only while the site asks)\",\n    \"asks\": \"bool (the site asks its visitors something now: the consent layer on and something to ask)\",\n    \"consentParts\": \"bool (the consent parts were written: the consent layer is on)\",\n    \"languagesSeeded\": \"{lang: keysAdded} (the page's title counts as one key)\",\n    \"languagesFailed\": \"[\\\"fr\\\"] (present only when a translation file could not be written; the page is written)\",\n    \"olderPage\": \"true (present only when the page holds none of this page's blocks but carries its classes, as a page an older generation wrote whole)\"\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"translationsRemoved\": [],\n    \"route\": \"/cookies\",\n    \"overwritten\": false,\n    \"rebuilt\": false,\n    \"blocks\": {\n      \"title\": \"written\",\n      \"intro\": \"written\",\n      \"preferences\": \"written\",\n      \"table\": \"written\",\n      \"none\": \"absent\",\n      \"prefix-note\": \"written\",\n      \"oauth\": \"absent\"\n    },\n    \"rows\": \"int (the registry keys listed)\",\n    \"builtIn\": \"[\\\"qsp_<projectId>_consent_prefs\\\"] (the names of what QuickSite itself keeps now: the consent record only while the site asks)\",\n    \"asks\": \"bool (the site asks its visitors something now: the consent layer on and something to ask)\",\n    \"consentParts\": \"bool (the consent parts were written: the consent layer is on)\",\n    \"languagesSeeded\": \"{lang: keysAdded} (the page's title counts as one key)\",\n    \"languagesFailed\": \"[\\\"fr\\\"] (present only when a translation file could not be written; the page is written)\",\n    \"olderPage\": \"true (present only when the page holds none of this page's blocks but carries its classes, as a page an older generation wrote whole)\"\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -4325,7 +4447,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__The page is written from the settings and from what QuickSite can see of the site: it is not legal advice, and a script the author wrote or an embedded service may keep what the registry does not declare. Read it, and check it covers the site. THE BLOCKS, in the page's order: title; intro; preferences, a \"Change my cookie preferences\" button right under the intro that reopens the consent popup (withdrawing consent must be as easy as giving it; an ordinary node marked data-consent-action=\"customize\", which qs.js answers on any page with a consent popup); table; none, the line that stands for an empty table; prefix-note, one sentence on the prefix of a name the table lists; oauth, the sign-in providers' privacy links. blocks answers each block id, in that order, with what happened to it: written (added, or written with the whole page), replaced, removed (on the page, nothing to say any more) or absent (nothing to say, not on the page). A GENERATION ON A PAGE THAT EXISTS changes the blocks alone: a block found anywhere on the page is replaced where it stands, its own class kept as the page has it (a block restyled by a class keeps its look; nothing else of it is kept); a block with nothing to say any more is removed; a missing one is inserted after the nearest of its blocks before it on the page, else before the nearest after it, else at the end of the page's first top-level main element (at the top level when it has none); a second node carrying a block's mark (a copy the author made) loses the mark and stays as the author's. The page class qs-cookie-policy-page is added to the first top-level main element when missing, and no class is removed. Every other node stays, and so does every word. The note an older generation closed the page with is removed. A new route, an empty page ([]) and rebuild get the whole page: main.container.qs-cookie-policy-page holding the blocks. overwritten is true when the route existed, rebuilt when a page that held nodes was rebuilt. olderPage says the page holds none of this page's blocks but carries its classes, as a page an older generation wrote whole: its nodes are kept as the author's and the blocks added beside them, until it is rebuilt once. THE CONSENT PARTS - the preferences, the consent record's row and a prefix note only that row needs - are written whenever the consent layer is on (consentParts), each carrying data-consent-asks: qs.js shows them while the site asks its visitors something and hides them at each page load while it asks nothing, so a key declared later shows them with no generation again. With no layer nothing would hide them, and nothing opens the preferences or sets a record: they are not written. generateConsentLayer writes the blocks again, so they appear with the layer. When the consent record's row is the table's only row, the table carries data-consent-asks too, and the none line beside it, valued false and written hidden, takes its place on a site that stops asking. With no row at all, the none line alone says the registry declares no browser storage: declares, because third-party embeds and hand-written scripts are not in the registry. THE TABLE lists every key the storage registry declares, under the name a browser shows (qsp_<projectId>_<key> for a key in local or session storage), and what QuickSite itself keeps (listStorageItems' builtIn, the same list): the theme switch's key qs-theme-<projectId> in local storage when the project's theme mode and its visitor toggle are both on (setThemeMode); the consent record, qsp_<projectId>_consent_prefs, while the consent layer is on (shown while the site asks); and, when the privacy-link section lists a provider, the sign-in's two cookies, qs_oauth_session and qsp_<projectId>_qs_oauth_user: essential, needing no consent, written as they are named by the code that sets them. Each row is the registry and the settings when the page is generated: a key declared or changed, the theme switch turned on or off, a sign-in route added, the consent layer turned on - the page follows when it is generated again, and getConsentStatus's policyStale says when it no longer matches. The privacy-link section lists the OAuth providers the project's sign-in routes use - for a route that takes its provider from the address, every provider the installation offers that the project has keys for, in either set - each named as the installation's provider list names it and linked to its privacy_url (listed by name when it has none); a provider the list does not offer is not listed. Pairs with generateConsentLayer (which links the banner to this route)."
+                                                "textKey": "__RAW__translationsRemoved lists the unchanged starting words removed after the policy blocks changed, by translation file name without its extension. An unreadable source prevents removal. The page is written from the settings and from what QuickSite can see of the site: it is not legal advice, and a script the author wrote or an embedded service may keep what the registry does not declare. Read it, and check it covers the site. THE BLOCKS, in the page's order: title; intro; preferences, a \"Change my cookie preferences\" button right under the intro that reopens the consent popup (withdrawing consent must be as easy as giving it; an ordinary node marked data-consent-action=\"customize\", which qs.js answers on any page with a consent popup); table; none, the line that stands for an empty table; prefix-note, one sentence on the prefix of a name the table lists; oauth, the sign-in providers' privacy links. blocks answers each block id, in that order, with what happened to it: written (added, or written with the whole page), replaced, removed (on the page, nothing to say any more) or absent (nothing to say, not on the page). A GENERATION ON A PAGE THAT EXISTS changes the blocks alone: a block found anywhere on the page is replaced where it stands, its own class kept as the page has it (a block restyled by a class keeps its look; nothing else of it is kept); a block with nothing to say any more is removed; a missing one is inserted after the nearest of its blocks before it on the page, else before the nearest after it, else at the end of the page's first top-level main element (at the top level when it has none); a second node carrying a block's mark (a copy the author made) loses the mark and stays as the author's. The page class qs-cookie-policy-page is added to the first top-level main element when missing, and no class is removed. Every other node stays. Words in use or edited by an author are kept. The note an older generation closed the page with is removed. A new route, an empty page ([]) and rebuild get the whole page: main.container.qs-cookie-policy-page holding the blocks. overwritten is true when the route existed, rebuilt when a page that held nodes was rebuilt. olderPage says the page holds none of this page's blocks but carries its classes, as a page an older generation wrote whole: its nodes are kept as the author's and the blocks added beside them, until it is rebuilt once. THE CONSENT PARTS - the preferences, the consent record's row and a prefix note only that row needs - are written whenever the consent layer is on (consentParts), each carrying data-consent-asks: qs.js shows them while the site asks its visitors something and hides them at each page load while it asks nothing, so a key declared later shows them with no generation again. With no layer nothing would hide them, and nothing opens the preferences or sets a record: they are not written. generateConsentLayer writes the blocks again, so they appear with the layer. When the consent record's row is the table's only row, the table carries data-consent-asks too, and the none line beside it, valued false and written hidden, takes its place on a site that stops asking. With no row at all, the none line alone says the registry declares no browser storage: declares, because third-party embeds and hand-written scripts are not in the registry. The Set by column appears when a declared cookie names its setter. It shows This site for site and for the built-in entries, the translated outside server name when available, or its address. Other cells in that column are empty. THE TABLE lists every key the storage registry declares, under the name a browser shows (qsp_<projectId>_<key> for a key in local or session storage), and what QuickSite itself keeps (listStorageItems' builtIn, the same list): the theme switch's key qs-theme-<projectId> in local storage when the project's theme mode and its visitor toggle are both on (setThemeMode); the consent record, qsp_<projectId>_consent_prefs, while the consent layer is on (shown while the site asks); and, when the privacy-link section lists a provider, the sign-in's two cookies, qs_oauth_session and qsp_<projectId>_qs_oauth_user: essential, needing no consent, written as they are named by the code that sets them. Each row is the registry and the settings when the page is generated: a key declared or changed, the theme switch turned on or off, a sign-in route added, the consent layer turned on - the page follows when it is generated again, and getConsentStatus's policyStale says when it no longer matches. The privacy-link section lists the OAuth providers the project's sign-in routes use - for a route that takes its provider from the address, every provider the installation offers that the project has keys for, in either set - each named as the installation's provider list names it and linked to its privacy_url (listed by name when it has none); a provider the list does not offer is not listed. Pairs with generateConsentLayer (which links the banner to this route)."
                                             }
                                         ]
                                     }
@@ -4484,7 +4606,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"route\": \"/cookies\",\n    \"routeDeleted\": true,\n    \"pageKept\": false\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"success\",\n  \"data\": {\n    \"translationsRemoved\": [],\n    \"route\": \"/cookies\",\n    \"routeDeleted\": true,\n    \"pageKept\": false\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -4570,7 +4692,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Nothing of the author's is left when the page holds no text, no placed component and no element but empty wrappers (main, div, section, article, header, footer, aside, nav); a node copied from a block counts as the author's. routeDeleted is true when the route and its page files went (parent routes stay); pageKept when the page stays without the blocks, and its route with it (getConsentStatus's policyOwnParts says which beforehand); both are false when the route was already gone (stale reference cleared). It only removes content, so neither the size cap nor the storage quota refuses it."
+                                                "textKey": "__RAW__translationsRemoved lists the unchanged starting words removed after the policy blocks changed, by translation file name without its extension. An unreadable source prevents removal. Nothing of the author's is left when the page holds no text, no placed component and no element but empty wrappers (main, div, section, article, header, footer, aside, nav); a node copied from a block counts as the author's. routeDeleted is true when the route and its page files went (parent routes stay); pageKept when the page stays without the blocks, and its route with it (getConsentStatus's policyOwnParts says which beforehand); both are false when the route was already gone (stale reference cleared). It only removes content, so neither the size cap nor the storage quota refuses it."
                                             }
                                         ]
                                     }

@@ -1187,7 +1187,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__If true, replaces entire file instead of merging (useful for fresh start)"
+                                                                "textKey": "__RAW__If true, replaces the language file and removes its dropped words from the fallback file where writes are copied there."
                                                             }
                                                         ]
                                                     },
@@ -1317,7 +1317,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__With replace only: dotted groups of the file that survive the replace. The translations sent win where they name the same key. A group the file does not hold is skipped."
+                                                                "textKey": "__RAW__With replace only: dotted groups of the file that survive the replace. The translations sent win where they name the same key. The named groups also survive in the fallback file where a replace updates it."
                                                             }
                                                         ]
                                                     },
@@ -1676,7 +1676,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__SAFE by default: Merges with existing translations. Use language=\"default\" in mono-language mode to edit default.json. New keys are added, existing keys are updated, other keys are preserved. Set replace=true to completely replace the file (used by fresh-start workflow). default_synced says whether translate/default.json was kept in step, as a single-language site reads it: on a one-language project every write is copied there, on a multilingual one a write in the project's default language alone. A key may not be both a word and a group: a write that would turn a word into a group or a group into a word, in the language's file or in that copy, is refused (400 validation.invalid_format, errors listing each clash with its path) and nothing is written."
+                                                "textKey": "__RAW__SAFE by default: Merges with existing translations. Use language=\"default\" in mono-language mode to edit default.json. New keys are added, existing keys are updated, other keys are preserved. Set replace=true to replace the language file. In the fallback, the words dropped by that replacement are also removed where writes reach it, and keep protects the named groups. default_synced says whether translate/default.json was kept in step, as a single-language site reads it: on a one-language project every write is copied there, on a multilingual one a write in the project's default language alone. A key may not be both a word and a group: a write that would turn a word into a group or a group into a word, in the language's file or in that copy, is refused (400 validation.invalid_format, errors listing each clash with its path) and nothing is written."
                                             }
                                         ]
                                     }
@@ -2104,30 +2104,6 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__404.resource.not_found"
-                                                            }
-                                                        ]
-                                                    }
-                                                ]
-                                            },
-                                            {
-                                                "tag": "dd",
-                                                "params": {
-                                                    "lang": "en"
-                                                },
-                                                "children": [
-                                                    {
-                                                        "textKey": "__RAW__Neither the language's file nor, where the delete reaches it, translate/default.json exists; or no key was found in either"
-                                                    }
-                                                ]
-                                            },
-                                            {
-                                                "tag": "dt",
-                                                "children": [
-                                                    {
-                                                        "tag": "code",
-                                                        "children": [
-                                                            {
                                                                 "textKey": "__RAW__500.server.file_write_failed"
                                                             }
                                                         ]
@@ -2307,7 +2283,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Supports dot notation for nested keys. Use language=\"default\" in mono-language mode. Empty parent objects are automatically cleaned up after deletion. The keys also leave translate/default.json where setTranslationKeys copies a write of that language: on a one-language project every delete, on a multilingual one a delete in the project's default language alone, never with language=\"default\" itself; default_synced says whether translate/default.json was written. A key counts as deleted when it left either file, and the delete still clears translate/default.json when the language's own file does not exist."
+                                                "textKey": "__RAW__Supports dot notation for nested keys. Use language=\"default\" in mono-language mode. Empty parent objects are automatically cleaned up after deletion. The keys also leave translate/default.json where setTranslationKeys copies a write of that language: on a one-language project every delete, on a multilingual one a delete in the project's default language alone, never with language=\"default\" itself; default_synced says whether translate/default.json was written. A key counts as deleted when it left either file, and the delete still clears translate/default.json when the language's own file does not exist. When no file holds any requested key, the command returns 200 with deleted empty and not_found listing the requested keys, and leaves the files untouched."
                                             }
                                         ]
                                     }

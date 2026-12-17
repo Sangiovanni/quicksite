@@ -30,10 +30,9 @@
  *     are left to the run: a call to either carries the option's `$if`, and so does a native <details> whose content
  *     is its <summary> and that call alone. A page a policy generator wrote is sent as its wrapper (every node the
  *     generator marks, `generatedBy`, left out), the generator writing its blocks again at the end;
- *   - setTranslationKeys: each language's words whole (`replace`, keeping what Fresh Start keeps), then once more to
- *     `default`, the copy of the default language's words, which a replace in the default language does not reset.
- *     The groups the privacy and consent registries own (`privacy`, `consent`) are left to them: their commands and the
- *     generators write them;
+ *   - setTranslationKeys: each language's words whole (`replace`, keeping what Fresh Start keeps; the command brings
+ *     default.json along with the default language). The groups the privacy and consent registries own (`privacy`,
+ *     `consent`) are left to them: their commands and the generators write them;
  *   - editStyles with the stylesheet, its `:root` and `[data-theme="dark"]` blocks emptied (`preservePalette` false: the
  *     palette of the site it replaces is not kept), then setRootVariables with
  *     each palette (the dark one under the dark-mode option), so the blocks are written back where they stood; then
@@ -332,7 +331,7 @@ foreach (array_merge($routes, ['404']) as $r) {
     $steps[] = ['command' => 'editStructure', 'params' => ['type' => 'page', 'name' => $r, 'structure' => "{{pages.$r}}"]];
 }
 
-// 5. The words, each language whole but the registries' groups; then default.json, the default language's copy.
+// 5. The words, each language whole but the registries' groups.
 foreach ($langs as $l) {
     $words = qs_tfp_json("$project/translate/$l.json");
     foreach (QS_TFP_OWNED_WORDS as $group) unset($words[$group]);
@@ -343,8 +342,6 @@ foreach (['param.multilingual === true' => 'param.languages', 'param.multilingua
     $steps[] = ['command' => 'setTranslationKeys', 'condition' => $condition, 'forEach' => $each, 'filter' => '{{$value}} in {{template.languages}}',
         'params' => ['language' => '{{$value}}', 'translations' => '{{texts.{{$value}}}}', 'replace' => true, 'keep' => QS_TFP_KEEP]];
 }
-$steps[] = ['command' => 'setTranslationKeys', 'forEach' => 'param.language', 'filter' => '{{$value}} in {{template.languages}}',
-    'params' => ['language' => 'default', 'translations' => '{{texts.{{$value}}}}', 'replace' => true, 'keep' => QS_TFP_KEEP]];
 
 // 6. The stylesheet, its palette apart; the theme.
 $css = str_replace("\r\n", "\n", (string) @file_get_contents("$project/public/style/style.css"));

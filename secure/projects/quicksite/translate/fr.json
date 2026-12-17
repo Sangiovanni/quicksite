@@ -56,7 +56,7 @@
             "docs/commands": "Les commandes de QuickSite, groupées comme dans son panneau : comment les appeler, puis l'adresse, les paramètres, les réponses et les erreurs de chacune, et qui peut l'appeler.",
             "docs/commands/interaction-verbs": "Les verbes QS que les éléments d'une page appellent depuis leurs événements : ce que fait chacun, ses arguments, un exemple.",
             "docs/commands/route-management": "Les commandes « Gestion des routes » de QuickSite : addRoute, deleteRoute, setRouteLayout, setRouteResolver, getRoutes, getSiteMap, setSiteMapConfig, getSocialPreview, setSocialPreview, analyzeReachability.",
-            "docs/commands/structure-management": "Les commandes « Gestion de la structure » de QuickSite : getStructure, editStructure, getComponent, listComponents, listPages, findComponentUsages, renameComponent, duplicateComponent.",
+            "docs/commands/structure-management": "Les commandes « Gestion de la structure » de QuickSite : getStructure, editStructure, getComponent, listComponents, listPages, findComponentUsages, renameComponent, deleteComponent, duplicateComponent.",
             "docs/commands/node-management": "Les commandes « Gestion des nœuds » de QuickSite : moveNode, deleteNode, addNode, addComplexElement, duplicateNode, editNode, addComponentToNode, editComponentToNode.",
             "docs/commands/alias-management": "Les commandes « Alias d'URL » de QuickSite : createAlias, deleteAlias, listAliases.",
             "docs/commands/translation-management": "Les commandes « Traductions » de QuickSite : getTranslation, getTranslations, setTranslationKeys, deleteTranslationKeys, getTranslationKeys, validateTranslations, getUnusedTranslationKeys, analyzeTranslations, cleanOrphanTranslations, importStructureTranslations.",
@@ -142,6 +142,7 @@
             "templateEvent": "La page d'accueil du modèle Événement",
             "templateLandingPage": "La page d'accueil du modèle Page d'atterrissage",
             "templatePersonal": "La page d'accueil du modèle Page personnelle",
+            "templateQuicksite": "La page d'accueil du modèle QuickSite",
             "templateStarterBusiness": "La page d'accueil du modèle Site d'entreprise"
         }
     },
@@ -275,6 +276,7 @@
         "themes": {
             "lightDark": "Modes clair et sombre"
         },
+        "self": "Ce site est lui-même l'un de ces modèles : QuickSite.",
         "items": {
             "appointments": {
                 "title": "Rendez-vous",
@@ -319,6 +321,9 @@
             "personal": {
                 "title": "Page personnelle",
                 "description": "Pensé pour le téléphone : une page avec votre photo, une ligne sur vous et vos liens en gros boutons. Rose."
+            },
+            "quicksite": {
+                "title": "QuickSite"
             },
             "starterBusiness": {
                 "title": "Site d'entreprise",

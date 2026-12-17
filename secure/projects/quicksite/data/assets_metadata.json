@@ -1,18 +1,18 @@
 {
     "images/quicksite-logo.svg": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/svg+xml",
         "size": 4882,
         "alt": "photos.quicksite.logo"
     },
     "images/quicksite-wordmark.svg": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/svg+xml",
         "size": 11582,
         "alt": "photos.quicksite.wordmark"
     },
     "images/quicksite-404.png": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/png",
         "size": 616645,
         "alt": "photos.quicksite.robot",
@@ -21,7 +21,7 @@
         "dimensions": "1024x1024"
     },
     "images/quicksite-video-poster.webp": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 10432,
         "alt": "photos.quicksite.videoPoster",
@@ -30,7 +30,7 @@
         "dimensions": "1280x720"
     },
     "images/quicksite-editor-en.webp": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 63682,
         "alt": "photos.quicksite.editor",
@@ -39,7 +39,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-editor-fr.webp": {
-        "uploaded": "2026-12-13T18:19:23+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 67982,
         "alt": "photos.quicksite.editor",
@@ -48,7 +48,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-templates-en.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 110336,
         "alt": "photos.quicksite.templates",
@@ -57,7 +57,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-templates-fr.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 106788,
         "alt": "photos.quicksite.templates",
@@ -66,7 +66,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-members-en.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 39822,
         "alt": "photos.quicksite.members",
@@ -75,7 +75,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-members-fr.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 42326,
         "alt": "photos.quicksite.members",
@@ -84,7 +84,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-consent-en.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 52308,
         "alt": "photos.quicksite.consent",
@@ -93,7 +93,7 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-consent-fr.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:16+00:00",
         "mime_type": "image/webp",
         "size": 55188,
         "alt": "photos.quicksite.consent",
@@ -102,32 +102,32 @@
         "dimensions": "1440x900"
     },
     "images/quicksite-icon-files.svg": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/svg+xml",
         "size": 343
     },
     "images/quicksite-icon-open.svg": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/svg+xml",
         "size": 297
     },
     "images/quicksite-icon-frame.svg": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/svg+xml",
         "size": 313
     },
     "images/quicksite-icon-html.svg": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/svg+xml",
         "size": 246
     },
     "images/quicksite-icon-leave.svg": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/svg+xml",
         "size": 322
     },
     "images/quicksite-template-appointments.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 23502,
         "alt": "photos.quicksite.templateAppointments",
@@ -136,7 +136,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-professional.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 24742,
         "alt": "photos.quicksite.templateProfessional",
@@ -145,7 +145,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-trades.webp": {
-        "uploaded": "2026-12-13T18:19:24+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 31046,
         "alt": "photos.quicksite.templateTrades",
@@ -154,7 +154,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-food-and-drink.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 21614,
         "alt": "photos.quicksite.templateFoodAndDrink",
@@ -163,7 +163,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-stay.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 32030,
         "alt": "photos.quicksite.templateStay",
@@ -172,7 +172,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-portfolio.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 17312,
         "alt": "photos.quicksite.templatePortfolio",
@@ -181,7 +181,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-shop.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 32076,
         "alt": "photos.quicksite.templateShop",
@@ -190,7 +190,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-club.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 34210,
         "alt": "photos.quicksite.templateClub",
@@ -199,7 +199,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-event.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 27650,
         "alt": "photos.quicksite.templateEvent",
@@ -208,7 +208,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-landing-page.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:17+00:00",
         "mime_type": "image/webp",
         "size": 16192,
         "alt": "photos.quicksite.templateLandingPage",
@@ -217,7 +217,7 @@
         "dimensions": "768x432"
     },
     "images/quicksite-template-personal.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:18+00:00",
         "mime_type": "image/webp",
         "size": 40666,
         "alt": "photos.quicksite.templatePersonal",
@@ -225,8 +225,17 @@
         "height": 432,
         "dimensions": "768x432"
     },
+    "images/quicksite-template-quicksite.webp": {
+        "uploaded": "2026-12-17T17:55:18+00:00",
+        "mime_type": "image/webp",
+        "size": 19892,
+        "alt": "photos.quicksite.templateQuicksite",
+        "width": 768,
+        "height": 432,
+        "dimensions": "768x432"
+    },
     "images/quicksite-template-starter-business.webp": {
-        "uploaded": "2026-12-13T18:19:25+00:00",
+        "uploaded": "2026-12-17T17:55:18+00:00",
         "mime_type": "image/webp",
         "size": 13230,
         "alt": "photos.quicksite.templateStarterBusiness",

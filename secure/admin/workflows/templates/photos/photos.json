@@ -1638,6 +1638,19 @@
             "licence": "AGPL-3.0-or-later",
             "terms": "As its source, the panel's own picture of that template's preview, a file of this repository under its licence (LICENSE); the template photos it shows are CC0 (their records here)."
         },
+        "quicksite-template-quicksite.webp": {
+            "template": "quicksite",
+            "size": [
+                768,
+                432
+            ],
+            "bytes": 19892,
+            "sha256": "3af2adb90fc1f5bb9226bbb0d91a584f57a17b488dc40447d6f5cd88aa09b140",
+            "made": "2026-12-17",
+            "source": "The picture of the QuickSite template's card in the panel, public/admin/assets/images/templates/quicksite.jpg, made WebP (GD, quality 82, its size kept) for the site's gallery.",
+            "licence": "AGPL-3.0-or-later",
+            "terms": "As its source, the panel's own picture of that template's preview, a file of this repository under its licence (LICENSE): QuickSite's own home page."
+        },
         "quicksite-template-starter-business.webp": {
             "template": "quicksite",
             "size": [

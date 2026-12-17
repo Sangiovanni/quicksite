@@ -1,6 +1,6 @@
 {
-    "template": "7921f7f7d2f71b514e50d5dcb2d14b93b08856ecc80acba071aee8028495a817",
-    "engine": "9bf0024e06adbe6afaedb369afc1c5c4f6f05a5add855014f20ab0f572ab907d",
+    "template": "f48293e2729b80b392975a90626af22889a2e6573109e9763e0061e35e74e506",
+    "engine": "dd74db7e8926dec90e6f7ec41350aee782c0a2e3fc5793f562c8a9d72cd7be9d",
     "themes": [
         "light",
         "dark"
@@ -74,6 +74,7 @@
         "quicksite-template-personal.webp": "1a456f8102b1759876143fd60dcc1f162c2a7e8eb364a4e7f289ac1e875c5fc4",
         "quicksite-template-portfolio.webp": "ffdf5142d39d71632405a0c1dabdae5c02d46a6b8369ee6fdfaf17f8a5089e4b",
         "quicksite-template-professional.webp": "79ffc46597cb4b3f22852bb96d96c775eb1d9a92d0229c2a66a38bc1c2ec9d89",
+        "quicksite-template-quicksite.webp": "3af2adb90fc1f5bb9226bbb0d91a584f57a17b488dc40447d6f5cd88aa09b140",
         "quicksite-template-shop.webp": "6ef654d6d945344ad76b36f233d69ff0f8e41ad20b32b32b4bb07c6054325942",
         "quicksite-template-starter-business.webp": "88a7bc1faffdb2f45351a89cb7615b261d524c18c049e715a022bff89f1c133a",
         "quicksite-template-stay.webp": "038efc7e2eb1d12fb59208ff42ad17af030d87fa67ab6e0efd02ab4db77d46ad",
@@ -99,6 +100,7 @@
         "assets/images/quicksite-template-personal.webp",
         "assets/images/quicksite-template-portfolio.webp",
         "assets/images/quicksite-template-professional.webp",
+        "assets/images/quicksite-template-quicksite.webp",
         "assets/images/quicksite-template-shop.webp",
         "assets/images/quicksite-template-starter-business.webp",
         "assets/images/quicksite-template-stay.webp",

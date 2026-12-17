@@ -56,7 +56,7 @@
             "docs/commands": "QuickSite's commands as its panel groups them: how to call them, then each one's address, parameters, answers and errors, and who can call it.",
             "docs/commands/interaction-verbs": "The QS verbs a page's elements call from their events: what each does, its arguments, an example.",
             "docs/commands/route-management": "QuickSite's Route Management commands: addRoute, deleteRoute, setRouteLayout, setRouteResolver, getRoutes, getSiteMap, setSiteMapConfig, getSocialPreview, setSocialPreview, analyzeReachability.",
-            "docs/commands/structure-management": "QuickSite's Structure Management commands: getStructure, editStructure, getComponent, listComponents, listPages, findComponentUsages, renameComponent, duplicateComponent.",
+            "docs/commands/structure-management": "QuickSite's Structure Management commands: getStructure, editStructure, getComponent, listComponents, listPages, findComponentUsages, renameComponent, deleteComponent, duplicateComponent.",
             "docs/commands/node-management": "QuickSite's Node Management commands: moveNode, deleteNode, addNode, addComplexElement, duplicateNode, editNode, addComponentToNode, editComponentToNode.",
             "docs/commands/alias-management": "QuickSite's URL Aliases commands: createAlias, deleteAlias, listAliases.",
             "docs/commands/translation-management": "QuickSite's Translations commands: getTranslation, getTranslations, setTranslationKeys, deleteTranslationKeys, getTranslationKeys, validateTranslations, getUnusedTranslationKeys, analyzeTranslations, cleanOrphanTranslations, importStructureTranslations.",
@@ -142,6 +142,7 @@
             "templateEvent": "The Event template's home page",
             "templateLandingPage": "The Landing Page template's home page",
             "templatePersonal": "The Personal page template's home page",
+            "templateQuicksite": "The QuickSite template's home page",
             "templateStarterBusiness": "The Starter Business template's home page"
         }
     },
@@ -275,6 +276,7 @@
         "themes": {
             "lightDark": "Light and dark modes"
         },
+        "self": "This site is itself one of these templates: QuickSite.",
         "items": {
             "appointments": {
                 "title": "Appointments",
@@ -319,6 +321,9 @@
             "personal": {
                 "title": "Personal page",
                 "description": "Phone first: one page with your photo, a line about you and your links as large buttons. Pink."
+            },
+            "quicksite": {
+                "title": "QuickSite"
             },
             "starterBusiness": {
                 "title": "Starter Business",

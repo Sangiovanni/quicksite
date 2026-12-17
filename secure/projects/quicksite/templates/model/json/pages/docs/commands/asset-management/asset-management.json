@@ -402,7 +402,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__The file name of a photo QuickSite ships for its site templates, in <secure>/admin/workflows/templates/photos/. It is copied from that folder, with no network, then checked as any upload. A site template's run sends it. Not with file or url. When the project's images already hold the same photo under that name, nothing is added (200, reused: true)."
+                                                                "textKey": "__RAW__The file name of a photo QuickSite ships for its site templates, in <secure>/admin/workflows/templates/photos/. It is copied from that folder, with no network, then checked as any upload. A site template's run sends it. Not with file or url. When the project's images already hold the same photo under that name, nothing is added (200, reused: true). For SVG, the stored file is compared with the sanitized shipped SVG."
                                                             }
                                                         ]
                                                     },
@@ -448,7 +448,7 @@
                                                                 },
                                                                 "children": [
                                                                     {
-                                                                        "textKey": "__RAW__A file name only: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png or .avif. Max 100 characters. A file of that folder."
+                                                                        "textKey": "__RAW__A file name only: lowercase letters, digits and hyphens, then .webp, .jpg, .jpeg, .png, .avif or .svg. Max 100 characters. A file of that folder."
                                                                     }
                                                                 ]
                                                             }
@@ -1005,7 +1005,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 201,\n  \"code\": \"operation.success\",\n  \"message\": \"File uploaded successfully\",\n  \"data\": {\n    \"filename\": \"logo.png\",\n    \"category\": \"images\",\n    \"path\": \"/assets/images/logo.png\",\n    \"size\": 45678,\n    \"mime_type\": \"image/png\",\n    \"dimensions\": \"(images only) 400x120\"\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 201,\n  \"code\": \"operation.success\",\n  \"message\": \"File uploaded successfully\",\n  \"data\": {\n    \"filename\": \"logo.png\",\n    \"category\": \"images\",\n    \"path\": \"/assets/images/logo.png\",\n    \"size\": 45678,\n    \"mime_type\": \"image/png\",\n    \"dimensions\": \"(when detected; omitted for SVG) 400x120\"\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -1285,7 +1285,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Filename contains only invalid characters. The templatePhoto parameter is not a file name of the shipped photos' form."
+                                                        "textKey": "__RAW__Filename contains only invalid characters. The templatePhoto parameter must name a shipped .webp, .jpg, .jpeg, .png, .avif or .svg file."
                                                     }
                                                 ]
                                             },
@@ -1643,7 +1643,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). SVG files are sanitized to remove scripts. URL downloads require HTTPS and block private IPs. A template photo is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed)."
+                                                "textKey": "__RAW__Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). If server MIME detection misses a .svg file, it is accepted as image/svg+xml when it parses as XML with an svg root in the SVG namespace. SVG uploads are always sanitized, including template photos. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed)."
                                             }
                                         ]
                                     }

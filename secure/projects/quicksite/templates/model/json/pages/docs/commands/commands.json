@@ -1061,6 +1061,51 @@
                                             {
                                                 "component": "method-badge",
                                                 "data": {
+                                                    "method": "delete"
+                                                }
+                                            },
+                                            {
+                                                "tag": "a",
+                                                "params": {
+                                                    "href": "/docs/commands/structure-management#command-deleteComponent"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "tag": "code",
+                                                        "params": {
+                                                            "class": "command-name"
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "textKey": "__RAW__deleteComponent"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "tag": "p",
+                                                "params": {
+                                                    "class": "command-entry-line",
+                                                    "lang": "en"
+                                                },
+                                                "children": [
+                                                    {
+                                                        "textKey": "__RAW__Deletes a component definition. Refuses deletion while another component uses it. Warns about references in pages, menu and footer."
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "tag": "li",
+                                        "params": {
+                                            "class": "command-entry"
+                                        },
+                                        "children": [
+                                            {
+                                                "component": "method-badge",
+                                                "data": {
                                                     "method": "post"
                                                 }
                                             },
@@ -6197,7 +6242,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Declare a new storage key in the project registry. id is the key name; scope + category required. Cookie scope accepts domain/path/secure/sameSite. description is each language's own word, as a {lang: text} map."
+                                                        "textKey": "__RAW__Declare a new storage key in the project registry. id is the key name; scope + category required. Cookie scope accepts domain/path/secure/sameSite/setBy. description is each language's own word, as a {lang: text} map."
                                                     }
                                                 ]
                                             }

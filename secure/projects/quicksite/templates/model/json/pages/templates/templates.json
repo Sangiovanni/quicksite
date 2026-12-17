@@ -25,6 +25,14 @@
                 ]
             },
             {
+                "tag": "p",
+                "children": [
+                    {
+                        "textKey": "templates.self"
+                    }
+                ]
+            },
+            {
                 "tag": "div",
                 "params": {
                     "class": "templates-actions"
@@ -313,6 +321,17 @@
                                             "alt": "photos.quicksite.templatePersonal",
                                             "title": "templates.items.personal.title",
                                             "text": "templates.items.personal.description",
+                                            "languages": "templates.languageSets.enFr",
+                                            "theme": "templates.themes.lightDark"
+                                        }
+                                    },
+                                    {
+                                        "component": "template-card-plain",
+                                        "data": {
+                                            "id": "quicksite",
+                                            "picture": "/assets/images/quicksite-template-quicksite.webp",
+                                            "alt": "photos.quicksite.templateQuicksite",
+                                            "title": "templates.items.quicksite.title",
                                             "languages": "templates.languageSets.enFr",
                                             "theme": "templates.themes.lightDark"
                                         }

@@ -322,7 +322,7 @@ php secure/tools/template-from-project.php --help
 ```
 QuickSite — template quicksite from project <project-id>
   photo        quicksite-logo.svg
-  written      128 steps (addRoute 35, uploadAsset 29, …), 29 pictures, 1527711 bytes
+  written      129 steps (addRoute 35, uploadAsset 30, …), 30 pictures, 1541584 bytes
   deployment   5 steps
 ```
 

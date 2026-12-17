@@ -194,6 +194,7 @@ code, pre, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Li
 .template-card-line { flex: 1 0 auto; margin: 0 1.25rem; color: var(--color-text-muted); }
 .template-card-facts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 1.25rem 1.25rem; font-size: 0.875rem; }
 .template-card-facts span { padding: 0.15rem 0.65rem; border-radius: 1rem; background: var(--color-background); color: var(--color-text); }
+.template-card h3 + .template-card-facts { margin-top: auto; padding-top: 0.6rem; }
 
 /* THE DOCS: the row of links on every docs page, the docs page's cards, the steps and their code blocks (all wrap) */
 .docs-page { max-width: 52rem; }
