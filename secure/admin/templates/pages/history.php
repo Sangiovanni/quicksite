@@ -8,8 +8,8 @@
  * a special case in command.php and a single
  * dashboard link. An audit trail should not be a sub-view of the thing it
  * audits, so it has its own route, its own nav entry, and its own server-side
- * role gate (AdminRouter::PAGE_PERMISSIONS => getCommandHistory, which the
- * `history` category grants to admin and owner only).
+ * gate (AdminRouter::PAGE_PERMISSIONS => getCommandHistory, in the `history`
+ * category, a right apart).
  *
  * /admin/command?tab=history redirects here, so a link or a bookmark to it
  * reaches this page.
@@ -45,7 +45,7 @@ window.QUICKSITE_CONFIG.commandUrl = <?= qs_inline_script_json($router->url('com
 window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true' : 'false' ?>;
 </script>
 <?php // The words history.js reads, each part at its own path (QSPanelWords); `common` comes with the layout. ?>
-<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.columns', 'history.detail', 'history.clear', 'history.pagination']) ?>
+<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.columns', 'history.formerMember', 'history.detail', 'history.clear', 'history.pagination']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/history.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/history.js') ?>"></script>
 
 <!-- Filters -->

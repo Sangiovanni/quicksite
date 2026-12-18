@@ -15,24 +15,18 @@ class CommandRunner {
     /**
      * Whitelist of commands allowed for internal execution (e.g. workflow dataRequirements).
      * 
-     * SECURITY: This list is intentionally hardcoded and READ-ONLY.
-     * CommandRunner bypasses role-based permission checks (hasPermission),
-     * so only safe, non-destructive commands belong here.
-     * 
-     * Destructive commands (deleteProject, deleteBackup, restoreBackup, etc.)
-     * are NOT allowed — they must go through the Management API which enforces
-     * per-user role permissions via the Bearer token.
+     * SECURITY: This list is fixed, and holds reads alone. CommandRunner asks nothing
+     * about who calls: whoever reads a project through it asks first (WorkflowManager
+     * asks qs_caller_allowed() about every command it reads with). As a second line, a
+     * command here must be in content.read or in a global category open to anyone signed
+     * in, so that a caller who forgot to ask would still hand out nothing another
+     * category keeps apart.
      *
-     * TIER RULE: because this list bypasses hasPermission,
-     * a command here is reachable by the LOWEST membership tier (viewer). So it
-     * must be inside the viewer grant (content.read) or a global 'any' category —
-     * NOTHING admin-tier. getCommandHistory (history) + listBackups (project.data)
-     * were removed for exactly this reason: their data is admin+ and was reachable
-     * through WorkflowManager without a role check. The authorisation
-     * matrix suite asserts this invariant on every run.
+     * Destructive commands (deleteProject, deleteBackup, restoreBackup, etc.)
+     * are NOT allowed — they go through the Management API, which asks about each.
      *
      * If you need to add a command, verify it (1) cannot cause data loss or side
-     * effects AND (2) is not above the viewer tier.
+     * effects AND (2) is in one of those categories.
      */
     private static array $allowedCommands = [
         // Read-only: translations
@@ -187,17 +181,5 @@ class CommandRunner {
      */
     public static function getAllowedCommands(): array {
         return self::$allowedCommands;
-    }
-    
-    /**
-     * Add a command to the whitelist (for extensions)
-     * Use with caution - only add trusted commands
-     * 
-     * @param string $command Command name
-     */
-    public static function addAllowedCommand(string $command): void {
-        if (!in_array($command, self::$allowedCommands, true)) {
-            self::$allowedCommands[] = $command;
-        }
     }
 }

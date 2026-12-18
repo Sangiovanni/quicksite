@@ -16,6 +16,15 @@
  *                    implementation answers the crash answer, there and then.
  *   qs_caller_id()   who calls: the user id identify() answered, or null.
  *                    Never a value a client sent.
+ *   qs_user_ask()    what every question after that goes through, but the
+ *                    account door's, which catches its own faults: a fault
+ *                    answers the same crash answer. Which commands the caller
+ *                    may run is asked through it (AuthManagement.php,
+ *                    qs_caller_allowed()), and so are people's names.
+ *   qs_person_names(), qs_person_ref()
+ *                    the display names the user interface answers for user
+ *                    ids: how a page and an answer name somebody they hold
+ *                    the id of.
  *
  * PRE-INIT SAFE: needs SECURE_FOLDER_PATH and nothing else of init.php, so the
  * previews' gate can call it before the rest of the engine is bound.
@@ -123,6 +132,8 @@ if (!function_exists('qs_user_boot')) {
         if (\QuickSite\Caller::current() !== null) {
             return;
         }
+        // Kept for a fault of any later question (qs_user_ask()).
+        qs_user_crash_shape($crashShape);
         try {
             $caller = \QuickSite\Caller::identify(qs_people(), qs_user_request($surface));
         } catch (\Throwable $fault) {
@@ -184,6 +195,95 @@ if (!function_exists('qs_user_offered')) {
     function qs_user_offered(string $operation): bool
     {
         return in_array($operation, qs_user_offers()['operations'], true);
+    }
+}
+
+if (!function_exists('qs_user_crash_shape')) {
+    /**
+     * The shape of the request's crash answer: the one its entry file gave qs_user_boot(), and a command's while none is given.
+     *
+     * @param string|null $given the shape to keep for the rest of the request, one of the QS_FATAL_SHAPE_* constants
+     */
+    function qs_user_crash_shape(?string $given = null): string
+    {
+        static $shape = QS_FATAL_SHAPE_ENVELOPE;
+        return $shape = $given ?? $shape;
+    }
+}
+
+if (!function_exists('qs_user_ask')) {
+    /**
+     * Asks the user interface a question, once the request has its caller, and returns the checked answer; a fault answers the crash answer, in the entry's own shape, and ends the request.
+     *
+     * A wrong answer is an exception of QuickSite\People. Left to PHP, it
+     * would end the request with a trace that may hold the values of its
+     * arguments, so every question after qs_user_boot() is asked through
+     * here; the account door's alone are caught there. The implementation asked is the one that recognized the caller:
+     * one object answers a request from its first question to its last. A page
+     * asks what it needs before it writes its first byte, while the crash
+     * page can still be answered whole.
+     *
+     * @param callable(\QuickSite\People): mixed $question
+     */
+    function qs_user_ask(callable $question): mixed
+    {
+        try {
+            return $question(\QuickSite\Caller::current()?->people ?? qs_people());
+        } catch (\Throwable $fault) {
+            qs_user_crash($fault, qs_user_crash_shape());
+        }
+    }
+}
+
+if (!function_exists('qs_person_names')) {
+    /**
+     * The display names of people, by their user ids: null for an id nobody has.
+     *
+     * The user interface is asked once about the ids this request does not
+     * know yet, all together, and its answers are kept for the request: an
+     * answer that names several people gathers their ids and asks here first,
+     * then reads each through qs_person_ref(). An id of no user id's shape, in
+     * a file edited by hand, is nobody's and is never asked about.
+     *
+     * @param array<array-key, int|string> $userIds in any order, one several times or not
+     * @return array<array-key, string|null>
+     */
+    function qs_person_names(array $userIds): array
+    {
+        static $known = [];
+        $unknown = [];
+        foreach ($userIds as $userId) {
+            // An id of digits alone comes back from an array's key as an integer.
+            $userId = (string) $userId;
+            if (!array_key_exists($userId, $known)) {
+                $known[$userId] = null;
+                if (\QuickSite\People::isUserId($userId)) {
+                    $unknown[] = $userId;
+                }
+            }
+        }
+        if ($unknown !== []) {
+            foreach (qs_user_ask(static fn (\QuickSite\People $people): array => $people->describe($unknown)) as $person) {
+                $known[$person['user_id']] = $person['display_name'];
+            }
+        }
+        $names = [];
+        foreach ($userIds as $userId) {
+            $names[$userId] = $known[$userId];
+        }
+        return $names;
+    }
+}
+
+if (!function_exists('qs_person_ref')) {
+    /**
+     * A person as every answer names them, `{user_id, name}` and nothing else: the name the user interface answers for the id, null when nobody has it.
+     *
+     * @return array{user_id: string|null, name: string|null}
+     */
+    function qs_person_ref(?string $userId): array
+    {
+        return ['user_id' => $userId, 'name' => $userId === null ? null : qs_person_names([$userId])[$userId]];
     }
 }
 

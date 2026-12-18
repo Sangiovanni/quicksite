@@ -17,6 +17,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/CommandRunner.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_allowed, getCommandCategory
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 
@@ -33,9 +34,6 @@ class WorkflowManager {
     
     /** @var string Project ID */
     private string $projectId;
-    
-    /** @var string|null The caller's user id, for role-based permission checks (optional) */
-    private ?string $callerId = null;
     
     /** @var array Per-render help cache: [commandName => helpData]. Lifetime = one renderPrompt() call. */
     private array $helpCache = [];
@@ -90,17 +88,6 @@ class WorkflowManager {
     public function __construct(string $projectId = '') {
         $this->projectId = $projectId;
         $this->workflowsBasePath = SECURE_FOLDER_PATH . '/admin/workflows';
-    }
-    
-    /**
-     * Set the caller's user id for role-based permission checking.
-     * When set, fetchDataRequirements will verify each command is allowed
-     * for the user's role before executing via CommandRunner.
-     * 
-     * @param string $userId The caller's user id, as the user interface answered it
-     */
-    public function setCallerId(string $userId): void {
-        $this->callerId = $userId;
     }
     
     /**
@@ -448,6 +435,11 @@ class WorkflowManager {
     /**
      * Fetch all data requirements for a workflow
      *
+     * Each is read by a command, and only by one the request's caller may run in the
+     * project the request is bound to: the user interface is asked once about all of
+     * them, always. With nobody recognized (a tool on the command line), none is read. A
+     * requirement whose command is refused answers the refusal in its place.
+     *
      * @param array $workflow The workflow definition
      * @param array $userParams User-provided parameters (for condition evaluation)
      * @return array Fetched data keyed by requirement ID
@@ -459,6 +451,11 @@ class WorkflowManager {
             return $data;
         }
         
+        $allowed = qs_caller_allowed(
+            array_column($workflow['dataRequirements'], 'command'),
+            defined('PROJECT_NAME') ? (string) PROJECT_NAME : null
+        );
+
         foreach ($workflow['dataRequirements'] as $req) {
             $id = $req['id'];
             
@@ -479,21 +476,15 @@ class WorkflowManager {
             $urlParams = $req['urlParams'] ?? [];
             $extract = $req['extract'] ?? null;
             
-            // Role-based permission check: if the caller's user id is set, verify the user can run this command.
-            // hasPermission is project-scoped for project commands; authorize against the loaded
-            // project context (PROJECT_NAME). WorkflowManager always runs inside a resolved project
-            // (admin/api or the dispatcher), so a workflow's data commands are checked against it.
-            if ($this->callerId !== null && function_exists('hasPermission')) {
-                if (!hasPermission($this->callerId, $command, defined('PROJECT_NAME') ? PROJECT_NAME : null)) {
-                    $data[$id] = [
-                        '_error' => true,
-                        '_message' => "Permission denied for command: {$command}",
-                        '_command' => $command
-                    ];
-                    continue;
-                }
+            if (!in_array($command, $allowed, true)) {
+                $data[$id] = [
+                    '_error' => true,
+                    '_message' => "Permission denied for command: {$command}",
+                    '_command' => $command
+                ];
+                continue;
             }
-            
+
             // Replace placeholders in urlParams with actual user param values
             $urlParams = array_map(function($param) use ($userParams) {
                 if (preg_match('/^\{\{(\w+)\}\}$/', $param, $matches)) {
@@ -650,7 +641,7 @@ class WorkflowManager {
     }
 
     /**
-     * The commands a run of this workflow may send, for a role check: the related commands and the
+     * The commands a run of this workflow may send, for the access check: the related commands and the
      * steps' commands of every workflow it may reach (reachableWorkflows()); for one that takes its
      * steps from a template, every template's (everyStep()).
      */
@@ -668,7 +659,7 @@ class WorkflowManager {
     /**
      * The commands a workflow names in relatedCommands: an entry is a command's name, or
      * {"command": name, "condition": expression}, read as a data requirement's condition is.
-     * With no parameters, every command named, whatever its condition: what a run CAN send (the role
+     * With no parameters, every command named, whatever its condition: what a run CAN send (the access
      * check, the row's facts). With a run's parameters, those whose condition holds for them: what the
      * prompt teaches and what an answer may send. Anything else in the list is left out.
      */

@@ -1,34 +1,36 @@
 <?php
 /**
- * Command CATEGORIES — the trust-coherent authorization map.
+ * Command CATEGORIES — which commands go together, and what is asked before one runs.
  *
  * This is the single source of truth for "which commands live in which capability
- * bucket". Roles (roles.php) grant *categories*, not individual commands; the
- * permission check (AuthManagement::hasPermission) resolves
- *   command -> category -> scope -> (role grant | global access rule).
+ * bucket". A person is granted categories, never a command by its name: the access
+ * check (AuthManagement.php, qs_caller_allowed()) resolves
+ *   command -> category -> scope -> does it need a grant? -> the user interface's answer
+ * and hands the interface each command with its category. Who is granted what is never
+ * said here: it is the interface's to decide. The shipped implementation decides it by
+ * role, in <secure>/user-examples/settings/roles.php.example.
  *
  * Engine plumbing → stays PHP (CLAUDE.md: internal admin config the engine consumes;
- * NOT author-extended — there are no custom roles/categories). Every command in
- * routes.php belongs to exactly ONE category (verified 1:1). Adding a new command =
- * add its name to exactly one category here (see MAINTAINING.md "Adding a new command").
+ * NOT author-extended). Every command in routes.php belongs to exactly ONE category
+ * (verified 1:1), and a routed command in none is refused to everyone. Adding a new
+ * command = add its name to exactly one category here (see MAINTAINING.md "Adding a new
+ * command").
  *
  * Category shape:
  *   'scope'   => 'project' | 'global'
- *   'access'  => (GLOBAL only) 'any' = any authenticated user
- *                              'owner' = interim, requires effective role == owner
- *   'commands'=> string[]  (may be empty for a forward-declared category)
- *
- * PROJECT categories are granted through roles (roles.php `categories`). GLOBAL
- * categories are NOT role-granted — they are gated by their `access` rule.
- * There is NO superadmin and NO '*' bypass; `owner` is the top of each project.
+ *                a project's command names a project in its address, and always needs a grant in it
+ *   'access'  => (GLOBAL only) 'any'   = anyone signed in: the user interface is not asked
+ *                              'grant' = the user interface is asked, with no project
+ *                any other value, or none, counts as 'grant': closed unless the interface says yes
+ *   'commands'=> string[]  (never empty: the 1:1 check cannot see an empty category)
  */
 
 return [
     // ====================================================================
-    // PROJECT-SCOPED — require membership; granted via a role's categories
+    // PROJECT-SCOPED — always asked of the user interface, with the project
     // ====================================================================
 
-    // Read-only content + analysis. No secrets. viewer+.
+    // Read-only content + analysis. No secrets.
     'content.read' => [
         'scope' => 'project',
         'commands' => [
@@ -44,8 +46,8 @@ return [
         ],
     ],
 
-    // Integration config metadata (secrets ALWAYS redacted regardless of role).
-    // Not "content" — a read-only viewer should not enumerate your integrations. editor+.
+    // Integration config metadata (secrets ALWAYS redacted, whoever reads).
+    // Not "content" — reading a site is no reason to enumerate its integrations.
     'config.read' => [
         'scope' => 'project',
         'commands' => [
@@ -55,7 +57,7 @@ return [
         ],
     ],
 
-    // Structure / node / component / snippet + title edits. editor+.
+    // Structure / node / component / snippet + title edits.
     'content.write' => [
         'scope' => 'project',
         'commands' => [
@@ -66,7 +68,7 @@ return [
         ],
     ],
 
-    // Translations + language management. editor+.
+    // Translations + language management.
     'translation.write' => [
         'scope' => 'project',
         'commands' => [
@@ -75,7 +77,7 @@ return [
         ],
     ],
 
-    // Routes + aliases. editor+.
+    // Routes + aliases.
     'route.write' => [
         'scope' => 'project',
         // setSiteMapConfig writes the sitemap sidecar AND publishes sitemap.txt —
@@ -85,19 +87,20 @@ return [
         'commands' => ['addRoute', 'deleteRoute', 'setRouteLayout', 'createAlias', 'deleteAlias', 'setSiteMapConfig', 'setSocialPreview'],
     ],
 
-    // Server-side data source wiring — a developer capability, split out of route.write. developer+.
+    // Server-side data source wiring: what a page reads on the server. Apart from route.write,
+    // which decides a site's addresses and none of what its server asks elsewhere.
     'resolver.manage' => [
         'scope' => 'project',
         'commands' => ['setRouteResolver'],
     ],
 
-    // Assets + favicon. editor+ (uploadAsset's URL mode is guarded against SSRF).
+    // Assets + favicon (uploadAsset's URL mode is guarded against SSRF).
     'asset.write' => [
         'scope' => 'project',
         'commands' => ['uploadAsset', 'editAsset', 'deleteAsset', 'editFavicon'],
     ],
 
-    // Interactions / page events / state stores (JS-verb surface). editor+.
+    // Interactions / page events / state stores (JS-verb surface).
     'interaction.write' => [
         'scope' => 'project',
         'commands' => [
@@ -106,7 +109,7 @@ return [
         ],
     ],
 
-    // Privacy / consent / cookie copy — legally sensitive but content-level. editor+.
+    // Privacy / consent / cookie copy — legally sensitive but content-level.
     'privacy.manage' => [
         'scope' => 'project',
         'commands' => [
@@ -118,7 +121,7 @@ return [
         ],
     ],
 
-    // CSS / variables / keyframes / theme / snippet CSS injection. designer+.
+    // CSS / variables / keyframes / theme / snippet CSS injection.
     'style.write' => [
         'scope' => 'project',
         'commands' => [
@@ -127,26 +130,27 @@ return [
         ],
     ],
 
-    // Build lifecycle (the getBuild read is content.read). developer+.
+    // Build lifecycle (the getBuild read is content.read).
     'build' => [
         'scope' => 'project',
         'commands' => ['build', 'deleteBuild', 'cleanResolverCache', 'downloadBuild'],
     ],
 
-    // API registry writes — secrets + testApiEndpoint SSRF. admin+.
+    // API registry writes — secrets + testApiEndpoint SSRF.
     'api.manage' => [
         'scope' => 'project',
         'commands' => ['addApi', 'editApi', 'deleteApi', 'testApiEndpoint'],
     ],
 
-    // The project's own OAuth keys (client secrets). admin+. The providers themselves belong to
-    // the installation: a file its operator edits, which no command writes.
+    // The project's own OAuth keys (client secrets). The providers themselves belong to the
+    // installation: a file its operator edits, which no command writes.
     'oauth.manage' => [
         'scope' => 'project',
         'commands' => ['setOAuthCredentials'],
     ],
 
-    // Full-data dumps + zip-slip surface (backup/export/import/clone). admin+.
+    // Full-data dumps + zip-slip surface (backup/export/import/clone). cloneProject
+    // also asks for createProject (projects.create): a clone is a new project.
     'project.data' => [
         'scope' => 'project',
         'commands' => [
@@ -155,20 +159,20 @@ return [
         ],
     ],
 
-    // Command history — logs may hold secret request bodies. admin+.
+    // Command history — an entry holds what a request was sent, and who sent it.
     'history' => [
         'scope' => 'project',
         'commands' => ['getCommandHistory', 'clearCommandHistory'],
     ],
 
-    // Owner-only project operations.
+    // Deleting the project, for good.
     'project.delete' => [
         'scope' => 'project',
         'commands' => ['deleteProject'],
     ],
 
     // Project-level settings knobs.
-    // setJoinPolicy opens/closes the self-service request lane. admin+.
+    // setJoinPolicy opens/closes the self-service request lane.
     'project.settings' => [
         'scope' => 'project',
         'commands' => ['setJoinPolicy'],
@@ -177,46 +181,48 @@ return [
     // Membership management — consent model: invitations +
     // join-request adjudication, never direct adds. Rank rules (canManageRole
     // strictly-below) enforced in-command, in-lock. Targeting is by user_id
-    // only. admin+.
+    // only.
     'project.members' => [
         'scope' => 'project',
         'commands' => ['listMembers', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'approveJoinRequest', 'denyJoinRequest', 'reconcileMemberships'],
     ],
 
-    // Reduced roster for EVERY member rank: active members only —
-    // {user_id, name, role} rows, NO pending queue (adjudication data stays
-    // admin+ via project.members/listMembers). Exists so any member can see
-    // "who is on this project with me".
+    // The reduced roster: active members only — who they are and their role, NO
+    // pending queue (that is listMembers', in project.members). A category of its
+    // own, so that "who is on this project with me" can be granted without the
+    // queue.
     'project.roster' => [
         'scope' => 'project',
         'commands' => ['getProjectRoster'],
     ],
 
-    // The sponsor lane: ANY member — viewer included — may
-    // VOUCH an outsider (direction:'request' entry, mandatory note, no
-    // engagement of the target). Authority stays with approveJoinRequest:
-    // a proposal grants nothing and notifies nobody until validated.
+    // The sponsor lane: VOUCHING for an outsider (direction:'request' entry,
+    // mandatory note, no engagement of the target). Authority stays with
+    // approveJoinRequest: a proposal grants nothing and notifies nobody until
+    // validated.
     'project.propose' => [
         'scope' => 'project',
         'commands' => ['proposeMember'],
     ],
 
-    // The owner's prerogatives — owner only: handing the project on, and
-    // choosing what it is called.
+    // Handing the project on, and choosing what it is called.
     'project.ownership' => [
         'scope' => 'project',
         'commands' => ['transferOwnership', 'renameProject'],
     ],
 
     // ====================================================================
-    // GLOBAL — no project membership; gated by `access`
+    // GLOBAL — no project; `access` says whether the user interface is asked
     // ====================================================================
 
-    // Documentation. Also served pre-auth (index.php PUBLIC_COMMANDS).
+    // What the installation says of itself, the same to everyone: its commands
+    // (help, also served pre-auth: index.php PUBLIC_COMMANDS) and its language
+    // list, which a project's languages must come from. The list belongs to no
+    // project: whoever creates their first one has no project to name.
     'documentation' => [
         'scope' => 'global',
         'access' => 'any',
-        'commands' => ['help'],
+        'commands' => ['help', 'getLanguageList'],
     ],
 
     // NOTE — what is about a person is no command. The command surface is a CLI
@@ -228,59 +234,34 @@ return [
     // /admin/self (<secure>/admin/functions/{accountSelf,membershipSelf,directory}.php).
     // No category gates either: each recognizes its caller itself.
 
-    // "My projects" surface (OUTPUT filtered to memberships; the command
-    // itself is any-auth). Not getMySpaceUsage: a quota is a fact about an
-    // account, not about a project being developed — it is
-    // GET /admin/self/space-usage.
+    // "My projects" surface: the OUTPUT is filtered to the caller's own, so
+    // anyone signed in may ask.
     'projects.list' => [
         'scope' => 'global',
         'access' => 'any',
         'commands' => ['listProjects'],
     ],
 
-    // Any authenticated user may create a project (and becomes its sole owner).
+    // Creating a project, whose creator becomes its sole owner: asked of the user
+    // interface, with no project to name, so an installation decides who may.
     // importProject is create-from-archive: it mints a NEW project (no marker can
     // exist for a project that does not exist yet), birth-writes the importer as
     // sole owner, and discards any archived roster — so it is GLOBAL like
-    // createProject, not the project-scoped admin-tier project.data. The deep
-    // ZIP-internal path/zip-slip sweep is importProject's own.
-    // getLanguageList reads the installation's language list, which a new
-    // project's first language must come from: it belongs to no project, and a
-    // caller creating their first one has no project to name.
+    // createProject, not the project-scoped project.data. The deep ZIP-internal
+    // path/zip-slip sweep is importProject's own.
     'projects.create' => [
         'scope' => 'global',
-        'access' => 'any',
-        'commands' => ['createProject', 'importProject', 'getLanguageList'],
+        'access' => 'grant',
+        'commands' => ['createProject', 'importProject'],
     ],
 
-    // NOTE — there is deliberately NO owner-gated global category. The former
-    // 'system.admin' (access 'owner') was retired along with the rule
-    // itself: hasPermission resolved it as "owns ANY project anywhere",
-    // target-independent, while projects.create is access 'any' — so any account
-    // minted that ownership in one call. Its last member
-    // applied updates; that is now `git pull` on the server, which has no HTTP
-    // surface at all, so no token can reach the code that updates the installation.
-    // (The generateToken/listTokens/revokeToken trio went with the lifetime bearer
-    // token; switchProject with the served-project concept it existed to repoint.)
+    // NOTE — a global command is asked about with no project, so nothing somebody
+    // holds in one of their projects grants it: there is no "owner of some project"
+    // to gate on, since anyone who may create a project would be one. What acts on
+    // the whole installation (updating the engine, deciding what a domain serves) is
+    // done on the server, by whoever has a shell there, and is no command.
     //
-    // The project a person edits is panel state, not a command: the command
-    // surface is a CLI for DEVELOPING a project. The panel reaches that pointer at
-    // /admin/state/selected-project (any authenticated caller, membership still
-    // enforced). No category stays empty: the routes.php <-> categories.php 1:1
-    // invariant cannot see an empty category and the /admin/command UI cannot use
-    // one.
-    //
-    // AND WITH THEM: the 'disabled' category and the three commands it held
-    // (createRole / editRole / deleteRole). The role set is FIXED — roles.php.example
-    // says so in its own header — so custom-role management implemented a feature that
-    // had been withdrawn. The category declared access 'none' and no role granted it,
-    // so nothing could reach the three; they were vestigial pending a command-surface
-    // decision, and this is that decision. Deleted rather than left denied: an
-    // unreachable command is still a name the dispatcher resolves and a spec `help`
-    // must carry.
-    //
-    // Global categories may only declare an access in QS_GLOBAL_ACCESS_GRANTING
-    // ('any') or the explicit deny 'none' — see AuthManagement.php. No category
-    // declares 'none' today; the deny is not a branch but the fail-closed default of
-    // the allowlist, so it protects every future mis-declared global category.
+    // The project a person edits is panel state, not a command: the command surface is
+    // a CLI for DEVELOPING a project. The panel reaches that pointer at
+    // /admin/state/selected-project.
 ];

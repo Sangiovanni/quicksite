@@ -6,13 +6,8 @@
  *
  * ⚠ BUILT WITH createElement, NOT innerHTML STRING-GLUE.
  * Every row of this table is built from a LOG RECORD, and a log record is the
- * one thing on the page whose content came from somebody else's request. The
- * old version interpolated those values into HTML strings — mostly escaped, but
- * `entry.command` went into an href unescaped, which was safe only because the
- * dispatcher's route allowlist runs before the logging callback is installed, so
- * the name can only ever be one of the real command names. That is a property of
- * a different file, held in place by the order of two blocks in the dispatcher.
- * Building the DOM instead means the page does not depend on it (CLAUDE.md).
+ * one thing on the page whose content came from somebody else's request. Built
+ * as DOM, whatever a record holds is text (CLAUDE.md).
  *
  * Dependencies: QuickSiteAdmin (admin.js), QSDom (core/dom.js), QuickSiteUtils.
  */
@@ -56,35 +51,27 @@
     // Publisher
     // =======================================================================
     /**
-     * A record's publisher is `{user_id, token_name}`.
-     *
-     * ⚠ `token_name` IS THE USER'S DISPLAY NAME, not an API token's name. It is
-     * written from the account that ran the command, read by its user id
-     * (`Unknown` when it has no name) — the token carries no name. The key is a
-     * leftover from when it did; it is read here for what it actually holds.
-     *
-     * The old renderer passed this object straight to escapeHtml, which assigns
-     * it to textContent, which stringifies it — hence `[object Object]` on every
-     * row. The user was always in the record.
-     *
+     * A record's publisher is `{user_id, name}`: the log keeps the id alone, and the
+     * answer names the person as they are called when the history is read. A null name
+     * beside an id is an account that is gone.
      */
     function publisherName(entry) {
-        const p = entry?.publisher;
-        return (p && p.token_name) || null;
+        return entry?.publisher?.name || null;
     }
 
     function publisherId(entry) {
-        const p = entry?.publisher;
-        return (p && p.user_id) || null;
+        return entry?.publisher?.user_id || null;
     }
 
-    /** "Name" with the user id as the hover title, or the id alone, or a dash. */
+    /** Who ran it, in words: the person's name, or that they are a former member; null when the record names nobody. */
+    function publisherText(entry) {
+        return publisherName(entry) || (publisherId(entry) ? QSPanelWords.t('history.formerMember') : null);
+    }
+
+    /** Those words with the user id as the hover title, or a dash. */
     function renderPublisherCell(entry) {
-        const name = publisherName(entry);
-        const id = publisherId(entry);
-        if (!name && !id) return el('span', { text: '—' });
-        if (name && id) return el('span', { text: name, title: id });
-        return el('span', { text: name || id });
+        const text = publisherText(entry);
+        return text ? el('span', { text, title: publisherId(entry) }) : el('span', { text: '—' });
     }
 
     // =======================================================================
@@ -273,7 +260,6 @@
 
     function showDetail(entry) {
         if (!entry) return;
-        const name = publisherName(entry);
         const id = publisherId(entry);
 
         const grid = el('div', { class: 'admin-detail-grid' }, [
@@ -284,10 +270,10 @@
             detailRow(QSPanelWords.t('history.detail.method'), methodBadge(entry.method)),
             detailRow(QSPanelWords.t('history.detail.duration'),
                 el('span', { text: msText(entry.duration_ms) })),
-            // Both halves, separately labelled: the display name is what a person
-            // recognises, the user id is what survives a rename.
+            // Both halves, separately labelled: the name is what a person recognises,
+            // the user id is what survives a rename, and an account's end.
             detailRow(QSPanelWords.t('history.detail.publisher'),
-                el('span', { text: name || '—' })),
+                el('span', { text: publisherText(entry) || '—' })),
             detailRow(QSPanelWords.t('history.detail.userId'),
                 id ? el('code', { text: id }) : el('span', { text: '—' }))
         ]);

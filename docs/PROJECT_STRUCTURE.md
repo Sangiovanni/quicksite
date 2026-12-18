@@ -33,10 +33,9 @@ quicksite/
 │   │   ├── command/              # Command handler files (one per command; see COMMAND_API.md)
 │   │   ├── config/               # API configuration
 │   │   │   ├── cors.php          # The other sites that may call the API from a browser (gitignored; created from .example on a first request)
-│   │   │   ├── roles.php         # Role definitions (gitignored)
 │   │   │   ├── categories.php    # Each command's category and scope. TRACKED, not operator config —
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
-│   │   │   │                     #   role's granted categories expand to
+│   │   │   │                     #   person is granted: categories, never a command by its name
 │   │   │   ├── environment.php   # production | development — SSRF/error gate (gitignored; default production)
 │   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps (gitignored; optional — absent: no storage ceiling or upload rate, the shipped file caps and write rate)
 │   │   │   ├── console.php       # Is the /admin/command console offered here (optional; ABSENT MEANS OFFERED)
@@ -81,13 +80,16 @@ quicksite/
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
 │   │   ├── engineAccess.php      #   What the engine's people functions read and change of
-│   │   │                         #     an account: never a username or a password's hash
+│   │   │                         #     an account: never a username or a password's hash;
+│   │   │                         #     and the roles' order, which the member commands apply
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
-│   │                             #     limits, registration, sign-in limits), read as defaults
+│   │                             #     limits, registration, sign-in limits), read as defaults;
+│   │                             #     roles.php.example: what each role grants, by category,
+│   │                             #     read as the lists that apply
 │   ├── user/                     # A deployer's own implementation, when there is one: its
 │   │                             #   implementation.php runs in place of the example; and
-│   │                             #   settings/accounts.php, the shipped one's settings a
-│   │                             #   deployer changes (gitignored)
+│   │                             #   settings/accounts.php and settings/roles.php, what a
+│   │                             #   deployer changes of the shipped one's (gitignored)
 │   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
 │   │   └── user-examples/        #   the shipped one's: accounts.json, sessions/ (one file per
 │   │                             #   session), sign-in-limits.json, registration-limits.json,
@@ -191,8 +193,8 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions and their settings — the engine holds no username and no password hash. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php`.
-- **`secure/management/config/`** holds the installation's own configuration — CORS, roles, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here: those are the implementation of the user interface's. `cors.php` and `roles.php` are auto-created from `.example` templates on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings and what each role grants — the engine holds no username, no password hash and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
+- **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. `cors.php` is auto-created from its `.example` template on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<userId>/` is one author's own library — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.

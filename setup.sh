@@ -605,7 +605,7 @@ maybe_place_landing_page() {
 #
 # Created from the shipped .example the first time setup runs, and NEVER
 # overwritten afterwards, so a deployer's own edits are safe (same rule as
-# roles.php, which the engine copies from its .example on first load). An
+# cors.php, which the engine copies from its .example on first load). An
 # absent file means the strictest sandbox — every embed blocked — so
 # the .example ships the YouTube default (the host projects most commonly embed).
 ensure_embed_policy() {

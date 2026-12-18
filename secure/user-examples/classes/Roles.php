@@ -1,0 +1,181 @@
+<?php
+/**
+ * The example's roles: the six there are, in order, and the categories of
+ * commands each grants, as the shipped file and the deployer's give them.
+ */
+
+declare(strict_types=1);
+
+namespace QuickSite\UserExamples;
+
+use QuickSite\People;
+use RuntimeException;
+
+/**
+ * The roles a person may hold in a project, and what each grants: the six and their order are fixed here; the categories each grants are read from the shipped file, each list replaced by the deployer's file's when it gives one, both files checked whole.
+ *
+ * Each file returns an array of lists of categories' names, by key: the
+ * roles, and signed_in, which is no role but everyone signed in, for what
+ * concerns no project. The shipped file gives every key; the deployer's, when
+ * it is there, any of them. The owner's role is always given every category,
+ * '*', and no other key may be. A key unknown, or another value, in either
+ * file, stops the call, and PHP's error log names the file and the key, never
+ * the value. A deployer's file that can't be told there or absent, or can't
+ * be read, stops the call too: it never gives way to the shipped one.
+ */
+final class Roles
+{
+    /** The shipped file, in the example's folder: read as the lists that apply. */
+    public const SHIPPED = 'settings/roles.php.example';
+
+    /** The deployer's file, in their own folder. */
+    public const DEPLOYER = 'settings/roles.php';
+
+    /** The roles, the lowest first: their order is their rank. */
+    public const NAMES = ['viewer', 'editor', 'designer', 'developer', 'admin', self::OWNER];
+
+    /** The role a project's owner holds, one person in each project: the highest, which grants everything. */
+    public const OWNER = 'owner';
+
+    /** The key of what everyone signed in may run that concerns no project: it is no role. */
+    public const SIGNED_IN = 'signed_in';
+
+    /** What the owner's role is given in place of a list: every category, one added later included. */
+    public const EVERY_CATEGORY = '*';
+
+    /**
+     * @param array<string, list<string>|string> $lists what each key is given: signed_in, then the roles, the lowest first
+     */
+    private function __construct(private readonly array $lists)
+    {
+    }
+
+    /**
+     * Returns the roles as the two files give them: the deployer's file's list when it gives one, the shipped file's otherwise.
+     *
+     * @param string|null $deployerFile the deployer's file, which may be absent; null for the roles as shipped
+     * @throws RuntimeException when a file is wrong, or can't be read, or whether the deployer's is there can't be told
+     */
+    public static function read(string $shippedFile, ?string $deployerFile): self
+    {
+        $given = self::checked($shippedFile);
+        foreach ([self::SIGNED_IN, ...self::NAMES] as $key) {
+            if (!array_key_exists($key, $given)) {
+                Files::stop('the roles file ' . Files::name($shippedFile) . ' is wrong: it gives nothing to the key ' . $key . '.');
+            }
+        }
+        if ($deployerFile !== null && Files::present($deployerFile)) {
+            $given = self::checked($deployerFile) + $given;
+        }
+        $lists = [];
+        foreach ([self::SIGNED_IN, ...self::NAMES] as $key) {
+            $lists[$key] = $given[$key];
+        }
+        return new self($lists);
+    }
+
+    /**
+     * Tells whether a role grants a category: the owner's grants every one, and what is no role grants none.
+     */
+    public function grants(string $role, string $category): bool
+    {
+        if (self::rank($role) === 0) {
+            return false;
+        }
+        $list = $this->lists[$role];
+        return $list === self::EVERY_CATEGORY || in_array($category, $list, true);
+    }
+
+    /**
+     * Tells whether everyone signed in is given a category that concerns no project.
+     */
+    public function signedIn(string $category): bool
+    {
+        return in_array($category, $this->lists[self::SIGNED_IN], true);
+    }
+
+    /**
+     * Returns what each key is given: signed_in, then the roles, the lowest first, each with its categories, or EVERY_CATEGORY.
+     *
+     * @return array<string, list<string>|string>
+     */
+    public function lists(): array
+    {
+        return $this->lists;
+    }
+
+    /**
+     * Returns a role's rank: 1 for the lowest, one more for each role above it, and 0 for what is no role.
+     */
+    public static function rank(?string $role): int
+    {
+        $place = array_search($role, self::NAMES, true);
+        return $place === false ? 0 : $place + 1;
+    }
+
+    /**
+     * Tells whether a role is above another, both being roles: never above itself.
+     */
+    public static function outranks(string $role, string $other): bool
+    {
+        return self::rank($other) > 0 && self::rank($role) > self::rank($other);
+    }
+
+    /**
+     * Returns the lowest role.
+     */
+    public static function lowest(): string
+    {
+        return self::NAMES[0];
+    }
+
+    /**
+     * Returns the role just below the owner's.
+     */
+    public static function belowOwner(): string
+    {
+        return self::NAMES[self::rank(self::OWNER) - 2];
+    }
+
+    /**
+     * Returns what a file gives, each key known and each value what the key takes.
+     *
+     * @return array<string, list<string>|string>
+     * @throws RuntimeException when the file is wrong, or can't be read
+     */
+    private static function checked(string $file): array
+    {
+        $given = Files::load($file);
+        if (!is_array($given)) {
+            Files::stop('the roles file ' . Files::name($file) . ' is wrong: it returns ' . get_debug_type($given) . ', not an array of lists of categories, by role.');
+        }
+        foreach ($given as $key => $value) {
+            if ($key !== self::SIGNED_IN && self::rank((string) $key) === 0) {
+                Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . Files::quote($key) . ' is none of the roles, ' . implode(', ', self::NAMES) . ', nor ' . self::SIGNED_IN . '.');
+            }
+            if ($key === self::OWNER && $value !== self::EVERY_CATEGORY) {
+                Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . $key . ' must be \'' . self::EVERY_CATEGORY . '\', every category.');
+            }
+            if ($key !== self::OWNER && !self::isList($value)) {
+                Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . $key . ' must be a list of categories\' names.');
+            }
+        }
+        return $given;
+    }
+
+    /**
+     * Tells whether a value is a list of categories' names, each of the shape the engine gives one.
+     */
+    private static function isList(mixed $value): bool
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            return false;
+        }
+        foreach ($value as $category) {
+            if (!is_string($category) || preg_match('/' . People::CATEGORY_NAME . '/', $category) !== 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

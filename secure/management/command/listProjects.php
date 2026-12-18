@@ -4,13 +4,13 @@
  *
  * Lists the CALLER's projects — the scan of secure/projects/ is filtered to
  * the projects the authenticated user is a member of (authoritative
- * members.json), each annotated with the caller's role. There is no
- * all-projects API view (by design): a project you are not a member
- * of simply isn't listed.
+ * members.json), each annotated with the caller's role (my_role) and whether
+ * it is the owner's (is_owner). There is no all-projects API view (by design):
+ * a project you are not a member of simply isn't listed.
  *
  * @method GET
  * @route /management/listProjects
- * @auth required
+ * @auth required (projects.list)
  *
  * @return ApiResponse List of the caller's projects with metadata
  */
@@ -84,6 +84,7 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
         }
         $projectInfo = getProjectInfo($dir, $projectName);
         $projectInfo['my_role'] = $role;
+        $projectInfo['is_owner'] = isOwnerRole($role);
         $projects[] = $projectInfo;
     }
     

@@ -5,8 +5,8 @@
  * Clears the exports folder (removes saved export ZIP files).
  * 
  * @method DELETE
- * @route /management/clearExports
- * @auth required (admin permission)
+ * @route /management/p/<projectId>/clearExports
+ * @auth required (project.data)
  * 
  * @param string $project Clear only exports for specific project (optional)
  * @param bool $confirm Safety confirmation (required, must be true)

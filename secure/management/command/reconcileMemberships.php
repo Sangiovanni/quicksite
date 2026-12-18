@@ -9,8 +9,7 @@
  * members.json hand-edit, a failed cascade cache-write (deleteProject/removeMember
  * log-and-continue), or legacy entries with no status.
  *
- * Category: project.members (admin + owner) — the same tier that manages the
- * roster; it writes OTHER members' cache entries (only their key for THIS project).
+ * Category: project.members, which manages the roster; it writes OTHER members' cache entries (only their key for THIS project).
  * The operator's reconcile-memberships tool (secure/tools/) runs the same reconcile
  * (qs_membership_reconcile_project()) for every project at once.
  *
@@ -27,7 +26,7 @@
  *
  * @method POST
  * @route /management/p/<projectId>/reconcileMemberships
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @return ApiResponse Reconciliation counts
  */

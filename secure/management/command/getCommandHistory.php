@@ -3,7 +3,7 @@
  * getCommandHistory - Retrieves command execution history
  * 
  * @method GET
- * @url /management/getCommandHistory
+ * @url /management/p/<projectId>/getCommandHistory
  * @auth required
  * @permission history
  * 
@@ -15,7 +15,7 @@
  *   - end_date: Filter to date (YYYY-MM-DD), default: today
  *   - command: Filter by specific command name
  *   - status: Filter by result status (success, error)
- *   - token_name: Filter by the display name in publisher.token_name (partial match)
+ *   - user_id: Filter by who ran the command, by their user id (publisher.user_id, exact)
  *   - page: Page number (default: 1)
  *   - limit: Entries per page (default: 100, max: 500)
  *   - dates_only: If true, only return list of available log dates
@@ -69,7 +69,7 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
         'end_date' => $params['end_date'] ?? null,
         'command' => $params['command'] ?? null,
         'status' => $params['status'] ?? null,
-        'token_name' => $params['token_name'] ?? null,
+        'user_id' => $params['user_id'] ?? null,
         'page' => $params['page'] ?? 1,
         'limit' => $params['limit'] ?? 100
     ];

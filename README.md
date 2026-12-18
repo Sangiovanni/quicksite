@@ -43,7 +43,7 @@ For a deeper view of how QuickSite is organized:
 - **Multi-Project** — host multiple independent sites from one installation
 - **Production Builds** — one-command compilation, optimization, and ZIP packaging
 - **File-Based** — no database, no migrations. JSON + PHP files, deployable anywhere
-- **Role-Based Access** — signing in with a username and a password establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner)
+- **Role-Based Access** — signing in with a username and a password establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner), and one file where you change what a role may do
 - **Your own accounts, or none of ours** — accounts, sessions and signing in belong to an implementation of the user interface; the shipped one keeps them in files, and a deployer can put their own in its place
 - **AI Integration (BYOK)** — the admin panel calls AI providers **directly from the browser** with your own API keys; no key ever reaches the server. Presets for OpenAI, Anthropic, Google, Mistral, DeepSeek, Groq, xAI and OpenRouter, any other OpenAI-compatible endpoint, and local runtimes such as Ollama and LM Studio
 
@@ -150,10 +150,10 @@ re-run, so changing one setting later never means answering the others again:
 | **5** | Self-registration on / off | may visitors create their own accounts at `/admin/register`? Default off |
 | **6** | Show my setup key | reads the first-run credential off disk once it exists |
 | **7** | Storage quotas | per-account ceilings on total size and upload rate. Leave both blank for none, which is the default. The size cap on each kind of file and the write rate (1,000 commands an hour per account) apply either way, at the defaults `quota.php.example` documents |
-| **8** | Command console on / off | should the panel offer the raw command runner at `/admin/command`? **Default on.** Turning it off removes reach and discoverability, not access — every command stays reachable at `/management/` to any caller whose role allows it, and the command history stays either way |
+| **8** | Command console on / off | should the panel offer the raw command runner at `/admin/command`? **Default on.** Turning it off removes reach and discoverability, not access — every command stays reachable at `/management/` to whoever may run it, and the command history stays either way |
 | **9** | Default language for new projects | the language a new project starts in when nobody chooses one: the New Project dialog preselects it, and an imported archive that names none gets it. A code from the installation's language list; default `en` |
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
-| **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to any caller whose role allows it |
+| **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to whoever may run it |
 | **12** | nginx routes | on an nginx server only. `setup.sh` as root writes the routes nginx needs to a file only root can change, outside the QuickSite folder, tests nginx's configuration and reloads nginx; without root it prints them to paste into the server block. `setup.bat` prints them. `./setup.sh nginx` runs this item alone. See *nginx* under *Manual setup* |
 
 The menu header always shows the values currently on disk, so nothing is
@@ -507,9 +507,8 @@ cannot restore the address sets `sign_in_failures_per_address` to `0`.
 
 ### First load
 
-On first load, QuickSite auto-creates its config files from `.example` templates:
+On first load, QuickSite auto-creates one config file from its `.example` template:
 - `secure/management/config/cors.php` — the other sites that may call the API from a browser
-- `secure/management/config/roles.php` — role definitions
 
 On nginx nothing more is written then: the routes are the setup script's (item
 12), and while nobody is signed in the panel's entry, `/admin/`, checks from
@@ -524,6 +523,12 @@ The account files are **not** created then, because they have no subject yet:
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you
 choose, and you can edit or delete it by hand at any time.
+
+Nor are the two files that settle accounts and roles: with none, the shipped
+settings apply. Write one to change something, with only the keys you change:
+
+- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits; setup items 5 and 10 write it too.
+- `secure/user/settings/roles.php` — what a role may run, by category of commands: each role you name there, with its whole list. `secure/user-examples/settings/roles.php.example` lists what each role grants as shipped, and says how to change it.
 
 ## Keeping QuickSite up to date
 
@@ -553,14 +558,17 @@ own.
 **What it never touches.** Your own files are not in the repository, so an update
 has nothing to overwrite them with: everything under
 `secure/management/config/` that is yours rather than shipped — `cors.php`,
-`roles.php`, `environment.php`, `quota.php`, `console.php`,
+`environment.php`, `quota.php`, `console.php`,
 `embed-security.php`, `import-policy.php` — the server-side secrets in
 `secure/admin/config/`, `secure/user/` (your settings of the shipped
-implementation of the user interface, and your own implementation when you
-have one), the accounts and sessions in `secure/data/`, your logs, and every project
+implementation of the user interface, `accounts.php` and `roles.php`, and your
+own implementation when you have one), the accounts and sessions in
+`secure/data/`, your logs, and every project
 under `secure/projects/`. Git only knows tracked files, so it cannot reach any
 of them. What it *does* replace is the `.example` template beside each of those,
-which is the shipped documentation of the defaults and is meant to move.
+which is the shipped documentation of the defaults and is meant to move. The two
+in `secure/user-examples/settings/` are read as they stand, so what an update
+gives a role applies at once, but for a role your own `roles.php` lists.
 
 **If you have local edits**, git will say so and stop rather than pulling over
 them. Commit or stash, then pull again.
@@ -608,7 +616,7 @@ GET /management/help              # full docs for every command, plus the live c
 GET /management/help/addRoute     # docs for one command
 ```
 
-One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed, and the request is authorized against the caller's role **on the target project**.
+One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed, and each request is checked for what its caller may run **in the target project**: as shipped, what their role there grants.
 
 Full reference — endpoint shape, response envelope, command catalogue, auth, internals: **[docs/COMMAND_API.md](docs/COMMAND_API.md)**.
 

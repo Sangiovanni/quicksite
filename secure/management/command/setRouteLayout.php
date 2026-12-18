@@ -7,8 +7,8 @@
  * and propagation (apply settings to all descendants).
  * 
  * @method POST
- * @route /management/setRouteLayout
- * @auth required (editor+ permission)
+ * @route /management/p/<projectId>/setRouteLayout
+ * @auth required (route.write)
  * 
  * @param string $route Route path to configure
  * @param bool $menu (optional) Whether to show menu (header) - true/false

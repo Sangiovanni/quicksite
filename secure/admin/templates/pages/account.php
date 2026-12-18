@@ -42,7 +42,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 $__userId   = (string) qs_caller_id();
-$__name     = (string)(qs_public_user_ref($__userId)['name'] ?? '');
+$__name     = (string)(qs_person_ref($__userId)['name'] ?? '');
 $__role     = $router->getTokenRole();     // role on the EDITED project, may be null
 $__project  = (string)($router->getCurrentProject() ?? '');
 

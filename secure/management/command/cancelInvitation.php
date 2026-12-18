@@ -16,7 +16,7 @@
  *
  * @method DELETE
  * @route /management/p/<projectId>/cancelInvitation
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Invitee's user id (required)
  *

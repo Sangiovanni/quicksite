@@ -8,28 +8,107 @@ declare(strict_types=1);
 
 namespace QuickSite\UserExamples;
 
+use Closure;
 use QuickSite\UserAccess;
 use RuntimeException;
 
 /**
  * Answers which commands a person may run from the role they hold in a project and the categories that role grants, and which projects they belong to.
  *
- * It answers from the engine's own functions: each project's roster, the
- * roles file, and the account's own entries. A global command that any
- * signed-in account may run needs no grant, so the engine never asks about
- * one; a project's command is granted by the person's role in that project.
+ * What each role grants is read from the roles' files (Roles), once per
+ * request. Who belongs to a project is the engine's own to keep, in each
+ * project's roster and beside each account, and is read there. A command that
+ * concerns no project is asked of no role: the files say what everyone signed
+ * in may run.
+ *
+ * It is built with a function that answers the role a person holds in a
+ * project, and one that tells whether a user id is an account's: the
+ * installation's own by default. Building it reads no file.
  */
 final class RolesAndMemberships implements UserAccess
 {
+    private readonly Closure $role;
+
+    private readonly Closure $isAccount;
+
+    private readonly string $shippedRoles;
+
+    private readonly string $deployerRoles;
+
+    /** The roles and what each grants, read once per request. */
+    private ?Roles $roles = null;
+
+    /**
+     * @param (Closure(string, string): ?string)|null $role the role a person holds in a project, by their user id and its id, or null: its roster's by default
+     * @param (Closure(string): bool)|null $isAccount tells whether a user id is an account's: the example's own accounts by default
+     * @param string|null $secure the secure folder: the installation's by default
+     * @param string|null $shippedRoles the shipped roles file: the example's own by default
+     * @param string|null $deployerRoles the deployer's roles file: <secure>/user/settings/roles.php by default
+     */
+    public function __construct(
+        ?Closure $role = null,
+        ?Closure $isAccount = null,
+        ?string $secure = null,
+        ?string $shippedRoles = null,
+        ?string $deployerRoles = null,
+    ) {
+        $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
+        Files::within($secure);
+        $this->role = $role ?? \getUserRoleForProject(...);
+        $this->isAccount = $isAccount ?? static fn (string $userId): bool => \qs_example_accounts()->find($userId) !== null;
+        $this->shippedRoles = $shippedRoles ?? dirname(__DIR__) . '/' . Roles::SHIPPED;
+        $this->deployerRoles = $deployerRoles ?? $secure . '/user/' . Roles::DEPLOYER;
+    }
+
+    /**
+     * Returns which of the commands named a person may run: in a project, those of the categories their role there grants; with none, those of the categories everyone signed in is given, for an id an account holds.
+     *
+     * Asked about one command that concerns no project, alone, whose category
+     * is given to nobody, it writes one line in PHP's error log, for whoever
+     * runs the server: nobody can run that command. Asked about several, as a
+     * page that lists them does, it writes nothing. The line holds nothing of
+     * the caller. In a project no category is given to nobody: its owner has
+     * them all.
+     *
+     * @param array<string, string> $commands each command's name, with its category's name
+     * @return list<string>
+     * @throws RuntimeException when a roles file is wrong or can't be read, or the accounts can't be read
+     */
     public function allowed(string $userId, ?string $project, array $commands): array
     {
+        $roles = $this->roles();
         $allowed = [];
-        foreach (array_keys($commands) as $command) {
-            if (\hasPermission($userId, (string) $command, $project)) {
-                $allowed[] = (string) $command;
+        if ($project === null) {
+            $isAccount = ($this->isAccount)($userId);
+            foreach ($commands as $command => $category) {
+                if ($isAccount && $roles->signedIn($category)) {
+                    $allowed[] = (string) $command;
+                }
+            }
+            if (count($commands) === 1 && !$roles->signedIn(reset($commands))) {
+                Files::say('the category ' . reset($commands) . ' is given to nobody by the roles\' files (the key ' . Roles::SIGNED_IN . '): nobody can run ' . key($commands) . '.');
+            }
+            return $allowed;
+        }
+        $role = ($this->role)($userId, $project);
+        if ($role !== null) {
+            foreach ($commands as $command => $category) {
+                if ($roles->grants($role, $category)) {
+                    $allowed[] = (string) $command;
+                }
             }
         }
         return $allowed;
+    }
+
+    /**
+     * Reads the roles' files, once per request: a wrong one stops the call here, whatever is asked next.
+     *
+     * @throws RuntimeException when a file is wrong or can't be read
+     */
+    public function roles(): Roles
+    {
+        return $this->roles ??= Roles::read($this->shippedRoles, $this->deployerRoles);
     }
 
     public function projectCreated(string $project, string $userId): void

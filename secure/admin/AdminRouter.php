@@ -213,7 +213,7 @@ class AdminRouter {
      * for why.
      *
      * ⚠ It is NOT a permission. The console runs commands through the same
-     * `hasPermission` check as a direct POST to /management/, and /management/
+     * access check as a direct call to /management/, and /management/
      * is deliberately not gated by this, so turning it off removes reach and
      * discoverability rather than access. Never treat a `false` here as
      * evidence that a caller cannot run a command.
@@ -260,24 +260,32 @@ class AdminRouter {
     }
 
     /**
-     * Get the effective role of the currently authenticated user.
-     * Resolves the session -> user -> role on the project the
-     * panel actually acts as: `resolveEffectiveRole` = the selected project when
-     * that membership is real, ELSE the first project the user is genuinely a
-     * member of. This is the SAME resolution /admin/self/permissions /
-     * `getTokenPermissions` (the client-side permission filter) and
-     * `getCurrentProject` (resolveDefaultProject) use — so the server-side page
-     * gate agrees with the nav links the client shows and with the project the
-     * page operates on. A freshly-joined user who never picked an editing target
-     * (empty selected_project) still resolves their role instead of being locked
-     * out of every role-gated page. Returns a role slug ('viewer' … 'owner') or
-     * null when not authenticated, unresolved, disabled, or a member of nothing.
-     * No superadmin / no '*'.
+     * The caller's role in the project they are editing (getCurrentProject()), as its
+     * roster holds it, or null for nobody and for a member of nothing.
+     *
+     * It is what a page shows of them. What the caller may do is allowedCommands().
      */
     public function getTokenRole(): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
         $callerId = qs_caller_id();
-        return $callerId === null ? null : resolveEffectiveRole($callerId);
+        $project = $this->getCurrentProject();
+        return $callerId === null || $project === null ? null : getUserRoleForProject($callerId, $project);
+    }
+
+    /** What the caller may run with the project they edit, once asked (allowedCommands()). */
+    private ?array $allowedCommands = null;
+
+    /**
+     * Every command the caller may run: a project's, in the project they are editing, and
+     * the global ones. The user interface's answer (qs_caller_allowed()), asked once for
+     * the page and before anything of it is written (dispatch()).
+     *
+     * The page gate reads it, and so does what a page draws of the commands it offers.
+     *
+     * @return string[]
+     */
+    public function allowedCommands(): array {
+        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+        return $this->allowedCommands ??= qs_caller_allowed(getAllCommands(), $this->getCurrentProject());
     }
 
     /**
@@ -341,33 +349,31 @@ class AdminRouter {
     }
 
     /**
-     * Pages that require at least one specific command in the token's role.
-     * A role must hold at least one listed command (owner/admin do, via their
-     * expanded categories). Pages not listed here are open to all authenticated users.
+     * Pages that require at least one specific command: the caller must be allowed one of
+     * those listed, in the project they edit. Pages not listed here are open to all
+     * authenticated users.
      */
     private const PAGE_PERMISSIONS = [
         'media'          => ['listAssets', 'uploadAsset'],
         'sitemap'        => ['getSiteMap', 'addRoute'],
-        // Builds: gated on the READ only. getBuild is content.read, so every
-        // member rank reaches the page and can see whether a build exists, how
+        // Builds: gated on the READ only. getBuild is content.read, so whoever
+        // reads the site reaches the page and can see whether a build exists, how
         // big it is and what the project's space situation looks like; the
         // build / download / delete CONTROLS are separately gated in the page,
-        // because those three live in the `build` category (developer+). A
-        // non-member has no role at all and bounces, like every other page.
+        // because those three live in the `build` category.
         'builds'         => ['getBuild'],
         // Social previews: gated on the READ only, as Builds is. getSocialPreview is content.read,
-        // so every member rank sees the cards and the values; the controls that write
-        // (setSocialPreview, route.write) are hidden in the page from a role without it.
+        // so whoever reads the site sees the cards and the values; the controls that write
+        // (setSocialPreview, route.write) are hidden in the page from someone without it.
         'social-previews' => ['getSocialPreview'],
-        // Translations: gated on the READ only, as Social previews is. getTranslations is content.read, so every
-        // member rank sees the words; the controls that write (translation.write) are drawn by translations.js
-        // only for a role that can run their command.
+        // Translations: gated on the READ only, as Social previews is. getTranslations is content.read, so whoever
+        // reads the site sees the words; the controls that write (translation.write) are drawn by translations.js
+        // only for someone who can run their command.
         'translations'   => ['getTranslations'],
-        // The `history` category is granted to admin and owner only, so
-        // this is a REAL gate rather than chrome-hiding: a lower rank never
-        // receives the page. The nav entry is filtered separately client-side,
-        // which only hides what is already there; this is what makes the page
-        // unreachable.
+        // The `history` category is a right apart, so this is a REAL gate rather
+        // than chrome-hiding: somebody without it never receives the page. The nav
+        // entry is filtered separately client-side, which only hides what is
+        // already there; this is what makes the page unreachable.
         'history'        => ['getCommandHistory'],
         'optimize'       => ['getStyles', 'editStyles'],
         // 'ai-connections' has no permission gate: it is a UI over
@@ -378,9 +384,9 @@ class AdminRouter {
         'storage'        => ['listStorageItems'],
         'privacy'        => ['getPrivacyStatus'],
         'embed-security' => ['getIframeSandbox'],
-        // Project Members page: any member rank passes (all roles hold
-        // getProjectRoster/proposeMember); non-members of the edited project
-        // (an account that is a member of nothing included) bounce to dashboard.
+        // Project Members page: whoever sees the roster or may propose somebody
+        // passes; non-members of the edited project (an account that is a member
+        // of nothing included) bounce to dashboard.
         // 'memberships' is deliberately ABSENT: the self-service inbox must work
         // for every authenticated account, 0-membership included.
         'members'        => ['listMembers', 'getProjectRoster', 'proposeMember'],
@@ -390,20 +396,12 @@ class AdminRouter {
     ];
 
     /**
-     * Check whether the current token may access the requested page.
+     * Whether the caller may open a page: one that lists no command, or one of whose
+     * commands they may run.
      */
     public function canAccessPage(string $page): bool {
-        if (!isset(self::PAGE_PERMISSIONS[$page])) return true;
-
-        $role = $this->getTokenRole();
-        if ($role === null) return false;
-
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $commands = getRoleCommands($role) ?? [];
-        foreach (self::PAGE_PERMISSIONS[$page] as $cmd) {
-            if (in_array($cmd, $commands, true)) return true;
-        }
-        return false;
+        return !isset(self::PAGE_PERMISSIONS[$page])
+            || array_intersect(self::PAGE_PERMISSIONS[$page], $this->allowedCommands()) !== [];
     }
 
     /**
@@ -536,9 +534,14 @@ class AdminRouter {
             $this->redirect('history');
         }
 
-        // Check page-level permissions (role-based access control)
-        if ($this->isAuthenticated() && !$this->canAccessPage($this->page)) {
-            $this->redirect('dashboard?denied=1');
+        // What the caller may run, asked here whatever the page: nothing is written yet,
+        // so a fault of the user interface still gets its crash page whole. Then the
+        // page's own gate.
+        if ($this->isAuthenticated()) {
+            $this->allowedCommands();
+            if (!$this->canAccessPage($this->page)) {
+                $this->redirect('dashboard?denied=1');
+            }
         }
 
         // The visual editor needs a project to edit. An account that is a

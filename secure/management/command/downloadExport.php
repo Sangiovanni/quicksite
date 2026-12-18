@@ -6,8 +6,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * Downloads a previously exported project ZIP file.
  * 
  * @method GET
- * @route /management/downloadExport
- * @auth required (admin permission)
+ * @route /management/p/<projectId>/downloadExport
+ * @auth required (project.data)
  * 
  * @param string $file Export filename (required)
  * 
@@ -31,7 +31,7 @@ function __command_downloadExport(array $params = [], array $urlParams = []): Ap
     // CONTAINMENT: the archive is read from the PROJECT'S OWN exports directory,
     // bound to the URL marker the dispatcher authorized. A shared
     // installation-wide exports folder, even behind the traversal guard below, is
-    // not partitioned by project — an admin on any project could name and stream
+    // not partitioned by project — whoever exports one project could name and stream
     // another project's full archive (which carries its data/ tree,
     // api-endpoints.json included).
     $bound = qs_bind_marker_project($params, 'downloadExport');

@@ -151,28 +151,29 @@ function qs_account_space_usage(array $params): ApiResponse {
 }
 
 /**
- * The caller's effective role and the commands it grants.
+ * The caller's name, their role in the project they edit, and every command they may run there.
  *
  * The panel filters its own chrome with this — every `data-requires-command`
- * element and every `canRun()` gate reads the list this returns.
+ * element and every `canRun()` gate reads the list this returns. The list is the
+ * user interface's answer (qs_caller_allowed()), in the project the panel edits;
+ * the role is the roster's word, for display alone.
  *
- * The caller is already resolved by the shared gate, so unlike the command this
- * replaces there is no second bearer-token validation here: the gate exits 401
- * before this runs, which is the same refusal one step earlier.
+ * The caller is already resolved by the shared gate: it exits 401 before this runs.
  *
  * @param string $userId The authenticated caller's user id (from qs_admin_json_boot)
  * @return ApiResponse
  */
 function qs_account_permissions(string $userId): ApiResponse {
-    // Role + commands for the user's selected project.
-    $permissions = getTokenPermissions($userId);
+    $project = resolveDefaultProject($userId);
+    $commands = qs_caller_allowed(getAllCommands(), $project);
+    sort($commands);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage(__admin('answers.account.permissionsRetrieved'))
         ->withData([
-            'token_name'    => qs_public_user_ref($userId)['name'] ?? __admin('nav.unknownUser'),
-            'role'          => $permissions['role'],
-            'commands'      => $permissions['commands'],
-            'command_count' => count($permissions['commands']),
+            'token_name'    => qs_person_ref($userId)['name'] ?? __admin('nav.unknownUser'),
+            'role'          => $project === null ? null : getUserRoleForProject($userId, $project),
+            'commands'      => $commands,
+            'command_count' => count($commands),
         ]);
 }

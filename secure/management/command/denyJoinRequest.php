@@ -23,7 +23,7 @@
  *
  * @method POST
  * @route /management/p/<projectId>/denyJoinRequest
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Requester/proposed account's user id (required)
  * @param string $note    Why the request is refused (required, 500 chars)

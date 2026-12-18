@@ -10,17 +10,17 @@
  * read-back-reverse pass — the atomic swap plus the backstop (exactly one
  * owner, owner field ⇔ owner role) IS the integrity guarantee (by design).
  *
- * The target must also still resolve in users.php at transfer time (the
+ * The target's account must also still exist at transfer time (the
  * cross-file existence check) — ownership never lands on a ghost account.
  *
  * Both parties remain members. The new owner is told: a role notice on their own
- * users.php entry (qs_membership_note_role_change()) names their old role, owner
+ * cache entry (qs_membership_note_role_change()) names their old role, owner
  * and who handed it over. The departing owner made the change and is told nothing;
  * a role notice of theirs still waiting goes, since they chose the role they keep.
  *
  * @method POST
  * @route /management/p/<projectId>/transferOwnership
- * @auth required (project.ownership — owner only)
+ * @auth required (project.ownership)
  *
  * @param string $user_id        New owner's user id (required; must be a member)
  * @param bool   $confirm        Safety confirmation (required, must be true)
@@ -55,7 +55,7 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
     }
 
     $targetId     = trim((string)($params['user_id'] ?? ''));
-    $oldOwnerRole = trim((string)($params['old_owner_role'] ?? 'admin'));
+    $oldOwnerRole = trim((string)($params['old_owner_role'] ?? formerOwnerRole()));
     $confirm      = filter_var($params['confirm'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
     if ($targetId === '') {
@@ -78,18 +78,23 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
             ->withMessage('Unknown old_owner_role')
             ->withErrors(['old_owner_role' => 'Must be one of the built-in roles']);
     }
-    if (roleRank($oldOwnerRole) >= 6) {
+    if (isOwnerRole($oldOwnerRole)) {
         return ApiResponse::create(400, 'member.role_not_assignable')
             ->withMessage('old_owner_role must be below owner');
     }
 
-    // Cross-file check (ruled): the new owner must still resolve in users.php
+    // Cross-file check (ruled): the new owner's account must still exist
     // AT TRANSFER TIME — ownership never lands on a deleted/ghost account.
     $usersCfg = loadUsersConfig();
     if (!isset($usersCfg['users'][$targetId])) {
         return ApiResponse::create(404, 'user.not_found')
             ->withMessage('No account with this user id');
     }
+
+    // The answer names both: they are asked about at once, and before anything is
+    // written, so that a fault of the user interface ends a request that has
+    // changed nothing.
+    qs_person_names([$targetId, $actorId]);
 
     $error = null;
     $failure = null;
@@ -98,7 +103,7 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
         // In-lock integrity pre-assert: the owner FIELD must match the
         // role-'owner' member — surfaced, never silently repaired.
         $owner = $m['owner'] ?? null;
-        if (!is_string($owner) || $owner === '' || (($m['members'][$owner]['role'] ?? null) !== 'owner')) {
+        if (!is_string($owner) || $owner === '' || !isOwnerRole($m['members'][$owner]['role'] ?? null)) {
             $error = 'members.integrity';
             return false;
         }
@@ -114,7 +119,7 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
         }
         $targetRole = (string)($m['members'][$targetId]['role'] ?? '');
         $m['owner'] = $targetId;
-        $m['members'][$targetId]['role'] = 'owner';
+        $m['members'][$targetId]['role'] = ownerRole();
         $m['members'][$actorId]['role'] = $oldOwnerRole;
         return true;
     }, $failure);
@@ -138,10 +143,10 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
 
     // The new owner is told; the departing owner, who made the change, is not. Secondary:
     // members.json already holds the new roles.
-    if (!qs_membership_note_role_change($targetId, $project, $targetRole, 'owner', $actorId)) {
+    if (!qs_membership_note_role_change($targetId, $project, $targetRole, ownerRole(), $actorId)) {
         error_log("transferOwnership: the role notice could not be written for '{$targetId}' on '{$project}'");
     }
-    if (!qs_membership_note_role_change($actorId, $project, 'owner', $oldOwnerRole, null)) {
+    if (!qs_membership_note_role_change($actorId, $project, ownerRole(), $oldOwnerRole, null)) {
         error_log("transferOwnership: a waiting role notice could not be cleared for '{$actorId}' on '{$project}'");
     }
 
@@ -149,8 +154,8 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
         ->withMessage('Ownership transferred')
         ->withData([
             'project'        => $project,
-            'new_owner'      => qs_public_user_ref($targetId, $usersCfg),
-            'old_owner'      => qs_public_user_ref($actorId, $usersCfg),
+            'new_owner'      => qs_person_ref($targetId),
+            'old_owner'      => qs_person_ref($actorId),
             'old_owner_role' => $oldOwnerRole,
             'transferred'    => true,
         ]);

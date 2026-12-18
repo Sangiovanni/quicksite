@@ -14,9 +14,8 @@
 // it peels the project from the URL marker '/admin/api/p/<projectId>/<action>', then
 // authorizes the arm's underlying command(s) against THAT project before binding it
 // via qs_load_project_context() — which binds PROJECT_PATH *and* PUBLIC_CONTENT_PATH
-// together, so the assets / styles / builds arms self-scope. Without it an arm would
-// read init.php's served project whatever project the caller edits, with no
-// authorization at all. Same discipline, same no-oracle 403.
+// together, so the assets / styles / builds arms self-scope. Same discipline, same
+// no-oracle 403.
 $__qsApiProject = null;
 {
     $__segs = array_values(array_filter(
@@ -27,7 +26,7 @@ $__qsApiProject = null;
         if ($__segs[$__i] === 'admin' && $__segs[$__i + 1] === 'api' && $__segs[$__i + 2] === 'p'
             && isset($__segs[$__i + 3])) {
             // The segment as sent. Its shape is the one id rule's question
-            // (is_valid_project_name()), asked below with the membership check.
+            // (is_valid_project_name()), asked below with the access check.
             $__qsApiProject = rawurldecode($__segs[$__i + 3]);
             break;
         }
@@ -77,15 +76,14 @@ $params = $parts;
 // ============================================================================
 // Authorize the arm, then bind its project
 // ============================================================================
-// Every arm that reads project data inherits the CATEGORY of the command it runs
-// — there is no parallel permission model here. An arm is authorized exactly as
-// the same command would be through /management/p/<id>/<cmd>.
+// Every arm that reads project data is authorized as the command(s) it runs —
+// there is no parallel permission model here: exactly as the same commands would
+// be through /management/p/<id>/<cmd>.
 //
 // QS_API_ARM_COMMANDS maps arm => the management command(s) it executes. The
-// workflow arms run their workflow's declared dataRequirements through
-// CommandRunner (a documented hasPermission bypass, contained by its own
-// read-only allowlist); every command the shipped core specs pull is in
-// content.read, so gating those arms on the same category is coherent.
+// workflow arms also run their workflow's declared dataRequirements through
+// CommandRunner, whose own list holds reads alone: WorkflowManager asks whether
+// the caller may run each before it does.
 const QS_API_ARM_COMMANDS = [
     'pages'                    => ['listPages'],
     'components'               => ['listComponents'],
@@ -103,8 +101,8 @@ const QS_API_ARM_COMMANDS = [
     'root-variables'           => ['getRootVariables'],
     'keyframes'                => ['getKeyframes'],
     'style-rules'              => ['listStyleRules'],
-    // Workflow arms — shipped core specs only; they pull project data via
-    // CommandRunner, so they are gated like any other project read.
+    // Workflow arms — shipped core specs only; they read the project, so they
+    // are gated like any other project read.
     'ai-spec-raw'              => ['getStructure'],
     'workflow-generate-steps'  => ['getStructure'],
 ];
@@ -113,8 +111,7 @@ const QS_API_ARM_COMMANDS = [
 // (asset categories + extensions from config, alias types, edit actions,
 // structure types). They leak nothing project-specific and need no project
 // binding — authenticated access is the gate, matching the global/'any'
-// categories. Listed explicitly so a NEW arm defaults to authorized-and-bound
-// rather than silently ungated.
+// categories. Listed explicitly: an arm in neither list is refused below.
 // ('upload-limits' reports the SERVER's own ini ceilings plus QuickSite's
 // per-category caps — installation-wide configuration, identical for every
 // project and every caller, so it belongs here rather than with the
@@ -136,23 +133,26 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
         echo json_encode(['error' => __admin('answers.common.invalidProject')]);
         exit;
     }
-    // Membership + role, against the project's AUTHORITATIVE members.json. A
-    // non-member, a stranger's projectId, a non-existent project and an
-    // under-privileged member all yield the SAME 403 — no oracle for existence,
-    // membership or role level (the dispatcher's rule).
-    foreach (QS_API_ARM_COMMANDS[$action] as $__cmd) {
-        if (!hasPermission($callerId, $__cmd, $__qsApiProject)) {
-            http_response_code(403);
-            echo json_encode(['error' => __admin('answers.api.forbidden')]);
-            exit;
-        }
+    // The user interface's answer about all the arm's commands, in one question. A
+    // non-member, a stranger's projectId, a non-existent project and a member who
+    // may not run one of them all yield the SAME 403 — no oracle for existence,
+    // membership or what a member holds (the dispatcher's rule).
+    if (array_diff(QS_API_ARM_COMMANDS[$action], qs_caller_allowed(QS_API_ARM_COMMANDS[$action], $__qsApiProject)) !== []) {
+        http_response_code(403);
+        echo json_encode(['error' => __admin('answers.api.forbidden')]);
+        exit;
     }
     qs_load_project_context($__qsApiProject, true);
-} else {
-    // Static arm or unknown action: give it a benign, defined working context
-    // from the caller's UX-default project (never an authz input) so a
-    // zero-membership user still gets an empty context instead of a fatal.
+} elseif (in_array($action, QS_API_STATIC_ARMS, true)) {
+    // Static arm: give it a benign, defined working context from the caller's
+    // UX-default project (never an authz input) so a zero-membership user still
+    // gets an empty context instead of a fatal.
     qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
+} else {
+    // In neither list: an arm nobody wrote, or one whose commands nobody declared.
+    http_response_code(404);
+    echo json_encode(['error' => __admin('answers.api.unknownAction', ['action' => $action])]);
+    exit;
 }
 
 // Handle different actions
@@ -694,7 +694,6 @@ switch ($action) {
         
         require_once SECURE_FOLDER_PATH . '/src/classes/WorkflowManager.php';
         $manager = new WorkflowManager();
-        $manager->setCallerId($callerId); // arm the per-command re-gate
         $spec = $manager->loadWorkflow($params[0]);
         
         if (!$spec) {
@@ -786,7 +785,6 @@ switch ($action) {
 
         require_once SECURE_FOLDER_PATH . '/src/classes/WorkflowManager.php';
         $manager = new WorkflowManager();
-        $manager->setCallerId($callerId); // arm the per-command re-gate
 
         $workflow = $manager->loadWorkflow($input['workflowId']);
         if (!$workflow) {

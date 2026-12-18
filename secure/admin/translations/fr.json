@@ -511,7 +511,8 @@
             "statusRoleChanged": "Rôle modifié",
             "changedBy": "Modifié par {name}",
             "reason": "Motif\u00a0:",
-            "roleChange": "de {from} à {to}"
+            "roleChange": "de {from} à {to}",
+            "approvedRole": "avec le rôle {role}"
         },
         "request": {
             "title": "Demander à rejoindre un projet",
@@ -1256,6 +1257,7 @@
         "subtitle": "Voir les commandes exécutées et leurs résultats",
         "noHistory": "Aucune commande n'a encore été exécutée",
         "noHistoryFiltered": "Aucun historique de commandes trouvé pour les filtres sélectionnés.",
+        "formerMember": "Un ancien membre",
         "filters": {
             "date": "Date",
             "command": "Commande",
@@ -1455,7 +1457,7 @@
         "fieldSpace": "Espace d'URL",
         "spaceRoot": "(servi depuis la racine)",
         "oauthWarn": "Cette compilation embarque des secrets client OAuth. Traitez l'archive comme un secret, pas seulement comme un site web.",
-        "secretsRoleOnly": "Cette compilation embarque les secrets OAuth\u00a0: seul un rôle autorisé à définir les clés du projet peut la télécharger ou la supprimer. Pour recompiler, demandez au propriétaire du projet ou à un admin.",
+        "secretsRoleOnly": "Cette compilation embarque les secrets OAuth\u00a0: seule une personne autorisée à définir les clés OAuth du projet peut la télécharger ou la supprimer. Pour recompiler, demandez à une personne qui l'est.",
         "oauthMissingTitle": "La connexion du site déployé n'est pas prête",
         "oauthMissingBody": "Cette compilation n'emporte aucune clé de compilation pour\u00a0: {providers}. Sur le site déployé, la connexion avec eux échoue tant que le serveur ne définit pas QS_OAUTH_<PROVIDER>_CLIENT_ID et _CLIENT_SECRET, ou tant que vous n'avez pas saisi les clés de compilation puis recompilé.",
         "oauthNotOffered": "Les routes de connexion de ce projet nomment des fournisseurs que l'installation ne propose pas\u00a0: {providers}.",
@@ -1522,7 +1524,7 @@
         "clear": "Supprimer ces clés",
         "cleared": "Clés supprimées",
         "saveFailed": "Impossible d'enregistrer les clés.",
-        "readOnly": "Seul le propriétaire ou un admin du projet peut saisir les clés.",
+        "readOnly": "Seule une personne autorisée à définir les clés OAuth du projet peut saisir les clés.",
         "howTo": "Comment obtenir les clés",
         "howStep1": "Dans la console du fournisseur, enregistrez une application (application web) pour ce site.",
         "howStep1Link": "Ouvrir la console de {provider}",
@@ -5524,6 +5526,7 @@
     },
     "answers": {
         "unauthorized": "Non autorisé",
+        "crossSite": "Cette requête vient d'une page d'un autre site et est refusée.",
         "common": {
             "authRequired": "Authentification requise",
             "requiredField": "Champ requis",
@@ -5580,9 +5583,7 @@
             "removed": "Contact retiré"
         },
         "directory": {
-            "lookupDone": "Recherche terminée",
-            "noRoles": "Aucun rôle configuré",
-            "rolesRetrieved": "Rôles récupérés avec succès"
+            "lookupDone": "Recherche terminée"
         },
         "panelState": {
             "userNotFound": "Enregistrement de l'utilisateur introuvable",

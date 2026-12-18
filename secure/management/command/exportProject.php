@@ -57,8 +57,8 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     $params = array_merge($_GET, $params);
 
     // CONTAINMENT (confused deputy): the exported project is BOUND to
-    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data,
-    // admin+ — before this runs). A query `name`/`project` that disagrees is
+    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data —
+    // before this runs). A query `name`/`project` that disagrees is
     // refused; it is optional. You cannot export a project you did not
     // target/authorize.
     $bound = qs_bind_marker_project($params, 'exportProject', ['name', 'project']);
@@ -77,17 +77,13 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     // Options
     $includePublic = filter_var($params['include_public'] ?? true, FILTER_VALIDATE_BOOLEAN);
     // The project's OAuth keys are credentials: an archive carries them only when asked, and only
-    // a role that may set them may ask — the rule the build's own box follows (build.php), whatever
-    // roles may export.
+    // someone who may set them may ask — the rule the build's own box follows (build.php), whoever
+    // may export.
     $includeOAuthSecrets = filter_var($params['include_oauth_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    if ($includeOAuthSecrets) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $oauthCaller = qs_caller_id();
-        if ($oauthCaller === null || !hasPermission($oauthCaller, 'setOAuthCredentials', $projectName)) {
-            return ApiResponse::create(403, 'auth.forbidden')
-                ->withMessage('Only a role that may set the project\'s OAuth keys (its owner or admin) may include the OAuth keys in an export')
-                ->withData(['command' => 'exportProject', 'parameter' => 'include_oauth_secrets']);
-        }
+    if ($includeOAuthSecrets && !qs_caller_may_set_oauth_keys()) {
+        return ApiResponse::create(403, 'auth.forbidden')
+            ->withMessage('Only someone who may set the project\'s OAuth keys may include the OAuth keys in an export')
+            ->withData(['command' => 'exportProject', 'parameter' => 'include_oauth_secrets']);
     }
     // Default: stream directly. Use save=true to store in exports folder
     $save = filter_var($params['save'] ?? false, FILTER_VALIDATE_BOOLEAN);

@@ -90,9 +90,8 @@ if (!function_exists('qs_account_door')) {
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         $takes = in_array($name, QS_ACCOUNT_DOOR_READS, true) ? 'GET' : 'POST';
 
-        // 1. A POST a page of another origin sent. A browser sends Origin with every POST a page makes, and
-        // Sec-Fetch-Site, which no page can choose, with every request to an HTTPS or a local address.
-        if ($method === 'POST' && (qs_account_door_other_origin() || in_array(strtolower(trim((string) ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''), " \t")), ['cross-site', 'same-site'], true))) {
+        // 1. A POST a page of another origin sent.
+        if ($method === 'POST' && qs_request_cross_site()) {
             qs_account_door_answer(403, 'request.cross_site', 'This POST came from a page of another origin, and is refused.');
         }
         // 2. The method.
@@ -124,35 +123,6 @@ if (!function_exists('qs_account_door')) {
             qs_user_crash($fault, QS_FATAL_SHAPE_ENVELOPE);
         }
         exit;
-    }
-}
-
-if (!function_exists('qs_account_door_other_origin')) {
-    /**
-     * Whether the request carries an Origin header that names another origin than the installation's own: a page of another site sent it, or a page that names no origin, as `Origin: null` says.
-     *
-     * The installation's own origin is qs_request_origin()'s: the one scheme
-     * test and the validated host. A port that is its scheme's default
-     * counts as none, in either; schemes and hosts are compared without
-     * regard to case. An Origin that is no origin is never the
-     * installation's own. A request without the header carries none.
-     */
-    function qs_account_door_other_origin(): bool
-    {
-        if (!array_key_exists('HTTP_ORIGIN', $_SERVER)) {
-            return false;
-        }
-        $spelled = static function (mixed $origin): ?string {
-            if (!is_string($origin) || preg_match('#^(https?)://([^/?\#@\s]+)\z#i', trim($origin), $parts) !== 1) {
-                return null;
-            }
-            $scheme = strtolower($parts[1]);
-            $host = strtolower($parts[2]);
-            $default = $scheme === 'https' ? ':443' : ':80';
-            return $scheme . '://' . (str_ends_with($host, $default) ? substr($host, 0, -strlen($default)) : $host);
-        };
-        $own = $spelled(qs_request_origin());
-        return $own === null || $spelled($_SERVER['HTTP_ORIGIN']) !== $own;
     }
 }
 

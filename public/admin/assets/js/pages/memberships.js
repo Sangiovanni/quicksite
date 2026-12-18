@@ -134,9 +134,8 @@
      *
      * Three ways out of an account that belongs to nothing: accept an
      * invitation (the inbox below), ask to join (the form below), or make your
-     * own project - the only one that needs nobody else's cooperation, and the
-     * one the page never offered. createProject is scope global / access any,
-     * so every authenticated caller may take it.
+     * own project - the only one that needs nobody else's cooperation. The page
+     * gives its address only to someone who may create one (createProject).
      *
      * It LINKS to the dashboard rather than repeating the create modal here: a
      * second copy of that form would be a second source of truth.
@@ -210,7 +209,7 @@
     }
 
     function _renderProjectRow(p) {
-        var isOwned = p.my_role === 'owner';
+        var isOwned = p.is_owner === true;
         var isEditing = p.project === CFG.editedProject;
 
         var title = el('span', { class: 'members-row__title' }, [
@@ -229,11 +228,10 @@
                 onEditProject(p.project, e.currentTarget);
             }, { focusKey: 'project-edit:' + p.project }));
         }
-        // Per-project route to the builds page. Gated on THIS project's role
-        // against the server-derived set of roles that hold getBuild — the
-        // panel-wide permission set answers for the EDITED project only, so it
-        // would gate every row by the wrong project's role.
-        if ((CFG.buildRoles || []).indexOf(p.my_role) !== -1) {
+        // Per-project route to the builds page, for the projects whose builds the
+        // caller may read: the page was told which. The panel-wide list of what
+        // they may run answers for the EDITED project only.
+        if ((CFG.buildProjects || []).indexOf(p.project) !== -1) {
             actions.push(_renderActionBtn(QSPanelWords.t('memberships.myProjects.buildsBtn'), ICON_BUILD, 'ghost', function () {
                 onOpenBuilds(p.project, isEditing, this);
             }));
@@ -522,6 +520,12 @@
             _renderSubtleParts('memberships.notices.roleChange', { from: _renderRoleChip(n.from), to: _renderRoleChip(n.to) }));
     }
 
+    /** The approved notice's role, the one given: "with the role <role>", one word with the chip in it. @returns {HTMLElement} */
+    function _renderApprovedRole(n) {
+        return el('span', { class: 'members-row__chips' },
+            _renderSubtleParts('memberships.notices.approvedRole', { role: _renderRoleChip(n.role) }));
+    }
+
     function _renderNoticeRow(n) {
         // A status the table does not name shows a deleted project's words.
         var statusKey = NOTICE_LABEL_KEYS[n.status] || 'memberships.notices.statusDeleted';
@@ -533,6 +537,7 @@
             ]),
         ];
         if (n.status === 'role_changed') main.push(_renderRoleChange(n));
+        if (n.status === 'approved' && n.role) main.push(_renderApprovedRole(n));
         main.push(_renderMeta([
             n.by ? QSPanelWords.t('memberships.notices.changedBy', { name: n.by.name || n.by.user_id }) : null,
             n.at || null,

@@ -137,16 +137,16 @@ function qs_build_holds_secrets(string $buildName): bool
 /**
  * May this request's caller set the project's OAuth keys?
  *
- * The one rule for a build that carries the secrets, so the secret moves only
- * through someone who could have entered it: `build` asks it before it takes
- * include_oauth_secrets, `downloadBuild` before it hands such a build over,
- * `deleteBuild` before it removes one.
+ * The one rule for whatever carries the secrets or shows a build's keys, so a secret
+ * moves only through someone who could have entered it: `build` and `exportProject` ask
+ * it before they take include_oauth_secrets, `downloadBuild` before it hands such a
+ * build over, `deleteBuild` before it removes one, `listOAuthProviders` before it
+ * answers the keys a build carries.
  */
 function qs_caller_may_set_oauth_keys(): bool
 {
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    $caller = qs_caller_id();
-    return $caller !== null && hasPermission($caller, 'setOAuthCredentials', (string) PROJECT_NAME);
+    return defined('PROJECT_NAME') && qs_caller_may('setOAuthCredentials', (string) PROJECT_NAME);
 }
 
 /**

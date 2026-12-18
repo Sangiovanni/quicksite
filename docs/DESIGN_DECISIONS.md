@@ -17407,3 +17407,55 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: Let a step override its method, or default every step to `POST`. Either can send a method other than the command's declared one.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### What a person may run is the user interface's answer, asked by one function; the six roles and what each grants are the shipped implementation's (locked 2026-12-17)
+
+**Supersedes** (in part), each keeping its title because the rest of it stands: *Fixed built-in roles with ranks; custom roles removed* (locked 2026-07-06), whose roles file is now the shipped implementation's, with neither a rank nor a description in it (the rank is the order of the six, in code), the six, their order and the refusal of custom roles standing; *Permissions are granted by category, never by per-command lists* (locked 2026-07-06), whose lists by role are in that file, the category map and its one-to-one rule standing.
+
+**Decision**: The engine has one access check, `qs_caller_allowed()`: commands and a project, or none, go in, and those the request's caller may run come out. It knows no role. It finds each command's category and scope in `categories.php` and asks the user interface (`allowed()`) about those that need a grant, each with its category, in one question per scope however many commands are named. It is given no user id: the caller is the one the user interface recognized. It answers no by itself where the contract is never asked: nobody recognized, a command of no category, a project that does not exist or whose id is misshapen. A project that does not exist gets the same `403 auth.forbidden` as a stranger's. An answer is kept for the request, by project and command, and no longer. The dispatcher, the panel's JSON endpoint, the page gate, the question about a project's OAuth keys and a workflow's reads all ask it; a workflow's reads are checked always, where a caller had to be handed over before. The shipped implementation answers by role, from `<secure>/user-examples/settings/roles.php.example`, which it reads itself as the lists that apply; a deployer's `<secure>/user/settings/roles.php` gives only the lists it replaces. That file changes what a role grants and neither adds nor removes one; the owner's is always every category; a file with an unknown key or a value that is no list of categories stops every request, PHP's error log naming the file and the key.
+
+**Reasoning**: The contract says an implementation decides what somebody may run, while the engine still decided it from a role of its own, so a deployer who replaced the implementation had replaced half of it. One function makes the answer the same wherever it is asked, and leaves no caller able to ask about somebody else. One question per scope keeps a page that needs to know about every command at two questions. Nothing is kept past the request because the same person may be answered differently on the next one, signed in by another means. The shipped file is read itself, and never copied, since a copy made on an installation's first request never learned a category added later. The six stay the six for the reason given in 2026-07: a role added by one installation makes it a model of its own to audit, and the rules on who manages whom lean on their order.
+
+**Alternatives considered**: keeping the roles in the engine and answering the contract from them (an implementation of a deployer's own would find its answers ignored); one question per command (148 for a page); a deployer's file that may add roles (above); a JSON file (it is a deployer's settings file, explained by its own comments, as the accounts' is); telling an unknown project apart with a 404 (it would say which ids exist).
+
+**Source**: ruled by Sangio in the 1.0.0 line on 2026-12-03 (six roles granting categories, in the shipped implementation's own file) and 2026-12-17 ("yes agree to seven"). Code: `secure/src/functions/AuthManagement.php` (`qs_caller_allowed()`, `qs_caller_may()`), `secure/src/functions/userInterface.php` (`qs_user_ask()`), `secure/user-examples/classes/Roles.php`, `RolesAndMemberships.php`, `secure/user-examples/settings/roles.php.example`, `secure/src/classes/WorkflowManager.php`, `secure/admin/AdminRouter.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3.
+
+---
+
+### Creating a project is asked of the user interface, as a project's commands are (locked 2026-12-17)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *Global owner-level access retired outright* (locked 2026-07-19), where a global category granted to anyone signed in or to nobody. It now grants to anyone signed in, or as the user interface answers. Nothing somebody holds in one project grants a command that belongs to none: that part stands.
+
+**Decision**: A global category's `access` is `any`, anyone signed in, the user interface not asked; or `grant`, the user interface asked with no project. Any other value, or none, counts as `grant`. `projects.create`, which holds `createProject` and `importProject`, becomes `grant`, and the shipped implementation gives it to everyone signed in (`signed_in` in its roles file), so nobody sees a difference. `cloneProject`, granted in its source project (`project.data`), asks for `createProject` as well, since a clone is a new project. `getLanguageList`, which every project reads to add a language, leaves that category for `documentation`, open to anyone signed in.
+
+**Reasoning**: Who may create a project is a deployment's choice: one that sells them, or that hands somebody access limited to one project, has to refuse it, and could do so only by changing the engine. The rule retired in July granted a command of no project to whoever owned one somewhere, which anybody could become in one call; this question names no project, so owning one says nothing. A value nobody knows closes rather than opens.
+
+**Alternatives considered**: leaving creation open to everyone signed in (an installation could not refuse it); a setting of the engine's own (a second place deciding who may do what); a category of one command for each of the two (no installation would grant one without the other).
+
+**Source**: ruled by Sangio in the 1.0.0 line on 2026-12-17 ("yes agree to seven"). Code: `secure/management/config/categories.php`, `secure/src/functions/AuthManagement.php` (`qs_caller_allowed()`), `secure/user-examples/settings/roles.php.example`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3, [COMMAND_API.md](COMMAND_API.md) (*Authentication*).
+
+---
+
+### The engine refuses a command another site's page sent, whatever the implementation checks (locked 2026-12-17)
+
+**Decision**: A request that a page of another origin sent, as the browser says it (an `Origin` that is not the installation's own, `Origin: null` included, or a `Sec-Fetch-Site` of `cross-site` or `same-site`), is refused before anybody's rights are looked at: `403 request.cross_site` for a command, whatever its method, unless the CORS settings allow that origin; `403` for the panel's own JSON endpoints, which no other origin calls. `help`, which reads nothing of anybody, never answers it: a link opens it from anywhere. The test is the account door's, moved to one function, `qs_request_cross_site()`, which the door still asks about a POST.
+
+**Reasoning**: Two things stood in the way of such a request, and both could be missing: the shipped sign-in recognizes nobody by a cookie without the session's token, but a deployer's own implementation may recognize people by a cookie alone; and the CORS settings refuse an unknown origin, but a picture's address or a followed link carries no `Origin`, and an installation may have turned CORS off. A command answers under any method, so a GET counts. The panel is of the installation's own origin, and a script, another server and `curl` send neither header, so none of them notices. Its limit: a browser sends `Sec-Fetch-Site` only to an HTTPS or a local address, so over plain HTTP on a real host a link followed from another site, or a picture's address, carries neither header, and the implementation alone refuses it.
+
+**Alternatives considered**: leaving it to the implementation, with a sentence for deployers (one who missed it would run whatever a page makes a visitor's browser send); refusing writes alone (a command answers any method, so what a request does is not told by its method); reading the CORS settings at the panel's endpoints too (no other origin has a use for them).
+
+**Source**: ruled by Sangio in the 1.0.0 line on 2026-12-17 ("yes agree to seven"). Code: `secure/src/functions/requestRuntime.php` (`qs_request_cross_site()`), `secure/src/functions/AuthManagement.php` (`qs_cors_allows()`), `public/management/index.php`, `secure/admin/functions/adminJsonEndpoint.php`, `secure/src/functions/accountDoor.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Authentication*).
+
+---
+
+### A log line holds a user id and never a name; the history answers the name the person has when it is read (locked 2026-12-17)
+
+**Decision**: A line of the command log says who ran the command by `publisher.user_id` alone, and a line of the security trail whose account it is about by `actor.user_id` alone. `getCommandHistory` answers `publisher` as `{user_id, name}`: it asks the user interface once about everybody its page names, and `name` is null for an account that is gone. Its filter by a part of a stored name becomes `user_id`, exact. A name an older line still holds stays on disk and is never answered. The History page shows the name, and *a former member* for an account that is gone, with the user id in the entry's details.
+
+**Reasoning**: Names belong to the implementation of the user interface, which alone knows what a person is called today. A name copied into every line outlived the account it named, though deleting an account promises to take the person out, and went stale at the first rename. The id is what an audit needs: it survives both.
+
+**Alternatives considered**: keeping the name as it was when the command ran (an account's deletion would leave it in every line); rewriting old lines when an account goes (a log that is rewritten proves nothing); answering the id alone (a page of ids nobody can read).
+
+**Source**: ruled by Sangio in the 1.0.0 line on 2026-12-05 (the log keeps ids alone) and 2026-12-17 ("yes agree to seven"). Code: `secure/src/functions/LoggingManagement.php` (`createLogEntry()`, `getCommandHistory()`), `secure/src/functions/securityLog.php`, `secure/src/functions/userInterface.php` (`qs_person_names()`), `public/admin/assets/js/pages/history.js`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Command history storage*, *The security trail*).

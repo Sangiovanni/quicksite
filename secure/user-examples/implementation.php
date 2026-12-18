@@ -10,8 +10,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/autoload.php';
 
-// Roles and memberships answer from the engine's own role and roster
-// functions: rosters are kept where the engine keeps them.
+// Roles and memberships read the engine's own roster functions: who belongs
+// to a project is kept where the engine keeps it.
 require_once dirname(__DIR__) . '/src/functions/AuthManagement.php';
 require_once dirname(__DIR__) . '/src/functions/PathManagement.php';
 

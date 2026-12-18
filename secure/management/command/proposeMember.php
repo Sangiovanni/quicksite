@@ -2,11 +2,11 @@
 /**
  * proposeMember Command
  *
- * The sponsor lane (by design): ANY member — viewer included —
- * may vouch an outsider for membership. The proposal lands in the
+ * The sponsor lane (by design): a member may vouch an outsider for
+ * membership (category project.propose). The proposal lands in the
  * `invitations` block as `direction:'request'` with `by` = the sponsor and a
- * MANDATORY note (the vouch), and needs admin/owner validation
- * (approveJoinRequest) before the outsider is even ENGAGED: no mirror entry,
+ * MANDATORY note (the vouch), and needs validation (approveJoinRequest,
+ * category project.members) before the outsider is even ENGAGED: no mirror entry,
  * no inbox row, nothing on the target until authority converts it into a
  * real invitation. The sponsor names the role, but MAY NOT propose a role
  * higher than their OWN rank: a viewer vouches for viewers, an editor up to
@@ -18,11 +18,11 @@
  * join_policy does NOT gate proposals: the knob closes the self-service
  * front door (the self-service knock, an account operation);
  * member-vouched proposals always reach the
- * admin queue.
+ * request queue.
  *
  * @method POST
  * @route /management/p/<projectId>/proposeMember
- * @auth required (project.propose — every role, viewer+)
+ * @auth required (project.propose)
  *
  * @param string $user_id Proposed account's user id (required)
  * @param string $role    Suggested role (required; below owner AND no higher
@@ -77,7 +77,7 @@ function __command_proposeMember(array $params = [], array $urlParams = []): Api
                 'note'    => $note === null ? 'Required field' : null,
             ]);
     }
-    if ($role === 'owner') {
+    if (isOwnerRole($role)) {
         return ApiResponse::create(400, 'member.role_not_assignable')
             ->withMessage("The 'owner' role cannot be proposed — ownership moves only via transferOwnership");
     }
@@ -94,6 +94,10 @@ function __command_proposeMember(array $params = [], array $urlParams = []): Api
         return ApiResponse::create(404, 'user.not_found')
             ->withMessage('No account with this user id');
     }
+
+    // The name the answer gives is asked for before anything is written: a fault
+    // of the user interface then ends a request that has changed nothing.
+    qs_person_names([$targetId]);
 
     $today = date('Y-m-d');
     $error = null;
@@ -155,16 +159,16 @@ function __command_proposeMember(array $params = [], array $urlParams = []): Api
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // Deliberately NO mirror write: the target is not engaged until an
-    // admin/owner validates the proposal (approveJoinRequest converts it into
-    // a real invitation and only THEN writes the pending_invite mirror).
+    // Deliberately NO mirror write: the target is not engaged until the
+    // proposal is validated (approveJoinRequest converts it into a real
+    // invitation and only THEN writes the pending_invite mirror).
 
     return ApiResponse::create(201, 'resource.created')
         ->withMessage('Proposal recorded — a project admin or the owner must validate it before the person is invited')
         ->withData([
             'project'  => $project,
             'user_id'  => $targetId,
-            'name'     => qs_public_user_ref($targetId, $usersCfg)['name'],
+            'name'     => qs_person_ref($targetId)['name'],
             'role'     => $role,
             'at'       => $today,
             'proposed' => true,

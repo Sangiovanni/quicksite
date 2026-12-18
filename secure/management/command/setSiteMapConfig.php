@@ -6,16 +6,15 @@
  *   - persists `config/sitemap-config.json` (excludedRoutes + customUrls)
  *   - optionally publishes `public/sitemap.txt` from the current routes
  *
- * WHY IT IS ITS OWN COMMAND: getSiteMap lives in `content.read`, which the VIEWER
- * tier holds. Those two writes decide what the PUBLISHED sitemap contains —
- * excludedRoutes remove real pages from it, customUrls add arbitrary absolute URLs
- * to it — so they are an authoring capability, not a read. They now sit in
- * `route.write` (editor and above), matching the other commands that shape which
- * routes the world sees. getSiteMap is a pure read again.
+ * WHY IT IS ITS OWN COMMAND: getSiteMap lives in `content.read`, a pure read. These
+ * two writes decide what the PUBLISHED sitemap contains — excludedRoutes remove real
+ * pages from it, customUrls add arbitrary absolute URLs to it — so they are an
+ * authoring capability, and sit in `route.write` with the other commands that shape
+ * which routes the world sees.
  *
  * @method POST
  * @route /management/p/<projectId>/setSiteMapConfig
- * @auth required (route.write — editor, designer, developer, admin, owner)
+ * @auth required (route.write)
  *
  * @param array  $excludedRoutes Route names to keep OUT of the sitemap (optional)
  * @param array  $customUrls     Extra absolute URLs to append (optional; non-URLs dropped)

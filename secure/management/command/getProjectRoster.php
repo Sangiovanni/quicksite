@@ -2,25 +2,26 @@
 /**
  * getProjectRoster Command
  *
- * The reduced roster of the TARGET project for EVERY member rank: active
- * members only — {user_id, name, role, rank, is_owner}, rank-descending.
+ * The reduced roster of the TARGET project: active members only —
+ * {user_id, name, role, rank, is_owner}, rank-descending.
  * The pending invitations/requests block is deliberately ABSENT: adjudication
- * data stays admin/owner (listMembers). This command exists so that a viewer/
- * editor/designer/developer can still see "who is on this project with me"
- * (category project.roster, granted to all member roles).
+ * data is listMembers' to answer (category project.members). This command has a
+ * category of its own, project.roster, so that "who is on this project with me"
+ * can be granted without it.
  *
  * PRIVACY: users are referenced as {user_id, name} — the public
  * display name and the opaque id. The PRIVATE username never appears here.
  *
  * @method GET
  * @route /management/p/<projectId>/getProjectRoster
- * @auth required (project.roster — all member roles)
+ * @auth required (project.roster)
  *
  * @return ApiResponse members[] + member_count
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution or direct PHP call
@@ -40,18 +41,24 @@ function __command_getProjectRoster(array $params = [], array $urlParams = []): 
     $project = PROJECT_NAME;
 
     $data = loadProjectMembers($project);
-    $usersCfg = loadUsersConfig();
+
+    // Everybody the answer names is asked about at once.
+    $named = [];
+    foreach (($data['members'] ?? []) as $userId => $entry) {
+        $named[] = (string)$userId;
+    }
+    qs_person_names($named);
 
     $members = [];
     foreach (($data['members'] ?? []) as $userId => $entry) {
         $role = is_array($entry) ? ($entry['role'] ?? null) : null;
-        $ref = qs_public_user_ref((string)$userId, $usersCfg);
+        $ref = qs_person_ref((string)$userId);
         $members[] = [
             'user_id'  => (string)$userId,
             'name'     => $ref['name'],
             'role'     => $role,
             'rank'     => roleRank($role),
-            'is_owner' => ($role === 'owner'),
+            'is_owner' => isOwnerRole($role),
         ];
     }
     usort($members, function ($a, $b) {

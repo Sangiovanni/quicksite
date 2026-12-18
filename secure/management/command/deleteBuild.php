@@ -35,7 +35,7 @@ $wasComplete = qs_build_is_complete($buildName);
 
 if ($wasComplete && qs_build_holds_secrets($buildName) && !qs_caller_may_set_oauth_keys()) {
     ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('This build carries the project\'s OAuth secrets: only a role that may set the project\'s OAuth keys (its owner or admin) may delete it. Ask one of them.')
+        ->withMessage('This build carries the project\'s OAuth secrets: only someone who may set the project\'s OAuth keys may delete it. Ask somebody who may.')
         ->withData(['command' => 'deleteBuild', 'build' => $buildName])
         ->send();
 }

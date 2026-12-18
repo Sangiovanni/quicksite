@@ -7,8 +7,8 @@ require_once __DIR__ . '/setupSwitch.php';
  * panel's generic command console at /admin/command?
  *
  * ⚠⚠ THIS IS NOT A SECURITY CONTROL AND MUST NOT BE DESCRIBED AS ONE. Every
- * command run from the console goes through the same `hasPermission` check as
- * a direct POST to /management/, so the console confers NO privilege: a
+ * command run from the console goes through the same access check as a direct
+ * call to /management/, so the console confers NO privilege: a
  * signed-in caller can already run every command it lists, by hand, with curl,
  * on an install where this is off. What turning it off removes is
  * DISCOVERABILITY AND REACH — a tenant no longer holds a generic runner for

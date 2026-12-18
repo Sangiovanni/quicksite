@@ -12,8 +12,8 @@
  * entered its keys:
  *
  *   preview  the keys the sign-in uses on this installation;
- *   build    the keys a build carries to the deployed site — answered only to the project's owner
- *            and admin (whoever may set them), and left out for everyone else.
+ *   build    the keys a build carries to the deployed site — answered only to someone who may
+ *            set them, and left out for everyone else.
  *
  * A secret is never answered, only whether one is stored. The client id is answered: it is not a
  * secret, every sign-in sends it to the visitor's browser.
@@ -28,7 +28,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthStateStore.php';  // _oauthIsHttps
 require_once SECURE_FOLDER_PATH . '/src/functions/requestRuntime.php';  // qs_request_host
 require_once SECURE_FOLDER_PATH . '/src/functions/renderBootstrap.php'; // qs_render_public_base
-require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_caller_may_set_oauth_keys
 
 /** True when ROUTES holds the literal segment chain. */
 function __listOAuthProviders_routeExists(array $routes, array $segments): bool {
@@ -51,9 +51,7 @@ function __listOAuthProviders_keySet(?array $set): array {
 }
 
 function __command_listOAuthProviders(array $params = [], array $urlParams = []): ApiResponse {
-    $userId = qs_caller_id();
-    $canManage = $userId !== null && defined('PROJECT_NAME')
-        && hasPermission($userId, 'setOAuthCredentials', (string) PROJECT_NAME);
+    $canManage = qs_caller_may_set_oauth_keys();
 
     $routes  = defined('ROUTES') ? ROUTES : [];
     $keys    = qs_oauth_keys_read();

@@ -2,8 +2,8 @@
 /**
  * OPcache invalidation — the single application point.
  *
- * QuickSite keeps configuration in PHP files it also WRITES: `environment.php`'s
- * config, `roles.php`, a project's `config.php` and `routes.php`.
+ * QuickSite keeps configuration in PHP files it also WRITES, or an operator edits:
+ * `environment.php`'s config, `cors.php`, a project's `config.php` and `routes.php`.
  * Every one of those is read back with `require`, and
  * `require` on a cached file returns what was COMPILED, not what is on disk.
  *

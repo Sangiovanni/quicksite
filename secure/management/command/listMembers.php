@@ -4,21 +4,22 @@
  *
  * The roster of the TARGET project: active members (rank-descending) plus the
  * pending invitations block. Project-scoped on the URL marker
- * ('/management/p/<projectId>/listMembers' — category project.members,
- * admin/owner); the body carries no project parameter.
+ * ('/management/p/<projectId>/listMembers' — category project.members); the
+ * body carries no project parameter.
  *
  * PRIVACY: users are referenced as {user_id, name} — the public
  * display name and the opaque id. The PRIVATE username never appears here.
  *
  * @method GET
  * @route /management/p/<projectId>/listMembers
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @return ApiResponse owner, members[], invitations[]
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution or direct PHP call
@@ -38,18 +39,32 @@ function __command_listMembers(array $params = [], array $urlParams = []): ApiRe
     $project = PROJECT_NAME;
 
     $data = loadProjectMembers($project);
-    $usersCfg = loadUsersConfig();
+
+    // Everybody the answer names is asked about at once: the members, the people
+    // a pending entry is about, who made it and who proposed them.
+    $named = [];
+    foreach (($data['members'] ?? []) as $userId => $entry) {
+        $named[] = (string)$userId;
+    }
+    foreach (($data['invitations'] ?? []) as $userId => $inv) {
+        foreach ([$userId, $inv['by'] ?? null, $inv['sponsor'] ?? null] as $id) {
+            if (is_string($id) || is_int($id)) {
+                $named[] = (string)$id;
+            }
+        }
+    }
+    qs_person_names($named);
 
     $members = [];
     foreach (($data['members'] ?? []) as $userId => $entry) {
         $role = is_array($entry) ? ($entry['role'] ?? null) : null;
-        $ref = qs_public_user_ref((string)$userId, $usersCfg);
+        $ref = qs_person_ref((string)$userId);
         $members[] = [
             'user_id'  => (string)$userId,
             'name'     => $ref['name'],
             'role'     => $role,
             'rank'     => roleRank($role),
-            'is_owner' => ($role === 'owner'),
+            'is_owner' => isOwnerRole($role),
         ];
     }
     usort($members, function ($a, $b) {
@@ -64,19 +79,19 @@ function __command_listMembers(array $params = [], array $urlParams = []): ApiRe
         if (!is_array($inv)) {
             continue;
         }
-        $ref = qs_public_user_ref((string)$userId, $usersCfg);
+        $ref = qs_person_ref((string)$userId);
         $row = [
             'user_id'    => (string)$userId,
             'name'       => $ref['name'],
             'role'       => $inv['role'] ?? null,
             'direction'  => $inv['direction'] ?? 'invite',
-            'invited_by' => isset($inv['by']) ? qs_public_user_ref((string)$inv['by'], $usersCfg) : null,
+            'invited_by' => isset($inv['by']) ? qs_person_ref((string)$inv['by']) : null,
             'at'         => $inv['at'] ?? null,
         ];
         // An approved proposal keeps its sponsor for attribution
         // ("invited by <approver>, proposed by <sponsor>").
         if (isset($inv['sponsor']) && is_string($inv['sponsor'])) {
-            $row['sponsored_by'] = qs_public_user_ref($inv['sponsor'], $usersCfg);
+            $row['sponsored_by'] = qs_person_ref($inv['sponsor']);
         }
         if (isset($inv['note']) && is_string($inv['note']) && $inv['note'] !== '') {
             $row['note'] = $inv['note'];

@@ -12,7 +12,7 @@
  * live render composes them (a deployment's QS_PUBLIC_BASE_URL included); a build composes its own when served.
  * A parameter's placeholder stays as written: it is filled per request.
  *
- * In `content.read` (every role).
+ * In `content.read`.
  *
  * @method GET
  * @route /management/p/<projectId>/getSocialPreview[?route=<route>]

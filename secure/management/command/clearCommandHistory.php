@@ -2,16 +2,16 @@
 /**
  * clearCommandHistory.php
  * 
- * POST /management/clearCommandHistory
- * 
+ * @method DELETE
+ * @route /management/p/<projectId>/clearCommandHistory
+ * @auth required (history)
+ *
  * Deletes command log files older than a specified date.
  * Useful for maintenance and storage management.
  * 
  * Body Parameters:
  *   - before: (required) Delete logs before this date (YYYY-MM-DD)
  *   - confirm: (required) Must be true to execute deletion
- * 
- * @requires admin permission
  */
 
 require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';

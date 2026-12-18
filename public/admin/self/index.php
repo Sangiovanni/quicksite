@@ -3,7 +3,7 @@
  * Admin Panel Self-Service Endpoint
  *
  * The caller's own footprint and permissions, their own project ACCESS, and the
- * two directory lookups those flows need. By design the command surface is a CLI
+ * directory lookup those flows need. By design the command surface is a CLI
  * for DEVELOPING a project and the panel is a tool that USES it; none of this is
  * project development, so none of it is a command. (Signing in and out, a
  * password change and an account's deletion are operations of the user
@@ -21,10 +21,9 @@
  * table below is the gate, not documentation.
  *
  *   GET  /admin/self/space-usage[?refresh=1]  owner-wide disk footprint
- *   GET  /admin/self/permissions              the caller's role + commands
+ *   GET  /admin/self/permissions              the caller's name and role, and what they may run
  *   GET  /admin/self/invitations              membership inbox
  *   GET  /admin/self/proposals                the caller's outgoing proposals
- *   GET  /admin/self/roles                    the fixed role catalogue
  *   GET  /admin/self/contacts                 people the caller has worked with
  *   POST /admin/self/find-user                {"name": "<display name>"}
  *   POST /admin/self/add-contact              {"user_id","name"}
@@ -36,17 +35,16 @@
  *   POST /admin/self/request-to-join          {"project","note"}
  *   POST /admin/self/withdraw-request         {"project","user_id"?}
  *
- * AUTH is the shared admin gate (qs_admin_json_boot): the session cookie AND the
- * per-session token as `Authorization: Bearer`. The header is what proves the
- * call came from something that could READ a panel page, which is what stops a
- * foreign site driving this endpoint through the visitor's browser.
+ * AUTH is the shared admin gate (qs_admin_json_boot): a request a page of another
+ * site sent is refused, then the session cookie AND the per-session token as
+ * `Authorization: Bearer` are asked for. The header is what proves the call came
+ * from something that could READ a panel page.
  *
- * AUTHORIZATION BEYOND THAT lives where it always did — inside each handler.
- * Every route here replaces a command in a `scope: global`, `access: 'any'`
- * category, so hasPermission() contributed authentication and nothing else. The
- * real gates (the project-name validation, the caller-owns-this-entry rule and
- * the accept-time re-validation on the membership routes) are all in the
- * handlers.
+ * AUTHORIZATION BEYOND THAT is inside each handler. Nothing here is a command, so
+ * the access check is asked about none of it: a route acts on the caller's own
+ * entries alone, and its handler checks them (the project id's shape, the entry
+ * being the caller's own, an invitation's authority still standing when it is
+ * accepted).
  */
 
 require_once __DIR__ . '/../../init.php';
@@ -80,7 +78,6 @@ const QS_SELF_ROUTE_METHODS = [
     'permissions'        => 'GET',
     'invitations'        => 'GET',
     'proposals'          => 'GET',
-    'roles'              => 'GET',
     'contacts'           => 'GET',
     'find-user'          => 'POST',
     'add-contact'        => 'POST',
@@ -143,7 +140,6 @@ switch ($key) {
 
     // ---- directory ----------------------------------------------------
     case 'find-user':          qs_directory_find_user($body)->send();         break;
-    case 'roles':              qs_directory_list_roles($callerId)->send();    break;
 
     // ---- contacts -----------------------------------------------------
     // The caller's OWN list of people they have already looked up. Never a

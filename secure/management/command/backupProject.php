@@ -39,7 +39,7 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     $maxBackups = isset($params['max_backups']) ? (int)$params['max_backups'] : 5;
 
     // CONTAINMENT (confused deputy): the target is BOUND to the URL
-    // marker (PROJECT_NAME, authorized by the dispatcher — project.data, admin+ —
+    // marker (PROJECT_NAME, authorized by the dispatcher — project.data —
     // before this runs). A body `name` that disagrees is refused; body is optional
     // (advisory). You cannot back up a project you did not target/authorize.
     $bound = qs_bind_marker_project($params, 'backupProject', ['name']);

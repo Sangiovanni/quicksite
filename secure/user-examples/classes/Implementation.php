@@ -26,7 +26,8 @@ use QuickSite\UserRequest;
  * events in the installation's journal, asks roles and memberships what
  * blocks an account's deletion and has it take the person out of every
  * project, and gives the first account the projects the installation
- * shipped with.
+ * shipped with; roles and memberships asks accounts and sessions whether a
+ * user id is an account's.
  */
 final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts
 {
@@ -36,11 +37,11 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
 
     public function __construct()
     {
-        $this->roles = new RolesAndMemberships();
+        $this->roles = new RolesAndMemberships(isAccount: fn (string $userId): bool => $this->accounts->holds($userId));
         $this->accounts = new AccountsAndSessions(
-            trail: static function (string $event, array $detail, ?string $userId, ?string $name): void {
+            trail: static function (string $event, array $detail, ?string $userId): void {
                 require_once dirname(__DIR__, 2) . '/src/functions/securityLog.php';
-                \qs_security_log($event, $detail, $userId, $name);
+                \qs_security_log($event, $detail, $userId);
             },
             owned: $this->roles->owned(...),
             forget: $this->roles->forget(...),
@@ -58,6 +59,8 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
 
     public function offers(#[\SensitiveParameter] UserRequest $request): array
     {
+        // Every request's first question: a wrong roles' file stops each one here, as a wrong settings' file does.
+        $this->roles->roles();
         return $this->accounts->offers($request);
     }
 

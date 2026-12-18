@@ -1,13 +1,16 @@
 <?php
 /**
- * Roles, memberships, permissions and CORS: the engine's own people functions.
+ * The access check, memberships and CORS: the engine's own people functions.
  *
- * Who calls is the user interface's to say (userInterface.php). The accounts,
- * their passwords and their sessions are an implementation's, the shipped
- * example's by default (<secure>/user-examples/). What stays here is what the
- * engine still decides and keeps itself: the roles and what each grants, each
- * project's roster and its copy beside each account, the permission check, and
- * the CORS headers of the management API.
+ * Who calls, and which commands they may run, is the user interface's to say
+ * (userInterface.php). The accounts, their passwords, their sessions, the
+ * roles and what each grants are an implementation's, the shipped example's by
+ * default (<secure>/user-examples/): no function here decides from a role what
+ * somebody may run. What stays here is what the engine keeps itself: the map
+ * of its commands, their categories and their scopes; the one check, which
+ * asks the user interface which of them the request's caller may run; each
+ * project's roster and its copy beside each account; and the CORS headers of
+ * the management API.
  */
 
 require_once __DIR__ . '/opcacheHygiene.php';
@@ -16,7 +19,8 @@ require_once __DIR__ . '/opcacheHygiene.php';
 require_once __DIR__ . '/userInterface.php';
 // What these functions read and change of an account: loadUsersConfig(),
 // qs_user_record() and qs_users_mutate(), which hand a record over without a
-// username or a password's hash.
+// username or a password's hash; and the rules of the roles a roster holds
+// (isValidRole(), canManageRole(), isOwnerRole(), ownerRole()).
 require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
 
 /**
@@ -25,8 +29,8 @@ require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
  *
  * While the file is missing, or says `enabled` false, no CORS header is sent and
  * no origin is refused here: a browser then lets no page of another origin read
- * an answer, and a command still needs the session's token, which such a page
- * cannot hold.
+ * an answer, and a command such a page sends is refused as another site's
+ * (qs_request_cross_site(), asked by public/management/index.php).
  *
  * @return array enabled, allowed_origins, allowed_methods, allowed_headers,
  *               max_age, and the optional keys handleCors() reads
@@ -43,65 +47,12 @@ function qs_cors_config(): array {
 }
 
 /**
- * Load the roles configuration (roles.php: each role's rank and the categories it holds).
- *
- * Read once per request and kept for the rest of it, as loadCategoriesConfig() is: the
- * permission check, isValidRole() and the role lists ask for it many times in one
- * request, and it is the same file throughout. Each request reads it afresh, past
- * OPcache, so an edit to roles.php is seen by the next request. A missing file is not
- * kept: init.php makes it from its .example on a first request, after a `/p/` request's
- * gate may already have run.
- *
- * @return array Role definitions
- */
-function loadRolesConfig(): array {
-    static $roles = null;
-    if ($roles !== null) {
-        return $roles;
-    }
-    $configPath = SECURE_FOLDER_PATH . '/management/config/roles.php';
-
-    if (!file_exists($configPath)) {
-        return [];
-    }
-
-    // Past the opcode cache, so the request reads the file as it is now.
-    qs_opcache_invalidate($configPath);
-
-    $roles = require $configPath;
-    return $roles;
-}
-
-/**
- * The ONLY global `access` values that GRANT. A global category declaring anything
- * else is denied by hasPermission — deliberately, so no future category can opt
- * into a target-independent global grant. ('none' is the explicit spelling of that
- * deny — a legal declaration that never grants. No category declares it today: the
- * `disabled` category that did was deleted with the three role
- * commands it held. The deny is not a branch, it is this allowlist's fail-closed
- * default, so it still covers any category that declares a value by mistake.)
- *
- * RETIRED — 'owner'. It resolved as resolveEffectiveRole($user) === 'owner',
- * which returns the role on the user's selected project or else the first cached
- * project where their membership is real — i.e. "owns ANY project anywhere",
- * TARGET-INDEPENDENT. Since `projects.create` is access 'any', any account minted
- * that ownership in a single call — a privilege escalation. Authority in this
- * model is per-project only (no superadmin, no global tier), so a global category
- * can only sanely be "any authenticated user" or "nobody"; anything
- * installation-wide (applying an update, the served-project pointer) is
- * operator/CLI-side — a shell on
- * the server is that side, and has no HTTP surface to gate. Do not reintroduce a
- * value here without a global authority PRINCIPAL to gate on — there isn't one.
- */
-const QS_GLOBAL_ACCESS_GRANTING = ['any'];
-
-/**
  * Load the command CATEGORY map (categories.php — the trust-coherent authz map).
- * category => ['scope'=>'project'|'global', 'access'?=>'any'|'none', 'commands'=>[]].
+ * category => ['scope'=>'project'|'global', 'access'?=>'any'|'grant', 'commands'=>[]].
  *
- * Read once per request and kept for the rest of it: the permission check, the role
- * lists, help and the dispatcher ask for it many times in one request (an editor load
- * asks about every command), and it is the same file throughout. Each request reads it
+ * Read once per request and kept for the rest of it: the access check, help and the
+ * dispatcher ask for it many times in one request (a page of the panel asks about
+ * every command), and it is the same file throughout. Each request reads it
  * afresh, past OPcache, so an edit to categories.php is seen by the next request. A
  * long-running process (a setup tool, a CLI script) that changes categories.php while
  * it runs is not a case this serves: it keeps the map it read first.
@@ -201,7 +152,7 @@ function qs_project_birth_write_members(string $projectPath, ?string $ownerId): 
     }
     $membersData = [
         'owner'   => $ownerId,
-        'members' => [$ownerId => ['role' => 'owner']],
+        'members' => [$ownerId => ['role' => ownerRole()]],
     ];
     // Encode checked before the write, same rule as qs_members_mutate. The
     // owner id is session-derived here, so nothing unrepresentable can reach
@@ -222,28 +173,6 @@ function qs_project_birth_write_members(string $projectPath, ?string $ownerId): 
     // A roster was born: every account's dashboard repair scans again (qs_membership_repair_account()).
     qs_membership_token_bump();
     return true;
-}
-
-/**
- * The PUBLIC reference for a user in shared output: `{user_id, name}` — and
- * NOTHING else. Every membership response that names a user builds the
- * reference through here, so the PRIVATE username structurally cannot leak
- * into output visible to other users (the privacy rule).
- * Unresolvable id (deleted account) → name null.
- *
- * @param array|null $usersCfg optional preloaded loadUsersConfig() (loop callers)
- */
-function qs_public_user_ref(?string $userId, ?array $usersCfg = null): array {
-    $ref = ['user_id' => $userId, 'name' => null];
-    if ($userId === null || $userId === '') {
-        return $ref;
-    }
-    $users = $usersCfg ?? loadUsersConfig();
-    $name = $users['users'][$userId]['name'] ?? null;
-    if (is_string($name) && $name !== '') {
-        $ref['name'] = $name;
-    }
-    return $ref;
 }
 
 /**
@@ -307,7 +236,7 @@ function qs_members_invariant_violation(array $data): ?string {
     if (!is_array($members)) {
         return 'members must be a map';
     }
-    if (($members[$owner]['role'] ?? null) !== 'owner') {
+    if (!isOwnerRole($members[$owner]['role'] ?? null)) {
         return "the owner field must reference a member holding role 'owner'";
     }
     $ownerCount = 0;
@@ -316,7 +245,7 @@ function qs_members_invariant_violation(array $data): ?string {
         if (!is_string($role) || !isValidRole($role)) {
             return "member '{$uid}' has an invalid role";
         }
-        if ($role === 'owner') {
+        if (isOwnerRole($role)) {
             $ownerCount++;
         }
     }
@@ -343,7 +272,7 @@ function qs_members_invariant_violation(array $data): ?string {
             return "invitation for '{$uid}' collides with an existing member (pending must never grant)";
         }
         $role = is_array($inv) ? ($inv['role'] ?? null) : null;
-        if (!is_string($role) || !isValidRole($role) || roleRank($role) >= 6) {
+        if (!is_string($role) || !isValidRole($role) || isOwnerRole($role)) {
             return "invitation for '{$uid}' has an invalid role";
         }
         if (!in_array($inv['direction'] ?? null, ['invite', 'request'], true)) {
@@ -511,19 +440,26 @@ function qs_membership_mirror_entry(string $status, string $date): array {
 
 /**
  * The notice a member entry carries when the person's own join request was approved: the one
- * notice that is good news. It is not terminal: dismissing it takes the mark off and leaves the
- * membership as it is.
+ * notice that is good news. It names the role the approval gave (`approved_role`), which may be
+ * another than the one the request asked for. It is not terminal: dismissing it takes the mark off,
+ * with that role, and leaves the membership as it is.
  */
 const QS_MEMBERSHIP_APPROVED = 'approved';
 
-/** The member entry an approved join request writes: a member entry with the approved notice on it. */
-function qs_membership_approved_entry(string $date): array {
-    return qs_membership_mirror_entry('member', $date) + ['notice' => QS_MEMBERSHIP_APPROVED];
+/** The member entry an approved join request writes: a member entry with the approved notice on it, naming the role given. */
+function qs_membership_approved_entry(string $date, string $role): array {
+    return qs_membership_mirror_entry('member', $date) + ['notice' => QS_MEMBERSHIP_APPROVED, 'approved_role' => $role];
 }
 
 /** Does this cache entry carry the approved notice (a member entry marked by approveJoinRequest)? */
 function qs_membership_has_approved_notice($entry): bool {
     return is_array($entry) && qs_cache_entry_is_member($entry) && ($entry['notice'] ?? null) === QS_MEMBERSHIP_APPROVED;
+}
+
+/** The role the approved notice of a cache entry names, or null: no such notice, or one that names no role. */
+function qs_membership_approved_role($entry): ?string {
+    $role = qs_membership_has_approved_notice($entry) ? ($entry['approved_role'] ?? null) : null;
+    return is_string($role) && isValidRole($role) ? $role : null;
 }
 
 /**
@@ -695,6 +631,9 @@ function qs_membership_reconciled_entry($current, ?string $status, string $today
         }
         if ($status === 'member' && qs_membership_has_approved_notice($current)) {
             $want['notice'] = QS_MEMBERSHIP_APPROVED;
+            if (($role = qs_membership_approved_role($current)) !== null) {
+                $want['approved_role'] = $role;
+            }
         }
         if ($status === 'member' && ($change = qs_membership_role_change($current)) !== null) {
             $want['role_change'] = $change;
@@ -1025,49 +964,13 @@ function qs_membership_repair_file_stale(string $content, int $now): ?bool {
 }
 
 /**
- * Resolve a user's EFFECTIVE role: their role on
- * the selected project, or — if that pointer is stale (project deleted / no longer
- * a member) — a graceful fallback to any project they are genuinely a member of.
- * Never lets a stale selected_project brick access (design requirement). Returns
- * null only when the user has no real membership anywhere. Role always comes from
- * the AUTHORITATIVE members.json. Authorization uses the per-request project,
- * not this.
- *
- * @return string|null role name, or null if the user has no membership
- */
-function resolveEffectiveRole(string $userId): ?string {
-    $user = qs_user_record($userId);
-    if ($user === null) {
-        return null;
-    }
-    // Prefer the selected project, but only when that membership is real
-    $selected = $user['selected_project'] ?? null;
-    if ($selected !== null && $selected !== '') {
-        $role = getUserRoleForProject($userId, (string)$selected);
-        if ($role !== null) {
-            return $role;
-        }
-    }
-    // Fallback: first cached project where the membership actually exists
-    foreach (($user['projects'] ?? []) as $project => $entry) {
-        if (!qs_cache_entry_is_member($entry)) {
-            continue; // status mirror: pending/terminal entries are not memberships
-        }
-        $role = getUserRoleForProject($userId, (string)$project);
-        if ($role !== null) {
-            return $role;
-        }
-    }
-    return null;
-}
-
-/**
  * Resolve a user's UX-DEFAULT project NAME — their selected_project when that
  * membership is still real, else the first cached project they are genuinely a
- * member of, else null. This is used ONLY to give GLOBAL commands a benign working
- * PROJECT_PATH context (never authz — global authz does not depend on a project,
- * and project-scoped authz uses the per-request URL project). Mirrors
- * resolveEffectiveRole's selection but returns the project id instead of the role.
+ * member of, else null. It is the project the panel edits, and gives a GLOBAL
+ * command a benign working PROJECT_PATH context. Never authz: a global command is
+ * asked about with no project, and a project's command with the one the request
+ * names. A stale selected_project (the project deleted, the membership gone) never
+ * leaves a member of another project with none.
  *
  * @return string|null project id, or null if the user has no real membership
  */
@@ -1139,7 +1042,7 @@ function getAllCommands(): array {
 
 /**
  * Reverse index: command name -> its category (from categories.php).
- * Unmapped command -> null (hasPermission treats that as DENY, fail-closed).
+ * Unmapped command -> null (qs_caller_allowed() never allows one: fail-closed).
  * Built once per request, from the map loadCategoriesConfig() keeps for it.
  *
  * @param string $command
@@ -1165,8 +1068,8 @@ function getCommandCategory(string $command): ?string {
  * '/management/<cmd>'; every OTHER (project-scoped) command must carry the
  * '/management/p/<projectId>/<cmd>' marker. Emitting the set from THIS source
  * (categories.php) keeps client + server in agreement by construction, mirroring
- * the server's own default — hasPermission treats an unmapped command as 'project'
- * ('scope' ?? 'project') — so the client rule is: global IFF listed here, else project.
+ * the server's own default — a category that names no scope is a project's — so the
+ * client rule is: global IFF listed here, else project.
  *
  * @return string[] global command names (may contain duplicates only if categories.php does; it does not — 1:1)
  */
@@ -1183,209 +1086,127 @@ function getGlobalCommands(): array {
 }
 
 /**
- * Expand a role's granted CATEGORIES to its full PROJECT command list: callers
- * receive a command array, or null. Global commands (any-auth + the
- * owner-interim system.admin set) are layered on by getTokenPermissions, not here.
+ * Which of the commands named the request's caller may run, in the project given or
+ * with none: their names, each once, in the order asked.
  *
- * @param string $roleName The role name
- * @return array|null Array of command names, or null if role doesn't exist
+ * THE access check: the engine has no other. It knows no role and decides nothing from
+ * one: it finds each command's category, and whether that category needs a grant
+ * (categories.php), and asks the user interface (People::allowed()) about those that do,
+ * for the caller the user interface itself recognized (qs_caller_id()). No caller of this
+ * function can name somebody else. What is answered here, without asking:
+ *
+ *   - nobody recognized: no command, one open to everyone signed in included;
+ *   - a command of no category: never allowed, so a routed command left out of
+ *     categories.php is closed, not open;
+ *   - a global category whose `access` is `any`: allowed, to anyone signed in. Any other
+ *     value, or none, needs a grant;
+ *   - a project's command with no project, with an id of no project's shape or with the id
+ *     of no project: not allowed. The interface is asked about projects that exist, and
+ *     the answer is the one a stranger's project gets: it says nothing of which it was.
+ *
+ * Several commands are one question per scope, however many they are: a page that needs to
+ * know about every command asks once about a project's, and once about the global ones that
+ * need a grant. Each answer is kept for this request, by project and command, and for no
+ * longer: the next request asks again, and may be answered otherwise.
+ *
+ * The project is the one the request names. A person's selected project is never read here.
+ *
+ * @param string[]    $commands commands' names, of either scope
+ * @param string|null $project  the project's id, for those that belong to one; null or '' for none
+ * @param bool        $again    ask about each once more, whatever this request was already
+ *                              answered: for a check made under a lock, since what was true
+ *                              before it was taken may no longer be
+ * @return string[]
  */
-function getRoleCommands(string $roleName): ?array {
-    $roles = loadRolesConfig();
-
-    if (!isset($roles[$roleName])) {
-        return null;
+function qs_caller_allowed(array $commands, ?string $project, bool $again = false): array {
+    /** @var array<string, array<string, bool>> $answered project's id ('' for none) => command => allowed */
+    static $answered = [];
+    $callerId = qs_caller_id();
+    if ($callerId === null) {
+        return [];
+    }
+    if ($project === '') {
+        $project = null;
     }
 
     $categories = loadCategoriesConfig();
-    $commands = [];
-    foreach (($roles[$roleName]['categories'] ?? []) as $cat) {
-        foreach (($categories[$cat]['commands'] ?? []) as $cmd) {
-            $commands[$cmd] = true; // dedupe via keys
+    $named = array_values(array_unique(array_map('strval', $commands)));
+    $allowed = [];
+    $asked = ['global' => [], 'project' => []];
+    foreach ($named as $command) {
+        $category = getCommandCategory($command);
+        if ($category === null) {
+            continue;
         }
-    }
-    return array_keys($commands);
-}
-
-/**
- * A role's numeric rank (viewer 1 … owner 6) from roles.php.
- * Drives the manages-below hierarchy + the self-escalation guard.
- *
- * @param string|null $roleName
- * @return int rank, or 0 for an unknown / invalid / null role
- */
-function roleRank(?string $roleName): int {
-    if ($roleName === null || $roleName === '') {
-        return 0;
-    }
-    $roles = loadRolesConfig();
-    return (int)($roles[$roleName]['rank'] ?? 0);
-}
-
-/**
- * May an actor holding $actorRole grant/assign/manage a member at $targetRole?
- * Self-escalation guard: the target must be STRICTLY below the actor's own
- * rank — you can never grant or act on a role at or above your own.
- *
- * This is the rank primitive only. The membership commands that consume it
- * MUST ALSO require the actor to hold the relevant capability
- * (project.members = admin/owner; project.ownership = owner) via hasPermission —
- * so e.g. a developer (rank 4) manages no one despite rank alone allowing 1–3.
- *
- * @param string $actorRole
- * @param string $targetRole
- * @return bool
- */
-function canManageRole(string $actorRole, string $targetRole): bool {
-    $a = roleRank($actorRole);
-    $t = roleRank($targetRole);
-    return $a > 0 && $t > 0 && $a > $t;
-}
-
-/**
- * Check if a role name is valid (exists in roles.php)
- * 
- * @param string $roleName The role name to validate
- * @return bool
- */
-function isValidRole(string $roleName): bool {
-    // No superadmin / no '*' role. A role is valid iff it exists in roles.php.
-    $roles = loadRolesConfig();
-    return isset($roles[$roleName]);
-}
-
-/**
- * Check if a role is a builtin role (cannot be deleted)
- * 
- * @param string $roleName The role name
- * @return bool
- */
-function isBuiltinRole(string $roleName): bool {
-    $roles = loadRolesConfig();
-    return ($roles[$roleName]['builtin'] ?? false) === true;
-}
-
-/**
- * Check whether a USER may run a command — per-project category RBAC.
- *
- *   command -> category (categories.php) -> scope:
- *     global         → granted iff the category's access rule is in
- *                      QS_GLOBAL_ACCESS_GRANTING (today: 'any' = any
- *                      authenticated user). Every other value DENIES.
- *     project        → the user's role ON THE PER-REQUEST PROJECT must grant that
- *                      category (owner short-circuits — owner is the top)
- *   unmapped command → DENY (fail-closed). NO superadmin, NO '*'.
- *
- * The PROJECT-scoped decision keys off $requestedProject (the projectId
- * peeled from the request URL, already validated + membership-checked by the
- * dispatcher), NOT the user's selected_project. selected_project is a UX default
- * ONLY and is never consulted here — that closes the "selected_project is never
- * authz" rule for actions. The role always comes from the AUTHORITATIVE
- * members.json. GLOBAL scope has no owner-gated rule: a global access:'owner'
- * would resolve target-independently as "owns ANY project anywhere" (see
- * QS_GLOBAL_ACCESS_GRANTING). A disabled account is refused before this runs,
- * when the request's caller is identified.
- *
- * @param string      $userId           The caller's user id, as the user interface answered it;
- *                                       '' (nobody) is granted nothing, a global command included
- * @param string      $command          Command name being accessed
- * @param string|null $requestedProject Per-request projectId (required for a
- *                                       project-scoped command; ignored for global).
- *                                       Absent/empty on a project command → DENY.
- * @return bool
- */
-function hasPermission(string $userId, string $command, ?string $requestedProject = null): bool {
-    if ($userId === '') {
-        return false;
-    }
-    $category = getCommandCategory($command);
-    if ($category === null) {
-        return false; // unmapped command → fail-closed
+        $scope = ($categories[$category]['scope'] ?? 'project') === 'global' ? 'global' : 'project';
+        if ($scope === 'global' && ($categories[$category]['access'] ?? null) === 'any') {
+            $allowed[$command] = true;
+            continue;
+        }
+        if ($scope === 'project' && $project === null) {
+            continue;
+        }
+        $known = $answered[$scope === 'global' ? '' : $project][$command] ?? null;
+        if ($known !== null && !$again) {
+            $allowed[$command] = $known;
+            continue;
+        }
+        $asked[$scope][] = ['name' => $command, 'category' => $category, 'scope' => $scope, 'grant' => true];
     }
 
-    $categories = loadCategoriesConfig();
-    $def = $categories[$category] ?? [];
-    $scope = $def['scope'] ?? 'project';
-
-    if ($scope === 'global') {
-        // Global authz is project-INDEPENDENT, so the only sound grant is "any
-        // authenticated (non-disabled) user". Every other declared value —
-        // 'none', a typo, or a reintroduced 'owner' — falls through to deny.
-        // See QS_GLOBAL_ACCESS_GRANTING for why 'owner' was retired.
-        return in_array($def['access'] ?? '', QS_GLOBAL_ACCESS_GRANTING, true);
-    }
-
-    // project-scoped — role comes from the PER-REQUEST project, never
-    // selected_project. No projectId ⇒ no project to authorize against ⇒ DENY.
-    if ($requestedProject === null || $requestedProject === '') {
-        return false;
-    }
-    $role = getUserRoleForProject($userId, $requestedProject);
-    if ($role === null) {
-        return false; // not a member of THIS project → 403
-    }
-    if ($role === 'owner') {
-        return true; // owner-top
-    }
-
-    $roles = loadRolesConfig();
-    $granted = $roles[$role]['categories'] ?? [];
-    return in_array($category, $granted, true);
-}
-
-/**
- * Get a USER's effective role + full command list for their current project.
- * Feeds GET /admin/self/permissions (admin JS reads {role, commands} to gate the UI). Category
- * RBAC: any-auth globals ∪ the role's project commands. There is NO owner-only
- * global set to add — there is no global access:'owner'. Project source
- * = selected_project (a UX view; authorization itself uses the per-request URL project).
- *
- * @param string $userId The account's id
- * @return array ['role' => string|null, 'commands' => string[]]
- */
-function getTokenPermissions(string $userId): array {
-    $categories = loadCategoriesConfig();
-
-    // Commands every authenticated user may run (global, a GRANTING access rule).
-    $commands = [];
-    foreach ($categories as $def) {
-        if (($def['scope'] ?? '') === 'global'
-            && in_array($def['access'] ?? '', QS_GLOBAL_ACCESS_GRANTING, true)) {
-            foreach (($def['commands'] ?? []) as $cmd) {
-                $commands[$cmd] = true;
-            }
+    foreach ($asked as $scope => $questions) {
+        if ($questions === []) {
+            continue;
+        }
+        $about = $scope === 'global' ? null : $project;
+        $exists = $about === null
+            || (is_valid_project_name($about) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $about));
+        $granted = $exists
+            ? qs_user_ask(static fn (\QuickSite\People $people): array => $people->allowed($callerId, $about, $questions))
+            : [];
+        foreach ($questions as $question) {
+            $allowed[$question['name']] = $answered[(string) $about][$question['name']] = in_array($question['name'], $granted, true);
         }
     }
 
-    $role = resolveEffectiveRole($userId);
+    return array_values(array_filter($named, static fn (string $command): bool => $allowed[$command] ?? false));
+}
 
-    if ($role === null) {
-        // No membership anywhere: only the any-auth globals.
-        $list = array_keys($commands);
-        sort($list);
-        return ['role' => null, 'commands' => $list];
+/**
+ * Whether the request's caller may run one command, in the project given or with none:
+ * qs_caller_allowed() about it alone.
+ */
+function qs_caller_may(string $command, ?string $project = null): bool {
+    return qs_caller_allowed([$command], $project) !== [];
+}
+
+/**
+ * Whether the CORS settings allow an origin: one they list, any with '*', or a localhost
+ * address while development_mode is on. Never while they are off: nothing is refused then
+ * (handleCors()), and nothing is allowed either.
+ *
+ * @param string|null $origin   the Origin header of the request
+ * @param array|null  $settings qs_cors_config()'s, when the caller holds them already
+ */
+function qs_cors_allows(?string $origin, ?array $settings = null): bool {
+    $settings ??= qs_cors_config();
+    if (!($settings['enabled'] ?? false) || $origin === null || $origin === '') {
+        return false;
     }
-
-    // Project commands granted by the role (owner grants all project categories).
-    // NOTE: there is deliberately no owner-only GLOBAL set to union in — the
-    // global access:'owner' rule was retired (see
-    // QS_GLOBAL_ACCESS_GRANTING). Being an owner of some project confers nothing
-    // installation-wide, so an owner's command list is exactly
-    // "any-auth globals ∪ their role's project commands".
-    foreach ((getRoleCommands($role) ?? []) as $cmd) {
-        $commands[$cmd] = true;
+    if (($settings['development_mode'] ?? false)
+        && preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/D', $origin)) {
+        return true;
     }
-
-    $list = array_keys($commands);
-    sort($list);
-    return ['role' => $role, 'commands' => $list];
+    $allowedOrigins = $settings['allowed_origins'] ?? [];
+    return in_array('*', $allowedOrigins) || in_array($origin, $allowedOrigins);
 }
 
 /**
  * Handle CORS preflight and headers
- * 
+ *
  * @param string|null $origin The Origin header from request
- * @return bool True if origin is allowed, false otherwise
+ * @return bool True if the request goes on: the origin is allowed, is this installation's
+ *              own or is not sent, or the settings are off. False if it is refused
  */
 function handleCors(?string $origin): bool {
     $corsConfig = qs_cors_config();
@@ -1419,23 +1240,7 @@ function handleCors(?string $origin): bool {
         return true; // Same-origin, no CORS headers needed
     }
     
-    $isAllowed = false;
-    
-    // Development mode: allow any localhost
-    if ($corsConfig['development_mode'] ?? false) {
-        if (preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/D', $origin)) {
-            $isAllowed = true;
-        }
-    }
-    
-    // Check allowed origins list
-    if (!$isAllowed) {
-        $allowedOrigins = $corsConfig['allowed_origins'] ?? [];
-        // Support wildcard '*' to allow any origin
-        $isAllowed = in_array('*', $allowedOrigins) || in_array($origin, $allowedOrigins);
-    }
-    
-    if ($isAllowed) {
+    if (qs_cors_allows($origin, $corsConfig)) {
         // Set CORS headers
         header("Access-Control-Allow-Origin: {$origin}");
         header("Access-Control-Allow-Methods: " . implode(', ', $corsConfig['allowed_methods'] ?? ['GET', 'POST', 'OPTIONS']));
@@ -1552,8 +1357,9 @@ function sendUnauthorizedResponse(
  * note on sendUnauthorizedResponse for why these are not hand-composed.
  *
  * This one is NOT logged here: it happens after the dispatcher has resolved the
- * caller and the project, so `ApiResponse`'s beforeSend callback records it in
- * that project's own command trail, which is where an admin or owner reads it.
+ * caller and the project, so `ApiResponse`'s beforeSend callback records it, in
+ * that project's own command trail, or in the `_global` bucket when no project
+ * can hold it (LoggingManagement.php).
  *
  * @param string $command The command that was denied
  */

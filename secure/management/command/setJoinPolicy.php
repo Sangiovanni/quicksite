@@ -6,22 +6,22 @@
  * closes the SELF-SERVICE request lane — the knock an outsider makes from the
  * admin panel, an account operation rather than a command. Default (and absent
  * value) is 'closed'. It gates ONLY the front door: member-vouched proposals
- * (proposeMember) always reach the admin queue, and flipping to 'closed'
+ * (proposeMember) always reach the request queue, and flipping to 'closed'
  * never purges requests already pending — they stay adjudicable.
  *
- * Category: project.settings (admin + owner). The same ranks that adjudicate
- * the request queue (approve/deny — which can materialize membership) hold
- * the strictly weaker authority of opening/closing that queue.
+ * Category: project.settings, apart from project.members, which adjudicates the
+ * request queue (approve/deny — which can materialize membership): opening or
+ * closing that queue is the strictly weaker authority.
  *
  * Posture note: 'open' means any authenticated account that knows the project
  * id can send a request — and thereby confirm the project exists. That is an
- * explicit owner/admin choice (the "knockable team" trade); the response
+ * explicit choice (the "knockable team" trade); the response
  * carries an advisory note whenever the policy it sets is open. A 'closed'
  * project stays indistinguishable from a nonexistent one on the request lane.
  *
  * @method POST
  * @route /management/p/<projectId>/setJoinPolicy
- * @auth required (project.settings — admin, owner)
+ * @auth required (project.settings)
  *
  * @param string $policy 'open' | 'closed' (required)
  *
@@ -47,8 +47,7 @@ function __command_setJoinPolicy(array $params = [], array $urlParams = []): Api
     }
     $project = PROJECT_NAME;
 
-    $actorId = qs_caller_id();
-    if ($actorId === null) {
+    if (qs_caller_id() === null) {
         return ApiResponse::create(401, 'auth.required')
             ->withMessage('Authentication required');
     }
@@ -68,15 +67,13 @@ function __command_setJoinPolicy(array $params = [], array $urlParams = []): Api
     $error = null;
     $failure = null;
     $previous = 'closed';
-    $written = qs_members_mutate($project, function (array &$m) use ($actorId, $policy, &$error, &$previous) {
+    $written = qs_members_mutate($project, function (array &$m) use ($project, $policy, &$error, &$previous) {
         $previous = $m['join_policy'] ?? 'closed';
-        // This command writes the trust file — re-verify the actor's authority
-        // against the fresh in-lock state (the membership-command discipline):
-        // still a member, and the role still grants project.settings.
-        $actorRole = $m['members'][$actorId]['role'] ?? null;
-        if ($actorRole === null
-            || ($actorRole !== 'owner'
-                && !in_array('project.settings', loadRolesConfig()[$actorRole]['categories'] ?? [], true))) {
+        // This command writes the trust file — re-verify the caller's authority
+        // under its lock (the membership-command discipline): whether they may
+        // run this command is asked again, since what the dispatcher was
+        // answered before the lock was taken may no longer be true.
+        if (qs_caller_allowed(['setJoinPolicy'], $project, true) === []) {
             $error = 'authz.insufficient_rank';
             return false;
         }

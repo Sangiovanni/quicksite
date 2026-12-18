@@ -31,7 +31,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tr
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_may
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -42,7 +42,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
  */
 function __command_cloneProject(array $params = [], array $urlParams = []): ApiResponse {
     // CONTAINMENT (confused deputy): the clone SOURCE is BOUND to the
-    // URL marker (PROJECT_NAME, authorized by the dispatcher — project.data, admin+
+    // URL marker (PROJECT_NAME, authorized by the dispatcher — project.data
     // on the source — before this runs). A body `source` that disagrees is refused;
     // it is optional. You cannot clone FROM a project you did not target/authorize.
     $bound = qs_bind_marker_project($params, 'cloneProject', ['source']);
@@ -50,6 +50,14 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         return $bound['refusal'];
     }
     $sourceProject = $bound['project'];
+
+    // A clone is a new project, whose owner the cloner becomes: it takes the right to create one, beside
+    // project.data in the source. Asked before anything is read or copied.
+    if (!qs_caller_may('createProject')) {
+        return ApiResponse::create(403, 'auth.forbidden')
+            ->withMessage('Insufficient permissions for this command: a clone is a new project, and you may not create one')
+            ->withData(['command' => 'cloneProject']);
+    }
 
     // Reject a traversal payload in the source name before the recursive copy
     // reads from it.

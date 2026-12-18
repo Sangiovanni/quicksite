@@ -6,7 +6,8 @@
  * LEDGER rule: membership materializes exactly when BOTH consents exist.
  *   - SELF-REQUEST (by == target): the requester consented by asking, the
  *     approver consents now → membership materializes immediately, and the
- *     requester's mirror entry carries the approved notice until they dismiss it.
+ *     requester's mirror entry carries the approved notice, which names the role
+ *     granted, until they dismiss it.
  *   - SPONSORED PROPOSAL (by == a sponsor): the approver consents now but the
  *     TARGET never asked → the entry CONVERTS into a normal invitation
  *     (`direction:'invite'`, `by` = the APPROVER whose rank now backs it,
@@ -18,8 +19,8 @@
  *
  * Approve-time re-validation (in-lock, fresh state): the approver's CURRENT
  * rank must outrank the role being GRANTED (canManageRole — a concurrent
- * demotion cannot be outrun); the target account must still resolve in
- * users.php and a sponsored entry's sponsor must STILL be a member (any rank —
+ * demotion cannot be outrun); the target account must still exist, and a
+ * sponsored entry's sponsor must STILL be a member (any rank —
  * rank never powered a proposal; a removed/left sponsor voids it, a demoted
  * one does not). Dead entries are pruned + refused (409 request.void) — grants
  * never materialize on dead parties.
@@ -34,7 +35,7 @@
  *
  * @method POST
  * @route /management/p/<projectId>/approveJoinRequest
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Requester/proposed account's user id (required)
  * @param string $role    Role to grant (optional; defaults to the stored role)
@@ -80,7 +81,7 @@ function __command_approveJoinRequest(array $params = [], array $urlParams = [])
     $roleOverride = null;
     $requestedRole = trim((string)($params['role'] ?? ''));
     if ($requestedRole !== '') {
-        if ($requestedRole === 'owner') {
+        if (isOwnerRole($requestedRole)) {
             return ApiResponse::create(400, 'member.role_not_assignable')
                 ->withMessage('The owner role cannot be granted here — use transferOwnership');
         }
@@ -96,6 +97,10 @@ function __command_approveJoinRequest(array $params = [], array $urlParams = [])
     // the lock, consumed inside it — a vanished account voids the entry.
     $usersCfg = loadUsersConfig();
     $targetExists = isset($usersCfg['users'][$targetId]);
+
+    // The name the answer gives is asked for before anything is written: a fault
+    // of the user interface then ends a request that has changed nothing.
+    qs_person_names([$targetId]);
 
     $today = date('Y-m-d');
     $error = null;
@@ -177,11 +182,12 @@ function __command_approveJoinRequest(array $params = [], array $urlParams = [])
     // Status mirror (secondary write, silent-failure by ruling). No name: a
     // member — or an authority-engaged invitee — reads the project's name when
     // it is shown. A self-request's approval carries the approved notice, so the
-    // requester is told; a converted proposal carries none: the invitation it
-    // became is the news.
+    // requester is told, with the role granted, which may not be the one their
+    // request held; a converted proposal carries none: the invitation it became
+    // is the news.
     $mirror = $converted
         ? qs_membership_mirror_entry('pending_invite', $today)
-        : qs_membership_approved_entry($today);
+        : qs_membership_approved_entry($today, $grantedRole);
     if (!qs_membership_cache_set($targetId, $project, $mirror)) {
         error_log("approveJoinRequest: cache mirror write failed for '{$targetId}' on '{$project}'");
     }
@@ -193,7 +199,7 @@ function __command_approveJoinRequest(array $params = [], array $urlParams = [])
         ->withData(array_merge([
             'project'  => $project,
             'user_id'  => $targetId,
-            'name'     => qs_public_user_ref($targetId, $usersCfg)['name'],
+            'name'     => qs_person_ref($targetId)['name'],
             'role'     => $grantedRole,
             'approved' => true,
             'joined'   => !$converted,

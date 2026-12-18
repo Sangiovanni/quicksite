@@ -174,7 +174,7 @@ function __command_getSiteMap(array $params = [], array $urlParams = []): ApiRes
 
     // Load sitemap config (exclusions + custom URLs). READ ONLY — persisting it, and
     // publishing sitemap.txt, belong to setSiteMapConfig (route.write). This command
-    // is inside content.read, the viewer grant, so it must not write anything.
+    // is inside content.read, which grants reads alone, so it must not write anything.
     $sitemapConfig = qs_sitemap_config_load(PROJECT_PATH);
     $sitemapData['sitemapConfig'] = $sitemapConfig;
 

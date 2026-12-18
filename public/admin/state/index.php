@@ -21,10 +21,10 @@
  * The mode is a display preference like the star: it decides which entries the
  * menu draws, never what the caller may open or run.
  *
- * AUTH is the shared admin gate (qs_admin_json_boot): the session cookie AND
- * the per-session token as `Authorization: Bearer`. The header is what proves
- * the call came from something that could READ a panel page, which is what
- * stops a foreign site driving this endpoint through the visitor's browser.
+ * AUTH is the shared admin gate (qs_admin_json_boot): a request a page of
+ * another site sent is refused, then the session cookie AND the per-session
+ * token as `Authorization: Bearer` are asked for. The header is what proves the
+ * call came from something that could READ a panel page.
  */
 
 require_once __DIR__ . '/../../init.php';

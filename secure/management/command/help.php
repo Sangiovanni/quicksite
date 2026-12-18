@@ -333,7 +333,7 @@ $GLOBALS['__help_commands'] = [
             'include_oauth_secrets' => [
                 'required' => false,
                 'type' => 'boolean',
-                'description' => 'Carry the project\'s real OAuth client secrets in the build. Without it each provider\'s build keys keep their client id, and the secret is a placeholder the built site reads as not set: the deployer writes the secret into <secure>/data/oauth-secrets.json on the server, or sets QS_OAUTH_<PROVIDER>_CLIENT_SECRET there. Only a role that may set the project\'s keys (its owner and admin) may ask for it.',
+                'description' => 'Carry the project\'s real OAuth client secrets in the build. Without it each provider\'s build keys keep their client id, and the secret is a placeholder the built site reads as not set: the deployer writes the secret into <secure>/data/oauth-secrets.json on the server, or sets QS_OAUTH_<PROVIDER>_CLIENT_SECRET there. Only someone who may set the project\'s keys (setOAuthCredentials) may ask for it.',
                 'example' => true,
                 'default' => false,
                 'validation' => 'Read with a boolean filter, so true/false, 1/0 and the strings "true"/"false"/"on"/"yes" are all accepted; anything else reads as false.'
@@ -381,8 +381,8 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_type' => 'Parameter must be a string',
             '400.validation.invalid_format' => 'Invalid path format (check max depth and allowed characters)',
             '400.validation.shared_parent_folder' => 'The public and secure folders would overlap: one contains the other, they are the same folder, or they share a root directory. data.conflict names which (identical, secure_inside_public, public_inside_secure, shared_root).',
-            '403.auth.forbidden' => 'include_oauth_secrets was asked for by a role that may not set the project\'s OAuth keys (only its owner and admin may); nothing was built',
-'409.conflict.already_exists' => 'This project already has a build - delete it first with deleteBuild. A role that may not set the project\'s OAuth keys, facing a build that carries the OAuth secrets, is told instead to ask its owner or an admin',
+            '403.auth.forbidden' => 'include_oauth_secrets was asked for by someone who may not set the project\'s OAuth keys (setOAuthCredentials); nothing was built',
+'409.conflict.already_exists' => 'This project already has a build - delete it first with deleteBuild. Someone who may not set the project\'s OAuth keys, facing a build that carries the OAuth secrets, is told instead to ask somebody who may',
             '409.conflict.operation_in_progress' => 'Another build of this project is already running',
             '413.validation.size_limit_exceeded' => 'Build exceeds MAX_BUILD_SIZE_MB, the build_manifest.json about to be written counted',
             '507.quota.storage_exceeded' => 'A storage quota is configured and the finished build would put the project owner over it. The build is checked once its size is known, the build_manifest.json about to be written counted, and removed like any failed build (data.partial_build_removed).',
@@ -393,7 +393,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_not_found' => 'The installation\'s embed policy is missing (neither embed-policy.json nor its .example): the build would ship no sandbox rules. Nothing is kept.',
             '500.server.invalid_json' => 'The installation\'s embed policy does not parse: the build would ship a policy its runtime cannot read. Nothing is kept.'
         ],
-        'notes' => 'Compiles JSON templates to PHP using JsonToPhpCompiler and emits a self-contained single-project site: a front controller, the parameters it reads, an .htaccess that funnels requests into it, one in its secure folder that refuses every request, and the small runtime the compiled pages need. Before answering success the command checks that the finished build can actually serve - funnel target, parameters, project data, runtime, menu/footer, every route reachable at the path routing will compute, and the 404 - and DISCARDS the build with a 500 if any of that is missing. Output goes to qs_build/<name>/ inside the project - OUTSIDE its public/, so no URL reaches a build; downloadBuild is the only way to fetch one. RETENTION IS ONE BUILD PER PROJECT: a second build is refused rather than overwriting the first, so use deleteBuild between builds. A build that FAILS removes its own partial directory - refused, failed, or stopped by a fatal error such as the time or memory limit before it passes its last check. Its build_manifest.json, the mark of a complete build, is written only once the build has passed its last check, and taken off first when a build is abandoned, so what is left reads incomplete: getBuild answers complete false, and downloadBuild refuses it. If the removal fails, data.partial_build_removed is false and data.warning says what is left; remove it with deleteBuild. The manifest names nothing of the installation that made the build. No ZIP is stored - downloadBuild archives the folder on demand. The "space" parameter controls PUBLIC_FOLDER_SPACE - when set (e.g., "web"), all public files go inside {public}/{space}/ creating access URL like http://site.com/web/, and the document root gets its own non-browsable .htaccess since the site is not there. Public and secure folders MUST NOT overlap: neither may contain the other, be the other, or share a root directory - otherwise a deployed build would serve its own secure folder over the web. The built site stores visitor state under the REAL project id, so it shares a browser-storage namespace with the same project served at /p/<projectId>/. Uses a per-project file lock, so two requests at once cannot land two builds; another project builds meanwhile. OAUTH: a build carries the installation\'s entries of the providers the project\'s sign-in routes use (for a route that takes its provider from the address, every offered provider the project has build keys for) at <secure>/data/oauth-providers.json, and the project\'s BUILD keys at <secure>/data/oauth-secrets.json, never its preview keys. Each client id is written as it is; each secret only with include_oauth_secrets, else a placeholder: a string with spaces, which no stored secret and no provider\'s secret can be, so the built site reads it as not set - it sends nothing to the provider, answers that the sign-in is not configured and logs the file and the variable to set - while QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET on the server come first, and _CLIENT_SECRET alone fills a secret the build left out. A provider without a secret (a public client) carries none either way. The answer and build_manifest.json say what the deployed site\'s sign-in has and lacks: oauth_secrets_included (true only when a real secret went in: such a build then downloads and deletes only for a role that may set the project\'s OAuth keys, see downloadBuild and deleteBuild), and oauth - providers (carried), missing_build_keys (carried with no build keys), secrets_left_out (whose secret is the placeholder), not_offered (named by a route, not offered by the installation) and address_routes_without_keys. When a secret was left out, the build\'s README.txt says how to put it in.'
+        'notes' => 'Compiles JSON templates to PHP using JsonToPhpCompiler and emits a self-contained single-project site: a front controller, the parameters it reads, an .htaccess that funnels requests into it, one in its secure folder that refuses every request, and the small runtime the compiled pages need. Before answering success the command checks that the finished build can actually serve - funnel target, parameters, project data, runtime, menu/footer, every route reachable at the path routing will compute, and the 404 - and DISCARDS the build with a 500 if any of that is missing. Output goes to qs_build/<name>/ inside the project - OUTSIDE its public/, so no URL reaches a build; downloadBuild is the only way to fetch one. RETENTION IS ONE BUILD PER PROJECT: a second build is refused rather than overwriting the first, so use deleteBuild between builds. A build that FAILS removes its own partial directory - refused, failed, or stopped by a fatal error such as the time or memory limit before it passes its last check. Its build_manifest.json, the mark of a complete build, is written only once the build has passed its last check, and taken off first when a build is abandoned, so what is left reads incomplete: getBuild answers complete false, and downloadBuild refuses it. If the removal fails, data.partial_build_removed is false and data.warning says what is left; remove it with deleteBuild. The manifest names nothing of the installation that made the build. No ZIP is stored - downloadBuild archives the folder on demand. The "space" parameter controls PUBLIC_FOLDER_SPACE - when set (e.g., "web"), all public files go inside {public}/{space}/ creating access URL like http://site.com/web/, and the document root gets its own non-browsable .htaccess since the site is not there. Public and secure folders MUST NOT overlap: neither may contain the other, be the other, or share a root directory - otherwise a deployed build would serve its own secure folder over the web. The built site stores visitor state under the REAL project id, so it shares a browser-storage namespace with the same project served at /p/<projectId>/. Uses a per-project file lock, so two requests at once cannot land two builds; another project builds meanwhile. OAUTH: a build carries the installation\'s entries of the providers the project\'s sign-in routes use (for a route that takes its provider from the address, every offered provider the project has build keys for) at <secure>/data/oauth-providers.json, and the project\'s BUILD keys at <secure>/data/oauth-secrets.json, never its preview keys. Each client id is written as it is; each secret only with include_oauth_secrets, else a placeholder: a string with spaces, which no stored secret and no provider\'s secret can be, so the built site reads it as not set - it sends nothing to the provider, answers that the sign-in is not configured and logs the file and the variable to set - while QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET on the server come first, and _CLIENT_SECRET alone fills a secret the build left out. A provider without a secret (a public client) carries none either way. The answer and build_manifest.json say what the deployed site\'s sign-in has and lacks: oauth_secrets_included (true only when a real secret went in: such a build then downloads and deletes only for someone who may set the project\'s OAuth keys, see downloadBuild and deleteBuild), and oauth - providers (carried), missing_build_keys (carried with no build keys), secrets_left_out (whose secret is the placeholder), not_offered (named by a route, not offered by the installation) and address_routes_without_keys. When a secret was left out, the build\'s README.txt says how to put it in.'
     ],
     
     'getBuild' => [
@@ -469,11 +469,11 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
-            '403.auth.forbidden' => 'The build carries the project\'s OAuth secrets and the caller\'s role may not set the project\'s OAuth keys; data names the command and the build',
+            '403.auth.forbidden' => 'The build carries the project\'s OAuth secrets and the caller may not set the project\'s OAuth keys (setOAuthCredentials); data names the command and the build',
             '404.build.not_found' => 'This project has no build to delete',
             '500.server.file_delete_failed' => 'Failed to delete build'
         ],
-        'notes' => 'This is what unblocks build, which refuses while a build exists rather than overwriting one. A BUILD THAT CARRIES THE OAUTH SECRETS deletes only for a role that may set the project\'s OAuth keys (its owner or admin): any other role could neither fetch it nor make it again, so it is refused with 403 and asks one of them; until then it cannot build either. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other build deletes for every role that may build, and that includes an INCOMPLETE build, so a partial whose own cleanup failed is recoverable without touching the filesystem. With a single directory to remove there is no partial outcome to report.'
+        'notes' => 'This is what unblocks build, which refuses while a build exists rather than overwriting one. A BUILD THAT CARRIES THE OAUTH SECRETS deletes only for someone who may set the project\'s OAuth keys (setOAuthCredentials): anybody else could neither fetch it nor make it again, so they are refused with 403 and told to ask somebody who may; until then they cannot build either. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other build deletes for whoever may build, and that includes an INCOMPLETE build, so a partial whose own cleanup failed is recoverable without touching the filesystem. With a single directory to remove there is no partial outcome to report.'
     ],
     
     'downloadBuild' => [
@@ -488,13 +488,13 @@ $GLOBALS['__help_commands'] = [
             'data' => null
         ],
         'error_responses' => [
-            '403.auth.forbidden' => 'The build carries the project\'s OAuth secrets and the caller\'s role may not set the project\'s OAuth keys; data names the command and the build',
+            '403.auth.forbidden' => 'The build carries the project\'s OAuth secrets and the caller may not set the project\'s OAuth keys (setOAuthCredentials); data names the command and the build',
             '404.build.not_found' => 'This project has no build to download',
             '409.build.incomplete' => 'The build did not finish and cannot be downloaded',
             '500.server.file_write_failed' => 'Failed to create the download archive',
             '500.server.file_read_failed' => 'The download archive could not be read'
         ],
-        'notes' => 'The ZIP is created ON DEMAND from the build folder, streamed, and removed - no archive is stored, so a download can never be stale against the build it claims to be, and an archive whose transfer the client cuts is removed too. A BUILD THAT CARRIES THE OAUTH SECRETS (made with include_oauth_secrets) is a credential: it downloads only for a role that may set the project\'s OAuth keys (its owner or admin), the role that may ask for one; every other role is refused with 403 before any archive is made. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other complete build downloads for every role that may build. Errors still answer the usual JSON envelope; success answers bytes. A browser cannot fetch this with a plain link because the surface requires an Authorization header as well as the session cookie: fetch it with the header, then hand the blob to the user (the admin panel does this through QuickSiteAdmin.downloadFile).'
+        'notes' => 'The ZIP is created ON DEMAND from the build folder, streamed, and removed - no archive is stored, so a download can never be stale against the build it claims to be, and an archive whose transfer the client cuts is removed too. A BUILD THAT CARRIES THE OAUTH SECRETS (made with include_oauth_secrets) is a credential: it downloads only for someone who may set the project\'s OAuth keys (setOAuthCredentials), as only they may ask for one; anybody else is refused with 403 before any archive is made. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other complete build downloads for whoever may build. Errors still answer the usual JSON envelope; success answers bytes. A browser cannot fetch this with a plain link because the surface requires an Authorization header as well as the session cookie: fetch it with the header, then hand the blob to the user (the admin panel does this through QuickSiteAdmin.downloadFile).'
     ],
     
     'getCommandHistory' => [
@@ -532,11 +532,11 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'success|error',
                 'example' => 'success'
             ],
-            'token_name' => [
+            'user_id' => [
                 'type' => 'string',
                 'required' => false,
-                'description' => 'Filter by the display name of the account that ran the command, held in publisher.token_name (partial match)',
-                'example' => 'Your Name'
+                'description' => 'Filter by who ran the command: their user id, as publisher.user_id answers it (exact)',
+                'example' => 'usr_a1b2c3...'
             ],
             'page' => [
                 'type' => 'integer',
@@ -577,7 +577,7 @@ $GLOBALS['__help_commands'] = [
                         ],
                         'publisher' => [
                             'user_id' => 'usr_a1b2c3...',
-                            'token_name' => 'Your Name'
+                            'name' => 'Your Name'
                         ],
                         'result' => [
                             'http_status' => 200,
@@ -604,7 +604,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_date' => 'Invalid date format (expected YYYY-MM-DD)',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
-        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the secret parameters of a command (setOAuthCredentials client_secret; testApiEndpoint authToken, headers and testData) are recorded [redacted] whole, whatever they hold, in the body and in the query string; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
+        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). publisher says who ran each command: user_id, which the log keeps, and name, the one that person has as the history is read, null once their account is gone; a log line never holds a name. The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the secret parameters of a command (setOAuthCredentials client_secret; testApiEndpoint authToken, headers and testData) are recorded [redacted] whole, whatever they hold, in the body and in the query string; uploadAsset logs file metadata only and editStyles truncates stylesheets over 5KB.'
     ],
 
     'clearCommandHistory' => [
@@ -665,7 +665,7 @@ $GLOBALS['__help_commands'] = [
             '200.operation.preview' => 'Preview: Add "confirm": true to execute deletion.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
-        'notes' => 'PROJECT-SCOPED: deletes only inside <secure>/logs/p/<projectId>/ for the project named by the URL marker, so clearing one project\'s history can never affect another\'s. Without confirm=true, returns a preview showing what would be deleted, plus stored_days listing every day the project holds. DELETION IS DAY-GRANULAR: history is stored one file per day and a whole day is removed at a time, and the day comes from the FILE NAME rather than from any record\'s own timestamp — editing a timestamp inside a file does not move that record to another day. A future "before" date is refused, and days are deleted strictly BEFORE the date given, so the day in progress cannot be cleared. Requires admin permission ON THAT PROJECT.'
+        'notes' => 'PROJECT-SCOPED: deletes only inside <secure>/logs/p/<projectId>/ for the project named by the URL marker, so clearing one project\'s history can never affect another\'s. Without confirm=true, returns a preview showing what would be deleted, plus stored_days listing every day the project holds. DELETION IS DAY-GRANULAR: history is stored one file per day and a whole day is removed at a time, and the day comes from the FILE NAME rather than from any record\'s own timestamp — editing a timestamp inside a file does not move that record to another day. A future "before" date is refused, and days are deleted strictly BEFORE the date given, so the day in progress cannot be cleared. Asks for the history category ON THAT PROJECT.'
     ],
 
     'editFavicon' => [
@@ -930,13 +930,13 @@ $GLOBALS['__help_commands'] = [
             '400.project.required' => 'called without the /p/<projectId>/ marker',
             '400.validation.missing_field' => 'neither excludedRoutes nor customUrls was provided',
             '400.validation.invalid_type' => 'excludedRoutes or customUrls is not an array',
-            '403.auth.forbidden' => 'the caller\'s role does not grant route.write (viewer cannot write sitemap data)',
+            '403.auth.forbidden' => 'The caller is not granted route.write in this project',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'could not persist sitemap-config.json',
             '500.operation.write_failed' => 'configuration saved, but sitemap.txt could not be generated or written',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Sending only one of excludedRoutes / customUrls merges onto the stored value rather than clearing the other. Requires route.write (editor and above) — getSiteMap remains readable by viewers but can no longer write anything.'
+        'notes' => 'Sending only one of excludedRoutes / customUrls merges onto the stored value rather than clearing the other. Requires route.write; getSiteMap, which reads and writes nothing, requires content.read.'
     ],
 
     'getSocialPreview' => [
@@ -997,7 +997,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_format' => 'a route with "..", a backslash or a NUL byte (reason path_traversal_attempt), or a segment outside the page-name rule',
             '404.route.not_found' => 'the route is not one of the project\'s, or is a special page (errors[0].reason special_page)'
         ],
-        'notes' => 'Read-only, every role. The tags are made by the one producer a served page calls, so they are the page\'s own, in their order, each written only when it has a value: description, og:title, og:description, og:type (website), og:url, og:site_name (the key site.name), og:locale and og:locale:alternate (each language with the territory the site gave it, else its usual one; a language with neither has none), og:image with og:image:width, og:image:height, og:image:type and og:image:alt (Media\'s description of the picture), twitter:card, twitter:site, theme-color. The page\'s value wins, else the site\'s, else what is derived: twitter:card is summary_large_image for a page with a picture and summary without. Each address is full: composed for this request\'s scheme and host and the project\'s /p/<projectId>/ base, or from the address the deployment declares in QS_PUBLIC_BASE_URL (a built site composes its own when served). A placeholder ({{param:NAME}}, {{resolved:NAME}}) in a title or a description stays as written here; a served page fills it. A tag shows no formatting: a word\'s formatting markers (b, i, u, strong, em and br; see setTranslationKeys) are removed in every tag and in the title, its words kept and a line break one space, and the warnings judge that text; the description is answered as stored, markers included. picture.inMedia false names a picture that is no longer in Media: the page writes no og:image. A warning never refuses anything; its code is picture.too_small, picture.small, picture.too_large, picture.format, title.cut or description.cut, judged against each platform\'s figures in platforms (X by the card the page asks for), and a figure a platform does not publish is said so there, with the source of the value used. Each platform\'s row also says how many lines of the title and of the description its card shows on a computer and on a phone (lines; 0: not shown on that device), and which of its picture figures (min, maxBytes, shape) a picture may miss and still be shown small, beside the text (picture.thumbnail); the panel\'s Social previews page draws each card from these figures. territories gives each project language its usual territory (usual, announced when the site gives the language none) and every territory it may be given in setSocialPreview\'s locales (codes, the usual one first): the regions of the language\'s Unicode CLDR locales and its likely one, each an officially assigned ISO 3166-1 alpha-2 code; a language CLDR gives none has usual null and no codes.'
+        'notes' => 'Read-only. The tags are made by the one producer a served page calls, so they are the page\'s own, in their order, each written only when it has a value: description, og:title, og:description, og:type (website), og:url, og:site_name (the key site.name), og:locale and og:locale:alternate (each language with the territory the site gave it, else its usual one; a language with neither has none), og:image with og:image:width, og:image:height, og:image:type and og:image:alt (Media\'s description of the picture), twitter:card, twitter:site, theme-color. The page\'s value wins, else the site\'s, else what is derived: twitter:card is summary_large_image for a page with a picture and summary without. Each address is full: composed for this request\'s scheme and host and the project\'s /p/<projectId>/ base, or from the address the deployment declares in QS_PUBLIC_BASE_URL (a built site composes its own when served). A placeholder ({{param:NAME}}, {{resolved:NAME}}) in a title or a description stays as written here; a served page fills it. A tag shows no formatting: a word\'s formatting markers (b, i, u, strong, em and br; see setTranslationKeys) are removed in every tag and in the title, its words kept and a line break one space, and the warnings judge that text; the description is answered as stored, markers included. picture.inMedia false names a picture that is no longer in Media: the page writes no og:image. A warning never refuses anything; its code is picture.too_small, picture.small, picture.too_large, picture.format, title.cut or description.cut, judged against each platform\'s figures in platforms (X by the card the page asks for), and a figure a platform does not publish is said so there, with the source of the value used. Each platform\'s row also says how many lines of the title and of the description its card shows on a computer and on a phone (lines; 0: not shown on that device), and which of its picture figures (min, maxBytes, shape) a picture may miss and still be shown small, beside the text (picture.thumbnail); the panel\'s Social previews page draws each card from these figures. territories gives each project language its usual territory (usual, announced when the site gives the language none) and every territory it may be given in setSocialPreview\'s locales (codes, the usual one first): the regions of the language\'s Unicode CLDR locales and its likely one, each an officially assigned ISO 3166-1 alpha-2 code; a language CLDR gives none has usual null and no codes.'
     ],
 
     'setSocialPreview' => [
@@ -1088,13 +1088,13 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_format' => 'a route with "..", a backslash or a NUL byte (reason path_traversal_attempt), or a segment outside the page-name rule; or the description\'s key collides with a translation of another shape (the message is the clash\'s words; errors[] and data.collisions name it, data.language the language; the social values sent with it are put back: nothing is changed)',
             '400.validation.required' => 'description sent without lang',
             '400.validation.unsupported_language' => 'lang, or a key of locales, is not one of the project\'s languages; errors[0].allowed lists what it takes',
-            '403.auth.forbidden' => 'the caller\'s role does not grant route.write (a viewer cannot write social values)',
+            '403.auth.forbidden' => 'The caller is not granted route.write in this project',
             '404.route.not_found' => 'the route is not one of the project\'s, or is a special page (errors[0].reason special_page)',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'the social values or the description could not be written (a description that could not be written puts back the social values sent with it; data.language names its language)',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Requires route.write (editor and above), beside setSiteMapConfig. The values live in <secure>/projects/<projectId>/data/social-preview.json: the site\'s, and each page\'s picture and card type; a value not sent is kept, a value sent empty is removed, every value is checked before anything is written. The description is a translation key, written as editTitle writes a title (translate/default.json kept in step: a single-language site reads it); removed, it leaves the language\'s file, and default.json on a single-language site or when it is the default language\'s (default.json holds the default language\'s words; removing another language\'s leaves it as it is). A page\'s value wins over the site\'s; a built site carries the values (and each picture\'s size, type and description) and writes the same tags. deleteRoute removes a deleted page\'s values. getSocialPreview answers what each page\'s tags will say and the warnings per platform.'
+        'notes' => 'Requires route.write, beside setSiteMapConfig. The values live in <secure>/projects/<projectId>/data/social-preview.json: the site\'s, and each page\'s picture and card type; a value not sent is kept, a value sent empty is removed, every value is checked before anything is written. The description is a translation key, written as editTitle writes a title (translate/default.json kept in step: a single-language site reads it); removed, it leaves the language\'s file, and default.json on a single-language site or when it is the default language\'s (default.json holds the default language\'s words; removing another language\'s leaves it as it is). A page\'s value wins over the site\'s; a built site carries the values (and each picture\'s size, type and description) and writes the same tags. deleteRoute removes a deleted page\'s values. getSocialPreview answers what each page\'s tags will say and the warnings per platform.'
     ],
 
     'analyzeReachability' => [
@@ -2763,7 +2763,7 @@ $GLOBALS['__help_commands'] = [
     ],
     
     'help' => [
-        'description' => 'Returns documentation for all available commands, or for one. For one command, data is its entry with how it is addressed (scope, access, endpoint), each parameter that carries a secret marked secret: true. For all of them, data holds every entry (commands), a list form of them (commandsList), how many (total), how to address the API (base_url, base_url_note), what the dispatcher routes (command_surface, command_categories), and the rules around every command: authentication, cors, limits, usage, note, workflows.',
+        'description' => 'Returns documentation for all available commands, or for one. For one command, data is its entry with the category it is granted by (category) and how it is addressed (scope, access, endpoint), each parameter that carries a secret marked secret: true. For all of them, data holds every entry (commands), a list form of them (commandsList), how many (total), how to address the API (base_url, base_url_note), what the dispatcher routes (command_surface, command_categories), and the rules around every command: authentication, cors, limits, usage, note, workflows.',
         'method' => 'GET',
         'url_structure' => '/management/help or /management/help/{commandName}',
         'parameters' => [
@@ -3071,7 +3071,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_type' => 'The name parameter must be a string',
             '400.validation.invalid_format' => 'The name does not follow the shared component naming rule',
             '400.operation.denied' => 'Another component uses this one. data.used_by_components lists the components to edit first.',
-            '403.auth.forbidden' => 'The role does not hold the content.write category',
+            '403.auth.forbidden' => 'The caller is not granted content.write in this project',
             '404.file.not_found' => 'The named component does not exist',
             '500.server.file_delete_failed' => 'Failed to delete component file'
         ],
@@ -3993,7 +3993,8 @@ $GLOBALS['__help_commands'] = [
                         'size_bytes' => 2621440,
                         'size_human' => '2.5 MB',
                         'modified' => '2025-12-03 10:30:15',
-                        'my_role' => 'owner'
+                        'my_role' => 'owner',
+                        'is_owner' => true
                     ]
                 ],
                 'count' => 1,
@@ -4001,7 +4002,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [],
-        'notes' => 'project is the project\'s id - its folder, its /p/<projectId>/ address and the marker every project-scoped command takes; name is the name its owner gave it (renameProject), or the id when the project has none. Two projects may share a name: the id tells them apart. Projects you are not a member of are simply absent from the list. my_role is your role on that project (members.json). A user with no memberships gets an empty list. No project is privileged, so the list is sorted by name (case ignored), then by id. pages_count counts every page, nested ones included.'
+        'notes' => 'project is the project\'s id - its folder, its /p/<projectId>/ address and the marker every project-scoped command takes; name is the name its owner gave it (renameProject), or the id when the project has none. Two projects may share a name: the id tells them apart. Projects you are not a member of are simply absent from the list. my_role is your role on that project (members.json), and is_owner says whether it is the owner\'s, whatever the role is called. A user with no memberships gets an empty list. No project is privileged, so the list is sorted by name (case ignored), then by id. pages_count counts every page, nested ones included.'
     ],
     
 
@@ -4052,6 +4053,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.unencodable' => 'The name is not valid UTF-8 text',
             '400.validation.invalid_type' => 'name or language is not a string',
             '400.validation.unsupported_language' => 'The code is not in the installation\'s language list (getLanguageList returns it)',
+            '403.auth.forbidden' => 'The caller is not granted projects.create: as shipped, everyone signed in is',
             '500.server.directory_create_failed' => 'Failed to create project structure (no project folder could be made under a drawn id).',
             '500.server.file_write_failed' => 'Failed to create config.php. Failed to write the project name. Failed to create routes.php. Failed to initialise project membership.',
             '507.quota.storage_exceeded' => 'A storage quota is configured and the caller\'s projects are already over it, so no new project can be created. Nothing was written.'
@@ -4106,6 +4108,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.project.required' => 'No project targeted — use /management/p/<projectId>/cloneProject.',
+            '403.auth.forbidden' => 'The caller is not granted project.data in the source project, or not granted projects.create: a clone is a new project',
             '400.project.mismatch' => 'A source in the request disagreed with the project in the URL.',
             '400.validation.missing_field' => 'name is empty once trimmed.',
             '400.validation.invalid_length' => 'name has more than 60 characters once trimmed.',
@@ -4118,11 +4121,11 @@ $GLOBALS['__help_commands'] = [
             '507.quota.storage_exceeded' => 'A storage quota is configured and the clone would put the caller over it. A clone is a new project owned by the caller, so it is charged to the caller - as an import is - for everything it copies (the source without its backups). Checked before the clone exists; nothing was written.',
             '400.validation.unsafe_param' => 'A structure file of the source holds an attribute the write gate refuses (see editStructure). errors[0] names the file, the node and the attribute. Nothing is copied.'
         ],
-        'notes' => 'The copied Cookies page uses the new project id in its generated key cells. The copy keeps the authored page content and the recorded fingerprint for comparing settings. The clone does NOT inherit the source\'s roster: its membership file is written fresh with the caller as sole owner, no members, no pending invitations and joining closed. A clone is an independent project — re-invite collaborators explicitly. The backups folder, the build (qs_build/) and the saved exports (exports/) are skipped: they belong to the source, so a clone starts with no backup history, no build and no saved export. The project\'s OAuth keys (data/oauth-secrets.json, both sets) are never copied either: the clone\'s callback addresses differ from the source\'s, so its sign-in needs keys registered for them, entered on its OAuth providers page; data.oauth_keys_not_copied lists the providers the source had keys for ([] when none), and the message says so when there are any. Everything else, including config, templates, translations, the rest of data and public assets, is copied. A link inside the project is not followed: what it points to is not copied. The clone always gets a new id, drawn like createProject\'s (data.project); its name is stored in its config/project.json. The site itself is copied as it is: its translations, site.name included, are the source\'s. data.files_copied counts the files present in the clone after the copy.'
+        'notes' => 'A clone is a new project, so cloning takes the right to create one (createProject, the projects.create category) beside project.data in the source: without it, 403 auth.forbidden and nothing is copied. The copied Cookies page uses the new project id in its generated key cells. The copy keeps the authored page content and the recorded fingerprint for comparing settings. The clone does NOT inherit the source\'s roster: its membership file is written fresh with the caller as sole owner, no members, no pending invitations and joining closed. A clone is an independent project — re-invite collaborators explicitly. The backups folder, the build (qs_build/) and the saved exports (exports/) are skipped: they belong to the source, so a clone starts with no backup history, no build and no saved export. The project\'s OAuth keys (data/oauth-secrets.json, both sets) are never copied either: the clone\'s callback addresses differ from the source\'s, so its sign-in needs keys registered for them, entered on its OAuth providers page; data.oauth_keys_not_copied lists the providers the source had keys for ([] when none), and the message says so when there are any. Everything else, including config, templates, translations, the rest of data and public assets, is copied. A link inside the project is not followed: what it points to is not copied. The clone always gets a new id, drawn like createProject\'s (data.project); its name is stored in its config/project.json. The site itself is copied as it is: its translations, site.name included, are the source\'s. data.files_copied counts the files present in the clone after the copy.'
     ],
     
     'renameProject' => [
-        'description' => 'Gives the targeted project a new name. OWNER-ONLY. The name is how the project is listed and shown ("Name #id"); its id, folder and /p/<projectId>/ address never change.',
+        'description' => 'Gives the targeted project a new name, in the project.ownership category: as shipped, its owner\'s alone. The name is how the project is listed and shown ("Name #id"); its id, folder and /p/<projectId>/ address never change.',
         'method' => 'POST',
         'url_structure' => '/management/p/<projectId>/renameProject',
         'parameters' => [
@@ -4153,7 +4156,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_format' => 'The name holds a control character',
             '400.validation.unencodable' => 'The name is not valid UTF-8 text',
             '400.validation.invalid_type' => 'name is not a string',
-            '403.auth.forbidden' => 'Not the owner of this project (owner-only)',
+            '403.auth.forbidden' => 'The caller is not granted project.ownership in this project',
             '404.resource.not_found' => 'Project not found',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'The name file could not be written',
@@ -4163,7 +4166,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'deleteProject' => [
-        'description' => 'Permanently deletes a project and all its files. Project-scoped and OWNER-ONLY: authorized against the URL marker project (/management/p/<projectId>/deleteProject) via that project\'s members.json. The deleted project is always the marker project; a body "name" that disagrees is refused.',
+        'description' => 'Permanently deletes a project and all its files. Project-scoped, in a category of its own (project.delete): as shipped, its owner\'s alone. Authorized in the project the URL marker names (/management/p/<projectId>/deleteProject). The deleted project is always the marker project; a body "name" that disagrees is refused.',
         'method' => 'DELETE',
         'parameters' => [
             'name' => [
@@ -4198,12 +4201,12 @@ $GLOBALS['__help_commands'] = [
             '400.project.mismatch' => 'The body name does not match the targeted (URL marker) project',
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/deleteProject',
             '400.validation.confirmation_required' => 'Must set confirm=true',
-            '403.auth.forbidden' => 'Not the owner of this project (owner-only)',
+            '403.auth.forbidden' => 'The caller is not granted project.delete in this project',
             '404.resource.not_found' => 'Project not found',
             '500.server.delete_failed' => 'The tree could not be fully removed. data.partial says whether anything was deleted; data.survived names what could not be (project-relative paths); data.retained names what was kept deliberately so a retry stays possible; data.files_deleted / data.directories_deleted count what did go.',
             '400.validation.invalid_format' => 'Invalid project name.'
         ],
-        'notes' => 'WARNING: This is permanent and cannot be undone. Use exportProject first to backup. Only the project OWNER may delete it. Membership cascade: every OTHER member and every ENGAGED pending party (invitees, self-requesters) gets a dismissable status "deleted" notice in their own cache (it appears in their membership inbox in the admin panel, where they clear it) so the deletion is never mistaken for a refusal or removal; the notice keeps the project\'s name (its id for a self-requester, who never saw the name); the deleting owner\'s own entry is simply removed, and a sponsored not-yet-validated proposal target gets NOTHING (they were never told the project existed). The response reports the cascade under data.membership_cascade. PARTIAL DELETES: the removal continues past a file it cannot remove rather than stopping at the first, and reports what is left — data.survived (blocked) and data.retained (kept on purpose). config.php, routes.php and config/ go LAST and are skipped entirely when anything else failed: the first two are what the project context boots from and config/members.json is the permission gate, so removing them on the way past would leave a project that could be neither named nor authorized, and no retry could finish it. Release whatever blocked the delete and re-run; the command is safe to repeat. The project\'s cached space measurement goes with it, so no later project inherits it.'
+        'notes' => 'WARNING: This is permanent and cannot be undone. Use exportProject first to backup. Membership cascade: every OTHER member and every ENGAGED pending party (invitees, self-requesters) gets a dismissable status "deleted" notice in their own cache (it appears in their membership inbox in the admin panel, where they clear it) so the deletion is never mistaken for a refusal or removal; the notice keeps the project\'s name (its id for a self-requester, who never saw the name); the entry of whoever deletes it is simply removed, and a sponsored not-yet-validated proposal target gets NOTHING (they were never told the project existed). The response reports the cascade under data.membership_cascade. PARTIAL DELETES: the removal continues past a file it cannot remove rather than stopping at the first, and reports what is left — data.survived (blocked) and data.retained (kept on purpose). config.php, routes.php and config/ go LAST and are skipped entirely when anything else failed: the first two are what the project context boots from and config/members.json is the permission gate, so removing them on the way past would leave a project that could be neither named nor authorized, and no retry could finish it. Release whatever blocked the delete and re-run; the command is safe to repeat. The project\'s cached space measurement goes with it, so no later project inherits it.'
     ],
 
     'listMembers' => [
@@ -4232,7 +4235,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/listMembers',
-            '403.auth.forbidden' => 'Caller is not an admin/owner of this project (project.members category)'
+            '403.auth.forbidden' => 'The caller is not granted project.members in this project'
         ],
         'notes' => 'Project-scoped on the URL marker; the body carries no project parameter. A pending entry grants NO access - it lives in a separate block that no permission check reads. Each invitations[] row carries direction: "invite" (offer awaiting the person\'s consent) or "request" (join request/proposal awaiting approveJoinRequest / denyJoinRequest; invited_by is then the asker - themselves for a self-request, the sponsoring member for a proposal). A converted proposal additionally carries sponsored_by. Names resolve live from the user registry (null if the account no longer exists).'
     ],
@@ -4446,7 +4449,7 @@ $GLOBALS['__help_commands'] = [
             '400.member.role_not_assignable' => 'old_owner_role must be below owner',
             '400.member.not_a_member' => 'The new owner must already be a member - invite them first',
             '400.member.cannot_target_self' => 'You already own this project',
-            '403.auth.forbidden' => 'Caller is not the owner (project.ownership category)',
+            '403.auth.forbidden' => 'The caller is not granted project.ownership in this project',
             '404.user.not_found' => 'The target no longer resolves in the user registry',
             '500.members.integrity' => 'The owner field and the owner role disagree - surfaced, never silently repaired',
             '500.server.file_write_failed' => 'Could not persist the rotation',
@@ -4498,7 +4501,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.missing_field' => 'user_id, role and note are required',
             '400.validation.invalid_format' => 'Unknown role',
             '400.member.role_not_assignable' => 'The owner role cannot be proposed',
-            '403.auth.forbidden' => 'Caller is not a member of this project (project.propose category)',
+            '403.auth.forbidden' => 'The caller is not granted project.propose in this project',
             '403.authz.insufficient_rank' => 'Caller left/lost membership between dispatch and the write (re-checked in-lock), OR the suggested role is higher than the caller\'s own rank',
             '404.user.not_found' => 'No account with this user id',
             '409.member.already_exists' => 'Already a member',
@@ -4621,7 +4624,7 @@ $GLOBALS['__help_commands'] = [
             '400.project.required' => 'No project targeted',
             '400.validation.missing_field' => 'policy is required',
             '400.validation.invalid_format' => "policy must be 'open' or 'closed'",
-            '403.auth.forbidden' => 'Caller is not an admin/owner of this project (project.settings category)',
+            '403.auth.forbidden' => 'The caller is not granted project.settings in this project',
             '403.authz.insufficient_rank' => 'Caller lost the authority between dispatch and the write (re-checked in-lock)',
             '500.members.integrity' => 'members.json unsound - refused',
             '500.server.file_write_failed' => 'Could not persist the policy',
@@ -4650,7 +4653,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.project.required' => 'No project targeted',
-            '403.auth.forbidden' => 'Caller is not an admin/owner of this project (project.members category)',
+            '403.auth.forbidden' => 'The caller is not granted project.members in this project',
             '500.members.unreadable' => 'members.json missing/corrupt - reconcile aborted (never prunes off a failed read)',
             '500.server.file_write_failed' => 'Could not persist the reconciled cache',
             '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.'
@@ -4678,7 +4681,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/getProjectRoster',
-            '403.auth.forbidden' => 'Caller is not a member of this project (project.roster category)'
+            '403.auth.forbidden' => 'The caller is not granted project.roster in this project'
         ],
         'notes' => 'Project-scoped on the URL marker. Same member-row shape as listMembers, minus the queue: no invitations, no owner metadata. Admin/owner surfaces use listMembers instead. Users are {user_id, name} public references - the PRIVATE username never appears.'
     ],
@@ -4708,7 +4711,7 @@ $GLOBALS['__help_commands'] = [
             'include_oauth_secrets' => [
                 'required' => false,
                 'type' => 'boolean',
-                'description' => 'Carry the project\'s OAuth build keys, secrets included, as data/oauth-secrets.json. Only a role that may set the project\'s OAuth keys (its owner or admin) may ask; any other is refused with 403 before any work. Without it the archive carries no OAuth key at all. The preview keys never travel: an import draws a new id, so the preview callback address changes.',
+                'description' => 'Carry the project\'s OAuth build keys, secrets included, as data/oauth-secrets.json. Only someone who may set the project\'s OAuth keys (setOAuthCredentials) may ask; anybody else is refused with 403 before any work. Without it the archive carries no OAuth key at all. The preview keys never travel: an import draws a new id, so the preview callback address changes.',
                 'default' => false
             ]
         ],
@@ -4736,7 +4739,7 @@ $GLOBALS['__help_commands'] = [
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/exportProject',
             '400.project.mismatch' => 'A name/project in the request disagreed with the project in the URL',
             '400.validation.invalid_format' => 'The targeted project id is not a valid project name',
-            '403.auth.forbidden' => 'include_oauth_secrets was asked for by a role that may not set the project\'s OAuth keys (only its owner and admin may); nothing was exported',
+            '403.auth.forbidden' => 'include_oauth_secrets was asked for by someone who may not set the project\'s OAuth keys (setOAuthCredentials); nothing was exported',
             '404.resource.not_found' => 'Project not found',
             '500.server.missing_extension' => 'PHP ZIP extension not available',
             '500.server.zip_create_failed' => 'Could not create the archive',
@@ -4823,6 +4826,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.unencodable' => 'The name is not valid UTF-8 text.',
             '400.validation.invalid_type' => 'File must be a ZIP archive, or the name is not a string.',
             '400.validation.missing_field' => 'No archive was uploaded (send the ZIP as multipart/form-data), or no name was sent and the archive offers none that follows the rule.',
+            '403.auth.forbidden' => 'The caller is not granted projects.create: as shipped, everyone signed in is.',
             '429.quota.rate_limited' => 'Too many uploads in the current period (upload_rate), or a window of the write rate is used up (see limits.write_rate in the overview). Both carry retry_after (seconds) and a message stating the limit in force; the write rate also names its window and sends Retry-After.',
             '500.server.directory_create_failed' => 'Failed to create project directory.',
             '500.server.extract_failed' => 'Failed to extract project files.',
@@ -6051,7 +6055,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [],
-        'notes' => 'The providers belong to the installation: <secure>/management/config/oauth-providers.json when its operator has made that file, else the shipped oauth-providers.json.example beside it. No command writes either; the operator adds a provider by editing the file. An entry is offered only when its addresses are absolute https (http is accepted only in development) and its fields are well formed; a malformed entry is left out and the reason written to the PHP error log. An entry may carry a privacy_url: the provider\'s privacy policy, which a generated cookie or privacy policy links from its sign-in section; it is https even in development and may end in a fragment. preset is the entry as the list holds it. The keys belong to the project, in two sets per provider (see setOAuthCredentials): "preview", which the sign-in uses on this installation, and "build", which a build carries to the deployed site. credentials.build is answered only to whoever may call setOAuthCredentials (the project\'s owner and admin); can_manage says which. credentials_status is "set" when the preview set holds a client id and a secret. callback.preview_url is the address to register in the provider\'s console for the preview; callback.path is the one to register on the deployed site\'s domain. resolver_count counts the routes whose OAuth resolver names this provider.'
+        'notes' => 'The providers belong to the installation: <secure>/management/config/oauth-providers.json when its operator has made that file, else the shipped oauth-providers.json.example beside it. No command writes either; the operator adds a provider by editing the file. An entry is offered only when its addresses are absolute https (http is accepted only in development) and its fields are well formed; a malformed entry is left out and the reason written to the PHP error log. An entry may carry a privacy_url: the provider\'s privacy policy, which a generated cookie or privacy policy links from its sign-in section; it is https even in development and may end in a fragment. preset is the entry as the list holds it. The keys belong to the project, in two sets per provider (see setOAuthCredentials): "preview", which the sign-in uses on this installation, and "build", which a build carries to the deployed site. credentials.build is answered only to whoever may call setOAuthCredentials; can_manage says which. credentials_status is "set" when the preview set holds a client id and a secret. callback.preview_url is the address to register in the provider\'s console for the preview; callback.path is the one to register on the deployed site\'s domain. resolver_count counts the routes whose OAuth resolver names this provider.'
     ],
     'setOAuthCredentials' => [
         'description' => 'Sets or clears one of this project\'s two key sets for an OAuth provider the installation offers: "preview" (the sign-in on this installation) or "build" (carried by a build to the deployed site). Writes only the project\'s data/oauth-secrets.json. The answer never contains the secret.',
@@ -7532,7 +7536,7 @@ function __help_command_surface(): array {
     $routed = is_array($routed) ? array_values(array_unique($routed)) : [];
 
     // loadCategoriesConfig() is the shared reader (AuthManagement.php); it is
-    // what the permission check itself resolves a command through, so this
+    // what the access check itself resolves a command through, so this
     // index and the authorization it describes cannot drift apart.
     if (!function_exists('loadCategoriesConfig')) {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
@@ -7553,8 +7557,8 @@ function __help_command_surface(): array {
 }
 
 /**
- * Per-command scope, derived from the same category map the permission check
- * resolves through.
+ * Per-command category, scope and access, derived from the same category map the
+ * access check resolves through.
  *
  * WHY THIS EXISTS. Whether a call needs the project marker
  * (`/management/p/<projectId>/<command>`) or not is the single fact that decides
@@ -7569,16 +7573,21 @@ function __help_command_surface(): array {
  * configuration defect rather than a scope — it is surfaced rather than guessed,
  * because guessing "project" would send a caller to a URL shape nothing accepts.
  *
- * @return array<string, array{scope:string|null, access:string|null}>
+ * The category is what a command is granted by: the user interface is handed it with
+ * the command's name, and the shipped implementation's roles grant categories
+ * (__help_role_system()).
+ *
+ * @return array<string, array{category:string, scope:string|null, access:string|null}>
  */
 function __help_command_scopes(): array {
     $surface = __help_command_surface();
     $map = [];
-    foreach ($surface['categories'] as $def) {
+    foreach ($surface['categories'] as $name => $def) {
         foreach ($def['commands'] as $cmd) {
             $map[$cmd] = [
-                'scope'  => $def['scope'] ?? null,
-                'access' => $def['access'] ?? null,
+                'category' => $name,
+                'scope'    => $def['scope'] ?? null,
+                'access'   => $def['access'] ?? null,
             ];
         }
     }
@@ -7586,8 +7595,37 @@ function __help_command_scopes(): array {
 }
 
 /**
- * Stamp one documentation entry with how it must be addressed, and mark each
- * of its parameters that carries a secret.
+ * What the shipped implementation's roles grant, as its own shipped file says it: the
+ * roles in order, the lowest first, each with its categories, and what everyone signed in
+ * is given that concerns no project. A caller finds the least role a command takes by
+ * reading its category down the list.
+ *
+ * The same on every installation: a deployer's own file is named, never read.
+ *
+ * @return array{note:string, signed_in:string[], roles:array<int, array{role:string, grants:string[]|string}>, settings_file:string}
+ */
+function __help_role_system(): array {
+    if (!function_exists('qs_example_shipped_roles')) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    }
+    $given = qs_example_shipped_roles();
+    $signedIn = $given[\QuickSite\UserExamples\Roles::SIGNED_IN];
+    unset($given[\QuickSite\UserExamples\Roles::SIGNED_IN]);
+    $roles = [];
+    foreach ($given as $role => $grants) {
+        $roles[] = ['role' => $role, 'grants' => $grants];
+    }
+    return [
+        'note' => 'Who may run a command is asked of the installation\'s implementation of the user interface, with the command\'s category, on every call but those of a command whose access is any. The shipped one answers by role: a person holds one role in each of their projects (the project\'s config/members.json), and this is what each role grants as shipped, the lowest role first. To find the least role a project\'s command takes, read its category down the list; * is every category of a project. signed_in is no role: it is what everyone signed in is granted of the commands that concern no project, those whose access is grant. The roles are fixed, and no command changes what one grants: a deployer does, in settings_file. An installation with an implementation of its own may know none of them.',
+        'signed_in' => $signedIn,
+        'roles' => $roles,
+        'settings_file' => '<secure>/user/settings/roles.php: what a deployer changes of these lists; each key left out keeps the shipped list of <secure>/user-examples/settings/roles.php.example',
+    ];
+}
+
+/**
+ * Stamp one documentation entry with the category it is granted by and how it must be
+ * addressed, and mark each of its parameters that carries a secret.
  *
  * `endpoint` is the URL shape rather than a URL: no host, no resolved path, and
  * `<projectId>` left as a placeholder. `help` answers before authentication and
@@ -7597,6 +7635,7 @@ function __help_with_scope(string $command, array $entry, array $scopes): array 
     $scope  = $scopes[$command]['scope']  ?? null;
     $access = $scopes[$command]['access'] ?? null;
 
+    $entry['category'] = $scopes[$command]['category'] ?? null;
     $entry['scope'] = $scope;
     if ($access !== null) {
         $entry['access'] = $access;
@@ -7653,8 +7692,8 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
     // most component __enums__ tables declare. Lossy on purpose — the
     // primary `commands` object map keeps the full per-command schema
     // for any tool that needs deep details.
-    // Every entry carries how it must be addressed, from the same category map
-    // the permission check reads — see __help_command_scopes().
+    // Every entry carries its category and how it must be addressed, from the same
+    // category map the access check reads — see __help_command_scopes().
     $scopes = __help_command_scopes();
     foreach ($commands as $cmdName => $cmdDef) {
         $commands[$cmdName] = __help_with_scope($cmdName, $cmdDef, $scopes);
@@ -7682,7 +7721,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
     }
 
     // The routable surface and its category map, derived from the same files the
-    // dispatcher and the permission check read. `total` counts the entries this
+    // dispatcher and the access check read. `total` counts the entries this
     // response actually carries; `command_surface` says how that compares to the
     // routable set, so a command with no entry is named rather than silently
     // absent from both numbers.
@@ -7723,18 +7762,10 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'unauthorized' => '401 auth.unauthorized answers a command from nobody, with one message whatever was missing or refused (no cookie, no header, another session\'s token, an idle session, a disabled account): sign in again. The answer carries WWW-Authenticate: Bearer, the scheme alone',
                 'user_interface' => 'who calls is asked of the installation\'s implementation of the user interface on every request; while that implementation cannot be used, every command answers 500 server.internal_error, help included, and the reason is in the PHP error log',
                 'registration' => 'With the shipped implementation: POST /management/account/register with {display_name, password} creates an account while its register setting is on (off as shipped); flood-controlled; the answer gives the username assigned to the account (data.login), once; sign in afterwards',
-                'role_system' => [
-                    'note' => 'Roles are PER PROJECT (config/members.json), fixed set, no superadmin. Rank order: viewer < editor < designer < developer < admin < owner. Each role holds everything the roles below it hold, and what its own line adds.',
-                    'viewer' => 'Reads structure, content and styles; sees the project roster; may propose a new member (proposeMember)',
-                    'editor' => 'Adds editing content, translations, routes, assets, interactions and privacy copy; reads the integration config',
-                    'designer' => 'Adds styles, CSS variables, animations and theme',
-                    'developer' => 'Adds builds and server-side route resolvers',
-                    'admin' => 'Adds API config, the project\'s OAuth keys, backups and exports, command history, and managing members below admin (invitations, join requests, join policy)',
-                    'owner' => 'Adds renaming the project, deleting it, managing admins and transferring ownership; the single top of the project, who cannot be removed by others'
-                ],
-                'introspection' => 'Your role on each of your projects is my_role in listProjects. The role catalogue is read from the admin panel, not from a command. This response documents every command, whatever your role: one your role on that project does not carry answers 403.',
-                'settings_file' => '<secure>/user/settings/accounts.php: the settings of the shipped implementation a deployer changes (a session\'s two limits, registration, an account\'s deletion, the sign-in limits); each key left out keeps the shipped value of <secure>/user-examples/settings/accounts.php.example',
-                'roles_config' => '<secure>/management/config/roles.php'
+                'cross_site' => 'A command a page of another origin sent is refused 403 request.cross_site, whatever its method and whoever is signed in: an Origin header that is not this installation\'s own, or a Sec-Fetch-Site of cross-site or same-site. A request whose Origin the CORS settings allow passes, and help never answers it. A script, another server and curl send neither header and pass',
+                'role_system' => __help_role_system(),
+                'introspection' => 'Each entry\'s category is what the command is granted by, and role_system says which role grants it as shipped. Your role on each of your projects is my_role in listProjects. This response documents every command, whoever asks: one you may not run in a project answers 403 auth.forbidden, as one sent for a project that is not yours or does not exist does.',
+                'settings_file' => '<secure>/user/settings/accounts.php: the settings of the shipped implementation a deployer changes (a session\'s two limits, registration, an account\'s deletion, the sign-in limits); each key left out keeps the shipped value of <secure>/user-examples/settings/accounts.php.example'
             ],
             'cors' => [
                 'development_mode' => 'While development_mode is on in that file, a localhost or 127.0.0.1 origin is allowed on any port',
@@ -7760,7 +7791,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                     'small_writes' => '507 quota.storage_exceeded: while the owner is already over the quota, a change that makes files larger is refused; one that keeps their size or shrinks them is accepted, so an owner can always clean up. The figure is cached, so a change can take an owner a few bytes over.'
                 ]
             ],
-            'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the verb to send, and its endpoint the address.',
+            'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the verb to send, its endpoint the address, and its category what it is granted by.',
             'paths' => 'A server path in an answer is written the same way on every installation, whatever its folders are named and however it is reached: a file of the project relative to the project (translate/en.json), a file elsewhere in the secure folder as <secure>/…, in the public folder as <public>/…, another file of the installation relative to its top folder; a folder itself is ., <secure> or <public>.',
             'note' => 'For a command with URL parameters, use URL segments (e.g., /getStructure/menu, /validateTranslations/en, /getStyleRule/.btn-primary, /getSiteMap/text); an entry\'s example shows which form it takes. Otherwise send parameters as JSON in the request body. For file uploads, use multipart/form-data encoding. A parameter marked secret is read from the request body alone: sent in the address it is refused, 400 validation.failed (reason in_query_string).',
             'workflows' => [
@@ -7770,7 +7801,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'css_granular_workflow' => '1) getRootVariables to see all CSS variables, 2) setRootVariables to update colors/spacing/etc, 3) listStyleRules to see all selectors, 4) getStyleRule to inspect specific rules, 5) setStyleRule to add/update rules, 6) deleteStyleRule to remove rules.',
                 'animation_workflow' => '1) getKeyframes to list all animations, 2) setKeyframes to add/update animations, 3) deleteKeyframes to remove animations.',
                 'session_workflow' => '1) sign in at the account door, which is no command: POST /management/account/signIn with {login, password} - the response sets the session cookie and returns the session token, 2) send BOTH on every later call: the cookie, and the token as Authorization: Bearer, 3) POST /management/account/signOut to end the session, or POST /management/account/signOutEverywhere to end every session of the account.',
-                'role_workflow' => 'There is no role-management workflow: the role set is FIXED (viewer, editor, designer, developer, admin, owner) and there are no custom roles, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project as my_role in listProjects, and read the catalogue from the admin panel rather than from a command.',
+                'role_workflow' => 'There is no role-management workflow: the shipped implementation\'s roles are FIXED, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project as my_role in listProjects, and read what each grants in authentication.role_system.',
                 'alias_workflow' => '1) listAliases to see existing redirects, 2) createAlias to add URL redirects, 3) deleteAlias to remove redirects.',
                 'component_workflow' => '1) listComponents to see available reusable components, 2) getComponent?name=... to view full details with preview, 3) editStructure with type="component" to create or update, 4) findComponentUsages before deletion, 5) deleteComponent to delete a definition.',
                 'sitemap_workflow' => '1) getSiteMap for JSON data with route details and coverage, 2) getSiteMap/text to generate plain text sitemap.txt for SEO crawlers.',

@@ -818,7 +818,7 @@ REM widen it, which is the whole reason it is here rather than per project.
 REM
 REM Created from the shipped .example the first time setup runs, and NEVER
 REM overwritten afterwards, so a deployer's own edits are safe (same rule as
-REM roles.php). An absent file means the strictest sandbox - every
+REM cors.php). An absent file means the strictest sandbox - every
 REM embed blocked - so the .example ships the YouTube default (a common host).
 :maybe_create_embed_policy
 set "QS_EMBED_DIR=!SECURE_DIR!\management\config"

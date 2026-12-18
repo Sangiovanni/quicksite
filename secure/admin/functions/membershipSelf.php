@@ -91,11 +91,11 @@ function qs_membership_roster_failure(?string $failure): ApiResponse {
 /**
  * The caller's membership INBOX: pending invitations, their own join requests,
  * and project notices — the terminal ones (refused / removed / deleted), the
- * approved one (their own join request accepted) and the role notice (someone
- * else changed their role). A member entry can carry the approved notice and the
- * role notice at once: each is its own row.
+ * approved one (their own join request accepted, with the role it gave) and the
+ * role notice (someone else changed their role). A member entry can carry the
+ * approved notice and the role notice at once: each is its own row.
  *
- * Reads the caller's OWN users.php cache (cheap — no all-projects scan), then
+ * Reads the caller's OWN `projects` cache (cheap — no all-projects scan), then
  * hydrates each pending entry, and each member entry carrying a notice, from
  * that project's AUTHORITATIVE members.json: a stale mirror can
  * never misrepresent an offer or a membership, and drift self-corrects TOWARD
@@ -120,7 +120,6 @@ function qs_membership_list_invitations(): ApiResponse {
             ->withMessage(__admin('answers.common.authRequired'));
     }
 
-    $usersCfg = loadUsersConfig();
     $invitations = [];
     $requests = [];
     $notices = [];
@@ -178,11 +177,11 @@ function qs_membership_list_invitations(): ApiResponse {
                     'project'      => $projectId,
                     'project_name' => qs_project_display_name($projectId),
                     'role'         => $inv['role'] ?? null,
-                    'invited_by'   => isset($inv['by']) ? qs_public_user_ref((string)$inv['by'], $usersCfg) : null,
+                    'invited_by'   => isset($inv['by']) ? (string)$inv['by'] : null,
                     'at'           => $inv['at'] ?? ($entry['at'] ?? null),
                 ];
                 if (isset($inv['sponsor']) && is_string($inv['sponsor'])) {
-                    $row['sponsored_by'] = qs_public_user_ref($inv['sponsor'], $usersCfg);
+                    $row['sponsored_by'] = $inv['sponsor'];
                 }
                 if (isset($inv['note']) && is_string($inv['note']) && $inv['note'] !== '') {
                     $row['note'] = $inv['note'];
@@ -245,24 +244,46 @@ function qs_membership_list_invitations(): ApiResponse {
             // One row per notice the entry carries, each naming the project.
             $project = ['project' => $projectId, 'project_name' => qs_project_display_name($projectId)];
             if (qs_membership_has_approved_notice($want)) {
+                // The role the approval gave; null for an entry that names none.
                 $notices[] = $project + [
                     'status' => QS_MEMBERSHIP_APPROVED,
+                    'role'   => qs_membership_approved_role($want),
                     'at'     => $entry['created'] ?? null,
                 ];
             }
             $change = qs_membership_role_change($want);
             if ($change !== null) {
-                // Who changed it, by the name the roster shows, read now.
                 $notices[] = $project + [
                     'status' => QS_MEMBERSHIP_ROLE_CHANGED,
                     'from'   => $change['from'],
                     'to'     => $change['to'],
-                    'by'     => qs_public_user_ref($change['by'], $usersCfg),
+                    'by'     => $change['by'],
                     'at'     => $change['at'],
                 ];
             }
         }
         // Any other member entry is not an inbox item.
+    }
+
+    // The rows hold a user id for each person they name: who invited, who
+    // proposed, who changed a role. Everybody is asked about at once, then each
+    // id gives way to the person's reference, by the name the roster shows.
+    qs_person_names(array_filter([
+        ...array_column($invitations, 'invited_by'),
+        ...array_column($invitations, 'sponsored_by'),
+        ...array_column($notices, 'by'),
+    ], 'is_string'));
+    foreach ($invitations as $i => $row) {
+        foreach (['invited_by', 'sponsored_by'] as $field) {
+            if (isset($row[$field])) {
+                $invitations[$i][$field] = qs_person_ref($row[$field]);
+            }
+        }
+    }
+    foreach ($notices as $i => $row) {
+        if (isset($row['by'])) {
+            $notices[$i]['by'] = qs_person_ref($row['by']);
+        }
     }
 
     // Self-heal: prunes + drift-heals in ONE cache write. Secondary write —
@@ -478,7 +499,7 @@ function qs_membership_leave(array $params): ApiResponse {
             $error = 'member.not_found';
             return false;
         }
-        if (($entry['role'] ?? null) === 'owner') {
+        if (isOwnerRole($entry['role'] ?? null)) {
             $error = 'member.owner_immutable';
             return false;
         }
@@ -514,11 +535,11 @@ function qs_membership_leave(array $params): ApiResponse {
 }
 
 /**
- * Clear a notice from the CALLER's own users.php cache — the "OK, seen it" for
+ * Clear a notice from the CALLER's own `projects` cache — the "OK, seen it" for
  * the notices the inbox surfaces. A terminal notice (refused | removed |
  * deleted) is the whole entry, and goes. The approved notice and the role notice
- * are marks on a live member entry, and can wait side by side: the mark goes and
- * the membership stays exactly as it was.
+ * are marks on a live member entry, and can wait side by side: the mark goes, the
+ * approved one with the role it names, and the membership stays exactly as it was.
  *
  * `notice` (optional) names the one to clear: refused, removed, deleted,
  * approved or role_changed. Without it, every notice the project holds for the
@@ -567,13 +588,13 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
             $cleared = [$status];
             return true;
         }
-        // A member entry's marks: each notice kind and the field that holds it.
+        // A member entry's marks: each notice kind and the fields that hold it.
         $marks = [];
         if (qs_membership_has_approved_notice($entry)) {
-            $marks[QS_MEMBERSHIP_APPROVED] = 'notice';
+            $marks[QS_MEMBERSHIP_APPROVED] = ['notice', 'approved_role'];
         }
         if (qs_membership_role_change($entry) !== null) {
-            $marks[QS_MEMBERSHIP_ROLE_CHANGED] = 'role_change';
+            $marks[QS_MEMBERSHIP_ROLE_CHANGED] = ['role_change'];
         }
         if ($marks === []) {
             $error = 'notice.not_dismissable';
@@ -586,7 +607,7 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
             }
             $marks = [$kind => $marks[$kind]];
         }
-        foreach ($marks as $field) {
+        foreach (array_merge(...array_values($marks)) as $field) {
             unset($cfg['users'][$userId]['projects'][$project][$field]);
         }
         $cleared = array_keys($marks);
@@ -621,11 +642,12 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
  *
  * The ask lands in the project's members.json `invitations` block as
  * `direction:'request'` with `by` = the caller (self-authored) — structurally
- * unable to grant anything until an admin/owner approves it
- * (approveJoinRequest). The note is MANDATORY: a request always carries its
- * reason. The requested role is FIXED at 'viewer' (rank-1 floor): petitioners
- * don't set terms — the note says what they want, approval materializes viewer,
- * and changeMemberRole handles upgrades.
+ * unable to grant anything until it is approved (approveJoinRequest, category
+ * project.members). The note is MANDATORY: a request always carries its
+ * reason. The requested role is FIXED at the lowest (joinRequestRole()):
+ * petitioners don't set terms — the note says what they want, approval
+ * materializes that role unless it names another, and changeMemberRole handles
+ * upgrades.
  *
  * Enumeration posture (by join_policy):
  *   closed  → 404 join.unavailable, IDENTICAL to a nonexistent project
@@ -726,7 +748,7 @@ function qs_membership_request_join(array $params): ApiResponse {
             $m['invitations'] = [];
         }
         $m['invitations'][$userId] = [
-            'role'      => 'viewer',
+            'role'      => joinRequestRole(),
             'direction' => 'request',
             'by'        => $userId,
             'at'        => $today,
@@ -768,7 +790,7 @@ function qs_membership_request_join(array $params): ApiResponse {
         ->withMessage(__admin('answers.membership.requestSent'))
         ->withData([
             'project'   => $project,
-            'role'      => 'viewer',
+            'role'      => joinRequestRole(),
             'requested' => true,
             'at'        => $today,
         ]);
@@ -845,7 +867,7 @@ function qs_membership_withdraw_request(array $params): ApiResponse {
  *
  * For each project the caller is a MEMBER of: the pending direction:'request'
  * entries the caller authored about someone else ('pending_validation'), plus
- * the proposals an admin/owner already approved into a real invitation that
+ * the proposals already approved into a real invitation that
  * still awaits the person's answer ('awaiting_answer' — sponsor kept as
  * attribution). A proposal that is neither listed as pending nor as awaiting was
  * adjudicated (denied, or answered by the person) — refusal reasons are NOT
@@ -868,7 +890,6 @@ function qs_membership_list_proposals(): ApiResponse {
             ->withMessage(__admin('answers.common.authRequired'));
     }
 
-    $usersCfg = loadUsersConfig();
     $proposals = [];
 
     foreach (getUserProjectIds($userId) as $projectId) {
@@ -894,7 +915,7 @@ function qs_membership_list_proposals(): ApiResponse {
             $row = [
                 'project'      => $projectId,
                 'project_name' => qs_project_display_name($projectId),
-                'user'         => qs_public_user_ref($targetId, $usersCfg),
+                'user'         => $targetId,
                 'role'         => $inv['role'] ?? null,
                 'status'       => $status,
                 'at'           => $inv['at'] ?? null,
@@ -904,6 +925,13 @@ function qs_membership_list_proposals(): ApiResponse {
             }
             $proposals[] = $row;
         }
+    }
+
+    // Everybody proposed is asked about at once, then each user id gives way to
+    // the person's reference.
+    qs_person_names(array_column($proposals, 'user'));
+    foreach ($proposals as $i => $row) {
+        $proposals[$i]['user'] = qs_person_ref($row['user']);
     }
 
     return ApiResponse::create(200, 'operation.success')

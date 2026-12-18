@@ -37,7 +37,7 @@
  * can never be named either, because is_valid_project_name requires a leading
  * letter.
  *
- * TWO RULES THIS FILE MUST NEVER BREAK
+ * THREE RULES THIS FILE MUST NEVER BREAK
  *
  *   - **No credential is ever written.** Not a password, not a token, not a
  *     session id. Every detail payload goes through the same deny-by-default
@@ -48,6 +48,8 @@
  *     over a keyed digest of that username, which it alone can make again. The
  *     username is half of a credential, and whatever was typed into its field
  *     — sometimes a password — is to be treated as one.
+ *   - **Nobody is named.** An entry says whose account it is about by its user id
+ *     alone, never by a display name.
  *   - **A logging failure never breaks authentication.** Every path returns a
  *     bool and none throws. If the disk is full, the sign-in still succeeds or
  *     fails on its own merits.
@@ -123,15 +125,13 @@ function qs_security_source(): array {
  *                            it is safe to pass a request body straight in.
  * @param string|null $userId The account the event is about, when known. Null
  *                            for a failed sign-in, where no account is resolved.
- * @param string|null $name   That account's public display name, when known.
  * @return bool               True when the entry was written. Never throws. An
  *                            entry not written leaves one line in PHP's error log.
  */
 function qs_security_log(
     string $event,
     array $detail = [],
-    ?string $userId = null,
-    ?string $name = null
+    ?string $userId = null
 ): bool {
     try {
         $entry = [
@@ -140,7 +140,6 @@ function qs_security_log(
             'event'     => $event,
             'actor'     => [
                 'user_id' => $userId,
-                'name'    => $name,
             ],
             'source'    => qs_security_source(),
             'detail'    => qs_log_redact_secrets($detail),

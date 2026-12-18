@@ -14,7 +14,7 @@
  *
  * @method DELETE
  * @route /management/p/<projectId>/removeMember
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Target member's user id (required)
  * @param string $note    Optional reason shown to the removed user
@@ -49,9 +49,8 @@ function __command_removeMember(array $params = [], array $urlParams = []): ApiR
 
     $targetId = trim((string)($params['user_id'] ?? ''));
     // The note-encoding guard, shared with every roster writer.
-    // Optional note here: this reason lands in the
-    // users.php cache notice (var_export, which cannot fail), but the check is
-    // kept uniform so every note-carrying command answers identically.
+    // Optional note here: this reason lands in the removed person's own cache
+    // notice, kept as JSON, which refuses a text that is not UTF-8.
     if (qs_note_encoding_invalid($params['note'] ?? null)) {
         return ApiResponse::create(400, 'validation.unencodable')
             ->withMessage('The note is not valid UTF-8 text')
@@ -78,7 +77,7 @@ function __command_removeMember(array $params = [], array $urlParams = []): ApiR
             return false;
         }
         $targetRole = (string)($entry['role'] ?? '');
-        if ($targetRole === 'owner') {
+        if (isOwnerRole($targetRole)) {
             $error = 'member.owner_immutable';
             return false;
         }

@@ -86,7 +86,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(): int)|null $clock the time now, in whole seconds since 1970-01-01 UTC
      * @param (Closure(int): int)|null $die draws a number from 1 to the one given: the sweep runs on a 1
      * @param (Closure(int): void)|null $pause waits a number of seconds
-     * @param (Closure(string, array<string, mixed>, ?string, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, the account's user id and display name when known
+     * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, and the account's user id when known
      * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person alone owns, which block their account's deletion
      * @param (Closure(string): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes
      * @param (Closure(string): void)|null $firstAccount what the first account is owed, once it is made
@@ -119,7 +119,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->pause = $pause ?? static function (int $seconds): void {
             sleep($seconds);
         };
-        $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId, ?string $name): void {
+        $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId): void {
         };
         $this->owned = $owned ?? static fn (string $userId): array => [];
         $this->forget = $forget ?? static fn (string $userId): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
@@ -267,7 +267,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         if (isset($request->cookies[$cookie])) {
             $this->sessions->remove($request->cookies[$cookie]);
         }
-        ($this->trail)('auth.signin_success', [], $account['user_id'], $account['display_name']);
+        ($this->trail)('auth.signin_success', [], $account['user_id']);
         $this->maybeSweep();
         return ['user_id' => $account['user_id'], 'token' => $session['token'], 'cookie' => Sessions::cookie($cookie, $session['id'], $this->limits()[0])];
     }
@@ -339,7 +339,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             }
         }
         if (isset($made['user_id'])) {
-            ($this->trail)('account.created', ['via' => 'self_registration'], $made['user_id'], null);
+            ($this->trail)('account.created', ['via' => 'self_registration'], $made['user_id']);
         }
         return $made;
     }
@@ -413,7 +413,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             return $made;
         });
         if (isset($made['user_id'])) {
-            ($this->trail)('account.created', ['via' => 'first_run'], $made['user_id'], null);
+            ($this->trail)('account.created', ['via' => 'first_run'], $made['user_id']);
             // What the first account is owed comes after it is on disk, and never undoes it: the panel is
             // where whoever installed would repair what could not be done.
             try {
@@ -512,7 +512,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             // The password changed meanwhile: the one just checked is no longer the account's.
             return ['refused' => 'refused'];
         }
-        ($this->trail)('account.password_changed', ['other_sessions_ended' => true], $userId, null);
+        ($this->trail)('account.password_changed', ['other_sessions_ended' => true], $userId);
         $cookie = Sessions::cookieName($request->https);
         try {
             $moved = $this->sessions->keep($request->cookies[$cookie] ?? '', $userId, $passed, $passed + 1);
@@ -588,7 +588,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         if ($removed !== true) {
             return ['refused' => 'refused'];
         }
-        ($this->trail)('account.deleted', ['memberships_removed' => $forgotten['memberships'], 'invitations_removed' => $forgotten['invitations']], $userId, null);
+        ($this->trail)('account.deleted', ['memberships_removed' => $forgotten['memberships'], 'invitations_removed' => $forgotten['invitations']], $userId);
         try {
             return ['cookies' => $this->endSession($request)];
         } catch (RuntimeException) {
@@ -710,7 +710,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      */
     private function signedOut(string $userId, bool $everywhere): void
     {
-        ($this->trail)('auth.signout', ['everywhere' => $everywhere, 'other_sessions_ended' => $everywhere], $userId, $this->accounts->find($userId)['display_name'] ?? null);
+        ($this->trail)('auth.signout', ['everywhere' => $everywhere, 'other_sessions_ended' => $everywhere], $userId);
     }
 
     /**
@@ -718,7 +718,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      */
     private function failedSignIn(string $login, string $reason): void
     {
-        ($this->trail)('auth.signin_failure', ['username_digest' => $this->fingerprint($login), 'reason' => $reason], null, null);
+        ($this->trail)('auth.signin_failure', ['username_digest' => $this->fingerprint($login), 'reason' => $reason], null);
     }
 
     /**
@@ -757,7 +757,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      */
     private function limitBroken(string $which): void
     {
-        ($this->trail)('auth.throttle_unavailable', ['store' => $which === 'registration' ? 'registration' : 'login'], null, null);
+        ($this->trail)('auth.throttle_unavailable', ['store' => $which === 'registration' ? 'registration' : 'login'], null);
         ($this->pause)(SignInLimit::BROKEN_WAIT);
     }
 

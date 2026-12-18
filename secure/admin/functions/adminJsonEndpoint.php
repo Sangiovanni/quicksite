@@ -33,9 +33,13 @@ if (!function_exists('qs_admin_json_boot')) {
      * commands themselves. An implementation that cannot be used answers this
      * surface's crash answer.
      *
-     * Exits 401 when nobody is recognized — a caller that gets a return value
-     * is always recognized. The 401 carries the challenge HTTP asks of one,
-     * the scheme alone (Bearer), as a command's and the account door's do.
+     * Exits 403 for a request a page of another site sent, whatever its method,
+     * before anything of the user interface is loaded: these endpoints are the
+     * panel's own, so no origin but the installation's calls them, the ones the
+     * CORS settings allow included. Exits 401 when nobody is recognized — a
+     * caller that gets a return value is always recognized. The 401 carries the
+     * challenge HTTP asks of one, the scheme alone (Bearer), as a command's and
+     * the account door's do.
      *
      * @return string The caller's user id, never empty.
      */
@@ -60,6 +64,11 @@ if (!function_exists('qs_admin_json_boot')) {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 
         require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+        if (qs_request_cross_site()) {
+            http_response_code(403);
+            echo json_encode(['error' => __admin('answers.crossSite')]);
+            exit;
+        }
         qs_user_boot('api', QS_FATAL_SHAPE_ERROR);
         $callerId = qs_caller_id();
 

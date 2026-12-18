@@ -1,6 +1,6 @@
 <?php
 // The action's project is the per-request projectId peeled from the URL, resolved
-// + validated + membership-checked below, then bound via qs_load_project_context() — which
+// + validated + authorized below, then bound via qs_load_project_context() — which
 // binds PROJECT_PATH *and* PUBLIC_CONTENT_PATH together. Nothing binds a project
 // before that point: init.php defines only the install-wide constants.
 
@@ -82,7 +82,7 @@ if ($__qsDoor !== null) {
 //
 // From here on the caller is qs_caller_id(): the user id the user interface
 // answered, or nobody. A user id, a role or a category a client sends is never
-// read for it.
+// read for it. Which commands they may run is asked of it too, below.
 qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
 
 // ============================================================================
@@ -114,6 +114,21 @@ if ($earlyCommand && in_array($earlyCommand, $PUBLIC_COMMANDS, true)) {
     // Skip auth entirely — execute the public command directly
     require_once SECURE_FOLDER_PATH . '/management/command/' . $earlyCommand . '.php';
     exit;
+}
+
+// ============================================================================
+// A command a page of another site sent
+// ============================================================================
+// Refused here, whatever the user interface checks: an implementation that
+// recognizes people by a cookie alone would otherwise run what any page makes
+// their browser send. Whatever the method, since a command answers any. One
+// whose Origin the CORS settings allow goes on, and `help`, answered above,
+// never comes here. Only a browser says where a request comes from: a script,
+// another server and an address typed by hand pass (qs_request_cross_site()).
+if (qs_request_cross_site() && !qs_cors_allows($origin)) {
+    ApiResponse::create(403, 'request.cross_site')
+        ->withMessage('This request came from a page of another origin, and is refused.')
+        ->send();
 }
 
 // ============================================================================
@@ -191,9 +206,8 @@ if(in_array($trimParametersManagement->command(), ROUTES_MANAGEMENT)){
     $command = $trimParametersManagement->command();
 } else {
     // An unknown command is NOT answered with the routable command list: that
-    // would hand the full catalogue to any authenticated caller regardless of
-    // role or membership. `help` already exposes the commands a caller is
-    // actually permitted to run, which is the answer they are entitled to. The
+    // would hand the full catalogue to any authenticated caller. `help` describes
+    // every command, to whoever asks, and is the answer they are entitled to. The
     // requested name is echoed back because the caller supplied it and it makes
     // a typo diagnosable.
     ApiResponse::create(404, 'route.not_found')
@@ -209,8 +223,9 @@ if(in_array($trimParametersManagement->command(), ROUTES_MANAGEMENT)){
 // ============================================================================
 // The action's project comes from the URL ('/management/p/<projectId>/<command>'),
 // NEVER from selected_project. A project-scoped command's projectId is shape-checked
-// as a path input, then authorized against the project's AUTHORITATIVE members.json
-// before the command runs. Global commands do not authorize against a project.
+// as a path input, then the user interface is asked whether the caller may run the
+// command in that project, before it runs. A global command is asked about with no
+// project, or not at all when its category is open to anyone signed in.
 $requestedProject = $trimParametersManagement->project();
 $commandCategory  = getCommandCategory($command);
 $categoriesConfig = loadCategoriesConfig();
@@ -301,21 +316,22 @@ if ($commandScope === 'project') {
             ->withMessage('Invalid project identifier')
             ->send();
     }
-    // Membership + role, one authoritative check. A non-member, a stranger's
-    // projectId, a non-existent project, and an under-privileged member ALL yield
-    // the same 403 — no oracle for existence, membership, or role level.
-    if (!hasPermission($callerId, $command, $requestedProject)) {
+    // One check, the user interface's answer (qs_caller_allowed()). A non-member, a
+    // stranger's projectId, a non-existent project, and a member who may not run this
+    // command ALL yield the same 403 — no oracle for existence, membership, or what
+    // a member holds.
+    if (!qs_caller_may($command, $requestedProject)) {
         sendForbiddenResponse($command);
     }
-    // Authorized member only: bind PROJECT_PATH to their project for the command.
+    // Authorized only: bind PROJECT_PATH to the project for the command.
     qs_load_project_context($requestedProject, true);
 } else {
     // Global command: authz is project-independent. Give it a benign working
     // context from the caller's UX-default project (tolerant — a zero-membership
     // user still gets a defined, empty context; never dies, never leaks). This is
-    // NOT an authz input — global access is decided by the category's access rule.
+    // NOT an authz input — the question below names no project.
     qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
-    if (!hasPermission($callerId, $command, null)) {
+    if (!qs_caller_may($command)) {
         sendForbiddenResponse($command);
     }
 }

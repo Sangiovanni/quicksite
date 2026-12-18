@@ -537,7 +537,7 @@ class OAuthHandler
         $keys = qs_oauth_sign_in_keys($providerId);
         if ($keys === null) {
             throw new RuntimeException(qs_oauth_on_installation()
-                ? "This project has no preview keys for OAuth provider '$providerId'. Its owner or admin enters them on the OAuth providers page."
+                ? "This project has no preview keys for OAuth provider '$providerId'. Someone who may set them enters them on the OAuth providers page."
                 : "This site has no keys for OAuth provider '$providerId': set QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET on the server, or enter the project's build keys and build again."
             );
         }

@@ -23,17 +23,12 @@ $__project  = (string)($router->getCurrentProject() ?? '');
 $__myRole   = $router->getTokenRole();          // role on the EDITED project
 $__myRank   = roleRank((string)$__myRole);      // 0 when not a member
 $__isAdmin  = $__myRank >= 5;
-$__isOwner  = ($__myRole === 'owner');
+$__isOwner  = isOwnerRole($__myRole);
 
 // Role → rank map for the client-side pickers ("strictly below my rank" for
-// invite/changeRole; "below owner" for propose). roles.php is the source; the
-// server re-checks every rank rule in-lock anyway.
-$__roleRanks = [];
-foreach (loadRolesConfig() as $__rName => $__rCfg) {
-    if (is_array($__rCfg) && isset($__rCfg['rank'])) {
-        $__roleRanks[$__rName] = (int)$__rCfg['rank'];
-    }
-}
+// invite/changeRole; "below owner" for propose). The server re-checks every rank
+// rule in-lock anyway.
+$__roleRanks = roleRanks();
 
 // join_policy for the admin-only policy zone — read server-side
 // from members.json (no API read surface for join_policy exists, deliberately:
@@ -48,11 +43,11 @@ if ($__isAdmin && $__project !== '') {
 
 <script>
 window.QS_MEMBERS_CONFIG = {
-    project: <?= json_encode($__project) ?>,
-    myUserId: <?= json_encode($__myUserId) ?>,
+    project: <?= qs_inline_script_json($__project) ?>,
+    myUserId: <?= qs_inline_script_json($__myUserId) ?>,
     myRank: <?= (int)$__myRank ?>,
-    roleRanks: <?= json_encode($__roleRanks) ?>,
-    joinPolicy: <?= json_encode($__joinPolicy) ?>
+    roleRanks: <?= qs_inline_script_json($__roleRanks) ?>,
+    joinPolicy: <?= qs_inline_script_json($__joinPolicy) ?>
 };
 </script>
 <?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer']) ?>

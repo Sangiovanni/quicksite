@@ -28,8 +28,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php'; // QS_BACK
  */
 function __command_listBackups(array $params = [], array $urlParams = []): ApiResponse {
     // CONTAINMENT (confused deputy): the listed project is BOUND to
-    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data,
-    // admin+). A body `name` that disagrees is refused; body is optional. You
+    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data).
+    // A body `name` that disagrees is refused; body is optional. You
     // cannot enumerate the backups of a project you did not target/authorize.
     $bound = qs_bind_marker_project($params, 'listBackups', ['name']);
     if ($bound['refusal'] !== null) {

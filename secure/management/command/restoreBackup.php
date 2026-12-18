@@ -44,8 +44,8 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     }
 
     // CONTAINMENT (confused deputy): the restore target is BOUND to
-    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data,
-    // admin+). A body `name` that disagrees is refused; body is optional. You
+    // the URL marker (PROJECT_NAME, authorized by the dispatcher — project.data).
+    // A body `name` that disagrees is refused; body is optional. You
     // cannot overwrite a project you did not target/authorize.
     $bound = qs_bind_marker_project($params, 'restoreBackup', ['name']);
     if ($bound['refusal'] !== null) {

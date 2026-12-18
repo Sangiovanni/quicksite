@@ -32,11 +32,11 @@ if (!defined('LOGS_PATH')) {
  * construct another project's path to see another project's data — structural,
  * not filter-dependent (the same fail-closed idiom as surface B's static-file jail).
  *
- * The `_global` bucket is WRITTEN but served to nobody: global
- * commands (account + membership self-service) belong to no project, and there
- * is no operator tier to show them to (superadmin was retired). Recording them
- * keeps the forensic trail for account deletion / invitation acceptance instead
- * of leaving those actions unaudited. The operator's `log-prune` tool
+ * The `_global` bucket is WRITTEN but served to nobody: a global command
+ * (creating or importing a project), and a project's deletion, whose own bucket
+ * goes with it, belong to no project, and nobody is granted anything over the
+ * whole installation. Recording them keeps the trail of projects made and
+ * deleted instead of leaving those actions unaudited. The operator's `log-prune` tool
  * (secure/tools/) removes its days, and every project's, past an age; see
  * docs/COMMAND_API.md (The `_global` bucket).
  *
@@ -145,12 +145,13 @@ const QS_LOG_SKIP_BODY_COMMANDS = [
  * holds the server's filesystem. That makes it worth writing for something an
  * operator would go looking for, and worth not writing for a poll.
  *
- * WHAT STAYS: THE PROJECT LIFECYCLE, AND ONLY THAT. `_global` collects
- * createProject, importProject, and deleteProject rerouted here by
- * writeLogEntry when the project's own directory is already gone. Those have
- * nowhere else to live: the project does not exist yet, or no longer does. "Who
- * deleted this project, and when" is exactly the question the bucket should
- * still be able to answer, so lifecycle events are never dropped.
+ * WHAT STAYS: THE PROJECT LIFECYCLE, AND THE REFUSALS NO PROJECT CAN HOLD. `_global`
+ * collects createProject, importProject, and deleteProject rerouted here by
+ * writeLogEntry when the project's own directory is already gone; and the 403 of
+ * a command asked for a project that does not exist, or of creating one. Those
+ * have nowhere else to live. "Who deleted this project, and when" is exactly the
+ * question the bucket should still be able to answer, so lifecycle events are
+ * never dropped.
  */
 const QS_LOG_SKIP_GLOBAL_COMMANDS = [
     'listProjects',
@@ -162,9 +163,8 @@ const QS_LOG_SKIP_GLOBAL_COMMANDS = [
  * Non-2xx response codes the COMMAND log records.
  *
  * One name only: `auth.forbidden`, the refusal an authenticated caller gets when
- * their role does not carry the command on that project. It belongs in the
- * project's own trail because that is where the person entitled to read it — an
- * admin or owner of that project — already looks.
+ * they may not run the command on that project. It belongs in the project's own
+ * trail because that is where whoever is granted its history already looks.
  *
  * A function rather than a const so a probe can assert it against the codes the
  * refusal sites emit; see the note at the gate in logCommand().
@@ -342,7 +342,9 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
  * Create a log entry structure
  *
  * @param string $userId The caller's user id, '' for nobody: the entry's
- *                       publisher, with the account's display name read by id
+ *                       publisher, by that id alone. A line never holds a name:
+ *                       the history reads the one the person has when it is asked
+ *                       for (getCommandHistory())
  */
 function createLogEntry(
     string $command,
@@ -357,8 +359,6 @@ function createLogEntry(
 ): array {
     $duration = round((microtime(true) - $startTime) * 1000, 2);
 
-    // Publisher identity: the caller's stable user id, and the account's
-    // display name read by that id ('Unknown' when there is none).
     return [
         'id' => generateLogId(),
         'timestamp' => date('c'), // ISO 8601 format
@@ -367,8 +367,7 @@ function createLogEntry(
         'params' => sanitizeLogParams($command, $urlParams, $query),
         'body' => sanitizeLogBody($command, $body),
         'publisher' => [
-            'user_id' => $userId !== '' ? $userId : null,
-            'token_name' => function_exists('qs_public_user_ref') ? (qs_public_user_ref($userId)['name'] ?? 'Unknown') : 'Unknown'
+            'user_id' => $userId !== '' ? $userId : null
         ],
         'result' => [
             'http_status' => $httpStatus,
@@ -652,6 +651,13 @@ function logCommand(
  * the filters keep are held. Newest first: by time, and within one second the
  * line written later first.
  *
+ * Who ran each is answered as `{user_id, name}`: the line keeps the id alone, and
+ * the user interface is asked once for the names the people of the page answered
+ * have now (qs_person_names()), null for one whose account is gone. A name an older
+ * line still holds is never answered.
+ *
+ * @param array $filters start_date, end_date, command (part of its name), status
+ *                       (success or error), user_id (exact), page, limit
  * @param string $project The AUTHORIZED projectId (the caller has already passed
  *                        the `history` category check for it). Empty → no
  *                        history at all: there is no installation-wide view.
@@ -673,7 +679,7 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
 
     $command = (string) ($filters['command'] ?? '');
     $status = strtolower((string) ($filters['status'] ?? ''));
-    $publisher = (string) ($filters['token_name'] ?? '');
+    $publisher = (string) ($filters['user_id'] ?? '');
     $keep = static function (array $entry) use ($command, $status, $publisher): bool {
         if ($command !== '' && stripos((string) ($entry['command'] ?? ''), $command) === false) {
             return false;
@@ -685,8 +691,7 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
                 return false;
             }
         }
-        if ($publisher !== ''
-            && stripos((string) ($entry['publisher']['token_name'] ?? ''), $publisher) === false) {
+        if ($publisher !== '' && ($entry['publisher']['user_id'] ?? null) !== $publisher) {
             return false;
         }
         return true;
@@ -721,6 +726,17 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
 
     $total = count($logs);
     $logs = array_slice($logs, $offset, $limit);
+
+    // Who ran each, by the name they have now.
+    require_once __DIR__ . '/userInterface.php';
+    $publishers = array_map(static function (array $entry): ?string {
+        $id = $entry['publisher']['user_id'] ?? null;
+        return is_string($id) && $id !== '' ? $id : null;
+    }, $logs);
+    qs_person_names(array_filter($publishers, 'is_string'));
+    foreach ($logs as $i => $entry) {
+        $logs[$i]['publisher'] = qs_person_ref($publishers[$i]);
+    }
 
     return [
         'entries' => $logs,

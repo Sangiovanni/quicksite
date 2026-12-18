@@ -10,7 +10,7 @@
  *                     When set, all public files are placed in: {public}/{space}/
  *                     This allows multiple sub-websites on the same domain (e.g., http://site.com/space/en/)
  * - include_oauth_secrets (optional, default false): carry the project's real OAuth client secrets
- *                     (its owner and admin only). Without it each provider's build keys keep their
+ *                     (only for someone who may set them). Without it each provider's build keys keep their
  *                     client id and the secret is a placeholder the built site reads as not set.
  *
  * Output: secure/projects/<id>/qs_build/<name>/ — outside the project's public/,
@@ -53,12 +53,12 @@ $buildCustomName = $params['name'] ?? '';
 
 // Whether the build carries the project's real OAuth client secrets (see the OAuth step). Off by
 // default: the build then keeps each provider's client id and writes a placeholder for its secret.
-// Only a role that may set the project's keys may ask, so a secret leaves the installation only
+// Only someone who may set the project's keys may ask, so a secret leaves the installation only
 // through someone who could have entered it.
 $buildIncludesOAuthSecrets = filter_var($params['include_oauth_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
 if ($buildIncludesOAuthSecrets && !qs_caller_may_set_oauth_keys()) {
     ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('Only a role that may set the project\'s OAuth keys (its owner or admin) may include the OAuth secrets in a build')
+        ->withMessage('Only someone who may set the project\'s OAuth keys may include the OAuth secrets in a build')
         ->withData(['command' => 'build', 'parameter' => 'include_oauth_secrets'])
         ->send();
 }
@@ -244,10 +244,10 @@ $timestamp = date('Ymd_His');
 /** The answer to a build asked for while the project has one. Ends the request. */
 function refuse_existing_build(string $existingBuild): void {
     // A finished build that carries the OAuth secrets is not this caller's to clear when
-    // its role may not set the keys: the way forward below would only be refused.
+    // they may not set the keys: the way forward below would only be refused.
     if (qs_build_is_complete($existingBuild) && qs_build_holds_secrets($existingBuild) && !qs_caller_may_set_oauth_keys()) {
         ApiResponse::create(409, 'conflict.already_exists')
-            ->withMessage('This project already has a build that carries its OAuth secrets. Only its owner or an admin can delete it: ask one of them before building again.')
+            ->withMessage('This project already has a build that carries its OAuth secrets. Only someone who may set the project\'s OAuth keys can delete it: ask them before building again.')
             ->withData([
                 'existing_build' => $existingBuild,
                 'complete'       => true,
@@ -871,8 +871,8 @@ if (($copyError = qs_safe_copy($embedPolicySource, $dataDir . '/embed-policy.jso
 // The keys are the project's BUILD set — never its preview set, so a key made for testing on this
 // installation never leaves it. Each client id is written as it is: it is public, every sign-in
 // shows it to the browser. A secret is a credential, and a build folder is handed whole to anyone
-// with build permission, so it goes in only when the caller asks (`include_oauth_secrets`, owner and
-// admin); otherwise the file keeps its shape and the secret is a placeholder the built site reads as
+// with build permission, so it goes in only when a caller who may set the keys asks
+// (`include_oauth_secrets`); otherwise the file keeps its shape and the secret is a placeholder the built site reads as
 // not set (qs_oauth_carried_set()). The deployer then writes the secret into the file on the server,
 // or sets QS_OAUTH_<PROVIDER>_CLIENT_SECRET there, which the sign-in reads first.
 //
@@ -1425,7 +1425,7 @@ file_put_contents($buildFullPath . '/' . $buildSecureName . '/nginx_routes.conf'
 // and the quota judge the build as it will be once the file is there.
 //
 // It names nothing of the installation that made it: the file travels inside
-// every downloaded build, and getBuild answers it to every role.
+// every downloaded build, and getBuild answers it to whoever reads the project.
 $manifest = [
     'name' => $buildFolderName,
     'created' => date('c'), // ISO 8601 format

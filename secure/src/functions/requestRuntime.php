@@ -91,12 +91,54 @@ if (!function_exists('qs_request_origin')) {
      * a served page carries is: behind a proxy ending HTTPS the origin reads https when
      * the server says so (`HTTPS on`) or the deployment declares `QS_HTTPS_ONLY`. Its
      * callers: the panel's BASE_URL (init.php), `/p/`'s absolute base (surfaceB.php), a
-     * sitemap's default base (renderBootstrap.php) and the CORS same-origin test
-     * (handleCors()).
+     * sitemap's default base (renderBootstrap.php), the CORS same-origin test
+     * (handleCors()) and the cross-site one (qs_request_cross_site()).
      */
     function qs_request_origin(): string
     {
         return (qs_request_is_https() ? 'https://' : 'http://') . qs_request_host();
+    }
+}
+
+if (!function_exists('qs_request_cross_site')) {
+    /**
+     * Whether a page of another origin sent this request, as a browser says it: an `Origin` that is
+     * not this installation's own, `Origin: null` (a page that names none) included, or a
+     * `Sec-Fetch-Site` that says `cross-site` or `same-site`.
+     *
+     * A browser sends `Origin` with every POST a page makes, and `Sec-Fetch-Site`, which no page can
+     * choose, with every request to an HTTPS or a local address. A script, another server and `curl`
+     * send neither, and an address typed by hand says `none`: none of them is told of here. Over plain
+     * HTTP to a real host, a followed link's GET, or a picture's, carries neither header, so this
+     * answers no for it.
+     *
+     * The installation's own origin is qs_request_origin()'s: the one scheme test and the validated
+     * host. A port that is its scheme's default counts as none, in either; schemes and hosts are
+     * compared without regard to case. An `Origin` that is no origin is never the installation's own.
+     *
+     * Which requests it refuses is each caller's: the account door, a POST; the commands and the
+     * panel's JSON endpoints, any method.
+     */
+    function qs_request_cross_site(): bool
+    {
+        $site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+        if (in_array(strtolower(trim(is_string($site) ? $site : '', " \t")), ['cross-site', 'same-site'], true)) {
+            return true;
+        }
+        if (!array_key_exists('HTTP_ORIGIN', $_SERVER)) {
+            return false;
+        }
+        $spelled = static function ($origin): ?string {
+            if (!is_string($origin) || preg_match('#^(https?)://([^/?\#@\s]+)\z#i', trim($origin), $parts) !== 1) {
+                return null;
+            }
+            $scheme = strtolower($parts[1]);
+            $host = strtolower($parts[2]);
+            $default = $scheme === 'https' ? ':443' : ':80';
+            return $scheme . '://' . (str_ends_with($host, $default) ? substr($host, 0, -strlen($default)) : $host);
+        };
+        $own = $spelled(qs_request_origin());
+        return $own === null || $spelled($_SERVER['HTTP_ORIGIN']) !== $own;
     }
 }
 

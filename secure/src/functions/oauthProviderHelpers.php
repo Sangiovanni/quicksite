@@ -12,7 +12,7 @@
  *     choose among the providers, never define one, so no project can change the endpoints another
  *     project's sign-in talks to.
  *
- *   - THE KEYS belong to the project. Its owner or admin enters them on the OAuth providers page
+ *   - THE KEYS belong to the project. Someone who may set them enters them on the OAuth providers page
  *     (`setOAuthCredentials`), and they live in the project's `data/oauth-secrets.json`, two sets
  *     per provider: `preview`, which the sign-in uses on this installation, and `build`, which a
  *     build carries to the deployed site. There are no installation-wide keys: the operator offers

@@ -13,7 +13,7 @@
  * an empty territory removing that language's. The description is the translation key
  * `page.descriptions.<route>`, written as editTitle writes a title (default.json kept in step).
  *
- * In `route.write` (editor and above), beside setSiteMapConfig: both decide what the world sees of the site.
+ * In `route.write`, beside setSiteMapConfig: both decide what the world sees of the site.
  *
  * @method POST
  * @route /management/p/<projectId>/setSocialPreview

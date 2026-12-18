@@ -1,6 +1,7 @@
 <?php
 /**
- * What the engine's own people functions read and change of an account.
+ * What the engine's own people functions read and change of an account, and
+ * the rules of the roles they still apply.
  *
  * The engine still keeps, beside each account, what is about a person in a
  * project and in the panel: their copy of their projects, the project they
@@ -15,6 +16,13 @@
  * The accounts are the example's: when a deployer's own implementation is in
  * place, these functions read the example's file all the same, which then
  * holds nobody.
+ *
+ * The member commands and the roster's own checks compare roles: who may give
+ * which, and who manages whom. Those rules are the example's (Roles), and are
+ * reached through the functions at the end of this file, which read no
+ * roles' file: the six roles and their order are fixed. What somebody may run
+ * is never asked here: that is allowed()'s answer. The last function alone
+ * reads the shipped roles file, for `help`, which says what it holds.
  */
 
 declare(strict_types=1);
@@ -129,5 +137,107 @@ if (!function_exists('qs_users_mutate')) {
             // Said in PHP's error log by the example, naming the file.
             return false;
         }
+    }
+}
+
+if (!function_exists('isValidRole')) {
+    /**
+     * Whether a name is one of the roles a person may hold in a project.
+     */
+    function isValidRole(string $roleName): bool
+    {
+        return \QuickSite\UserExamples\Roles::rank($roleName) > 0;
+    }
+}
+
+if (!function_exists('roleRank')) {
+    /**
+     * A role's rank: 1 for the lowest, one more for each role above it; 0 for what is no role, null included.
+     */
+    function roleRank(?string $roleName): int
+    {
+        return \QuickSite\UserExamples\Roles::rank($roleName);
+    }
+}
+
+if (!function_exists('canManageRole')) {
+    /**
+     * Whether a person of one role may give another, and manage who holds it: only a role strictly below their own, never their own nor one above.
+     *
+     * The rule of rank alone: a member command that applies it runs only for
+     * someone allowed to run that command.
+     */
+    function canManageRole(string $actorRole, string $targetRole): bool
+    {
+        return \QuickSite\UserExamples\Roles::outranks($actorRole, $targetRole);
+    }
+}
+
+if (!function_exists('isOwnerRole')) {
+    /**
+     * Whether a role, as a roster or a request names it, is the one a project's owner holds.
+     */
+    function isOwnerRole(mixed $role): bool
+    {
+        return $role === \QuickSite\UserExamples\Roles::OWNER;
+    }
+}
+
+if (!function_exists('ownerRole')) {
+    /**
+     * The role a project's creator gets, and a person it is transferred to.
+     */
+    function ownerRole(): string
+    {
+        return \QuickSite\UserExamples\Roles::OWNER;
+    }
+}
+
+if (!function_exists('joinRequestRole')) {
+    /**
+     * The role a request to join a project asks for: the lowest.
+     */
+    function joinRequestRole(): string
+    {
+        return \QuickSite\UserExamples\Roles::lowest();
+    }
+}
+
+if (!function_exists('formerOwnerRole')) {
+    /**
+     * The role a former owner keeps after a transfer that names none: the highest below the owner's.
+     */
+    function formerOwnerRole(): string
+    {
+        return \QuickSite\UserExamples\Roles::belowOwner();
+    }
+}
+
+if (!function_exists('roleRanks')) {
+    /**
+     * Each role with its rank, the lowest first: what the Members page compares the roles it offers by.
+     *
+     * @return array<string, int>
+     */
+    function roleRanks(): array
+    {
+        $ranks = [];
+        foreach (\QuickSite\UserExamples\Roles::NAMES as $role) {
+            $ranks[$role] = \QuickSite\UserExamples\Roles::rank($role);
+        }
+        return $ranks;
+    }
+}
+
+if (!function_exists('qs_example_shipped_roles')) {
+    /**
+     * What the example's roles grant as shipped, the same on every installation: signed_in, then each role, the lowest first, with its categories, or '*' for every one. A deployer's own file is never read here.
+     *
+     * @return array<string, list<string>|string>
+     */
+    function qs_example_shipped_roles(): array
+    {
+        \QuickSite\UserExamples\Files::within(dirname(__DIR__));
+        return \QuickSite\UserExamples\Roles::read(__DIR__ . '/' . \QuickSite\UserExamples\Roles::SHIPPED, null)->lists();
     }
 }

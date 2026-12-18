@@ -82,11 +82,11 @@ if (!qs_build_is_complete($buildName)) {
 $buildFolder = qs_build_path($buildName);
 
 // A build made with include_oauth_secrets holds the project's real client secrets:
-// it goes only to a role that may set the project's OAuth keys, the rule that lets a
+// it goes only to someone who may set the project's OAuth keys, the rule that lets a
 // caller ask for one (build.php).
 if (qs_build_holds_secrets($buildName) && !qs_caller_may_set_oauth_keys()) {
     ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('This build carries the project\'s OAuth secrets: only a role that may set the project\'s OAuth keys (its owner or admin) may download it')
+        ->withMessage('This build carries the project\'s OAuth secrets: only someone who may set the project\'s OAuth keys may download it')
         ->withData(['command' => 'downloadBuild', 'build' => $buildName])
         ->send();
 }

@@ -386,8 +386,8 @@ function __adminCount(string $path, int|float $n, array $params = []): string {
 }
 
 /**
- * A role's name in the panel's language: a built-in role's word (roles.<id>), and a role an operator adds to roles.php its
- * id, as no word names it. The server-side twin of QuickSiteUtils.roleName() (core/utils.js).
+ * A role's name in the panel's language: the word of one of the shipped implementation's roles (roles.<id>), and any other
+ * implementation's role by its id, as no word names it. The server-side twin of QuickSiteUtils.roleName() (core/utils.js).
  */
 function __adminRole(string $id): string {
     return AdminTranslation::getInstance()->has('roles.' . $id) ? __admin('roles.' . $id) : $id;

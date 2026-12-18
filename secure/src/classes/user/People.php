@@ -775,9 +775,9 @@ final class People
     }
 
     /**
-     * Tells whether a value is a user id, as the contract shapes one.
+     * Tells whether a value is a user id, as the contract shapes one. It asks nothing of the implementation.
      */
-    private static function isUserId(mixed $value): bool
+    public static function isUserId(mixed $value): bool
     {
         return is_string($value) && Schema::isUtf8($value) && self::validator('user id', UserRecognition::USER_ID)->check($value) === [];
     }

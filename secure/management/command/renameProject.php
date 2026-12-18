@@ -9,12 +9,12 @@
  * `/p/<id>/` address and the site's own texts (the `site.name` translation that
  * visitors read) stay as they are.
  *
- * Category: project.ownership (owner only) — choosing what the project is called
- * is the owner's, as is handing it on.
+ * Category: project.ownership — choosing what the project is called goes with
+ * handing it on.
  *
  * @method POST
  * @route /management/p/<projectId>/renameProject
- * @auth required (project.ownership — owner)
+ * @auth required (project.ownership)
  *
  * @param string $name The new name (required): the rule of qs_project_name_problem()
  *

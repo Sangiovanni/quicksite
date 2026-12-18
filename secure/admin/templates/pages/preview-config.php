@@ -35,7 +35,7 @@ if (!isset($editConfig)) {
 }
 
 // The Workflows panel's list (mode ai-tools), loaded server-side. A workflow is listed only when
-// the role may send every command a run of it may send, its sub-workflows' included
+// the caller may send every command a run of it may send, its sub-workflows' included
 // (WorkflowManager::runCommands()); the others go to a list of their own, which the panel shows
 // greyed and inert only when asked to (Options, "Show workflows my role can't run"). Each row carries what a run does, derived from the workflow's
 // file and every workflow it may reach (WorkflowManager::rowFacts()), and the groups come in the
@@ -48,25 +48,12 @@ $__previewWorkflowGroups = [];
 try {
     $__aiToolsManager = new WorkflowManager();
     $__aiToolsSpecs = $__aiToolsManager->listWorkflows();
-    $__aiToolsAllowed = null;
-    // The caller's effective commands, when someone is signed in.
-    $__aiToolsCallerId = qs_caller_id();
-    if ($__aiToolsCallerId !== null) {
-        $__aiToolsPerms = getTokenPermissions($__aiToolsCallerId);
-        $__aiToolsAllowed = $__aiToolsPerms['commands'] ?? null;
-    }
+    // What the caller may run with the project on screen, as the page's own gate read it.
+    $__aiToolsAllowed = $router->allowedCommands();
     $__aiToolsCategoryOrder = $__aiToolsManager->categories();
     $__aiToolsCategoryIndex = array_flip($__aiToolsCategoryOrder);
     foreach ($__aiToolsSpecs as $__aiToolsSpec) {
-        $__aiToolsRunnable = true;
-        if ($__aiToolsAllowed !== null) {
-            foreach ($__aiToolsManager->runCommands($__aiToolsSpec) as $__aiToolsCmd) {
-                if (!in_array($__aiToolsCmd, $__aiToolsAllowed, true)) {
-                    $__aiToolsRunnable = false;
-                    break;
-                }
-            }
-        }
+        $__aiToolsRunnable = array_diff($__aiToolsManager->runCommands($__aiToolsSpec), $__aiToolsAllowed) === [];
         $__aiToolsMeta = $__aiToolsSpec['meta'] ?? [];
         $__aiToolsCategory = is_string($__aiToolsMeta['category'] ?? null) ? $__aiToolsMeta['category'] : 'other';
         $__aiToolsFacts = $__aiToolsManager->rowFacts($__aiToolsSpec);

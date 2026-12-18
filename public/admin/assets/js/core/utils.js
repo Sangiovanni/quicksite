@@ -208,8 +208,9 @@ window.QuickSiteUtils = (function() {
     }
 
     /**
-     * A role's name in the panel's language: a built-in role's word (`roles.<id>`, which layout.php hands on every page),
-     * and a role an operator adds to roles.php its id, as no word names it. The PHP twin is __adminRole().
+     * A role's name in the panel's language: the word of one of the shipped implementation's roles (`roles.<id>`, which
+     * layout.php hands on every page), and any other implementation's role by its id, as no word names it. The PHP twin is
+     * __adminRole().
      *
      * @param {string} id  the role's id, e.g. 'owner'
      * @returns {string}

@@ -8,9 +8,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * 
  * WARNING: This operation is destructive and cannot be undone.
  * 
- * @method POST
- * @route /management/deleteProject
- * @auth required (admin permission)
+ * @method DELETE
+ * @route /management/p/<projectId>/deleteProject
+ * @auth required (project.delete)
  * 
  * @param string $name Project name (required)
  * @param bool $confirm Safety confirmation (required, must be true)
@@ -39,7 +39,7 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
 
     // CONTAINMENT (confused deputy): a project-scoped command is
     // AUTHORIZED against the URL marker project (PROJECT_NAME, bound by the
-    // dispatcher after the owner-only members.json check). The destructive
+    // dispatcher once the caller is granted project.delete in it). The destructive
     // target MUST be that same project — never a different one named only in
     // the request body. Bind the target to the authorized marker; a body
     // `name` that disagrees is refused outright (you cannot delete a project

@@ -79,9 +79,10 @@ secure/projects/*
 secure/projects/quicksite/backups/
 
 # Management config - local/sensitive files (use .example templates for setup)
-# The engine reads neither auth.php nor users.php: the accounts and their
-# settings are the user interface's (the end of this file). Both lines stay for
-# an installation that still holds one: a users.php there holds password hashes.
+# The engine reads neither auth.php nor users.php nor roles.php: the accounts,
+# their settings and what each role grants are the user interface's (the end of
+# this file). The three lines stay for an installation that still holds one: a
+# users.php there holds password hashes.
 secure/management/config/auth.php
 secure/management/config/users.php
 secure/management/config/roles.php

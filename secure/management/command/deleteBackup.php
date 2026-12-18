@@ -36,7 +36,7 @@ function __command_deleteBackup(array $params = [], array $urlParams = []): ApiR
     }
 
     // CONTAINMENT (confused deputy): the target is BOUND to the URL
-    // marker (PROJECT_NAME, authorized by the dispatcher — project.data, admin+).
+    // marker (PROJECT_NAME, authorized by the dispatcher — project.data).
     // A body `name` that disagrees is refused; body is optional. You cannot delete
     // a backup of a project you did not target/authorize.
     $bound = qs_bind_marker_project($params, 'deleteBackup', ['name']);

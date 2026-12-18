@@ -10,12 +10,12 @@
  *
  * The role is authoritative in members.json only, and the target's status stays
  * 'member'. Once the role is written, the member is told: a role notice on their
- * own users.php entry (qs_membership_note_role_change()) names the old role, the
+ * own cache entry (qs_membership_note_role_change()) names the old role, the
  * new one and who changed it, until they dismiss it on My memberships.
  *
  * @method POST
  * @route /management/p/<projectId>/changeMemberRole
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Target member's user id (required)
  * @param string $role    New role (required; below owner, below the actor)
@@ -63,7 +63,7 @@ function __command_changeMemberRole(array $params = [], array $urlParams = []): 
         return ApiResponse::create(400, 'member.cannot_target_self')
             ->withMessage('You cannot change your own role');
     }
-    if ($newRole === 'owner') {
+    if (isOwnerRole($newRole)) {
         return ApiResponse::create(400, 'member.role_not_assignable')
             ->withMessage("The 'owner' role cannot be assigned — use transferOwnership");
     }
@@ -84,7 +84,7 @@ function __command_changeMemberRole(array $params = [], array $urlParams = []): 
         }
         $currentRole = (string)($entry['role'] ?? '');
         $previousRole = $currentRole;
-        if ($currentRole === 'owner') {
+        if (isOwnerRole($currentRole)) {
             $error = 'member.owner_immutable';
             return false;
         }

@@ -1,0 +1,70 @@
+<?php
+/**
+ * What each role of the example grants, as shipped. The example reads this
+ * file itself: these are the lists that apply.
+ *
+ * A role grants categories of commands, never a command by its name:
+ * <secure>/management/config/categories.php says which commands each category
+ * holds. A person holds one role in each of their projects, the one its roster
+ * gives them.
+ *
+ * A deployer changes what a role grants by writing
+ * <secure>/user/settings/roles.php, which git ignores: it returns only the
+ * keys it changes, each with its whole list, and every other keeps its list
+ * here. The roles are these six, in this order: the file adds none, removes
+ * none and moves none. A key unknown, or a value that is no list of
+ * categories' names, in either file, stops every request, and PHP's error log
+ * names the file and the key.
+ *
+ * The example runs both files as PHP: the server's account must be able to
+ * read them, and has no need to write them.
+ */
+
+declare(strict_types=1);
+
+return [
+    // Everyone signed in, which is no role: the categories that concern no
+    // project and that a person must be given. Creating a project, importing
+    // one included. An empty list gives them to nobody.
+    'signed_in' => ['projects.create'],
+
+    // The roles, the lowest first. Each lists all it grants: none takes
+    // another's list.
+
+    // Reads the site: its structure, its words, its styles, its media. Sees
+    // who is on the project, and may propose a person, whom somebody else
+    // approves.
+    'viewer' => ['content.read', 'project.propose', 'project.roster'],
+    // Also changes the content: structure, words, pages, media, interactions,
+    // the privacy pages. Reads the settings of what the site connects to.
+    'editor' => [
+        'content.read', 'config.read', 'content.write', 'translation.write',
+        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'project.propose', 'project.roster',
+    ],
+    // Also changes the styles, the animations and the theme.
+    'designer' => [
+        'content.read', 'config.read', 'content.write', 'translation.write',
+        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'style.write', 'project.propose', 'project.roster',
+    ],
+    // Also makes the builds, and the data a page reads on the server.
+    'developer' => [
+        'content.read', 'config.read', 'content.write', 'translation.write',
+        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'style.write', 'build', 'resolver.manage', 'project.propose',
+        'project.roster',
+    ],
+    // Also sets the APIs and the sign-in keys, makes the backups and the
+    // exports, reads the history, and manages the members below it.
+    'admin' => [
+        'content.read', 'config.read', 'content.write', 'translation.write',
+        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'style.write', 'build', 'resolver.manage', 'api.manage',
+        'oauth.manage', 'project.data', 'history', 'project.settings',
+        'project.members', 'project.propose', 'project.roster',
+    ],
+    // Everything in the project, a category added later included. It is always
+    // '*', and no other key takes it.
+    'owner' => '*',
+];

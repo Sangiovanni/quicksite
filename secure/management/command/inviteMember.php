@@ -20,7 +20,7 @@
  *
  * @method POST
  * @route /management/p/<projectId>/inviteMember
- * @auth required (project.members — admin, owner)
+ * @auth required (project.members)
  *
  * @param string $user_id Target account's user id (required)
  * @param string $role    Offered role (required; any role below owner the actor outranks)
@@ -76,7 +76,7 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
                 'role'    => $role === '' ? 'Required field' : null,
             ]);
     }
-    if ($role === 'owner') {
+    if (isOwnerRole($role)) {
         return ApiResponse::create(400, 'member.role_not_assignable')
             ->withMessage("The 'owner' role cannot be offered — use transferOwnership on an existing member");
     }
@@ -94,6 +94,10 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
         return ApiResponse::create(404, 'user.not_found')
             ->withMessage('No account with this user id');
     }
+
+    // The name the answer gives is asked for before anything is written: a fault
+    // of the user interface then ends a request that has changed nothing.
+    qs_person_names([$targetId]);
 
     $today = date('Y-m-d');
     $invitation = ['role' => $role, 'direction' => 'invite', 'by' => $actorId, 'at' => $today];
@@ -153,7 +157,7 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
     // Status mirror (secondary write): the invitee's own cache gains the
     // pending entry their membership inbox reads. Failure is silent by
     // ruling — access is already correct (members.json committed), the mirror
-    // heals via 8.4 reconcile.
+    // heals at the next repair (reconcileMemberships).
     $mirror = qs_membership_mirror_entry('pending_invite', $today);
     if (!qs_membership_cache_set($targetId, $project, $mirror)) {
         error_log("inviteMember: cache mirror write failed for '{$targetId}' on '{$project}'");
@@ -164,7 +168,7 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
         ->withData([
             'project' => $project,
             'user_id' => $targetId,
-            'name'    => qs_public_user_ref($targetId, $usersCfg)['name'],
+            'name'    => qs_person_ref($targetId)['name'],
             'role'    => $role,
             'at'      => $today,
         ]);

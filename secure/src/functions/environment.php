@@ -80,7 +80,7 @@ function qs_is_development(): bool
     // filesystem question and `require` is a compiled one.
     //
     // force=true, so it applies whether or not timestamp validation is on.
-    // loadRolesConfig() and qs_console_allowed() do the same thing for the same
+    // loadCategoriesConfig() and qs_console_allowed() do the same thing for the same
     // reason.
     qs_opcache_invalidate($path);
 

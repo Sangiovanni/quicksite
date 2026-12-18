@@ -1,14 +1,13 @@
 <?php
 /**
- * Directory lookups — who exists, and what the roles are.
+ * The directory lookup — who exists.
  *
- * NOT commands. The command surface is a CLI for DEVELOPING A PROJECT; looking
- * a person up in order to invite them, and reading the fixed role catalogue,
- * are facts about the INSTALLATION rather than about any project's content, so
- * they live here and are served by /admin/self.
+ * NOT a command. The command surface is a CLI for DEVELOPING A PROJECT; looking
+ * a person up in order to invite them is about the INSTALLATION rather than
+ * about any project's content, so it lives here and is served by /admin/self.
  *
- * Two lookups: a person by name, and the role catalogue. The check before them is
- * that the caller is authenticated, which qs_admin_json_boot() establishes.
+ * The check before it is that the caller is authenticated, which
+ * qs_admin_json_boot() establishes.
  *
  * Must be required AFTER init.php — it depends on SECURE_FOLDER_PATH.
  */
@@ -63,66 +62,5 @@ function qs_directory_find_user(array $params): ApiResponse {
             'query'   => $name,
             'matches' => $matches,
             'count'   => count($matches),
-        ]);
-}
-
-/**
- * The fixed role catalogue with its metadata.
- *
- * Non-privileged callers see only role names, descriptions and a command COUNT.
- * The owner/admin of the caller's current project additionally see each role's
- * full command list — there is no superadmin, so "privileged" is resolved
- * per-project like every other authority in QuickSite.
- *
- * The caller is already resolved by the shared gate, so unlike the command this
- * replaces there is no second bearer-token validation here.
- *
- * @param string $userId The authenticated caller's user id (from qs_admin_json_boot)
- * @return ApiResponse
- */
-function qs_directory_list_roles(string $userId): ApiResponse {
-    $roles = loadRolesConfig();
-
-    if (empty($roles)) {
-        return ApiResponse::create(200, 'operation.success')
-            ->withMessage(__admin('answers.directory.noRoles'))
-            ->withData([
-                'roles' => [],
-                'count' => 0,
-            ]);
-    }
-
-    // Owner/admin of the caller's current project see the full command lists.
-    $selected = qs_user_record($userId)['selected_project'] ?? null;
-    $role = $selected !== null
-        ? getUserRoleForProject($userId, $selected)
-        : null;
-    $isPrivileged = in_array($role, ['owner', 'admin'], true);
-
-    $rolesList = [];
-    foreach ($roles as $name => $config) {
-        // Commands are expanded from the role's categories, not a flat list.
-        $commands = getRoleCommands($name) ?? [];
-        $roleData = [
-            'name'          => $name,
-            'description'   => $config['description'] ?? '',
-            'builtin'       => $config['builtin'] ?? false,
-            'command_count' => count($commands),
-        ];
-
-        // Only privileged users see the full command list
-        if ($isPrivileged) {
-            $roleData['commands'] = $commands;
-        }
-
-        $rolesList[] = $roleData;
-    }
-
-    return ApiResponse::create(200, 'operation.success')
-        ->withMessage(__admin('answers.directory.rolesRetrieved'))
-        ->withData([
-            'roles'             => $rolesList,
-            'count'             => count($rolesList),
-            'includes_commands' => $isPrivileged,
         ]);
 }

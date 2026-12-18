@@ -20,35 +20,28 @@ $baseUrl = rtrim(BASE_URL, '/');
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 $__myUserId = (string) qs_caller_id();
 
-// Which roles can actually use the builds page, DERIVED from roles.php +
-// categories.php rather than named here.
-//
-// This page lists projects, and the caller's role differs per project — so the
-// panel-wide permission set (/admin/self/permissions, which answers for the EDITED
-// project only) cannot gate a per-project link. The row already carries
-// `my_role`; this is the other half of the comparison. `getBuild` is the read
-// the page itself is gated on, so a role that holds it is a role that can open
-// the page and see something.
-//
-// Server-derived on purpose: a change to roles.php moves this with it, and no
-// list of role names is written down twice.
-$__buildRoles = [];
-foreach (array_keys(loadRolesConfig()) as $__role) {
-    if (in_array('getBuild', getRoleCommands($__role) ?? [], true)) {
-        $__buildRoles[] = $__role;
+// The projects whose builds page the caller can open. The panel-wide list of what they
+// may run answers for the EDITED project only, so it cannot gate a row of another
+// project: the user interface is asked about getBuild, the read the builds page is gated
+// on, in each of the caller's projects.
+$__buildProjects = [];
+foreach (getUserProjectIds($__myUserId) as $__id) {
+    if (qs_caller_may('getBuild', $__id)) {
+        $__buildProjects[] = $__id;
     }
 }
 ?>
 
 <script>
 window.QS_MEMBERSHIPS_CONFIG = {
-    myUserId: <?= json_encode($__myUserId) ?>,
-    editedProject: <?= json_encode($router->getCurrentProject()) ?>,
-    buildRoles: <?= json_encode($__buildRoles) ?>,
-    buildsUrl: <?= json_encode($router->url('builds')) ?>,
+    myUserId: <?= qs_inline_script_json($__myUserId) ?>,
+    editedProject: <?= qs_inline_script_json($router->getCurrentProject()) ?>,
+    buildProjects: <?= qs_inline_script_json($__buildProjects) ?>,
+    buildsUrl: <?= qs_inline_script_json($router->url('builds')) ?>,
     // Project creation lives on the dashboard; the zero-membership empty state
-    // links there rather than carrying a second copy of the create modal.
-    createUrl: <?= json_encode($router->url('dashboard') . '?create=project') ?>
+    // links there rather than carrying a second copy of the create modal, and has
+    // no link for someone who may not create one.
+    createUrl: <?= qs_inline_script_json(in_array('createProject', $router->allowedCommands(), true) ? $router->url('dashboard') . '?create=project' : null) ?>
 };
 </script>
 <?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request']) ?>
