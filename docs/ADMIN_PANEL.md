@@ -2879,6 +2879,7 @@ when two or more.
 | `endpoint` | yes | string | `@apiId/endpointId` reference (matches the API registry from §9.1). Must be `callableFrom: server` or `both` — `client`-only endpoints are rejected at save time + at runtime. |
 | `inputs` | no | `{name: spec}` | Map of endpoint parameter name → source spec (see below). Omit when the endpoint takes no inputs. |
 | `expose` | no | `{varName: dotPath}` | Map of template variable name → response dot-path. Omit when the resolver's only purpose is a side-effect (rare). |
+| `delivery` | no | string | `server` keeps exposed values on the server. `browser` or omission also shares them with the browser. Applies to data resolvers only. |
 | `cacheTTL` | no | integer (seconds) | 0 or omitted = no cache. Positive = cache window. **Cache is force-disabled by the server for `bearer` / `cookie` / `basic` auth regardless of TTL** — see auth-cacheable rule below. |
 | `onMiss` | no | string | `render-empty`, the one value, to fall back to null-valued exposes on failure (page still renders). Omitted = fail-loud (page short-circuits to 404 / 500). |
 
@@ -3048,6 +3049,15 @@ window.QS_RESOLVED_BY_INDEX = {
   PHP-side `r0` / `r1` namespace (`{{resolved:r0.title}}`) for client-side code that wants
   explicit per-resolver addressing.
 
+A resolver with server delivery contributes to neither block. An unrecognised
+value in the file also keeps the data on the server. Shared resolvers
+keep their original indexes. When a route has a server-only resolver, a store
+is seeded only from shared resolvers on its own endpoint, and only when every
+response or both-direction field has one matching exposed value. A null value
+counts as present. A store without a seed uses its own fetch settings. A block
+with no data is omitted. Titles, text, attributes and PHP templates can still
+read all exposed values. Anything the page prints is public.
+
 Both blocks — like every inline `window.QS_*` block the runtime handoff
 writes — carry `<` and `>` as `\u003C` and `\u003E`, so the page source shows
 the escapes. JavaScript reads the values unchanged — a field holding
@@ -3113,12 +3123,21 @@ on the control that held it.
 | + Add resolver | Opens the per-config modal in append mode (`editIndex = current length`). Save inserts at end. |
 
 The per-config modal's sections (endpoint picker, inputs editor,
-expose editor, cacheTTL, onMiss) all carry live UX scaffolds —
+expose editor, cacheTTL, onMiss) carry live UX scaffolds —
 endpoint picker filters out `client`-only endpoints + surfaces
 orphans; inputs name picker uses the endpoint's declared `parameters`
 when present (free-text fallback otherwise); expose path picker uses
 the `responseSchema` when present (free-text fallback otherwise);
-cacheTTL input disables when auth isn't cacheable. Save validation
+cacheTTL input disables when auth isn't cacheable.
+
+**Send the data to the visitor's browser too** sits below the exposed values.
+New resolvers start unchecked. A saved resolver without a delivery setting
+opens checked and keeps the setting omitted if saved that way. An unrecognised
+setting opens unchecked and is marked **Server only**. Saving an
+unchanged form leaves the sidecar alone. The form names state stores on the
+selected endpoint and the resolver list marks entries with **Server only**.
+
+Save validation
 runs client-side (per row) and server-side
 (per-config + cross-resolver collision detection in `validateResolverConfigs`).
 

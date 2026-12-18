@@ -21,7 +21,8 @@
  * Sidecar shape — `data/route-resolvers.json`, keyed by routes.php-style path:
  *
  *   {"<routePath>": {"endpoint": "@apiId/endpointId", "inputs": {...},
- *                    "expose": {...}, "cacheTTL": 300, "onMiss": "render-empty"}}
+ *                    "expose": {...}, "delivery": "server", "cacheTTL": 300,
+ *                    "onMiss": "render-empty"}}
  *
  * A route's entry is a single config (scalar shape) or a list of them (array
  * shape); `qs_resolvers_for_route()` flattens both to a list so callers never

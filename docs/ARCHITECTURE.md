@@ -1470,8 +1470,8 @@ Multi-resolver semantics:
   across resolvers are **rejected at save time** by
   `resolverHelpers.php::validateResolverConfigs`. Authors disambiguate by renaming
   OR by using the **namespaced address** (`{{resolved:r0.NAME}}` / `$r0['NAME']`
-  in templates; `window.QS_RESOLVED_BY_INDEX.r0.NAME` in JS) — always available
-  regardless of flat-namespace state.
+  in templates and `window.QS_RESOLVED_BY_INDEX.r0.NAME` in JS for shared
+  resolvers).
 - **Per-resolver `onMiss`** applies independently. `render-empty` on a failed
   resolver exposes its vars as null and the page continues rendering. Any
   failure WITHOUT `onMiss='render-empty'` short-circuits the whole page (404 or
@@ -1480,8 +1480,16 @@ Multi-resolver semantics:
 The headline architectural payoff: state-store JSON and resolver JSON are
 **runtime-agnostic** — one shape, two executors. The same declaration that drives
 a client-side store can drive a server-side resolver with minor extensions (the
-optional `cacheTTL` / `onMiss` keys; a `session:` source is accepted and always
+optional `cacheTTL`, `onMiss` and `delivery` keys; a `session:` source is accepted and always
 reads as nothing, because a resolver is given no session).
+
+**Delivery** controls the browser handoff of a data resolver's exposed values.
+Only omission and `browser` share them. Any other stored value, including
+`server`, keeps them in the server namespace and
+leaves the resolver's original index vacant in the handoff. On routes with
+server delivery, a store receives a seed only when shared resolvers for its
+endpoint supply all its response fields unambiguously. This rule and the
+omission of empty script blocks apply to both page shells.
 
 **Auth gate vs auth data** — two distinct concepts that share a token/cookie
 but operate at different lifecycle positions:

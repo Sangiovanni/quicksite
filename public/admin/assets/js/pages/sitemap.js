@@ -1387,6 +1387,8 @@
     let _resolverApiEndpointsCache = null;   // populated by _loadApiEndpointsForResolver
     let _resolverCurrentRoute = null;        // route key the modal is editing
     let _resolverCurrentConfig = null;       // pre-edit snapshot of the resolver block
+    let _resolverInitialForm = null;
+    let _resolverRouteStores = {};
 
     // Character validation for names.
     // Two different rules because the fields end up in different places:
@@ -1622,6 +1624,8 @@
             route:        document.getElementById('sitemap-resolver-route'),
             endpoint:     document.getElementById('sitemap-resolver-endpoint'),
             endpointMeta: document.getElementById('sitemap-resolver-endpoint-meta'),
+            browser:      document.getElementById('sitemap-resolver-browser'),
+            storeNote:    document.getElementById('sitemap-resolver-store-note'),
             status:       document.getElementById('sitemap-resolver-status'),
         };
         // The ×, Cancel, Escape and the backdrop close it and return to the list (closeResolverModal).
@@ -1735,6 +1739,7 @@
         if (!refs.endpoint) return;
         const value = refs.endpoint.value;
         refs.save.disabled = !value;
+        _renderResolverStoreNote();
         if (!value) {
             refs.endpointMeta.textContent = '';
             return;
@@ -2582,6 +2587,10 @@
         return { result: value || null, errors: [] };
     }
 
+    function _resolverSharesWithBrowser(config) {
+        return !!config && (config.delivery === undefined || config.delivery === 'browser');
+    }
+
     /**
      * Open the per-resolver config modal.
      *
@@ -2606,6 +2615,8 @@
         _resolverCurrentRoute = route;
         // The list view passes the config (null for a new one) and the index.
         _resolverCurrentConfig = options.config || null;
+        refs.browser.checked = _resolverSharesWithBrowser(_resolverCurrentConfig);
+        _renderResolverStoreNote();
 
         refs.route.textContent = '"' + route + '"';
         refs.save.disabled = true;
@@ -2620,7 +2631,9 @@
         refs.status.textContent = t('loading');
         refs.status.style.color = '';
 
+        const shown = _resolverShown;
         const apis = await _loadApiEndpointsForResolver();
+        if (_resolverShown !== shown) return;
         _populateResolverEndpointPicker(apis, (_resolverCurrentConfig && _resolverCurrentConfig.endpoint) || '');
 
         // Render the inputs editor into its
@@ -2665,7 +2678,30 @@
             (_resolverCurrentConfig && _resolverCurrentConfig.onMiss) || null
         );
 
+        _resolverInitialForm = _resolverCurrentConfig
+            ? JSON.stringify(_readResolverForm().config)
+            : null;
         refs.status.textContent = '';
+
+        try {
+            const res = await QuickSiteAdmin.apiRequest('getStateStores', 'GET', null, [], { route });
+            if (_resolverShown !== shown || !res.ok) return;
+            _resolverRouteStores = res.data?.data?.stores || {};
+            _renderResolverStoreNote();
+        } catch (err) {
+            console.warn('[sitemap] Could not load the route’s state stores', err);
+        }
+    }
+
+    function _renderResolverStoreNote() {
+        const { endpoint, storeNote } = _ensureResolverRefs();
+        const names = Object.keys(_resolverRouteStores).filter((name) =>
+            _resolverRouteStores[name]?.endpoint === endpoint.value
+        );
+        storeNote.hidden = names.length === 0;
+        storeNote.textContent = names.length
+            ? t('resolverStoreFetchNote', { stores: QSPanelWords.list(names, 'unit') })
+            : '';
     }
 
     /**
@@ -2694,6 +2730,8 @@
 
         _resolverCurrentRoute = null;
         _resolverCurrentConfig = null;
+        _resolverInitialForm = null;
+        _resolverRouteStores = {};
         _resolverEditFromList = false;
         _resolverEditFromListRoute = null;
         _resolverEditIndex = null;
@@ -2703,17 +2741,8 @@
         }
     }
 
-    async function submitResolverModal() {
+    function _readResolverForm() {
         const refs = _ensureResolverRefs();
-        if (!_resolverCurrentRoute) return;
-        const endpoint = refs.endpoint.value;
-        if (!endpoint) return;
-
-        // Pre-flight: validate ALL form sections before going to the
-        // network. inputs + expose use the per-row collectors; cacheTTL
-        // / onMiss use single-field collectors (the onMiss select offers
-        // only valid values, so it reports no error). All errors aggregate
-        // into one status message + first errant element gets focus.
         const collectedInputs   = _collectResolverInputs();
         const collectedExpose   = _collectResolverExpose();
         const collectedCacheTTL = _collectResolverCacheTTL();
@@ -2723,6 +2752,24 @@
         collectedExpose.errors.forEach((e) => allErrors.push(Object.assign({ section: 'expose' }, e)));
         collectedCacheTTL.errors.forEach((e) => allErrors.push(Object.assign({ section: 'cache' },  e)));
 
+        const config = { endpoint: refs.endpoint.value };
+        if (collectedInputs.result)   config.inputs   = collectedInputs.result;
+        if (collectedExpose.result)   config.expose   = collectedExpose.result;
+        if (collectedCacheTTL.result !== null) config.cacheTTL = collectedCacheTTL.result;
+        if (collectedOnMiss.result)   config.onMiss   = collectedOnMiss.result;
+        if (!refs.browser.checked) {
+            config.delivery = 'server';
+        } else if (!_resolverCurrentConfig || _resolverCurrentConfig.delivery !== undefined) {
+            config.delivery = 'browser';
+        }
+        return { config, allErrors };
+    }
+
+    async function submitResolverModal() {
+        const refs = _ensureResolverRefs();
+        if (!_resolverCurrentRoute || !refs.endpoint.value) return;
+
+        const { config, allErrors } = _readResolverForm();
         if (allErrors.length > 0) {
             // Each error is one sentence: where it is (a row-based section
             // names the row's number, the cache field names itself) and why.
@@ -2767,16 +2814,12 @@
             return;
         }
 
-        // Every resolver field comes from the form. An empty cacheTTL /
-        // onMiss OMITS the field from the config (the schema's "default
-        // behaviour" signal — see _collectResolverCacheTTL /
-        // _collectResolverOnMiss docblocks for the per-field nulling
-        // rules).
-        const config = { endpoint: endpoint };
-        if (collectedInputs.result)   config.inputs   = collectedInputs.result;
-        if (collectedExpose.result)   config.expose   = collectedExpose.result;
-        if (collectedCacheTTL.result !== null) config.cacheTTL = collectedCacheTTL.result;
-        if (collectedOnMiss.result)   config.onMiss   = collectedOnMiss.result;
+        // A no-op keeps the sidecar's stored shape and omitted defaults.
+        if (JSON.stringify(config) === _resolverInitialForm) {
+            QuickSiteAdmin.showToast(t('resolverSaved'), 'success');
+            closeResolverModal();
+            return;
+        }
 
         refs.save.disabled = true;
         refs.status.textContent = t('saving');
@@ -2989,6 +3032,13 @@
         endpointLabel.textContent = endpoint || t('resolverListNoEndpoint');
         if (!endpoint) endpointLabel.style.color = 'var(--admin-warning, #b3691e)';
         row.appendChild(endpointLabel);
+
+        if (!_resolverSharesWithBrowser(config)) {
+            const delivery = document.createElement('span');
+            delivery.className = 'admin-badge admin-badge--small admin-badge--info';
+            delivery.textContent = t('resolverServerOnly');
+            row.appendChild(delivery);
+        }
 
         const name = 'r' + idx;
         row.appendChild(QSControls.edit(t('resolverListEditNamed', { name }),

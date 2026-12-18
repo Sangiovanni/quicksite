@@ -465,7 +465,9 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
      *
      * QS_RESOLVED_BY_INDEX mirrors the PHP-side `r0` / `r1` namespace, so client
      * code can address values the same way a template does. It is emitted
-     * whenever the route resolved anything, with or without state stores.
+     * for shared resolvers, with or without state stores. With server-only
+     * delivery on the route, a store needs every response field from shared
+     * resolvers of its own endpoint before it can skip its first fetch.
      *
      * @param array $stateStores     This route's stores.
      * @param array $resolverConfigs This route's resolvers.
@@ -475,6 +477,32 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
     {
         if (empty($resolverConfigs) || empty($resolvedVars)) {
             return '';
+        }
+
+        // Only omission and explicit browser delivery allow sharing. Keep original indexes.
+        $shared = array_filter($resolverConfigs, static fn(array $config): bool =>
+            !array_key_exists('delivery', $config) || $config['delivery'] === 'browser'
+        );
+        $restricted = count($shared) !== count($resolverConfigs);
+        $byIndex = [];
+        $byEndpoint = [];
+        $ambiguous = [];
+        if ($restricted) {
+            foreach ($shared as $index => $config) {
+                if (empty($config['endpoint'])) {
+                    continue;
+                }
+                $key = 'r' . $index;
+                $values = $resolvedVars[$key] ?? null;
+                if (!is_array($values) || $values === []) {
+                    continue;
+                }
+                $byIndex[$key] = $values;
+                $endpoint = $config['endpoint'];
+                $previous = $byEndpoint[$endpoint] ?? [];
+                $ambiguous[$endpoint] = ($ambiguous[$endpoint] ?? []) + array_intersect_key($previous, $values);
+                $byEndpoint[$endpoint] = $previous + $values;
+            }
         }
 
         $out = '';
@@ -498,6 +526,7 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
                 if ($storeEndpoint === '' || !in_array($storeEndpoint, $resolverEndpoints, true)) {
                     continue;
                 }
+                $source = $restricted ? ($byEndpoint[$storeEndpoint] ?? []) : $resolvedVars;
                 $hydration = [];
                 foreach (($store['fields'] ?? []) as $fieldName => $fieldDef) {
                     // Request-only fields carry nothing back from the server.
@@ -505,8 +534,13 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
                     if ($dir !== 'response' && $dir !== 'both') {
                         continue;
                     }
-                    if (array_key_exists($fieldName, $resolvedVars)) {
-                        $hydration[$fieldName] = $resolvedVars[$fieldName];
+                    if ($restricted && (!array_key_exists($fieldName, $source)
+                        || array_key_exists($fieldName, $ambiguous[$storeEndpoint] ?? []))) {
+                        // A partial store seed would suppress the fetch for the missing fields.
+                        continue 2;
+                    }
+                    if (array_key_exists($fieldName, $source)) {
+                        $hydration[$fieldName] = $source[$fieldName];
                     }
                 }
                 if (!empty($hydration)) {
@@ -519,8 +553,7 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
         }
 
         // --- per-resolver namespace ---
-        $byIndex = [];
-        foreach ($resolvedVars as $key => $val) {
+        foreach ($restricted ? [] : $resolvedVars as $key => $val) {
             // `rN` keys only, so a flat variable an author happened to name `r1`
             // stays out of the namespaced bucket.
             if (is_string($key) && preg_match('/^r\d+$/D', $key) && is_array($val)) {

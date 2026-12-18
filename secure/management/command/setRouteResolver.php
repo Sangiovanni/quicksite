@@ -26,6 +26,10 @@
  *   6. {route}              (no resolver,    → CLEAR all resolvers for
  *                            no index)         the route.
  *
+ * Resolver fields belong inside resolver, even when replacing a single slot.
+ * A top-level kind, endpoint, inputs, expose, delivery, cacheTTL, onMiss,
+ * provider or callback_url is refused before any write.
+ *
  * Invalid combinations rejected loudly:
  *   - resolver as array + index           → ambiguous (replace-all vs slot)
  *   - index out of range for patch/remove → 400 with currentLength shown
@@ -51,6 +55,7 @@
  *       "endpoint": "@apiId/endpointId",   required
  *       "inputs":   {"<name>": "<spec>"},  optional (param:/query:/session:/literal)
  *       "expose":   {"<var>": "<path>"},   optional (response dot-paths)
+ *       "delivery": "server",             optional, defaults to browser
  *       "cacheTTL": 300,                   optional, seconds
  *       "onMiss":   "render-empty"         optional
  *   }
@@ -104,6 +109,24 @@ $params = $trimParametersManagement->params();
 $routePath      = $params['route']    ?? null;
 $resolverInput  = $params['resolver'] ?? null;
 $index          = $params['index']    ?? null;
+
+// A misplaced field could silently clear the route or save a resolver without it.
+$misplaced = [];
+foreach (['kind', 'endpoint', 'inputs', 'expose', 'delivery', 'cacheTTL', 'onMiss', 'provider', 'callback_url'] as $field) {
+    if (array_key_exists($field, $params)) {
+        $misplaced[] = [
+            'field'  => $field,
+            'reason' => 'misplaced_field',
+            'hint'   => "Put \"{$field}\" inside \"resolver\".",
+        ];
+    }
+}
+if ($misplaced) {
+    ApiResponse::create(400, 'validation.invalid')
+        ->withMessage('Resolver fields belong inside "resolver"')
+        ->withErrors($misplaced)
+        ->send();
+}
 
 // Empty array / object payload normalised to null (clear). PHP's
 // json_decode($_, true) collapses both `{}` and `[]` into PHP `[]`, so

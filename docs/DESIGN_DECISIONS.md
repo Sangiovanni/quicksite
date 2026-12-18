@@ -17471,3 +17471,15 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: the list in the page and the filter left to the script (above); drawing nothing the person may not use, everywhere (the scripts that bind a control would each have to expect its absence, and a switch of the menu's mode needs its entries there; the Members page's sections and the console's form, whose scripts do expect it, are left out of the page); asking in each template what it needs (a fault of the user interface half-way through a page leaves a broken page, where before the first byte it answers the crash page whole).
 
 **Source**: ruled by Sangio in the 1.0.0 line on 2026-12-17 ("yes agree to seven"). Code: `secure/admin/AdminRouter.php` (`access()`), `secure/admin/functions/AdminHelper.php` (`adminAccess()`, `adminMayRun()`, `adminRequires()`), `secure/admin/templates/layout.php`, `public/admin/assets/admin.js`, `secure/admin/functions/editorTools.php`, `secure/user-examples/engineAccess.php` (`roleChoices()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §1.
+
+---
+
+### A data resolver can keep its exposed values on the server (locked 2026-12-17)
+
+**Decision**: Data resolvers accept a delivery choice. Server delivery keeps the exposed values available to PHP and to page bindings. Browser delivery also shares them in the page scripts. An omitted setting preserves browser delivery. The Sitemap form starts new resolvers with server delivery.
+
+**Reasoning**: A page can render useful values without sending its whole exposed answer. Keeping the omitted setting compatible preserves existing pages and command clients. On a route with server delivery, a store seed needs all its response fields from shared resolvers on its endpoint so it can safely skip its initial fetch.
+
+**Alternatives considered**: Per-field sharing would give authors two meanings for the same expose map. Changing the default for an omitted setting would change existing pages and command clients.
+
+**Source**: the 1.0.0 line.

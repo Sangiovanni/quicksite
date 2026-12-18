@@ -11,6 +11,7 @@
  *           "endpoint": "@apiId/endpointId",  // required
  *           "inputs":   {"<name>": "<source spec>"},  // optional
  *           "expose":   {"<varName>": "<dot.path>"},  // optional
+ *           "delivery": "server",             // optional, defaults to browser
  *           "cacheTTL": 300,                  // optional, seconds
  *           "onMiss":   "render-empty"        // optional
  *       }
@@ -345,13 +346,39 @@ function _sampleValueFromSchemaNode($schema, string $varName) {
     }
 }
 
+/** Import checks delivery before the project's endpoint registry exists. */
+function qs_resolver_delivery_error(array $config): ?array {
+    if (!array_key_exists('delivery', $config)) {
+        return null;
+    }
+    $kind = $config['kind'] ?? 'data';
+    if ($kind !== 'data') {
+        return [
+            'field'  => 'resolver.delivery',
+            'reason' => 'inapplicable_for_kind',
+            'kind'   => $kind,
+            'hint'   => 'Field "delivery" applies only to data resolvers (kind=data).',
+        ];
+    }
+    if (!in_array($config['delivery'], ['server', 'browser'], true)) {
+        return [
+            'field'    => 'resolver.delivery',
+            'reason'   => 'invalid_value',
+            'expected' => 'server or browser',
+            'hint'     => 'Use "server" to keep exposed values on the server or "browser" to share them with the browser.',
+        ];
+    }
+
+    return null;
+}
+
 /**
  * Validate a resolver config block. Returns array of error entries
  * (empty when valid) shaped like {field, reason, hint?}.
  *
  * Required: endpoint (string, must exist in registry, callableFrom !== 'client')
  * Optional: inputs (object<string,string>), expose (object<string,string>),
- *           cacheTTL (non-negative integer), onMiss (string).
+ *           delivery (server or browser), cacheTTL (non-negative integer), onMiss (string).
  *
  * The validator is conservative — it won't catch every misuse (e.g. a
  * dot-path that walks into a primitive at runtime), but it rejects
@@ -387,6 +414,11 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
             'value'    => $kind,
             'expected' => 'one of: ' . implode(', ', RESOLVER_ALLOWED_KINDS),
         ]];
+    }
+
+    $deliveryError = qs_resolver_delivery_error($config);
+    if ($deliveryError !== null) {
+        $errors[] = $deliveryError;
     }
 
     // OAuth kinds use a completely different schema (provider, no

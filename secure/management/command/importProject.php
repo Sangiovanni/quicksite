@@ -1067,6 +1067,18 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
                         'message' => $badSetting['message']];
             }
         }
+        if (strtolower($relativePath) === 'data/route-resolvers.json') {
+            require_once SECURE_FOLDER_PATH . '/src/functions/resolverHelpers.php';
+            foreach ($data as $route => $entry) {
+                foreach (qs_resolver_normalize_entry($entry) as $index => $config) {
+                    $error = qs_resolver_delivery_error($config);
+                    if ($error !== null) {
+                        return ['file' => $relativePath, 'reason' => 'invalid_resolver_delivery',
+                                'value' => "{$route}.r{$index}", 'message' => $error['hint']];
+                    }
+                }
+            }
+        }
         if (strtolower($relativePath) === 'data/storage.json') {
             $badItem = importFirstInvalidStorageItem($data);
             if ($badItem !== null) {

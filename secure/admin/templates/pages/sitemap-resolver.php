@@ -51,6 +51,15 @@
              Container ids stay stable so each editor touches just one slot. -->
         <div class="sitemap-resolver-section" id="sitemap-resolver-inputs-section"></div>
         <div class="sitemap-resolver-section" id="sitemap-resolver-expose-section"></div>
+        <div class="sitemap-resolver-section">
+            <label class="admin-checkbox-group">
+                <input type="checkbox" class="admin-checkbox" id="sitemap-resolver-browser"
+                    aria-describedby="sitemap-resolver-browser-hint sitemap-resolver-store-note">
+                <span class="admin-checkbox-label"><?= adminEscape(__admin('sitemapPage.resolverSendToBrowser')) ?></span>
+            </label>
+            <p class="sitemap-resolver-hint" id="sitemap-resolver-browser-hint"><?= adminEscape(__admin('sitemapPage.resolverSendToBrowserHint')) ?></p>
+            <p class="sitemap-resolver-hint" id="sitemap-resolver-store-note" aria-live="polite" hidden></p>
+        </div>
         <div class="sitemap-resolver-section" id="sitemap-resolver-cache-section"></div>
         <div class="sitemap-resolver-section" id="sitemap-resolver-onmiss-section"></div>
 

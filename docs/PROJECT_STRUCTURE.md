@@ -111,7 +111,7 @@ quicksite/
 │   │       ├── templates/        # Page and component JSON structures
 │   │       ├── translate/        # Translation files (en.json, fr.json, etc.)
 │   │       ├── data/             # Project data (aliases, asset metadata, API endpoints,
-│   │       │                     #   state stores, route resolvers, page events, the storage
+│   │       │                     #   state stores, route resolvers (including delivery), page events, the storage
 │   │       │                     #   and consent registries, social-preview.json — the
 │   │       │                     #   site's and each page's link-preview values, written by
 │   │       │                     #   setSocialPreview). oauth-secrets.json — the
