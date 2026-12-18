@@ -179,10 +179,11 @@ secure/projects/quicksite/data/oauth-secrets.json
 secure/projects/quicksite/config/
 secure/projects/quicksite/data/api-endpoints.json
 
-# The template's config lock (qs_config_lock()): an empty file every writer of
-# config.php locks and none removes, so it stays once the template's settings
-# have been changed here.
+# The template's config and route locks (qs_project_file_lock()): empty files every
+# writer of config.php or routes.php locks and none removes, so they stay once the
+# template's settings or routes have been changed here.
 secure/projects/quicksite/config.php.lock
+secure/projects/quicksite/routes.php.lock
 
 # Resolver response cache. File-based TTL cache for
 # the server-side data resolver. Per-deployment runtime state — never

@@ -166,7 +166,7 @@ function getProjectInfo(string $projectPath, string $projectName): array {
     }
     
     // Get folder size (approximate)
-    $info['size_bytes'] = getDirectorySize($projectPath);
+    $info['size_bytes'] = getDirectorySize($projectPath, QS_PROJECT_WRITE_SIDECARS);
     $info['size_human'] = qs_format_size($info['size_bytes']);
     
     // Get modification time

@@ -19,7 +19,6 @@
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/String.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
@@ -227,9 +226,6 @@ $jsonFilePath = resolveNewRouteJsonPath($segments, $jsonDir);
 // CREATE DIRECTORY STRUCTURE
 // ============================================================================
 
-$createdDirs = [];
-$createdFiles = [];
-
 // The size check on the new page and the route file (qs_small_write_guard), each
 // before it is written; a refusal takes back everything this command wrote.
 $phpContent = generate_page_template($routePath);
@@ -248,7 +244,6 @@ try {
         if (!mkdir($phpDir, 0755, true)) {
             throw new Exception("Failed to create directory: $phpDir");
         }
-        $createdDirs[] = $phpDir;
     }
     
     // Create JSON directory if needed
@@ -257,7 +252,6 @@ try {
         if (!mkdir($jsonFileDir, 0755, true)) {
             throw new Exception("Failed to create directory: $jsonFileDir");
         }
-        $createdDirs[] = $jsonFileDir;
     }
     
     // ========================================================================
@@ -268,13 +262,11 @@ try {
     if (file_put_contents($phpFilePath, $phpContent, LOCK_EX) === false) {
         throw new Exception("Failed to write PHP file: $phpFilePath");
     }
-    $createdFiles[] = $phpFilePath;
 
     // The JSON structure
     if (file_put_contents($jsonFilePath, $jsonContent, LOCK_EX) === false) {
         throw new Exception("Failed to write JSON file: $jsonFilePath");
     }
-    $createdFiles[] = $jsonFilePath;
 
     // ========================================================================
     // UPDATE ROUTES.PHP
@@ -283,28 +275,22 @@ try {
     if (!qs_small_write_guard(ROUTES_PATH, strlen($routesContent))) {
         qs_small_write_send_refusal();
     }
-    if (file_put_contents(ROUTES_PATH, $routesContent, LOCK_EX) === false) {
+    if (!qs_write_php_file_atomically(ROUTES_PATH, $routesContent)) {
         throw new Exception("Failed to update routes file");
     }
     
-    // Invalidate opcache
-    qs_opcache_invalidate(ROUTES_PATH);
-
     // Regenerate the client-side routes
     // schema so qs.js sees the new route immediately
     // without a full rebuild. Mirrors editApi's qs-api-config.js
     // regen pattern. File is project-scoped public/scripts/qs-route-schema.js.
     require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
+    foreach (qs_public_artifact_targets('scripts/qs-route-schema.js') as $schema) {
+        qs_small_write_keep($schema);
+    }
     qs_emit_route_schema($newRoutes);
 
 } catch (Exception $e) {
-    // Cleanup on failure
-    foreach (array_reverse($createdFiles) as $file) {
-        @unlink($file);
-    }
-    foreach (array_reverse($createdDirs) as $dir) {
-        @rmdir($dir); // Only removes empty dirs
-    }
+    qs_small_write_rollback(qs_small_write_journal());
     
     ApiResponse::create(500, 'server.operation_failed')
         ->withMessage($e->getMessage())

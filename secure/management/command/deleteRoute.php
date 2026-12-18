@@ -20,7 +20,6 @@
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/String.php';
 // routeHelpers is already loaded by utilsManagement,
@@ -180,6 +179,23 @@ if ($refusal !== null) {
 }
 
 // ============================================================================
+// UPDATE ROUTES.PHP ($routesContent, computed for the size check above)
+// ============================================================================
+// Before any file goes: a route table that cannot be written leaves the route with its page.
+
+if (!qs_write_php_file_atomically(ROUTES_PATH, $routesContent)) {
+    ApiResponse::create(500, 'server.file_write_failed')
+        ->withMessage('Failed to update routes file')
+        ->send();
+}
+
+// Regenerate the client-side routes schema
+// so qs.js drops the deleted route immediately without a
+// full rebuild. Same pattern as addRoute above.
+require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
+qs_emit_route_schema($newRoutes);
+
+// ============================================================================
 // DELETE FILES
 // ============================================================================
 
@@ -213,25 +229,6 @@ foreach ($dirsToDelete as $dir) {
         }
     }
 }
-
-// ============================================================================
-// UPDATE ROUTES.PHP ($routesContent, computed for the size check above)
-// ============================================================================
-
-if (file_put_contents(ROUTES_PATH, $routesContent, LOCK_EX) === false) {
-    ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage('Failed to update routes file')
-        ->send();
-}
-
-// Invalidate opcache
-qs_opcache_invalidate(ROUTES_PATH);
-
-// Regenerate the client-side routes schema
-// so qs.js drops the deleted route immediately without a
-// full rebuild. Same pattern as addRoute above.
-require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
-qs_emit_route_schema($newRoutes);
 
 // ============================================================================
 // CLEAN UP ALIASES

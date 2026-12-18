@@ -367,8 +367,11 @@ function qs_delete_entry(string $dir, string $item): array {
     return $report;
 }
 
+/** Writer locks and temporary files belong to the live project only. */
+const QS_PROJECT_WRITE_SIDECARS = ['config.php.lock', 'config.php.tmp', 'routes.php.lock', 'routes.php.tmp'];
+
 /**
- * Total size of the files under a directory, in bytes.
+ * Total size of the files under a directory, excluding any names in $skipTop at its root.
  *
  * Counts what a copy copies: plain files. A link is neither followed nor
  * counted, an unreadable folder is skipped, and a path that is not a directory
@@ -377,8 +380,8 @@ function qs_delete_entry(string $dir, string $item): array {
  * @param string $dir Directory path
  * @return int Total size in bytes
  */
-function getDirectorySize(string $dir): int {
-    return qs_tree_measure($dir)['bytes'];
+function getDirectorySize(string $dir, array $skipTop = []): int {
+    return qs_tree_measure($dir, $skipTop)['bytes'];
 }
 
 /**
@@ -396,23 +399,23 @@ function countDirectoryFiles(string $dir): int {
  *
  * @return array{files: int, bytes: int}
  */
-function qs_tree_measure(string $dir): array {
+function qs_tree_measure(string $dir, array $skipTop = []): array {
     $measure = ['files' => 0, 'bytes' => 0];
     if (!is_link($dir) && is_dir($dir)) {
-        qs_tree_measure_walk($dir, $measure);
+        qs_tree_measure_walk($dir, $measure, $skipTop);
     }
     return $measure;
 }
 
 /** The recursion behind qs_tree_measure(). */
-function qs_tree_measure_walk(string $dir, array &$measure): void {
+function qs_tree_measure_walk(string $dir, array &$measure, array $skipTop = []): void {
     $items = @scandir($dir);
     if ($items === false) {
         return;
     }
     $realDir = realpath($dir);
     foreach ($items as $item) {
-        if ($item === '.' || $item === '..') continue;
+        if ($item === '.' || $item === '..' || in_array($item, $skipTop, true)) continue;
         $path = $dir . DIRECTORY_SEPARATOR . $item;
         if (qs_delete_tree_leads_elsewhere($dir, $item, $path, $realDir)) {
             continue;

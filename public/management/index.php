@@ -323,6 +323,18 @@ if ($commandScope === 'project') {
     if (!qs_caller_may($command, $requestedProject)) {
         sendForbiddenResponse($command);
     }
+    // Route writers need a fresh ROUTES snapshot and keep their lock until
+    // request teardown, so any quota rollback finishes before the next writer.
+    if (in_array($command, ['addRoute', 'deleteRoute', 'generateCookiePolicy', 'generatePrivacyPolicy',
+        'generateConsentLayer', 'deleteCookiePolicy', 'deletePrivacyPolicy'], true)) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
+        $routesPath = SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/routes.php';
+        $routesLock = qs_project_file_lock($routesPath);
+        if ($routesLock === null) {
+            qs_routes_lock_refused()->send();
+        }
+        qs_opcache_invalidate($routesPath);
+    }
     // Authorized only: bind PROJECT_PATH to the project for the command.
     qs_load_project_context($requestedProject, true);
 } else {

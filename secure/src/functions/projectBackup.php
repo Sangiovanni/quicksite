@@ -19,7 +19,7 @@
 
 require_once __DIR__ . '/FileSystem.php'; // qs_copy_tree, qs_delete_entry, qs_tree_measure
 
-/** The top-level entries of a project a backup holds, in the order they are copied and restored. */
+/** The top-level entries of a project a backup holds, in the order backups and restore responses list them. */
 const QS_BACKUP_ITEMS = ['config.php', 'routes.php', 'config', 'templates', 'translate', 'data', 'snippets', 'public'];
 
 /** The entries of `config/` a backup never holds and a restore never touches: who may use the project, and its name. */

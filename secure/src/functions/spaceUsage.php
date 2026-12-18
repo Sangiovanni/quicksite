@@ -108,7 +108,7 @@ function qs_personal_snippets_space(string $userId): int {
  */
 function qs_measure_project(string $project): array {
     $dir     = SECURE_FOLDER_PATH . '/projects/' . $project;
-    $total   = qs_dir_size($dir);
+    $total   = getDirectorySize($dir, QS_PROJECT_WRITE_SIDECARS);
     $backups = qs_dir_size($dir . '/backups');
     $exports = qs_dir_size($dir . '/exports');
     $builds  = qs_dir_size($dir . '/qs_build');

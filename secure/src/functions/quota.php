@@ -847,10 +847,16 @@ function qs_small_write_rollback(array $journal): void
         if (!is_dir(dirname($file))) {
             @mkdir(dirname($file), 0755, true);
         }
-        if (@file_put_contents($file, $before, LOCK_EX) === false) {
+        $relative = qs_small_file_relative($file);
+        $wholePhp = $relative !== null && !$relative['personal']
+            && in_array($relative['path'], ['config.php', 'routes.php'], true);
+        // The command still holds the file's writer lock.
+        $restored = $wholePhp ? qs_write_php_file_atomically($file, $before)
+            : @file_put_contents($file, $before, LOCK_EX) !== false;
+        if (!$restored) {
             error_log('quota: could not restore ' . $file . ' while taking back a refused or failed write');
         }
-        if (function_exists('qs_opcache_invalidate') && substr($file, -4) === '.php') {
+        if (!$wholePhp && function_exists('qs_opcache_invalidate') && substr($file, -4) === '.php') {
             qs_opcache_invalidate($file);
         }
     }

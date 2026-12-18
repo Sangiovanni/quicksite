@@ -91,6 +91,25 @@ secure/projects/<projectId>/
 └── backups/
 ```
 
+**Project settings and routes.** Requests load each PHP file without a lock.
+Live writers hold separate locks for config.php and routes.php while reading,
+writing and taking back a refused or failed change. Each file is written to a
+temporary sibling and renamed over its destination, preserving the existing
+file mode when supported. A link standing at the temporary name is removed and
+one at the lock's name is refused: neither is written through. If the system
+refuses the rename, the writer logs the fallback and writes in place under the
+same lock. Exports, backups, clones and builds omit these lock and temporary
+files. Project sizes and storage quotas exclude them at the project root.
+
+A backup restore replaces config.php before restoring the other items and
+publishes routes.php after them. During the restore a visitor can see settings,
+routes and page files from different points in the restore. A route can
+temporarily refer to a page that is being replaced.
+
+Deleting a route writes the route table first and removes the page's files
+after: a table that cannot be written leaves the route with its page, and a
+file that cannot be removed is listed in the answer.
+
 Interaction behaviour is not a folder: it is declared inline in the page JSON (§9).
 
 **A project has an id and a name.** The **id** is drawn by the engine when the project is made (`createProject`, `cloneProject`, `importProject`, and first run's copy of the starter): nine characters, a lowercase letter first, then lowercase letters and digits, leaving out the ones easily misread when typed (`0`, `o`, `1`, `l`, `i`), drawn again while it is taken. It is the project's folder, its `/p/<projectId>/` address, every project-scoped command's marker, its log bucket and its browser-storage prefix, and it never changes. Random and of fixed length, it cannot be found by trying names, and it holds no `_`, so two projects never build the same storage key (§9). A project made before ids were drawn keeps the one it has while it passes the one shape rule every id is read against: a letter first, then letters, digits and `-`, at most 50 characters — never `_`. The **name** is free text — 1 to 60 characters, no control character — that the owner gives and can change (`renameProject`). It lives in `config/project.json` and is read wherever the project is shown, as "Name #id"; nothing else keeps a copy, and two projects may share a name. It is the panel's label only: what a visitor reads as the site's name is the site's own `site.name` text, which a rename never touches.

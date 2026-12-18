@@ -25,6 +25,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
  * refusal is answered as itself: qs_small_write_guard() has put back the guarded files and the
  * rename already. Any other failed write puts them back the same way (the favicon setting's bytes,
  * the rename registered with qs_small_write_on_rollback()) and answers 500 server.file_write_failed.
+ * A rename that changed the favicon still holds the config lock throughout this rollback.
  */
 function takeBackAssetEdit(string $what, string $category, string $filename, ?string $newFilename, string $sourcePath): void {
     qs_small_write_send_refusal();
@@ -242,6 +243,7 @@ if ($starred !== null) {
 // ============================================================
 $updated = [];
 $currentFilename = $filename;
+$configLock = null;
 
 // 1. Rename file if requested
 if ($newFilename !== null) {
@@ -262,8 +264,13 @@ if ($newFilename !== null) {
     // editFavicon stores a POINTER, not a copy, so a rename has to travel to it
     // or the site emits an icon link to the old name. Only images can be the
     // favicon, so nothing else needs asking.
-    if ($category === 'images' && qs_favicon_repoint(PROJECT_PATH, $filename, $newFilename) === 'failed') {
-        takeBackAssetEdit("The project's favicon setting could not be updated", $category, $filename, $newFilename, $sourcePath);
+    if ($category === 'images' && qs_favicon_names_image(CONFIG, $filename)) {
+        // Keep the lock across the metadata save and both ways it can roll back.
+        // Another settings writer will read the config only after this edit finishes.
+        $configLock = qs_config_lock(CONFIG_PATH);
+        if ($configLock === null || qs_favicon_repoint(PROJECT_PATH, $filename, $newFilename, $configLock) === 'failed') {
+            takeBackAssetEdit("The project's favicon setting could not be updated", $category, $filename, $newFilename, $sourcePath);
+        }
     }
 }
 
@@ -332,6 +339,10 @@ if (!empty($metaUpdates)) {
 // the favicon setting with it.
 if (!$metaManager->save()) {
     takeBackAssetEdit('The asset list could not be saved', $category, $filename, $newFilename, $sourcePath);
+}
+
+if ($configLock !== null) {
+    qs_config_unlock($configLock);
 }
 
 // Build response

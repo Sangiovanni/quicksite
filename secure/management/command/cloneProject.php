@@ -96,16 +96,13 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     // What a clone never carries: the source's backups, build and saved exports (they belong to
     // the source; first run's copy leaves the same three behind), and its OAuth keys. A build and a
     // saved export hold the keys too, so leaving them is also what keeps the keys from travelling.
-    $notCarried = ['backups', 'exports', 'qs_build'];
+    $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS];
     $keyFile = 'oauth-secrets.json';
 
     // The storage quota, before the clone exists: a clone is a new project, so it
     // is charged to whoever makes it, who becomes its owner — as an import is.
     if (qs_quota_storage_limited()) {
-        $incoming = getDirectorySize($sourcePath) - (int) @filesize($sourcePath . '/data/' . $keyFile);
-        foreach ($notCarried as $item) {
-            $incoming -= getDirectorySize($sourcePath . '/' . $item);
-        }
+        $incoming = getDirectorySize($sourcePath, $notCarried) - (int) @filesize($sourcePath . '/data/' . $keyFile);
         $incoming = max(0, $incoming);
         $breach = qs_quota_check_storage((string) qs_caller_id(), $incoming, null, ['kind' => 'clone']);
         if ($breach !== null) {

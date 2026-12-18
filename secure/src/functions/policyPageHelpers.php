@@ -10,7 +10,6 @@ if (!defined('SECURE_FOLDER_PATH')) {
 }
 
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/routeHelpers.php';
 
 /**
@@ -103,8 +102,9 @@ function policyCreateRoute(array $segments): bool {
         if (!qs_small_write_guard(ROUTES_PATH, strlen($content))) {
             return false;
         }
-        file_put_contents(ROUTES_PATH, $content, LOCK_EX);
-        qs_opcache_invalidate(ROUTES_PATH);
+        if (!qs_write_php_file_atomically(ROUTES_PATH, $content)) {
+            return false;
+        }
         require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
         // A later refusal puts routes.php back; the schema derived from it with it.
         foreach (qs_public_artifact_targets('scripts/qs-route-schema.js') as $schema) {
@@ -130,7 +130,8 @@ function policyRemoveRoute(array $segments, array $routes): array {
 /**
  * Delete a leaf route: remove it from ROUTES, persist routes.php + regen schema,
  * delete the leaf page files, and prune now-empty folders. Parent routes stay.
- * False when the size check refused (it never does: a deletion only shrinks).
+ * False when routes.php could not be written, or when the size check refused (it never does: a
+ * deletion only shrinks): the page files are then still there.
  */
 function policyDeleteRoute(array $segments): bool {
     require_once __DIR__ . '/quota.php';
@@ -147,9 +148,8 @@ function policyDeleteRoute(array $segments): bool {
         || !qs_small_write_guard($phpDir . '/' . $name . '.php', null)) {
         return false;
     }
-    if (defined('ROUTES_PATH')) {
-        file_put_contents(ROUTES_PATH, $content, LOCK_EX);
-        qs_opcache_invalidate(ROUTES_PATH);
+    if (defined('ROUTES_PATH') && !qs_write_php_file_atomically(ROUTES_PATH, $content)) {
+        return false;
     }
     require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
     foreach (qs_public_artifact_targets('scripts/qs-route-schema.js') as $schema) {
@@ -602,6 +602,10 @@ function policyDeleteGenerated(array $segments, string $generator, ?array $notic
     if (!policyHoldsOwnParts($left)) {
         if (!policyDeleteRoute($segments)) {
             qs_small_write_send_refusal();
+            qs_small_write_rollback(qs_small_write_journal());
+            ApiResponse::create(500, 'server.operation_failed')
+                ->withMessage('Failed to update routes file')
+                ->send();
         }
         return ['routeDeleted' => true, 'pageKept' => false,
             'translationsRemoved' => policyPruneTranslations($current, [], $generator, $noticeSeed)];
@@ -698,9 +702,14 @@ function policyWriteGeneration(array $segments, array $plan, array $blocks, stri
     $current = $plan['exists'] ? (policyReadLeaf($segments) ?? []) : [];
     if (!$plan['exists'] && !policyCreateRoute($segments)) {
         qs_small_write_send_refusal();
+        qs_small_write_rollback(qs_small_write_journal());
+        ApiResponse::create(500, 'server.operation_failed')
+            ->withMessage('Failed to create the route at /' . implode('/', $segments))
+            ->send();
     }
     if (!policyWriteLeaf($segments, $plan['structure'])) {
         qs_small_write_send_refusal();
+        qs_small_write_rollback(qs_small_write_journal());
         ApiResponse::create(500, 'server.operation_failed')
             ->withMessage('Failed to write the page structure at /' . implode('/', $segments))
             ->send();

@@ -17507,3 +17507,15 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: A temporary lock per stylesheet accumulates files for deleted projects. A lock stored with each project would require every copier to exclude it and would need coordination with project deletion.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A project's settings and routes share one whole-file writer (locked 2026-12-18)
+
+**Decision**: The live writers and the small-write journal replace `config.php` and `routes.php` through `qs_write_php_file_atomically()`. It preserves the destination mode when available and keeps the logged in-place fallback for a refused rename. It removes what stands at the temporary file's name and makes the file anew, and a link at a lock's name is refused. Management route writers take the persistent `routes.php.lock` before loading the route table and hold it through rollback. Restore takes the route lock before the settings lock and publishes the restored routes after the referenced files. `deleteRoute` writes the route table before it removes the page's files. An asset edit that repoints the favicon holds the settings lock through its metadata save and any rollback. Exports, backups, clones and builds omit the two files' write sidecars.
+
+**Reasoning**: Requests include the settings and route table without a lock. Publishing each whole file lets a reader open either version on a filesystem that supports replacement by rename. Reading the route table under its writer lock keeps simultaneous changes from overwriting one another. Holding the settings lock for the entire asset update makes its old config bytes safe to restore while another settings edit waits. The temporary and lock names are fixed, so a link placed there would send the write to another file. A page's files removed first leave, when the table cannot be written, a route that names no page; written first, the table leaves at worst a file no route names, which the answer lists.
+
+**Alternatives considered**: In-place writes allow lock-free readers to see a partial file. Locking only the route write can lose a change based on a stale read. Taking the settings lock only for the favicon rollback lets the rollback overwrite a setting saved after the rename. A random temporary name needs no removal first, and leaves one file more at each crash, which every copy of a project would have to recognize.
+
+**Source**: the 1.0.0 line. Code: `secure/src/functions/utilsManagement.php`, `secure/src/functions/quota.php`, `public/management/index.php`, `secure/management/command/restoreBackup.php`, `secure/management/command/editAsset.php` and `secure/management/command/deleteRoute.php`.

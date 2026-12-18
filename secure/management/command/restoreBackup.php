@@ -12,7 +12,7 @@
  * @param string $backup Required - backup name (timestamp folder)
  * @param bool $create_backup Optional - snapshot the current state first (default false)
  * @param bool $delete_backup Optional - delete the backup once it is restored whole (default false)
- * @param string $name Optional - project name (defaults to active project)
+ * @param string $name Optional echo of the project id in the URL
  * @return ApiResponse Restore result info
  */
 
@@ -127,6 +127,12 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $preRestoreName = null;
     $preRestoreItems = [];
 
+    // A route edit must wait through the snapshot and the last replacement.
+    $routesLock = qs_project_file_lock($projectPath . '/routes.php');
+    if ($routesLock === null) {
+        return qs_routes_lock_refused();
+    }
+
     // The config lock (qs_config_lock()), from the copy of the current state to the last item restored: a setting
     // saved meanwhile waits, then applies to the restored project, and a language added meanwhile cannot land
     // between the restored config.php and the restored word files. Released before the answer, whatever it is.
@@ -174,17 +180,16 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $errors = [];
     $filesCopied = 0;
 
-    foreach ($items as $item) {
-        if ($item === 'config.php') {
-            // Replaced whole by the one writer of the file (qs_config_write()), never removed then copied: a request
-            // meanwhile reads the project's config, the old one or the restored one, never none. A link at the
-            // project's path is removed first and never written through; a link in the backup is not followed.
-            if (is_link($configPath)) {
-                qs_backup_remove_item($projectPath, $item);
-            }
-            $from = $backupPath . '/config.php';
+    // Publish the restored routes after the files they can reference have been copied.
+    $restoreOrder = array_merge(array_diff($items, ['routes.php']), array_intersect($items, ['routes.php']));
+    foreach ($restoreOrder as $item) {
+        if ($item === 'config.php' || $item === 'routes.php') {
+            $from = $backupPath . '/' . $item;
+            $to = $projectPath . '/' . $item;
             $bytes = is_file($from) && !is_link($from) ? @file_get_contents($from) : false;
-            if (is_string($bytes) && !is_link($configPath) && qs_config_write($configPath, $bytes)) {
+            if (is_string($bytes) && ($item === 'config.php'
+                ? qs_config_write($to, $bytes)
+                : qs_write_php_file_atomically($to, $bytes))) {
                 $restoredItems[] = $item;
                 $filesCopied++;
             } else {
@@ -221,7 +226,12 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         }
     }
     qs_config_unlock($lockHandle);
+    qs_config_unlock($routesLock);
     qs_invalidate_space_cache($projectName);
+
+    // Keep the response in the backup's item order.
+    $restoredItems = array_values(array_intersect($items, $restoredItems));
+    $failedItems = array_values(array_intersect($items, $failedItems));
 
     if ($restoredItems === [] && $filesCopied === 0) {
         return ApiResponse::create(500, 'restore.no_files_restored')

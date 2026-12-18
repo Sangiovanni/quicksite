@@ -945,8 +945,17 @@ function qs_format_size(int $bytes): string {
  */
 function qs_config_lock(string $configPath, ?string &$failure = null)
 {
+    return qs_project_file_lock($configPath, $failure);
+}
+
+/**
+ * Take a persistent sidecar lock for a project file; keep the handle until all writes end.
+ * A link at the lock's name is refused: opening it would make or lock a file elsewhere.
+ */
+function qs_project_file_lock(string $path, ?string &$failure = null)
+{
     $failure = null;
-    $handle = @fopen($configPath . '.lock', 'c');
+    $handle = is_link($path . '.lock') ? false : @fopen($path . '.lock', 'c');
     if ($handle === false) {
         $failure = 'lock_open_failed';
         return null;
@@ -974,38 +983,36 @@ function qs_config_lock_refused(string $failure): ApiResponse
 }
 
 /**
- * Write a project's config.php whole: THE one writer of the file.
+ * Replace an included PHP file whole. Readers take no lock and can open the
+ * old file or the new file while the temporary file beside it is flushed and
+ * renamed. A partial temporary write leaves the destination alone.
  *
- * Every request reads config.php with no lock (projectContext.php includes it), so a
- * write that empties the file and then fills it lets a request read it cut short. The
- * new text goes to `config.php.tmp` beside it instead, is flushed to disk, and is
- * renamed over config.php: a reader opens the old file or the new one, never a part
- * of either. Then OPcache is told, as every writer of a PHP file the engine reads
- * back does (opcacheHygiene.php).
+ * The caller serializes writers from the first read through any rollback,
+ * or writes into a new project that requests cannot name yet. The fixed
+ * temporary name also lets the next writer replace a file left by a crash.
+ * What stands at that name is removed, never written through: a link there
+ * would send the text to another file.
  *
- * The caller holds the config lock (qs_config_lock()), or is making the project
- * (createProject, importProject), which no request names yet: one writer at a time,
- * so the temporary file's name is fixed. One left behind by a process stopped
- * between its write and its rename is overwritten by the next write and renamed
- * away; nothing reads it, and an export, a backup and a build name the files they
- * carry.
- *
- * A temporary file that cannot be written whole is removed and false answered:
- * config.php is as it was. A rename the system refuses — Windows refuses one over a
- * file another process holds open — leaves one line in PHP's error log, removes the
- * temporary file, and writes config.php in place under its lock, as every writer did
- * before: never worse than that.
- *
- * @param string $configPath Absolute path to the project's config.php
- * @param string $content    The whole new file
- * @return bool whether config.php now holds $content
+ * When the system refuses a rename (Windows can do this while a reader holds
+ * the destination open), write in place under the same lock and log the fallback.
  */
-function qs_config_write(string $configPath, string $content): bool
+function qs_write_php_file_atomically(string $path, string $content): bool
 {
-    $tmp = $configPath . '.tmp';
+    $logWriter = basename($path) === 'config.php' ? 'qs_config_write' : __FUNCTION__;
+    $tmp = $path . '.tmp';
+    // The destination's permissions, which its replacement takes before its text: nobody reads the
+    // temporary file who could not read the destination. Not on Windows, where the one permission is
+    // read-only: a rename over such a file is refused, and a temporary file marked so could not be
+    // removed, which would stop every later write.
+    clearstatcache(true, $path);
+    $mode = is_link($path) || PHP_OS_FAMILY === 'Windows' ? false : @fileperms($path);
+    @unlink($tmp);
     $whole = false;
-    $handle = @fopen($tmp, 'wb');
+    $handle = @fopen($tmp, 'xb');
     if ($handle !== false) {
+        if ($mode !== false) {
+            @chmod($tmp, $mode & 07777);
+        }
         $whole = @fwrite($handle, $content) === strlen($content) && @fflush($handle);
         // To the disk before the rename, so a power cut leaves the old file or the
         // new one; a file system that cannot sync still renames whole for readers.
@@ -1017,19 +1024,32 @@ function qs_config_write(string $configPath, string $content): bool
         return false;
     }
 
-    if (@rename($tmp, $configPath)) {
+    if (@rename($tmp, $path)) {
         $ok = true;
     } else {
         $why = (string) (error_get_last()['message'] ?? '');
         $why = ($at = strrpos($why, '): ')) !== false ? substr($why, $at + 3) : 'refused';
         @unlink($tmp);
-        $ok = @file_put_contents($configPath, $content, LOCK_EX) === strlen($content);
-        error_log('qs_config_write: ' . basename(dirname($configPath)) . '/config.php could not be replaced by a rename ('
+        $ok = !is_link($path) && @file_put_contents($path, $content, LOCK_EX) === strlen($content);
+        error_log($logWriter . ': ' . basename(dirname($path)) . '/' . basename($path) . ' could not be replaced by a rename ('
             . $why . '): written in place' . ($ok ? '' : ', and that write failed too'));
     }
-    qs_opcache_invalidate($configPath);
-    clearstatcache(true, $configPath);
+    qs_opcache_invalidate($path);
+    clearstatcache(true, $path);
     return $ok;
+}
+
+/** The response when a command could not take the route file lock. */
+function qs_routes_lock_refused(): ApiResponse
+{
+    return ApiResponse::create(500, 'server.internal_error')
+        ->withMessage('Failed to acquire routes lock');
+}
+
+/** Write the whole config while holding its lock, or while creating a new project. */
+function qs_config_write(string $configPath, string $content): bool
+{
+    return qs_write_php_file_atomically($configPath, $content);
 }
 
 /**
@@ -1061,12 +1081,22 @@ function qs_config_write(string $configPath, string $content): bool
  */
 function qs_config_mutate(string $configPath, callable $patch): array
 {
-    $fail = static fn(string $why): array => ['ok' => false, 'reason' => $why, 'config' => []];
-
     $lockHandle = qs_config_lock($configPath, $lockFailure);
     if ($lockHandle === null) {
-        return $fail($lockFailure);
+        return ['ok' => false, 'reason' => $lockFailure, 'config' => []];
     }
+
+    try {
+        return qs_config_mutate_locked($configPath, $patch);
+    } finally {
+        qs_config_unlock($lockHandle);
+    }
+}
+
+/** Patch a freshly read config while the caller holds its lock, including any follow-up writes or rollback. */
+function qs_config_mutate_locked(string $configPath, callable $patch): array
+{
+    $fail = static fn(string $why): array => ['ok' => false, 'reason' => $why, 'config' => []];
 
     // Read FRESH. `include` rather than `require` so a missing file is a
     // reported failure, not a fatal; opcache is invalidated first because the
@@ -1075,12 +1105,10 @@ function qs_config_mutate(string $configPath, callable $patch): array
     qs_opcache_invalidate($configPath);
     $config = @include $configPath;
     if (!is_array($config)) {
-        qs_config_unlock($lockHandle);
         return $fail('read_failed');
     }
 
     if ($patch($config) !== true) {
-        qs_config_unlock($lockHandle);
         return ['ok' => false, 'reason' => 'abandoned', 'config' => $config];
     }
 
@@ -1089,18 +1117,22 @@ function qs_config_mutate(string $configPath, callable $patch): array
     $content = "<?php\n\nreturn " . var_export($config, true) . ";\n";
     require_once __DIR__ . '/quota.php';
     if (!qs_small_write_guard($configPath, strlen($content))) {
-        qs_config_unlock($lockHandle);
         return $fail('refused');
     }
 
     $written = qs_config_write($configPath, $content);
-    qs_config_unlock($lockHandle);
 
     if (!$written) {
         return $fail('write_failed');
     }
 
     return ['ok' => true, 'reason' => '', 'config' => $config];
+}
+
+/** Whether a config points at this image as its favicon. */
+function qs_favicon_names_image(array $config, string $filename): bool
+{
+    return ($config['FAVICON_PATH'] ?? null) === '/assets/images/' . $filename;
 }
 
 /**
@@ -1119,12 +1151,13 @@ function qs_config_mutate(string $configPath, callable $patch): array
  * @param string      $projectPath Project root (the one holding config.php)
  * @param string      $oldName     Asset filename as it was
  * @param string|null $newName     Its new filename, or null when it was deleted
+ * @param resource|null $configLock The caller's config lock, if it spans other writes
  * @return string 'unchanged' when the pointer does not name the asset (nothing to
  *                do), 'repointed' when it was moved to the new name or cleared,
  *                'failed' when it names the asset and config.php could not be
  *                locked, read or written: it still names the old file
  */
-function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newName): string
+function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newName, $configLock = null): string
 {
     $configPath = $projectPath . '/config.php';
     if (!is_file($configPath)) {
@@ -1137,7 +1170,7 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
     // told its favicon could not be updated. qs_config_mutate re-reads FRESH under
     // the lock and re-tests before writing, so a stale CONSTANT here can only skip
     // work, never corrupt.
-    if (defined('CONFIG') && (CONFIG['FAVICON_PATH'] ?? null) !== '/assets/images/' . $oldName) {
+    if (defined('CONFIG') && !qs_favicon_names_image(CONFIG, $oldName)) {
         return 'unchanged';
     }
 
@@ -1150,8 +1183,8 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
         $newPath = null;
     }
 
-    $result = qs_config_mutate($configPath, function (array &$config) use ($oldName, $newPath): bool {
-        if (($config['FAVICON_PATH'] ?? null) !== '/assets/images/' . $oldName) {
+    $patch = static function (array &$config) use ($oldName, $newPath): bool {
+        if (!qs_favicon_names_image($config, $oldName)) {
             return false;   // not ours — abandon, leave the file untouched
         }
         if ($newPath === null) {
@@ -1160,7 +1193,8 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
             $config['FAVICON_PATH'] = $newPath;
         }
         return true;
-    });
+    };
+    $result = $configLock === null ? qs_config_mutate($configPath, $patch) : qs_config_mutate_locked($configPath, $patch);
 
     if ($result['ok']) {
         return 'repointed';
