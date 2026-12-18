@@ -86,6 +86,7 @@
             "incomplete": "La requête n'a pas abouti.",
             "unreadable": "Le serveur a répondu HTTP {status} avec une réponse que QuickSite n'a pas pu lire. Elle provient du serveur web ou d'un proxy, et non de QuickSite lui-même.",
             "noToken": "Aucun jeton d'authentification",
+            "addressRefused": "Rien n'a été envoyé\u00a0: une valeur placée dans l'adresse de la commande ne peut pas être «\u00a0.\u00a0» ou «\u00a0..\u00a0», ni contenir l'un d'eux entre des barres obliques.",
             "network": "Erreur réseau",
             "uploadFailed": "Échec de l'envoi",
             "notAccount": "Le serveur a répondu à cette requête par autre chose qu'une réponse de compte. Rien n'a été modifié. Rechargez la page et réessayez."
@@ -2839,6 +2840,10 @@
         "componentNameExists": "Un composant avec ce nom existe déjà.",
         "deleteComponent": "Supprimer",
         "componentDeleted": "Composant supprimé",
+        "componentDeletedUsed": "Composant supprimé. Il reste des références dans {places}.",
+        "componentUsagePage": "la page «\u00a0{name}\u00a0»",
+        "componentUsageMenu": "le menu",
+        "componentUsageFooter": "le pied de page",
         "componentDeleteFailed": "Échec de la suppression du composant",
         "deleteLastTextWarning": "C'est le dernier élément contenant du texte. Le supprimer créera un composant sans texte (forme de style uniquement). L'élément résultant doit avoir des dimensions définies en CSS pour rester visible.\n\nContinuer\u00a0?",
         "iframeWarningText": "Une intégration de cette page vient d'un site que la politique d'intégration de cette installation ne liste pas\u00a0: elle s'exécute avec les limites les plus strictes et peut rester vide.",

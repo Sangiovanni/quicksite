@@ -10,7 +10,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * @param string $id Required - Source snippet ID to duplicate
  * @param string $newId Optional - New snippet ID (defaults to original-copy)
  * @param string $newName Optional - New display name (defaults to "Copy of [original]")
- * @param string $project Optional - Project name (defaults to active project)
+ * @param string $project Optional echo of the project id in the URL
  * 
  * Duplicates a snippet (usually core) to the project's snippets folder.
  * This is the only way to get an editable copy of core snippets.

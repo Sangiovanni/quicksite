@@ -3,7 +3,7 @@
  * listStorageItems Command — return the project's storage registry.
  *
  * @method GET
- * @route  /management/listStorageItems
+ * @route  /management/p/<projectId>/listStorageItems
  * @auth   required (read permission)
  *
  * Returns every declared storage item with its derived `consentRequired`,

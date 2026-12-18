@@ -479,12 +479,8 @@
     }
 
     // ─── Queue rendering ─────────────────────────────────────────────────────
-    // Built with createElement + textContent. Every value on a queue row comes
-    // from OUTSIDE the panel — `name` is a filename the user chose or a segment
-    // of a URL they pasted, `description` is whatever they type — and the row
-    // used to be an interpolated HTML string with those values glued in. Each
-    // _render* helper returns exactly ONE Element. No alt text here: a picture's
-    // alt text is written per language in the edit form, once it is uploaded.
+    // Queue helpers draw one element at a time and use textContent for filenames and descriptions.
+    // The edit form writes a picture's alt text by language after upload.
 
     /** One small labelled span in a queue row. Returns ONE Element. */
     function _renderQueueCell(className, text) {
@@ -758,12 +754,8 @@
     }
 
     // ─── Card Rendering ──────────────────────────────────────────────────────
-    // Same rule as the upload queue above: every value on a card comes from
-    // OUTSIDE the panel — the filename the user chose, the alt text they typed —
-    // and the card used to be a multi-line interpolated HTML string with all of
-    // it glued in, assembled with `grid.innerHTML = assets.map(...).join('')`.
-    // Each _render* helper below returns exactly ONE Element. A control that
-    // sends a command is drawn only for a role that can run it (can()).
+    // Card helpers use text nodes for filenames and alt text. A control that sends
+    // a command appears when the caller's role can run it.
 
     /**
      * A small square action button on a card. Returns ONE Element. Its `data-focus-key` (`<dataKey>:<file>`) gives it the

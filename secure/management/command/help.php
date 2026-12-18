@@ -1501,8 +1501,8 @@ $GLOBALS['__help_commands'] = [
                     'page:home' => [
                         [
                             'path' => '0.children.1.params.href',
-                            'pattern' => 'lang= parameter',
-                            'match' => 'lang=en',
+                            'pattern' => '?lang= query parameter',
+                            'match' => '?lang=en',
                             'value' => '/about?lang=en'
                         ]
                     ]
@@ -1519,7 +1519,7 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
         ],
-        'notes' => 'Detects patterns like lang=XX, {{__current_page;lang=XX}}, ?lang= query params, and /XX/ path segments. A source is named page:<route>, component:<name>, menu or footer; a page reads by its route, nested and parameter routes included. Returns "clean" status if no multilingual content found, with findings_by_source empty. Useful to audit before deleteLang removes the second language of two: the site then has one language, and its addresses lose their language segment (/en/x becomes /x).'
+        'notes' => 'Reports each language marker once using its most specific pattern name. A root-relative path counts when its first segment is a language of the site. A source is named page:<route>, component:<name>, menu or footer; a page reads by its route, nested and parameter routes included. Returns "clean" status if no multilingual content found, with findings_by_source empty. Useful to audit before deleteLang removes the second language of two: the site then has one language, and its addresses lose their language segment (/en/x becomes /x).'
     ],
     
     'addLang' => [
@@ -2415,6 +2415,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Get CSS styles for a specific selector, optionally within a media query context',
         'method' => 'GET',
         'url_structure' => '/management/p/<projectId>/getStyleRule/{selector} or /management/p/<projectId>/getStyleRule/{selector}/{mediaQuery}',
+        'path_parameters' => ['selector' => 'twice', 'mediaQuery' => 'twice'],
         'parameters' => [
             '{selector}' => [
                 'required' => true,
@@ -3063,7 +3064,8 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'component',
                 'name' => 'menu-card',
                 'deleted' => true,
-                'warnings' => ['Used in 1 page(s): home', 'Used in menu', 'Used in footer']
+                'warnings' => ['Used in 1 page(s): home', 'Used in menu', 'Used in footer'],
+                'usages' => ['pages' => [['name' => 'home', 'type' => 'page', 'locations' => ['0'], 'count' => 1]], 'menu' => ['type' => 'menu', 'locations' => ['0'], 'count' => 1], 'footer' => ['type' => 'footer', 'locations' => ['0'], 'count' => 1], 'components' => []]
             ]
         ],
         'error_responses' => [
@@ -5177,6 +5179,7 @@ $GLOBALS['__help_commands'] = [
     'listDataBindings' => [
         'description' => 'Lists the QuickSite-runtime `data-*` attribute catalog — what each attribute does, what value shape it expects, which attrs it pairs with. Consumed by the in-editor autocomplete in the Add Element wizard so users can discover which data-* attributes the runtime recognises (data-state-*, data-auth-*, data-storage-*, data-consent-*, data-bind, data-error-for, data-qs-complex, …). Single source of truth lives in <secure>/src/functions/qsDataAttributeCatalog.php.',
         'method' => 'GET',
+        'path_parameters' => ['all' => 'segments'],
         'parameters' => [],
         'url_segments' => [
             'all' => '(optional) Pass /all as the first URL segment to include editor-chrome entries (`internal: true`) like data-qs-textkey, data-qs-node, data-qs-struct — normally hidden from the user-facing picker.'
@@ -5221,6 +5224,7 @@ $GLOBALS['__help_commands'] = [
     'listInteractions' => [
         'description' => 'Lists all interactions ({{call:...}} bindings) on a specific element. Returns parsed interactions grouped by event, available events for the element type, and element info.',
         'method' => 'GET',
+        'path_parameters' => ['structType' => 'segments', 'pageName' => 'segments', 'nodeId' => 'segments'],
         'parameters' => [
             'structType' => [
                 'required' => true,
@@ -5943,6 +5947,7 @@ $GLOBALS['__help_commands'] = [
     'listApiEndpoints' => [
         'description' => 'Lists all registered external API endpoints, grouped by API. Can filter by specific API ID.',
         'method' => 'GET',
+        'path_parameters' => ['apiId' => 'segments'],
         'parameters' => [
             'apiId' => [
                 'required' => false,
@@ -6675,6 +6680,7 @@ $GLOBALS['__help_commands'] = [
     'getApiEndpoint' => [
         'description' => 'Gets a single endpoint by ID, including the parent API\'s auth configuration.',
         'method' => 'GET',
+        'path_parameters' => ['apiId' => 'segments', 'endpointId' => 'segments'],
         'parameters' => [
             'endpointId' => [
                 'required' => true,
@@ -6903,6 +6909,7 @@ $GLOBALS['__help_commands'] = [
     'deleteApi' => [
         'description' => 'Deletes an API group and all its endpoints. This action cannot be undone.',
         'method' => 'DELETE',
+        'path_parameters' => ['apiId' => 'segments'],
         'parameters' => [
             'apiId' => [
                 'required' => true,
@@ -7297,9 +7304,9 @@ $GLOBALS['__help_commands'] = [
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.',
             '400.snippets.id_required' => 'Snippet ID is required.',
             '403.snippets.cannot_delete_core' => 'Cannot delete core snippets. Use duplicateSnippet to create an editable copy.',
-            '404.snippets.not_found' => 'No snippet with that id exists in this project.'
+            '404.snippets.not_found' => 'No snippet with that id exists in the project or the caller\'s personal library.'
         ],
-        'notes' => 'Deletes a snippet of this project or one of the caller\'s own personal snippets. Core snippets are protected.'
+        'notes' => 'Resolves the id in the project first, then in the caller\'s personal library. Returns 403 when the id resolves to a core snippet.'
     ],
     
     'duplicateSnippet' => [

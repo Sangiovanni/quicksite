@@ -3,7 +3,7 @@
  * exportProject Command
  * 
  * Exports a project as a downloadable ZIP file with secure JSON-only format.
- * PHP files are NOT exported - they will be rebuilt on import from JSON structures.
+ * Import rebuilds the project’s PHP files from the exported JSON structures.
  * 
  * Export format v2.0:
  * - config.json (sanitized from config.php)

@@ -435,7 +435,15 @@
         }
     }
 
-    /** A click on a selector (an item, a group header, a state) opens the transition editor on its base selector. */
+    /** The name is a keyboard button. The rest of the row opens the same editor with a click. */
+    function _selectorButton(className, text, selector) {
+        return QSDom.el('button', {
+            type: 'button', class: className, text: text, 'aria-label': selector || text,
+            style: 'border: 0; cursor: pointer; text-align: start; line-height: inherit'
+        });
+    }
+
+    /** Opens the transition editor on the base selector from a row click or its name button. */
     function _openSelectorOnClick(el) {
         el.addEventListener('click', (e) => {
             if (e.target.closest('.preview-animated-selector-group__toggle')) return;
@@ -469,7 +477,7 @@
             const prop = type === 'transition' ? item.properties.transition : item.properties.animation;
             details = prop || '';
         }
-        const name = () => QSDom.el('code', { class: 'preview-animated-selector__name', text: item.baseSelector || '' });
+        const name = () => _selectorButton('preview-animated-selector__name', item.baseSelector || selector, selector);
         const detailsEl = () => QSDom.el('span', { class: 'preview-animated-selector__details', text: details });
         const arrow = () => _icon(QuickSiteUtils.ICON_PATHS.arrowRight, 12, null, 'preview-animated-selector__arrow');
 
@@ -524,7 +532,7 @@
             class: 'preview-animated-selector-state preview-animated-selector-state--clickable',
             'data-selector': state.selector || ''
         }, [
-            QSDom.el('code', { class: 'preview-animated-selector-state__pseudo', text: state.pseudo || '' }),
+            _selectorButton('preview-animated-selector-state__pseudo', state.pseudo || '', state.selector),
             QSDom.el('span', { class: 'preview-animated-selector-state__props', text: propsDisplay })
         ]));
     }

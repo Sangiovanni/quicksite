@@ -2,7 +2,7 @@
 /**
  * createAlias - Create a URL redirect alias
  * Method: POST
- * URL: /management/createAlias
+ * URL: /management/p/<projectId>/createAlias
  * 
  * Body (JSON): {
  *     "alias": "/old-url",        // The alias URL path (with leading /)

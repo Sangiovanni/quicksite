@@ -713,7 +713,8 @@ if (!function_exists('qs_delete_component')) {
                 'type' => 'component',
                 'name' => $name,
                 'deleted' => true,
-                'warnings' => $warnings ?: null
+                'warnings' => $warnings ?: null,
+                'usages' => $usages
             ]);
     }
 }

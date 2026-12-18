@@ -17,37 +17,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_js
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
-
-/**
- * Recursively update component references in a structure
- * 
- * @param array|null $node Structure node
- * @param string $oldName Old component name
- * @param string $newName New component name
- * @param int &$count Counter for updated references
- * @return array|null Modified node
- */
-function updateComponentReferences($node, string $oldName, string $newName, int &$count): ?array {
-    if (!is_array($node)) {
-        return $node;
-    }
-    
-    // Update component reference if it matches
-    if (isset($node['component']) && $node['component'] === $oldName) {
-        $node['component'] = $newName;
-        $count++;
-    }
-    
-    // Recurse into children
-    if (isset($node['children']) && is_array($node['children'])) {
-        foreach ($node['children'] as $index => $child) {
-            $node['children'][$index] = updateComponentReferences($child, $oldName, $newName, $count);
-        }
-    }
-    
-    return $node;
-}
 
 /**
  * Update component references in a JSON file
@@ -73,16 +44,25 @@ function updateFileReferences(string $filePath, string $oldName, string $newName
     }
     
     $count = 0;
-    
-    // Structure can be single node or array of nodes
-    if (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])) {
-        $structure = updateComponentReferences($structure, $oldName, $newName, $count);
-    } else if (is_array($structure)) {
-        foreach ($structure as $index => $node) {
-            $structure[$index] = updateComponentReferences($node, $oldName, $newName, $count);
+    $listRoot = is_array($structure) && array_is_list($structure);
+    foreach (qs_component_placements($structure) as $placement) {
+        if ($placement['component'] !== $oldName) {
+            continue;
         }
+        $indices = explode('.', $placement['id']);
+        $node = &$structure;
+        $first = array_shift($indices);
+        if ($listRoot) {
+            $node = &$node[$first];
+        }
+        foreach ($indices as $index) {
+            $node = &$node['children'][$index];
+        }
+        $node['component'] = $newName;
+        unset($node);
+        $count++;
     }
-    
+
     if ($count > 0) {
         // The size check, file by file (qs_small_write_guard): a refusal takes
         // back every reference updated before it, and the rename itself.
@@ -98,38 +78,15 @@ function updateFileReferences(string $filePath, string $oldName, string $newName
     return ['updated' => $count > 0, 'count' => $count, 'error' => null];
 }
 
-/**
- * Recursively get all page JSON files
- */
-function getAllPageFilesForRename(string $dir, string $prefix = ''): array {
-    $pages = [];
-    
-    if (!is_dir($dir)) {
-        return $pages;
+/** Page files by their project-model-relative names, in directory entry order. */
+function renameComponentPageFiles(string $jsonDir): array {
+    $files = [];
+    foreach (scanAllPageJsonFiles() as $page) {
+        $path = str_replace('\\', '/', $page['path']);
+        $files[substr($path, strlen($jsonDir) + 1)] = $page['path'];
     }
-    
-    $items = scandir($dir);
-    foreach ($items as $item) {
-        if ($item === '.' || $item === '..') {
-            continue;
-        }
-        
-        $path = $dir . '/' . $item;
-        
-        if (is_dir($path)) {
-            $subPrefix = $prefix ? $prefix . '/' . $item : $item;
-            $pages = array_merge($pages, getAllPageFilesForRename($path, $subPrefix));
-        } else if (pathinfo($item, PATHINFO_EXTENSION) === 'json') {
-            $baseName = pathinfo($item, PATHINFO_FILENAME);
-            $pageName = $prefix ? $prefix . '/' . $baseName : $baseName;
-            $pages[] = [
-                'name' => $pageName,
-                'file' => $path
-            ];
-        }
-    }
-    
-    return $pages;
+    uksort($files, static fn(string $a, string $b): int => strcmp(strtr($a, '/', "\0"), strtr($b, '/', "\0")));
+    return $files;
 }
 
 /**
@@ -144,7 +101,7 @@ function getAllPageFilesForRename(string $dir, string $prefix = ''): array {
  *
  * @return array|null the first failure, with `file` relative to the model directory
  */
-function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, string $newName): ?array {
+function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, array $pageFiles): ?array {
     $componentsDir = $jsonDir . '/components';
 
     $moved = json_decode((string) @file_get_contents($componentsDir . '/' . $oldName . '.json'), true);
@@ -154,10 +111,7 @@ function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, strin
         return $failure;
     }
 
-    $targets = ['menu.json' => $jsonDir . '/menu.json', 'footer.json' => $jsonDir . '/footer.json'];
-    foreach (getAllPageFilesForRename($jsonDir . '/pages') as $pageInfo) {
-        $targets['pages/' . $pageInfo['name'] . '.json'] = $pageInfo['file'];
-    }
+    $targets = ['menu.json' => $jsonDir . '/menu.json', 'footer.json' => $jsonDir . '/footer.json'] + $pageFiles;
     foreach (glob($componentsDir . '/*.json') ?: [] as $file) {
         if (basename($file, '.json') !== $oldName) {
             $targets['components/' . basename($file)] = $file;
@@ -172,14 +126,7 @@ function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, strin
         if (!is_array($structure)) {
             continue;
         }
-        $count = 0;
-        $nodes = (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey']))
-            ? [$structure] : $structure;
-        foreach ($nodes as $node) {
-            updateComponentReferences($node, $oldName, $newName, $count);
-        }
-        if ($count === 0) {
-            continue; // not written by this rename
+        if (!in_array($oldName, qs_components_called($structure), true)) { // not written by this rename
         }
         $failure = qs_first_unsafe_structure_param($structure);
         if ($failure !== null) {
@@ -239,7 +186,9 @@ function __command_renameComponent(array $params = [], array $urlParams = []): A
             ->withData(['component' => $newName]);
     }
     
-    $unsafeStructureParam = renameComponentFirstUnsafeParam(PROJECT_PATH . '/templates/model/json', $oldName, $newName);
+    $jsonDir = PROJECT_PATH . '/templates/model/json';
+    $pageFiles = renameComponentPageFiles($jsonDir);
+    $unsafeStructureParam = renameComponentFirstUnsafeParam($jsonDir, $oldName, $pageFiles);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -253,7 +202,6 @@ function __command_renameComponent(array $params = [], array $urlParams = []): A
     // A reference update refused below takes the rename back too.
     qs_small_write_on_rollback(static function () use ($oldFile, $newFile) { @rename($newFile, $oldFile); });
     
-    $jsonDir = PROJECT_PATH . '/templates/model/json';
     $updatedFiles = [];
     $errors = [];
     $totalReferences = 0;
@@ -278,21 +226,17 @@ function __command_renameComponent(array $params = [], array $urlParams = []): A
         $errors[] = ['file' => 'footer.json', 'error' => $result['error']];
     }
     
-    // Update all pages
-    $pagesDir = $jsonDir . '/pages';
-    $pageFiles = getAllPageFilesForRename($pagesDir);
-    
-    foreach ($pageFiles as $pageInfo) {
-        $result = updateFileReferences($pageInfo['file'], $oldName, $newName);
+    foreach ($pageFiles as $name => $file) {
+        $result = updateFileReferences($file, $oldName, $newName);
         if ($result['count'] > 0) {
-            $updatedFiles[] = ['file' => 'pages/' . $pageInfo['name'] . '.json', 'references' => $result['count']];
+            $updatedFiles[] = ['file' => $name, 'references' => $result['count']];
             $totalReferences += $result['count'];
         }
         if ($result['error']) {
-            $errors[] = ['file' => 'pages/' . $pageInfo['name'] . '.json', 'error' => $result['error']];
+            $errors[] = ['file' => $name, 'error' => $result['error']];
         }
     }
-    
+
     // Update other components
     if (is_dir($componentsDir)) {
         $componentFiles = glob($componentsDir . '/*.json');

@@ -517,12 +517,8 @@ window.QSSiteWords = (function () {
         _followProject();
         const failures = [];
         const done = [];
-        // A one-language site's key leaves default.json, which the pages read, and its language's file alike.
-        const languages = [];
-        codes.forEach(function (code) {
-            const sent = _list && !_list.multilingual ? [writeLanguage(_list, code), 'default'] : [code];
-            sent.forEach(function (l) { if (languages.indexOf(l) === -1) languages.push(l); });
-        });
+        // The server mirrors the site's one language into default.json.
+        const languages = new Set(codes.map(code => _list && !_list.multilingual ? writeLanguage(_list, code) : code));
         for (const language of languages) {
             const res = await _request('deleteTranslationKeys', 'DELETE', { language: language, keys: removed });
             if (res?.ok) {
@@ -533,24 +529,7 @@ window.QSSiteWords = (function () {
             }
         }
         if (done.length) _announce({ command: 'deleteTranslationKeys', language: done.join(','), keys: removed.slice(), languagesChanged: false }, false);
-        return { ok: failures.length === 0, failures: _oneLanguageFailures(failures), done: done };
-    }
-
-    /**
-     * A one-language site's key lives in its language's file and in default.json: a refusal of both is one language's,
-     * reported once under its code, each message once.
-     */
-    function _oneLanguageFailures(failures) {
-        if (!_list || _list.multilingual) return failures;
-        const code = writeLanguage(_list, _list.defaultLanguage);
-        const merged = [];
-        failures.forEach(function (f) {
-            const language = f.language === 'default' ? code : f.language;
-            const same = merged.find(function (m) { return m.language === language; });
-            if (!same) merged.push({ language: language, message: f.message });
-            else if (same.message !== f.message) same.message += QSPanelWords.t('common.join.semicolon') + f.message;
-        });
-        return merged;
+        return { ok: failures.length === 0, failures: failures, done: done };
     }
 
     /**

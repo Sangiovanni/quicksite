@@ -8,7 +8,7 @@
  * @permission style.write
  * @param string $id Required - Snippet ID to read CSS from
  * @param string $mode Required - "missing" (add only missing selectors) or "replace" (overwrite all)
- * @param string $project Optional - Target project name (defaults to active project)
+ * @param string $project Optional echo of the project id in the URL
  * 
  * Mode "missing": adds only CSS rules for selectors not found in the target stylesheet.
  * Mode "replace": removes existing matching rules, then adds the snippet's full CSS block.
@@ -83,8 +83,21 @@ function __command_injectSnippetCss(array $params = [], array $urlParams = []): 
             ]);
     }
 
-    // Load or create target stylesheet — read from live public (source of truth)
-    $liveStylePath = PUBLIC_CONTENT_PATH . '/style/style.css';
+    $lock = cssAcquireLock();
+    if ($lock === null) {
+        return ApiResponse::create(500, 'server.lock_failed')
+            ->withMessage('Could not acquire file lock');
+    }
+    try {
+        return injectSnippetCssLocked($snippetId, $mode, $projectName, $snippetCss, $snippetSelectors);
+    } finally {
+        cssReleaseLock($lock);
+    }
+}
+
+/** Merge and write the snippet's rules while the caller holds the stylesheet lock. */
+function injectSnippetCssLocked($snippetId, string $mode, string $projectName, string $snippetCss, $snippetSelectors): ApiResponse {
+    $liveStylePath = cssLivePath();
     $projectStylePath = SECURE_FOLDER_PATH . '/projects/' . $projectName . '/public/style/style.css';
 
     // Ensure both directories exist

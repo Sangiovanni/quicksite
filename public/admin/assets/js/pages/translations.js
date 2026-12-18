@@ -866,10 +866,7 @@
                 failed = plan.message;
             } else {
                 for (const step of plan.steps) {
-                    const params = step.params || {};
-                    const res = step.method === 'GET'
-                        ? await window.QuickSiteAdmin.apiRequest(step.command, step.method, null, [], params)
-                        : await window.QuickSiteAdmin.apiRequest(step.command, step.method, params);
+                    const res = await window.QuickSiteAPI.requestWorkflowStep(step);
                     if (!res || !res.ok) { failed = SW.serverWords(res); break; }
                 }
             }

@@ -482,17 +482,9 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
  * @return array ['success' => bool, 'error' => string|null, 'source' => string|null]
  */
 function deleteProjectSnippet(string $snippetId, string $projectName): array {
-    // Try project snippets first
-    $projectSnippetsPath = getProjectSnippetsPath($projectName);
-    $snippet = findSnippetInPath($snippetId, $projectSnippetsPath, 'project');
-
-    if ($snippet === null) {
-        // Then the CALLER'S OWN personal snippets — never another user's, or a
-        // member of any project could delete a snippet any other user authored.
-        $personalPath = getPersonalSnippetsPath();
-        if ($personalPath !== null) {
-            $snippet = findSnippetInPath($snippetId, $personalPath, 'personal');
-        }
+    $snippet = getSnippetById($snippetId, $projectName);
+    if (($snippet['source'] ?? null) === 'core') {
+        return ['success' => false, 'error' => 'Core snippets are read-only', 'source' => 'core'];
     }
 
     if ($snippet === null) {

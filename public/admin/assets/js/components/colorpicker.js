@@ -17,7 +17,6 @@
  * field sits in a dialog, there Escape closing the popup alone, before the dialog hears it; on the
  * page's body anywhere else.
  * 
- * MIT License - Use freely
  */
 
 (function(global) {

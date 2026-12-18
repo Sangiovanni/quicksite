@@ -8,10 +8,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * @auth required
  * @permission content.write
  * @param string $id Required - Snippet ID to delete
- * @param string $project Optional - Project name (defaults to active project)
+ * @param string $project Optional echo of the project id in the URL
  * 
- * Deletes a snippet from the project's snippets folder.
- * Cannot delete core snippets (they are read-only).
+ * Deletes the matching project snippet or, when the project has none, the caller’s personal snippet.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -45,18 +44,12 @@ function __command_deleteSnippet(array $params = [], array $urlParams = []): Api
             ->withMessage('Snippet ID is required');
     }
     
-    // Check if this is a core snippet (cannot delete)
-    $coreSnippetsPath = getCoreSnippetsPath();
-    $coreSnippet = findSnippetInPath($snippetId, $coreSnippetsPath, 'core');
-    
-    if ($coreSnippet !== null) {
+    $result = deleteProjectSnippet($snippetId, $projectName);
+    if ($result['source'] === 'core') {
         return ApiResponse::create(403, 'snippets.cannot_delete_core')
             ->withMessage('Cannot delete core snippets. Use duplicateSnippet to create an editable copy.');
     }
-    
-    // Delete a project snippet or one of the caller's personal snippets
-    $result = deleteProjectSnippet($snippetId, $projectName);
-    
+
     if (!$result['success']) {
         return ApiResponse::create(404, 'snippets.not_found')
             ->withMessage($result['error']);

@@ -1,12 +1,7 @@
 <?php
 /**
- * AI Connections page (v3 store).
- *
- * Browser-managed list of AI connections (cloud BYOK + local). Replaces the
- * old single-key-per-provider "AI API Keys" page. Calls go browser -> provider
- * direct via QSAiCall; this page is purely a UI over QSConnectionsStore.
- *
- * Old route: /admin/ai-settings -> 301 redirect (see AdminRouter).
+ * AI Connections manages cloud and local connections stored in the browser
+ * by QSConnectionsStore. QSAiCall sends requests from the browser to the provider.
  */
 
 $baseUrl = rtrim(BASE_URL, '/');

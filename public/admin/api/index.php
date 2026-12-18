@@ -796,10 +796,14 @@ switch ($action) {
         try {
             if (!array_key_exists('phase', $input)) {
                 $data = ['phases' => $manager->planPhases($workflow, $userParams)];
-                // A resumed run keeps its remaining steps, so refresh their methods from the live catalogue.
+                // A resumed run keeps its parameters and takes its request shape from the live catalogue.
                 if (is_array($input['keptCommands'] ?? null)) {
                     $data['keptMethods'] = array_map(
                         fn($command) => is_string($command) ? $manager->stepMethod($command) : null,
+                        array_values($input['keptCommands'])
+                    );
+                    $data['keptPathParams'] = array_map(
+                        fn($command) => is_string($command) ? $manager->stepPathParams($command) : [],
                         array_values($input['keptCommands'])
                     );
                 }

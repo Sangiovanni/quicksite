@@ -9,33 +9,12 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
 /**
  * editFavicon — point the site's favicon at an existing image asset.
  *
- * A POINTER, NOT A COPY. The command writes `CONFIG['FAVICON_PATH']` and
- * touches no file in `assets/images/`. It used to `copy()` the chosen image
- * over `assets/images/favicon.png` and `rename()` the previous favicon to
- * `favicon_backup_<timestamp>.png` — backups that accumulated in the asset
- * folder forever, showed up in the media browser, counted against the project's
- * storage quota, and were never read by anything. It also never wrote
- * FAVICON_PATH at all, so the config key the renderers look for stayed unset
- * and both fell back to a hardcoded path.
+ * Writes the chosen project image's path to CONFIG['FAVICON_PATH'] through
+ * qs_config_mutate(). Page and PageManagement read that setting for the
+ * page head, and the copied config carries the selection into a build.
  *
- * The READ side already existed: `Page.php` and `PageManagement.php` both read
- * `CONFIG['FAVICON_PATH']`, accept an absolute URL or a root-relative path,
- * honour `PUBLIC_FOLDER_SPACE`, and fall back to `/assets/images/favicon.png`
- * when the key is absent. This command is the writer they were waiting for.
- * Because a build copies `config.php` verbatim, the pointer travels into a
- * built site with no extra step.
- *
- * VALIDATION IS AT WRITE TIME, not only at render. The value lands in a PHP
- * array literal in `config.php` and is echoed through `htmlspecialchars` in the
- * page head. `var_export` (via `qs_config_mutate`) guarantees the file stays
- * parsable; the checks below guarantee the value names a real image asset in
- * this project, so a stored pointer cannot be a path, a URL, or a traversal.
- *
- * FILE VALIDATION IS NOT REPEATED HERE. `uploadAsset` already proves an asset's
- * bytes match its name (extension gate, server-side MIME detection, SVG
- * sanitising). Re-deriving that from `getimagesize()` — which is what this
- * command did, and which is why it was PNG-only — would be a second, weaker
- * opinion about a file the engine has already accepted.
+ * The command checks that the image is in this project's media library.
+ * uploadAsset validates image content when adding it to the library.
  *
  * @method POST
  * @url    /management/p/<projectId>/editFavicon

@@ -454,6 +454,9 @@ class JsonToPhpCompiler {
      */
     private function compileTextNode(array $node, bool $echo = false): string {
         $textKey = $node['textKey'];
+        if (empty($textKey)) {
+            return '';
+        }
         $prefix = $echo ? 'echo ' : '$content .= ';
 
         // __RAW__ marks raw text, as in the renderer (renderTextNode()): shown as

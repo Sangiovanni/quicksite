@@ -177,13 +177,7 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
     // same name would inherit the previous project's audit trail.
     require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';
     $logDir = qs_log_dir($projectName);
-    $logsPurged = 0;
-    if ($logDir !== null && is_dir($logDir)) {
-        foreach (glob($logDir . '/*') ?: [] as $logFile) {
-            if (is_file($logFile) && @unlink($logFile)) { $logsPurged++; }
-        }
-        @rmdir($logDir);
-    }
+    $logsPurged = $logDir !== null ? qs_delete_tree($logDir)['files'] : 0;
 
 
     // Membership cascade — the project is gone; update every affected

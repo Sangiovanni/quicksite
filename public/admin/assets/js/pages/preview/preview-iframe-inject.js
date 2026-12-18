@@ -1478,29 +1478,26 @@
         // After DOM move, figure out the element's new position relative to a sibling or parent
         const sourceInfo = getElementInfo(element);
         
-        // Find the reference element: previous sibling or parent
-        let targetEl = null;
-        let position = null;
-        
-        const prevSibling = element.previousElementSibling;
-        const nextSibling = element.nextElementSibling;
-        
-        if (prevSibling && prevSibling.hasAttribute('data-qs-node')) {
-            targetEl = prevSibling;
-            position = 'after';
-        } else if (nextSibling && nextSibling.hasAttribute('data-qs-node')) {
-            targetEl = nextSibling;
+        // Menu, page and footer nodes can be DOM siblings but have separate node IDs.
+        const targetSelector = qsStructSel(struct) + '[data-qs-node]:not([data-qs-node=""])';
+        let targetEl = element.previousElementSibling;
+        let position = 'after';
+        while (targetEl && !targetEl.matches(targetSelector)) {
+            targetEl = targetEl.previousElementSibling;
+        }
+        if (!targetEl) {
+            targetEl = element.nextElementSibling;
             position = 'before';
-        } else {
-            // Only child — moved inside parent, as its last child (the DOM move appended it)
-            const parentNode = element.parentElement ? element.parentElement.closest('[data-qs-node]') : null;
-            if (parentNode) {
-                targetEl = parentNode;
-                position = 'inside-end';
+            while (targetEl && !targetEl.matches(targetSelector)) {
+                targetEl = targetEl.nextElementSibling;
             }
         }
+        if (!targetEl) {
+            targetEl = element.parentElement?.closest(targetSelector);
+            position = 'inside-end';
+        }
         
-        if (!targetEl || !position) {
+        if (!targetEl) {
             console.warn('[QuickSite] Undo/redo: could not determine target element');
             return;
         }

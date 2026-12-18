@@ -339,15 +339,20 @@ function cssProjectPath(): string {
 }
 
 /**
- * Acquires an exclusive file lock for CSS write operations.
- * The lock is keyed on the live stylesheet path.
- * 
- * @param string $styleFile Path to the live stylesheet (used to derive the lock key).
+ * Serializes stylesheet writes within an installation. The log root is outside
+ * the projects tree, so deleting a project leaves the file all waiters share.
+ *
  * @return resource|null File handle with lock held, or null if the lock could not be acquired.
  */
-function cssAcquireLock(string $styleFile) {
-    $lockFile = sys_get_temp_dir() . '/quicksite_style_' . md5($styleFile) . '.lock';
-    $lock = fopen($lockFile, 'w');
+function cssAcquireLock() {
+    require_once __DIR__ . '/LoggingManagement.php';
+    if (!ensureLogsDirectory()) {
+        return null;
+    }
+    $lock = @fopen(LOGS_PATH . '/.style-write.lock', 'c');
+    if ($lock === false) {
+        return null;
+    }
     if (!flock($lock, LOCK_EX)) {
         fclose($lock);
         return null;

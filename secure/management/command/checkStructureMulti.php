@@ -22,7 +22,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 /**
  * Recursively scan a structure for lang-specific patterns
  */
-function scanForLangPatterns_check(array $structure, string $source, string $path = ''): array {
+function scanForLangPatterns_check(array $structure, string $source, array $languages, string $path = ''): array {
     $findings = [];
     
     foreach ($structure as $key => $value) {
@@ -30,34 +30,31 @@ function scanForLangPatterns_check(array $structure, string $source, string $pat
         
         if (is_array($value)) {
             // Recurse into nested structures
-            $findings = array_merge($findings, scanForLangPatterns_check($value, $source, $currentPath));
+            $findings = array_merge($findings, scanForLangPatterns_check($value, $source, $languages, $currentPath));
         } elseif (is_string($value)) {
-            // Check for lang= patterns
+            $sample = strlen($value) > 100 ? substr($value, 0, 100) . '...' : $value;
+            $finding = ['source' => $source, 'path' => $currentPath, 'value' => $sample];
+            if (preg_match('~^/([^/?#]+)/?~', $value, $segment) && in_array($segment[1], $languages, true)) {
+                $findings[] = $finding + ['pattern' => 'potential /XX/ language path segment', 'match' => $segment[0]];
+            }
+
+            // Match the full placeholder or query marker before the bare parameter.
+            $code = '[a-z]{2,3}(?:-[a-z0-9]+)*';
             $patterns = [
-                '/lang=[a-z]{2,3}/i' => 'lang= parameter',
-                '/\{\{__current_page;lang=[a-z]{2,3}\}\}/i' => '{{__current_page;lang=XX}} placeholder',
-                '/\?lang=[a-z]{2,3}/i' => '?lang= query parameter',
-                '/&lang=[a-z]{2,3}/i' => '&lang= query parameter',
-                '/\/[a-z]{2}\//' => 'potential /XX/ language path segment'
+                'placeholder' => '{{__current_page;lang=XX}} placeholder',
+                'queryStart' => '?lang= query parameter',
+                'queryNext' => '&lang= query parameter',
+                'bare' => 'lang= parameter',
             ];
-            
-            foreach ($patterns as $pattern => $description) {
-                if (preg_match($pattern, $value, $matches)) {
-                    // Skip false positives for common words
-                    if ($description === 'potential /XX/ language path segment') {
-                        // Only flag if it looks like a language code at start of path
-                        if (!preg_match('/^\/[a-z]{2}\//', $value)) {
-                            continue;
-                        }
+            $pattern = '~(?<placeholder>\{\{__current_page;lang=' . $code . '\}\})'
+                . '|(?:(?<queryStart>\?)|(?<queryNext>&)|(?<bare>(?<![a-z0-9_-])))lang=' . $code . '(?![a-z0-9_-])~i';
+            preg_match_all($pattern, $value, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($matches as $match) {
+                foreach ($patterns as $kind => $description) {
+                    if ($match[$kind] !== null) {
+                        $findings[] = $finding + ['pattern' => $description, 'match' => $match[0]];
+                        break;
                     }
-                    
-                    $findings[] = [
-                        'source' => $source,
-                        'path' => $currentPath,
-                        'pattern' => $description,
-                        'match' => $matches[0],
-                        'value' => strlen($value) > 100 ? substr($value, 0, 100) . '...' : $value
-                    ];
                 }
             }
         }
@@ -69,7 +66,7 @@ function scanForLangPatterns_check(array $structure, string $source, string $pat
 /**
  * Scan a JSON file for lang patterns
  */
-function scanJsonFile_check(string $filePath, string $sourceName): array {
+function scanJsonFile_check(string $filePath, string $sourceName, array $languages): array {
     if (!file_exists($filePath)) {
         return [];
     }
@@ -81,7 +78,7 @@ function scanJsonFile_check(string $filePath, string $sourceName): array {
         return [];
     }
     
-    return scanForLangPatterns_check($structure, $sourceName);
+    return scanForLangPatterns_check($structure, $sourceName, $languages);
 }
 
 /**
@@ -94,12 +91,13 @@ function scanJsonFile_check(string $filePath, string $sourceName): array {
 function __command_checkStructureMulti(array $params = [], array $urlParams = []): ApiResponse {
     $allFindings = [];
     $scannedFiles = [];
+    $languages = qs_project_language_codes();
 
     // Scan pages: each lives in a folder of its own, nested and parameter routes included.
     $pages = scanAllPageJsonFiles();
     usort($pages, static fn($a, $b) => strcmp($a['route'], $b['route']));
     foreach ($pages as $page) {
-        $findings = scanJsonFile_check($page['path'], "page:{$page['route']}");
+        $findings = scanJsonFile_check($page['path'], "page:{$page['route']}", $languages);
         $allFindings = array_merge($allFindings, $findings);
         $scannedFiles['pages'][] = $page['route'];
     }
@@ -107,7 +105,7 @@ function __command_checkStructureMulti(array $params = [], array $urlParams = []
     // Scan menu
     $menuPath = PROJECT_PATH . '/templates/model/json/menu.json';
     if (file_exists($menuPath)) {
-        $findings = scanJsonFile_check($menuPath, 'menu');
+        $findings = scanJsonFile_check($menuPath, 'menu', $languages);
         $allFindings = array_merge($allFindings, $findings);
         $scannedFiles['menu'] = true;
     }
@@ -115,7 +113,7 @@ function __command_checkStructureMulti(array $params = [], array $urlParams = []
     // Scan footer
     $footerPath = PROJECT_PATH . '/templates/model/json/footer.json';
     if (file_exists($footerPath)) {
-        $findings = scanJsonFile_check($footerPath, 'footer');
+        $findings = scanJsonFile_check($footerPath, 'footer', $languages);
         $allFindings = array_merge($allFindings, $findings);
         $scannedFiles['footer'] = true;
     }
@@ -126,7 +124,7 @@ function __command_checkStructureMulti(array $params = [], array $urlParams = []
         $componentFiles = glob($componentsDir . '/*.json');
         foreach ($componentFiles as $componentFile) {
             $componentName = basename($componentFile, '.json');
-            $findings = scanJsonFile_check($componentFile, "component:{$componentName}");
+            $findings = scanJsonFile_check($componentFile, "component:{$componentName}", $languages);
             $allFindings = array_merge($allFindings, $findings);
             $scannedFiles['components'][] = $componentName;
         }

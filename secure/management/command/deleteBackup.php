@@ -8,7 +8,7 @@
  * @route /management/deleteBackup
  * @auth required
  * @param string $backup Required - backup name (timestamp folder)
- * @param string $name Optional - project name (defaults to active project)
+ * @param string $name Optional echo of the project id in the URL
  * @return ApiResponse Delete result info
  */
 

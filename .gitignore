@@ -151,7 +151,6 @@ secure/management/config/upload-throttle.json.*
 secure/admin/config/api-secrets.php.*
 secure/admin/config/oauth-secrets.php.*
 secure/projects/quicksite/data/oauth-secrets.json.*
-secure/projects/quicksite/config/members.json.*
 
 # ...but the shipped TEMPLATES are a suffix of the same names and must stay
 # tracked. This re-include has to come after the patterns above, and it works
@@ -176,13 +175,9 @@ secure/admin/config/oauth-secrets.php
 # accidentally leak at commit time.
 secure/projects/quicksite/data/oauth-secrets.json
 
-# Per-project membership/access file. Install-local — references userIds
-# of this installation's accounts, meaningless on any other.
-# The secure/projects/* tree is gitignored EXCEPT the quicksite starter template,
-# so re-ignore the template's members.json explicitly (like oauth-secrets above).
-# The .lock sibling is qs_members_mutate's flock sidecar.
-secure/projects/quicksite/config/members.json
-secure/projects/quicksite/config/members.json.lock
+# Local settings written into the starter project by the panel.
+secure/projects/quicksite/config/
+secure/projects/quicksite/data/api-endpoints.json
 
 # The template's config lock (qs_config_lock()): an empty file every writer of
 # config.php locks and none removes, so it stays once the template's settings

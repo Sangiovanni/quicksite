@@ -773,7 +773,7 @@ panel names it. Each is optional.
 | `forbiddenProperties` | A step whose `styles` declare one of these is left out, whatever the case of its name. An object's values are read as declarations too, and a property name with anything but letters, digits, `-` and `_` (an escape, say) is refused, as a browser could read it as one of these. | `["display", "position"]` |
 
 #### `steps` (array)
-For manual workflows. A step names its command and parameters. The server takes the method from the command's `help` entry. A `method` field in a workflow or in an AI answer is ignored. The runner sends `GET` parameters in the address and other methods' JSON parameters in the body.
+For manual workflows. A step names its command and puts every argument in `params`, including arguments the command reads from its path. The server takes the method, path parameter order and encoding from the command's `help` entry. It ignores top-level `method`, `pathParams` and `urlParams` on authored steps and AI answers. The runner encodes the path values as the command console does, then sends the remaining arguments in the query for `GET` or the JSON body for other methods. A path value that is one dot or two dots, or holds one of them between slashes, is refused before anything is sent, and the step fails with the reason: a browser takes such a part out of an address, so the request would name another command. A resumed run refreshes its request shape from the server.
 
 Each step:
 

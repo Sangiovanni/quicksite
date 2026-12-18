@@ -1959,7 +1959,7 @@
     }
 
     // =========================================================================
-    // Import / Export — two-step flow (paste → detect+convert → preview → confirm)
+    // Import — paste JSON, review the converted draft, then confirm
     // =========================================================================
 
     // Holds the parsed/converted payload between the two screens.

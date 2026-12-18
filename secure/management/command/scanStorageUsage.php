@@ -4,13 +4,12 @@
  * reconcile them against the declared registry.
  *
  * @method GET
- * @route  /management/scanStorageUsage
+ * @route  /management/p/<projectId>/scanStorageUsage
  * @auth   required (read permission)
  *
- * The triggered, warn-style check (NOT blocking) that surfaces undeclared
- * keys + dangling reads. Walks structures (data-storage-* attrs +
- * saveToken/store/clearToken chains), api-endpoints auth sources, and
- * state-store init. See storageScanHelpers.php.
+ * Reports undeclared keys and dangling reads. Scans structures, handler
+ * chains, API endpoint auth sources and state-store initial values through
+ * storageScanHelpers.php.
  *
  * @return ApiResponse 200 { buckets: {ok, incomplete, dangling_read, orphan}, counts }
  */

@@ -2050,10 +2050,13 @@
                     
                     navigateToFirstPage();
 
-                    // Show warnings if any
-                    const warnings = result.data?.data?.warnings;
-                    if (warnings && warnings.length > 0) {
-                        showToast(QSPanelWords.t('preview.componentDeleted') + ' ⚠️ ' + warnings.join(', '), 'warning');
+                    const usages = result.data?.data?.usages;
+                    const places = (usages?.pages || []).map(page =>
+                        QSPanelWords.t('preview.componentUsagePage', { name: page.name }));
+                    if (usages?.menu) places.push(QSPanelWords.t('preview.componentUsageMenu'));
+                    if (usages?.footer) places.push(QSPanelWords.t('preview.componentUsageFooter'));
+                    if (places.length) {
+                        showToast(QSPanelWords.t('preview.componentDeletedUsed', { places: QSPanelWords.list(places) }), 'warning');
                     } else {
                         showToast(QSPanelWords.t('preview.componentDeleted'), 'success');
                     }

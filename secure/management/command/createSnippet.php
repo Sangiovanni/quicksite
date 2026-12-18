@@ -12,7 +12,7 @@
  * @param string $description Optional - Description text
  * @param object $structure Required - Structure JSON (like components)
  * @param object $translations Optional - Translation keys by language
- * @param string $project Optional - Project name (defaults to active project)
+ * @param string $project Optional echo of the project id in the URL
  * @param string $scope Optional - 'project' (default) or 'personal' (the caller's
  *               own library, reusable across THEIR projects). Any other value is
  *               refused.

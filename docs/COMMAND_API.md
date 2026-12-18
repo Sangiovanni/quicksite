@@ -291,7 +291,7 @@ A snippet is a reusable chunk of page structure — a nav bar, a card, a contact
 | `"personal"` | Saved to your own library, reusable across your projects. |
 | anything else | Refused: `400 validation.invalid_value`. |
 
-Reads resolve **most specific first**: the targeted project, then your own personal library, then core. A project snippet therefore shadows a personal one of the same name, and a personal one shadows a core one. `listSnippets` returns all three sets together with each row tagged by the tier it came from, plus per-tier counts. `deleteSnippet` looks in the project and then in your own library; core snippets are never deletable, and an id a core snippet holds is refused (`403 snippets.cannot_delete_core`) even where the project or your library holds a snippet of that id.
+Reads resolve **most specific first**: the targeted project, then your own personal library, then core. A project snippet therefore shadows a personal one of the same name, and a personal one shadows a core one. `listSnippets` returns all three sets together with each row tagged by the tier it came from, plus per-tier counts. `deleteSnippet` uses that same order. It deletes the project or personal snippet it finds first. An id that resolves to core returns `403 snippets.cannot_delete_core`.
 
 Creating a snippet whose id already exists is refused, but the check only ever looks at the targeted project and your own library — never at anyone else's. Reporting a collision against a stranger's snippet would answer "does this person have a snippet called X", which is not a question the API should answer.
 

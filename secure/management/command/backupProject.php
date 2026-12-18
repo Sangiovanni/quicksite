@@ -12,7 +12,7 @@
  * @method POST
  * @route /management/backupProject
  * @auth required
- * @param string $name Optional - project name (defaults to active project)
+ * @param string $name Optional echo of the project id in the URL
  * @param int $max_backups Optional - maximum backups to keep (default: 5, 0 = unlimited)
  * @return ApiResponse Backup info with path, size, and backup count
  */

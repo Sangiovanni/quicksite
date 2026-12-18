@@ -300,6 +300,7 @@
             QSDom.el('div', { class: 'privacy-form__actions' }, [saveBtn]),
         ])), opts.command));
         saveBtn.addEventListener('click', async function () {
+            var focusBack = QSDom.rememberFocus(saveBtn);
             form.error('');
             saveBtn.disabled = true;
             var done = false;
@@ -309,11 +310,13 @@
                 form.error((e && e.message) || QSPanelWords.t('privacy.errors.network'));
             }
             saveBtn.disabled = false;
-            if (!done) return;
-            form.discarded = true;
-            delete state.drafts[opts.key];
-            await refresh();
-            QuickSiteUtils.showToast(QSPanelWords.t('privacy.settings.saved'), 'success');
+            if (done) {
+                form.discarded = true;
+                delete state.drafts[opts.key];
+                await refresh();
+                QuickSiteUtils.showToast(QSPanelWords.t('privacy.settings.saved'), 'success');
+            }
+            if (document.activeElement === document.body) focusBack.restore();
         });
         if (typeof opts.canSave === 'function') {
             saveBtn.disabled = !opts.canSave();

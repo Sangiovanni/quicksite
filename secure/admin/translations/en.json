@@ -86,6 +86,7 @@
             "incomplete": "The request did not complete.",
             "unreadable": "The server answered HTTP {status} with a response QuickSite could not read. It came from the web server or a proxy rather than from QuickSite itself.",
             "noToken": "No authentication token",
+            "addressRefused": "Nothing was sent: a value that goes into the command's address cannot be “.” or “..”, nor hold one of them between slashes.",
             "network": "Network error",
             "uploadFailed": "Upload failed",
             "notAccount": "The server answered this request with something other than an account response. Nothing was changed. Reload the page and try again."
@@ -2839,6 +2840,10 @@
         "componentNameExists": "A component with this name already exists.",
         "deleteComponent": "Delete",
         "componentDeleted": "Component deleted",
+        "componentDeletedUsed": "Component deleted. References remain in {places}.",
+        "componentUsagePage": "the page “{name}”",
+        "componentUsageMenu": "the menu",
+        "componentUsageFooter": "the footer",
         "componentDeleteFailed": "Failed to delete component",
         "deleteLastTextWarning": "This is the last element containing text content. Deleting it will create a text-less component (styling shape only). The resulting element must have dimensions set via CSS to remain visible.\n\nContinue?",
         "iframeWarningText": "An embed on this page comes from a site this installation's embed policy does not list, so it runs with the strictest limits and may stay empty.",

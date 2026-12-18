@@ -571,6 +571,7 @@ class WorkflowManager {
                     $resolvedStep = [
                         'command' => $step['command'],
                         'method' => $this->stepMethod($step['command']),
+                        'pathParams' => $this->stepPathParams($step['command']),
                         'params' => $resolvedParams
                     ];
                     
@@ -995,6 +996,7 @@ class WorkflowManager {
             $step = [
                 'command' => $command,
                 'method' => $this->stepMethod($command),
+                'pathParams' => $this->stepPathParams($command),
                 'params' => is_array($entry['params'] ?? null) ? $entry['params'] : [],
             ];
             foreach (['abortOnFail', 'retryOn', 'maxRetries', 'retryDelayMs'] as $prop) {
@@ -1230,6 +1232,7 @@ class WorkflowManager {
             $resolvedStep = [
                 'command' => $step['command'],
                 'method' => $this->stepMethod($step['command']),
+                'pathParams' => $this->stepPathParams($step['command']),
                 'params' => $resolvedParams
             ];
             
@@ -2511,6 +2514,24 @@ class WorkflowManager {
     /** The declared method for a step. An unknown command still goes to the dispatcher for its refusal. */
     public function stepMethod(string $command): string {
         return $this->resolveHelpForCommand($command)['method'] ?? 'POST';
+    }
+
+    /** Ordered path fields and their encoding, from help's path metadata or its braced parameter names. */
+    public function stepPathParams(string $command): array {
+        $help = $this->resolveHelpForCommand($command);
+        $fields = $help['path_parameters'] ?? [];
+        if (!isset($help['path_parameters'])) {
+            foreach (array_keys($help['parameters'] ?? []) as $key) {
+                if (preg_match('/^\{([^{}?]+)\??\}$/D', $key, $matches)) {
+                    $fields[$matches[1]] = 'segments';
+                }
+            }
+        }
+        $parts = [];
+        foreach ($fields as $name => $encoding) {
+            $parts[] = ['name' => $name, 'encoding' => $encoding];
+        }
+        return $parts;
     }
 
     /**

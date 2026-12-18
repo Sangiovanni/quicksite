@@ -9,7 +9,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
  * @auth required
  * @permission content.read
  * @param string $id Required - Snippet ID
- * @param string $project Optional - Project name (defaults to active project)
+ * @param string $project Optional echo of the project id in the URL
  * 
  * Returns full snippet data including structure, translations, and CSS.
  * Searches project snippets first, then falls back to core snippets.

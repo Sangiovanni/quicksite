@@ -220,6 +220,32 @@ window.QuickSiteAPI = (function() {
         };
     }
 
+    // A part that is one or two dots, between slashes or at either end, as written or encoded.
+    const DOT_PART = /(?:^|[\\/])(?:\.|%2e){1,2}(?=[\\/?#]|$)/i;
+
+    /**
+     * The address a command is sent to, for everything here that sends one, or the refusal that answers
+     * in its place: no project to send it for, or a value with a part of one or two dots. A browser takes
+     * such a part out of an address before it sends the request, which would then name another command
+     * than the one asked for, and checked.
+     *
+     * @param {string} command
+     * @param {Array} urlParams - the parts after the command's name, encoded as they are sent
+     * @param {string} [project] - the project it is sent for (else the panel's default)
+     * @returns {{url: string}|{refusal: {ok: boolean, status: number, data: Object}}}
+     */
+    function commandAddress(command, urlParams, project) {
+        const commandPath = buildCommandPath(command, project);
+        if (commandPath === null) {
+            return { refusal: noProjectError(command) };
+        }
+        const parts = urlParams.join('/');
+        if (DOT_PART.test(parts)) {
+            return { refusal: clientError('client.address_refused', QSPanelWords.t('common.request.addressRefused'), 0) };
+        }
+        return { url: `${config.apiBase}/${commandPath}` + (urlParams.length > 0 ? '/' + parts : '') };
+    }
+
     // Read a response body WITHOUT assuming the server produced JSON.
     //
     // Not every answer to a QuickSite request comes from QuickSite. Anything in
@@ -383,14 +409,11 @@ window.QuickSiteAPI = (function() {
 
         // Build URL — project-scoped commands carry the '/p/<projectId>/' marker;
         // opts.project targets a specific project for this call (else the panel default).
-        const commandPath = buildCommandPath(command, opts.project);
-        if (commandPath === null) {
-            return noProjectError(command);
+        const address = commandAddress(command, urlParams, opts.project);
+        if (address.refusal) {
+            return address.refusal;
         }
-        let url = `${config.apiBase}/${commandPath}`;
-        if (urlParams.length > 0) {
-            url += '/' + urlParams.join('/');
-        }
+        let url = address.url;
 
         // Add query parameters
         if (Object.keys(queryParams).length > 0) {
@@ -525,14 +548,11 @@ window.QuickSiteAPI = (function() {
             return clientError('client.no_token', QSPanelWords.t('common.request.noToken'), 401);
         }
 
-        const commandPath = buildCommandPath(command, opts.project);
-        if (commandPath === null) {
-            return noProjectError(command);
+        const address = commandAddress(command, urlParams, opts.project);
+        if (address.refusal) {
+            return address.refusal;
         }
-        let url = `${config.apiBase}/${commandPath}`;
-        if (urlParams.length > 0) {
-            url += '/' + urlParams.join('/');
-        }
+        let url = address.url;
         const searchParams = new URLSearchParams();
         for (const [key, value] of Object.entries(queryParams)) {
             if (value !== null && value !== undefined && value !== '') {
@@ -620,17 +640,13 @@ window.QuickSiteAPI = (function() {
         }
 
         // Project-scoped commands (uploadAsset) carry the '/p/<projectId>/' marker
-        const commandPath = buildCommandPath(command);
-        if (commandPath === null) {
-            return noProjectError(command);
-        }
-        let url = `${config.apiBase}/${commandPath}`;
-        if (urlParams.length > 0) {
-            url += '/' + urlParams.join('/');
+        const address = commandAddress(command, urlParams);
+        if (address.refusal) {
+            return address.refusal;
         }
 
         try {
-            const response = await watchedFetch(url, {
+            const response = await watchedFetch(address.url, {
                 method: 'POST',
                 credentials: 'same-origin', // the session cookie is the credential
                 headers: {
@@ -1196,6 +1212,22 @@ window.QuickSiteAPI = (function() {
         });
     }
 
+    /** Send a resolved workflow step using the server's ordered path fields and declared method. */
+    function requestWorkflowStep(step) {
+        const params = { ...step.params };
+        const path = [];
+        for (const { name, encoding } of step.pathParams || []) {
+            const value = params[name];
+            delete params[name];
+            if (value !== undefined && value !== null && value !== '') {
+                path.push(window.QuickSiteAdmin.urlSegments(value, encoding));
+            }
+        }
+        const read = step.method === 'GET';
+        return window.QuickSiteAdmin.apiRequest(step.command || step.name, step.method,
+            read ? null : params, path, read ? params : {});
+    }
+
     // ============================================
     // Public API
     // ============================================
@@ -1220,6 +1252,7 @@ window.QuickSiteAPI = (function() {
 
         // API Methods
         request,
+        requestWorkflowStep,
         upload,
         // Commands that answer BYTES rather than a JSON envelope
         // (downloadBuild, downloadExport). See the note on downloadFile: a

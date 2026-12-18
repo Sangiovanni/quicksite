@@ -3142,7 +3142,10 @@ window.PreviewAiTools = (function () {
             // Kept steps take the place of their phase's steps: the rest of the phase they stopped in.
             if (keptSteps && run.plan[run.first]) {
                 var steps = keptSteps.map(function (step, index) {
-                    return Object.assign({}, step, { method: plan.keptMethods[index] });
+                    return Object.assign({}, step, {
+                        method: plan.keptMethods[index],
+                        pathParams: plan.keptPathParams[index]
+                    });
                 });
                 run.plan[run.first] = Object.assign({}, run.plan[run.first],
                     { steps: steps, effects: opts.resume.effects || [], kept: true });
@@ -4070,10 +4073,7 @@ window.PreviewAiTools = (function () {
     async function _executeOneCommand(cmd) {
         var commandName = cmd.command || cmd.name;
         if (!commandName) return { ok: false, status: 0, error: _t('workflowsStepMissingCommand') };
-        var params = cmd.params || {};
-        var res = cmd.method === 'GET'
-            ? await window.QuickSiteAdmin.apiRequest(commandName, cmd.method, null, [], params)
-            : await window.QuickSiteAdmin.apiRequest(commandName, cmd.method, params);
+        var res = await window.QuickSiteAPI.requestWorkflowStep(cmd);
         var data = res.data || {};
         if (res.status === 429 && data.code === 'quota.rate_limited') {
             return {

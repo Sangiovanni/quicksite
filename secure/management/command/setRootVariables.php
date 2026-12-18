@@ -125,7 +125,7 @@ if (!file_exists($styleFile)) {
         ->send();
 }
 
-$lock = cssAcquireLock($styleFile);
+$lock = cssAcquireLock();
 if ($lock === null) {
     ApiResponse::create(500, 'server.lock_failed')
         ->withMessage('Could not acquire file lock')

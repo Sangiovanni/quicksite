@@ -17483,3 +17483,27 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: Per-field sharing would give authors two meanings for the same expose map. Changing the default for an omitted setting would change existing pages and command clients.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A workflow step takes its command's path arguments (locked 2026-12-18)
+
+**Decision**: The server supplies each step's ordered path fields and encoding from the command's help. The step's arguments all come from its `params` object. The panel uses the console's encoder for both workflow runners.
+
+**Reasoning**: The command declaration already specifies how to call the command. Braced parameter names serve ordinary commands, and ordered metadata describes exceptions such as an optional API id before an endpoint id and the double encoding for a CSS selector.
+
+**Alternatives considered**: Authors or models could supply the path shape themselves. Parsing help examples would also duplicate the declaration in prose and depend on incidental formatting.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### Stylesheet writers share a lock within the installation (locked 2026-12-18)
+
+**Decision**: The commands that write a stylesheet hold one exclusive file lock at `<secure>/logs/.style-write.lock` across their read and write. The lock persists for the installation's lifetime outside public files and project data.
+
+**Reasoning**: A writer and every waiter open the same file. Removing a lock when releasing it could leave one writer on the old file while another locks a new one. The installation lock is independent of project deletion and is outside exports, clones, backups and builds. Two unrelated stylesheet writes in the same installation wait for each other.
+
+**Alternatives considered**: A temporary lock per stylesheet accumulates files for deleted projects. A lock stored with each project would require every copier to exclude it and would need coordination with project deletion.
+
+**Source**: the 1.0.0 line.

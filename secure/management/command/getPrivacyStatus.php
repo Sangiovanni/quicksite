@@ -3,7 +3,7 @@
  * getPrivacyStatus Command — full privacy-helper state for /admin/privacy.
  *
  * @method GET
- * @route  /management/getPrivacyStatus
+ * @route  /management/p/<projectId>/getPrivacyStatus
  * @auth   required (read permission)
  *
  * Joins the privacy registry (collected data, declared servers, the page's settings, its route) with the live API
