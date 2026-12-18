@@ -4,7 +4,7 @@
  * which mode it wants (templates/partials/mode-chooser.php).
  *
  * Each entry names its page, its words, its icon, the commands a role must hold for the menu to show it
- * (`requires`, the same `data-requires-command` filter the panel has always run once permissions load),
+ * (`requires`, drawn as the panel's mark, adminRequires(), hidden from the first frame for a role without them),
  * a deployer's switch that can take it off this installation (`offered`), and whether the simple menu
  * shows it (`simple`). An entry without `simple` is advanced: a page added to the menu later stays out of
  * the simple menu until this definition names it.
@@ -15,8 +15,8 @@
  * The deployer's switches are the same kind of thing (see consolePolicy.php): they remove reach, not access.
  *
  * Groups: a group the menu would draw with no entry left (after the role and the mode) is not drawn, and a
- * group with one entry left is drawn as that entry, a plain link (admin.js, applyMenuGroups()). A group's
- * `active` lists the pages that light it.
+ * group with one entry left is drawn as that entry, a plain link (layout.php as the page is drawn; admin.js,
+ * applyMenuGroups(), after a switch of mode). A group's `active` lists the pages that light it.
  */
 
 require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
@@ -150,7 +150,7 @@ if (!function_exists('qs_admin_menu_drawn')) {
     /**
      * The menu as this installation draws it: every entry its deployer offers, in order, a group with none left
      * dropped. Each entry and group gains `simple` (a group is simple when one of its entries is). Nothing
-     * here reads the account: the role filter runs in the browser, and the mode is a class on the page, so
+     * here reads the account: layout.php marks what the person may not run as it draws, and the mode is a class on the page, so
      * the same menu serves both modes and a switch needs no reload.
      *
      * @return list<array<string, mixed>>

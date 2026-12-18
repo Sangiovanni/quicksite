@@ -220,6 +220,20 @@ window.QuickSiteUtils = (function() {
     }
 
     /**
+     * A role in the one chip every page shows it in: its name, in the colour the stylesheet gives its id
+     * (members-admin.css, .members-role-chip--<id>), neutral for an id it has none for; '?' where no role is told.
+     *
+     * @param {string|null} id  the role's id
+     * @returns {HTMLElement}
+     */
+    function roleChip(id) {
+        return QSDom.el('span', {
+            class: 'members-role-chip members-role-chip--' + String(id || ''),
+            text: id ? roleName(id) : '?'
+        });
+    }
+
+    /**
      * What qs.js puts before a declared storage key: `qsp_<project>_`, the edited
      * project's. Kept in step with QS_STORAGE_PREFIX + _storageKey() in
      * secure/src/runtime/qs.js. The declared id is the identity everywhere in this
@@ -848,8 +862,9 @@ window.QuickSiteUtils = (function() {
         // The panel-wide words layout.php ships (the searchable select reads its own here)
         tCommon,
 
-        // A role's name: a built-in role's word, an added role's id
+        // A role: its name (a word of the panel, else its id) and the chip that shows it
         roleName,
+        roleChip,
 
         // A storage key's fixed prefix: its text and its chip
         storageKeyPrefix,

@@ -4,11 +4,9 @@
  *
  * The membership management surface for the EDITED project (the header
  * picker's project — the page banner re-states which project is being
- * worked on). Audience is EVERY member rank: all ranks see the roster
- * (getProjectRoster) and may propose (proposeMember); the queue / invite /
- * join-policy zones render for admin+owner, the transfer zone for the owner
- * (server-side branch on the caller's role; the management API re-authorizes
- * every call regardless).
+ * worked on). Each section is drawn for somebody who may run its command, by
+ * the page's one list (adminMayRun(), AdminHelper.php); the management API
+ * re-authorizes every call regardless.
  *
  * Lean PHP shell: banner + section shells + form skeletons live here; all
  * dynamic rows and confirm modals are rendered by members.js (createElement +
@@ -18,37 +16,34 @@
 $baseUrl = rtrim(BASE_URL, '/');
 
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-$__myUserId = (string) qs_caller_id();
-$__project  = (string)($router->getCurrentProject() ?? '');
-$__myRole   = $router->getTokenRole();          // role on the EDITED project
-$__myRank   = roleRank((string)$__myRole);      // 0 when not a member
-$__isAdmin  = $__myRank >= 5;
-$__isOwner  = isOwnerRole($__myRole);
+$__project = (string)($router->getCurrentProject() ?? '');
+$__myRole  = adminAccess()['role'];             // role on the EDITED project
 
-// Role → rank map for the client-side pickers ("strictly below my rank" for
-// invite/changeRole; "below owner" for propose). The server re-checks every rank
-// rule in-lock anyway.
-$__roleRanks = roleRanks();
+// The roles this person may give, those they may propose somebody for, and those a
+// former owner may keep after a transfer: what the pickers offer, and which rows
+// get their buttons. The server re-checks every rule in-lock anyway.
+$__roles = roleChoices($__myRole);
 
-// join_policy for the admin-only policy zone — read server-side
-// from members.json (no API read surface for join_policy exists, deliberately:
-// the page renders on the same engine). Emitted ONLY for admin/owner, the
-// setJoinPolicy audience.
-$__joinPolicy = null;
-if ($__isAdmin && $__project !== '') {
-    $__membersData = loadProjectMembers($__project);
-    $__joinPolicy = $__membersData['join_policy'] ?? 'closed';
-}
+// Inviting offers a role below one's own: somebody in the lowest has none to offer,
+// whatever their commands, so no form would ever send one.
+$__mayInvite = adminMayRun('inviteMember') && $__roles['grant'] !== [];
+
+// join_policy for its own section — read server-side from members.json (no API
+// read surface for join_policy exists, deliberately: the page renders on the same
+// engine), and ONLY for somebody who may run setJoinPolicy.
+$__joinPolicy = adminMayRun('setJoinPolicy')
+    ? (loadProjectMembers($__project)['join_policy'] ?? 'closed')
+    : null;
 ?>
 
 <script>
-window.QS_MEMBERS_CONFIG = {
-    project: <?= qs_inline_script_json($__project) ?>,
-    myUserId: <?= qs_inline_script_json($__myUserId) ?>,
-    myRank: <?= (int)$__myRank ?>,
-    roleRanks: <?= qs_inline_script_json($__roleRanks) ?>,
-    joinPolicy: <?= qs_inline_script_json($__joinPolicy) ?>
-};
+window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
+    'project' => $__project,
+    'myUserId' => (string) qs_caller_id(),
+    'joinPolicy' => $__joinPolicy,
+    // grant, propose and keep; `former` is the one of `keep` the transfer selects first.
+    'roles' => $__roles + ['former' => formerOwnerRole()],
+]) ?>;
 </script>
 <?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/members.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/members.js') ?>"></script>
@@ -84,7 +79,8 @@ window.QS_MEMBERS_CONFIG = {
      members-badge.js's per-project numbers; hidden when none waits. -->
 <div class="admin-alert admin-alert--warning members-elsewhere" id="members-elsewhere" role="status" hidden></div>
 
-<!-- Roster — every member rank -->
+<?php if (adminMayRun('getProjectRoster')): ?>
+<!-- Roster -->
 <section class="admin-section" id="members-roster-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.roster.title')) ?> <span class="members-count-chip" id="members-roster-count" hidden>0</span></h2>
     <div class="admin-card">
@@ -93,10 +89,11 @@ window.QS_MEMBERS_CONFIG = {
         </div>
     </div>
 </section>
+<?php endif; ?>
 
-<?php if ($__isAdmin): ?>
-<!-- Pending queue — admin/owner (listMembers audience) -->
-<section class="admin-section" id="members-queue-section" data-requires-command="listMembers">
+<?php if (adminMayRun('listMembers')): ?>
+<!-- Pending queue -->
+<section class="admin-section" id="members-queue-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.queue.title')) ?> <span class="members-count-chip" id="members-queue-count" hidden>0</span></h2>
     <div class="admin-card">
         <div class="admin-card__body members-list" id="members-queue">
@@ -104,9 +101,11 @@ window.QS_MEMBERS_CONFIG = {
         </div>
     </div>
 </section>
+<?php endif; ?>
 
-<!-- Invite — admin/owner -->
-<section class="admin-section" id="members-invite-section" data-requires-command="inviteMember">
+<?php if ($__mayInvite): ?>
+<!-- Invite -->
+<section class="admin-section" id="members-invite-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.invite.title')) ?></h2>
     <div class="admin-card">
         <div class="admin-card__body">
@@ -149,23 +148,18 @@ window.QS_MEMBERS_CONFIG = {
 </section>
 <?php endif; ?>
 
-<!-- Propose — the sponsor lane, for every rank EXCEPT the owner.
-     The owner is the top validator: a proposal of theirs would only ever be
-     approved by themselves, so the lane is pure ceremony for them (they can
-     inviteMember every role they could propose). An ADMIN still needs it —
-     proposeMember caps at the sponsor's OWN rank (<=) while inviteMember
-     requires strictly-below, so proposing a fellow ADMIN is how an admin asks
-     the owner to sign off on a peer-rank member. -->
-<?php if (!$__isOwner): ?>
-<section class="admin-section" id="members-propose-section" data-requires-command="proposeMember">
+<!-- Propose — the sponsor lane, drawn while there is a role this person may
+     propose somebody for and not give directly. proposeMember caps at the
+     sponsor's OWN role while inviteMember asks for one strictly below it, so a
+     proposal is how somebody asks those above them to sign off on a peer. Who may
+     give every role they could propose needs no such lane: their proposal would
+     only ever be approved by themselves. -->
+<?php if (adminMayRun('proposeMember') && array_diff($__roles['propose'], $__roles['grant']) !== []): ?>
+<section class="admin-section" id="members-propose-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.propose.title')) ?></h2>
     <div class="admin-card">
         <div class="admin-card__body">
-            <?php if ($__isAdmin): ?>
-            <p class="admin-hint"><?= adminEscape(__admin('members.propose.hintAdmin')) ?></p>
-            <?php else: ?>
-            <p class="admin-hint"><?= adminEscape(__admin('members.propose.hint')) ?></p>
-            <?php endif; ?>
+            <p class="admin-hint"><?= adminEscape(__admin($__mayInvite ? 'members.propose.hintInvite' : 'members.propose.hint')) ?></p>
             <div class="members-contacts" id="propose-contacts" hidden>
                 <h3 class="members-contacts__title" id="propose-contacts-title"><?= adminEscape(__admin('members.contacts.title')) ?></h3>
                 <p class="admin-hint"><?= adminEscape(__admin('members.contacts.hint')) ?></p>
@@ -201,9 +195,9 @@ window.QS_MEMBERS_CONFIG = {
 </section>
 <?php endif; ?>
 
-<?php if ($__isAdmin): ?>
-<!-- Join policy — admin/owner -->
-<section class="admin-section" id="members-policy-section" data-requires-command="setJoinPolicy">
+<?php if (adminMayRun('setJoinPolicy')): ?>
+<!-- Join policy -->
+<section class="admin-section" id="members-policy-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.policy.title')) ?></h2>
     <div class="admin-card">
         <div class="admin-card__body">
@@ -226,9 +220,9 @@ window.QS_MEMBERS_CONFIG = {
 </section>
 <?php endif; ?>
 
-<?php if ($__isOwner): ?>
-<!-- Transfer ownership — owner only -->
-<section class="admin-section" id="members-transfer-section" data-requires-command="transferOwnership">
+<?php if (adminMayRun('transferOwnership')): ?>
+<!-- Transfer ownership -->
+<section class="admin-section" id="members-transfer-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.transfer.title')) ?></h2>
     <div class="admin-card members-danger-zone">
         <div class="admin-card__body">

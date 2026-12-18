@@ -28,7 +28,7 @@ $baseUrl = rtrim(BASE_URL, '/');
     </div>
 
     <!-- Upload Zone: for a role that can upload -->
-    <section class="admin-card" data-requires-command="uploadAsset">
+    <section class="admin-card"<?= adminRequires('uploadAsset') ?>>
         <div class="admin-card__header">
             <h2 class="admin-card__title">
                 <svg class="admin-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -91,7 +91,7 @@ $baseUrl = rtrim(BASE_URL, '/');
                     <div class="asset-edit-area__info" id="asset-edit-info"></div>
                     <!-- A picture's alt text, per language of the PROJECT (never the panel's); its key stays out of sight.
                          assets.js fills the selector and shows the group for a picture only. -->
-                    <div class="admin-form-group" id="asset-edit-alt-group" data-requires-command="setTranslationKeys,deleteTranslationKeys,editAsset" hidden>
+                    <div class="admin-form-group" id="asset-edit-alt-group"<?= adminRequires('setTranslationKeys', 'deleteTranslationKeys', 'editAsset') ?> hidden>
                         <label class="admin-label" for="asset-edit-alt"><?= adminEscape(__admin('media.altLabel')) ?></label>
                         <div class="asset-edit-area__alt-row">
                             <select class="admin-select asset-edit-area__lang" id="asset-edit-alt-lang" aria-label="<?= adminAttr(__admin('media.altLanguage')) ?>" title="<?= adminAttr(__admin('media.altLanguage')) ?>"></select>
@@ -99,11 +99,11 @@ $baseUrl = rtrim(BASE_URL, '/');
                         </div>
                         <p class="admin-hint" id="asset-edit-alt-hint"></p>
                     </div>
-                    <div class="admin-form-group" data-requires-command="editAsset">
+                    <div class="admin-form-group"<?= adminRequires('editAsset') ?>>
                         <label class="admin-label" for="asset-edit-description"><?= adminEscape(__admin('media.descriptionLabel')) ?></label>
                         <textarea class="admin-input asset-edit-description" id="asset-edit-description" placeholder="<?= adminAttr(__admin('media.descriptionLongPlaceholder')) ?>" maxlength="500" rows="3" autocomplete="off"></textarea>
                     </div>
-                    <div class="asset-edit-area__actions" data-requires-command="editAsset">
+                    <div class="asset-edit-area__actions"<?= adminRequires('editAsset') ?>>
                         <button type="button" class="admin-btn admin-btn--primary" id="asset-edit-save"><?= adminEscape(__admin('media.saveChanges')) ?></button>
                         <span class="asset-edit-area__status" id="asset-edit-status" role="status"></span>
                     </div>
@@ -121,7 +121,7 @@ $baseUrl = rtrim(BASE_URL, '/');
                 <button class="asset-tabs__tab" data-category="font"><?= adminEscape(__admin('media.tabFont')) ?> <span class="asset-tabs__count" id="count-font">0</span></button>
                 <button class="asset-tabs__tab" data-category="audio"><?= adminEscape(__admin('media.tabAudio')) ?> <span class="asset-tabs__count" id="count-audio">0</span></button>
                 <button class="asset-tabs__tab" data-category="videos"><?= adminEscape(__admin('media.tabVideos')) ?> <span class="asset-tabs__count" id="count-videos">0</span></button>
-                <button type="button" class="asset-tabs__tab asset-tabs__select" id="asset-select-mode" data-requires-command="deleteAsset"><?= adminEscape(__admin('media.selectOff')) ?></button>
+                <button type="button" class="asset-tabs__tab asset-tabs__select" id="asset-select-mode"<?= adminRequires('deleteAsset') ?>><?= adminEscape(__admin('media.selectOff')) ?></button>
             </div>
             <div class="asset-browser__actions">
                 <div class="asset-search">
@@ -149,7 +149,7 @@ $baseUrl = rtrim(BASE_URL, '/');
         </div>
 
         <!-- Batch action bar -->
-        <div class="asset-batch-bar" id="asset-batch-bar" style="display:none" data-requires-command="deleteAsset">
+        <div class="asset-batch-bar" id="asset-batch-bar" style="display:none"<?= adminRequires('deleteAsset') ?>>
             <span id="asset-batch-count"><?= adminEscape(__adminCount('media.selectedCount', 0)) ?></span>
             <div>
                 <button type="button" class="admin-btn" id="asset-batch-select-all"><?= adminEscape(__admin('media.selectAll')) ?></button>

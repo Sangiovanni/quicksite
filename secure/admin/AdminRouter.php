@@ -263,7 +263,7 @@ class AdminRouter {
      * The caller's role in the project they are editing (getCurrentProject()), as its
      * roster holds it, or null for nobody and for a member of nothing.
      *
-     * It is what a page shows of them. What the caller may do is allowedCommands().
+     * It is what a page shows of them. What the caller may do is access().
      */
     public function getTokenRole(): ?string {
         $callerId = qs_caller_id();
@@ -279,7 +279,7 @@ class AdminRouter {
      * the global ones. The user interface's answer (qs_caller_allowed()), asked once for
      * the page and before anything of it is written (dispatch()).
      *
-     * The page gate reads it, and so does what a page draws of the commands it offers.
+     * The page gate reads it, and access() hands it to what the page draws.
      *
      * @return string[]
      */
@@ -287,6 +287,100 @@ class AdminRouter {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
         return $this->allowedCommands ??= qs_caller_allowed(getAllCommands(), $this->getCurrentProject());
     }
+
+    /**
+     * The commands a page asks about in each of the caller's projects, since it speaks of
+     * projects other than the edited one: reading who waits to join (the menu's count) and
+     * reading the build (My memberships' link to the Builds page).
+     */
+    private const COMMANDS_PER_PROJECT = ['listMembers', 'getBuild'];
+
+    /** The ONE list of what the page may say and offer, once asked (access()). */
+    private ?array $access = null;
+
+    /**
+     * The ONE list a page says and offers things by, about the person it is drawn for: the
+     * templates read it (adminAccess(), AdminHelper.php), and the layout puts it in the
+     * page's configuration, where every script reads it (QUICKSITE_CONFIG.access). Nothing
+     * of a page asks the user interface again. It is asked once, before the page's first
+     * byte (render()).
+     *
+     *   commands   the commands they may run, sorted by name: allowedCommands()
+     *   role       their role in the project they edit, or null: what a page shows of them, and what the
+     *              role pickers of the Members page go by (roleChoices()); it allows nothing
+     *   name       their display name, or null when the user interface knows none
+     *   projects   for each of their projects, which of COMMANDS_PER_PROJECT they may run there
+     *
+     * It decides what the panel shows, never what runs: each command checks its caller.
+     *
+     * @return array{commands: list<string>, role: string|null, name: string|null, projects: array<string, list<string>>}
+     */
+    public function access(): array {
+        if ($this->access !== null) {
+            return $this->access;
+        }
+        $callerId = qs_caller_id();
+        $commands = $callerId === null ? [] : $this->allowedCommands();
+        sort($commands);
+        $projects = [];
+        foreach ($this->myProjectIds() as $id) {
+            $projects[$id] = qs_caller_allowed(self::COMMANDS_PER_PROJECT, $id);
+        }
+        return $this->access = [
+            'commands' => $commands,
+            'role'     => $this->getTokenRole(),
+            'name'     => $callerId === null ? null : qs_person_ref($callerId)['name'],
+            'projects' => $projects,
+        ];
+    }
+
+    /** The caller's projects, once read (myProjectIds()). */
+    private ?array $myProjectIds = null;
+
+    /** Whether this request repaired the account's copy of its memberships, or had no need to (repairMemberships()). */
+    private bool $membershipsRepaired = false;
+
+    /**
+     * Repairs the engine's copy of the account's memberships, before anything of the page is
+     * read from it: the project the caller edits, the header's list, the projects access()
+     * asks about. That copy is fast to read; the Dashboard lists every project from its own
+     * members.json (the authority), so its load alone repairs the copy, at most once in
+     * QS_MEMBERSHIP_REPAIR_TTL unless a membership changes, and the whole page agrees with
+     * its own list.
+     */
+    private function repairMemberships(string $callerId): void {
+        if ($this->membershipsRepaired) {
+            return;
+        }
+        $this->membershipsRepaired = true;
+        if ($this->page === 'dashboard') {
+            qs_membership_repair_account($callerId);
+        }
+    }
+
+    /**
+     * The ids of the projects the caller is a member of, from the engine's copy of the
+     * account's memberships (repairMemberships()): what the header's project list holds, and
+     * what access() asks about.
+     *
+     * @return string[]
+     */
+    public function myProjectIds(): array {
+        if ($this->myProjectIds !== null) {
+            return $this->myProjectIds;
+        }
+        $callerId = qs_caller_id();
+        if ($callerId === null) {
+            return $this->myProjectIds = [];
+        }
+        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+        $this->repairMemberships($callerId);
+        return $this->myProjectIds = getUserProjectIds($callerId);
+    }
+
+    /** The project the caller edits, as the request first read it (getCurrentProject()), and whether it was read. */
+    private ?string $currentProject = null;
+    private bool $currentProjectRead = false;
 
     /**
      * The project THIS user is EDITING = their per-user `selected_project`
@@ -304,16 +398,24 @@ class AdminRouter {
      * There is no installation-wide project to fall back to, and inventing one would hand
      * a non-member somebody else's project id. null means "show the empty state".
      *
+     * It is read once and kept for the request: what the caller may run is asked about
+     * this project, so the page that says so is about the same one to its last line.
+     *
      * @return string|null the edited project id, or null if none resolvable
      */
     public function getCurrentProject(): ?string {
+        if ($this->currentProjectRead) {
+            return $this->currentProject;
+        }
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
         $callerId = qs_caller_id();
         if ($callerId !== null) {
-            $proj = resolveDefaultProject($callerId);
-            if ($proj !== null && $proj !== '') return $proj;
+            $this->repairMemberships($callerId);
         }
-        return null; // 0-membership: the panel's empty state
+        $proj = $callerId === null ? null : resolveDefaultProject($callerId);
+        $this->currentProject = $proj === '' ? null : $proj; // null, a member of nothing: the panel's empty state
+        $this->currentProjectRead = true;
+        return $this->currentProject;
     }
 
     /**
@@ -372,8 +474,8 @@ class AdminRouter {
         'translations'   => ['getTranslations'],
         // The `history` category is a right apart, so this is a REAL gate rather
         // than chrome-hiding: somebody without it never receives the page. The nav
-        // entry is filtered separately client-side, which only hides what is
-        // already there; this is what makes the page unreachable.
+        // entry arrives hidden for them, which hides and no more; this is what makes
+        // the page unreachable.
         'history'        => ['getCommandHistory'],
         'optimize'       => ['getStyles', 'editStyles'],
         // 'ai-connections' has no permission gate: it is a UI over
@@ -534,14 +636,9 @@ class AdminRouter {
             $this->redirect('history');
         }
 
-        // What the caller may run, asked here whatever the page: nothing is written yet,
-        // so a fault of the user interface still gets its crash page whole. Then the
-        // page's own gate.
-        if ($this->isAuthenticated()) {
-            $this->allowedCommands();
-            if (!$this->canAccessPage($this->page)) {
-                $this->redirect('dashboard?denied=1');
-            }
+        // The page's own gate, by what the caller may run.
+        if ($this->isAuthenticated() && !$this->canAccessPage($this->page)) {
+            $this->redirect('dashboard?denied=1');
         }
 
         // The visual editor needs a project to edit. An account that is a
@@ -619,7 +716,12 @@ class AdminRouter {
         // Load admin functions
         require_once SECURE_FOLDER_PATH . '/admin/functions/AdminHelper.php';
         require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
-        
+
+        // Everything the page says or offers by who reads it is asked here, whatever the
+        // page, and handed to what draws it. Nothing is written yet, so a fault of the
+        // user interface still gets its crash page whole.
+        adminAccess($this->access());
+
         // Initialize translation helper
         $lang = AdminTranslation::getInstance();
         

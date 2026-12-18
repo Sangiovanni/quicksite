@@ -35,15 +35,15 @@ $baseUrl = rtrim(BASE_URL, '/');
 // redirects rather than opening an editor bound to nothing). isset() only, never
 // a string comparison: the parameter is attacker-controlled and can arrive as an
 // array, and the point of arriving on this page is that the request already went
-// wrong once.
+// wrong once. Creating a project is named as a way out only to somebody who may.
 if (isset($_GET['noproject'])): ?>
 <div class="admin-alert admin-alert--info" style="margin-bottom: var(--space-md);">
-    <?= adminEscape(__admin('dashboard.noProject.notice')) ?>
+    <?= adminEscape(__admin(adminMayRun('createProject') ? 'dashboard.noProject.notice' : 'dashboard.noProject.noticeAsk')) ?>
 </div>
 <?php endif; ?>
 
 <?php
-// The role gate bounces here with ?denied=1; without a notice you would ask for
+// The page gate bounces here with ?denied=1; without a notice you would ask for
 // a page and silently arrive somewhere else. The copy is
 // deliberately generic and never names the page that was refused — telling an
 // account which pages exist is the thing a permission gate is there to avoid.
@@ -55,9 +55,9 @@ if (isset($_GET['denied'])): ?>
 
 <!-- The project you are editing, with its star, and what acts on it: most of this page is about
      it, and a phone's header shows only its first letters. The line is filled by dashboard.js.
-     New Project and Import make another project; every other button acts on this one, and each
-     shows only to a role that may run its command on it. -->
-<div class="dashboard-current" data-requires-command="listProjects">
+     New Project and Import make another project; every other button acts on this one. Each
+     shows only to somebody who may run its command. -->
+<div class="dashboard-current"<?= adminRequires('listProjects') ?>>
     <div class="dashboard-current__info" id="current-project-info">
         <div class="admin-loading">
             <span class="admin-spinner"></span>
@@ -69,7 +69,7 @@ if (isset($_GET['denied'])): ?>
              other action here operates on a project you already have;
              this is the only one a brand-new account can use, so it is
              the one that should read as the thing to do. -->
-        <button type="button" id="btn-create-project" class="admin-btn admin-btn--primary">
+        <button type="button" id="btn-create-project"<?= adminRequires('createProject') ?> class="admin-btn admin-btn--primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
                 <line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>
@@ -77,8 +77,8 @@ if (isset($_GET['denied'])): ?>
             <?= adminEscape(__admin('dashboard.projects.create')) ?>
         </button>
         
-        <!-- Clone Project -->
-        <button type="button" id="btn-clone-project" data-requires-command="cloneProject" class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.cloneTooltip')) ?>">
+        <!-- Clone Project: the copy is a new project, so it needs createProject as well. -->
+        <button type="button" id="btn-clone-project"<?= adminRequires('cloneProject', 'createProject') ?> class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.cloneTooltip')) ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -86,15 +86,15 @@ if (isset($_GET['denied'])): ?>
             <?= adminEscape(__admin('dashboard.projects.clone')) ?>
         </button>
 
-        <!-- Rename Project: renameProject is owner-only. -->
-        <button type="button" id="btn-rename-project" data-requires-command="renameProject" class="admin-btn admin-btn--ghost admin-action admin-action--edit" data-qs-icon="edit"
+        <!-- Rename Project: enabled by dashboard.js once the project is in the caller's list. -->
+        <button type="button" id="btn-rename-project"<?= adminRequires('renameProject') ?> class="admin-btn admin-btn--ghost admin-action admin-action--edit" data-qs-icon="edit"
                 title="<?= adminAttr(__admin('dashboard.projects.renameTooltip')) ?>" aria-label="<?= adminAttr(__admin('dashboard.projects.renameTooltip')) ?>" disabled></button>
 
         <!-- Backup/Restore Group -->
-        <div class="dashboard-current__divider" data-requires-command="backupProject"></div>
+        <div class="dashboard-current__divider"<?= adminRequires('backupProject') ?>></div>
         
         <!-- Backup Project -->
-        <button type="button" id="btn-backup-project" data-requires-command="backupProject" class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.backupTooltip')) ?>">
+        <button type="button" id="btn-backup-project"<?= adminRequires('backupProject') ?> class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.backupTooltip')) ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
                 <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
@@ -103,7 +103,7 @@ if (isset($_GET['denied'])): ?>
         </button>
         
         <!-- Restore Backup -->
-        <button type="button" id="btn-restore-backup" data-requires-command="restoreBackup" class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.restoreTooltip')) ?>">
+        <button type="button" id="btn-restore-backup"<?= adminRequires('restoreBackup') ?> class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.restoreTooltip')) ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
                 <path d="M3 3v5h5"/>
@@ -112,10 +112,10 @@ if (isset($_GET['denied'])): ?>
         </button>
         
         <!-- Export/Import Group -->
-        <div class="dashboard-current__divider" data-requires-command="backupProject"></div>
+        <div class="dashboard-current__divider"<?= adminRequires('backupProject') ?>></div>
         
         <!-- Export Project -->
-        <button type="button" id="btn-export-project" data-requires-command="exportProject" class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.exportTooltip')) ?>">
+        <button type="button" id="btn-export-project"<?= adminRequires('exportProject') ?> class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.exportTooltip')) ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
@@ -124,7 +124,7 @@ if (isset($_GET['denied'])): ?>
         </button>
         
         <!-- Import Project -->
-        <button type="button" id="btn-import-project" class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.importTooltip')) ?>">
+        <button type="button" id="btn-import-project"<?= adminRequires('importProject') ?> class="admin-btn admin-btn--ghost" title="<?= adminAttr(__admin('dashboard.projects.importTooltip')) ?>">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
@@ -250,8 +250,7 @@ if (isset($_GET['denied'])): ?>
                                  whether the next one will still fit. Gated on the same
                                  read the page itself is gated on, so a caller who
                                  cannot open it is not offered the link. -->
-                            <a href="<?= $router->url('builds') ?>" class="manage-space__section-link"
-                               data-requires-command="getBuild"><?= adminEscape(__admin('dashboard.storage.buildsPage')) ?> &rarr;</a>
+                            <a href="<?= $router->url('builds') ?>" class="manage-space__section-link"<?= adminRequires('getBuild') ?>><?= adminEscape(__admin('dashboard.storage.buildsPage')) ?> &rarr;</a>
                         </span>
                         <span class="manage-space__section-count" id="manage-builds-count">--</span>
                     </div>
@@ -294,7 +293,7 @@ if (isset($_GET['denied'])): ?>
         <h2 class="admin-section__title"><?= adminEscape(__admin('dashboard.memberships.title')) ?></h2>
         <div class="dashboard-memberships__links">
             <a href="<?= $router->url('memberships') ?>" class="admin-btn admin-btn--ghost"><?= adminEscape(__admin('nav.memberships')) ?></a>
-            <a href="<?= $router->url('members') ?>" class="admin-btn admin-btn--ghost" data-requires-command="proposeMember"><?= adminEscape(__admin('nav.projectMembers')) ?></a>
+            <a href="<?= $router->url('members') ?>" class="admin-btn admin-btn--ghost"<?= adminRequires('proposeMember') ?>><?= adminEscape(__admin('nav.projectMembers')) ?></a>
         </div>
     </div>
     <div class="admin-figures">
@@ -551,7 +550,7 @@ if (isset($_GET['denied'])): ?>
 </section>
 
 <!-- Site Map -->
-<section class="admin-section" data-requires-command="getSiteMap">
+<section class="admin-section"<?= adminRequires('getSiteMap') ?>>
     <h2 class="admin-section__title"><?= adminEscape(__admin('dashboard.sitemap.title')) ?></h2>
     <div class="admin-card">
         <div class="admin-card__body" id="sitemap-container">

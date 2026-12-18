@@ -8,8 +8,8 @@
     </div>
     <!-- Advanced top row: Source (raw stylesheet editor). Role-gated on
          editStyles and left out of the simple view (editorTools.php, style.source):
-         admin.js filterByPermissions adds .admin-hidden-permission when the user
-         lacks the command. Hidden until Style mode activates (preview.js toggles
+         drawn hidden (data-not-allowed) for somebody who lacks the
+         command. Hidden until Style mode activates (preview.js toggles
          display alongside the tabs row). -->
     <div class="preview-contextual-style-advanced" id="contextual-style-advanced"<?= qs_editor_control_attrs('style.source') ?> style="display: none;">
         <button type="button" class="preview-contextual-style-source-btn" id="contextual-style-source-btn" data-tab="source" title="<?= adminAttr(__admin('preview.styleSourceHint')) ?>">

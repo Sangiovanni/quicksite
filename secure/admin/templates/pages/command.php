@@ -102,16 +102,18 @@ $baseUrl = rtrim(BASE_URL, '/');
     >
 </div>
 
-<!-- Command Categories -->
+<!-- Command Categories: each counts and shows the commands this person may run. The others are drawn hidden, for a
+     search with few results to show greyed (command.js). -->
 <div class="admin-categories" id="command-list">
     <?php foreach ($categories as $categoryKey => $category): ?>
-    <div class="admin-category" data-category="<?= adminAttr($categoryKey) ?>">
+    <?php $runnable = array_filter($category['commands'], static fn (string $name): bool => adminMayRun($name)); ?>
+    <div class="admin-category" data-category="<?= adminAttr($categoryKey) ?>"<?= adminNotAllowed($runnable !== []) ?>>
         <div class="admin-category__header">
             <svg class="admin-category__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <?php echo getCategoryIcon($category['icon']); ?>
             </svg>
             <h3 class="admin-category__title"><?= adminEscape($category['label']) ?></h3>
-            <span class="admin-category__count"><?= count($category['commands']) ?></span>
+            <span class="admin-category__count"><?= count($runnable) ?></span>
             <svg class="admin-category__toggle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 12 15 18 9"/>
             </svg>
@@ -120,7 +122,7 @@ $baseUrl = rtrim(BASE_URL, '/');
             <?php foreach ($category['commands'] as $command): ?>
             <a href="<?= $router->url('command', $command) ?>" 
                class="admin-command-link" 
-               data-command="<?= adminAttr($command) ?>">
+               data-command="<?= adminAttr($command) ?>"<?= adminNotAllowed(adminMayRun($command)) ?>>
                 <span class="admin-command-link__name"><?= adminEscape($command) ?></span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                     <polyline points="9 18 15 12 9 6"/>

@@ -79,27 +79,6 @@ function _renderAlertError(message) {
 }
 
 /**
- * What stands where a command's fields and button would be, for a role that does not grant it:
- * filterByPermissions() hides the form, and the documentation stays beside this. Not a security
- * control: the command refuses the call whoever sends it.
- *
- * @returns {HTMLDivElement}
- */
-function _renderNotPermittedNotice() {
-    const role = QuickSiteAdmin.permissions.role;
-    let reason = QSPanelWords.t('commandForm.notPermitted.noProject');
-    if (role === 'unknown' || role === 'error') {
-        reason = QSPanelWords.t('commandForm.notPermitted.unread');
-    } else if (role) {
-        reason = QSPanelWords.t('commandForm.notPermitted.role', { role: QuickSiteUtils.roleName(role) });
-    }
-    return QSDom.el('div', { class: 'admin-alert admin-alert--warning', id: 'command-not-permitted' }, [
-        QSDom.el('strong', { text: QSPanelWords.t('commandForm.notPermitted.title') }),
-        _renderHint([reason])
-    ]);
-}
-
-/**
  * The picker's value in the field it serves: that field is what the form sends, and its reader can
  * still edit it. A picker emptied empties the field, so no date is sent, and an hour or a minute
  * with no date fills nothing.
@@ -254,34 +233,34 @@ function _renderComponentDataTable(variables, idPrefix, currentData) {
 // Load documentation immediately (init() already waits for DOM ready)
 loadCommandDocumentation();
 
-// A form this role cannot use is hidden: the reason stands in its place.
-(QuickSiteAdmin.permissionsReady || Promise.resolve()).then(() => {
-    const form = document.getElementById('command-form');
-    if (!form || !QuickSiteAdmin.permissions.loaded || QuickSiteAdmin.hasPermission(COMMAND_NAME)) return;
-    form.parentNode.insertBefore(_renderNotPermittedNotice(), form);
-});
-
+/**
+ * The command's documentation, then its form and what helps fill it. For somebody who may not run the
+ * command the page holds no form, and says why in its place (command-form.php): its documentation is
+ * all there is to draw, and no picker asks for a list.
+ */
 async function loadCommandDocumentation() {
+    const hasForm = document.getElementById('command-form') !== null;
+    // Where a failure to read the documentation is said: the form's place, or the documentation's own.
+    const failed = message => {
+        const target = document.getElementById(hasForm ? 'command-params' : 'command-docs');
+        QSDom.clear(target);
+        target.appendChild(_renderAlertError(message));
+    };
     try {
         const result = await QuickSiteAdmin.apiRequest('help', 'GET', null, [COMMAND_NAME]);
         
         if (result.ok && result.data.data) {
             const doc = result.data.data;
-            renderCommandForm(doc);
+            renderCommandHead(doc);
+            if (hasForm) renderCommandForm(doc);
             renderCommandDocs(doc);
             // Initialize enhanced features after form renders
-            await initEnhancedFeatures();
+            if (hasForm) await initEnhancedFeatures();
         } else {
-            const target = document.getElementById('command-params');
-            QSDom.clear(target);
-            target.appendChild(_renderAlertError(QSPanelWords.t('commandForm.errors.docNotFound')));
+            failed(QSPanelWords.t('commandForm.errors.docNotFound'));
         }
     } catch (error) {
-        const target = document.getElementById('command-params');
-        QSDom.clear(target);
-        target.appendChild(_renderAlertError(
-            QSPanelWords.t('commandForm.errors.docLoadFailed', { message: error.message })
-        ));
+        failed(QSPanelWords.t('commandForm.errors.docLoadFailed', { message: error.message }));
     }
 }
 
@@ -4957,9 +4936,8 @@ async function initDeleteTranslationKeysForm() {
     }
 }
 
-function renderCommandForm(doc) {
-    const form = document.getElementById('command-form');
-    const paramsContainer = document.getElementById('command-params');
+/** The page's line about the command, and its method's badge. */
+function renderCommandHead(doc) {
     const descriptionEl = document.getElementById('command-description');
     const methodBadge = document.getElementById('method-badge');
     
@@ -4970,7 +4948,12 @@ function renderCommandForm(doc) {
     const method = doc.method || 'GET';
     methodBadge.textContent = method;
     methodBadge.className = 'badge badge--' + method.toLowerCase();
-    form.dataset.method = method;
+}
+
+function renderCommandForm(doc) {
+    const form = document.getElementById('command-form');
+    const paramsContainer = document.getElementById('command-params');
+    form.dataset.method = doc.method || 'GET';
 
     // Commands that answer BYTES rather than a JSON envelope (downloadBuild,
     // downloadExport) are declared as such in help.php with the code 'binary'.

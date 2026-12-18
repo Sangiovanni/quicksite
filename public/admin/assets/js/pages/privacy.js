@@ -21,7 +21,7 @@
  * edited and only them, one setCollectedDatum each.
  *
  * Every control that sends a command carries that command's role mark
- * (data-requires-command), filtered once the role is known. The dialogs are the
+ * (data-requires-command), filtered as it is drawn. The dialogs are the
  * panel's one modal (QuickSiteUtils.openModal()), each with its × at the top right.
  *
  * Built with createElement + textContent + named _render* helpers per the

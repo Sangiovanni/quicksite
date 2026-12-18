@@ -2,13 +2,14 @@
  * Project Members page — roster / queue / invite / propose /
  * join-policy / transfer for the EDITED project.
  *
- * Reads: getProjectRoster (every member rank) + listMembers (admin/owner —
- * the pending queue). Writes: inviteMember / cancelInvitation /
+ * Reads: getProjectRoster + listMembers (the pending queue), each sent only
+ * when this person may run it. Writes: inviteMember / cancelInvitation /
  * changeMemberRole / removeMember / approveJoinRequest / denyJoinRequest /
  * proposeMember / setJoinPolicy / transferOwnership via
- * QuickSiteAdmin.apiRequest (project-marker transport). Client-side rank
- * gating mirrors canManageRole (strictly-below) for honest buttons only —
- * the server re-checks every rule in-lock.
+ * QuickSiteAdmin.apiRequest (project-marker transport). What is offered
+ * follows the commands they may run and the lists of roles the page hands
+ * (QS_MEMBERS_CONFIG.roles), for honest buttons only — the server re-checks
+ * every rule in-lock.
  *
  * Built with QSDom.el + named _render* helpers (one Element each) per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing.
@@ -29,7 +30,7 @@
         roster: [],
         queue: [],
         contacts: [],                           // this account's own, /admin/self/contacts
-        joinPolicy: CFG.joinPolicy || null,     // emitted server-side for admin+
+        joinPolicy: CFG.joinPolicy || null,     // the page's, for somebody who may set it
     };
 
     // Every setupFindUser instance registers a redraw here, so one contacts
@@ -60,58 +61,17 @@
         window.dispatchEvent(new CustomEvent('quicksite:memberships-changed'));
     }
 
-    function rankOf(role) {
-        return (CFG.roleRanks && CFG.roleRanks[role]) || 0;
-    }
-
-    // canManageRole mirror: strictly below my rank (and never the owner role).
-    function iOutrank(role) {
-        var r = rankOf(role);
-        return r > 0 && (CFG.myRank || 0) > r;
-    }
-
-    // Roles I may offer/assign: strictly below my own rank.
-    function assignableRoles() {
-        var out = [];
-        for (var name in (CFG.roleRanks || {})) {
-            if (iOutrank(name)) out.push(name);
-        }
-        out.sort(function (a, b) { return rankOf(b) - rankOf(a); });
-        return out;
-    }
-
-    // Roles a proposal may suggest: below owner AND no higher than MY own rank
-    // (a member vouches at most for a peer; the validator re-gates at
-    // approve). `<= myRank` also lets a viewer propose a viewer.
-    function proposableRoles() {
-        var out = [];
-        for (var name in (CFG.roleRanks || {})) {
-            var r = rankOf(name);
-            if (r > 0 && r < 6 && r <= (CFG.myRank || 0)) out.push(name);
-        }
-        out.sort(function (a, b) { return rankOf(b) - rankOf(a); });
-        return out;
-    }
-
-    // Every role below owner (rank 1–5) — the departing-owner role choices for
-    // transferOwnership (independent of the sponsor cap above).
-    function rolesBelowOwner() {
-        var out = [];
-        for (var name in (CFG.roleRanks || {})) {
-            var r = rankOf(name);
-            if (r > 0 && r < 6) out.push(name);
-        }
-        out.sort(function (a, b) { return rankOf(b) - rankOf(a); });
-        return out;
+    /**
+     * Does a row holding `role` offer `command`: this person may run it (the panel's one rule, QuickSiteAdmin.canRun())
+     * and may give that role, which the server asks of each command a row sends.
+     */
+    function rowOffers(command, role) {
+        return window.QuickSiteAdmin.canRun(command) && CFG.roles.grant.indexOf(role) !== -1;
     }
 
     // ============================================================
     // Shared pieces
     // ============================================================
-
-    function _renderRoleChip(role) {
-        return el('span', { class: 'members-role-chip members-role-chip--' + String(role || ''), text: role ? QuickSiteUtils.roleName(role) : '?' });
-    }
 
     function _renderNote(noteText) {
         return el('blockquote', { class: 'members-note', text: noteText });
@@ -206,16 +166,20 @@
                 el('strong', { text: m.name || '?' }),
                 isSelf ? el('span', { class: 'members-chip members-chip--you', text: QSPanelWords.t('members.roster.you') }) : null,
             ]),
-            el('span', { class: 'members-row__chips' }, [_renderRoleChip(m.role)]),
+            el('span', { class: 'members-row__chips' }, [QuickSiteUtils.roleChip(m.role)]),
             el('code', { class: 'members-row__id', text: m.user_id }),
         ];
         var actions = [];
-        if (!isSelf && !m.is_owner && iOutrank(m.role)) {
+        if (!isSelf && !m.is_owner) {
             var who = m.name || m.user_id;
-            actions.push(QSControls.edit(QSPanelWords.t('members.roster.changeRoleOf', { name: who }), function () { openChangeRoleModal(m); },
-                { focusKey: 'member-role:' + m.user_id }));
-            actions.push(QSControls.bin(QSPanelWords.t('members.roster.removeOf', { name: who }), function () { openRemoveModal(m); },
-                { focusKey: 'member-remove:' + m.user_id }));
+            if (rowOffers('changeMemberRole', m.role)) {
+                actions.push(QSControls.edit(QSPanelWords.t('members.roster.changeRoleOf', { name: who }), function () { openChangeRoleModal(m); },
+                    { focusKey: 'member-role:' + m.user_id }));
+            }
+            if (rowOffers('removeMember', m.role)) {
+                actions.push(QSControls.bin(QSPanelWords.t('members.roster.removeOf', { name: who }), function () { openRemoveModal(m); },
+                    { focusKey: 'member-remove:' + m.user_id }));
+            }
         }
         return _renderRow(main, actions);
     }
@@ -239,8 +203,8 @@
     }
 
     function openChangeRoleModal(m) {
-        var sel = _renderRoleSelect('change-role-select', assignableRoles());
-        sel.value = iOutrank(m.role) && rankOf(m.role) > 0 ? m.role : sel.value;
+        var sel = _renderRoleSelect('change-role-select', CFG.roles.grant);
+        sel.value = m.role;     // one of them: the row offers the change by it
         ask(
             QSPanelWords.t('members.roster.changeRoleTitle', { name: m.name || m.user_id }),
             [
@@ -287,7 +251,7 @@
     }
 
     // ============================================================
-    // Pending queue (admin/owner)
+    // Pending queue (listMembers)
     // ============================================================
 
     function _renderQueueRow(q) {
@@ -308,7 +272,7 @@
                 el('strong', { text: q.name || q.user_id }),
                 kindChip,
             ]),
-            el('span', { class: 'members-row__chips' }, [_renderRoleChip(q.role)]),
+            el('span', { class: 'members-row__chips' }, [QuickSiteUtils.roleChip(q.role)]),
             _renderMeta([
                 byName ? QSPanelWords.t(byKey, { name: byName }) : null,
                 q.sponsored_by ? QSPanelWords.t('members.queue.proposedBy', { name: q.sponsored_by.name || q.sponsored_by.user_id }) : null,
@@ -319,12 +283,16 @@
         if (q.note) main.push(_renderNote(q.note));
 
         var actions = [];
-        if (iOutrank(q.role)) {
-            if (isInvite) {
+        if (isInvite) {
+            if (rowOffers('cancelInvitation', q.role)) {
                 actions.push(QSControls.bin(QSPanelWords.t('members.queue.cancelInviteOf', { name: q.name || q.user_id }), function () { openCancelInviteModal(q); },
                     { focusKey: 'invite-delete:' + q.user_id }));
-            } else {
+            }
+        } else {
+            if (rowOffers('approveJoinRequest', q.role)) {
                 actions.push(_renderActionBtn(QSPanelWords.t('members.queue.approve'), ICON_CHECK, 'primary', function () { openApproveModal(q); }));
+            }
+            if (rowOffers('denyJoinRequest', q.role)) {
                 actions.push(_renderActionBtn(QSPanelWords.t('members.queue.deny'), null, 'danger', function () { openDenyModal(q); }));
             }
         }
@@ -351,13 +319,12 @@
 
     function openApproveModal(q) {
         // Role-at-approve: grant straight to a chosen role instead of
-        // approve-then-changeMemberRole. Options = strictly below my rank; the
-        // default is the requested/proposed role (which the approve button
-        // already required me to outrank), so leaving it untouched = the old
-        // behaviour. The server re-checks the rank in-lock against the granted role.
-        var roles = assignableRoles();
-        var roleSelect = _renderRoleSelect('approve-role-select', roles);
-        if (roles.indexOf(q.role) !== -1) roleSelect.value = q.role;
+        // approve-then-changeMemberRole. Options = the roles this person may give;
+        // the default is the requested/proposed role (one of them: the row offers
+        // the approval by it), so leaving it untouched grants what was asked for.
+        // The server re-checks the granted role in-lock.
+        var roleSelect = _renderRoleSelect('approve-role-select', CFG.roles.grant);
+        roleSelect.value = q.role;
 
         var body = [
             el('p', {}, [el('strong', { text: q.name || q.user_id })]),
@@ -414,7 +381,7 @@
     function openCancelInviteModal(q) {
         ask(
             QSPanelWords.t('members.queue.withdrawInviteTitle', { name: q.name || q.user_id }),
-            [el('p', {}, [el('strong', { text: q.name || q.user_id }), ' — ', _renderRoleChip(q.role)])],
+            [el('p', {}, [el('strong', { text: q.name || q.user_id }), ' — ', QuickSiteUtils.roleChip(q.role)])],
             QSPanelWords.t('members.queue.withdrawInvite'), true,
             async function () {
                 var res = await api('cancelInvitation', 'DELETE', { user_id: q.user_id });
@@ -664,7 +631,7 @@
         var sendBtn = document.getElementById('btn-send-invite');
         if (!sendBtn) return;
         var finder = setupFindUser('invite', sendBtn);
-        fillRoleSelect(document.getElementById('invite-role'), assignableRoles());
+        fillRoleSelect(document.getElementById('invite-role'), CFG.roles.grant);
 
         sendBtn.addEventListener('click', function () {
             var picked = finder.getPicked();
@@ -700,7 +667,7 @@
         var sendBtn = document.getElementById('btn-send-propose');
         if (!sendBtn) return;
         var finder = setupFindUser('propose', sendBtn);
-        fillRoleSelect(document.getElementById('propose-role'), proposableRoles());
+        fillRoleSelect(document.getElementById('propose-role'), CFG.roles.propose);
 
         sendBtn.addEventListener('click', function () {
             var picked = finder.getPicked();
@@ -716,7 +683,7 @@
             api('proposeMember', 'POST', { user_id: picked.user_id, role: role, note: note }).then(function (res) {
                 if (res && res.ok) {
                     toast(QSPanelWords.t('members.propose.sentMsg'), 'success');
-                    // Same rule as invite above, and it has to be: an admin who
+                    // Same rule as invite above, and it has to be: somebody who
                     // can only propose would otherwise never build a list.
                     rememberContact(picked);
                     finder.reset();
@@ -734,7 +701,7 @@
     }
 
     // ============================================================
-    // Join policy (admin/owner)
+    // Join policy (setJoinPolicy)
     // ============================================================
 
     function renderPolicy() {
@@ -794,7 +761,7 @@
     }
 
     // ============================================================
-    // Transfer ownership (owner)
+    // Transfer ownership (transferOwnership)
     // ============================================================
 
     function fillTransferSelectors() {
@@ -807,8 +774,8 @@
             if (m.user_id === CFG.myUserId || m.is_owner) return;
             memberSel.appendChild(el('option', { value: m.user_id, text: (m.name || m.user_id) + ' (' + (m.role ? QuickSiteUtils.roleName(m.role) : '?') + ')' }));
         });
-        fillRoleSelect(roleSel, rolesBelowOwner());
-        roleSel.value = 'admin';
+        fillRoleSelect(roleSel, CFG.roles.keep);
+        roleSel.value = CFG.roles.former;
     }
 
     function setupTransfer() {
@@ -824,7 +791,7 @@
 
             var picked = null;
             state.roster.forEach(function (m) { if (m.user_id === userId) picked = m; });
-            var bodyText = QSPanelWords.t('members.transfer.modalBody', { name: (picked && picked.name) || userId, role: roleSel.value });
+            var bodyText = QSPanelWords.t('members.transfer.modalBody', { name: (picked && picked.name) || userId, role: QuickSiteUtils.roleName(roleSel.value) });
 
             ask(
                 QSPanelWords.t('members.transfer.modalTitle'),
@@ -907,14 +874,17 @@
         others.forEach(function (p) { box.appendChild(_renderElsewhereRow(p)); });
     }
 
-    /** Read the roster and the queue again and draw them: a promise of both drawn. */
+    /** Read the roster and the queue again, each when this person may read it, and draw them: a promise of both drawn. */
     function refreshLists() {
-        var reads = [api('getProjectRoster', 'GET').then(function (res) {
-            state.roster = (res && res.ok && res.data && res.data.data && res.data.data.members) || [];
-            renderRoster();
-            fillTransferSelectors();
-        })];
-        if (document.getElementById('members-queue')) {
+        var reads = [];
+        if (window.QuickSiteAdmin.canRun('getProjectRoster')) {
+            reads.push(api('getProjectRoster', 'GET').then(function (res) {
+                state.roster = (res && res.ok && res.data && res.data.data && res.data.data.members) || [];
+                renderRoster();
+                fillTransferSelectors();
+            }));
+        }
+        if (window.QuickSiteAdmin.canRun('listMembers')) {
             reads.push(api('listMembers', 'GET').then(function (res) {
                 var d = (res && res.ok && res.data && res.data.data) || {};
                 state.queue = d.invitations || [];

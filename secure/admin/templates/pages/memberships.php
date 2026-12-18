@@ -19,29 +19,17 @@ $baseUrl = rtrim(BASE_URL, '/');
 // it and no API response carries it (deliberate; it is page-render data).
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 $__myUserId = (string) qs_caller_id();
-
-// The projects whose builds page the caller can open. The panel-wide list of what they
-// may run answers for the EDITED project only, so it cannot gate a row of another
-// project: the user interface is asked about getBuild, the read the builds page is gated
-// on, in each of the caller's projects.
-$__buildProjects = [];
-foreach (getUserProjectIds($__myUserId) as $__id) {
-    if (qs_caller_may('getBuild', $__id)) {
-        $__buildProjects[] = $__id;
-    }
-}
 ?>
 
 <script>
 window.QS_MEMBERSHIPS_CONFIG = {
     myUserId: <?= qs_inline_script_json($__myUserId) ?>,
     editedProject: <?= qs_inline_script_json($router->getCurrentProject()) ?>,
-    buildProjects: <?= qs_inline_script_json($__buildProjects) ?>,
     buildsUrl: <?= qs_inline_script_json($router->url('builds')) ?>,
     // Project creation lives on the dashboard; the zero-membership empty state
     // links there rather than carrying a second copy of the create modal, and has
     // no link for someone who may not create one.
-    createUrl: <?= qs_inline_script_json(in_array('createProject', $router->allowedCommands(), true) ? $router->url('dashboard') . '?create=project' : null) ?>
+    createUrl: <?= qs_inline_script_json(adminMayRun('createProject') ? $router->url('dashboard') . '?create=project' : null) ?>
 };
 </script>
 <?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request']) ?>

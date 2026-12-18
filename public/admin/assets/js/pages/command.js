@@ -2,7 +2,8 @@
  * QuickSite Admin - Command List Page
  * 
  * Search and filter functionality for the command list.
- * Permission-aware: hides commands user can't access.
+ * Permission-aware: the page draws the commands the person may not run hidden (command.php), and a
+ * search with few results shows them greyed.
  * 
  * @module pages/command
  * @requires QuickSiteAdmin
@@ -33,17 +34,17 @@
                     const matches = !query || commandName.includes(query);
                     const hasPermission = QuickSiteAdmin.hasPermission(link.dataset.command);
                     
-                    // Reset classes
-                    link.classList.remove('admin-hidden-permission', 'admin-disabled-permission');
+                    // Reset what an earlier search set
+                    link.classList.remove('admin-disabled-permission');
                     link.removeAttribute('title');
+                    link.toggleAttribute('data-not-allowed', !hasPermission);
+                    if (!hasPermission) link.setAttribute('aria-hidden', 'true');
                     
                     if (!matches) {
                         link.style.display = 'none';
                     } else if (!hasPermission) {
                         // Will decide visibility after counting
                         link.style.display = '';
-                        link.classList.add('admin-hidden-permission');
-                        link.setAttribute('aria-hidden', 'true');
                     } else {
                         link.style.display = '';
                         visibleCount++;
@@ -74,9 +75,6 @@
                 showDisabledCommands(categories, query);
             }
         });
-        
-        // Initial filter based on permissions (after QuickSiteAdmin loads permissions)
-        applyInitialPermissionFilter();
     }
 
     /**
@@ -86,12 +84,12 @@
      */
     function showDisabledCommands(categories, query) {
         categories.forEach(category => {
-            const hiddenCommands = category.querySelectorAll('.admin-command-link.admin-hidden-permission');
+            const hiddenCommands = category.querySelectorAll('.admin-command-link[data-not-allowed]');
             hiddenCommands.forEach(link => {
                 const commandName = link.dataset.command.toLowerCase();
                 if (commandName.includes(query)) {
                     // Show as disabled instead of hidden
-                    link.classList.remove('admin-hidden-permission');
+                    link.removeAttribute('data-not-allowed');
                     link.classList.add('admin-disabled-permission');
                     link.removeAttribute('aria-hidden');
                     link.title = QSPanelWords.t('commands.notPermittedHint');
@@ -106,17 +104,6 @@
                 category.classList.add('admin-category--open');
             }
         });
-    }
-
-    /**
-     * Apply initial permission filter after QuickSiteAdmin loads
-     */
-    function applyInitialPermissionFilter() {
-        setTimeout(() => {
-            if (QuickSiteAdmin.permissions.loaded && !QuickSiteAdmin.permissions.isSuperAdmin) {
-                QuickSiteAdmin.filterByPermissions();
-            }
-        }, 500);
     }
 
     // Initialize when DOM is ready

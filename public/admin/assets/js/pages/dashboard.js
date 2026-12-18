@@ -384,12 +384,11 @@
         return QuickSiteAdmin.projectLabel(id, p ? p.name : null);
     }
 
-    /** Rename is the OWNER's (renameProject is owner-only): the button follows your role on the edited project. */
+    /** Rename follows its command, renameProject, once the edited project is in the list, its name with it. */
     function _syncRenameButton() {
         const btn = document.getElementById('btn-rename-project');
         if (!btn) return;
-        const p = projectById(currentProject);
-        btn.disabled = !(p && p.my_role === 'owner');
+        btn.disabled = !(canRun('renameProject') && projectById(currentProject));
     }
 
     /** The panel's spinner-plus-label loading block. @returns {HTMLElement} */
@@ -453,7 +452,7 @@
             QSDom.el('span', { class: 'dashboard-current__name', text: QuickSiteAdmin.projectLabel(edited.project, edited.name) }),
             _renderCopyIdButton(edited.project),
             QSDom.el('span', { class: 'badge', text: QSPanelWords.t('dashboard.projects.editing') }),
-            edited.my_role ? QSDom.el('span', { class: 'members-role-chip members-role-chip--' + edited.my_role, text: QuickSiteUtils.roleName(edited.my_role) }) : null,
+            edited.my_role ? QuickSiteUtils.roleChip(edited.my_role) : null,
         ]);
     }
 
@@ -471,11 +470,12 @@
         }, [QSDom.svgIcon('M8 8h12v12H8zM16 8V4H4v12h4', 14)]);
     }
 
-    /** The same line for an account in no project yet. @returns {HTMLElement} */
+    /** The same line for an account in no project yet, with what it may do about it. @returns {HTMLElement} */
     function _renderProjectManagerEmpty() {
+        const hint = canRun('createProject') ? 'dashboard.projects.noProjectsHint' : 'dashboard.projects.noProjectsAskHint';
         return QSDom.el('div', {}, [
             QSDom.el('div', { class: 'dashboard-current__line', text: QSPanelWords.t('dashboard.projects.noProjects') }),
-            QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t('dashboard.projects.noProjectsHint') }),
+            QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t(hint) }),
         ]);
     }
 
@@ -495,8 +495,8 @@
     // ========================================================================
 
     /**
-     * A project's bin, in My total space: that list is the projects you own, and deleting one is
-     * the owner's (the server authorizes the project in the URL marker). One question names the
+     * A project's bin, in My total space: that list is the projects you own, and the server
+     * authorizes deleting the one in the URL marker. One question names the
      * project, what goes with it, and whether it is the one you are editing; then the page reloads,
      * as a project gone leaves the header's list, this list and the Members counts.
      *
@@ -523,7 +523,7 @@
             this.disabled = true;
             try {
                 // Target the project being deleted via the URL marker (opts.project); the server
-                // authorizes THAT project (owner-only) and refuses if the body name disagrees.
+                // authorizes THAT project and refuses if the body name disagrees.
                 const result = await QuickSiteAdmin.apiRequest('deleteProject', 'DELETE', {
                     name: project.project,
                     confirm: true
@@ -1253,16 +1253,14 @@
 
         document.getElementById('btn-create-project').addEventListener('click', openCreateProjectModal);
 
-        // ?create=project opens the form directly. The memberships page's
-        // zero-membership empty state links here rather than carrying its own
-        // copy of this modal, and a link that only gets you to the right PAGE
-        // leaves the reader hunting for the button.
-        if (new URLSearchParams(window.location.search).get('create') === 'project') {
+        // ?create=project opens the form directly, for somebody who may send it.
+        // The memberships page's zero-membership empty state links here rather
+        // than carrying its own copy of this modal, and a link that only gets you
+        // to the right PAGE leaves the reader hunting for the button.
+        if (canRun('createProject') && new URLSearchParams(window.location.search).get('create') === 'project') {
             openCreateProjectModal();
         }
         
-        // The selector's choice moves what Rename may act on, and what the star stars.
-
         // Clone project modal: prefilled with the source's name (the copy gets
         // an id of its own, drawn by the server).
         document.getElementById('btn-clone-project').addEventListener('click', function() {
@@ -1275,12 +1273,11 @@
             document.getElementById('clone-project-name').select();
         });
 
-        // Rename project modal: the edited project, its current name prefilled. The
-        // button is enabled only for its owner.
+        // Rename project modal: the edited project, its current name prefilled.
         document.getElementById('btn-rename-project').addEventListener('click', function() {
             const target = currentProject;
             const current = projectById(target);
-            if (!current || current.my_role !== 'owner' || dialogsShown.has('modal-rename-project')) return;
+            if (!current || !canRun('renameProject') || dialogsShown.has('modal-rename-project')) return;
             document.getElementById('rename-project-current').textContent = labelOf(target);
             const input = document.getElementById('rename-project-name');
             input.value = current.name;
@@ -1774,7 +1771,7 @@
     document.addEventListener('DOMContentLoaded', async function() {
         setupOwnerSpaceList();
 
-        // Wait for admin.js to finish loading permissions before checking them
+        // What the person may run is read through admin.js, which loads after this file: wait until the panel is set up
         await (window.QuickSiteAdmin?.permissionsReady || Promise.resolve());
 
         const hp = canRun;

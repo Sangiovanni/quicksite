@@ -927,6 +927,9 @@ input.admin-checkbox {
 .badge--get,
 .badge--info,
 .admin-badge--info,
+.admin-badge[data-role="developer"],
+.admin-badge[data-role="designer"],
+.admin-badge[data-role="editor"],
 .admin-modal-dialog__icon--info {
     background: var(--admin-info-bg);
     color: var(--admin-info);
@@ -935,6 +938,7 @@ input.admin-checkbox {
 .badge--post,
 .badge--success,
 .admin-badge--success,
+.admin-badge[data-role="admin"],
 .sitemap__coverage--excellent {
     background: var(--admin-success-bg);
     color: var(--admin-success);
@@ -4180,8 +4184,9 @@ kbd {
 /* =============================================================================
    PERMISSION-BASED VISIBILITY
    ============================================================================= */
-/* Hidden by default when user lacks permission */
-.admin-hidden-permission {
+/* What the person may not use, the one hidden state of the panel: the page arrives with it (adminNotAllowed(), AdminHelper.php), so
+   that no frame shows it, and admin.js gives it to what scripts draw (filterByPermissions()) */
+[data-not-allowed] {
     display: none !important;
 }
 
@@ -4255,11 +4260,6 @@ kbd {
 }
 
 /* Role-specific colors */
-.admin-user-badge__role[data-role="*"] {
-    background: linear-gradient(135deg, #8b5cf6, #ec4899);
-    color: #ffffff;
-}
-
 .admin-user-badge__role[data-role="admin"] {
     background: #3b82f6;
     color: #ffffff;

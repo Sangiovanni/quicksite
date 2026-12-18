@@ -5,8 +5,8 @@
  * layout.php renders it only on a panel page of a signed-in account that has no mode yet, never on sign-in,
  * register or the first-run page: a signed-out person has no account to ask. It is a <template>, so it shows
  * nothing by itself. js/core/panel-mode.js opens it through the panel's one modal (QuickSiteUtils.openModal)
- * once permissions have loaded, after the role filter has hidden in its lists what it hides in the menu: each
- * item carries the same data-requires-command as its menu entry. It closes only by a pick.
+ * once the panel is set up, its lists without what the menu hides from this person: each
+ * item carries the same mark as its menu entry (adminRequires()). It closes only by a pick.
  *
  * The lists and the drawings are the menu's own definition (panelMenu.php), so the chooser never names a
  * page the menu does not. ⚠ The mode is not a permission: a page out of the simple menu still opens at its
@@ -68,7 +68,7 @@ $chooserDrawing = static function (bool $simple): string {
 
 /** One page of a list: the menu entry's word (its label is the key), hidden by the same role filter as the entry. */
 $chooserItem = static function (array $page): string {
-    return '<li class="admin-mode-chooser__item"' . ($page['requires'] !== '' ? ' data-requires-command="' . adminAttr($page['requires']) . '"' : '')
+    return '<li class="admin-mode-chooser__item"' . ($page['requires'] !== '' ? adminRequires(...explode(',', $page['requires'])) : '')
         . '>' . adminEscape(__admin($page['label'])) . '</li>';
 };
 ?>

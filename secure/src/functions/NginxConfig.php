@@ -33,7 +33,7 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
  * public/admin/ holds three self-contained front controllers — api/, self/ and
  * state/ — each with its own index.php and its own .htaccess, and each one
  * answers JSON. nginx takes the LONGEST MATCHING PREFIX, so without a block of
- * its own a request for /admin/self/permissions matches `location /admin/`,
+ * its own a request for /admin/self/invitations matches `location /admin/`,
  * whose try_files deliberately omits `$uri/` and therefore falls through to the
  * PANEL front controller. AdminRouter has no page called `self` or `state`, so
  * it answers its HTML 404 page to a client parsing JSON.

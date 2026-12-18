@@ -5,10 +5,12 @@
  * (contextual-select.php), CSS's panel (contextual-style.php) and the toolbar's page fields (toolbar.php).
  *
  * `requires`: the commands a role must hold for the editor to offer the control. They are the commands the
- *   control itself sends, so a role without them would only meet the server's refusal. Drawn as
- *   `data-requires-command`, the filter the panel runs once permissions load (admin.js filterByPermissions);
+ *   control itself sends, so a role without them would only meet the server's refusal. Drawn as the panel's
+ *   mark (adminRequires(), AdminHelper.php), hidden from the first frame for a role without them;
  *   a role holding a command's category holds all of it, so one command of each category the control writes
  *   to is enough. A control with no `requires` only reads: every role that opens the editor has it.
+ *   A control a script draws itself is here too: the page hands its scripts the names of those this
+ *   person's commands allow (qs_editor_controls_allowed(), PreviewConfig.controls).
  * `advanced`: the simple view leaves it out. Drawn as `data-editor-advanced`, which the page's
  *   admin-body--simple class hides (admin.css), so a switch of mode shows or hides it with no reload.
  *
@@ -61,6 +63,10 @@ if (!function_exists('qs_editor_controls')) {
             // The toolbar's page fields: each saves when it is left, so a role that cannot save it is not shown it.
             'toolbar.title'         => ['requires' => ['editTitle']],
             'toolbar.description'   => ['requires' => ['setSocialPreview']],
+
+            // Interactions' Response Mapping, which preview-js-interactions.js draws: its rows are saved into the
+            // API's endpoint.
+            'interactions.response-mapping' => ['requires' => ['editApi']],
         ];
     }
 
@@ -78,11 +84,24 @@ if (!function_exists('qs_editor_controls')) {
         $def = $all[$control];
         $out = '';
         if (!empty($def['requires'])) {
-            $out .= ' data-requires-command="' . htmlspecialchars(implode(',', $def['requires']), ENT_QUOTES, 'UTF-8') . '"';
+            $out .= adminRequires(...$def['requires']);
         }
         if (!empty($def['advanced'])) {
             $out .= ' data-editor-advanced';
         }
         return $out;
+    }
+
+    /**
+     * The controls this person's commands allow, by name, in either mode: what the page hands its scripts for
+     * the ones they draw themselves.
+     *
+     * @return list<string>
+     */
+    function qs_editor_controls_allowed(): array {
+        return array_keys(array_filter(
+            qs_editor_controls(),
+            static fn (array $def): bool => adminMayRun(...($def['requires'] ?? []))
+        ));
     }
 }

@@ -1,8 +1,8 @@
 /**
  * Settings Page JavaScript
  *
- * Handles loading and displaying system info, config, routes, languages,
- * preferences, permissions, and AI configuration status.
+ * Handles loading and displaying system info, preferences, and AI
+ * configuration status.
  *
  * Its words are the ones settings.php hands (QSPanelWords), each read by its
  * key's whole path.
@@ -46,35 +46,9 @@
         return dl;
     }
 
-    /** A coloured badge. @returns {HTMLElement} */
-    function _renderBadge(text, variant) {
-        return QSDom.el('span', { class: 'admin-badge admin-badge--' + variant, text: text });
-    }
-
-    /**
-     * The collapsible list of commands a non-superadmin may run.
-     * @param {Array<string>} commands
-     * @returns {HTMLElement} one <details>
-     */
-    function _renderCommandList(commands) {
-        const chips = QSDom.el('div', {
-            style: 'display: flex; flex-wrap: wrap; gap: var(--space-xs);'
-        });
-        commands.forEach(cmd => {
-            chips.appendChild(QSDom.el('code', {
-                style: 'font-size: var(--font-size-xs);',
-                text: cmd
-            }));
-        });
-        return QSDom.el('details', { style: 'margin-top: var(--space-md);' }, [
-            QSDom.el('summary', {
-                style: 'cursor: pointer;',
-                text: QSPanelWords.t('settings.permissions.viewAccessible')
-            }),
-            QSDom.el('div', {
-                style: 'margin-top: var(--space-sm); max-height: 200px; overflow-y: auto;'
-            }, [chips])
-        ]);
+    /** A green badge: something is set. @returns {HTMLElement} */
+    function _renderBadge(text) {
+        return QSDom.el('span', { class: 'admin-badge admin-badge--success', text: text });
     }
 
     /** Replace a container's contents with one element. */
@@ -100,7 +74,6 @@
     function init() {
         loadSystemInfo();
         loadPreferences();
-        loadPermissionsInfo();
         loadAiConfigStatus();
     }
     
@@ -130,7 +103,7 @@
                 const defaultName = providers[defaultProvider]?.name || defaultProvider;
                 
                 _replace(container, _renderDefinitionList([
-                    [QSPanelWords.t('settings.ai.status'), _renderBadge(QSPanelWords.t('settings.ai.configured'), 'success')],
+                    [QSPanelWords.t('settings.ai.status'), _renderBadge(QSPanelWords.t('settings.ai.configured'))],
                     [QSPanelWords.t('settings.ai.providers'), QSPanelWords.count('settings.ai.providersConfiguredCount', providerCount)],
                     [QSPanelWords.t('settings.ai.defaultProvider'), defaultName],
                     [QSPanelWords.t('settings.ai.storage'), QSPanelWords.t(persist
@@ -166,64 +139,6 @@
             ? 'settings.ai.runWithoutStoppingOn'
             : 'settings.ai.runWithoutStoppingOff'), 'success');
     };
-    
-    /**
-     * Load permissions info
-     */
-    async function loadPermissionsInfo() {
-        const container = document.getElementById('permissions-info');
-        if (!container) return;
-        
-        try {
-            const result = await QuickSiteAdmin.accountRequest('permissions', 'GET');
-            
-            if (result.ok && result.data?.data) {
-                const data = result.data.data;
-                const role = data.role;
-                const isSuperAdmin = data.is_superadmin;
-                const commandCount = data.command_count;
-                
-                // Determine badge class
-                let badgeClass = 'info';
-                if (isSuperAdmin) badgeClass = 'warning';
-                else if (role === 'admin') badgeClass = 'success';
-                else if (role === 'developer' || role === 'designer') badgeClass = 'info';
-                else if (role === 'editor') badgeClass = 'info';
-                else badgeClass = 'muted';
-                
-                // Role descriptions, by the role name the API returns
-                const ROLE_KEYS = {
-                    '*': 'settings.permissions.role.all',
-                    'admin': 'settings.permissions.role.admin',
-                    'developer': 'settings.permissions.role.developer',
-                    'designer': 'settings.permissions.role.designer',
-                    'editor': 'settings.permissions.role.editor',
-                    'viewer': 'settings.permissions.role.viewer'
-                };
-                // A role the table does not name is a custom role.
-                const accessKey = ROLE_KEYS[role] || 'settings.permissions.customRole';
-
-                QSDom.clear(container);
-                // Loaded: no longer the spinner's centred box (it would lay the list and the commands side by side).
-                container.classList.remove('admin-loading');
-                container.appendChild(_renderDefinitionList([
-                    [QSPanelWords.t('settings.permissions.yourRole'), _renderBadge(
-                        isSuperAdmin ? QSPanelWords.t('settings.permissions.superadmin') : QuickSiteUtils.roleName(role), badgeClass)],
-                    [QSPanelWords.t('settings.permissions.accessLevel'), QSPanelWords.t(accessKey)],
-                    [QSPanelWords.t('settings.permissions.availableCommands'), QSPanelWords.count(isSuperAdmin
-                        ? 'settings.permissions.allCommandsCount'
-                        : 'settings.permissions.commandsCount', commandCount)]
-                ]));
-                if (!isSuperAdmin) {
-                    container.appendChild(_renderCommandList(data.commands || []));
-                }
-            } else {
-                showMuted(container, QSPanelWords.t('settings.errors.permissionsFailed'));
-            }
-        } catch (error) {
-            showError(container, error);
-        }
-    }
     
     /**
      * Load system info

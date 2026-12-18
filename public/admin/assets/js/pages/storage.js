@@ -20,7 +20,7 @@
  * (generateConsentLayer), and names the Cookies page its banner links to.
  *
  * Every control that sends a command carries that command's role mark
- * (data-requires-command), filtered once the role is known.
+ * (data-requires-command), filtered as it is drawn.
  *
  * Built with createElement + textContent + named _render* helpers per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing. Styling

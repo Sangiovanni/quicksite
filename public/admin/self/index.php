@@ -2,8 +2,8 @@
 /**
  * Admin Panel Self-Service Endpoint
  *
- * The caller's own footprint and permissions, their own project ACCESS, and the
- * directory lookup those flows need. By design the command surface is a CLI
+ * The caller's own footprint, their own project ACCESS, and the directory
+ * lookup those flows need. By design the command surface is a CLI
  * for DEVELOPING a project and the panel is a tool that USES it; none of this is
  * project development, so none of it is a command. (Signing in and out, a
  * password change and an account's deletion are operations of the user
@@ -21,7 +21,6 @@
  * table below is the gate, not documentation.
  *
  *   GET  /admin/self/space-usage[?refresh=1]  owner-wide disk footprint
- *   GET  /admin/self/permissions              the caller's name and role, and what they may run
  *   GET  /admin/self/invitations              membership inbox
  *   GET  /admin/self/proposals                the caller's outgoing proposals
  *   GET  /admin/self/contacts                 people the caller has worked with
@@ -75,7 +74,6 @@ $key = array_shift($parts) ?? '';
 // not declare, so a mistyped method fails loudly instead of being interpreted.
 const QS_SELF_ROUTE_METHODS = [
     'space-usage'        => 'GET',
-    'permissions'        => 'GET',
     'invitations'        => 'GET',
     'proposals'          => 'GET',
     'contacts'           => 'GET',
@@ -126,7 +124,6 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/contacts.php';
 switch ($key) {
     // ---- account ------------------------------------------------------
     case 'space-usage':        qs_account_space_usage($body)->send();         break;
-    case 'permissions':        qs_account_permissions($callerId)->send();     break;
 
     // ---- membership ---------------------------------------------------
     case 'invitations':        qs_membership_list_invitations()->send();      break;

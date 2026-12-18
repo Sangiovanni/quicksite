@@ -2766,13 +2766,13 @@
     }
 
     /**
-     * Whether a control of the editor's definition (editorTools.php) is offered here: its role holds what it
-     * needs (the role filter has not hidden it, and has run when the control needs a command) and the mode
-     * shows it. The server still decides what runs; this decides what the editor offers.
+     * Whether a control of the editor's definition (editorTools.php) is offered here: this person may run
+     * the commands it needs (the page does not hide it, data-not-allowed, the panel's one hidden state) and the
+     * mode shows it. The server still decides what runs; this decides what the editor offers.
      */
     function controlOffered(el) {
         if (!el) return false;
-        if (el.classList.contains('admin-hidden-permission')) return false;
+        if (el.hasAttribute('data-not-allowed')) return false;
         if (el.hasAttribute('data-requires-command')
             && !(window.QuickSiteAdmin && QuickSiteAdmin.permissions && QuickSiteAdmin.permissions.loaded)) return false;
         if (el.hasAttribute('data-editor-advanced') && isSimpleView()) return false;

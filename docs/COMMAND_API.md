@@ -840,7 +840,6 @@ page sent is refused `403`, `{"error": "…"}`, under any method and whatever th
 | You want to | Endpoint |
 |---|---|
 | See your storage total | `GET /admin/self/space-usage` (`?refresh=1` to re-measure) |
-| See your role in the project the panel edits, and every command you may run there | `GET /admin/self/permissions` |
 | Look someone up to invite them | `POST /admin/self/find-user` — `{name}` (exact public display name; returns `{user_id, name}` matches, never the private username) |
 | Keep, read or forget the people you have worked with | `GET /admin/self/contacts`, `POST /admin/self/add-contact` — `{user_id, name}`, `POST /admin/self/remove-contact` — `{user_id}` (your own list, recorded when you invite or propose somebody, so you need not type their exact name again) |
 | Read your membership inbox | `GET /admin/self/invitations` — pending invitations, your own join requests, and notices: the terminal ones, an accepted join request's (`role`, the one given), and a role someone else changed (`from`, `to`, `by`); a project can hold the last two at once, one notice each |

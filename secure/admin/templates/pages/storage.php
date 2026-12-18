@@ -8,7 +8,7 @@
  * addStorageItem / editStorageItem / deleteStorageItem).
  *
  * The registry is the GDPR / cookie-consent data layer. Each control that sends
- * a command carries its role mark (data-requires-command): a role without it
+ * a command carries its mark (adminRequires()): somebody who may not run it
  * does not see it. storage.js marks the controls it draws the same way.
  *
  * Above the keys, the Cookies page section (its route, Generate or Update, Delete,
@@ -34,26 +34,26 @@ $baseUrl = rtrim(BASE_URL, '/');
 </div>
 
 <!-- The Cookies page: storage.js draws it from getConsentStatus (a role that cannot read it does not see it). -->
-<div id="storage-cookie-page" data-requires-command="getConsentStatus"></div>
+<div id="storage-cookie-page"<?= adminRequires('getConsentStatus') ?>></div>
 
 <!-- What a language's description is and where it shows (multilingual projects only): storage.js writes it. -->
 <p id="storage-desclang-hint" class="admin-hint storage-desclang-hint" hidden></p>
 
 <div>
     <div>
-        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-storage-item" data-requires-command="addStorageItem">
+        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-storage-item"<?= adminRequires('addStorageItem') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
             <?= adminEscape(__admin('storage.toolbar.add')) ?>
         </button>
-        <button type="button" class="admin-btn admin-btn--ghost" id="btn-scan-storage" data-requires-command="scanStorageUsage">
+        <button type="button" class="admin-btn admin-btn--ghost" id="btn-scan-storage"<?= adminRequires('scanStorageUsage') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
             </svg>
             <?= adminEscape(__admin('storage.toolbar.scan')) ?>
         </button>
-        <button type="button" class="admin-btn admin-btn--ghost" id="btn-generate-consent" data-requires-command="generateConsentLayer">
+        <button type="button" class="admin-btn admin-btn--ghost" id="btn-generate-consent"<?= adminRequires('generateConsentLayer') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-4z"/>
             </svg>

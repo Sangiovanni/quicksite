@@ -5489,13 +5489,14 @@
     }
 
     /**
-     * Whether this role is offered the Response Mapping: its rows are saved into the API's endpoint with
-     * editApi, so a role without that command is not shown them, and its Save writes the interaction alone
-     * (no row, no editApi). The server still decides what runs; this decides what the editor offers.
+     * Whether this person is offered the Response Mapping: its rows are saved into the API's endpoint with
+     * editApi, so somebody without that command is not shown them, and their Save writes the interaction alone
+     * (no row, no editApi). The editor's definition of its controls says it (editorTools.php,
+     * 'interactions.response-mapping'), which the page hands over as PreviewConfig.controls. The server still
+     * decides what runs; this decides what the editor offers.
      */
     function _canBindResponses() {
-        return !!(window.QuickSiteAdmin && QuickSiteAdmin.permissions && QuickSiteAdmin.permissions.loaded
-            && typeof QuickSiteAdmin.canRun === 'function' && QuickSiteAdmin.canRun('editApi'));
+        return ((window.PreviewConfig && window.PreviewConfig.controls) || []).indexOf('interactions.response-mapping') !== -1;
     }
 
     /**

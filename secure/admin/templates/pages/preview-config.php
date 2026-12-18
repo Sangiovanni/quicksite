@@ -48,8 +48,8 @@ $__previewWorkflowGroups = [];
 try {
     $__aiToolsManager = new WorkflowManager();
     $__aiToolsSpecs = $__aiToolsManager->listWorkflows();
-    // What the caller may run with the project on screen, as the page's own gate read it.
-    $__aiToolsAllowed = $router->allowedCommands();
+    // What the caller may run with the project on screen: the page's one list.
+    $__aiToolsAllowed = adminAccess()['commands'];
     $__aiToolsCategoryOrder = $__aiToolsManager->categories();
     $__aiToolsCategoryIndex = array_flip($__aiToolsCategoryOrder);
     foreach ($__aiToolsSpecs as $__aiToolsSpec) {
@@ -165,6 +165,10 @@ window.PreviewConfig = {
     // responseSchema. Empty per-route map when the endpoint has no
     // schema declared in /admin/apis.
     routeResolverDefaults: <?= qs_inline_script_json($__previewResolverDefaults ?: new stdClass()) ?>,
+
+    // The editor's controls this person's commands allow, by name (editorTools.php, the one definition): a script
+    // that draws a control itself asks this list.
+    controls: <?= qs_inline_script_json(qs_editor_controls_allowed()) ?>,
 
     // Workflows panel — pre-resolved workflow metadata, each with what a run does
     // (its facts). Role-filtered. One entry per visible workflow.

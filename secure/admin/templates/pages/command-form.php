@@ -8,6 +8,12 @@
 
 // $selectedCommand is already set from command.php
 // The documentation is fetched by command-form.js from the `help` command.
+
+// Somebody who may not run the command gets no form, and no picker asks for a list: the reason stands in
+// the form's place, with the documentation beside it. Not a security control: the command refuses the call
+// whoever sends it.
+$mayRunCommand = adminMayRun($selectedCommand);
+$roleHere = adminAccess()['role'];
 ?>
 
 <div class="admin-command-form-page"
@@ -49,6 +55,14 @@
             </p>
         </div>
         <div class="admin-card__body">
+            <?php if (!$mayRunCommand): ?>
+            <div class="admin-alert admin-alert--warning" id="command-not-permitted">
+                <strong><?= adminEscape(__admin('commandForm.notPermitted.title')) ?></strong>
+                <p class="admin-hint"><?= adminEscape($roleHere === null
+                    ? __admin('commandForm.notPermitted.noProject')
+                    : __admin('commandForm.notPermitted.role', ['role' => __adminRole($roleHere)])) ?></p>
+            </div>
+            <?php else: ?>
             <form id="command-form" class="admin-command-form" data-command="<?= adminAttr($selectedCommand) ?>">
                 <div id="command-params">
                     <div class="admin-loading">
@@ -66,6 +80,7 @@
                     </button>
                 </div>
             </form>
+            <?php endif; ?>
         </div>
     </div>
     
@@ -140,7 +155,7 @@ foreach (getCommandCategories() as $qsCategory) {
     'commandForm.keyGroup', 'commandForm.editFavicon', 'commandForm.clearHistory', 'commandForm.editStyles',
     'commandForm.setRootVariables', 'commandForm.styleRule', 'commandForm.setKeyframes', 'commandForm.getStructure',
     'commandForm.addComponent', 'commandForm.editComponent', 'commandForm.componentData', 'commandForm.setTranslationKeys',
-    'commandForm.deleteTranslationKeys', 'commandForm.field', 'commandForm.noDocumentation', 'commandForm.notPermitted',
+    'commandForm.deleteTranslationKeys', 'commandForm.field', 'commandForm.noDocumentation',
     'commandForm.setRouteResolver',
 ], array_map(static fn(string $category): string => 'preview.snippetCategory' . ucfirst($category), $qsSnippetCategories))) ?>
 <script>

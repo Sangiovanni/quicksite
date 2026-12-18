@@ -5,7 +5,7 @@
  *  - The account menu's Mode row (layout.php) switches it: at once, without a reload, and saved on the account
  *    (/admin/state/panel-mode). A save that fails says so and puts the menu back as it was.
  *  - An account with no mode yet is asked once by the chooser (templates/partials/mode-chooser.php), on the first
- *    panel page it loads, once permissions have loaded: its lists then go through the same role filter as the
+ *    panel page it loads, once the panel is set up: its lists go through the same role filter as the
  *    menu. The chooser closes only by a pick. After the pick the account menu opens, its Mode row glows, and a
  *    bubble beside it says the mode can be switched there at any time; the bubble goes with its × or with the menu.
  *
@@ -200,7 +200,7 @@
         if (advanced) {
             var more = Array.prototype.filter.call(advanced.querySelectorAll('.admin-mode-chooser__item'), function (li) {
                 return !li.classList.contains('admin-mode-chooser__item--all') && !li.classList.contains('admin-mode-chooser__item--none')
-                    && !li.classList.contains('admin-hidden-permission');
+                    && !li.hasAttribute('data-not-allowed');
             });
             if (!more.length) {
                 var all = advanced.querySelector('.admin-mode-chooser__item--all');

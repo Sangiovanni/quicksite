@@ -7,9 +7,10 @@
  *   - awaiting me: my pending invitations + undismissed notices
  *     (one /admin/self/invitations call);
  *   - awaiting my adjudication: direction:'request' rows in the queue of each
- *     project where I am admin/owner (listProjects → listMembers per project),
- *     in total and per project (adjudicationByProject: the Project members page
- *     names the projects other than the edited one where a request waits).
+ *     project whose queue I may read (listProjects → listMembers per project, for
+ *     those the page says: QUICKSITE_CONFIG.access.projects), in total and per
+ *     project (adjudicationByProject: the Project members page names the projects
+ *     other than the edited one where a request waits).
  *
  * Publishes the result two ways: window.QSMembershipCounts (a Promise of the
  * counts object) and a 'quicksite:membership-counts-updated' window event
@@ -54,12 +55,13 @@
         var adjudicationP = API.request('listProjects', 'GET').then(function (res) {
             var projects = (res && res.ok && res.data && res.data.data && res.data.data.projects) || [];
             counts.projects = projects.length;
-            var adminProjects = [];
+            var mayRun = window.QUICKSITE_CONFIG.access.projects;
+            var queueProjects = [];
             projects.forEach(function (p) {
-                if (p.my_role === 'owner') counts.owned++;
-                if (p.my_role === 'owner' || p.my_role === 'admin') adminProjects.push(p);
+                if (p.is_owner) counts.owned++;
+                if ((mayRun[p.project] || []).indexOf('listMembers') !== -1) queueProjects.push(p);
             });
-            return Promise.all(adminProjects.map(function (p) {
+            return Promise.all(queueProjects.map(function (p) {
                 return API.request('listMembers', 'GET', null, [], {}, false, { project: p.project }).then(function (r) {
                     var invs = (r && r.ok && r.data && r.data.data && r.data.data.invitations) || [];
                     var n = 0;
@@ -71,7 +73,7 @@
                 });
             })).then(function () {
                 // In the order listProjects gave, whatever order the answers came in.
-                var order = adminProjects.map(function (p) { return p.project; });
+                var order = queueProjects.map(function (p) { return p.project; });
                 counts.adjudicationByProject.sort(function (a, b) { return order.indexOf(a.project) - order.indexOf(b.project); });
             });
         });

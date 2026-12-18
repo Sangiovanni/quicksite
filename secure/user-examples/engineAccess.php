@@ -213,19 +213,29 @@ if (!function_exists('formerOwnerRole')) {
     }
 }
 
-if (!function_exists('roleRanks')) {
+if (!function_exists('roleChoices')) {
     /**
-     * Each role with its rank, the lowest first: what the Members page compares the roles it offers by.
+     * The roles a person of one role may choose among for others, each list with the highest first: what the Members page offers.
      *
-     * @return array<string, int>
+     *   grant    those they may give a member, invite with, or approve a request with: below their own
+     *   propose  those they may propose somebody for: at most their own, and never the owner's
+     *   keep     those a former owner may keep after a transfer: every one but the owner's, whoever asks
+     *
+     * For what is no role, null included, nothing to grant and nothing to propose.
+     *
+     * @return array{grant: list<string>, propose: list<string>, keep: list<string>}
      */
-    function roleRanks(): array
+    function roleChoices(?string $roleName): array
     {
-        $ranks = [];
-        foreach (\QuickSite\UserExamples\Roles::NAMES as $role) {
-            $ranks[$role] = \QuickSite\UserExamples\Roles::rank($role);
-        }
-        return $ranks;
+        $below = array_values(array_filter(
+            array_reverse(\QuickSite\UserExamples\Roles::NAMES),
+            static fn (string $role): bool => !isOwnerRole($role)
+        ));
+        return [
+            'grant' => array_values(array_filter($below, static fn (string $role): bool => canManageRole((string) $roleName, $role))),
+            'propose' => array_values(array_filter($below, static fn (string $role): bool => roleRank($role) <= roleRank($roleName))),
+            'keep' => $below,
+        ];
     }
 }
 

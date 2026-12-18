@@ -75,10 +75,6 @@
     // Small shared pieces
     // ============================================================
 
-    function _renderRoleChip(role) {
-        return el('span', { class: 'members-role-chip members-role-chip--' + String(role || ''), text: role ? QuickSiteUtils.roleName(role) : '?' });
-    }
-
     function _renderNote(noteText) {
         return el('blockquote', { class: 'members-note', text: noteText });
     }
@@ -217,7 +213,7 @@
             el('strong', { text: projectLabel(p.project, p.name) }),
         ]);
         var chips = el('span', { class: 'members-row__chips' }, [
-            _renderRoleChip(p.my_role),
+            QuickSiteUtils.roleChip(p.my_role),
             isOwned ? el('span', { class: 'members-chip members-chip--owned', text: QSPanelWords.t('memberships.myProjects.ownedChip') }) : null,
             isEditing ? el('span', { class: 'members-chip members-chip--editing', text: QSPanelWords.t('memberships.myProjects.editingChip') }) : null,
         ]);
@@ -229,9 +225,9 @@
             }, { focusKey: 'project-edit:' + p.project }));
         }
         // Per-project route to the builds page, for the projects whose builds the
-        // caller may read: the page was told which. The panel-wide list of what
-        // they may run answers for the EDITED project only.
-        if ((CFG.buildProjects || []).indexOf(p.project) !== -1) {
+        // caller may read: the page's list says it of each of theirs, where
+        // QuickSiteAdmin.canRun() answers for the EDITED project only.
+        if ((window.QUICKSITE_CONFIG.access.projects[p.project] || []).indexOf('getBuild') !== -1) {
             actions.push(_renderActionBtn(QSPanelWords.t('memberships.myProjects.buildsBtn'), ICON_BUILD, 'ghost', function () {
                 onOpenBuilds(p.project, isEditing, this);
             }));
@@ -333,7 +329,7 @@
                 el('strong', { text: projectLabel(inv.project, inv.project_name) }),
             ]),
             el('span', { class: 'members-row__chips' },
-                _renderSubtleParts('memberships.inbox.offeredRole', { role: _renderRoleChip(inv.role) })),
+                _renderSubtleParts('memberships.inbox.offeredRole', { role: QuickSiteUtils.roleChip(inv.role) })),
             _renderMeta([
                 inv.invited_by ? QSPanelWords.t('memberships.inbox.invitedBy', { name: inv.invited_by.name || inv.invited_by.user_id }) : null,
                 inv.sponsored_by ? QSPanelWords.t('memberships.inbox.proposedBy', { name: inv.sponsored_by.name || inv.sponsored_by.user_id }) : null,
@@ -471,7 +467,7 @@
                 el('span', { class: 'members-row__subtle', text: QSPanelWords.t('memberships.proposals.for', { project: projectLabel(pr.project, pr.project_name) }) }),
             ]),
             el('span', { class: 'members-row__chips' }, [
-                _renderRoleChip(pr.role),
+                QuickSiteUtils.roleChip(pr.role),
                 el('span', { class: 'members-chip members-chip--status', text: statusText }),
             ]),
             _renderMeta([pr.at || null]),
@@ -517,13 +513,13 @@
     /** A role notice's two roles: "from <old> to <new>", one word with the two chips in it. @returns {HTMLElement} */
     function _renderRoleChange(n) {
         return el('span', { class: 'members-row__chips' },
-            _renderSubtleParts('memberships.notices.roleChange', { from: _renderRoleChip(n.from), to: _renderRoleChip(n.to) }));
+            _renderSubtleParts('memberships.notices.roleChange', { from: QuickSiteUtils.roleChip(n.from), to: QuickSiteUtils.roleChip(n.to) }));
     }
 
     /** The approved notice's role, the one given: "with the role <role>", one word with the chip in it. @returns {HTMLElement} */
     function _renderApprovedRole(n) {
         return el('span', { class: 'members-row__chips' },
-            _renderSubtleParts('memberships.notices.approvedRole', { role: _renderRoleChip(n.role) }));
+            _renderSubtleParts('memberships.notices.approvedRole', { role: QuickSiteUtils.roleChip(n.role) }));
     }
 
     function _renderNoticeRow(n) {

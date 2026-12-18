@@ -8,8 +8,8 @@
  * added, made the default or removed; on a one-language site, a language made the site's one language.
  *
  * Reachable by every member rank: the page is gated on getTranslations (content.read). Every control that writes
- * carries its command's role mark: the static ones here (data-requires-command, which admin.js filters once the
- * permissions load), the drawn ones in translations.js, drawn only for a role that can run their command
+ * carries its command's mark: the static ones here (adminRequires(), which hides them from somebody who may not run
+ * it), the drawn ones in translations.js, drawn only for a role that can run their command
  * (translation.write).
  *
  * It reads and writes through the panel's one list of a site's words (js/core/site-words.js, QSSiteWords), which the
@@ -45,12 +45,12 @@
     <p class="admin-hint" id="translations-languages-hint" hidden><?= adminEscape(__admin('translations.languagesHint')) ?></p>
     <div class="translations-languages__list" id="translations-languages"></div>
     <div class="translations-languages__offer" id="translations-switch-offer" role="status" hidden></div>
-    <div class="translations-languages__add" id="translations-language-add" data-requires-command="addLang" hidden>
+    <div class="translations-languages__add" id="translations-language-add"<?= adminRequires('addLang') ?> hidden>
         <label class="admin-label" for="translations-language-pick"><?= adminEscape(__admin('translations.addLanguage')) ?></label>
         <div class="translations-languages__add-row">
             <select class="admin-input translations-languages__pick" id="translations-language-pick"></select>
             <button type="button" class="admin-btn admin-btn--primary" id="translations-language-add-btn"><?= adminEscape(__admin('translations.addLanguageButton')) ?></button>
-            <button type="button" class="admin-btn admin-btn--ghost" id="translations-language-default-btn" data-requires-command="setDefaultLang" hidden><?= adminEscape(__admin('translations.makeDefault')) ?></button>
+            <button type="button" class="admin-btn admin-btn--ghost" id="translations-language-default-btn"<?= adminRequires('setDefaultLang') ?> hidden><?= adminEscape(__admin('translations.makeDefault')) ?></button>
         </div>
     </div>
     </div>
@@ -94,7 +94,7 @@
         </label>
     </div>
 
-    <details class="translations-add" id="translations-add" data-requires-command="setTranslationKeys">
+    <details class="translations-add" id="translations-add"<?= adminRequires('setTranslationKeys') ?>>
         <summary class="translations-add__summary"><?= adminEscape(__admin('translations.addKey')) ?></summary>
         <form class="translations-add__form" id="translations-add-form" novalidate>
             <div class="admin-form-group">

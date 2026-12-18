@@ -42,108 +42,17 @@ const QuickSiteAdmin = {
     // ============================================
     
     /**
-     * Current user's permissions (loaded from API)
+     * What the person may do: the page's ONE list, which the router asked the user interface for before it drew the page
+     * (QUICKSITE_CONFIG.access, AdminRouter::access()). Nothing here asks the server. `loaded` is true from the start, as the
+     * list came with the page.
      */
     permissions: {
-        loaded: false,
-        role: null,
-        commands: [],
-        isSuperAdmin: false
-    },
-
-    /**
-     * Load user permissions from API
-     * Call this on page load before rendering command lists
-     */
-    async loadPermissions() {
-        const token = this.getToken();
-        if (!token) {
-            this.permissions = { loaded: true, role: null, commands: [], isSuperAdmin: false, tokenName: null };
-            this.updateUserBadge();
-            return;
-        }
-
-        try {
-            // Your role and the commands it grants: a fact about your ACCOUNT,
-            // so it comes from /admin/self rather than from a command.
-            const response = await this.accountRequest('permissions', 'GET');
-            if (response.ok && response.data?.data) {
-                this.permissions = {
-                    loaded: true,
-                    role: response.data.data.role,
-                    commands: (() => { const c = response.data.data.commands; return Array.isArray(c) ? c : Object.values(c || {}); })(),
-                    isSuperAdmin: response.data.data.is_superadmin || false,
-                    tokenName: response.data.data.token_name || null
-                };
-            } else {
-                // Fallback - treat as no permissions if API fails
-                this.permissions = { loaded: true, role: 'unknown', commands: [], isSuperAdmin: false, tokenName: null };
-            }
-        } catch (error) {
-            console.error('Failed to load permissions:', error);
-            this.permissions = { loaded: true, role: 'error', commands: [], isSuperAdmin: false, tokenName: null };
-        }
-        
-        // Update user badge in header
-        this.updateUserBadge();
-
-        // Trigger permission-based filtering
-        this.filterByPermissions();
-        // The menu's groups, now that the role has hidden what it hides.
-        this.applyMenuGroups();
-    },
-
-    /**
-     * Update the user badge in the header with current user info
-     */
-    updateUserBadge() {
-        const nameEl = document.getElementById('admin-user-name');
-        const roleEl = document.getElementById('admin-user-role');
-        
-        if (!nameEl || !roleEl) return;
-        
-        // "Not logged in" ONLY when there is genuinely no session (no token /
-        // failed load). An authenticated user with role null is simply a
-        // member of no project (e.g. freshly registered): show who they
-        // are with a "no project" chip instead.
-        if (!this.permissions.loaded || (!this.permissions.role && !this.permissions.tokenName)) {
-            nameEl.textContent = this.t('nav.notLoggedIn');
-            roleEl.textContent = '';
-            roleEl.removeAttribute('data-role');
-            this._copyBadgeToAccountMenu(nameEl.textContent, roleEl);
-            return;
-        }
-
-        // Display token name (shortened if too long)
-        const name = this.permissions.tokenName || this.t('nav.unknownUser');
-        nameEl.textContent = name.length > 20 ? name.substring(0, 20) + '...' : name;
-        nameEl.title = name;
-
-        const role = this.permissions.role;
-        if (role) {
-            roleEl.textContent = QuickSiteUtils.roleName(role);
-            roleEl.setAttribute('data-role', role);
-        } else {
-            roleEl.textContent = this.t('nav.noProject');
-            roleEl.removeAttribute('data-role');
-        }
-        this._copyBadgeToAccountMenu(name, roleEl);
-    },
-
-    /**
-     * The account menu's first line: your name and role where a phone's row has no room for
-     * them. The badge stays the one the page writes, and this line copies it, the name whole.
-     */
-    _copyBadgeToAccountMenu(name, roleEl) {
-        const nameCopy = document.getElementById('admin-account-name');
-        const roleCopy = document.getElementById('admin-account-role');
-        if (!nameCopy || !roleCopy) return;
-        nameCopy.textContent = name;
-        roleCopy.textContent = roleEl.textContent;
-        if (roleEl.hasAttribute('data-role')) {
-            roleCopy.setAttribute('data-role', roleEl.getAttribute('data-role'));
-        } else {
-            roleCopy.removeAttribute('data-role');
+        loaded: true,
+        get role() {
+            return window.QUICKSITE_CONFIG?.access?.role ?? null;
+        },
+        get commands() {
+            return window.QUICKSITE_CONFIG?.access?.commands || [];
         }
     },
 
@@ -151,7 +60,6 @@ const QuickSiteAdmin = {
      * Check if current user has permission for a command
      */
     hasPermission(command) {
-        if (this.permissions.isSuperAdmin) return true;
         return this.permissions.commands.includes(command);
     },
 
@@ -159,7 +67,6 @@ const QuickSiteAdmin = {
      * Check if user has all commands in a list
      */
     hasAllPermissions(commands) {
-        if (this.permissions.isSuperAdmin) return true;
         return commands.every(cmd => this.permissions.commands.includes(cmd));
     },
 
@@ -170,8 +77,7 @@ const QuickSiteAdmin = {
      * Permission AND a bound project: a project-scoped command with no project never reaches the server, so a
      * control gated on the permission alone would show for an account that is a member of nothing and only
      * ever produce an error. A command of unknown scope counts as project-scoped, as api.js and the server's
-     * own `'scope' ?? 'project'` default have it (fail closed). Before permissions load it answers false, as
-     * hasPermission() does: a page draws its controls once QuickSiteAdmin.permissionsReady resolves.
+     * own `'scope' ?? 'project'` default have it (fail closed).
      *
      * @param {string} command
      * @returns {boolean}
@@ -184,48 +90,44 @@ const QuickSiteAdmin = {
     },
 
     /**
+     * Hides an element the person may not use: the one hidden state of the panel (admin.css, [data-not-allowed]), the same a
+     * page arrives with (adminNotAllowed(), AdminHelper.php). A script that asks whether something is offered reads it.
+     */
+    _notAllowed(el) {
+        el.setAttribute('data-not-allowed', '');
+        el.setAttribute('aria-hidden', 'true');
+    },
+
+    /**
      * Filter UI elements based on permissions
-     * Hides elements with data-requires-command that user doesn't have access to
+     * Hides elements with data-requires-command that user doesn't have access to. What the page itself draws arrives
+     * hidden already (adminRequires(), AdminHelper.php), so nothing shows and then goes, and this changes nothing in it;
+     * it covers what scripts draw.
      *
      * @param {ParentNode} [root=document] where to look: the page, or what a script adds later (the mode chooser's
      *        lists), which the same rule filters
      */
     filterByPermissions(root = document) {
-        // Skip if permissions not loaded yet
-        if (!this.permissions.loaded) return;
-
-        // Superadmin sees everything
-        if (this.permissions.isSuperAdmin) return;
-
         // Filter command links
         root.querySelectorAll('[data-command]').forEach(el => {
-            const command = el.dataset.command;
-            if (!this.hasPermission(command)) {
-                el.classList.add('admin-hidden-permission');
-                el.setAttribute('aria-hidden', 'true');
-            }
+            if (!this.hasPermission(el.dataset.command)) this._notAllowed(el);
         });
         
         // Filter elements requiring specific commands
         root.querySelectorAll('[data-requires-command]').forEach(el => {
             const required = el.dataset.requiresCommand.split(',').map(c => c.trim());
-            if (!this.hasAllPermissions(required)) {
-                el.classList.add('admin-hidden-permission');
-                el.setAttribute('aria-hidden', 'true');
-            }
+            if (!this.hasAllPermissions(required)) this._notAllowed(el);
         });
         
         // Update category counts after filtering
         root.querySelectorAll('.admin-category').forEach(category => {
-            const visible = category.querySelectorAll('.admin-command-link:not(.admin-hidden-permission)');
+            const visible = category.querySelectorAll('.admin-command-link:not([data-not-allowed])');
             const countEl = category.querySelector('.admin-category__count');
             if (countEl) {
                 countEl.textContent = visible.length;
             }
             // Hide category if no visible commands
-            if (visible.length === 0) {
-                category.classList.add('admin-hidden-permission');
-            }
+            if (visible.length === 0) this._notAllowed(category);
         });
     },
 
@@ -234,16 +136,22 @@ const QuickSiteAdmin = {
      * admin-body--simple class hides every entry marked data-menu-advanced): a group with no entry left is not
      * drawn, and a group with one entry left is drawn as that entry, a plain link with its own words, icon,
      * address and count, moved out of the group to the group's place. Run again after a switch of mode: each
-     * moved entry goes back into its group first.
+     * moved entry goes back into its group first. The page arrives in that state (layout.php), an entry drawn in its
+     * group's place carrying its place in the group (data-nav-lone).
      *
      * The mode is not a permission: this only decides what the menu draws.
      */
     applyMenuGroups() {
         const simple = document.body.classList.contains('admin-body--simple');
-        const shown = (el) => !el.classList.contains('admin-hidden-permission') && !(simple && el.hasAttribute('data-menu-advanced'));
+        const shown = (el) => !el.hasAttribute('data-not-allowed') && !(simple && el.hasAttribute('data-menu-advanced'));
         document.querySelectorAll('.admin-nav__group').forEach((group) => {
             const dropdown = group.querySelector('.admin-nav__group-dropdown');
             if (!dropdown) return;
+            if (group._qsLone === undefined) {
+                const drawn = group.previousElementSibling;
+                const place = drawn ? drawn.getAttribute('data-nav-lone') : null;
+                group._qsLone = place === null ? null : { link: drawn, next: dropdown.children[Number(place)] || null };
+            }
             if (group._qsLone) {
                 dropdown.insertBefore(group._qsLone.link, group._qsLone.next);
                 group._qsLone = null;
@@ -273,7 +181,6 @@ const QuickSiteAdmin = {
     init() {
         this.initHeaderMenus();
         this.initAccountSignOut();
-        this.applyMenuGroups();
         this.initCategoryToggles();
         this.initForms();
         this.initKeyboardShortcuts();
@@ -281,9 +188,6 @@ const QuickSiteAdmin = {
         this.initWriteRate();
         // Last: the write rate's figure takes room in the header it measures.
         this.initHeaderHeight();
-
-        // Permissions are already loading (started at parse time via QuickSiteAdmin.permissionsReady).
-        // filterByPermissions() and updateUserBadge() will be called when that fetch resolves.
     },
 
     /**
@@ -1499,14 +1403,18 @@ const QuickSiteAdmin = {
 
 };
 
-// Kick off the permission fetch immediately at parse time (admin.js is in the footer so
-// the DOM is already fully parsed). This lets page scripts whose DOMContentLoaded
-// listener fires before init() to await QuickSiteAdmin.permissionsReady for real permissions.
-QuickSiteAdmin.permissionsReady = QuickSiteAdmin.loadPermissions();
+// The page above is parsed (this file is in the footer): its marks and its menu are set before any
+// script starts on DOMContentLoaded.
+QuickSiteAdmin.filterByPermissions();
+QuickSiteAdmin.applyMenuGroups();
 
-// Initialize when DOM is ready (remaining sync setup)
-document.addEventListener('DOMContentLoaded', () => {
-    QuickSiteAdmin.init();
+// Initialize when DOM is ready. A page's script that awaits permissionsReady goes on once the panel is
+// set up, after every other script's start.
+QuickSiteAdmin.permissionsReady = new Promise((resolve) => {
+    document.addEventListener('DOMContentLoaded', () => {
+        QuickSiteAdmin.init();
+        resolve();
+    });
 });
 
 // Export for use in other scripts

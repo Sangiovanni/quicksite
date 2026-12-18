@@ -634,8 +634,8 @@
         var chip = document.getElementById('builds-project-chip');
         if (chip && CFG.project) chip.textContent = CFG.projectLabel || CFG.project;
 
-        // admin.js loads permissions asynchronously; every control here is gated
-        // on them, so render nothing until they have landed.
+        // Every control here is gated on what the person may run, which admin.js reads
+        // from the page: it loads after this file, so render nothing until it has started.
         await (window.QuickSiteAdmin && window.QuickSiteAdmin.permissionsReady
             ? window.QuickSiteAdmin.permissionsReady : Promise.resolve());
 

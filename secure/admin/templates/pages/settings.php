@@ -7,6 +7,11 @@
 
 $baseUrl = rtrim(BASE_URL, '/');
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
+
+// What Your Permissions says: the role in the project you edit and the commands you may run there, the page's one list
+// (AdminRouter::access()). A role the panel has a sentence for says it; any other is a custom one.
+$__mine = adminAccess();
+$__roleWord = 'settings.permissions.role.' . $__mine['role'];
 ?>
 
 <script>
@@ -17,7 +22,7 @@ window.QUICKSITE_CONFIG.aiSettingsUrl = <?= qs_inline_script_json($router->url('
 window.QUICKSITE_CONFIG.quicksiteVersion = <?= qs_inline_script_json(qs_local_version()) ?>;
 </script>
 <?= __adminWords([
-    'settings.permissions', 'settings.errors.permissionsFailed', 'settings.errors.sysInfoFailed',
+    'settings.errors.sysInfoFailed',
     'settings.sysInfo.version', 'settings.sysInfo.versionUnknown', 'settings.sysInfo.totalCommands', 'settings.toast.preferencesSaved',
     'settings.ai.status', 'settings.ai.configured', 'settings.ai.providers', 'settings.ai.providersConfiguredCount',
     'settings.ai.defaultProvider', 'settings.ai.storage', 'settings.ai.storagePersistent', 'settings.ai.storageSession',
@@ -67,10 +72,28 @@ window.QUICKSITE_CONFIG.quicksiteVersion = <?= qs_inline_script_json(qs_local_ve
             </h2>
         </div>
         <div class="admin-card__body">
-            <div id="permissions-info" class="admin-loading">
-                <span class="admin-spinner"></span>
-                <?= adminEscape(__admin('settings.loadingPermissions')) ?>
-            </div>
+            <dl class="admin-definition-list">
+                <dt><?= adminEscape(__admin('settings.permissions.yourRole')) ?></dt>
+                <?php if ($__mine['role'] === null): /* a member of nothing has no role, so nothing to say of its access */ ?>
+                <dd><span class="admin-badge admin-badge--muted"><?= adminEscape(__admin('nav.noProject')) ?></span></dd>
+                <?php else: ?>
+                <dd><span class="admin-badge admin-badge--muted" data-role="<?= adminAttr($__mine['role']) ?>"><?= adminEscape(__adminRole($__mine['role'])) ?></span></dd>
+                <dt><?= adminEscape(__admin('settings.permissions.accessLevel')) ?></dt>
+                <dd><?= adminEscape(__admin(AdminTranslation::getInstance()->has($__roleWord) ? $__roleWord : 'settings.permissions.customRole')) ?></dd>
+                <?php endif; ?>
+                <dt><?= adminEscape(__admin('settings.permissions.availableCommands')) ?></dt>
+                <dd><?= adminEscape(__adminCount('settings.permissions.commandsCount', count($__mine['commands']))) ?></dd>
+            </dl>
+            <details style="margin-top: var(--space-md);">
+                <summary style="cursor: pointer;"><?= adminEscape(__admin('settings.permissions.viewAccessible')) ?></summary>
+                <div style="margin-top: var(--space-sm); max-height: 200px; overflow-y: auto;">
+                    <div style="display: flex; flex-wrap: wrap; gap: var(--space-xs);">
+                        <?php foreach ($__mine['commands'] as $__command): ?>
+                        <code style="font-size: var(--font-size-xs);"><?= adminEscape($__command) ?></code>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </details>
         </div>
     </div>
 </div>

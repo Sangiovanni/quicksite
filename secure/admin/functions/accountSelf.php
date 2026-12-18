@@ -1,15 +1,16 @@
 <?php
 /**
- * The account's own footprint and permissions, for the panel.
+ * The account's own footprint, for the panel.
  *
  * NOT commands. The command surface is a CLI for DEVELOPING A PROJECT; what is
  * about the account you sign in with is not project development, so it lives
  * here and is served by /admin/self.
  *
- * Two readings: the account's space usage and its permissions. The check before
- * they run is that the caller is recognized, which qs_admin_json_boot()
- * establishes. Changing a password and deleting an account are operations of
- * the user interface, answered at the account door.
+ * One reading: the account's space usage. The check before it runs is that the
+ * caller is recognized, which qs_admin_json_boot() establishes. What the caller
+ * may do is asked by nobody here: a page of the panel holds it already
+ * (AdminRouter::access()). Changing a password and deleting an account are
+ * operations of the user interface, answered at the account door.
  *
  * Must be required AFTER init.php — it depends on SECURE_FOLDER_PATH.
  */
@@ -147,33 +148,5 @@ function qs_account_space_usage(array $params): ApiResponse {
                 'from_cache' => $anyStale,
                 'refreshed'  => $refresh,
             ],
-        ]);
-}
-
-/**
- * The caller's name, their role in the project they edit, and every command they may run there.
- *
- * The panel filters its own chrome with this — every `data-requires-command`
- * element and every `canRun()` gate reads the list this returns. The list is the
- * user interface's answer (qs_caller_allowed()), in the project the panel edits;
- * the role is the roster's word, for display alone.
- *
- * The caller is already resolved by the shared gate: it exits 401 before this runs.
- *
- * @param string $userId The authenticated caller's user id (from qs_admin_json_boot)
- * @return ApiResponse
- */
-function qs_account_permissions(string $userId): ApiResponse {
-    $project = resolveDefaultProject($userId);
-    $commands = qs_caller_allowed(getAllCommands(), $project);
-    sort($commands);
-
-    return ApiResponse::create(200, 'operation.success')
-        ->withMessage(__admin('answers.account.permissionsRetrieved'))
-        ->withData([
-            'token_name'    => qs_person_ref($userId)['name'] ?? __admin('nav.unknownUser'),
-            'role'          => $project === null ? null : getUserRoleForProject($userId, $project),
-            'commands'      => $commands,
-            'command_count' => count($commands),
         ]);
 }

@@ -38,7 +38,7 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
 <!-- Actions Bar -->
 <div class="apis-toolbar">
     <div>
-        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-api" data-requires-command="addApi">
+        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-api"<?= adminRequires('addApi') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <line x1="12" y1="5" x2="12" y2="19"/>
                 <line x1="5" y1="12" x2="19" y2="12"/>
@@ -54,7 +54,7 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
         </button>
     </div>
     <div>
-        <button type="button" class="admin-btn admin-btn--ghost" id="btn-import" title="<?= adminAttr(__admin('apis.importJson')) ?>" data-requires-command="addApi,editApi">
+        <button type="button" class="admin-btn admin-btn--ghost" id="btn-import" title="<?= adminAttr(__admin('apis.importJson')) ?>"<?= adminRequires('addApi', 'editApi') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="17 8 12 3 7 8"/>
@@ -111,7 +111,7 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
         </svg>
         <h3 class="apis-empty__title"><?= adminEscape(__admin('apis.empty.title')) ?></h3>
         <p class="apis-empty__desc"><?= adminEscape(__admin('apis.empty.description')) ?></p>
-        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-api-empty" data-requires-command="addApi">
+        <button type="button" class="admin-btn admin-btn--primary" id="btn-add-api-empty"<?= adminRequires('addApi') ?>>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <line x1="12" y1="5" x2="12" y2="19"/>
                 <line x1="5" y1="12" x2="19" y2="12"/>

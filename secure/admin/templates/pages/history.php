@@ -116,7 +116,7 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
                 <?= adminEscape(__admin('history.exportCsv')) ?>
             </button>
             <button type="button" class="admin-btn admin-btn--danger"
-                    id="history-clear" data-requires-command="clearCommandHistory">
+                    id="history-clear"<?= adminRequires('clearCommandHistory') ?>>
                 <?= adminEscape(__admin('history.clearHistory')) ?>
             </button>
         </div>

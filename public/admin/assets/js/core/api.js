@@ -875,7 +875,7 @@ window.QuickSiteAPI = (function() {
      * route and answers 405 on a mismatch, so the verb passed here is not a
      * suggestion. `route` may carry a literal query string ('space-usage?refresh=1').
      *
-     * @param {string} route - e.g. 'permissions', 'accept-invitation'
+     * @param {string} route - e.g. 'invitations', 'accept-invitation'
      * @param {string} method - 'GET' or 'POST'
      * @param {Object} [body] - JSON body, POST routes only
      * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}

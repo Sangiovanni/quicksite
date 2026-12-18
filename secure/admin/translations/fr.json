@@ -609,13 +609,13 @@
         },
         "propose": {
             "title": "Proposer un membre",
-            "hint": "Portez-vous garant\u00a0: un admin ou le propriétaire valide votre proposition avant même que la personne soit prévenue. Votre note EST la recommandation — soignez-la.",
+            "hint": "Portez-vous garant\u00a0: quelqu'un qui gère les membres de ce projet valide votre proposition avant même que la personne soit prévenue. Votre note EST la recommandation — soignez-la.",
             "roleLabel": "Rôle suggéré",
             "noteLabel": "Pourquoi cette personne\u00a0?",
             "send": "Proposer",
-            "sentMsg": "Proposition enregistrée — un admin ou le propriétaire doit la valider",
+            "sentMsg": "Proposition enregistrée — quelqu'un qui gère les membres doit la valider",
             "vouchRequired": "La note de recommandation est obligatoire.",
-            "hintAdmin": "Vous pouvez inviter directement (ci-dessus) toute personne d'un rang inférieur au vôtre. N'utilisez une proposition que pour demander au PROPRIÉTAIRE de valider quelqu'un que vous ne pouvez pas inviter vous-même — un autre admin. Votre note EST la recommandation."
+            "hintInvite": "Ci-dessus, vous pouvez inviter directement toute personne à un rôle inférieur au vôtre. N'utilisez une proposition que pour un rôle égal au vôtre\u00a0: quelqu'un au-dessus de vous doit la valider. Votre note EST la recommandation."
         },
         "policy": {
             "title": "Qui peut demander à rejoindre le projet",
@@ -650,7 +650,8 @@
             "notice": "Vous n'avez pas la permission d'ouvrir cette page avec votre rôle sur ce projet."
         },
         "noProject": {
-            "notice": "L'éditeur visuel a besoin d'un projet sur lequel travailler, et vous n'êtes membre d'aucun projet pour l'instant. Créez-en un ci-dessous, ou demandez à un propriétaire de projet de vous inviter."
+            "notice": "L'éditeur visuel a besoin d'un projet sur lequel travailler, et vous n'êtes membre d'aucun projet pour l'instant. Créez-en un ci-dessous, ou demandez à un propriétaire de projet de vous inviter.",
+            "noticeAsk": "L'éditeur visuel a besoin d'un projet sur lequel travailler, et vous n'êtes membre d'aucun projet pour l'instant. Demandez à un propriétaire de projet de vous inviter."
         },
         "memberships": {
             "title": "Adhésions",
@@ -766,7 +767,7 @@
             "languageLabel": "Langue",
             "languagePlaceholder": "Choisir une langue…",
             "languageHelp": "La première langue du site. Vous pourrez en ajouter d'autres plus tard.",
-            "renameTooltip": "Changer le nom de ce projet (réservé à son propriétaire)",
+            "renameTooltip": "Changer le nom de ce projet",
             "renameTitle": "Renommer le projet",
             "renameNameLabel": "Nouveau nom",
             "renameHelp": "60 caractères au plus. Le projet garde son identifiant et son adresse\u00a0; les textes du site ne changent pas.",
@@ -777,6 +778,7 @@
             "editing": "En édition",
             "noProjects": "Vous n'êtes encore membre d'aucun projet.",
             "noProjectsHint": "Créez un projet pour commencer.",
+            "noProjectsAskHint": "Demandez au propriétaire d'un projet de vous inviter, ou demandez à rejoindre un projet depuis Mes adhésions.",
             "creating": "Création…",
             "exporting": "Export…",
             "deleteNamed": "Supprimer le projet\u00a0: {name}",
@@ -1212,8 +1214,7 @@
         "notPermitted": {
             "title": "Votre rôle ne permet pas d'exécuter cette commande",
             "role": "Votre rôle dans ce projet, {role}, ne permet pas cette commande\u00a0: il n'y a donc ici ni champ ni bouton. Sa documentation se trouve à côté.",
-            "noProject": "Vous n'avez de rôle dans aucun projet ouvert\u00a0: il n'y a donc ici ni champ ni bouton. Ouvrez un projet dont vous êtes membre, ou lisez la documentation de cette commande, à côté.",
-            "unread": "Vos autorisations n'ont pas pu être lues\u00a0: il n'y a donc ici ni champ ni bouton. Rechargez la page. La documentation de cette commande se trouve à côté."
+            "noProject": "Vous n'avez de rôle dans aucun projet ouvert\u00a0: il n'y a donc ici ni champ ni bouton. Ouvrez un projet dont vous êtes membre, ou lisez la documentation de cette commande, à côté."
         },
         "setRouteResolver": {
             "sitemapNote": "Le plan du site a un éditeur pour le résolveur d'une route\u00a0: {link}",
@@ -1585,7 +1586,6 @@
         "visualEditor": "Éditeur visuel",
         "preview": "Éditeur visuel",
         "logout": "Déconnexion",
-        "notLoggedIn": "Non connecté",
         "unknownUser": "Inconnu",
         "noProject": "aucun projet",
         "switchProjectFailed": "Impossible de changer de projet\u00a0: {message}",
@@ -2213,8 +2213,7 @@
             "preferencesSaved": "Préférences enregistrées"
         },
         "errors": {
-            "sysInfoFailed": "Impossible de charger les infos système",
-            "permissionsFailed": "Impossible de charger les autorisations"
+            "sysInfoFailed": "Impossible de charger les infos système"
         },
         "ai": {
             "title": "Configuration IA",
@@ -2242,30 +2241,24 @@
         },
         "permissions": {
             "yourRole": "Votre rôle",
-            "superadmin": "⭐ Superadmin",
             "accessLevel": "Niveau d'accès",
             "customRole": "Rôle personnalisé",
             "availableCommands": "Commandes disponibles",
             "viewAccessible": "Voir les commandes auxquelles vous avez accès",
             "role": {
-                "all": "Accès complet au système, y compris la gestion des jetons et des rôles",
-                "admin": "Accès complet, sauf la gestion des jetons et des rôles",
-                "developer": "Compilation et modification complète du contenu",
-                "designer": "Modification des styles et gestion du contenu",
-                "editor": "Modification du contenu, y compris la structure, les traductions et les médias",
-                "viewer": "Accès en lecture seule au contenu et aux paramètres"
+                "owner": "Fait tout dans le projet, y compris le renommer, le transférer et le supprimer",
+                "admin": "Fait tout dans le projet, sauf le renommer, le transférer ou le supprimer",
+                "developer": "Modifie le contenu et les styles, fait les compilations et règle les données qu'une page lit sur le serveur",
+                "designer": "Modifie le contenu, ainsi que les styles, les animations et le thème",
+                "editor": "Modifie le contenu\u00a0: pages, textes, langues, médias, interactions et pages de confidentialité",
+                "viewer": "Lit le site\u00a0: ses pages, ses textes, ses styles et ses médias"
             },
             "commandsCount": {
                 "one": "{count} commande",
                 "other": "{count} commandes"
-            },
-            "allCommandsCount": {
-                "one": "Toutes ({count} commande)",
-                "other": "Toutes ({count} commandes)"
             }
         },
         "yourPermissions": "Vos autorisations",
-        "loadingPermissions": "Chargement des autorisations…",
         "title": "Paramètres"
     },
     "storage": {
@@ -5536,8 +5529,7 @@
             "nameRequired": "Le paramètre name est requis"
         },
         "account": {
-            "spaceUsageRetrieved": "Espace utilisé par le propriétaire récupéré avec succès",
-            "permissionsRetrieved": "Autorisations récupérées avec succès"
+            "spaceUsageRetrieved": "Espace utilisé par le propriétaire récupéré avec succès"
         },
         "membership": {
             "invitationsListed": "Invitations listées avec succès",

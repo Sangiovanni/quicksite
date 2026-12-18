@@ -53,7 +53,7 @@ $currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the p
 // no headers of its own; it authenticates on the session cookie, which the
 // browser already sends because the panel and surface B share an origin and the
 // cookie's path is '/'. Nothing extra is emitted here.
-$myProjectIds = [];
+$myProjectIds = $router->myProjectIds();
 $starredProjects = [];
 // The account's mode (panel state, `panel_mode` kept beside the account): null until it picks one. A display preference and
 // nothing else: it decides which menu entries are drawn (and shows a line on a page of the advanced menu opened in
@@ -65,15 +65,6 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 if (!$isLoginPage) {
     $__pkUserId = qs_caller_id();
     if ($__pkUserId !== null) {
-        // The header's project list reads the engine's copy of the account's memberships (fast);
-        // the dashboard lists every project from its own members.json (the authority). So
-        // the dashboard's load repairs the copy first, at most once in
-        // QS_MEMBERSHIP_REPAIR_TTL unless a membership changes, and the list drawn below
-        // shows the repaired copy.
-        if ($currentPage === 'dashboard') {
-            qs_membership_repair_account($__pkUserId);
-        }
-        $myProjectIds = getUserProjectIds($__pkUserId);
         // The picker shows each project as "Name #id", sorted by name, then id:
         // two projects may share a name, the id tells them apart.
         usort($myProjectIds, static function (string $a, string $b): int {
@@ -99,6 +90,12 @@ if (!$isLoginPage && !empty($__pkUserId)) {
 
 // The page's title: its nav.<page> word, which every page the router knows has (a page without one shows the key).
 $pageTitle = __admin('nav.' . $currentPage);
+
+// Who the page is drawn for: their name, or the panel's word when the user interface knows none, and their role in the project
+// they edit, null for a member of nothing (AdminRouter::access()).
+$panelAccess = adminAccess();
+$panelUserName = $panelAccess['name'] ?? __admin('nav.unknownUser');
+$panelUserRole = $panelAccess['role'];
 
 // Get available admin languages and current language
 $adminLang = AdminTranslation::getInstance();
@@ -201,9 +198,9 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         
         <?php
             // The menu: one definition (panelMenu.php), which the chooser's lists read too. Every entry its
-            // deployer offers is drawn in both modes; simple hides the advanced ones by the page's class, so the
-            // first frame is right and a switch needs no reload. The role filter runs once permissions load
-            // (data-requires-command), and admin.js then draws a group with one entry left as that entry.
+            // deployer offers is drawn in both modes; simple hides the advanced ones by the page's class, and an
+            // entry whose commands the person may not run is drawn hidden (adminRequires()). So the first frame is
+            // right, and a switch of mode needs no reload.
             require_once SECURE_FOLDER_PATH . '/admin/functions/panelMenu.php';
             $navMenu = qs_admin_menu_drawn();
             $navWords = static function (string $key): string {
@@ -215,13 +212,20 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
             $navBadge = static function (?string $id): string {
                 return $id === null ? '' : '<span class="admin-nav__count-badge" id="' . adminAttr($id) . '" hidden>0</span>';
             };
-            // One link of the menu, at the top level or inside a group's dropdown.
-            $navLink = static function (array $entry) use ($router, $currentPage, $navWords, $navIcon, $navBadge): string {
+            // One link of the menu, at the top level or inside a group's dropdown. $place: the entry's place in its
+            // group, for one drawn in its group's stead.
+            $navLink = static function (array $entry, ?int $place = null) use ($router, $currentPage, $navWords, $navIcon, $navBadge): string {
                 $active = in_array($currentPage, $entry['active'] ?? [$entry['page']], true);
                 return '<a href="' . adminAttr($router->url($entry['page'])) . '" class="admin-nav__link' . ($active ? ' admin-nav__link--active' : '') . '"'
-                    . (($entry['requires'] ?? '') !== '' ? ' data-requires-command="' . adminAttr($entry['requires']) . '"' : '')
+                    . (($entry['requires'] ?? '') !== '' ? adminRequires(...explode(',', $entry['requires'])) : '')
                     . ($entry['simple'] ? '' : ' data-menu-advanced')
+                    . ($place === null ? '' : ' data-nav-lone="' . $place . '"')
                     . '>' . $navIcon($entry['icon']) . '<span>' . adminEscape($navWords($entry['label'])) . '</span>' . $navBadge($entry['badge'] ?? null) . '</a>';
+            };
+            // The entries of a group this person sees in the mode the page is drawn in, by their places in it.
+            $navShown = static function (array $group) use ($panelSimple): array {
+                return array_filter($group['entries'], static fn (array $entry): bool => ($entry['simple'] || !$panelSimple)
+                    && (($entry['requires'] ?? '') === '' || adminMayRun(...explode(',', $entry['requires']))));
             };
 
             // A group's arrow, a button of its own beside the word, which stays a link to its page: a touch
@@ -233,6 +237,10 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                     . '<svg class="admin-nav__group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
                     . '<polyline points="6 9 12 15 18 9"/></svg></button>';
             };
+
+            // The person's role, beside their name and in the account menu; a member of nothing has none.
+            $navUserRole = '<span class="admin-user-badge__role"' . ($panelUserRole === null ? '' : ' data-role="' . adminAttr($panelUserRole) . '"') . '>'
+                . adminEscape($panelUserRole === null ? __admin('nav.noProject') : __adminRole($panelUserRole)) . '</span>';
         ?>
         <!-- The actions, on band one, and on a phone's row: there the write rate shows only what is left,
              the project as much of its name as the row leaves, Back to Site its icon. -->
@@ -296,7 +304,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         </div>
 
         <!-- The account menu. Your name and role open it. On a phone the row has no room for them, so its
-             first line says them, copied from the badge when the badge is written. -->
+             first line says them too, the name whole. -->
         <div class="admin-account">
             <button type="button"
                     class="admin-user-badge<?= $currentPage === 'account' ? ' admin-user-badge--active' : '' ?>"
@@ -308,16 +316,16 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
                     <circle cx="12" cy="7" r="4"/>
                 </svg>
-                <span class="admin-user-badge__name" id="admin-user-name">...</span>
-                <span class="admin-user-badge__role" id="admin-user-role"></span>
+                <span class="admin-user-badge__name" title="<?= adminAttr($panelUserName) ?>"><?= adminEscape(mb_strlen($panelUserName, 'UTF-8') > 20 ? mb_substr($panelUserName, 0, 20, 'UTF-8') . '...' : $panelUserName) ?></span>
+                <?= $navUserRole ?>
                 <svg class="admin-nav__group-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <polyline points="6 9 12 15 18 9"/>
                 </svg>
             </button>
             <div class="admin-account__menu" id="admin-account-menu">
                 <div class="admin-account__who">
-                    <span class="admin-user-badge__name" id="admin-account-name"></span>
-                    <span class="admin-user-badge__role" id="admin-account-role"></span>
+                    <span class="admin-user-badge__name"><?= adminEscape($panelUserName) ?></span>
+                    <?= $navUserRole ?>
                 </div>
                 <?php
                 // My account: the panel's page, or the address the user interface names when the account is
@@ -412,12 +420,20 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                 <?php if (!isset($navItem['entries'])): ?>
                 <?= $navLink($navItem) ?>
                 <?php else: ?>
-                <div class="admin-nav__group<?= in_array($currentPage, $navItem['active'], true) ? ' admin-nav__group--has-active' : '' ?>" data-nav-group="<?= adminAttr($navItem['group']) ?>"<?= $navItem['simple'] ? '' : ' data-menu-advanced' ?>>
+                <?php
+                // A group with no entry left is not drawn, and one with a single entry left is drawn as that entry, in its
+                // place: admin.js (applyMenuGroups()) puts it back into its group when a switch of mode shows others.
+                $navLeft = $navShown($navItem);
+                $navLone = count($navLeft) === 1 ? array_key_first($navLeft) : null;
+                $navState = $navLone !== null ? ' admin-nav__group--lone' : ($navLeft === [] ? ' admin-nav__group--empty' : '');
+                ?>
+                <?= $navLone !== null ? $navLink($navLeft[$navLone], $navLone) : '' ?>
+                <div class="admin-nav__group<?= in_array($currentPage, $navItem['active'], true) ? ' admin-nav__group--has-active' : '' ?><?= $navState ?>" data-nav-group="<?= adminAttr($navItem['group']) ?>"<?= $navItem['simple'] ? '' : ' data-menu-advanced' ?>>
                     <a href="<?= adminAttr($router->url($navItem['page'])) ?>" class="admin-nav__group-toggle"><?= $navIcon($navItem['icon']) ?><span><?= adminEscape($navWords($navItem['label'])) ?></span><?= $navBadge($navItem['badge'] ?? null) ?></a>
                     <?= $navGroupArrow($navItem['group'], $navWords($navItem['label'])) ?>
                     <div class="admin-nav__group-dropdown" id="admin-nav-menu-<?= adminAttr($navItem['group']) ?>">
-                        <?php foreach ($navItem['entries'] as $navEntry): ?>
-                        <?= $navLink($navEntry) ?>
+                        <?php foreach ($navItem['entries'] as $navPlace => $navEntry): ?>
+                        <?= $navPlace === $navLone ? '' : $navLink($navEntry) ?>
                         <?php endforeach; ?>
                     </div>
                 </div>
@@ -473,9 +489,12 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         // The PER-SESSION TOKEN. Not a credential on its own: it grants nothing without the session cookie it belongs
         // to; sending it back as `Authorization: Bearer` is how a management-API call proves it came from something
         // that could READ this page, which is what stops a foreign site driving the API through the visitor's browser.
-        // It MUST be in the config from creation: api.js seeds it and admin.js fires loadPermissions() at parse time,
-        // both BEFORE any later script block runs.
+        // It MUST be in the config from creation: api.js seeds it BEFORE any later script block runs.
         'token' => (string)$router->getToken(),
+        // What the person may do, the ONE list the page was drawn by (AdminRouter::access(), which says what each key holds).
+        // Scripts read it and ask the server for none of it: QuickSiteAdmin.canRun() for a command in the edited project,
+        // access.projects for another project of theirs. It shows or hides; the server re-authorizes each call.
+        'access' => ['projects' => (object) $panelAccess['projects']] + $panelAccess,
         // Project transport. currentProject = the EDITED project (selected_project), the same one preview + the
         // dashboard use; globalCommands = the categories.php scope==='global' set. The client prepends the
         // '/management/p/<currentProject>/' marker for any command NOT in globalCommands. Both are UX/plumbing: the

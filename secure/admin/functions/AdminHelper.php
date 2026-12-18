@@ -20,6 +20,44 @@ function adminAttr(string $string): string {
 }
 
 /**
+ * The ONE list of what the person a page is drawn for may do, and is called: AdminRouter::access(), which the router hands here
+ * before anything draws, so that a template's function reads it with no router at hand. Until then it allows nothing.
+ *
+ * @param array{commands: list<string>, role: string|null, name: string|null, projects: array<string, list<string>>}|null $given
+ *        the router's list, from the router alone
+ * @return array{commands: list<string>, role: string|null, name: string|null, projects: array<string, list<string>>}
+ */
+function adminAccess(?array $given = null): array {
+    static $access = ['commands' => [], 'role' => null, 'name' => null, 'projects' => []];
+    return $access = $given ?? $access;
+}
+
+/**
+ * Whether that person may run every one of these commands, a project's in the project they edit. It decides what a page draws and
+ * nothing else: each command checks its caller. The scripts' QuickSiteAdmin.canRun() reads the same list.
+ */
+function adminMayRun(string ...$commands): bool {
+    return array_diff($commands, adminAccess()['commands']) === [];
+}
+
+/**
+ * What hides an element from somebody who may not use it, to write inside its tag, its leading space included: the ONE hidden state
+ * of the panel, which a rule of admin.css draws nothing for, from the page's first frame, and which every script reads. admin.js
+ * (filterByPermissions()) writes the same on what scripts draw.
+ */
+function adminNotAllowed(bool $allowed): string {
+    return $allowed ? '' : ' data-not-allowed aria-hidden="true"';
+}
+
+/**
+ * The mark of an element that needs commands, to write inside its tag, its leading space included: `data-requires-command` names
+ * them, and the hidden state joins it for somebody who may not run them all (adminNotAllowed()).
+ */
+function adminRequires(string ...$commands): string {
+    return ' data-requires-command="' . adminAttr(implode(',', $commands)) . '"' . adminNotAllowed(adminMayRun(...$commands));
+}
+
+/**
  * The command console's categories, in the order it lists them: each one's label in the panel's
  * language, its icon, and its commands. Hand-curated: a command shows on /admin/command only once it
  * is named here. A label is the word the panel already gives the same feature where it has one (its

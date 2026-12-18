@@ -6,8 +6,8 @@
  * the list announces a change (quicksite:translations-changed: a write on this page, in the editor of another tab, a
  * workflow, the console) and when the tab comes back into view; a write in progress is never redrawn over.
  *
- * Every control that writes is drawn only for a role that can run its command (translation.write), after the
- * panel's permissions load: a viewer sees the words and the languages, and nothing to press. The language switch's
+ * Every control that writes is drawn only for a role that can run its command (translation.write), by what the
+ * page says the person may run: a viewer sees the words and the languages, and nothing to press. The language switch's
  * offer, after an add or a removal, sends content commands (editStructure, deleteNode) and is drawn only for a role
  * that can run them and the reads they need.
  *

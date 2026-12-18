@@ -609,13 +609,13 @@
         },
         "propose": {
             "title": "Propose a member",
-            "hint": "Vouch for someone: an admin or the owner validates your proposal before the person is even told. Your note IS the vouch — make it count.",
+            "hint": "Vouch for someone: somebody who manages this project's members validates your proposal before the person is even told. Your note IS the vouch — make it count.",
             "roleLabel": "Suggested role",
             "noteLabel": "Why this person?",
             "send": "Propose",
-            "sentMsg": "Proposal recorded — an admin or the owner must validate it",
+            "sentMsg": "Proposal recorded — somebody who manages the members must validate it",
             "vouchRequired": "The vouch note is required.",
-            "hintAdmin": "You can invite anyone below your own rank directly (above). Use a proposal only to ask the OWNER to sign off on someone you cannot invite yourself — another admin. Your note IS the vouch."
+            "hintInvite": "Above, you can invite anyone directly in a role below yours. Use a proposal only for a role as high as your own: someone above you must validate it. Your note IS the vouch."
         },
         "policy": {
             "title": "Who can ask to join",
@@ -650,7 +650,8 @@
             "notice": "You do not have permission to open that page with your role on this project."
         },
         "noProject": {
-            "notice": "The visual editor needs a project to work on, and you are not a member of any project yet. Create one below, or ask a project owner to invite you."
+            "notice": "The visual editor needs a project to work on, and you are not a member of any project yet. Create one below, or ask a project owner to invite you.",
+            "noticeAsk": "The visual editor needs a project to work on, and you are not a member of any project yet. Ask a project owner to invite you."
         },
         "memberships": {
             "title": "Memberships",
@@ -766,7 +767,7 @@
             "languageLabel": "Language",
             "languagePlaceholder": "Select a language...",
             "languageHelp": "The site's first language. You can add others later.",
-            "renameTooltip": "Change the name of this project (its owner only)",
+            "renameTooltip": "Change the name of this project",
             "renameTitle": "Rename Project",
             "renameNameLabel": "New name",
             "renameHelp": "Up to 60 characters. The project keeps its id and its address; the site's own texts are not changed.",
@@ -777,6 +778,7 @@
             "editing": "Editing",
             "noProjects": "You are not a member of any project yet.",
             "noProjectsHint": "Create a project to get started.",
+            "noProjectsAskHint": "Ask a project's owner to invite you, or ask to join a project from My memberships.",
             "creating": "Creating...",
             "exporting": "Exporting...",
             "deleteNamed": "Delete Project: {name}",
@@ -1212,8 +1214,7 @@
         "notPermitted": {
             "title": "Your role cannot run this command",
             "role": "Your role in this project, {role}, does not allow this command, so there are no fields and no button here. Its documentation is beside this.",
-            "noProject": "You have no role in an open project, so there are no fields and no button here. Open a project you belong to, or read this command's documentation beside this.",
-            "unread": "Your permissions could not be read, so there are no fields and no button here. Reload the page. This command's documentation is beside this."
+            "noProject": "You have no role in an open project, so there are no fields and no button here. Open a project you belong to, or read this command's documentation beside this."
         },
         "setRouteResolver": {
             "sitemapNote": "The Sitemap has an editor for a route's resolver: {link}",
@@ -1585,7 +1586,6 @@
         "visualEditor": "Visual Editor",
         "preview": "Visual Editor",
         "logout": "Logout",
-        "notLoggedIn": "Not logged in",
         "unknownUser": "Unknown",
         "noProject": "no project",
         "switchProjectFailed": "Could not switch project: {message}",
@@ -2213,8 +2213,7 @@
             "preferencesSaved": "Preferences saved"
         },
         "errors": {
-            "sysInfoFailed": "Could not load system info",
-            "permissionsFailed": "Could not load permissions"
+            "sysInfoFailed": "Could not load system info"
         },
         "ai": {
             "title": "AI Configuration",
@@ -2242,30 +2241,24 @@
         },
         "permissions": {
             "yourRole": "Your Role",
-            "superadmin": "⭐ Superadmin",
             "accessLevel": "Access Level",
             "customRole": "Custom role",
             "availableCommands": "Available Commands",
             "viewAccessible": "View your accessible commands",
             "role": {
-                "all": "Full system access including token and role management",
-                "admin": "Full access except token and role management",
-                "developer": "Build and full content editing",
-                "designer": "Style editing plus content management",
-                "editor": "Content editing including structure, translations, assets",
-                "viewer": "Read-only access to view content and settings"
+                "owner": "Does everything in the project, renaming it, handing it over and deleting it included",
+                "admin": "Does everything in the project but rename it, hand it over or delete it",
+                "developer": "Edits the content and the styles, makes the builds, and sets the data a page reads on the server",
+                "designer": "Edits the content, and the styles, the animations and the theme",
+                "editor": "Edits the content: pages, words, languages, media, interactions and the privacy pages",
+                "viewer": "Reads the site: its pages, words, styles and media"
             },
             "commandsCount": {
                 "one": "{count} command",
                 "other": "{count} commands"
-            },
-            "allCommandsCount": {
-                "one": "All ({count} command)",
-                "other": "All ({count} commands)"
             }
         },
         "yourPermissions": "Your Permissions",
-        "loadingPermissions": "Loading permissions...",
         "title": "Settings"
     },
     "storage": {
@@ -5536,8 +5529,7 @@
             "nameRequired": "name is required"
         },
         "account": {
-            "spaceUsageRetrieved": "Owner space usage retrieved successfully",
-            "permissionsRetrieved": "Permissions retrieved successfully"
+            "spaceUsageRetrieved": "Owner space usage retrieved successfully"
         },
         "membership": {
             "invitationsListed": "Invitations listed successfully",
