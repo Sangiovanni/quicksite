@@ -156,7 +156,7 @@ const QS_LOG_SKIP_BODY_COMMANDS = [
 const QS_LOG_SKIP_GLOBAL_COMMANDS = [
     'listProjects',
     'help',
-    'getLanguageList',
+    'getLanguageList', 'listSiteTemplates',
 ];
 
 /**

@@ -13,7 +13,7 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 | Layer | Folder | Audience | Purpose |
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
-| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 148 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Who calls, and whether they may run the command, is checked before any command but `help` runs. AI calls bypass this layer entirely (browser-direct). |
+| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 149 commands that read or mutate project data, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Who calls, and whether they may run the command, is checked before any command but `help` runs. AI calls bypass this layer entirely (browser-direct). |
 | **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the panel's own per-user state, and the signed-in account's access to projects — which are served from its own JSON endpoints (`/admin/api`, `/admin/state`, `/admin/self`) rather than being commands. |
 
 ```
@@ -228,7 +228,7 @@ ApiResponse::create(201, 'route.created')
 
 **One command extends without new commands.** `addComplexElement` dispatches to a registry of **builders** auto-discovered from `secure/src/classes/complexElements/*.php` — each a `ComplexElementBuilder` subclass that turns a wizard config into a node spec (pure: config in, node out, no I/O), which the command splices into the structure under one lock using `addNode`'s insertion helper. A new wizard kind is therefore one PHP file drop: no `routes.php` / `categories.php` / `help.php` edit, no new command, because the dispatcher globs the directory at request time and registers each subclass by its declared `kind()`. What it emits is indistinguishable from a hand-built subtree, so nothing at render time knows the element came from a wizard. A translation key the element names that has no text yet gets the builder's starting text, written where the key has none, its words read by key from `secure/src/translations/<lang>.json`. See [ADMIN_PANEL.md §8.7](ADMIN_PANEL.md#87-complex-element-wizard) for the per-kind catalogue and the client-side half.
 
-The full list of 148 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
+The full list of 149 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
 
 ### Response shape
 
@@ -409,7 +409,7 @@ The dispatcher asks it before a command's file is included; `/admin/api` about e
 | `access` | global categories only: `any` — anyone signed in may run them, and nothing is asked · `grant` — the user interface is asked, with no project. Any other value, or none, counts as `grant` |
 | `commands` | the command names in this category |
 
-The global set is deliberately small: `help` (which answers before a sign-in too), `getLanguageList` and `listProjects` are `any`, `createProject` and `importProject` are `grant`. Nothing a person holds in one of their projects grants a global command, because "owner" is a fact about one project and cannot authorize an action that has no project. Anything installation-wide — applying an engine update, mapping a domain to a project — is therefore operator-side, or expressed as a project-scoped action on the project it affects. Global reads show a caller no project they are not in: `listProjects` returns only the projects the caller belongs to, with their role on each, and `getLanguageList` returns the installation's language list, which names no project. There is no all-projects view.
+The global set is deliberately small: `help` (which answers before a sign-in too), `getLanguageList`, `listSiteTemplates` and `listProjects` are `any`, `createProject` and `importProject` are `grant`. Nothing a person holds in one of their projects grants a global command, because "owner" is a fact about one project and cannot authorize an action that has no project. Anything installation-wide — applying an engine update, mapping a domain to a project — is therefore operator-side, or expressed as a project-scoped action on the project it affects. Global reads show a caller no project they are not in: `listProjects` returns only the projects the caller belongs to, with their role on each, and `getLanguageList` returns the installation's language list, which names no project. There is no all-projects view.
 
 **The shipped implementation answers by role.** A person holds one role in each of their projects, read from that project's `config/members.json` each time the question is asked, and a role grants categories, never a command by its name. What each one grants is in `<secure>/user-examples/settings/roles.php.example`, which is read itself: its lists are the ones that apply. The six are **fixed** — no superadmin, no custom roles — and, as shipped, cumulative:
 
@@ -917,7 +917,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 148 commands.
+The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 149 commands.
 
 ### 6.3 Routing — exact and parameterised routes
 

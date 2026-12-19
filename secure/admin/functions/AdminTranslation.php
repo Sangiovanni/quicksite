@@ -8,8 +8,10 @@
 
 class AdminTranslation {
     private static ?AdminTranslation $instance = null;
-    /** Whether this request's language is its Accept-Language header alone (the panel's JSON endpoints). */
+    /** Whether this request's language is its Accept-Language header alone (the panel's JSON endpoints, a command). */
     private static bool $fromHeaderOnly = false;
+    /** The language a command's own parameter names, before the header's. */
+    private static ?string $namedLanguage = null;
     /**
      * The cookie that keeps the language a person picked for the panel, in this browser: a language code, nothing
      * about anyone. It is the browser's choice, kept whether or not someone is signed in, so that the sign-in page
@@ -41,9 +43,12 @@ class AdminTranslation {
     /**
      * The panel's JSON endpoints (/admin/api, /admin/self, /admin/state) answer in the language the panel's own request
      * names: api.js sends the panel's language as Accept-Language. Called by qs_admin_json_boot() before any word is read.
+     * So does a command that answers the panel's words, with the language its own parameter names ($named), which comes first
+     * when the panel has it. Nothing is kept: no cookie is read or set.
      */
-    public static function takeLanguageFromHeader(): void {
+    public static function takeLanguageFromHeader(?string $named = null): void {
         self::$fromHeaderOnly = true;
+        self::$namedLanguage = $named;
         self::$instance = null;
     }
 
@@ -71,7 +76,10 @@ class AdminTranslation {
      */
     private function detectLanguage(): void {
         if (self::$fromHeaderOnly) {
-            $this->currentLang = $this->headerLanguage() ?? $this->fallbackLang;
+            $named = self::$namedLanguage;
+            $this->currentLang = $named !== null && $this->isValidLanguage($named)
+                ? $named
+                : ($this->headerLanguage() ?? $this->fallbackLang);
             return;
         }
 

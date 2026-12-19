@@ -1485,6 +1485,35 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'The list belongs to the installation: <secure>/management/config/languages.json when the installation has made its own copy of the shipped languages.json.example beside it, and the shipped list otherwise — so two installations can answer differently, and nothing a project does changes it. The shipped list holds every ISO 639-1 language and the most widely used languages that have only a three-letter code. Each entry has a "code" — an ISO 639 code as BCP 47 writes it: two letters, or three when the language has no two-letter code — and a "name", the language\'s own name (e.g. "Français", "日本語"), which is what QuickSite shows for that language everywhere. A NEW language must be in the list: createProject, addLang, importProject and setDefaultLang on a one-language project refuse a code it does not hold. Pair it with getLangList to show which of them a project already has. "default_language" is the installation\'s default language: the language a new project starts in when none is chosen — createProject\'s default and the one the admin panel preselects for a new project. An imported archive names its own languages. The operator sets it in <secure>/management/config/default-language.php (the shipped default-language.php.example documents it, and setup.sh / setup.bat offer it). It is en when that file is absent, and also when the file cannot be used — unreadable, broken, or naming a code the list does not hold — which is written to the PHP error log. A project that already exists never reads it.'
     ],
     
+    'listSiteTemplates' => [
+        'description' => 'Lists the site templates offered by the editor picker. Any signed-in caller can read the catalogue without a project.',
+        'method' => 'GET',
+        'url_structure' => '/management/listSiteTemplates',
+        'parameters' => [
+            'lang' => [
+                'type' => 'string',
+                'required' => false,
+                'description' => 'The panel language the names come in. When it is left out, or names a language the panel does not have: the first language of the request\'s Accept-Language header, then English. The answer\'s language says which it was. The language a person picked for the panel is neither read nor changed.',
+                'example' => 'fr',
+            ],
+        ],
+        'example_get' => 'GET /management/listSiteTemplates?lang=fr',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Site template catalogue retrieved successfully',
+            'data' => [
+                'language' => 'Resolved panel language code',
+                'kinds' => 'Ordered list of value and translated label pairs',
+                'templates' => 'Ordered entries with id, icon, title, description, kind, languages, dark, asks, hash, picture and preview',
+                'imageBase' => 'Root-relative base for template pictures',
+                'previewBase' => 'Root-relative base for template previews',
+            ],
+        ],
+        'error_responses' => [],
+        'notes' => 'picture is a filename or null. Append the encoded filename to imageBase. preview is null or contains themes, languages, pages and scripts. Append the encoded template id, theme, language and page with .html to previewBase, separated by slashes. A stale preview is null while its template remains listed. asks names the workflow fields the template uses. Invalid template files are omitted. This command does not count against the write rate.',
+    ],
+
     'checkStructureMulti' => [
         'description' => 'Scans all structures (pages, menu, footer, components) for lang-specific content. Use before removing a site\'s languages down to one with deleteLang.',
         'method' => 'GET',
@@ -7784,7 +7813,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php; its shipped .example documents each default. This response names the settings, never their values, which vary per installation.',
                 'write_rate' => [
                     'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
-                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects and getLanguageList. The public command, help, is answered before authentication and never counts.',
+                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList and listSiteTemplates. The public command, help, is answered before authentication and never counts.',
                     'headers' => 'A counted command\'s answer carries RateLimit-Policy ("<period>";q=<max_commands>;w=<period_seconds>, one item per window) and RateLimit ("<period>";r=<remaining>;t=<seconds until that window frees>): the two fields of the IETF RateLimit header draft. A window is named by its period.',
                     'refusal' => '429 quota.rate_limited, from any command but a read: a window is used up. Retry-After gives the seconds until the window it names frees; data carries retry_after, resets_at (UTC, ISO 8601), window {max_commands, period_seconds} and every window as it stands.'
                 ],

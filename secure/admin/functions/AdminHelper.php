@@ -193,7 +193,7 @@ function getCommandCategories(): array {
         'documentation' => [
             'label' => __admin('commands.categoryNames.documentation'),
             'icon' => 'book',
-            'commands' => ['help']
+            'commands' => ['help', 'listSiteTemplates']
         ]
     ];
 }

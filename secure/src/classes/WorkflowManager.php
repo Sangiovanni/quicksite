@@ -307,12 +307,17 @@ class WorkflowManager {
         ];
     }
 
+    /** The catalogue choices in file order, shared by every template picker. */
+    public function templateChoices(): array {
+        return array_map([$this, 'templateChoice'], array_values($this->listTemplates()));
+    }
+
     /** A `template` parameter is given its choices as the workflow loads: every template, as templateChoice() says it. */
     private function offerTemplates(array &$workflow): void {
         if (empty($workflow['parameters']) || !is_array($workflow['parameters'])) return;
         foreach ($workflow['parameters'] as &$param) {
             if (!is_array($param) || ($param['type'] ?? null) !== 'template') continue;
-            $param['templates'] = array_map([$this, 'templateChoice'], array_values($this->listTemplates()));
+            $param['templates'] = $this->templateChoices();
         }
         unset($param);
     }

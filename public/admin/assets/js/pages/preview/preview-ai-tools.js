@@ -1002,18 +1002,7 @@ window.PreviewAiTools = (function () {
     // ──────────────────────────── Condition evaluation ──────────────────
 
     function _evalCondition(expr, paramValues) {
-        if (!expr || typeof expr !== 'string') return true;
-        try {
-            var keys = Object.keys(paramValues);
-            var vals = keys.map(function (k) { return paramValues[k]; });
-            // `chosen` holds, for each picker of templates, the template picked (or null): chosen.template.dark.
-            var args = keys.concat(['param', 'chosen', 'return (' + expr + ');']);
-            var fn = Function.apply(null, args);
-            return !!fn.apply(null, vals.concat([paramValues, _chosenTemplates()]));
-        } catch (e) {
-            console.warn('[PreviewAiTools] condition eval failed:', expr, e);
-            return true;
-        }
+        return QSTemplatePicker.isVisible(expr, paramValues, _chosenTemplates());
     }
 
     function _isParamVisible(param) {
@@ -2008,9 +1997,7 @@ window.PreviewAiTools = (function () {
 
     function _templateLanguageOverlap(template, fields) {
         var site = _fetchedData[fields.data] || {};
-        return (site.languages || []).filter(function (code) {
-            return template.languages.indexOf(code) !== -1;
-        });
+        return QSTemplatePicker.languageOverlap(template, site.languages || []);
     }
 
     /** Set the language fields and clear any checkbox the template no longer offers. */
@@ -2042,37 +2029,6 @@ window.PreviewAiTools = (function () {
         }
     }
 
-    /** The address of one of the panel's own assets. */
-    function _assetUrl(path) {
-        var cfg = window.PreviewConfig || {};
-        return (cfg.adminUrl || '') + 'assets/' + path;
-    }
-
-    /**
-     * The kinds a picker groups its templates under, in the order its parameter lists them (its `options`: a kind's id
-     * and its name), each with the templates whose file states it. A template that states no kind, or one the parameter
-     * does not list, comes last under the panel's own word. A kind no template states is left out.
-     */
-    function _templateKinds(param, list) {
-        var listed = Array.isArray(param.options) ? param.options : [];
-        var kinds = [];
-        var byValue = {};
-        for (var i = 0; i < listed.length; i++) {
-            var o = listed[i];
-            if (!o || typeof o.value !== 'string' || o.value === '' || byValue[o.value]) continue;
-            byValue[o.value] = { value: o.value, label: o.label || o.value, templates: [] };
-            kinds.push(byValue[o.value]);
-        }
-        if (kinds.length === 0) return [];
-        var other = { value: '', label: _t('workflowsTemplateKindOther'), templates: [] };
-        for (var t = 0; t < list.length; t++) {
-            (byValue[list[t].kind] || other).templates.push(list[t]);
-        }
-        kinds = kinds.filter(function (k) { return k.templates.length > 0; });
-        if (other.templates.length > 0) kinds.push(other);
-        return kinds;
-    }
-
     /**
      * A picker of templates: a group of radio cards the field's label names, one per template (its picture, or its
      * icon when it has none, then its name and its line). A template with a built preview has a Preview button.
@@ -2086,7 +2042,7 @@ window.PreviewAiTools = (function () {
         group.className = 'preview-contextual-ai-tools__template-picker';
         group.setAttribute('role', 'radiogroup');
         group.setAttribute('aria-labelledby', _paramControlId(param.id) + '-label');
-        var kinds = _templateKinds(param, list);
+        var kinds = QSTemplatePicker.groupKinds(param.options, list, _t('workflowsTemplateKindOther'));
         if (kinds.length < 2) {
             for (var i = 0; i < list.length; i++) {
                 group.appendChild(_renderTemplateCard(param, list[i], group));
@@ -2174,211 +2130,48 @@ window.PreviewAiTools = (function () {
     }
 
     function _renderTemplateCard(param, template, group) {
-        var card = document.createElement('div');
-        card.className = 'preview-contextual-ai-tools__template-card';
-        card.dataset.template = template.id;
-        var picked = _paramValues[param.id] === template.id;
-        card.classList.toggle('preview-contextual-ai-tools__template-card--chosen', picked);
-
-        var choice = document.createElement('label');
-        choice.className = 'preview-contextual-ai-tools__template-choice';
-        var radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.className = 'preview-contextual-ai-tools__template-radio';
-        radio.name = _paramControlId(param.id);
-        radio.value = template.id;
-        radio.checked = picked;
-        radio.addEventListener('change', function () {
-            if (!radio.checked) return;
-            _paramValues[param.id] = template.id;
-            var cards = group.querySelectorAll('.preview-contextual-ai-tools__template-card');
-            for (var c = 0; c < cards.length; c++) {
-                cards[c].classList.toggle('preview-contextual-ai-tools__template-card--chosen', cards[c] === card);
+        var assets = (window.PreviewConfig.adminUrl || '') + 'assets/';
+        return QSTemplatePicker.renderCard(template, {
+            name: _paramControlId(param.id),
+            value: _paramValues[param.id],
+            imageBase: assets + 'images/templates/',
+            previewBase: assets + 'template-previews/',
+            word: _t,
+            previewLanguage: function () { return _templatePreviewLanguage(param, template); },
+            renderDescription: _renderTemplateDescription,
+            onChange: function (id, card) {
+                _paramValues[param.id] = id;
+                var cards = group.querySelectorAll('.preview-contextual-ai-tools__template-card');
+                for (var c = 0; c < cards.length; c++) {
+                    cards[c].classList.toggle('preview-contextual-ai-tools__template-card--chosen', cards[c] === card);
+                }
+                // The card picked before may be of a kind that is not shown: it leaves with its kind.
+                if (group.classList.contains('preview-contextual-ai-tools__template-picker--kinds')) _showTemplateKind(param, group);
+                _onParamChanged(param.id);
             }
-            // The card picked before may be of a kind that is not shown: it leaves with its kind.
-            if (group.classList.contains('preview-contextual-ai-tools__template-picker--kinds')) _showTemplateKind(param, group);
-            _onParamChanged(param.id);
         });
-        choice.appendChild(radio);
-        choice.appendChild(_renderTemplatePicture(template));
-        var text = document.createElement('span');
-        text.className = 'preview-contextual-ai-tools__template-text';
-        var name = document.createElement('span');
-        name.className = 'preview-contextual-ai-tools__template-name';
-        name.textContent = template.title || template.id;
-        text.appendChild(name);
+    }
+
+    /** A card's line under its name, the editor's own: a template's description, when it has one. */
+    function _renderTemplateDescription(template, text) {
         if (template.description) {
             var line = document.createElement('span');
             line.className = 'preview-contextual-ai-tools__template-line';
             line.textContent = template.description;
             text.appendChild(line);
         }
-        choice.appendChild(text);
-        card.appendChild(choice);
-        if (template.preview) card.appendChild(_renderTemplatePreviewButton(param, template));
-        return card;
     }
 
-    /** A template's picture; its icon when it has none. Neither is read aloud: the card's name is its words. */
-    function _renderTemplatePicture(template) {
-        var box = document.createElement('span');
-        box.className = 'preview-contextual-ai-tools__template-picture';
-        if (template.picture) {
-            var img = document.createElement('img');
-            img.src = _assetUrl('images/templates/' + template.picture);
-            img.alt = '';
-            box.appendChild(img);
-        } else {
-            box.classList.add('preview-contextual-ai-tools__template-picture--icon');
-            box.setAttribute('aria-hidden', 'true');
-            box.textContent = template.icon || '📋';
+    /** The language a template's preview opens in: the one the form holds for it when it is the one picked, else '' (its first). */
+    function _templatePreviewLanguage(picker, template) {
+        if (_paramValues[picker.id] !== template.id) return '';
+        var params = (_activeWorkflowSpec && _activeWorkflowSpec.parameters) || [];
+        for (var i = 0; i < params.length; i++) {
+            var of = params[i].optionsFrom;
+            if (params[i].type !== 'select' || !of || typeof of !== 'object' || [].concat(of.filterFrom || []).indexOf(picker.id) === -1) continue;
+            return _paramValues[params[i].id];
         }
-        return box;
-    }
-
-    function _renderTemplatePreviewButton(param, template) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'preview-contextual-ai-tools__template-preview';
-        btn.textContent = _t('workflowsTemplatePreview');
-        btn.setAttribute('aria-label', _t('workflowsTemplatePreviewOf', { name: template.title || template.id }));
-        btn.addEventListener('click', function () { _openTemplatePreview(param, template); });
-        return btn;
-    }
-
-    /** The address of a page of a template's built preview, among the panel's assets. */
-    function _templatePreviewUrl(template, theme, lang, page) {
-        return _assetUrl('template-previews/' + encodeURIComponent(template.id) + '/' + encodeURIComponent(theme) + '/'
-            + (lang ? encodeURIComponent(lang) + '/' : '') + encodeURIComponent(page) + '.html');
-    }
-
-    /**
-     * A template's built preview, in the panel's dialog: the pages the engine built for it, in a frame that is given
-     * no access to the panel (no same-origin; scripts only when the preview keeps one, the theme switch's). The
-     * frame opens on its first theme, in the language the form holds for this template when it is the one picked (the
-     * select its languages filter), else in the template's first.
-     */
-    function _openTemplatePreview(picker, template) {
-        var utils = window.QuickSiteUtils;
-        var preview = template.preview;
-        if (!utils || typeof utils.openModal !== 'function' || !preview) return;
-        var name = template.title || template.id;
-        var lang = '';
-        if (preview.languages.length > 0) {
-            lang = preview.languages[0];
-            var params = (_activeWorkflowSpec && _activeWorkflowSpec.parameters) || [];
-            for (var i = 0; i < params.length; i++) {
-                var of = params[i].optionsFrom;
-                if (params[i].type !== 'select' || !of || typeof of !== 'object' || [].concat(of.filterFrom || []).indexOf(picker.id) === -1) continue;
-                if (_paramValues[picker.id] === template.id && preview.languages.indexOf(_paramValues[params[i].id]) !== -1) {
-                    lang = _paramValues[params[i].id];
-                }
-                break;
-            }
-        }
-        var page = preview.pages.indexOf('home') !== -1 ? 'home' : preview.pages[0];
-
-        var modal = document.createElement('div');
-        modal.className = 'admin-modal-dialog preview-contextual-ai-tools__template-dialog';
-        modal.setAttribute('role', 'dialog');
-        modal.setAttribute('aria-modal', 'true');
-        modal.setAttribute('aria-labelledby', 'ai-tools-template-preview-title');
-
-        var head = document.createElement('div');
-        head.className = 'preview-contextual-ai-tools__template-dialog-head';
-        var title = document.createElement('h2');
-        title.id = 'ai-tools-template-preview-title';
-        title.className = 'preview-contextual-ai-tools__template-dialog-title';
-        title.textContent = _t('workflowsTemplatePreviewTitle', { name: name });
-        head.appendChild(title);
-
-        var frame = document.createElement('iframe');
-        frame.className = 'preview-contextual-ai-tools__template-frame';
-        frame.setAttribute('sandbox', preview.scripts ? 'allow-scripts' : '');
-        frame.setAttribute('referrerpolicy', 'no-referrer');
-        frame.title = _t('workflowsTemplatePreviewFrame', { name: name });
-
-        var themeButtons = [];
-        var show = function (theme) {
-            frame.src = _templatePreviewUrl(template, theme, lang, page);
-            themeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.theme === theme ? 'true' : 'false'); });
-        };
-        if (preview.themes.length > 1) {
-            var themes = document.createElement('div');
-            themes.className = 'preview-contextual-ai-tools__template-themes';
-            themes.setAttribute('role', 'group');
-            themes.setAttribute('aria-label', _t('workflowsTemplateTheme'));
-            preview.themes.forEach(function (theme) {
-                var b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'preview-contextual-ai-tools__template-theme';
-                b.dataset.theme = theme;
-                b.textContent = theme === 'dark' ? _t('workflowsTemplateThemeDark') : _t('workflowsTemplateThemeLight');
-                b.addEventListener('click', function () { show(theme); });
-                themeButtons.push(b);
-                themes.appendChild(b);
-            });
-            head.appendChild(themes);
-        }
-        // What the dialog says when a link that leads out of the preview is pressed in the frame: a line of the panel's own
-        // words. A preview page tells it so (the previews' tool switches such a link off and has the page say it was pressed).
-        // The dialog hears only its own frame: the message's source is this frame's window, which no other frame, tab or
-        // page is; its origin reads 'null', as a frame with no same-origin does; and its data is the one shape expected.
-        // Nothing of the message is shown, kept or used: anything else changes nothing.
-        var outside = document.createElement('p');
-        outside.className = 'preview-contextual-ai-tools__template-dialog-outside';
-        outside.setAttribute('role', 'status');
-        var onMessage = function (e) {
-            if (e.source !== frame.contentWindow || e.origin !== 'null' || !_isPreviewOutsideMessage(e.data)) return;
-            outside.textContent = _t('workflowsTemplatePreviewOutside');
-        };
-        window.addEventListener('message', onMessage);
-        // The line goes when the frame shows another page (a theme pressed, a page of the preview opened).
-        frame.addEventListener('load', function () { outside.textContent = ''; });
-
-        var shown = null;
-        var shut = function () {
-            window.removeEventListener('message', onMessage);
-            if (shown) shown.close();
-        };
-        var close = window.QSControls.close(null, shut, { className: 'preview-contextual-ai-tools__template-close' });
-        head.appendChild(close);
-        modal.appendChild(head);
-
-        var notes = document.createElement('div');
-        notes.className = 'preview-contextual-ai-tools__template-dialog-notes';
-        var note = document.createElement('p');
-        note.className = 'preview-contextual-ai-tools__template-dialog-note';
-        note.textContent = _t('workflowsTemplatePreviewNote');
-        notes.appendChild(note);
-        notes.appendChild(outside);
-        modal.appendChild(notes);
-        modal.appendChild(frame);
-
-        // The frame's page takes the keyboard while the focus is in it; past its last link the focus comes back here.
-        var back = document.createElement('span');
-        back.tabIndex = 0;
-        back.className = 'preview-contextual-ai-tools__template-dialog-end';
-        back.addEventListener('focus', function () { close.focus(); });
-        modal.appendChild(back);
-
-        show(preview.themes[0]);
-        shown = utils.openModal(modal, {
-            focusable: function () { return themeButtons.concat([close, frame]); },
-            first: close,
-            dismiss: shut
-        });
-    }
-
-    /**
-     * Whether a message is the one a template's preview page sends when a link that leads out of the preview is pressed
-     * (secure/tools/template-previews.php writes that page's script): an object with the one key and the one value, and
-     * nothing more.
-     */
-    function _isPreviewOutsideMessage(data) {
-        if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
-        var keys = Object.keys(data);
-        return keys.length === 1 && keys[0] === 'qsTemplatePreview' && data.qsTemplatePreview === 'outside-link';
+        return '';
     }
 
     function _renderTagSelect(param, options) {
@@ -3094,6 +2887,7 @@ window.PreviewAiTools = (function () {
             return;
         }
         var run = {
+            runner: _workflowRunner(),
             workflowId: _activeWorkflowSummary.id,
             label: _currentRunLabel(),
             params: JSON.parse(JSON.stringify(_paramValues)),
@@ -3126,48 +2920,20 @@ window.PreviewAiTools = (function () {
         _updateActionStates();
         _morphPrimary(_t('aiToolsRunActive'));
         try {
-            var keptSteps = opts.resume && opts.resume.steps;
-            var plan = await _workflowRequest({
-                params: run.params,
-                keptCommands: keptSteps ? keptSteps.map(function (step) { return step.command || step.name; }) : undefined
-            });
-            run.plan = Array.isArray(plan.phases) ? plan.phases : [];
-            run.index = run.first;
-            // A kept rest resumes only where its phase still is: a fresh plan with another phase there
-            // (or none) is the plan changed. A rest kept without its phase's key resumes as it was.
-            if (opts.resume && typeof opts.resume.phaseKey === 'string'
-                    && (!run.plan[run.first] || run.plan[run.first].key !== opts.resume.phaseKey)) {
-                throw _planChangedError();
-            }
-            // Kept steps take the place of their phase's steps: the rest of the phase they stopped in.
-            if (keptSteps && run.plan[run.first]) {
-                var steps = keptSteps.map(function (step, index) {
-                    return Object.assign({}, step, {
-                        method: plan.keptMethods[index],
-                        pathParams: plan.keptPathParams[index]
-                    });
-                });
-                run.plan[run.first] = Object.assign({}, run.plan[run.first],
-                    { steps: steps, effects: opts.resume.effects || [], kept: true });
-            }
+            await run.runner.prepare(run, opts.resume);
             _plan = run.plan.slice();
             _renderRunLine();
             _renderBatch();
             if (run.first >= run.plan.length) return;
             if (!_rateAllowsStart(run)) return;
             if (_autoContinue() && !(await _confirmRunStart(run))) return;
-            for (var k = run.first; k < run.plan.length; k++) {
-                run.index = k;
-                var outcome = await _runPhase(run, k, k === run.first && opts.answer
+            var stopped = await run.runner.runPhases(run, function (k, phase) {
+                return _runPhase(run, k, phase, k === run.first && opts.answer
                     ? { answer: opts.answer, answerChars: opts.answerChars || 0 } : {});
-                if (outcome.stop) {
-                    run.states[k] = 'stopped';
-                    _renderRunLine();
-                    _stopRun(run, k, outcome);
-                    return;
-                }
-                run.states[k] = 'done';
-                _renderRunLine();
+            }, _renderRunLine);
+            if (stopped) {
+                _stopRun(run, stopped.index, stopped.outcome);
+                return;
             }
             if (_stepsHeaderState) {
                 _stepsHeaderState.textContent = run.fail === 0
@@ -3212,11 +2978,8 @@ window.PreviewAiTools = (function () {
      * One phase of the run, resolved now — the plan's own for the first phase it runs, since nothing
      * has run since the plan was made — then run.
      */
-    async function _runPhase(run, k, opts) {
-        var phase = k === run.first ? run.plan[k] : await _fetchPhase(run.params, k, { key: run.plan[k].key });
-        run.plan[k] = phase;
+    async function _runPhase(run, k, phase, opts) {
         _plan[k] = phase;
-        run.states[k] = 'current';
         _renderRunLine();
         _showPhaseInBatch(k);
         if (!phase.ai) return _runStepsPhase(run, k, phase);
@@ -3276,7 +3039,7 @@ window.PreviewAiTools = (function () {
             if (takers.length === 0 || takers[takers.length - 1].index <= k) run.started[key] = true;
             run.activeRequest = key;
             _lockRequest(key);
-            var built = await _fetchPhase(run.params, k, { prompt: true, key: phase.key });
+            var built = await run.runner.fetchPhase(run.workflowId, run.params, k, { prompt: true, key: phase.key });
             var request = (_requests[key] || '').trim();
             _generatedPrompt = String(built.prompt || '') + (request ? '\n\n---\n\n**User Request:**\n' + request : '');
             _exchangePhase = k;
@@ -3311,9 +3074,9 @@ window.PreviewAiTools = (function () {
             // The answer it waits for: whatever the switch says, without a key this is where the run stops.
             commands = await waiting;
             if (commands === null) return { stop: 'user', phase: phase, from: 0, resolved: false };
-            if (commands.planChanged) throw _planChangedError();
+            if (commands.planChanged) throw commands;
         }
-        var answered = await _fetchPhase(run.params, k, { answer: commands, key: phase.key });
+        var answered = await run.runner.fetchPhase(run.workflowId, run.params, k, { answer: commands, key: phase.key });
         run.plan[k] = answered;
         _plan[k] = answered;
         _showPhaseInBatch(k);
@@ -3334,7 +3097,7 @@ window.PreviewAiTools = (function () {
         if (!phase.steps || phase.steps.length === 0) return {};
         _noteUploadLinks(run, phase.steps);
         var res = await _executeSteps(phase.steps, phase.effects || [],
-            { body: _phaseBodies[k] || _stepsBody, name: phase.title, swaps: run.swaps });
+            { runner: run.runner, body: _phaseBodies[k] || _stepsBody, name: phase.title, swaps: run.swaps });
         _noteOutside(run, phase.steps, res.ran);
         run.ran = true;
         run.ok += res.ok;
@@ -3369,25 +3132,7 @@ window.PreviewAiTools = (function () {
     function _stopRun(run, k, outcome) {
         var toaster = _toaster();
         var api = window.QuickSiteAPI;
-        // The steps of this phase not run, when it ran (or was resolved for running); else the run
-        // resumes by resolving this phase again.
-        var steps = outcome.resolved ? (outcome.phase.steps || []).slice(outcome.from) : [];
-        var resumeAt = steps.length > 0 ? k : (outcome.resolved ? k + 1 : k);
-        if (resumeAt < run.plan.length) {
-            _writeKept({
-                workflowId: run.workflowId,
-                label: run.label,
-                params: run.params,
-                requests: Object.assign({}, _requests),
-                phase: resumeAt,
-                phaseKey: run.plan[resumeAt].key,
-                phaseTitle: run.plan[resumeAt].title,
-                steps: steps.length > 0 ? steps : null,
-                effects: steps.length > 0 ? (outcome.phase.effects || []).slice(outcome.from) : null,
-                later: run.plan.slice(resumeAt + 1).map(function (p) { return p.title; }),
-                swaps: run.swaps
-            });
-        }
+        var steps = run.runner.keepRemainder(run, k, outcome, _requests);
         var msg;
         if (outcome.stop === 'rate') {
             var backAt = (api && api.getWriteRate ? api.getWriteRate().windows || [] : []).reduce(function (m, w) {
@@ -3410,27 +3155,10 @@ window.PreviewAiTools = (function () {
      * Whether the run may start against the write rate: the steps the plan knows now (an AI phase's
      * are not known yet) counted as one batch is today. Each phase is counted again when it runs.
      */
-    /**
-     * Why a run cannot start now: what it needs and what is left, two counted sentences (either count may be 1), then when
-     * enough is back.
-     */
-    function _rateRefusalWords(counted, plan, api) {
-        return QSPanelWords.count('preview.workflowsRateRunNeeds', counted) + ' '
-            + QSPanelWords.count('preview.workflowsRateLeft', plan.left, {
-                time: api.clockText(plan.backAt),
-                wait: api.waitText((plan.backAt - Date.now()) / 1000)
-            });
-    }
-
     function _rateAllowsStart(run) {
-        var api = window.QuickSiteAPI;
-        var rate = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate() : { windows: [], waitSeconds: 0 };
-        var counted = 0;
-        run.plan.slice(run.first).forEach(function (p) { if (!p.ai || p.kept) counted += _countedSteps(p.steps || []); });
-        if (rate.windows.length === 0 || counted === 0) return true;
-        var plan = _planRun(counted, rate);
-        if (plan.start || (plan.reason === 'never' && plan.fitsNow > 0)) return true;
-        var waitMsg = _rateRefusalWords(counted, plan, api);
+        var refusal = run.runner.startAllowance(run);
+        if (!refusal) return true;
+        var waitMsg = run.runner.rateRefusalWords(refusal.counted, refusal.plan);
         if (_stepsHeaderState) _stepsHeaderState.textContent = waitMsg;
         _toaster()(waitMsg, 'warning');
         return false;
@@ -3816,279 +3544,56 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── Execute a phase's steps ───────────────
     //
+    // The shared runner (core/workflow-runner.js) sends them; here each is given its row, its place in the header and its toast.
     // Every command but a read counts against the account's write rate (the
     // server's own list: QuickSiteAPI.countsAsWrite). Before a phase runs its counted steps are
-    // set against what is left of each window (_planRun): a phase that would have to wait longer than
+    // set against what is left of each window (the runner's planRun): a phase that would have to wait longer than
     // the runner's wait limit does not run, and one that can never fit in one go is offered in parts.
     // During a phase, a refusal whose wait fits the limit is waited out and the same step sent again; a
     // longer one stops the run. A step's own options: retryOn sends it again on those statuses (up to
     // maxRetries times, retryDelayMs apart: the schema's defaults when left out), and abortOnFail: true
     // stops the run when it fails; a step that says nothing carries on after a failure.
 
-    /** Commands of a list that count against the write rate. */
-    function _countedSteps(commands) {
-        var api = window.QuickSiteAPI;
-        var n = 0;
-        for (var i = 0; i < commands.length; i++) {
-            var name = commands[i].command || commands[i].name;
-            if (!api || typeof api.countsAsWrite !== 'function' || api.countsAsWrite(name)) n++;
-        }
-        return n;
-    }
-
     /**
-     * Whether a run of `counted` write steps can start against the windows as
-     * they stand. A window shorter than the wait limit never stops a run: each
-     * of its waits is short. A longer one lets the run start when it has room,
-     * or when the one wait the run needs from it (until its reset) fits the
-     * limit; otherwise the run waits for its reset ('wait') — unless even a full
-     * window cannot hold the run ('never'), which is offered in parts: `fitsNow`
-     * write steps can run at once.
-     *
-     * @returns {{start: boolean, reason?: string, needs: number, left: number, backAt?: number,
-     *            fitsNow?: number, window?: object}}
+     * One phase's steps through the run's runner, their rows drawn into opts.body, each with what it deletes or changes
+     * (effects). Answers what the runner's executeSteps() does.
      */
-    function _planRun(counted, rate) {
-        var limitMs = Math.max(0, Number(rate.waitSeconds) || 0) * 1000;
-        var now = Date.now();
-        var plan = { start: true, needs: counted, left: Infinity, fitsNow: Infinity };
-        var waitUntil = 0;
-        var never = null;
-        for (var i = 0; i < rate.windows.length; i++) {
-            var w = rate.windows[i];
-            plan.left = Math.min(plan.left, w.remaining);
-            var periodMs = w.period * 1000;
-            var firstWait = Math.max(0, w.resetAt - now);
-            var shortWindow = periodMs <= limitMs;
-            var capacity = shortWindow ? Infinity : (firstWait <= limitMs ? w.remaining + w.max : w.remaining);
-            plan.fitsNow = Math.min(plan.fitsNow, capacity);
-            if (counted <= w.remaining || shortWindow) continue;
-            if (firstWait <= limitMs && counted <= w.remaining + w.max) continue;
-            if (counted <= w.max) {
-                waitUntil = Math.max(waitUntil, w.resetAt);
-            } else if (!never) {
-                never = w;
-            }
-        }
-        if (plan.left === Infinity) plan.left = counted;
-        if (never) {
-            plan.start = false;
-            plan.reason = 'never';
-            plan.window = never;
-            plan.backAt = waitUntil || never.resetAt;
-        } else if (waitUntil > 0) {
-            plan.start = false;
-            plan.reason = 'wait';
-            plan.backAt = waitUntil;
-        }
-        return plan;
-    }
-
-    /** The first steps of a list holding at most `writes` counted ones. */
-    function _firstPart(commands, writes) {
-        var api = window.QuickSiteAPI;
-        var taken = 0;
-        var i = 0;
-        for (; i < commands.length; i++) {
-            var name = commands[i].command || commands[i].name;
-            var counts = !api || typeof api.countsAsWrite !== 'function' || api.countsAsWrite(name);
-            if (counts && taken >= writes) break;
-            if (counts) taken++;
-        }
-        return i;
-    }
-
-    /**
-     * Run one phase's steps into opts.body (its rows drawn there, each with what it deletes or changes),
-     * one at a time. Returns {ok, fail, stoppedAt, reason, command}: stoppedAt is the first step not
-     * done (-1 when every step ran), reason 'rate' (the allowance), 'parts' (a run in parts), 'abort' (a
-     * failing step marked abortOnFail) or 'user' (the parts offer declined).
-     */
-    async function _executeSteps(steps, effects, opts) {
-        opts = opts || {};
-        var toaster = _toaster();
-        var api = window.QuickSiteAPI;
-        var out = { ok: 0, fail: 0, stoppedAt: -1, reason: '', command: '', ran: [] };
-        var swaps = opts.swaps || null;
-        // A link the run has downloaded already stands for its stored file in these steps too.
-        if (swaps) _applySwaps(steps, 0, swaps);
-
-        // ── Before starting: the counted steps against what is left ──
-        var rate = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate() : { windows: [], waitSeconds: 0 };
-        var counted = _countedSteps(steps);
-        var keepAfter = null;
-        if (rate.windows.length > 0 && counted > 0) {
-            var plan = _planRun(counted, rate);
-            if (!plan.start && (plan.reason === 'wait' || plan.fitsNow <= 0)) {
-                var waitMsg = _rateRefusalWords(counted, plan, api);
-                if (_stepsHeaderState) _stepsHeaderState.textContent = waitMsg;
-                toaster(waitMsg, 'warning');
-                out.stoppedAt = 0;
-                out.reason = 'rate';
-                return out;
-            }
-            if (!plan.start) {
-                // More than a whole window: never in one go. Offered in parts.
-                var fits = _firstPart(steps, plan.fitsNow);
-                var neverMsg = _t('aiToolsRateNeverOneGo', {
-                    needs: QSPanelWords.number(counted),
-                    max: QSPanelWords.number(plan.window.max),
-                    period: api.periodText(plan.window.period)
-                });
-                var partsMsg = QSPanelWords.count('preview.workflowsRateRunInParts', fits,
-                    { rest: QSPanelWords.number(steps.length - fits) });
-                var go = window.QuickSiteUtils && typeof window.QuickSiteUtils.confirm === 'function'
-                    ? await window.QuickSiteUtils.confirm(neverMsg + ' ' + partsMsg, { confirmText: _t('aiToolsRateRunPart') })
-                    : false;
-                if (!go) {
-                    if (_stepsHeaderState) _stepsHeaderState.textContent = neverMsg;
-                    out.stoppedAt = 0;
-                    out.reason = 'user';
-                    return out;
-                }
-                keepAfter = fits;
-            }
-        }
-
-        var body = opts.body || _stepsBody;
-        if (_stepsSetOpen) _stepsSetOpen(true);
-        if (body) body.replaceChildren();
+    function _executeSteps(steps, effects, opts) {
         var rows = [];
-        for (var i = 0; i < steps.length; i++) {
-            var row = _renderStepRow(steps[i], effects[i] || null);
-            rows.push(row);
-            if (body) body.appendChild(row.el);
-        }
-
-        var last = keepAfter !== null ? keepAfter : steps.length;
-        for (var j = 0; j < last; j++) {
-            if (_stepsHeaderState) {
-                _stepsHeaderState.textContent = _t('aiToolsExecutionRunning', {
-                    current: QSPanelWords.number(j + 1), total: QSPanelWords.number(steps.length)
-                }) + (opts.name ? ' · ' + opts.name : '');
-            }
-            _updateStepRow(rows[j], 'running');
-            var result;
-            try {
-                result = await _executeWithRetries(steps[j], rows[j]);
-                // The write rate refused this step: wait it out when the wait fits
-                // the limit (then the same step again), else stop here.
-                while (result.rateLimited && result.retryAfter <= rate.waitSeconds) {
-                    await _waitWithCountdown(result.retryAfter);
-                    _updateStepRow(rows[j], 'running');
-                    result = await _executeWithRetries(steps[j], rows[j]);
-                }
-            } catch (e) {
-                result = { ok: false, error: (e && e.message) || String(e) };
-            }
-            if (result.rateLimited) {
-                out.stoppedAt = j;
-                out.reason = 'rate';
-                _updateStepRow(rows[j], 'error', result.error || '');
-                break;
-            }
-            if (result.ok) {
-                out.ok++;
-                out.ran[j] = true;
-                _updateStepRow(rows[j], 'ok', result.message || '');
-                if (swaps) _swapAfterDownload(steps, effects, rows, j, result, swaps);
-                continue;
-            }
-            out.fail++;
-            _updateStepRow(rows[j], 'error', result.error || '');
-            if (steps[j].abortOnFail === true) {
-                out.stoppedAt = j;
-                out.reason = 'abort';
-                out.command = steps[j].command || steps[j].name || '';
-                break;
-            }
-        }
-        if (out.stoppedAt < 0 && keepAfter !== null && keepAfter < steps.length) {
-            out.stoppedAt = keepAfter;
-            out.reason = 'parts';
-        }
-        return out;
-    }
-
-    /** A whole number of a step's option, kept to the schema's range, its default when absent or out of it. */
-    function _stepOption(value, min, max, fallback) {
-        var n = Number(value);
-        return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
-    }
-
-    /**
-     * One step, sent again while its answer's status is one its retryOn lists: up to maxRetries times
-     * (default 3, at most 10), retryDelayMs apart (default 1000, 100 to 30000) — the row says so.
-     */
-    async function _executeWithRetries(step, row) {
-        var result = await _executeOneCommand(step);
-        var retryOn = Array.isArray(step.retryOn) ? step.retryOn.map(Number) : [];
-        if (retryOn.length === 0) return result;
-        var max = _stepOption(step.maxRetries, 1, 10, 3);
-        var delay = _stepOption(step.retryDelayMs, 100, 30000, 1000);
-        var attempt = 0;
-        while (!result.ok && !result.rateLimited && attempt < max && retryOn.indexOf(result.status) !== -1) {
-            attempt++;
-            _updateStepRow(row, 'retry', _t('aiToolsStepRetry', {
-                attempt: QSPanelWords.number(attempt), max: QSPanelWords.number(max),
-                seconds: QSPanelWords.number(delay / 1000), error: result.error || ''
-            }));
-            await new Promise(function (resolve) { setTimeout(resolve, delay); });
-            _updateStepRow(row, 'running');
-            result = await _executeOneCommand(step);
-        }
-        if (!result.ok && !result.rateLimited && attempt > 0) {
-            result.error = QSPanelWords.count('preview.workflowsStepFailedAfterRetries', attempt, { error: result.error || '' });
-        }
-        return result;
-    }
-
-    /** Wait `seconds`, counting down in the batch's header. */
-    function _waitWithCountdown(seconds) {
-        var api = window.QuickSiteAPI;
-        var end = Date.now() + Math.max(0, seconds) * 1000;
-        return new Promise(function (resolve) {
-            var tick = function () {
-                var left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        if (opts.swaps) _applySwaps(steps, 0, opts.swaps);
+        return opts.runner.executeSteps(steps, {
+            status: function (message, kind) {
+                if (_stepsHeaderState) _stepsHeaderState.textContent = message;
+                if (kind) _toaster()(message, kind);
+            },
+            confirm: function (message, options) {
+                var utils = window.QuickSiteUtils;
+                return utils && typeof utils.confirm === 'function' && utils.confirm(message, options);
+            },
+            prepare: function () {
+                var body = opts.body || _stepsBody;
+                if (_stepsSetOpen) _stepsSetOpen(true);
+                if (body) body.replaceChildren();
+                steps.forEach(function (step, i) {
+                    var row = _renderStepRow(step, effects[i] || null);
+                    rows.push(row);
+                    if (body) body.appendChild(row.el);
+                });
+            },
+            progress: function (index, total) {
                 if (_stepsHeaderState) {
-                    _stepsHeaderState.textContent = _t('aiToolsRateWaiting',
-                        { wait: api ? api.waitText(left) : QSPanelWords.number(left) + ' s' });
+                    _stepsHeaderState.textContent = _t('aiToolsExecutionRunning', {
+                        current: QSPanelWords.number(index + 1), total: QSPanelWords.number(total)
+                    }) + (opts.name ? ' · ' + opts.name : '');
                 }
-                if (left <= 0) {
-                    resolve();
-                    return;
-                }
-                setTimeout(tick, 1000);
-            };
-            tick();
+            },
+            update: function (index, state, detail) {
+                _updateStepRow(rows[index], state, detail);
+            },
+            afterStep: function (index, result) {
+                if (opts.swaps) _swapAfterDownload(steps, effects, rows, index, result, opts.swaps);
+            }
         });
-    }
-
-    /**
-     * One step, through the panel's API client (the project marker, the write
-     * allowance kept current). A refusal by the write rate is reported as such,
-     * with the server's wait, so the run can wait it out or stop; every answer
-     * carries its HTTP status, which a step's retryOn reads.
-     */
-    async function _executeOneCommand(cmd) {
-        var commandName = cmd.command || cmd.name;
-        if (!commandName) return { ok: false, status: 0, error: _t('workflowsStepMissingCommand') };
-        var res = await window.QuickSiteAPI.requestWorkflowStep(cmd);
-        var data = res.data || {};
-        if (res.status === 429 && data.code === 'quota.rate_limited') {
-            return {
-                ok: false,
-                status: res.status,
-                rateLimited: true,
-                retryAfter: Number(data.data && data.data.retry_after) || 0,
-                error: data.message || ('HTTP ' + res.status)
-            };
-        }
-        var isSuccess = res.ok && ((data.status >= 200 && data.status < 300) || data.success === true);
-        if (!isSuccess) {
-            return { ok: false, status: res.status, error: data.error || data.message || ('HTTP ' + res.status) };
-        }
-        return { ok: true, status: res.status, message: data.message || '', data: data };
     }
 
     // ──────────────────────────── Pictures by link ──────────────────────
@@ -4412,42 +3917,20 @@ window.PreviewAiTools = (function () {
     // the phase it stopped in that did not run, and its later phases — as references, resolved when
     // the kept run reaches them, as in a run. Run them reopens the workflow with the run's parameters.
 
-    /** Where this account's kept steps for this project live in the browser. */
-    function _keptKey() {
-        var base = (window.QuickSiteStorageKeys || {}).aiKeptSteps;
-        var api = window.QuickSiteAPI;
-        var account = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate().account : '';
+    /** The shared runner (core/workflow-runner.js) on the project this editor edits; null when it edits none. */
+    function _workflowRunner() {
         var project = (window.PreviewConfig && window.PreviewConfig.currentProject) || '';
-        return base && account && project ? base + ':' + account + ':' + project : null;
+        return project ? QSWorkflowRunner.forProject(project, _t) : null;
     }
 
-    /**
-     * The kept rest ({workflowId, label, params, requests, phase, phaseTitle, steps, effects, later,
-     * swaps, savedAt}), or null.
-     */
     function _readKept() {
-        var key = _keptKey();
-        if (!key) return null;
-        try {
-            var kept = JSON.parse(localStorage.getItem(key) || 'null');
-            return kept && typeof kept.workflowId === 'string' && typeof kept.phase === 'number' ? kept : null;
-        } catch (_e) {
-            return null;
-        }
-    }
-
-    function _writeKept(kept) {
-        var key = _keptKey();
-        if (!key) return;
-        try {
-            localStorage.setItem(key, JSON.stringify(Object.assign({ savedAt: Date.now() }, kept)));
-        } catch (_e) { /* storage unavailable: the rest is not kept */ }
+        var runner = _workflowRunner();
+        return runner ? runner.readKept() : null;
     }
 
     function _clearKept() {
-        var key = _keptKey();
-        if (!key) return;
-        try { localStorage.removeItem(key); } catch (_e) { /* ignore */ }
+        var runner = _workflowRunner();
+        if (runner) runner.clearKept();
     }
 
     /** The name of the run being started, for the kept steps' banner. */
@@ -4478,8 +3961,9 @@ window.PreviewAiTools = (function () {
 
         var api = window.QuickSiteAPI;
         var steps = Array.isArray(kept.steps) ? kept.steps : [];
+        var runner = _workflowRunner();
         var plan = api && typeof api.getWriteRate === 'function'
-            ? _planRun(_countedSteps(steps), api.getWriteRate())
+            ? runner.planRun(runner.countedSteps(steps), api.getWriteRate())
             : { start: true };
 
         var title = document.createElement('p');
@@ -4569,45 +4053,14 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── The plan ──────────────────────────────
 
-    /**
-     * The workflow endpoint (workflow-generate-steps), through the panel's one POST to the admin helpers
-     * (QuickSiteAPI.postHelper): the request's data on success; a refusal thrown in the server's words, or as the
-     * run's plan changed (the server's 409 with planChanged).
-     */
-    function _workflowRequest(body) {
-        var id = _activeWorkflowSummary && _activeWorkflowSummary.id;
-        return window.QuickSiteAPI.postHelper('workflow-generate-steps', Object.assign({ workflowId: id }, body)).then(function (answer) {
-            if (answer.body && answer.body.planChanged === true) throw _planChangedError();
-            if (!answer.ok) throw new Error(answer.message);
-            return answer.data;
-        });
-    }
-
-    /** The run's phases, every one resolved against the project as it is now. */
+    /** The open workflow's phases, every one resolved against the project as it is now. */
     function _fetchPlan(params) {
-        return _workflowRequest({ params: params }).then(function (data) {
-            return Array.isArray(data.phases) ? data.phases : [];
-        });
+        return _workflowRunner().fetchPlan(_activeWorkflowSummary.id, params);
     }
 
-    /**
-     * Phase k resolved now. extra: {prompt: true} an AI phase's prompt, {answer: [...]} its AI's commands,
-     * and in a run {key} the phase's key as the run's plan has it: the server refuses the request when
-     * it now plans another phase there (_planChangedError()). The plan is never sent: the server
-     * resolves every phase itself.
-     */
+    /** Phase k of the open workflow, resolved now (extra: the runner's fetchPhase() says what it takes). */
     function _fetchPhase(params, k, extra) {
-        return _workflowRequest(Object.assign({ params: params, phase: k }, extra || {})).then(function (data) {
-            if (!data.phase) throw new Error(_t('workflowsNoSuchPhase'));
-            return data.phase;
-        });
-    }
-
-    /** The run's plan changed under it (the server's 409, or a kept rest whose phase moved): the run stops there. */
-    function _planChangedError() {
-        var err = new Error(_t('aiToolsPlanChanged'));
-        err.planChanged = true;
-        return err;
+        return _workflowRunner().fetchPhase(_activeWorkflowSummary.id, params, k, extra);
     }
 
     /** The plan again (the preview before a run): the Batch, the run line, the requests and the AI exchange follow it. */
@@ -4884,69 +4337,10 @@ window.PreviewAiTools = (function () {
     }
 
     function _validateParam(param, value) {
-        var msgs = [];
-        var v = param.validation || {};
-
-        if (param.required) {
-            var isEmpty = value == null
-                || value === ''
-                || (Array.isArray(value) && value.length === 0);
-            if (isEmpty) {
-                var fields = _activeWorkflowSpec.templateLanguageDefaults;
-                var template = fields && param.id === fields.main ? _chosenTemplates()[fields.picker] : null;
-                var disjoint = template && _templateLanguageOverlap(template, fields).length === 0;
-                msgs.push(_t(disjoint ? 'aiToolsNoSharedTemplateLanguage' : 'aiToolsValidationRequired'));
-                return msgs;
-            }
-        }
-
-        // Skip remaining checks on empty values (the `required` check above
-        // is the only one that fails on empty; other rules don't apply).
-        if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) {
-            return msgs;
-        }
-
-        if (Array.isArray(value)) {
-            if (v.minItems != null && value.length < v.minItems) {
-                msgs.push(_t('aiToolsValidationMinItems', { n: QSPanelWords.number(Number(v.minItems)) }));
-            }
-            if (v.maxItems != null && value.length > v.maxItems) {
-                msgs.push(_t('aiToolsValidationMaxItems', { n: QSPanelWords.number(Number(v.maxItems)) }));
-            }
-        }
-
-        if (typeof value === 'string') {
-            if (v.minLength != null && value.length < v.minLength) {
-                msgs.push(QSPanelWords.count('preview.workflowsValidationMinLength', Number(v.minLength)));
-            }
-            if (v.maxLength != null && value.length > v.maxLength) {
-                msgs.push(QSPanelWords.count('preview.workflowsValidationMaxLength', Number(v.maxLength)));
-            }
-            if (v.pattern) {
-                try {
-                    var re = new RegExp('^(?:' + v.pattern + ')$');
-                    if (!re.test(value)) {
-                        msgs.push(_t('aiToolsValidationPattern'));
-                    }
-                } catch (e) {
-                    console.warn('[PreviewAiTools] invalid pattern in workflow:', v.pattern, e);
-                }
-            }
-        }
-
-        if (typeof value === 'number'
-            || (typeof value === 'string' && value !== '' && !isNaN(Number(value)))) {
-            var num = Number(value);
-            // A bound is shown whole, every decimal the workflow's file gives it.
-            if (v.min != null && num < v.min) {
-                msgs.push(_t('aiToolsValidationMin', { n: QSPanelWords.number(Number(v.min), { maximumFractionDigits: 20 }) }));
-            }
-            if (v.max != null && num > v.max) {
-                msgs.push(_t('aiToolsValidationMax', { n: QSPanelWords.number(Number(v.max), { maximumFractionDigits: 20 }) }));
-            }
-        }
-
-        return msgs;
+        var fields = _activeWorkflowSpec.templateLanguageDefaults;
+        var template = fields && param.id === fields.main ? _chosenTemplates()[fields.picker] : null;
+        var disjoint = template && _templateLanguageOverlap(template, fields).length === 0;
+        return QSTemplatePicker.validateParam(param, value, _t, disjoint ? 'aiToolsNoSharedTemplateLanguage' : null);
     }
 
     function _renderParamErrors() {
@@ -5338,7 +4732,7 @@ window.PreviewAiTools = (function () {
                 var waiter = _answerWaiter;
                 _answerWaiter = null;
                 _cancelAutoExecute();
-                waiter.resolve({ planChanged: true });
+                waiter.resolve(err);
                 return;
             }
             _aiResponseStatus = { type: 'error', message: (err && err.message) || String(err), plain: true, cause: 'readBack' };

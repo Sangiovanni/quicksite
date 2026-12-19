@@ -547,6 +547,9 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     <script src="<?= $versionedAsset('/js/core/api.js') ?>"></script>
     <script src="<?= $versionedAsset('/js/core/utils.js') ?>"></script>
     <?php if (!$isLoginPage): ?>
+    <!-- The site templates' cards (QSTemplatePicker) and a workflow's run on one project (QSWorkflowRunner) -->
+    <script src="<?= $versionedAsset('/js/core/template-picker.js') ?>"></script>
+    <script src="<?= $versionedAsset('/js/core/workflow-runner.js') ?>"></script>
     <!-- Membership counts + nav badge — async, derived from existing reads -->
     <script src="<?= $versionedAsset('/js/core/members-badge.js') ?>"></script>
     <?php endif; ?>

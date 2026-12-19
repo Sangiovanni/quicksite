@@ -102,7 +102,7 @@ const QS_TP_OUTSIDE = 'data-preview-outside';
 /**
  * The script a preview page keeps for those links, the tool's own: a press on one is stopped, and the page tells its parent
  * with one fixed message, { qsTemplatePreview: "outside-link" }, which carries no address and no text. The dialog that shows
- * the preview (preview-ai-tools.js, _openTemplatePreview()) expects exactly that shape, from its own frame's window alone.
+ * the preview (core/template-picker.js, openPreview()) expects exactly that shape, from its own frame's window alone.
  */
 const QS_TP_SCRIPT = '<script>document.addEventListener("click",function(e){var a=e.target&&e.target.closest?e.target.closest("a[' . QS_TP_OUTSIDE . ']"):null;'
     . 'if(!a)return;e.preventDefault();try{window.parent.postMessage({qsTemplatePreview:"outside-link"},"*");}catch(x){}},true);</script>';

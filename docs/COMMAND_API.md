@@ -19,8 +19,8 @@ thing that does: a project named in the request body is an optional echo that mu
 agree with the marker, never a substitute for it. Called without a marker, a
 project-scoped command answers `400 project.required`.
 
-Only five commands belong to no project and take the first form: `help`,
-`listProjects`, `createProject`, `importProject` and `getLanguageList`.
+Only six commands belong to no project and take the first form: `help`,
+`listProjects`, `createProject`, `importProject`, `getLanguageList` and `listSiteTemplates`.
 
 Beside the commands, one more address answers under `/management/`: the **account
 door**, `/management/account/<name>`, where a person signs in and out, registers and
@@ -74,7 +74,7 @@ The `help` endpoint is publicly accessible, takes no token, and is the contract 
 
 Every command but `help` answers only someone the installation recognizes. **Who calls is asked of the installation's implementation of the user interface** on every request, before anything else of the request is read ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *The user interface*): the caller is the account it recognizes, or nobody. A user id, a role or a category sent in a request is never read for it. A command from nobody answers `401 auth.unauthorized`, with one message whatever was missing or refused (no cookie, no token, another session's token, an ended session, a disabled account) and a `data.hint` saying where to sign in: there is nothing to refresh, so it always means sign in again. The answer carries `WWW-Authenticate: Bearer`, the scheme alone.
 
-**What the caller may run is asked of it too**, on every call, in the project the address names. A person is granted **categories** of commands, never a command by its name, and `help` gives each command's `category`. A command the caller may not run answers `403 auth.forbidden`, and so does one sent for a project that is not theirs or does not exist: the answer does not say which. Of the commands that belong to no project, `help`, `getLanguageList` and `listProjects` are open to anyone signed in (`help` to anyone at all), and `createProject` and `importProject` (`projects.create`) are granted as a project's are.
+**What the caller may run is asked of it too**, on every call, in the project the address names. A person is granted **categories** of commands, never a command by its name, and `help` gives each command's `category`. A command the caller may not run answers `403 auth.forbidden`, and so does one sent for a project that is not theirs or does not exist: the answer does not say which. Of the commands that belong to no project, `help`, `getLanguageList`, `listSiteTemplates` and `listProjects` are open to anyone signed in (`help` to anyone at all), and `createProject` and `importProject` (`projects.create`) are granted as a project's are.
 
 **The shipped implementation grants by role.** A person holds one role in each of their projects, kept in the project's `config/members.json`: `viewer`, `editor`, `designer`, `developer`, `admin` or `owner`, each granting, as shipped, all the one before it does and more. `projects.create` goes to everyone signed in. `help`'s `authentication.role_system` lists what each grants, the lowest first, `*` for every category of a project, so the least role a project's command takes is the first whose list holds its category. A deployer changes what a role grants in `<secure>/user/settings/roles.php` ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *Roles and permissions*), a file `help` names and never reads. There is no superadmin and no custom roles.
 
@@ -227,7 +227,7 @@ The work that succeeded is real and is not rolled back. `errors` names every mem
 
 ## Command catalogue
 
-The 148 commands fall into the groups below. Use `GET /management/help` for the full per-command spec.
+The 149 commands fall into the groups below. Use `GET /management/help` for the full per-command spec.
 
 > **AI is browser-direct (BYOK).** There is no `callAi` / `testAiKey` / `detectProvider` / `listAiProviders` server command — the admin panel calls AI providers directly from the browser using credentials stored in `aiConnectionsV3` (sessionStorage, or localStorage once the AI connections page's option to keep cloud keys after the browser closes is on). The server's part is serving workflow specs (the admin panel's own `/admin/api`) and running commands.
 
@@ -235,7 +235,7 @@ Each row enumerates the commands in that group — comma-separated — followed 
 
 | Group | Commands & detail |
 |---|---|
-| **Meta** | `help` — self-documenting endpoint, callable without authentication. Signing in and out, registering, changing your password and deleting your account are **not** commands: they are answered at the account door — see *Authentication* above. |
+| **Meta** | `help` — self-documenting endpoint, callable without authentication. `listSiteTemplates` lists the templates and translated kind labels used by the editor picker. It is an authenticated global GET and can be called without a project. Signing in and out, registering, changing your password and deleting your account are **not** commands: they are answered at the account door — see *Authentication* above. |
 | **Pages** | `listPages`, `createAlias`, `deleteAlias`, `listAliases`, `editFavicon`, `editTitle` — page metadata, title, favicon, alias routes. `editFavicon` stores a **pointer**: it writes the chosen asset's path into the project config and copies nothing, so choosing a favicon neither duplicates the image nor leaves timestamped backups behind. Any favicon-capable image already in `assets/images/` may be chosen — `ico`, `png`, `svg`, `gif`, `jpg`, `jpeg`, `webp`, `avif` — and passing `null` clears the choice, returning the site to its default. Exactly one asset is the favicon, so choosing another replaces it. Renaming the chosen asset follows the pointer and deleting it clears the pointer, so the setting cannot outlive the file it names. Because a build copies the project config verbatim, the choice travels into a built site with no extra step. |
 | **Routes & sitemap** | `addRoute`, `deleteRoute`, `getRoutes`, `getSiteMap`, `setSiteMapConfig`, `setRouteLayout`, `analyzeReachability` — URL routing tree CRUD, sitemap export, dead-route audit. `getSiteMap` is **read-only**; `setSiteMapConfig` owns the two sitemap writes (the excluded-routes / custom-URLs sidecar, and publishing the project's own `public/sitemap.txt`) and needs `route.write`, because both decide what the published sitemap contains. `getSiteMap` URLs are absolute: a `baseUrl` parameter wins when it parses as a URL (one that does not is ignored, not refused); otherwise the deployment's `QS_PUBLIC_BASE_URL` env var, else the project's own `/p/<projectId>/` URL on the install. `setRouteResolver` is under "Server-side data resolvers" below since the route layer just hosts the resolver config. |
 | **Link previews** | `getSocialPreview`, `setSocialPreview` — what the card a shared link of the site gets is drawn from: the description, Open Graph and X tags every page writes in its head (`ARCHITECTURE.md` §6.4). `setSocialPreview` (`route.write`, beside `setSiteMapConfig`) writes the site's values (a picture from Media, never SVG; the card type, large or small; an X account; a theme colour; a territory per language, for `og:locale`, one of that language's territories as `getSocialPreview` answers them in `territories`: the regions where Unicode CLDR has the language, a language with none chosen announcing its usual one) or one page's (a picture, a card type, and its description in one language, the translation key `page.descriptions.<route>`, at most 500 characters); a value sent empty is removed, an unknown field is refused. `getSocialPreview` (`content.read`) answers the values, each project language's territories (its usual one and the list it may be given), each page's tags per language as a served page writes them, the warnings per platform (a picture under a platform's minimum or recommended size, a file over its limit or in a format it does not show, a title or a description past what it shows) and the platform table those come from, each figure with its source and the date it was read (the picture's sizes, shape, file size and formats, whether a picture that misses one is still shown small, the texts' lengths, and the lines a computer and a phone show). A warning never refuses. |
@@ -405,7 +405,7 @@ While the owner is **already over** the storage ceiling, a write whose files gro
 
 ### The write rate
 
-Every command but a read counts against the caller's windows — per account, never per project, so one account never spends another's. The reads are every command of the `content.read` and `config.read` categories, and `listBackups`, `downloadExport`, `downloadBuild`, `getCommandHistory`, `listMembers`, `getProjectRoster`, `listProjects` and `getLanguageList`; a new command counts until it is declared a read. A command is counted when the dispatcher admits it — after authentication and the permission check, before the command runs — whatever it then answers; a refused request is not counted. The one public command, `help`, is answered before authentication, so it never counts.
+Every command but a read counts against the caller's windows — per account, never per project, so one account never spends another's. The reads are every command of the `content.read` and `config.read` categories, and `listBackups`, `downloadExport`, `downloadBuild`, `getCommandHistory`, `listMembers`, `getProjectRoster`, `listProjects`, `getLanguageList` and `listSiteTemplates`; a new command counts until it is declared a read. A command is counted when the dispatcher admits it — after authentication and the permission check, before the command runs — whatever it then answers; a refused request is not counted. The one public command, `help`, is answered before authentication, so it never counts.
 
 `write_rate` is a list of windows, as many as the operator wants, each `{max_commands, period_seconds}`; they all apply, each opening at the account's first counted command, and with none the rate is off. A counted command's answer says what is left of each window, in the two headers of the IETF RateLimit draft — a window is named by its period:
 
@@ -605,7 +605,7 @@ curl -b jar -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: applicat
 ## Internals
 
 - Command handlers live in `<secure>/management/command/<command>.php`, one file per command.
-- The whitelist of valid commands is `<secure>/management/routes.php` (148 entries — this file is the single source of truth for which commands exist).
+- The whitelist of valid commands is `<secure>/management/routes.php` (149 entries — this file is the single source of truth for which commands exist).
 - Shared helpers live in `<secure>/src/functions/utilsManagement.php` (e.g., `varExportNested()`, `SPECIAL_PAGES`); the access check (`qs_caller_allowed()`, or `qs_caller_may()` for one command) and the reader of a command's category (`getCommandCategory()`) live in `<secure>/src/functions/AuthManagement.php`.
 - An unknown command answers `404` with code `route.not_found` and echoes back the name that was requested, so a typo is diagnosable. It does **not** enumerate the commands that do exist — `help` is where the catalogue lives, and it is a deliberate decision to publish it there rather than from every mistyped call.
 - Internal callers (a workflow's declared data requirements, which the editor's Workflows tool gathers, and the workflow engine's help lookups) bypass the HTTP layer and invoke commands through `<secure>/src/classes/CommandRunner.php`. CommandRunner carries a **hardcoded read-only allowlist** of 25 commands it will execute internally — reads and audits, mostly `get*` / `list*` but also `help` and the `analyze*` / `validate*` / `checkStructureMulti` inspectors. Membership and other mutating commands are not on it.
@@ -752,8 +752,8 @@ administrator role to expose it to.
 | `deleteProject` | Rerouted here by the logger when the project's own directory is already gone, so the audit of a project's death outlives the project. |
 | A `403 auth.forbidden` with no project to file it under | `createProject` or `importProject` refused to somebody who may not create a project, or any command sent for a project that does not exist. |
 
-**Global-scope READS are deliberately not written.** `listProjects`, `help` and
-`getLanguageList` answer without changing anything, and a bucket nothing reads is not the place for
+**Global-scope READS are deliberately not written.** `listProjects`, `help`,
+`getLanguageList` and `listSiteTemplates` answer without changing anything, and a bucket nothing reads is not the place for
 a poll: the panel calls them constantly, and their records would be the bulk of
 what accumulates. Dropping them is a signal decision, not a privacy one — nothing
 in those entries is sensitive.

@@ -104,6 +104,8 @@ Workflows are run from the visual editor's **Workflows** mode (`ai-tools`)
 |------|---------|
 | `<secure>/admin/templates/pages/preview/contextual-ai-tools.php` | DOM scaffold — workflow list + runner |
 | `public/admin/assets/js/pages/preview/preview-ai-tools.js` | Client-side logic (list, filters, parameter forms, streaming, batch execution) |
+| `public/admin/assets/js/core/workflow-runner.js` | A run on the project it is given: the phases resolved, the steps sent, what a stop keeps |
+| `public/admin/assets/js/core/template-picker.js` | The templates' cards, their large preview, the checks of a workflow's fields |
 | `public/admin/assets/js/pages/ai/lib/ai-call.js` | Browser-direct AI dispatch (BYOK) — no PHP proxy |
 
 See [ADMIN_PANEL.md §8.12](ADMIN_PANEL.md) for the runner UX.
@@ -338,6 +340,11 @@ that replaces a language's texts does the same.
 
 *Start from a template* (`start-from-template.json`) is one workflow for every ready-made site. Its first
 parameter is a picker of templates; its steps are the picked template's. It asks no model.
+
+Signed-in callers can read the same template choices and translated kind labels with
+`GET /management/listSiteTemplates`, even before they have a project. The command takes `lang`, the panel language
+the names come in (else the request's `Accept-Language`), changes nothing, and returns the base addresses for the
+pictures and previews.
 
 **A template is one file**, `<secure>/admin/workflows/templates/<id>.json`. Put a file there and the picker
 offers it: nothing else is edited. Like workflows, templates are shipped files: only that folder is read, and

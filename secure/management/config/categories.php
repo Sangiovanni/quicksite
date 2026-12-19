@@ -222,7 +222,7 @@ return [
     'documentation' => [
         'scope' => 'global',
         'access' => 'any',
-        'commands' => ['help', 'getLanguageList'],
+        'commands' => ['help', 'getLanguageList', 'listSiteTemplates'],
     ],
 
     // NOTE — what is about a person is no command. The command surface is a CLI

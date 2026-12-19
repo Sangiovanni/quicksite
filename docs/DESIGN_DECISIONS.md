@@ -17519,3 +17519,22 @@ It is the one stated exception to what a shipped template shows: its facts, link
 **Alternatives considered**: In-place writes allow lock-free readers to see a partial file. Locking only the route write can lose a change based on a stale read. Taking the settings lock only for the favicon rollback lets the rollback overwrite a setting saved after the rename. A random temporary name needs no removal first, and leaves one file more at each crash, which every copy of a project would have to recognize.
 
 **Source**: the 1.0.0 line. Code: `secure/src/functions/utilsManagement.php`, `secure/src/functions/quota.php`, `public/management/index.php`, `secure/management/command/restoreBackup.php`, `secure/management/command/editAsset.php` and `secure/management/command/deleteRoute.php`.
+
+
+---
+
+### Workflow execution is bound to the target project (locked 2026-12-18)
+
+**Decision**: The panel's workflow runner takes a project id. It passes that id to the phase helper
+and to each step request. A stopped run's remainder stays in the browser under the account and
+target project's existing key. The editor owns requests to the model, review prompts and preview refreshes.
+
+**Reasoning**: A page can run a workflow against a specific project while its other controls still
+address the project the person has open. Storing the remainder under the target project lets its
+editor find the steps and continue them.
+
+**Alternatives considered**: Temporarily changing the page's selected project would redirect its
+other commands while the run is active. A project file for recovery would change the scope of
+the existing browser-local recovery.
+
+**Source**: the 1.0.0 line.

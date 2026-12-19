@@ -1204,7 +1204,7 @@ function qs_quota_period_phrase(int $seconds): string
 const QS_WRITE_RATE_READ_CATEGORIES = ['content.read', 'config.read'];
 const QS_WRITE_RATE_READ_COMMANDS = [
     'listBackups', 'downloadExport', 'downloadBuild', 'getCommandHistory', 'listMembers',
-    'getProjectRoster', 'listProjects', 'getLanguageList',
+    'getProjectRoster', 'listProjects', 'getLanguageList', 'listSiteTemplates',
 ];
 
 /** Every command the write rate never counts, sorted. */

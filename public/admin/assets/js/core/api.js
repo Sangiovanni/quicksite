@@ -166,7 +166,7 @@ window.QuickSiteAPI = (function() {
     // refused client-side when no project is selected.
     const FALLBACK_GLOBAL_COMMANDS = [
         'help',
-        'listProjects', 'createProject', 'importProject', 'getLanguageList'
+        'listProjects', 'createProject', 'importProject', 'getLanguageList', 'listSiteTemplates'
     ];
 
     function globalCommandSet() {
@@ -723,8 +723,8 @@ window.QuickSiteAPI = (function() {
      * @param {string} action - helper action, e.g. 'pages' or 'ai-spec-raw'
      * @returns {string} e.g. 'p/my-project/pages' or 'pages'
      */
-    function helperPath(action) {
-        const marker = currentProject ? `p/${encodeURIComponent(currentProject)}/` : '';
+    function helperPath(action, project = currentProject) {
+        const marker = project ? `p/${encodeURIComponent(project)}/` : '';
         return `${marker}${action}`;
     }
 
@@ -770,13 +770,13 @@ window.QuickSiteAPI = (function() {
      * @param {Object} body - what is sent, as JSON
      * @returns {Promise<{ok: boolean, status: number, data: ?Object, body: ?Object, message: string}>}
      */
-    async function postHelper(action, body) {
+    async function postHelper(action, body, project) {
         const token = getToken();
         if (!token) {
             throw new Error(QSPanelWords.t('common.request.noToken'));
         }
 
-        const response = await fetch(`${config.adminBase}/api/${helperPath(action)}`, {
+        const response = await fetch(`${config.adminBase}/api/${helperPath(action, project)}`, {
             method: 'POST',
             credentials: 'same-origin', // the session cookie is the credential
             headers: {
@@ -1213,7 +1213,7 @@ window.QuickSiteAPI = (function() {
     }
 
     /** Send a resolved workflow step using the server's ordered path fields and declared method. */
-    function requestWorkflowStep(step) {
+    function requestWorkflowStep(step, project) {
         const params = { ...step.params };
         const path = [];
         for (const { name, encoding } of step.pathParams || []) {
@@ -1225,7 +1225,7 @@ window.QuickSiteAPI = (function() {
         }
         const read = step.method === 'GET';
         return window.QuickSiteAdmin.apiRequest(step.command || step.name, step.method,
-            read ? null : params, path, read ? params : {});
+            read ? null : params, path, read ? params : {}, { project });
     }
 
     // ============================================
