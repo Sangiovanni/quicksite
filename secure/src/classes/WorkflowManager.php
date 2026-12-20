@@ -1620,7 +1620,7 @@ class WorkflowManager {
      */
     private function placeholderKept(string $placeholder, string $path, bool $slotsKept): bool {
         if (str_starts_with($path, '__') || str_starts_with($path, 'startingWord:')
-            || str_starts_with($path, 'param:') || str_starts_with($path, 'resolved:')) {
+            || str_starts_with($path, 'param:') || str_starts_with($path, 'resolved:') || str_starts_with($path, 'row:')) {
             return true;
         }
         return $slotsKept && qs_component_is_lone_slot($placeholder);

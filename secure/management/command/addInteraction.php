@@ -211,7 +211,7 @@ function __command_addInteraction(array $params = [], array $urlParams = []): Ap
     $updatedStructure = $updateResult['structure'];
 
     // The whole structure about to be written, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure, $structType === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

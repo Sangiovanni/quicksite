@@ -3045,7 +3045,7 @@
             } else {
                 summary = `${data.tag || '-'}${data.classes ? '.' + data.classes.split(' ')[0] : ''} [${nodeDisplay}]`;
             }
-            globalElementInfoSummary.textContent = summary;
+            globalElementInfoSummary.textContent = data.repeatLabel ? summary + ' · ' + data.repeatLabel : summary;
         }
 
         // Update details
@@ -3981,6 +3981,26 @@
             markersScript.src = baseUrl + '/admin/assets/js/core/text-markers.js?v=' + Date.now();
             iframeDoc.body.appendChild(markersScript);
 
+            iframeDoc.querySelectorAll('[data-qs-repeat]').forEach(el => {
+                const count = el.getAttribute('data-qs-repeat-count');
+                const label = count === null ? QSPanelWords.t('preview.repeated')
+                    : QSPanelWords.t('preview.repeatedCount', { count: QSPanelWords.number(Number(count)) });
+                const near = el.hasAttribute('data-qs-repeat-limit');
+                const text = near ? label + ' · ' + QSPanelWords.t('preview.repeatNearLimit') : label;
+                el.setAttribute('data-qs-repeat-label', text);
+                // The mark is drawn inside an element. A table, its parts and its rows lay out anything in them that is
+                // no cell as one more cell, so the last cell of the (first) row holds it, beside the row when there is room.
+                const inTable = el.matches('table, thead, tbody, tfoot, tr');
+                const cells = inTable ? el.cells || el.rows[0]?.cells || [] : [];
+                const holder = inTable ? cells[cells.length - 1] : el;
+                if (!holder) return;
+                const held = holder.getAttribute('data-qs-repeat-mark');
+                holder.setAttribute('data-qs-repeat-mark', held ? held + ' · ' + text : text);
+                holder.toggleAttribute('data-qs-repeat-mark-beside', inTable
+                    && holder.getBoundingClientRect().right + 200 < holder.closest('table').parentElement.getBoundingClientRect().right);
+                if (near) holder.setAttribute('data-qs-repeat-mark-limit', '');
+            });
+
             // Inject script - uses data-qs-* attributes for node info
             const script = iframeDoc.createElement('script');
             script.id = 'quicksite-overlay-script';
@@ -4058,6 +4078,9 @@
             }
             if (e.data.action === 'textEdited') {
                 handleTextEdited(e.data);
+            }
+            if (e.data.action === 'repeatTextEditBlocked') {
+                showToast(QSPanelWords.t('preview.repeatTextEditBlocked'), 'warning');
             }
             if (e.data.action === 'styleSelected') {
                 setPanelOpen(true);
@@ -4761,7 +4784,8 @@
             showToast(QSPanelWords.t('preview.textNodeDeleted'), 'success');
 
             // Live DOM update — remove the node from iframe
-            sendToIframe('removeNode', { struct, nodeId: node });
+            if (result.data?.data?.reloadPreview) reloadPreview();
+            else sendToIframe('removeNode', { struct, nodeId: node });
 
             resetTextModeInfo();
             broadcastStructureChanged();
@@ -4866,10 +4890,11 @@
             console.log('[Preview] Node deleted successfully');
 
             // Live DOM update - remove node and reindex siblings
-            sendToIframe('removeNode', {
-                struct: structToDelete,
-                nodeId: nodeToDelete
-            });
+            if (result.data?.data?.reloadPreview) {
+                reloadPreview();
+            } else {
+                sendToIframe('removeNode', { struct: structToDelete, nodeId: nodeToDelete });
+            }
             broadcastStructureChanged();
 
         } catch (error) {
@@ -4927,7 +4952,7 @@
             
             // Live DOM update - use server-rendered HTML to show correct translations
             const renderedHtml = result.data?.data?.html;
-            if (newNodeId && selectedNode !== '' && renderedHtml) {
+            if (!result.data?.data?.reloadPreview && newNodeId && selectedNode !== '' && renderedHtml) {
                 sendToIframe('duplicateNode', {
                     struct: selectedStruct,
                     sourceNodeId: selectedNode,
@@ -5725,7 +5750,7 @@
 
         // Live DOM update if the server returned the re-rendered HTML;
         // otherwise full reload as fallback. Mirrors addTagNode's pattern.
-        if (data.html) {
+        if (!data.reloadPreview && data.html) {
             sendToIframe('updateNode', {
                 struct: targetStruct,
                 nodeId: targetNode,
@@ -8516,7 +8541,7 @@
                 // Live DOM update if HTML returned (auto-selects the new node). An add
                 // inside an element holding text moves that text into the new element
                 // (movedTextKeyChildren): the iframe takes it out of the target as it inserts.
-                if (data.html && targetNode) {
+                if (!data.reloadPreview && data.html && targetNode) {
                     sendToIframe('insertNode', {
                         struct: targetStruct,
                         targetNode: targetNode,
@@ -8596,7 +8621,7 @@
             showToast(QSPanelWords.t('preview.textAdded'), 'success');
             hideSidebarAddForm();
 
-            if (data.html && targetNode) {
+            if (!data.reloadPreview && data.html && targetNode) {
                 sendToIframe('insertNode', {
                     struct: targetStruct,
                     targetNode: targetNode,
@@ -8678,7 +8703,7 @@
             const keptOpen = _finalizeAdd(null);
             if (!keptOpen) {
                 // Live DOM update if HTML returned.
-                if (data.html && targetNode) {
+                if (!data.reloadPreview && data.html && targetNode) {
                     sendToIframe('insertNode', {
                         struct: targetStruct,
                         targetNode: targetNode,
@@ -8758,7 +8783,7 @@
             if (cssWasInjected) {
                 console.log('[Preview] CSS was injected, forcing full reload.');
                 reloadPreview();
-            } else if (data.html && targetNode && !severalRoots) {
+            } else if (!data.reloadPreview && data.html && targetNode && !severalRoots) {
                 console.log('[Preview] Live DOM insert snippet:', { struct: targetStruct, targetNode, position, newNodeId: data.newNodeId });
                 sendToIframe('insertNode', {
                     struct: targetStruct,
@@ -8827,7 +8852,14 @@
             throw new Error(QSPanelWords.t('preview.nodeNotFoundInStructure'));
         }
 
-        return { nodeData: JSON.parse(JSON.stringify(nodeData)), structInfo };
+        let inRepeat = !!nodeData.repeat;
+        let ancestor = selectedNode;
+        while (!inRepeat && ancestor.includes('.')) {
+            ancestor = ancestor.slice(0, ancestor.lastIndexOf('.'));
+            inRepeat = !!navigateToNode(structure, ancestor)?.repeat;
+        }
+        if (!Array.isArray(structure)) inRepeat ||= !!structure.repeat;
+        return { nodeData: JSON.parse(JSON.stringify(nodeData)), structInfo, inRepeat };
     }
 
     /** Show a node's structure line (`<tag class="…">` and its child count) in `container`, as text. */
@@ -8899,7 +8931,8 @@
         if (!saveComponentForm) return;
 
         try {
-            const { nodeData } = await extractSelectedNodeStructure();
+            const { nodeData, inRepeat } = await extractSelectedNodeStructure();
+            if (inRepeat) throw new Error(QSPanelWords.t('preview.repeatComponentBlocked'));
 
             saveComponentStructureData = nodeData;
 

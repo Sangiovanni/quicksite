@@ -397,7 +397,7 @@ function _transformInteractionFile(string $filePath, callable $valueTransform, s
         // tree it refuses is left exactly as it was and reported: the cascade
         // is cleanup after a change that has already been made, so one refused
         // file must not stop the others.
-        $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+        $unsafeStructureParam = qs_first_unsafe_structure_param($structure, str_starts_with($context, 'page:'));
         if ($unsafeStructureParam !== null) {
             return ['refused' => $unsafeStructureParam];
         }

@@ -432,7 +432,7 @@ what that cache ignores, by that cache's own rule:
   over. A file whose window is still open stays;
 - `membership/`: an account's dashboard repair once it is 300 seconds old, the time
   the repair stands for. The `token` file is never removed;
-- `resolver/`: a data-resolver response past its expiry;
+- `resolver/`: a data-resolver response expired for at least 30 days;
 - `space/`: a project's measured disk size past its expiry, and the measurement of a
   project that no longer exists.
 
@@ -440,7 +440,8 @@ There is no age to choose: what goes is what the cache would not use. A file a
 writer is using at that moment is left for the next run. A file a cache's rule
 cannot judge (one that is not what that cache writes) is listed and left; the
 `cleanResolverCache` command, which an author runs, deletes a malformed resolver
-entry itself.
+entry itself. Its housekeeping mode keeps the same 30-day window. An explicit
+endpoint, API, timestamp or whole-cache clear can remove an expired copy sooner.
 
 ### When you need it
 

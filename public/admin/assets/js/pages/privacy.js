@@ -639,6 +639,10 @@
             { label: QSPanelWords.t('privacy.coverage.unverifiableEndpoints'), value: QSPanelWords.number(unverifiable), warn: unverifiable > 0 },
             { label: QSPanelWords.t('privacy.coverage.unclassifiedHosts'), value: QSPanelWords.number(cov.unclassifiedHosts), warn: cov.unclassifiedHosts > 0 },
         ];
+        if (cov.unknownRowSources > 0) {
+            items.push({ label: QSPanelWords.t('privacy.coverage.unknownRowSources'),
+                value: QSPanelWords.number(cov.unknownRowSources), warn: true });
+        }
         items.forEach(function (it) {
             var cell = QSDom.el('div', { class: 'privacy-coverage__cell' + (it.warn ? ' privacy-coverage__cell--warn' : '') });
             cell.appendChild(QSDom.el('span', { class: 'privacy-coverage__value', text: it.value }));

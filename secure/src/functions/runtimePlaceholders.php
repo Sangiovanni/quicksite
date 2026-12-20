@@ -37,6 +37,20 @@ require_once __DIR__ . '/projectLanguage.php';
 // A translation's markers: read in a text node, removed from a title (qs_page_title()). A build carries both files.
 require_once __DIR__ . '/textMarkers.php';
 
+function qs_structure_has_repeat(array $structure): bool
+{
+    if (array_is_list($structure)) {
+        foreach ($structure as $node) {
+            if (is_array($node) && qs_structure_has_repeat($node)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return array_key_exists('repeat', $structure)
+        || (is_array($structure['children'] ?? null) && qs_structure_has_repeat($structure['children']));
+}
+
 if (!defined('QS_WORD_PLACEHOLDER')) {
     /**
      * A word of the site named in an attribute: `{{word:KEY}}`, KEY a translation key as an attribute names one
@@ -87,15 +101,19 @@ if (!function_exists('qs_fill_placeholders')) {
      * @param array|null    $resolved       the resolver's values, or null for the request's stash
      * @param callable|null $languageSwitch an attribute's: (string $lang) => this page's address in that language
      */
-    function qs_fill_placeholders(string $text, ?array $system, array $routeParams, ?array $resolved = null, ?callable $languageSwitch = null): string
+    function qs_fill_placeholders(string $text, ?array $system, array $routeParams, ?array $resolved = null, ?callable $languageSwitch = null, ?callable $row = null): string
     {
         if (strpos($text, '{{') === false) {
             return $text;
         }
         $map = null;
         return preg_replace_callback(
-            '/\{\{(?:(__\w+)(;[^}]+)?|resolved:([a-zA-Z_][a-zA-Z0-9_.]*)|param:([a-zA-Z_][a-zA-Z0-9_]*))\}\}|' . QS_WORD_PLACEHOLDER . '/',
-            static function (array $m) use ($system, $routeParams, &$resolved, $languageSwitch, &$map): string {
+            '/\{\{(?:(__\w+)(;[^}]+)?|resolved:([a-zA-Z_][a-zA-Z0-9_.]*)|param:([a-zA-Z_][a-zA-Z0-9_]*))\}\}|' . QS_WORD_PLACEHOLDER
+                . ($row === null ? '' : '|' . QS_ROW_TOKEN) . '/',
+            static function (array $m) use ($system, $routeParams, &$resolved, $languageSwitch, &$map, $row): string {
+                if (isset($m[6])) {
+                    return $row($m[6]);
+                }
                 if (($m[5] ?? '') !== '') {
                     if ($languageSwitch === null || !class_exists('Translator', false)) {
                         return $m[0];

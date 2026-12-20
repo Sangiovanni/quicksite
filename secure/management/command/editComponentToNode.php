@@ -231,7 +231,7 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
     }
 
     // The whole structure about to be written, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure, $type === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -250,25 +250,28 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
     
     // Render the updated component to HTML for live DOM update
     $renderedHtml = null;
-    try {
-        // Determine structure name for editor mode
-        if ($type === 'page') {
-            $structureName = 'page-' . $name;
-        } elseif ($type === 'component' && $name) {
-            $structureName = 'component-' . $name;
-        } else {
-            $structureName = $type;
+    $reloadPreview = $type === 'page' && NodeNavigator::touchesRepeat($updatedStructure, $nodeId);
+    if (!$reloadPreview) {
+        try {
+            // Determine structure name for editor mode
+            if ($type === 'page') {
+                $structureName = 'page-' . $name;
+            } elseif ($type === 'component' && $name) {
+                $structureName = 'component-' . $name;
+            } else {
+                $structureName = $type;
+            }
+
+            // Create renderer with editor mode enabled
+            $lang = qs_project_default_language();
+            $translator = new Translator($lang);
+            $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
+
+            $renderedHtml = $renderer->renderNodeAtPath($updatedStructure, $nodeId, $structureName);
+        } catch (Exception $e) {
+            // Non-fatal - we can still return success without rendered HTML
+            error_log("Failed to render component HTML: " . $e->getMessage());
         }
-        
-        // Create renderer with editor mode enabled
-        $lang = qs_project_default_language();
-        $translator = new Translator($lang);
-        $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
-        
-        $renderedHtml = $renderer->renderNodeAtPath($updatedStructure, $nodeId, $structureName);
-    } catch (Exception $e) {
-        // Non-fatal - we can still return success without rendered HTML
-        error_log("Failed to render component HTML: " . $e->getMessage());
     }
     
     return ApiResponse::create(200, 'operation.success')
@@ -279,6 +282,7 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
             'data' => $updatedData,
             'changes' => $changedVariables,
             'variables' => qs_component_variable_answer($variables),
+            'reloadPreview' => $reloadPreview,
             'html' => $renderedHtml
         ]);
 }

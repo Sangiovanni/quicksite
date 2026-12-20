@@ -2965,18 +2965,19 @@ otherwise. When disabled, the TTL input is also greyed out — the typed
 value would be silently ignored by the server, so the form makes the
 constraint visible.
 
-Cache writes happen only on **2xx** responses. 4xx / 5xx / transport
-failures aren't cached, so a transient blip doesn't lock in a "not
-found" for the full TTL window. The `cleanResolverCache` command
-clears entries (by endpoint id, API id, everything stored before a timestamp, expired-only, or all) — useful
-for development and for the auto-clear hook `editApi` runs when an
-endpoint config changes.
+Cache writes happen on **2xx** responses. If a cacheable source goes down, the last good copy can serve the page while QuickSite waits 60 seconds before trying that source again. The cache header reads `stale` in this case. A source is down when its host name does not resolve, when nothing answers, when it answers 429 or a 5xx, when its answer is cut short or passes the size a page with a repeat accepts, and when it stops answering JSON while the kept copy is JSON (a maintenance page sent with a 200). A 4xx is an answer, and an address the outbound guard refuses is a wrong setting: neither serves a copy. The `cleanResolverCache` housekeeping pass and `cache-prune` keep an expired response for 30 days. Clearing an endpoint, an API or the whole cache removes its entries immediately. Passing a timestamp removes every entry stored before that time, even while the response is fresh.
 
 **Cache observability** — every response of a page whose resolvers fired carries an
 `X-QS-Resolver-Cache` header with one of `hit` / `miss` / `skip` /
-`disabled` per resolver, comma-separated for multi-resolver routes
+`disabled` / `stale` per resolver, comma-separated for multi-resolver routes
 (`hit,miss,disabled`). DevTools Network tab shows the resolver's
 cache state without needing to tail logs.
+
+#### Previewing a repeat
+
+A page element saved with `repeat` shows once in the Visual Editor with the **Repeated** mark. The value in a row placeholder is shown by the last name in its path. Turn on **Use Live Data** in the page emulation panel to see the first entry and the collection count. The mark warns when the sample or resolver response suggests the repeat is near a limit.
+
+Use **Text** to edit the page's ordinary words. A row-bound text explains why its text must be edited in the page structure. Changes in a repeat use the template's node paths. A move that would take a row reference out of scope is refused and the frame is restored. A repeat can be duplicated as a unit. A component cannot be placed inside it. Use [the structure command](COMMAND_API.md#repeating-a-part-of-a-page) to declare or change a repeat.
 
 #### `onMiss` — failure-mode fallback
 
@@ -3085,10 +3086,12 @@ without `render-empty` short-circuits the whole page.
 | Single-resolver outcome | Multi-resolver outcome | Page result |
 |---|---|---|
 | Resolver succeeds | All resolvers succeed | **200** — template renders with vars populated |
+| The source is down (*Cache* above) and a good copy is kept | Each resolver whose source is down has one | **200** — template renders with the last good copy; `X-QS-Resolver-Cache` reads `stale` |
+| The source is down, no copy is kept, no `onMiss`, **on a page with a `repeat`** | Every other resolver succeeds, or fails this way too | **200** — the page keeps its own words, and one sentence in the page's language says that the information cannot be read, where the source's first repeat would stand |
 | Resolver fails (any failure: upstream 4xx/5xx, a curl error, a config bug) + `onMiss: render-empty` | At least one resolver fails this way; all other failures are also `render-empty` | **200** — template renders with null vars for the failed resolver(s); a state store's `data-state-show-empty` (§10) drives the "no data" UI |
 | Resolver fails + no `onMiss` + upstream **4xx** | Any resolver fails this way | **404** — render the project's `templates/pages/404/404.php` (or a flat `templates/pages/404.php`; a plain page when it has neither) (the slug doesn't exist; matches the `/products/red-vase` not-found pattern) |
-| Resolver fails + no `onMiss` + upstream **5xx or curl error** | Any resolver fails this way | **500** — render the project's `templates/pages/500/500.php` (or a flat `templates/pages/500.php`; a plain page when it has neither) (the upstream is down; the page can't render meaningfully) |
-| Resolver fails + **config bug** + no `onMiss` (endpoint missing from registry, `apiKey` not set, a refused `auth`, `headers` or token source, `callableFrom: client` server-side call, etc.) | Any resolver fails this way | **500** — verbose inline page surfacing the misconfig (route, error message, fix hint). |
+| Resolver fails + no `onMiss` + upstream **5xx or curl error**, or an address the outbound guard refuses | Any resolver fails this way | **500** — render the project's `templates/pages/500/500.php` (or a flat `templates/pages/500.php`; a plain page when it has neither) (the upstream is down; the page can't render meaningfully) |
+| Resolver fails + **config bug** + no `onMiss`, or with it on a page with a `repeat` (endpoint missing from registry, `apiKey` not set, a refused `auth`, `headers` or token source, `callableFrom: client` server-side call, etc.) | Any resolver fails this way | **500** — verbose inline page surfacing the misconfig (route, error message, fix hint). |
 
 `$GLOBALS['__qs_resolver_failure']` is populated for `404` / `500`
 template branches with `{ route, status, error }` so the template can

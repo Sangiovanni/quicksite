@@ -10,7 +10,7 @@
  * @param bool        $all              Optional. true = delete every
  *                                      cached entry regardless of expiry.
  *                                      Defaults to false (housekeeping
- *                                      mode — expired entries only).
+ *                                      mode — entries expired for 30 days).
  * @param int|null    $before           Optional unix timestamp. When set,
  *                                      deletes every entry with
  *                                      stored_at < this timestamp,
@@ -31,12 +31,12 @@
  *   1. endpoint (most specific)
  *   2. apiId
  *   3. before / all
- *   4. (no params) → expired-only housekeeping
+ *   4. (no params) → housekeeping
  *
  * @return ApiResponse {deleted: int, mode: string}
  *
  * @example
- *   {}                                 → housekeeping (expired-only)
+ *   {}                                 → housekeeping (expired for 30 days)
  *   {"all": true}                      → nuclear (drop everything)
  *   {"before": 1717900000}             → drop entries stored before timestamp
  *   {"apiId": "auth-api"}              → drop all entries for an API
@@ -92,7 +92,7 @@ if ($before !== null) {
         ->send();
 }
 
-// Default: housekeeping pass — sweep expired entries only.
+// Default: housekeeping pass — sweep the entries past the retention window only.
 $deleted = sweepResolverCache(null);
 ApiResponse::create(200, 'cache.cleared')
     ->withMessage("Resolver cache housekeeping: {$deleted} expired entries deleted")

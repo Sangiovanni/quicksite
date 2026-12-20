@@ -45,7 +45,9 @@ class OutboundUrlPolicy
      *
      * @param string $url The fully-built destination URL.
      * @return array{ok:true,scheme:string,host:string,port:int,ip:string,resolve:array<int,string>}
-     *              |array{ok:false,error:string}
+     *              |array{ok:false,error:string,unresolved?:true}
+     *              `unresolved` marks a host no address was found for: nothing was judged, so a
+     *              caller holding an earlier answer may treat it as a server that does not answer.
      *              On success `resolve` is a CURLOPT_RESOLVE array (empty when
      *              the host was already an IP literal — nothing to pin).
      */
@@ -84,7 +86,7 @@ class OutboundUrlPolicy
         $isLiteralIp = filter_var($bareHost, FILTER_VALIDATE_IP) !== false;
         $ips = self::resolveHost($bareHost, $isLiteralIp);
         if (empty($ips)) {
-            return ['ok' => false, 'error' => "Could not resolve host '{$bareHost}'"];
+            return ['ok' => false, 'unresolved' => true, 'error' => "Could not resolve host '{$bareHost}'"];
         }
 
         if (!self::isDevelopment()) {

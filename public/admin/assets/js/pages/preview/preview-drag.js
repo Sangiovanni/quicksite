@@ -159,6 +159,9 @@
             );
             console.log('[PreviewDrag] Move saved successfully');
 
+            // Live data: what the element shows is its repeat's first entry, which only the server knows.
+            if (data.repeatScopeChanged) window.PreviewState?.reloadPreview();
+
         } catch (error) {
             console.error('[PreviewDrag] Move error:', error);
             showError(error.message);
@@ -259,7 +262,7 @@
             case 'dragModeReady':
                 if (dragUndoBtn) dragUndoBtn.disabled = (data.undoCount === 0);
                 if (dragRedoBtn) dragRedoBtn.disabled = (data.redoCount === 0);
-                if (dragHint)    dragHint.textContent  = QSPanelWords.t('preview.dragSelectHint');
+                onModeEnter(); // a frame drawn again holds no selection and no lock
                 return true;
         }
 

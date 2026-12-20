@@ -1099,7 +1099,11 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
             continue;
         }
 
-        $failure = qs_first_unsafe_structure_param($kind === 'snippet' ? ($data['structure'] ?? null) : $data);
+        require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
+        $failure = qs_first_unsafe_structure_param(
+            $kind === 'snippet' ? ($data['structure'] ?? null) : $data,
+            qs_repeat_is_page_file($relativePath)
+        );
         if ($failure !== null) {
             return $failure + ['file' => $relativePath, 'reason' => 'unsafe_value'];
         }

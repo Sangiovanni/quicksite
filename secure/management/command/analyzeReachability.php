@@ -34,7 +34,8 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
         // Pattern A: <a href="/route">
         if (isset($node['tag']) && $node['tag'] === 'a' && isset($node['params']['href'])) {
             $href = $node['params']['href'];
-            if (is_string($href) && qs_address_form($href)['form'] === 'root') {
+            if (is_string($href) && !qs_source_address_is_dynamic($href)
+                && qs_address_form($href)['form'] === 'root') {
                 $route = ltrim($href, '/');
                 // Skip anchor-only or empty (home)
                 if ($route === '' || $route === '/') {
@@ -50,7 +51,8 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
         // Pattern B: component with data.href (e.g. footer-link)
         if (isset($node['component']) && isset($node['data']['href'])) {
             $href = $node['data']['href'];
-            if (is_string($href) && qs_address_form($href)['form'] === 'root') {
+            if (is_string($href) && !qs_source_address_is_dynamic($href)
+                && qs_address_form($href)['form'] === 'root') {
                 $route = ltrim($href, '/');
                 if ($route === '' || $route === '/') {
                     $links[] = 'home';

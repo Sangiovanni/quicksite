@@ -268,7 +268,7 @@ other use for it, and its stored text still matches QuickSite's starting text.
 An unreadable source prevents removal. `generateConsentLayer` reports the same
 field when it refreshes the Cookies page.
 | **State stores** | `getStateStores`, `setStateStores` — per-page named client state bound to one API endpoint; fields with direction (request/response/both), init source, and response path. Gives interactions memory (pagination, search, filters, infinite scroll). |
-| **Server-side data resolvers** | `setRouteResolver`, `cleanResolverCache` — per-route declaration that fires a server-side fetch BEFORE template render and exposes the response as template variables (SEO/AEO/first-paint payoff). `setRouteResolver` is idempotent six-shape (set / clear / patch / append / remove single slot). Resolver fields belong inside `resolver`. A misplaced field returns 400 without a write, even if `resolver` is present. File-based cache with TTL + auth-cacheable gating; manual invalidation via `cleanResolverCache`. Read via `getSiteMap` (per-route subset under `routeResolvers`). See [ADMIN_PANEL.md §9.7](ADMIN_PANEL.md). |
+| **Server-side data resolvers** | `setRouteResolver`, `cleanResolverCache` — per-route declaration that fires a server-side fetch BEFORE template render and exposes the response as template variables (SEO/AEO/first-paint payoff). `setRouteResolver` is idempotent six-shape (set / clear / patch / append / remove single slot). Resolver fields belong inside `resolver`. A misplaced field returns 400 without a write, even if `resolver` is present. File-based cache with TTL and auth-cacheable gating. An empty `cleanResolverCache` request and `cache-prune` keep an expired response for 30 days. An explicit endpoint, API, timestamp or all-entry clear can remove it immediately. Read via `getSiteMap` (per-route subset under `routeResolvers`). See [ADMIN_PANEL.md §9.7](ADMIN_PANEL.md). |
 | **System** | `getCommandHistory`, `clearCommandHistory`, `getIframeSandbox` — engine-level state (audit log of executed commands, and a read of the install-wide iframe embed policy). `getIframeSandbox` is read-only and returns the same install policy for every project marker; the policy is set at deployment, not through a command. The command history is **per project**: both commands act only on the project named by the URL marker, and there is no installation-wide view. See *Command history storage* below. |
 
 ## Snippet tiers
@@ -438,6 +438,64 @@ Retry-After: 1380
 With several windows, the one named is the one that frees last. `write_rate.wait_seconds` is not a limit: it is how long the admin panel's batch runner waits for a window to free before it stops a run.
 
 Copy `<secure>/management/config/quota.php.example` to `quota.php` to set the numbers. Every value is an integer; the example documents each default and how to turn each limit off.
+
+## Repeating a part of a page
+
+Use `editStructure` to put `repeat` on a page tag. The tag and its children are rendered once per entry in the supplied list or map. The route resolver exposes the collection. `from` takes `resolved:NAME` or the value of an enclosing alias, `row:ALIAS.value`. A slash separates literal path names. Use `~1` for a slash and `~0` for a tilde. A dot in a path name stays a dot. `as` names the row and must differ from each enclosing alias. With `key`, the tag is drawn for that one literal key when present.
+
+In raw text, use `{{row:ALIAS.value}}`, optionally followed by a path inside the braces, `{{row:ALIAS.key}}`, or `{{row:ALIAS.position}}`. The same placeholders work in `title`, `alt`, `aria-label`, a link's `href` and an image's `src`. List keys start at 0 and positions start at 1. The engine escapes the filled text and checks filled addresses. An address takes a row value in two forms: the whole address, or a path from the site's root, starting with `/`, where the value is a whole part between two slashes or the whole value of a query name, as in `/products/{{row:product.value/id}}?from={{row:product.key}}`. Another form refuses the write. At a visit, an address that misses a part or that the site would refuse is left out of its tag. Components, generated policy blocks and `data-state-list` are prohibited within a repeat. A fixed `id` requires each enclosing repeat to select one key. Menu, footer, consent, component and snippet structures cannot declare a repeat.
+
+An unknown exposed name produces a warning in the `editStructure` and `build` answers. An invalid declaration or an out-of-scope row reference refuses the write. The node identifiers in structure commands are those of the authored template. Changes that need a full editor preview return `reloadPreview` in place of a usable `html` fragment.
+
+### Examples
+
+The first page uses the registered catalogue endpoint. Save this resolver with `setRouteResolver` for the page.
+
+```json
+{"endpoint":"@catalogue/products","expose":{"products":"data.items"},"cacheTTL":300,"delivery":"server"}
+```
+
+```json
+[
+  {"tag":"ul","children":[
+    {"tag":"li","repeat":{"from":"resolved:products","as":"product"},"children":[
+      {"tag":"a","params":{"href":"{{row:product.value/url}}","title":"{{row:product.value/name}}"},"children":[
+        {"textKey":"__RAW__{{row:product.position}}. {{row:product.value/name}}"}
+      ]}
+    ]}
+  ]}
+]
+```
+
+For the second page, register a public GET help endpoint with no authentication. Save the resolver below. The example selects one named member while retaining its map key. Remove the single `key` property to render the entire catalogue. The heading labels are static translation keys. Supply `docs.parameters` and `docs.answers` in each language, for example “Parameters” and “Answers” in English.
+
+```json
+{"endpoint":"@reference/help","expose":{"commands":"data.commands"},"cacheTTL":43200,"delivery":"server"}
+```
+
+```json
+[
+  {"tag":"article","repeat":{"from":"resolved:commands","key":"addRoute","as":"cmd"},"children":[
+    {"tag":"h2","children":[{"textKey":"__RAW__{{row:cmd.key}}"}]},
+    {"tag":"p","children":[{"textKey":"__RAW__{{row:cmd.value/method}} {{row:cmd.value/description}}"}]},
+    {"tag":"h3","children":[{"textKey":"docs.parameters"}]},
+    {"tag":"ul","children":[
+      {"tag":"li","repeat":{"from":"row:cmd.value/parameters","as":"arg"},
+       "params":{"title":"{{row:cmd.key}} / {{row:arg.key}}"},"children":[
+        {"tag":"strong","children":[{"textKey":"__RAW__{{row:arg.key}}"}]},
+        {"textKey":"__RAW__ ({{row:arg.value/type}}) {{row:arg.value/description}}"}
+      ]}
+    ]},
+    {"tag":"h3","children":[{"textKey":"docs.answers"}]},
+    {"tag":"ul","children":[
+      {"tag":"li","repeat":{"from":"row:cmd.value/error_responses","as":"answer"},"children":[
+        {"tag":"code","children":[{"textKey":"__RAW__{{row:answer.key}}"}]},
+        {"textKey":"__RAW__ {{row:answer.value}}"}
+      ]}
+    ]}
+  ]}
+]
+```
 
 ## Archive import limits
 

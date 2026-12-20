@@ -1149,6 +1149,7 @@
             componentNode: componentNode,
             isComponent: !!component,
             kind: kind,
+            repeatLabel: el.getAttribute('data-qs-repeat-label'),
             // DOM info
             tag: el.tagName.toLowerCase(),
             id: id,
@@ -1586,6 +1587,10 @@
     }
 
     function startTextEdit(el) {
+        if (el.hasAttribute('data-qs-row-text')) {
+            window.parent.postMessage({ source: 'quicksite-preview', action: 'repeatTextEditBlocked' }, ALLOWED_ORIGIN);
+            return;
+        }
         if (editingElement) {
             // Save current edit before starting new one
             finishTextEdit();
@@ -2265,6 +2270,9 @@
                     action: 'elementMoved',
                     sourceElement: dragInfo,
                     targetElement: finalTargetInfo,
+                    // With live data, an element taken to another repeat shows that one's first entry.
+                    repeatScopeChanged: new URLSearchParams(location.search).get('_live') === '1'
+                        && dragOriginalParent?.closest('[data-qs-repeat]') !== dragElement.parentElement.closest('[data-qs-repeat]'),
                     // A drop inside appended the element (the target's last child), so the server
                     // is asked for the same place, 'inside-end': its 'inside' is the first child.
                     position: dropPosition === 'inside' ? 'inside-end' : dropPosition
@@ -2335,6 +2343,12 @@
             el.classList.remove('qs-drag-rollback');
         }, 300);
         
+        // A refused move was never made: it is no step to undo.
+        if (dragUndoStack.length > 0 && dragUndoStack[dragUndoStack.length - 1].element === el) {
+            dragUndoStack.pop();
+            notifyDragStackState();
+        }
+
         // Clear rollback state
         dragElement = null;
         dragOriginalParent = null;

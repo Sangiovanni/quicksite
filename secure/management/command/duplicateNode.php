@@ -182,7 +182,8 @@ function processNodeTranslationKeys(
     if (isset($node['params']) && is_array($node['params'])) {
         foreach (TagRegistry::TRANSLATABLE_ATTRIBUTES as $attr) {
             if (isset($node['params'][$attr]) && is_string($node['params'][$attr])
-                && !qs_is_literal_text($node['params'][$attr])) {
+                && !qs_is_literal_text($node['params'][$attr])
+                && !str_contains($node['params'][$attr], '{{row:')) {
                 $oldKey = $node['params'][$attr];
                 // Only process if it looks like a translation key (has dots, not a URL)
                 if (strpos($oldKey, '.') !== false && !preg_match('/^https?:/', $oldKey)) {
@@ -435,7 +436,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
     }
 
     // The whole structure about to be written, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($insertResult['structure']);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($insertResult['structure'], $type === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -456,25 +457,28 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
     
     // Render HTML for live DOM update
     $renderedHtml = '';
-    try {
-        // Build structure name for data-qs-struct attribute
-        if ($type === 'page') {
-            $structureName = 'page-' . $name;
-        } elseif ($type === 'component' && $name) {
-            $structureName = 'component-' . $name;
-        } else {
-            $structureName = $type;
+    $reloadPreview = $type === 'page' && NodeNavigator::touchesRepeat($insertResult['structure'], $newNodeId);
+    if (!$reloadPreview) {
+        try {
+            // Build structure name for data-qs-struct attribute
+            if ($type === 'page') {
+                $structureName = 'page-' . $name;
+            } elseif ($type === 'component' && $name) {
+                $structureName = 'component-' . $name;
+            } else {
+                $structureName = $type;
+            }
+
+            // Create renderer with editor mode enabled
+            $lang = qs_project_default_language();
+            $translator = new Translator($lang);
+            $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
+
+            $renderedHtml = $renderer->renderNodeAtPath($insertResult['structure'], $newNodeId, $structureName);
+        } catch (Exception $e) {
+            // Non-fatal - we can still return success without rendered HTML
+            error_log("Failed to render duplicated node HTML: " . $e->getMessage());
         }
-        
-        // Create renderer with editor mode enabled
-        $lang = qs_project_default_language();
-        $translator = new Translator($lang);
-        $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
-        
-        $renderedHtml = $renderer->renderNodeAtPath($insertResult['structure'], $newNodeId, $structureName);
-    } catch (Exception $e) {
-        // Non-fatal - we can still return success without rendered HTML
-        error_log("Failed to render duplicated node HTML: " . $e->getMessage());
     }
     
     return ApiResponse::create(200, 'operation.success')
@@ -487,6 +491,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
             'translationKeysMapped' => count($keyMappings),
             'keyMappings' => $keyMappings,
             'translationsCopied' => $copyTranslations,
+            'reloadPreview' => $reloadPreview,
             'html' => $renderedHtml
         ]);
 }

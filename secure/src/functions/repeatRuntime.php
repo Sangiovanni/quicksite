@@ -1,0 +1,294 @@
+<?php
+
+require_once __DIR__ . '/repeatPolicy.php';
+
+final class QsRepeatAnswerBudget
+{
+    private int $used = 0;
+    private int $largest = 0;
+
+    public function fits(int $answerBytes, int $additionalBytes): bool
+    {
+        return $answerBytes <= QS_REPEAT_MAX_ANSWER_BYTES
+            && $additionalBytes <= QS_REPEAT_MAX_PAGE_ANSWER_BYTES - $this->used;
+    }
+
+    public function take(int $answerBytes, int $additionalBytes): bool
+    {
+        if (!$this->fits($answerBytes, $additionalBytes)) {
+            return false;
+        }
+        $this->used += $additionalBytes;
+        $this->largest = max($this->largest, $answerBytes);
+        return true;
+    }
+
+    public function nearLimit(): bool
+    {
+        return $this->largest > QS_REPEAT_MAX_ANSWER_BYTES / 2 || $this->used > QS_REPEAT_MAX_PAGE_ANSWER_BYTES / 2;
+    }
+}
+
+class QsRepeatRenderError extends RuntimeException
+{
+}
+
+final class QsRepeatLimit extends QsRepeatRenderError
+{
+}
+
+final class QsRepeatContext
+{
+    /** Elements that hold no text, in a parent that shows none: a browser moves it out of the table, or hides it. */
+    private const NO_NOTICE_TAGS = ['colgroup', 'col', 'source', 'track'];
+    /** Elements whose own text a browser does not show. */
+    private const HIDDEN_TEXT_TAGS = ['video', 'audio', 'iframe', 'canvas', 'svg', 'progress', 'meter', 'datalist'];
+
+    private array $rows = [];
+    private bool $warned = false;
+    private int $entries = 0;
+    private int $bytes = 0;
+    private array $noticed = [];
+
+    public function __construct(private array $resolved, private string $page, private bool $sample = false,
+        private array $unavailable = [], private bool $liveSample = false)
+    {
+    }
+
+    public function labelOnly(): bool
+    {
+        return $this->sample && !$this->liveSample;
+    }
+
+    /** Count the sample's collection without expanding it, then choose its first entry. */
+    public function editorEntry(array $repeat): array
+    {
+        $fallback = [($repeat['key'] ?? '0'), null, 1];
+        if (!$this->liveSample) {
+            return [$fallback, null];
+        }
+        $collection = $this->collection($repeat);
+        if (!is_array($collection) && !is_object($collection)) {
+            return [$fallback, 0];
+        }
+        $items = (array) $collection;
+        if (isset($repeat['key'])) {
+            $key = $repeat['key'];
+            return array_key_exists($key, $items) ? [[$key, $items[$key], 1], 1] : [$fallback, 0];
+        }
+        $first = array_key_first($items);
+        return $first === null ? [$fallback, 0] : [[(string) $first, $items[$first], 1], count($items)];
+    }
+
+    private function collection(array $repeat)
+    {
+        [$kind, $name, $parts] = qs_repeat_reference($repeat['from'], true);
+        $source = $kind === 'resolved' ? ($this->resolved[$name] ?? null) : ($this->rows[$name][1] ?? null);
+        return self::lookup($source, $parts);
+    }
+
+    public function entries(array $repeat, string $node): iterable
+    {
+        if ($this->sample) {
+            yield [($repeat['key'] ?? '0'), null, 1];
+            return;
+        }
+        [$kind, $name] = qs_repeat_reference($repeat['from'], true);
+        if ($kind === 'resolved' && array_key_exists($name, $this->unavailable)) {
+            // Null is a resolver that asked to draw nothing (onMiss: render-empty): nothing to report.
+            if ($this->unavailable[$name] !== null) {
+                $this->warn($node, $repeat['from']);
+            }
+            return;
+        }
+        $collection = $this->collection($repeat);
+        if (!is_array($collection) && !is_object($collection)) {
+            $this->warn($node, $repeat['from']);
+            return;
+        }
+        if (isset($repeat['key'])) {
+            $key = $repeat['key'];
+            $map = (array) $collection;
+            if (array_key_exists($key, $map)) {
+                yield [$key, $map[$key], 1];
+            } else {
+                $this->warn($node, $repeat['from']);
+            }
+            return;
+        }
+        $position = 0;
+        foreach ($collection as $key => $value) {
+            yield [(string) $key, $value, ++$position];
+        }
+    }
+
+    /**
+     * Draw one notice per failed resolver, where its first repeat that can show one would have appeared: in the
+     * repeated element's own tag, or as text in its place when that element shows no text of its own.
+     */
+    public function notice(array $repeat, string $tag, ?string $lang): string
+    {
+        [$kind, $name] = qs_repeat_reference($repeat['from'], true);
+        $resolver = $this->unavailable[$name] ?? null;
+        if ($this->sample || $kind !== 'resolved' || $resolver === null || isset($this->noticed[$resolver])) {
+            return '';
+        }
+        require_once __DIR__ . '/../classes/TagRegistry.php';
+        if (!TagRegistry::isRenderable($tag) || in_array(strtolower($tag), self::NO_NOTICE_TAGS, true)) {
+            return '';
+        }
+        $this->noticed[$resolver] = true;
+        require_once __DIR__ . '/runtimeHandoff.php';
+        $words = qs_visitor_words(qs_resolve_project_language($lang));
+        $word = $words['repeatUnavailable'] ?? qs_visitor_words('en')['repeatUnavailable'] ?? '';
+        $text = htmlspecialchars($word, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $tag = strtolower($tag);
+        if (TagRegistry::isVoidElement($tag) || in_array($tag, self::HIDDEN_TEXT_TAGS, true)) {
+            return $text;
+        }
+        if ($tag === 'optgroup') {
+            return '<optgroup label="' . $text . '"></optgroup>';
+        }
+        $text = match ($tag) {
+            'tr' => '<td>' . $text . '</td>',
+            'thead', 'tbody', 'tfoot' => '<tr><td>' . $text . '</td></tr>',
+            'table' => '<tbody><tr><td>' . $text . '</td></tr></tbody>',
+            'ul', 'ol', 'menu' => '<li>' . $text . '</li>',
+            'dl' => '<dt>' . $text . '</dt><dd></dd>',
+            'select' => '<option>' . $text . '</option>',
+            default => $text,
+        };
+        return '<' . $tag . '>' . $text . '</' . $tag . '>';
+    }
+
+    public function push(string $alias, array $row): void
+    {
+        if (++$this->entries > QS_REPEAT_MAX_ENTRIES && !$this->sample) {
+            $this->refuse('entries', QS_REPEAT_MAX_ENTRIES, $this->entries);
+        }
+        $this->rows[$alias] = $row;
+    }
+
+    public function pop(string $alias): void
+    {
+        unset($this->rows[$alias]);
+    }
+
+    public function countHtml(string $html): string
+    {
+        if ($this->rows !== []) {
+            $this->bytes += strlen($html);
+            if ($this->bytes > QS_REPEAT_MAX_HTML_BYTES && !$this->sample) {
+                $this->refuse('HTML bytes', QS_REPEAT_MAX_HTML_BYTES, $this->bytes);
+            }
+        }
+        return $html;
+    }
+
+    public function append(string &$content, string $html): void
+    {
+        $content .= $this->countHtml($html);
+    }
+
+    public function sendHeader(): void
+    {
+        // A project error page can itself repeat. Keep the counts that caused the refusal.
+        foreach (headers_list() as $header) {
+            if (str_starts_with($header, 'X-QS-Repeat:')) {
+                return;
+            }
+        }
+        if (!headers_sent()) {
+            header('X-QS-Repeat: entries=' . $this->entries . '/' . QS_REPEAT_MAX_ENTRIES
+                . '; bytes=' . $this->bytes . '/' . QS_REPEAT_MAX_HTML_BYTES);
+        }
+    }
+
+    private function refuse(string $limit, int $max, int $count): never
+    {
+        $this->sendHeader();
+        error_log("[repeat] {$this->page}: {$limit} limit {$max} exceeded ({$count})");
+        throw new QsRepeatLimit();
+    }
+
+    public function scalar(string $reference, string $node): ?string
+    {
+        $parsed = qs_repeat_reference($reference, false);
+        if ($this->labelOnly()) {
+            return $parsed === null ? '' : ($parsed[2] === [] ? $parsed[0] : end($parsed[2]));
+        }
+        if ($parsed === null || !isset($this->rows[$parsed[1]])) {
+            return null;
+        }
+        [$kind, $name, $parts] = $parsed;
+        [$key, $value, $position] = $this->rows[$name];
+        if ($kind === 'key') {
+            return $key;
+        }
+        if ($kind === 'position') {
+            return (string) $position;
+        }
+        $value = self::lookup($value, $parts);
+        if (is_array($value) || is_object($value)) {
+            $this->warn($node, $reference);
+            return null;
+        }
+        return is_string($value) ? $value : ($value === null ? null : json_encode($value, JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    private static function lookup($value, array $parts)
+    {
+        foreach ($parts as $part) {
+            $map = is_object($value) ? (array) $value : $value;
+            if (!is_array($map) || !array_key_exists($part, $map)) {
+                return null;
+            }
+            $value = $map[$part];
+        }
+        return $value;
+    }
+
+    /** One line a page, with the author's own words and never a value. */
+    public function warn(string $node, string $path): void
+    {
+        if (!$this->warned) {
+            error_log("[repeat] {$this->page} node {$node}: cannot draw {$path}");
+            $this->warned = true;
+        }
+    }
+}
+
+function qs_repeat_attribute(string $name, string $value, ?array $system, array $routeParams, ?array $resolved,
+    callable $languageSwitch, callable $compose, QsRepeatContext $repeat, string $node): string
+{
+    $address = UrlPolicy::isUrlAttribute($name);
+    $mode = '';
+    if ($address) {
+        if ($repeat->labelOnly()) {
+            return '';
+        }
+        if (!qs_repeat_address_template($value)) {
+            $repeat->warn($node, $value);
+            return '';
+        }
+        $mode = preg_match('/^' . QS_ROW_TOKEN . '$/D', $value) ? 'whole' : 'piece';
+    }
+    $missing = false;
+    $value = qs_fill_placeholders($value, $system, $routeParams, $resolved, $languageSwitch,
+        static function (string $reference) use ($repeat, $node, $mode, &$missing): string {
+            $scalar = $repeat->scalar($reference, $node);
+            if ($scalar === null || ($mode !== '' && $scalar === '')
+                || ($mode === 'piece' && ($scalar === '.' || $scalar === '..'))) {
+                $missing = true;
+                return '';
+            }
+            return $mode === 'piece' ? rawurlencode($scalar) : $scalar;
+        });
+    if ($address) {
+        if ($missing || UrlPolicy::isRefused($value)) {
+            return '';
+        }
+        $value = $compose(UrlPolicy::sanitize($value));
+    }
+    return ' ' . $name . '="' . htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
+}

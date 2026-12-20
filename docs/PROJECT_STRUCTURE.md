@@ -199,6 +199,10 @@ operator's own site.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<userId>/` is one author's own library — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
 
+### Page repeat files
+
+A repeat is stored with its tag in the authored page JSON under `templates/model/json/pages/`. Its route resolver is in `data/route-resolvers.json`. An export or backup carries those authored files. A build carries the resolver configuration and lists the routes that use repeats in `data/repeat-routes.json`. Compiled PHP draws the entries at request time.
+
 ## Folder customization
 
 The setup scripts (`setup.sh` / `setup.bat`) handle all folder customization:

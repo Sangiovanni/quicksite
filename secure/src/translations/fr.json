@@ -182,6 +182,7 @@
             "themeSwitch": "Basculer entre le thème clair et le thème sombre",
             "breadcrumb": "Fil d'Ariane"
         },
+        "repeatUnavailable": "Ces informations ne peuvent pas être lues pour le moment. Réessayez plus tard.",
         "notFound": "404 — Page introuvable",
         "fatal": {
             "title": "Page indisponible",

@@ -121,7 +121,10 @@ if (($dir = cp_store($report, 'cache/resolver')) !== null) {
         $report->add(qs_tool_rel($path), qs_tool_remove_self_locked($path, static function ($content) use ($now) {
             $state = qs_resolver_cache_entry_state($content, $now);
             if ($state === 'expired') {
-                return [true, 'past its expiry'];
+                return [true, 'past the resolver retention window'];
+            }
+            if ($state === 'retained') {
+                return [false, 'within the resolver retention window'];
             }
             return $state === 'fresh' ? [false, 'not expired'] : null;
         }, $dryRun));

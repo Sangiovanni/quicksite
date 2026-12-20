@@ -17561,3 +17561,27 @@ would survive a closed tab, and would have to be left out of every copy and sett
 preview would leave two to close.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A live data repeat belongs to one authored page tag (locked 2026-12-19)
+
+**Decision**: The visitor's renderer repeats one authored tag and its subtree using a scoped server-side row. The visual editor shows one selectable sample with template node paths. The engine validates the destination structure on every write and bounds request work by counting entries and bytes.
+
+**Reasoning**: The same template works in a live page and a built site. Commands can edit, copy and inspect the authored structure independently of the size or availability of the response.
+
+**Alternatives considered**: Expanding the structure during a build would fix the data at build time. Giving each drawn instance an editor path would make a document edit depend on the response that happened to be visible.
+
+**Source**: the 1.0.0 line.
+
+---
+
+### A page outlives its data source: the last good copy, then one sentence (locked 2026-12-18)
+
+**Decision**: A resolver with a cache time keeps its answer after it expires. While its source is down, the page is drawn with that last good copy, and the source is asked again after 60 seconds. The two cleaners remove a copy 30 days after it expired. With no copy, a page with a repeat keeps its own words and says once, in the page's language, that the information cannot be read. A page past the number of entries or the size of repeated HTML is refused whole, never cut. An answer past its size counts as a source that is down. None of these values is a setting.
+
+**Reasoning**: An earlier list serves a reader better than an error page, and a list that lost its end without saying so misleads. What is limited is counted and never timed, so the same page does not pass or fail with the server's load. A host name that does not resolve and an answer that is no longer JSON are outages like the others. An address the outbound guard refuses is a wrong setting and stays a 500.
+
+**Alternatives considered**: Deleting an entry when it expires turns each outage into an error page. Asking a dead source at each visit makes every visitor wait for its time limit. A limit on time or on memory would depend on the machine. A setting for each value adds choices that nobody has asked to make.
+
+**Source**: the 1.0.0 line.

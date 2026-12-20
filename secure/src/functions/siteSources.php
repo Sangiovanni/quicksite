@@ -559,7 +559,12 @@ function qs_sources_add_one(array &$out, array $where, string $written, array $k
     if (in_array($form['form'], ['empty', 'fragment', 'scheme'], true)) {
         return;
     }
-    $dynamic = strpos($address, '{{param:') !== false || strpos($address, '{{resolved:') !== false;
+    $row = str_contains($address, '{{row:');
+    $dynamic = qs_source_address_is_dynamic($address);
+    if ($row && str_contains($form['host'] ?? '', '{{row:')) {
+        $form['host'] = null;
+        $unknown = true;
+    }
     // An address that starts with a value written later (a run-time value, or a slot of a component read in its
     // own file): where it leads is not known here. A system value ({{__lang}}, the language switch) is the site's.
     $unknown = $unknown || preg_match('/^\{\{(?!__)/', $address) === 1;
@@ -574,6 +579,13 @@ function qs_sources_add_one(array &$out, array $where, string $written, array $k
         'dynamic' => $dynamic,
         'apiHost' => $dynamic ? qs_source_api_host($address, $route, $ctx) : null,
     ] + array_diff_key($kind, ['kind' => true, 'loads' => true]);
+}
+
+/** Whether a written address contains a request-time value. */
+function qs_source_address_is_dynamic(string $address): bool
+{
+    return str_contains($address, '{{param:') || str_contains($address, '{{resolved:')
+        || str_contains($address, '{{row:');
 }
 
 /** Where an internal address comes from (QS_SOURCE_ORIGINS). */

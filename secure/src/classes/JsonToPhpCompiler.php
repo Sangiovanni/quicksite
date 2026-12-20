@@ -33,6 +33,8 @@ class JsonToPhpCompiler {
 
     /** How many elements that cannot show formatting (TagRegistry::PLAIN_TEXT_TAGS) hold the node being compiled. */
     private int $plainTextDepth = 0;
+    private int $repeatDepth = 0;
+    private array $nodePath = [];
 
     /**
      * Compile a full page JSON structure to PHP code
@@ -88,6 +90,12 @@ class JsonToPhpCompiler {
         // Compiled BEFORE it is appended, because compiling is what discovers
         // whether this page needs the iframe-sandbox runtime, or the runtime
         // handoff for a translatable call argument.
+        $hasRepeat = qs_structure_has_repeat($structure);
+        if ($hasRepeat) {
+            $output .= "require_once SECURE_FOLDER_PATH . '/src/functions/repeatRuntime.php';\n";
+            $output .= '$__repeat = new QsRepeatContext(qs_get_resolved_vars(), '
+                . var_export($pageTitle, true) . ', false, $GLOBALS[\'__qs_repeat_unavailable\'] ?? []);' . "\n";
+        }
         $nodesOutput = $this->compileNodes($structure);
 
         // Compile page-level events (onload, onresize, onscroll) into a script tag
@@ -96,6 +104,9 @@ class JsonToPhpCompiler {
         $output .= $this->iframeSandboxRequire();
         $output .= $this->runtimeHandoffRequire();
         $output .= $nodesOutput;
+        if ($hasRepeat) {
+            $output .= '$__repeat->sendHeader();' . "\n";
+        }
 
         // Pass layout settings to Page constructor
         $showMenuStr = $showMenu ? 'true' : 'false';
@@ -421,8 +432,13 @@ class JsonToPhpCompiler {
      */
     private function compileNodes(array $nodes, bool $echo = false): string {
         $output = '';
-        foreach ($nodes as $node) {
-            $output .= $this->compileNode($node, $echo);
+        foreach ($nodes as $index => $node) {
+            $this->nodePath[] = $index;
+            try {
+                $output .= $this->compileNode($node, $echo);
+            } finally {
+                array_pop($this->nodePath);
+            }
         }
         return $output;
     }
@@ -441,6 +457,25 @@ class JsonToPhpCompiler {
             return $this->compileTextNode($node, $echo);
         }
         
+        if (isset($node['repeat'], $node['tag']) && !$echo) {
+            $repeat = $node['repeat'];
+            $alias = var_export($repeat['as'], true);
+            $depth = ++$this->repeatDepth;
+            $row = '$__row' . $depth;
+            $path = var_export(implode('.', $this->nodePath), true);
+            try {
+                $body = $this->compileTagNode($node, $echo);
+            } finally {
+                --$this->repeatDepth;
+            }
+            $declaration = var_export($repeat, true);
+            $tag = var_export($node['tag'], true);
+            return '$__repeat->append($content, $__repeat->notice(' . "{$declaration}, {$tag}, " . '$lang));' . "\n"
+                . 'foreach ($__repeat->entries(' . $declaration . ", {$path}) as {$row}) {\n"
+                . '$__repeat->push(' . "{$alias}, {$row});\ntry {\n"
+                . $body . '} finally { $__repeat->pop(' . $alias . "); }\n}\n";
+        }
+
         // Handle tag node
         if (isset($node['tag'])) {
             return $this->compileTagNode($node, $echo);
@@ -458,6 +493,11 @@ class JsonToPhpCompiler {
             return '';
         }
         $prefix = $echo ? 'echo ' : '$content .= ';
+        $suffix = ';' . "\n";
+        if ($this->repeatDepth > 0) {
+            $prefix = '$__repeat->append($content, ';
+            $suffix = ');' . "\n";
+        }
 
         // __RAW__ marks raw text, as in the renderer (renderTextNode()): shown as
         // written, never looked up.
@@ -469,16 +509,20 @@ class JsonToPhpCompiler {
             // the renderer fills it (fillCall()).
             $rawText = substr($textKey, 7);
             $expr = var_export($rawText, true);
-            if ($this->hasPlaceholder($rawText)) {
+            if ($this->repeatDepth > 0 && str_contains($rawText, '{{row:')) {
+                $expr = 'qs_fill_placeholders(' . $expr . ', [\'lang\' => $lang], $__routeParams, null, null, '
+                    . 'static fn(string $r): string => $__repeat->scalar($r, '
+                    . var_export(implode('.', $this->nodePath), true) . ') ?? \'\')';
+            } elseif ($this->hasPlaceholder($rawText)) {
                 $expr = $this->fillCall($expr, false);
             }
-            return $prefix . 'htmlspecialchars(' . $expr . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\');' . "\n";
+            return $prefix . 'htmlspecialchars(' . $expr . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\')' . $suffix;
         } elseif (qs_component_is_lone_slot($textKey)) {
             // A slot nothing filled: shown as written, as the renderer shows it
             // (renderTextNode()), never looked up. Written as a single-quoted PHP
             // literal (var_export), where `{{` and `$` are plain characters; nothing
             // is filled in it, as the renderer fills nothing in it.
-            return $prefix . 'htmlspecialchars(' . var_export($textKey, true) . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\');' . "\n";
+            return $prefix . 'htmlspecialchars(' . var_export($textKey, true) . ', ENT_QUOTES | ENT_HTML5, \'UTF-8\')' . $suffix;
         } else {
             // Translation key. The TRANSLATED string is what may carry a
             // placeholder ("Welcome, {{param:slug}}!"), and which translation
@@ -492,7 +536,7 @@ class JsonToPhpCompiler {
             // escaped; inside an element that cannot show formatting, removed.
             return $prefix . 'qs_text_node_html($translator->translate(' . var_export($textKey, true) . '), '
                    . var_export($textKey, true) . ', ' . ($this->plainTextDepth > 0 ? 'true' : 'false')
-                   . ', static fn(string $t): string => ' . $this->fillCall('$t', false) . ');' . "\n";
+                   . ', static fn(string $t): string => ' . $this->fillCall('$t', false) . ')' . $suffix;
         }
     }
 
@@ -550,6 +594,11 @@ class JsonToPhpCompiler {
         $params = $node['params'] ?? [];
         $children = $node['children'] ?? [];
         $prefix = $echo ? 'echo ' : '$content .= ';
+        $suffix = ';' . "\n";
+        if ($this->repeatDepth > 0) {
+            $prefix = '$__repeat->append($content, ';
+            $suffix = ');' . "\n";
+        }
 
         // SECURITY — the iframe sandbox policy, enforced exactly as the live
         // renderer enforces it. A build is a deployment of the same pages, so
@@ -613,10 +662,10 @@ class JsonToPhpCompiler {
         // Build opening tag with attributes
         if (empty($params) && !$isIframe) {
             // Simple tag without attributes
-            $output .= $prefix . '"<' . $tag . '>";' . "\n";
+            $output .= $prefix . '"<' . $tag . '>"' . $suffix;
         } elseif (empty($params)) {
             // An iframe with no attributes at all still gets the policy.
-            $output .= $prefix . '"<' . $tag . ' ' . $iframeSandboxExpr . '>";' . "\n";
+            $output .= $prefix . '"<' . $tag . ' ' . $iframeSandboxExpr . '>"' . $suffix;
         } else {
             // Tag with attributes - need to handle system placeholders
             $output .= $prefix . '"<' . $tag;
@@ -706,6 +755,18 @@ class JsonToPhpCompiler {
                     continue;
                 }
                 
+                if ($this->repeatDepth > 0 && is_string($attrValue) && str_contains($attrValue, '{{row:')) {
+                    if (in_array($attrName, TagRegistry::TRANSLATABLE_ATTRIBUTES, true)
+                        && str_starts_with($attrValue, '__RAW__')) {
+                        $attrValue = substr($attrValue, 7);
+                    }
+                    $output .= '" . qs_repeat_attribute(' . var_export($attrName, true) . ', '
+                        . var_export($attrValue, true) . ', [\'lang\' => $lang], $__routeParams, null, '
+                        . 'static fn(string $l): string => buildLanguageSwitchUrl($l), '
+                        . 'static fn(string $u): string => processUrl($u, $__lang), $__repeat, '
+                        . var_export(implode('.', $this->nodePath), true) . ') . "';
+                    continue;
+                }
                 $expr = $this->attributeValueExpr($attrName, $attrValue);
                 if ($refreshGuard !== null && $attrName === $refreshGuard['key'] && is_string($attrValue)) {
                     $expr = $this->refreshContentExpr($expr, $attrName, $attrValue, $refreshGuard['httpEquiv']);
@@ -716,7 +777,7 @@ class JsonToPhpCompiler {
             if ($isIframe) {
                 $output .= ' ' . $iframeSandboxExpr;
             }
-            $output .= '>";' . "\n";
+            $output .= '>"' . $suffix;
             }
         
         // Void elements don't have children or closing tags: TagRegistry's list, the renderer's
@@ -727,9 +788,7 @@ class JsonToPhpCompiler {
             $plain = in_array(strtolower($tag), TagRegistry::PLAIN_TEXT_TAGS, true);
             $this->plainTextDepth += $plain ? 1 : 0;
             try {
-                foreach ($children as $child) {
-                    $output .= $this->compileNode($child, $echo);
-                }
+                $output .= $this->compileNodes($children, $echo);
             } finally {
                 $this->plainTextDepth -= $plain ? 1 : 0;
             }
@@ -737,7 +796,7 @@ class JsonToPhpCompiler {
         
         // Closing tag
         if (!$isVoid) {
-            $output .= $prefix . '"</' . $tag . '>";' . "\n";
+            $output .= $prefix . '"</' . $tag . '>"' . $suffix;
         }
         
         return $output;

@@ -128,7 +128,7 @@ function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, array
         }
         if (!in_array($oldName, qs_components_called($structure), true)) { // not written by this rename
         }
-        $failure = qs_first_unsafe_structure_param($structure);
+        $failure = qs_first_unsafe_structure_param($structure, isset($pageFiles[$label]));
         if ($failure !== null) {
             $failure['file'] = $label;
             return $failure;

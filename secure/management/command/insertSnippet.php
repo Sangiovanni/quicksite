@@ -402,7 +402,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
 
     // The whole structure about to be written: the snippet's tree and the page
     // it lands in.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -432,25 +432,28 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     
     // Render HTML for live DOM update
     $renderedHtml = '';
-    try {
-        if ($type === 'page') {
-            $structureName = 'page-' . $name;
-        } elseif ($type === 'component' && $name) {
-            $structureName = 'component-' . $name;
-        } else {
-            $structureName = $type;
+    $reloadPreview = $type === 'page' && NodeNavigator::touchesRepeat($structure, $newNodeId);
+    if (!$reloadPreview) {
+        try {
+            if ($type === 'page') {
+                $structureName = 'page-' . $name;
+            } elseif ($type === 'component' && $name) {
+                $structureName = 'component-' . $name;
+            } else {
+                $structureName = $type;
+            }
+
+            $lang = qs_project_default_language();
+            $translator = new Translator($lang);
+            $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
+
+            // Every root, in order.
+            foreach ($newNodeIds as $rootId) {
+                $renderedHtml .= $renderer->renderNodeAtPath($structure, $rootId, $structureName);
+            }
+        } catch (Exception $e) {
+            error_log("Failed to render snippet HTML: " . $e->getMessage());
         }
-        
-        $lang = qs_project_default_language();
-        $translator = new Translator($lang);
-        $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
-        
-        // Every root, in order.
-        foreach ($newNodeIds as $rootId) {
-            $renderedHtml .= $renderer->renderNodeAtPath($structure, $rootId, $structureName);
-        }
-    } catch (Exception $e) {
-        error_log("Failed to render snippet HTML: " . $e->getMessage());
     }
     
     return ApiResponse::create(200, 'snippets.inserted')
@@ -464,6 +467,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
             'targetNodeId' => $targetNodeId,
             'translationsAdded' => count($addedTranslations),
             'keyMapping' => $keyMapping,
+            'reloadPreview' => $reloadPreview,
             'html' => $renderedHtml
         ]);
 }

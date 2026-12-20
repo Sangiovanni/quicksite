@@ -129,7 +129,7 @@ function privacyScanHosts(): array {
  * party's privacy policy) needs no declaration. The legal notice's server is the author's
  * choice, linked from the privacy page: it is listed (`notice`) and counted like a found one.
  *
- * @return array{hosts: list<array>, undeclared: string[]}
+ * @return array{hosts: list<array>, undeclared: string[], unknownRowSources: int}
  */
 function privacyOutsideServers(array $reg): array {
     $servers = [];
@@ -140,7 +140,10 @@ function privacyOutsideServers(array $reg): array {
     $cookieRoute = loadConsentConfig()['policyRoute'] ?? null;
     $without = policyGeneratedBlocks(is_string($cookieRoute) ? $cookieRoute : null,
         is_string($reg['privacyRoute'] ?? null) ? $reg['privacyRoute'] : null);
-    foreach (qs_site_sources(['declared' => privacyDeclaredHosts($reg), 'siteHosts' => $siteHosts, 'without' => $without])['hosts'] as $found) {
+    $siteSources = qs_site_sources(['declared' => privacyDeclaredHosts($reg), 'siteHosts' => $siteHosts, 'without' => $without]);
+    $unknownRowSources = count(array_filter($siteSources['sources'], static fn(array $source): bool =>
+        $source['outside'] === null && is_string($source['address']) && str_contains($source['address'], '{{row:')));
+    foreach ($siteSources['hosts'] as $found) {
         if ($found['outside'] !== true && !in_array($found['host'], $siteHosts, true)) continue;
         $host = (string) $found['host'];
         if (!isset($servers[$host])) $servers[$host] = ['apiIds' => [], 'found' => null];
@@ -182,7 +185,7 @@ function privacyOutsideServers(array $reg): array {
         }
         $hosts[] = $entry;
     }
-    return ['hosts' => $hosts, 'undeclared' => $undeclared];
+    return ['hosts' => $hosts, 'undeclared' => $undeclared, 'unknownRowSources' => $unknownRowSources];
 }
 
 // ---- known-flow auto-seed (OAuth + magic-link) ----------------------------
@@ -327,7 +330,9 @@ function privacyBuildStatus(?string $lang = null): array {
             'undeclaredEndpoints' => $undeclared,
             'unclassifiedHosts'   => $unclassified,
             'undeclaredHosts'     => $servers['undeclared'],
-            'complete'            => (count($unmapped) === 0 && count($undeclared) === 0 && $unclassified === 0),
+            'unknownRowSources'   => $servers['unknownRowSources'],
+            'complete'            => (count($unmapped) === 0 && count($undeclared) === 0 && $unclassified === 0
+                && $servers['unknownRowSources'] === 0),
         ],
         'authSeed'           => privacyAuthSeed(),
         'privacyRoute'       => $privacyRoute,

@@ -353,7 +353,7 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     }
 
     // The whole structure this command is about to write, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -372,25 +372,28 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     
     // Render HTML for live DOM update
     $renderedHtml = '';
-    try {
-        // Build structure name for data-qs-struct attribute
-        if ($type === 'page') {
-            $structureName = 'page-' . $name;
-        } elseif ($type === 'component' && $name) {
-            $structureName = 'component-' . $name;
-        } else {
-            $structureName = $type;
+    $reloadPreview = $type === 'page' && NodeNavigator::touchesRepeat($structure, $newNodeId);
+    if (!$reloadPreview) {
+        try {
+            // Build structure name for data-qs-struct attribute
+            if ($type === 'page') {
+                $structureName = 'page-' . $name;
+            } elseif ($type === 'component' && $name) {
+                $structureName = 'component-' . $name;
+            } else {
+                $structureName = $type;
+            }
+
+            // Create renderer with editor mode enabled
+            $lang = qs_project_default_language();
+            $translator = new Translator($lang);
+            $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
+
+            $renderedHtml = $renderer->renderNodeAtPath($structure, $newNodeId, $structureName);
+        } catch (Exception $e) {
+            // Non-fatal - we can still return success without rendered HTML
+            error_log("Failed to render node HTML: " . $e->getMessage());
         }
-        
-        // Create renderer with editor mode enabled
-        $lang = qs_project_default_language();
-        $translator = new Translator($lang);
-        $renderer = new JsonToHtmlRenderer($translator, ['editorMode' => true]);
-        
-        $renderedHtml = $renderer->renderNodeAtPath($structure, $newNodeId, $structureName);
-    } catch (Exception $e) {
-        // Non-fatal - we can still return success without rendered HTML
-        error_log("Failed to render node HTML: " . $e->getMessage());
     }
     
     // Response
@@ -402,6 +405,7 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
         'position' => $position,
         'targetNodeId' => $targetNodeId,
         'file' => $json_file,
+        'reloadPreview' => $reloadPreview,
         'html' => $renderedHtml
     ];
     

@@ -213,9 +213,12 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // registry (author-controlled), so validate the final URL before fetching
     // — block non-http(s) schemes + loopback/private/metadata addresses and
     // pin the resolved IP so DNS can't rebind. Checked before the cache read
-    // so an internal URL is refused outright, cached or not.
+    // so an internal URL is refused outright, cached or not. A host that does
+    // not resolve is not refused: it gives no answer, like a server that is
+    // down, and its last good copy is looked for below.
     $ssrf = OutboundUrlPolicy::check($url);
-    if (!$ssrf['ok']) {
+    $unresolved = $ssrf['unresolved'] ?? false;
+    if (!$ssrf['ok'] && !$unresolved) {
         return ['state' => 'error', 'result' => [
             'ok'     => false,
             'status' => 0,
@@ -358,23 +361,43 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     $cacheTTL = (int) ($context['cacheTTL'] ?? 0);
     $cacheable = false;
     $cacheStatus = 'skip';
+    $stale = null;
+    $budget = $context['answerBudget'] ?? null;
     if ($cacheTTL <= 0) {
         $cacheStatus = 'skip';
     } elseif (!isResolverAuthCacheable($authType)) {
         $cacheStatus = 'disabled';
     } else {
         $cacheable = true;
-        $cached = readResolverCache('@' . $endpointRef, $inputs);
+        $cached = qs_read_resolver_cache_entry('@' . $endpointRef, $inputs, $budget);
         if ($cached !== null) {
-            return [
-                'state'       => 'hit',
-                'result'      => $cached,
-                'cacheStatus' => 'hit',
-            ];
+            $fresh = $cached['expires_at'] >= time();
+            if ($fresh || ($cached['retry_at'] ?? 0) > time()) {
+                if (qs_resolver_cache_take($cached, $budget)) {
+                    return ['state' => 'hit', 'result' => $cached['response'], 'cacheStatus' => $fresh ? 'hit' : 'stale'];
+                }
+                return ['state' => 'error', 'result' => qs_server_fetch_size_error()];
+            }
+            $stale = $cached;
         }
         $cacheStatus = 'miss';
     }
 
+    if ($unresolved) {
+        $copy = qs_server_fetch_last_copy($endpointRef, $inputs, $stale, $budget);
+        if ($copy !== null) {
+            return ['state' => 'hit', 'result' => $copy, 'cacheStatus' => 'stale'];
+        }
+        return ['state' => 'error', 'result' => [
+            'ok' => false,
+            'status' => 0,
+            'data' => null,
+            'down' => true,
+            'error' => "Endpoint @{$endpointRef} could not be reached: {$ssrf['error']}",
+        ]];
+    }
+
+    $transfer = null;
     // Prepare the curl handle. CURLOPT_RETURNTRANSFER is on so we can
     // recover the body via curl_multi_getcontent.
     $ch = curl_init();
@@ -388,6 +411,18 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_HTTPHEADER     => $headers,
     ]);
+    if ($budget !== null) {
+        $transfer = (object) ['body' => '', 'refused' => false];
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($handle, string $piece) use ($budget, $transfer): int {
+            $bytes = strlen($piece);
+            if (!$budget->take(strlen($transfer->body) + $bytes, $bytes)) {
+                $transfer->refused = true;
+                return 0;
+            }
+            $transfer->body .= $piece;
+            return $bytes;
+        });
+    }
     if (!empty($ssrf['resolve'])) {
         curl_setopt($ch, CURLOPT_RESOLVE, $ssrf['resolve']); // pin the checked IP
     }
@@ -398,6 +433,9 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     return [
         'state'       => 'prepared',
         'handle'      => $ch,
+        'transfer'    => $transfer,
+        'stale'       => $stale,
+        'budget'      => $budget,
         'endpointRef' => $endpointRef,   // stripped of leading '@'
         'inputs'      => $inputs,        // for cache key on write
         'cacheable'   => $cacheable,
@@ -423,6 +461,20 @@ function _serverFetchParseResponse(string $responseBody, int $httpCode): array {
         'status' => $httpCode,
         'data'   => $data,
     ];
+}
+
+/** The last good copy of a source that is down, its next call put off. Null with none, or with none the page has room for. */
+function qs_server_fetch_last_copy(string $endpointRef, array $inputs, ?array $stale, ?QsRepeatAnswerBudget $budget): ?array {
+    if ($stale === null || ($budget !== null && !$budget->fits($stale['body_bytes'], $stale['body_bytes']))) {
+        return null;
+    }
+    qs_resolver_cache_defer('@' . $endpointRef, $inputs, $stale, $budget);
+    return qs_resolver_cache_take($stale, $budget) ? $stale['response'] : null;
+}
+
+function qs_server_fetch_size_error(): array {
+    return ['ok' => false, 'status' => 0, 'data' => null, 'down' => true,
+        'error' => 'Resolver answer exceeds the repeat byte budget'];
 }
 
 /**
@@ -471,7 +523,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
         }
         if ($prep['state'] === 'hit') {
             $results[$idx]  = $prep['result'];
-            $statuses[$idx] = 'hit';
+            $statuses[$idx] = $prep['cacheStatus'];
             continue;
         }
         // prepared — needs curl
@@ -496,30 +548,59 @@ function serverFetchMulti(array $specs, array $context = []): array {
             }
         } while ($stillRunning > 0 && $multiStatus === CURLM_OK);
 
+        $curlResults = [];
+        while (($info = curl_multi_info_read($multi)) !== false) {
+            $curlResults[spl_object_id($info['handle'])] = $info['result'];
+        }
+
         // Collection phase — read each response body + parse + cache write.
         foreach ($prepared as $idx => $prep) {
             $ch           = $prep['handle'];
-            $responseBody = curl_multi_getcontent($ch);
+            $transfer     = $prep['transfer'];
+            $responseBody = $transfer === null ? curl_multi_getcontent($ch) : $transfer->body;
             $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlErrno    = curl_errno($ch);
+            $curlErrno    = $curlResults[spl_object_id($ch)] ?? curl_errno($ch);
             $curlError    = $curlErrno !== 0 ? curl_error($ch) : '';
 
             curl_multi_remove_handle($multi, $ch);
             curl_close($ch);
 
-            if ($curlErrno !== 0 || $responseBody === false || $responseBody === null) {
-                $results[$idx] = [
+            $unreadable = false;
+            if ($transfer !== null && $transfer->refused) {
+                $result = qs_server_fetch_size_error();
+            } elseif ($curlErrno !== 0 || $responseBody === false || $responseBody === null || $httpCode === 0) {
+                $result = [
                     'ok'     => false,
                     'status' => 0,
                     'data'   => null,
+                    'down'   => true,
                     'error'  => "curl failed for @{$prep['endpointRef']}: {$curlError}",
                 ];
-                continue;
+            } else {
+                $result = _serverFetchParseResponse($responseBody, $httpCode);
+                $unreadable = $result['ok'] && json_last_error() !== JSON_ERROR_NONE;
+                if ($httpCode === 429 || $httpCode >= 500) {
+                    $result['down'] = true;
+                } elseif ($unreadable && ($transfer !== null || is_array($prep['stale']['response']['data'] ?? null))) {
+                    // A source that answered JSON and now answers something else (a maintenance page, an
+                    // answer cut short) is down, whichever page asks. With no such copy, a page with no
+                    // repeat takes the text, as it takes a source that only ever answers text.
+                    $result = ['ok' => false, 'status' => 0, 'data' => null, 'down' => true,
+                        'error' => 'Resolver answer is not valid JSON'];
+                }
             }
 
-            $result = _serverFetchParseResponse((string) $responseBody, $httpCode);
+            $copy = ($result['down'] ?? false)
+                ? qs_server_fetch_last_copy($prep['endpointRef'], $prep['inputs'], $prep['stale'], $prep['budget']) : null;
+            if ($copy !== null) {
+                $results[$idx] = $copy;
+                $statuses[$idx] = 'stale';
+                continue;
+            }
             if ($prep['cacheable'] && $result['ok']) {
-                writeResolverCache('@' . $prep['endpointRef'], $prep['inputs'], $result, $prep['cacheTTL']);
+                // An entry with no length is one a page with a repeat does not read: it asks the source itself.
+                writeResolverCache('@' . $prep['endpointRef'], $prep['inputs'], $result, $prep['cacheTTL'],
+                    $unreadable ? null : strlen($responseBody));
             }
             $results[$idx] = $result;
         }

@@ -114,6 +114,14 @@ Interaction behaviour is not a folder: it is declared inline in the page JSON (�
 
 **A project has an id and a name.** The **id** is drawn by the engine when the project is made (`createProject`, `cloneProject`, `importProject`, and first run's copy of the starter): nine characters, a lowercase letter first, then lowercase letters and digits, leaving out the ones easily misread when typed (`0`, `o`, `1`, `l`, `i`), drawn again while it is taken. It is the project's folder, its `/p/<projectId>/` address, every project-scoped command's marker, its log bucket and its browser-storage prefix, and it never changes. Random and of fixed length, it cannot be found by trying names, and it holds no `_`, so two projects never build the same storage key (§9). A project made before ids were drawn keeps the one it has while it passes the one shape rule every id is read against: a letter first, then letters, digits and `-`, at most 50 characters — never `_`. The **name** is free text — 1 to 60 characters, no control character — that the owner gives and can change (`renameProject`). It lives in `config/project.json` and is read wherever the project is shown, as "Name #id"; nothing else keeps a copy, and two projects may share a name. It is the panel's label only: what a visitor reads as the site's name is the site's own `site.name` text, which a rename never touches.
 
+### Page repeats
+
+A page tag can hold a `repeat` declaration. Structure readers visit its template once. During a visit, the renderer and the compiled page use the same path lookup and request budget. A build compiles the template into a loop and records which routes use repeats in `data/repeat-routes.json`. Both runtimes identify those routes before fetching so they can stop oversized transfers.
+
+The limits are four nested repeats, 4,096 entries across the page, 1 MiB of repeated HTML, 2 MiB per resolver answer and 4 MiB of resolver answers for the page. Cached answers count toward the answer limits. An oversized answer is a failed fetch. If an entry or HTML limit is exceeded, the visitor gets the project's 500 page and the log records the limit and count. The `X-QS-Repeat` header reports repeated entries and rendered bytes with their limits.
+
+A cacheable resolver can serve its last successful copy while the source is down, with `stale` in `X-QS-Resolver-Cache`. It waits 60 seconds before retrying. With no copy, a repeat page keeps its authored content and shows one notice per unavailable resolver, unless its miss policy is `render-empty`. The notice stands in the repeated element's own tag so that the page stays valid: a list's item, a table's row with its one cell. An element that shows no text of its own (an image, a video) gets it as text in its place. A `colgroup`, `col`, `source` or `track` can hold none: nothing is drawn there, and the notice waits for that resolver's next repeat on the page. The error log gets one line for a page, with the node and the source's name. The usual error response applies when a resolver is misconfigured or returns a 4xx. An address the outbound guard refuses gives the 500 page, and its reason goes to the error log alone.
+
 ### JSON structure format
 
 Every page, menu, footer, and component is defined as a tree of nodes:
@@ -1494,7 +1502,8 @@ Multi-resolver semantics:
 - **Per-resolver `onMiss`** applies independently. `render-empty` on a failed
   resolver exposes its vars as null and the page continues rendering. Any
   failure WITHOUT `onMiss='render-empty'` short-circuits the whole page (404 or
-  500 driven by the **first** unrecovered failure).
+  500 driven by the **first** unrecovered failure). Two cases of a source that is down
+  do not: a good copy is kept, or the page has a repeat (*Page repeats*).
 
 The headline architectural payoff: state-store JSON and resolver JSON are
 **runtime-agnostic** — one shape, two executors. The same declaration that drives

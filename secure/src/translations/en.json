@@ -182,6 +182,7 @@
             "themeSwitch": "Toggle light/dark theme",
             "breadcrumb": "Breadcrumb"
         },
+        "repeatUnavailable": "This information cannot be read right now. Please try again later.",
         "notFound": "404 — Page Not Found",
         "fatal": {
             "title": "Page unavailable",

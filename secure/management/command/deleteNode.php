@@ -216,6 +216,8 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
     // file, a value still holding a slot names no key yet)
     $translationKeys = qs_node_translation_keys($node, PROJECT_PATH, $type === 'component');
     
+    $reloadPreview = $type === 'page' && NodeNavigator::touchesRepeat($structure, $nodeId);
+
     // Remove the node from structure (NodeNavigator::removeNode, the removal every command shares)
     $removeResult = NodeNavigator::removeNode($structure, $nodeId);
     if (!$removeResult['success']) {
@@ -227,7 +229,7 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
     // The whole structure about to be written. Checked on the RESULT, so
     // deleting the one node that fails is always accepted — that is how an
     // author clears a refusal.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
@@ -270,6 +272,7 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
             'name' => $name,
             'nodeId' => $nodeId,
             'deletedNode' => $deletedNodeInfo,
+            'reloadPreview' => $reloadPreview,
             'file' => $json_file,
             'translationKeysRemoved' => count($translationCleanup['removed']),
             'translationKeys' => $translationKeys,

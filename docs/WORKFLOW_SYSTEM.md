@@ -1219,3 +1219,7 @@ word file of its own takes its base language's word, else English. The word's
 written, where the result shows it. *Fresh Start* writes a site's name, its tab
 titles and its 404 page's words this way, and *Theme Switch Button* the switch's
 name and first label, each in every language of the site.
+
+### Page repeat placeholders
+
+A workflow writing a page structure keeps `{{row:ALIAS.value}}`, `{{row:ALIAS.key}}` and `{{row:ALIAS.position}}` in its step parameters, including placeholders embedded in a longer string. The page renderer fills them when it draws the repeat. The structure command still validates the declaration and its scope.

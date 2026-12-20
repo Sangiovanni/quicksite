@@ -407,7 +407,7 @@ if ($nodeId !== null) {
     
     // The whole structure about to be written, not only the node that
     // arrived: the checks above saw the request, this sees the page.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
     if ($unsafeStructureParam !== null) {
         qs_unsafe_structure_param_response($unsafeStructureParam)->send();
     }
@@ -442,9 +442,15 @@ if ($nodeId !== null) {
             'nodeId' => $nodeId,
             'action' => $result['action'],
             'insertedAt' => $result['insertedAt'] ?? null,
+            ...($type === 'page' ? editStructureRepeatWarnings($structure, $name) : []),
             'file' => $json_file
         ])
         ->send();
+}
+
+function editStructureRepeatWarnings(array $structure, string $route): array {
+    $warnings = qs_repeat_source_warnings($structure, $route);
+    return $warnings === [] ? [] : ['warnings' => $warnings];
 }
 
 // ===== Full structure replacement mode =====
@@ -463,7 +469,7 @@ if (is_array($structure)) {
 }
 
 // The whole structure about to be written, every node of it.
-$unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+$unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
 if ($unsafeStructureParam !== null) {
     qs_unsafe_structure_param_response($unsafeStructureParam)->send();
 }
@@ -500,6 +506,7 @@ ApiResponse::create(200, 'operation.success')
         'file' => $json_file,
         'structure_size' => is_array($structure) && (isset($structure[0]) || empty($structure)) ? count($structure) : 1,
         'node_count' => $nodeCount,
+        ...($type === 'page' ? editStructureRepeatWarnings($structure, $name) : []),
         'created' => !file_exists($json_file) // Indicates if component was newly created
     ])
     ->send();

@@ -379,6 +379,14 @@ $qsResolvers = qs_resolvers_for_route($routePath);
 // This is the AUTHOR'S site's own sign-in, not QuickSite's.
 qs_run_oauth_route($qsResolvers, $routePath, $trimParameters->routeParams());
 
-qs_resolve_route_data($qsResolvers, $routePath, $trimParameters->routeParams());
+$repeatRoutesPath = PROJECT_PATH . '/data/repeat-routes.json';
+$repeatRoutes = $qsResolvers !== [] && is_file($repeatRoutesPath)
+    ? json_decode((string) @file_get_contents($repeatRoutesPath), true) : null;
+$repeatPage = is_array($repeatRoutes) && in_array($routePath, $repeatRoutes, true);
+qs_resolve_route_data($qsResolvers, $routePath, $trimParameters->routeParams(), $repeatPage);
 
-require $templateFile;
+try {
+    require $templateFile;
+} catch (QsRepeatRenderError $error) {
+    qs_repeat_render_error_page();
+}

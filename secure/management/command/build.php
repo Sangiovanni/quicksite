@@ -648,7 +648,9 @@ $classFiles = [
     'OutboundUrlPolicy.php',
     'IframeSandbox.php',
     'OAuthHandler.php',
-    'UrlPolicy.php'
+    'UrlPolicy.php',
+    'TagRegistry.php',
+    'RegexPatterns.php',
 ];
 
 foreach ($classFiles as $file) {
@@ -705,6 +707,8 @@ $functionFiles = [
 'apiRegistry.php',
     'resolverRegistry.php',
     'runtimePlaceholders.php',
+    'repeatPolicy.php',
+    'repeatRuntime.php',
     'textMarkers.php',
     'runtimeHandoff.php',
     'resolverCache.php',
@@ -1165,6 +1169,20 @@ if (file_exists($stateStoresFile)) {
 
 // Step 5: Compile all pages based on ROUTES
 $compiledPages = [];
+$repeatRoutes = [];
+$repeatWarnings = [];
+$recordRepeatPage = static function (array $structure, string $route) use (&$repeatRoutes, &$repeatWarnings): void {
+    if (!qs_structure_has_repeat($structure)) {
+        return;
+    }
+    require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
+    $failure = qs_first_unsafe_structure_param($structure, true, true);
+    if ($failure !== null) {
+        abort_build(qs_unsafe_structure_param_response($failure));
+    }
+    $repeatRoutes[] = $route;
+    array_push($repeatWarnings, ...qs_repeat_source_warnings($structure, $route));
+};
 
 // Load RouteLayoutManager for menu/footer visibility settings
 require_once SECURE_FOLDER_PATH . '/src/classes/RouteLayoutManager.php';
@@ -1186,6 +1204,7 @@ if ($page404JsonPath !== null && file_exists($page404JsonPath)) {
     $layout404 = $layoutManager->getEffectiveLayout('404');
     $page404Events = $allPageEvents['404'] ?? [];
     $page404Stores = $allStateStores['404'] ?? [];
+    $recordRepeatPage($page404Json, '404');
     $page404Php = $compiler->compilePage($page404Json, '404', $layout404['menu'], $layout404['footer'], $page404Events, $page404Stores);
     // Create folder structure in build
     @mkdir($buildFullPath . '/' . $buildSecureName . '/templates/pages/404', 0755, true);
@@ -1232,6 +1251,7 @@ foreach ($allRoutes as $route) {
     $pageLayout = $layoutManager->getEffectiveLayout($route);
     $routeEvents = $allPageEvents[$route] ?? [];
     $routeStores = $allStateStores[$route] ?? [];
+    $recordRepeatPage($pageJson, $route);
     $pagePhp = $compiler->compilePage($pageJson, $route, $pageLayout['menu'], $pageLayout['footer'], $routeEvents, $routeStores);
 
     // Create folder structure in build: route/route.php
@@ -1253,6 +1273,31 @@ foreach ($allRoutes as $route) {
     }
     
     $compiledPages[] = $route;
+}
+
+// The repeat limit can select a project error page even when it is not a routable page.
+if ($repeatRoutes !== [] && !in_array('500', $compiledPages, true)) {
+    $errorStructurePath = resolvePageJsonPath('500');
+    if ($errorStructurePath !== null) {
+        $errorStructure = json_decode((string) file_get_contents($errorStructurePath), true);
+        $errorDir = $buildFullPath . '/' . $buildSecureName . '/templates/pages/500';
+        @mkdir($errorDir, 0755, true);
+        $layout = $layoutManager->getEffectiveLayout('500');
+        if (is_array($errorStructure)) {
+            $recordRepeatPage($errorStructure, '500');
+        }
+        if (!is_array($errorStructure) || file_put_contents($errorDir . '/500.php',
+            $compiler->compilePage($errorStructure, '500', $layout['menu'], $layout['footer'])) === false) {
+            abort_build(ApiResponse::create(500, 'server.file_write_failed')
+                ->withMessage('Failed to compile the project 500 page'));
+        }
+    }
+}
+
+if ($repeatRoutes !== [] && !qs_json_write($buildFullPath . '/' . $buildSecureName . '/data/repeat-routes.json',
+    $repeatRoutes, JSON_UNESCAPED_SLASHES)) {
+    abort_build(ApiResponse::create(500, 'server.file_write_failed')
+        ->withMessage('Failed to write the repeat route list'));
 }
 
 // Step 6: Create README.txt with deployment instructions.
@@ -1563,6 +1608,7 @@ ApiResponse::create(201, 'operation.success')
         'total_pages' => count($compiledPages),
         'skipped_pages' => $skippedPages,
         'skipped_count' => count($skippedPages),
+        ...($repeatWarnings === [] ? [] : ['warnings' => $repeatWarnings]),
         // Files present in the project's public/ but refused by the publish
         // allowlist, so they never reach a web-served directory.
         'skipped_unpublishable' => $skippedUnpublishable,

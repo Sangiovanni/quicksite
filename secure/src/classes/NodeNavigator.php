@@ -103,6 +103,23 @@ class NodeNavigator {
         return self::navigateToNode($structure, $path);
     }
     
+    /** Whether a fragment needs the repeat context of its full page. */
+    public static function touchesRepeat(array $structure, string $nodeId): bool {
+        require_once __DIR__ . '/../functions/runtimePlaceholders.php';
+        $node = self::getNode($structure, $nodeId);
+        if ($node !== null && qs_structure_has_repeat($node)) {
+            return true;
+        }
+        while (($dot = strrpos($nodeId, '.')) !== false) {
+            $nodeId = substr($nodeId, 0, $dot);
+            $ancestor = self::getNode($structure, $nodeId);
+            if ($ancestor !== null && array_key_exists('repeat', $ancestor)) {
+                return true;
+            }
+        }
+        return array_key_exists('repeat', $structure);
+    }
+
     /**
      * Update a specific node by its identifier
      * 

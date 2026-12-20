@@ -253,6 +253,8 @@ class DataResolver {
         $exposedByIndex = [];
         $allHandled     = true;
         $firstError     = null;
+        $unavailable    = [];
+        $repeatPage     = isset($context['answerBudget']);
 
         foreach ($configs as $idx => $config) {
             $fetchResult     = $fetchByIdx[$idx];
@@ -267,18 +269,24 @@ class DataResolver {
                 }
             } else {
                 $onMiss = $config['onMiss'] ?? null;
-                if ($onMiss === 'render-empty') {
+                $down = $fetchResult['down'] ?? false;
+                $localFailure = $repeatPage && !$down && ($fetchResult['status'] ?? 0) === 0;
+                if (!$localFailure && ($onMiss === 'render-empty' || ($repeatPage && $down))) {
                     // Render-empty — expose null vars; page still renders.
                     foreach (($config['expose'] ?? []) as $varName => $_path) {
                         $resolverExposed[(string) $varName] = null;
+                        if ($repeatPage && $down) {
+                            $unavailable[$varName] = $onMiss === 'render-empty' ? null : $idx;
+                        }
                     }
                 } else {
                     // Unrecovered failure — record + flag for caller.
-                    if ($firstError === null) {
+                    if ($firstError === null || ($localFailure && !$firstError['localFailure'])) {
                         $firstError = [
                             'error'         => $fetchResult['error'] ?? 'fetch failed',
                             'status'        => $fetchResult['status'] ?? 0,
                             'resolverIndex' => $idx,
+                            'localFailure'  => $localFailure,
                         ];
                     }
                     $allHandled = false;
@@ -297,6 +305,7 @@ class DataResolver {
             'exposed'        => $exposed,
             'exposedByIndex' => $exposedByIndex,
             'firstError'     => $firstError,
+            'unavailable'    => $unavailable,
         ];
     }
 }

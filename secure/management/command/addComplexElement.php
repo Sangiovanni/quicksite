@@ -346,7 +346,7 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
 
     // The whole structure about to be written: the builder's subtree carries
     // values taken from `config`, and the page around it is written too.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($insertResult['structure']);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($insertResult['structure'], $structType === 'page');
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

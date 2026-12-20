@@ -83,7 +83,7 @@ if (!function_exists('qs_resolve_route_data')) {
      * @param string $routePath       Matched route, for diagnostics.
      * @param array  $routeParams     URL path params, an input source.
      */
-    function qs_resolve_route_data(array $resolverConfigs, string $routePath, array $routeParams): void
+    function qs_resolve_route_data(array $resolverConfigs, string $routePath, array $routeParams, bool $repeatPage = false): void
     {
         if (empty($resolverConfigs)) {
             return;
@@ -100,6 +100,10 @@ if (!function_exists('qs_resolve_route_data')) {
             'cookieHeader' => $_SERVER['HTTP_COOKIE'] ?? null,
         ];
 
+        if ($repeatPage) {
+            require_once __DIR__ . '/repeatRuntime.php';
+            $context['answerBudget'] = new QsRepeatAnswerBudget();
+        }
         $result = $resolver->resolveMany($resolverConfigs, $context);
 
         // Cache observability. serverFetchMulti records one status per resolver
@@ -116,6 +120,10 @@ if (!function_exists('qs_resolve_route_data')) {
                 $namespace['r' . $idx] = $vars;
             }
             qs_set_resolved_vars($namespace);
+            if ($repeatPage) {
+                $GLOBALS['__qs_repeat_unavailable'] = $result['unavailable'] ?? [];
+                $GLOBALS['__qs_repeat_answer_near_limit'] = $context['answerBudget']->nearLimit();
+            }
             return;
         }
 
@@ -130,6 +138,10 @@ if (!function_exists('qs_resolve_route_data')) {
             'error'  => $errMsg,
         ];
 
+        if ($firstError['localFailure'] ?? false) {
+            // Nothing was sent, and the page may tell the visitor nothing of it: the author reads why here.
+            error_log("[resolver] {$routePath}: {$errMsg}");
+        }
         if (qs_resolver_error_is_config_bug($errMsg, $status)) {
             http_response_code(500);
             echo "<h1>500 — Data resolver misconfigured</h1>\n";
@@ -141,13 +153,27 @@ if (!function_exists('qs_resolve_route_data')) {
 
         if ($status >= 400 && $status < 500) {
             http_response_code(404);
-            qs_resolver_render_error_page('404', "<h1>404 — Not Found</h1>\n<p>The requested content was not found.</p>\n");
+            qs_resolver_render_error_page('404', "<h1>404 — Not Found</h1>\n<p>The requested content was not found.</p>\n", $repeatPage);
             exit;
         }
 
         http_response_code(500);
-        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n");
+        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n", $repeatPage);
         exit;
+    }
+}
+
+/** A repeat page is assembled before its shell sends any content. */
+function qs_repeat_render_error_page(): void
+{
+    qs_set_resolved_vars([]);
+    unset($GLOBALS['__qs_repeat_unavailable']);
+    http_response_code(500);
+    $fallback = '<h1>500 — Server Error</h1>';
+    try {
+        qs_resolver_render_error_page('500', $fallback, true);
+    } catch (QsRepeatRenderError $errorPageFailure) {
+        echo $fallback;
     }
 }
 
@@ -163,8 +189,21 @@ if (!function_exists('qs_resolver_render_error_page')) {
      * @param string $code     '404' or '500'.
      * @param string $fallback Plain HTML when no template exists.
      */
-    function qs_resolver_render_error_page(string $code, string $fallback): void
+    function qs_resolver_render_error_page(string $code, string $fallback, bool $useErrorStructure = false): void
     {
+        if ($useErrorStructure && !defined('QS_BUILD_WORDS')) {
+            require_once __DIR__ . '/routeHelpers.php';
+            if (resolvePageJsonPath($code) !== null) {
+                require_once __DIR__ . '/../classes/JsonToHtmlRenderer.php';
+                require_once __DIR__ . '/../classes/PageManagement.php';
+                $lang = qs_resolve_project_language();
+                $translator = new Translator($lang);
+                $renderer = new JsonToHtmlRenderer($translator, ['lang' => $lang, 'editorMode' => false]);
+                $content = $renderer->renderPage($code);
+                (new PageManagement($translator->translate('page.titles.' . $code), $content, $lang))->render();
+                return;
+            }
+        }
         $candidates = [
             PROJECT_PATH . '/templates/pages/' . $code . '/' . $code . '.php',
             PROJECT_PATH . '/templates/pages/' . $code . '.php',

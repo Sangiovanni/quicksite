@@ -510,54 +510,6 @@ function loadJsonStructure(string $filePath): ?array {
 }
 
 /**
- * Guard a page ROUTE path against traversal before it becomes a filesystem path.
- * Legit page routes are lowercase alnum/hyphen segments
- * (see addRoute) and never contain '..'; reject any '..' (incl. its Windows
- * backslash form). Shared by the three page-path resolvers below so every caller
- * is covered in one place — a traversal route now resolves to null (→404) instead
- * of silently escaping the pages/ dir.
- */
-function routePathIsSafe(string $routePath): bool {
-    return strpos(str_replace('\\', '/', $routePath), '..') === false;
-}
-
-/**
- * Resolve page JSON file path using folder structure convention
- * Convention: ALL pages use folder structure - route/route.json
- * Falls back to flat route.json for backward compatibility
- *
- * @param string $routePath Route path (e.g., 'home', 'guides/getting-started')
- * @param string|null $projectPath Optional project path, defaults to PROJECT_PATH constant
- * @return string|null Full path to JSON file, or null if not found
- */
-function resolvePageJsonPath(string $routePath, ?string $projectPath = null): ?string {
-    if (!routePathIsSafe($routePath)) return null;
-    $projectPath = $projectPath ?? PROJECT_PATH;
-    $basePath = $projectPath . '/templates/model/json/pages';
-
-    $routePath = trim($routePath, '/');
-    // Sanitise ':slug' → '__slug' for filesystem lookup.
-    // See routeHelpers.php for the canonical helper used everywhere.
-    $fsPath = paramRoutePathToFs($routePath);
-    $segments = explode('/', $fsPath);
-    $leafName = end($segments);
-
-    // Try folder structure first: path/name/name.json
-    $folderPath = $basePath . '/' . $fsPath . '/' . $leafName . '.json';
-    if (file_exists($folderPath)) {
-        return $folderPath;
-    }
-
-    // Fallback to flat structure: path/name.json
-    $flatPath = $basePath . '/' . $fsPath . '.json';
-    if (file_exists($flatPath)) {
-        return $flatPath;
-    }
-
-    return null;
-}
-
-/**
  * Resolve page PHP file path using folder structure convention
  * Convention: ALL pages use folder structure - route/route.php
  * Falls back to flat route.php for backward compatibility

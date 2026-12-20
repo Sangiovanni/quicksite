@@ -215,17 +215,18 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
      *         `node` is the address NodeNavigator uses — "0.2.1", or "root" for a
      *         component file's root element, whose children are "0", "1", …
      */
-    function qs_first_unsafe_structure_param($structure): ?array {
+    function qs_first_unsafe_structure_param($structure, bool $page = false, bool $drawing = false): ?array {
+        require_once __DIR__ . '/repeatPolicy.php';
         if (!is_array($structure)) {
             return null;
         }
         // One node, whichever of its keys it holds: a root with only params or children is one too.
         if (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])
-            || isset($structure['params']) || isset($structure['children'])) {
-            return qs_first_unsafe_node_param($structure, 'root');
+            || isset($structure['params']) || isset($structure['children']) || array_key_exists('repeat', $structure)) {
+            return qs_first_unsafe_node_param($structure, 'root', $page, [], false, $drawing);
         }
         foreach ($structure as $index => $node) {
-            $failure = qs_first_unsafe_node_param($node, (string) $index);
+            $failure = qs_first_unsafe_node_param($node, (string) $index, $page, [], false, $drawing);
             if ($failure !== null) {
                 return $failure;
             }
@@ -242,9 +243,15 @@ if (!function_exists('qs_first_unsafe_node_param')) {
      * @param string $path this node's address
      * @return array|null
      */
-    function qs_first_unsafe_node_param($node, string $path): ?array {
+    function qs_first_unsafe_node_param($node, string $path, bool $page, array $aliases = [], bool $generated = false, bool $drawing = false): ?array {
         if (!is_array($node)) {
             return null;
+        }
+
+        $generated = $generated || isset($node['generatedBy']);
+        $repeatError = qs_repeat_node_error($node, $page, $aliases, $generated, $drawing);
+        if ($repeatError !== null) {
+            return ['node' => $path, 'attribute' => $repeatError[0], 'message' => $repeatError[1]];
         }
 
         if (isset($node['params']) && is_array($node['params'])) {
@@ -285,7 +292,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
         $childBase = $path === 'root' ? '' : $path . '.';
         if (isset($node['children']) && is_array($node['children'])) {
             foreach ($node['children'] as $index => $child) {
-                $failure = qs_first_unsafe_node_param($child, $childBase . $index);
+                $failure = qs_first_unsafe_node_param($child, $childBase . $index, $page, $aliases, $generated, $drawing);
                 if ($failure !== null) {
                     return $failure;
                 }
@@ -302,13 +309,13 @@ if (!function_exists('qs_first_unsafe_node_param')) {
                 // else is one node.
                 if ($content === [] || array_keys($content) === range(0, count($content) - 1)) {
                     foreach ($content as $index => $slotNode) {
-                        $failure = qs_first_unsafe_node_param($slotNode, $slotPath . '.' . $index);
+                        $failure = qs_first_unsafe_node_param($slotNode, $slotPath . '.' . $index, false);
                         if ($failure !== null) {
                             return $failure;
                         }
                     }
                 } else {
-                    $failure = qs_first_unsafe_node_param($content, $slotPath);
+                    $failure = qs_first_unsafe_node_param($content, $slotPath, false);
                     if ($failure !== null) {
                         return $failure;
                     }
@@ -379,6 +386,7 @@ if (!function_exists('qs_first_unsafe_param_in_tree')) {
      * @return array|null the first failure, with `file` relative to $root
      */
     function qs_first_unsafe_param_in_tree(string $root): ?array {
+        require_once __DIR__ . '/repeatPolicy.php';
         $root = rtrim(str_replace('\\', '/', $root), '/');
         foreach (['templates/model/json' => false, 'snippets' => true] as $subdir => $wrapped) {
             $dir = $root . '/' . $subdir;
@@ -400,9 +408,13 @@ if (!function_exists('qs_first_unsafe_param_in_tree')) {
                 if (!is_array($data)) {
                     continue;
                 }
-                $failure = qs_first_unsafe_structure_param($wrapped ? ($data['structure'] ?? null) : $data);
+                $relativePath = substr($path, strlen($root) + 1);
+                $failure = qs_first_unsafe_structure_param(
+                    $wrapped ? ($data['structure'] ?? null) : $data,
+                    qs_repeat_is_page_file($relativePath)
+                );
                 if ($failure !== null) {
-                    $failure['file'] = substr($path, strlen($root) + 1);
+                    $failure['file'] = $relativePath;
                     return $failure;
                 }
             }

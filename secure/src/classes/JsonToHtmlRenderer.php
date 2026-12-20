@@ -55,6 +55,7 @@ class JsonToHtmlRenderer {
 
     // Editor mode state
     private $editorMode = false;
+    private ?QsRepeatContext $repeatContext = null;
     private $currentStructure = '';      // menu, footer, page-home
     private $currentNodePath = [];       // Path as array [0, 1, 2]
     private $inComponent = false;        // Are we inside a component?
@@ -351,6 +352,26 @@ class JsonToHtmlRenderer {
             return "<!-- JSON must be an array -->";
         }
 
+        if (str_starts_with($relativePath, '/templates/model/json/pages/') && qs_structure_has_repeat($data)) {
+            require_once __DIR__ . '/../functions/repeatRuntime.php';
+            require_once __DIR__ . '/../functions/nodeParamPolicy.php';
+            $failure = qs_first_unsafe_structure_param($data, true, true);
+            if ($failure !== null) {
+                error_log("[repeat] {$this->currentStructure} node {$failure['node']}: {$failure['attribute']}");
+                throw new QsRepeatRenderError();
+            }
+            $this->repeatContext = new QsRepeatContext($this->context['resolved'] ?? qs_get_resolved_vars(),
+                $this->currentStructure, $this->editorMode, $GLOBALS['__qs_repeat_unavailable'] ?? [],
+                $this->editorMode && ($_GET['_live'] ?? null) === '1');
+            try {
+                $html = array_is_list($data) ? $this->renderNodes($data) : $this->renderNode($data);
+                $this->repeatContext->sendHeader();
+                return $html;
+            } finally {
+                $this->repeatContext = null;
+            }
+        }
+
         // Check if this is a single node (has 'tag' or 'component' or 'textKey') vs array of nodes
         if (isset($data['tag']) || isset($data['component']) || isset($data['textKey'])) {
             // Single root node - render directly
@@ -507,7 +528,41 @@ class JsonToHtmlRenderer {
 
         // Handle text node
         if (isset($node['textKey'])) {
-            return $this->renderTextNode($node);
+            $html = $this->renderTextNode($node);
+            return $this->repeatContext?->countHtml($html) ?? $html;
+        }
+
+        if ($this->repeatContext !== null && isset($node['repeat'], $node['tag'])) {
+            $repeat = $node['repeat'];
+            if ($this->editorMode) {
+                [$row, $count] = $this->repeatContext->editorEntry($repeat);
+                $this->repeatContext->push($repeat['as'], $row);
+                try {
+                    $sample = $this->renderTagNode($node, $isComponentRoot);
+                } finally {
+                    $this->repeatContext->pop($repeat['as']);
+                }
+                $mark = ' data-qs-repeat=""';
+                if ($count !== null) {
+                    $mark .= ' data-qs-repeat-count="' . $count . '"';
+                    if ($count > QS_REPEAT_MAX_ENTRIES / 2 || strlen($sample) * $count > QS_REPEAT_MAX_HTML_BYTES / 2
+                        || !empty($GLOBALS['__qs_repeat_answer_near_limit'])) {
+                        $mark .= ' data-qs-repeat-limit=""';
+                    }
+                }
+                return substr_replace($sample, $mark, 1 + strlen($node['tag']), 0);
+            }
+            $html = $this->repeatContext->countHtml($this->repeatContext->notice(
+                $repeat, $node['tag'], $this->addressLanguage()));
+            foreach ($this->repeatContext->entries($repeat, implode('.', $this->currentNodePath)) as $row) {
+                $this->repeatContext->push($repeat['as'], $row);
+                try {
+                    $html .= $this->renderTagNode($node, $isComponentRoot);
+                } finally {
+                    $this->repeatContext->pop($repeat['as']);
+                }
+            }
+            return $html;
         }
 
         // Handle tag node
@@ -562,7 +617,11 @@ class JsonToHtmlRenderer {
             if ($emulated) {
                 $escapedRaw = $this->wordHtml($rawText, null);
             } else {
-                $rawText = $this->fillText($rawText);
+                $rawText = $this->repeatContext === null ? $this->fillText($rawText)
+                    : qs_fill_placeholders($rawText, $this->systemContext(), $this->context['routeParams'] ?? [],
+                        $this->context['resolved'] ?? null, null,
+                        fn(string $reference): string => $this->repeatContext->scalar(
+                            $reference, implode('.', $this->currentNodePath)) ?? '');
                 $escapedRaw = htmlspecialchars($rawText, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
             if ($this->editorMode) {
@@ -570,7 +629,8 @@ class JsonToHtmlRenderer {
                 $nodePath = implode('.', $this->currentNodePath);
                 $struct = htmlspecialchars($this->currentStructure, ENT_QUOTES);
                 $inComponent = $this->inComponent ? ' data-qs-in-component' : '';
-                return '<span data-qs-textkey="' . $escapedKey . '" data-qs-raw="true" data-qs-node="' . $nodePath . '" data-qs-struct="' . $struct . '" data-qs-textonly="true"' . $inComponent . '>' . $escapedRaw . '</span>';
+                $rowText = str_contains($textKey, '{{row:') ? ' data-qs-row-text=""' : '';
+                return '<span data-qs-textkey="' . $escapedKey . '"' . $rowText . ' data-qs-raw="true" data-qs-node="' . $nodePath . '" data-qs-struct="' . $struct . '" data-qs-textonly="true"' . $inComponent . '>' . $escapedRaw . '</span>';
             }
             return $escapedRaw;
         }
@@ -745,11 +805,9 @@ class JsonToHtmlRenderer {
             $html .= ' ' . IframeSandbox::getSandboxAttributeFor($iframeSrc, $hasSrcdoc);
         }
 
-        if ($isVoid) {
-            // Self-closing tag
-            $html .= '>';
-        } else {
-            $html .= '>';
+        $html .= '>';
+        $this->repeatContext?->countHtml($html);
+        if (!$isVoid) {
             
             // Render children. Inside an element that cannot show formatting, a word's markers are removed.
             if (is_array($children)) {
@@ -762,7 +820,8 @@ class JsonToHtmlRenderer {
                 }
             }
             
-            $html .= '</' . htmlspecialchars($tag, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '>';
+            $close = '</' . htmlspecialchars($tag, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '>';
+            $html .= $this->repeatContext?->countHtml($close) ?? $close;
         }
 
         return $html;
@@ -919,6 +978,8 @@ class JsonToHtmlRenderer {
             return '';
         }
 
+        $rowAttribute = $this->repeatContext !== null && is_string($value) && str_contains($value, '{{row:');
+
         // Translatable attributes (TagRegistry's list) - auto-translate if value looks like a translation key.
         // ⚠ A RAW TEXT IS READ HERE AND ONLY HERE (and in a text node): `__RAW__` says "this is text, not a
         // key", so it means something only where a value can be a key. Here it is removed and nothing is
@@ -952,6 +1013,12 @@ class JsonToHtmlRenderer {
         // The substitutions are ONE PASS over the value as written: a param is
         // the one visitor-controlled input, and nothing any value brings in is
         // read again (substitutedAttributeValue()).
+        if ($rowAttribute) {
+            return qs_repeat_attribute($name, $value, $this->systemContext(), $this->context['routeParams'] ?? [],
+                $this->context['resolved'] ?? null, fn(string $lang): string => $this->buildLanguageSwitchUrl($lang),
+                fn(string $url): string => preg_match('#^(https?:)?//#i', $url) ? $url : $this->processUrl($url),
+                $this->repeatContext, implode('.', $this->currentNodePath));
+        }
         $isLanguageSwitch = false;
         if (is_string($value)) {
             // The language-switch form has to be recognised BEFORE it is

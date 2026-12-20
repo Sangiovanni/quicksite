@@ -28,8 +28,7 @@ require_once __DIR__ . '/jsonIo.php'; // qs_json_write — NOT the whole utility
  *     users would cross-leak data.
  *
  * Invalidation in v1:
- *   - TTL (entries expire after their TTL window passes; lazy-deleted
- *     on read miss + actively swept by cleanResolverCache command)
+ *   - TTL controls when a response is refreshed; an expired copy can serve during an outage.
  *   - Auto-clear on editApi (by design): when an endpoint's config
  *     changes, walk the cache + delete entries for that endpoint /
  *     API so authors don't see stale data.
@@ -39,6 +38,7 @@ require_once __DIR__ . '/jsonIo.php'; // qs_json_write — NOT the whole utility
  * triggers, etc.) are not implemented.
  *
  * Per-call observability (by design): a call's cache status is one of:
+ *   'stale'     — an expired answer served during an outage
  *   'hit'       — cache satisfied the request
  *   'miss'      — eligible to cache but no entry; will fetch + write
  *   'skip'      — TTL=0 (resolver config didn't opt in)
@@ -73,25 +73,86 @@ function isResolverAuthCacheable(string $authType): bool {
     return in_array($authType, ['none', 'apiKey'], true);
 }
 
-/**
- * Read a cache entry if it exists + is not expired. Returns null on
- * miss / expired / read-error.
- */
-function readResolverCache(string $endpointRef, array $inputs): ?array {
+// Preserve the JSON number type so a row renders identically on a cache hit.
+const QS_RESOLVER_ENTRY_FLAGS = JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
+const QS_RESOLVER_STALE_RETRY_SECONDS = 60;
+const QS_RESOLVER_EXPIRED_RETENTION = 30 * 86400;
+
+/** Read the last successful response, retaining expiry and retry metadata. */
+function qs_read_resolver_cache_entry(string $endpointRef, array $inputs, ?QsRepeatAnswerBudget $budget): ?array {
     $path = getResolverCachePath() . '/' . _resolverCacheKey($endpointRef, $inputs) . '.json';
-    if (!file_exists($path)) return null;
-    $content = @file_get_contents($path);
-    if ($content === false || $content === '') return null;
-    $entry = json_decode($content, true);
-    if (!is_array($entry) || !isset($entry['expires_at']) || !isset($entry['response'])) {
+    $file = @fopen($path, 'rb');
+    if ($file === false) {
         return null;
     }
-    if ((int) $entry['expires_at'] < time()) {
-        // Lazy delete on expired-read.
-        @unlink($path);
-        return null;
+    try {
+        $content = flock($file, LOCK_SH) ? qs_read_resolver_cache_body($file, $budget) : false;
+        $entry = is_string($content) ? json_decode($content, true) : null;
+        return is_array($entry) && is_int($entry['expires_at'] ?? null) && is_array($entry['response'] ?? null)
+            ? $entry : null;
+    } finally {
+        fclose($file);
     }
-    return is_array($entry['response']) ? $entry['response'] : null;
+}
+
+/** Check measured bytes and cap the encoded envelope before reading it. */
+function qs_read_resolver_cache_body($file, ?QsRepeatAnswerBudget $budget): string|false {
+    if ($budget === null) {
+        return stream_get_contents($file);
+    }
+    $prefix = fread($file, 48);
+    if (!is_string($prefix) || !preg_match('/^\{"body_bytes":([0-9]+),/', $prefix, $match)) {
+        return false;
+    }
+    $bytes = (int) $match[1];
+    if (!$budget->fits($bytes, $bytes)) {
+        return false;
+    }
+    // JSON strings may escape a byte using up to six bytes in the envelope.
+    $cap = 6 * $bytes + 4096;
+    $stat = fstat($file);
+    if ($stat === false || $stat['size'] > $cap) {
+        return false;
+    }
+    rewind($file);
+    return stream_get_contents($file, $cap + 1);
+}
+
+function qs_resolver_cache_take(array $entry, ?QsRepeatAnswerBudget $budget): bool {
+    return $budget === null || (is_int($entry['body_bytes'] ?? null)
+        && $budget->take($entry['body_bytes'], $entry['body_bytes']));
+}
+
+/** Defer retries without refreshing expiry or replacing a concurrent good write. */
+function qs_resolver_cache_defer(string $endpointRef, array $inputs, array $stale,
+    ?QsRepeatAnswerBudget $budget): void {
+    $path = getResolverCachePath() . '/' . _resolverCacheKey($endpointRef, $inputs) . '.json';
+    $file = @fopen($path, 'r+b');
+    if ($file === false) {
+        return;
+    }
+    try {
+        if (!flock($file, LOCK_EX)) {
+            return;
+        }
+        $content = qs_read_resolver_cache_body($file, $budget);
+        $entry = is_string($content) ? json_decode($content, true) : null;
+        $now = time();
+        if (!is_array($entry) || ($entry['expires_at'] ?? null) !== $stale['expires_at']
+            || $entry['expires_at'] >= $now || ($entry['retry_at'] ?? 0) > $now) {
+            return;
+        }
+        $entry['retry_at'] = $now + QS_RESOLVER_STALE_RETRY_SECONDS;
+        $encoded = qs_json_file_bytes($entry, QS_RESOLVER_ENTRY_FLAGS);
+        if ($encoded !== null) {
+            rewind($file);
+            if (fwrite($file, $encoded) === strlen($encoded)) {
+                ftruncate($file, strlen($encoded));
+            }
+        }
+    } finally {
+        fclose($file);
+    }
 }
 
 /**
@@ -100,7 +161,7 @@ function readResolverCache(string $endpointRef, array $inputs): ?array {
  * false otherwise. The caller doesn't need to surface failure to the
  * user; the next request just re-fetches.
  */
-function writeResolverCache(string $endpointRef, array $inputs, array $response, int $ttl): bool {
+function writeResolverCache(string $endpointRef, array $inputs, array $response, int $ttl, ?int $bodyBytes = null): bool {
     if ($ttl <= 0) return false;
     $dir = getResolverCachePath();
     if (!is_dir($dir)) {
@@ -112,12 +173,13 @@ function writeResolverCache(string $endpointRef, array $inputs, array $response,
     $path = $dir . '/' . _resolverCacheKey($endpointRef, $inputs) . '.json';
     $now = time();
     $entry = [
+        'body_bytes' => $bodyBytes,
         'endpoint'   => $endpointRef,
         'stored_at'  => $now,
         'expires_at' => $now + $ttl,
         'response'   => $response,
     ];
-    if (!qs_json_write($path, $entry, JSON_UNESCAPED_SLASHES, LOCK_EX)) {
+    if (!qs_json_write($path, $entry, QS_RESOLVER_ENTRY_FLAGS, LOCK_EX)) {
         error_log('[resolver-cache] write failed: ' . $path);
         return false;
     }
@@ -175,7 +237,7 @@ function clearResolverCacheForApi(string $apiId): int {
 /**
  * THE judge of one cache entry, from what reading its file gave ($content, false
  * when it could not be read): 'unreadable'; 'malformed' (not a JSON object);
- * 'expired' (its expires_at, 0 when absent, is past); else 'fresh'. Shared by
+ * 'expired' (past the retention window); 'retained' (expired within it); else 'fresh'. Shared by
  * the sweep below (cleanResolverCache) and the operator's `cache-prune`, which
  * acts on the same answer differently: the sweep deletes a malformed entry, and
  * an unreadable one after a week; the tool removes only an expired entry, and
@@ -185,7 +247,9 @@ function qs_resolver_cache_entry_state($content, int $now): string {
     if (!is_string($content)) return 'unreadable';
     $entry = json_decode($content, true);
     if (!is_array($entry)) return 'malformed';
-    return (int) ($entry['expires_at'] ?? 0) < $now ? 'expired' : 'fresh';
+    $expires = (int) ($entry['expires_at'] ?? 0);
+    if ($expires >= $now) return 'fresh';
+    return $expires <= $now - QS_RESOLVER_EXPIRED_RETENTION ? 'expired' : 'retained';
 }
 
 /** Whether a name in the cache folder is an entry's: its key (_resolverCacheKey()) and `.json`. */
@@ -195,8 +259,10 @@ function qs_resolver_cache_file_is_ours(string $name): bool {
 
 /**
  * Sweep entries based on the criteria:
- *   - $beforeTimestamp !== null → delete entries with stored_at < timestamp
- *   - $beforeTimestamp === null → delete expired entries (default housekeeping)
+ *   - $beforeTimestamp !== null → delete entries with stored_at < timestamp, fresh,
+ *     retained or expired alike
+ *   - $beforeTimestamp === null → delete the entries expired for longer than the
+ *     retention window (default housekeeping)
  *
  * Malformed / unreadable entries get deleted as housekeeping too
  * (qs_resolver_cache_entry_state()).

@@ -357,7 +357,24 @@ if (!empty($__resolverConfigs)) {
     // {{resolved:NAME}} placeholders read, and — when the data did not arrive —
     // answers with the project's own 404 / 500 and exits rather than rendering
     // a page whose content is missing. A built site runs this same function.
-    qs_resolve_route_data($__resolverConfigs, $routePath, $trimParameters->routeParams());
+    require_once SECURE_FOLDER_PATH . '/src/functions/runtimePlaceholders.php';
+    $structurePath = resolvePageJsonPath($routePath);
+    $structure = $structurePath !== null ? json_decode((string) @file_get_contents($structurePath), true) : null;
+    $repeatPage = is_array($structure) && qs_structure_has_repeat($structure);
+    if ($repeatPage) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
+        $failure = qs_first_unsafe_structure_param($structure, true, true);
+        if ($failure !== null) {
+            error_log("[repeat] {$routePath} node {$failure['node']}: {$failure['attribute']}");
+            qs_repeat_render_error_page();
+            exit;
+        }
+    }
+    qs_resolve_route_data($__resolverConfigs, $routePath, $trimParameters->routeParams(), $repeatPage);
 }
 
-require_once $templateFile;
+try {
+    require_once $templateFile;
+} catch (QsRepeatRenderError $error) {
+    qs_repeat_render_error_page();
+}
