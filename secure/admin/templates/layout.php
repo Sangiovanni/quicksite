@@ -158,6 +158,7 @@ $langNames = [
     <link rel="stylesheet" href="<?= $versionedAsset('/css/bubble.css') ?>">
     <link rel="stylesheet" href="<?= $versionedAsset('/css/preview-ai-tools.css') ?>">
     <link rel="stylesheet" href="<?= $versionedAsset('/css/preview-srcset-field.css') ?>">
+    <link rel="stylesheet" href="<?= $versionedAsset('/css/new-project.css') ?>">
     <!-- The three views: every media query of the panel. Stays the last stylesheet. -->
     <link rel="stylesheet" href="<?= $versionedAsset('/css/responsive.css') ?>">
     <!-- The panel's words (QSPanelWords): the one way a script reads a panel word, first of every script. The sections

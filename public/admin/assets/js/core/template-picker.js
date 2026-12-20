@@ -1,11 +1,13 @@
 /**
  * QSTemplatePicker — the site templates' cards, their large preview, and a workflow field's rules, shared by the pages that
- * offer them (the visual editor's Workflows). It knows no page: the templates, the words and the addresses are handed to it.
+ * offer them (the visual editor's Workflows, the Dashboard's New Project dialog). It knows no page: the templates, the words
+ * and the addresses are handed to it.
  * A template is one entry of listSiteTemplates, which is what a `template` parameter's `templates` holds too.
  *
  *   groupKinds(kinds, templates, otherLabel)   the templates under their kinds
  *   renderCard(template, options)              one radio card, its Preview button included
- *   openPreview(template, language, base, word)   its built preview, in the panel's dialog
+ *   openPreview(template, language, base, word)   its built preview, in a dialog of its own
+ *   previewInside(template, language, base, word)   the parts of that preview, for a dialog that shows it among its own
  *   languageOverlap(template, languages)       those of `languages` the template has, in their order
  *   isVisible(condition, values, chosen)       whether a field shows
  *   validateParam(field, value, word, requiredWord)   what is wrong with its value, as sentences ([] when nothing is)
@@ -51,7 +53,8 @@
      *
      * options: name, the radios' shared name; value, the id picked now; imageBase and previewBase, where the pictures and
      * the previews are (ended by a slash); word(name, params); onChange(id, card) once it is picked; previewLanguage(template)
-     * the language its preview opens in ('' for its first); renderDescription(template, text), optional, adds to the name.
+     * the language its preview opens in ('' for its first); renderDescription(template, text), optional, adds to the name;
+     * onPreview(template, button), optional, is told that Preview was pressed, for a page that shows the preview itself.
      */
     function renderCard(template, options) {
         var card = document.createElement('div');
@@ -110,7 +113,10 @@
         btn.className = 'preview-contextual-ai-tools__template-preview';
         btn.textContent = options.word('workflowsTemplatePreview');
         btn.setAttribute('aria-label', options.word('workflowsTemplatePreviewOf', { name: template.title || template.id }));
-        btn.addEventListener('click', function () { openPreview(template, options.previewLanguage(template), options.previewBase, options.word); });
+        btn.addEventListener('click', function () {
+            if (options.onPreview) options.onPreview(template, btn);
+            else openPreview(template, options.previewLanguage(template), options.previewBase, options.word);
+        });
         return btn;
     }
 
@@ -121,31 +127,19 @@
     }
 
     /**
-     * A template's built preview, in the panel's dialog: the pages the engine built for it, in a frame that is given
-     * no access to the panel (no same-origin; scripts only when the preview keeps one, the theme switch's). The
-     * frame opens on its first theme, in `language` when the preview has it, else in the preview's first.
+     * The parts of a template's built preview, which the caller places in its dialog: the pages the engine built for it, in
+     * a frame that is given no access to the panel (no same-origin; scripts only when the preview keeps one, the theme
+     * switch's). The frame opens on its first theme, in `language` when the preview has it, else in the preview's first.
+     *
+     * Answers {title, themes, themeButtons, notes, frame, stop}: the words that name the preview, the theme buttons in their
+     * group (null when the preview has one theme), what the preview says of itself, the frame, and stop(), which the caller
+     * calls when it takes the preview away: the frame's messages are then heard no more.
      */
-    function openPreview(template, language, base, _t) {
-        var utils = window.QuickSiteUtils;
+    function previewInside(template, language, base, _t) {
         var preview = template.preview;
-        if (!utils || typeof utils.openModal !== 'function' || !preview) return;
         var name = template.title || template.id;
         var lang = preview.languages.includes(language) ? language : (preview.languages[0] || '');
         var page = preview.pages.indexOf('home') !== -1 ? 'home' : preview.pages[0];
-
-        var modal = document.createElement('div');
-        modal.className = 'admin-modal-dialog preview-contextual-ai-tools__template-dialog';
-        modal.setAttribute('role', 'dialog');
-        modal.setAttribute('aria-modal', 'true');
-        modal.setAttribute('aria-labelledby', 'ai-tools-template-preview-title');
-
-        var head = document.createElement('div');
-        head.className = 'preview-contextual-ai-tools__template-dialog-head';
-        var title = document.createElement('h2');
-        title.id = 'ai-tools-template-preview-title';
-        title.className = 'preview-contextual-ai-tools__template-dialog-title';
-        title.textContent = _t('workflowsTemplatePreviewTitle', { name: name });
-        head.appendChild(title);
 
         var frame = document.createElement('iframe');
         frame.className = 'preview-contextual-ai-tools__template-frame';
@@ -153,13 +147,14 @@
         frame.setAttribute('referrerpolicy', 'no-referrer');
         frame.title = _t('workflowsTemplatePreviewFrame', { name: name });
 
+        var themes = null;
         var themeButtons = [];
         var show = function (theme) {
             frame.src = _templatePreviewUrl(base, template, theme, lang, page);
             themeButtons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.theme === theme ? 'true' : 'false'); });
         };
         if (preview.themes.length > 1) {
-            var themes = document.createElement('div');
+            themes = document.createElement('div');
             themes.className = 'preview-contextual-ai-tools__template-themes';
             themes.setAttribute('role', 'group');
             themes.setAttribute('aria-label', _t('workflowsTemplateTheme'));
@@ -173,7 +168,6 @@
                 themeButtons.push(b);
                 themes.appendChild(b);
             });
-            head.appendChild(themes);
         }
         // What the dialog says when a link that leads out of the preview is pressed in the frame: a line of the panel's own
         // words. A preview page tells it so (the previews' tool switches such a link off and has the page say it was pressed).
@@ -191,15 +185,6 @@
         // The line goes when the frame shows another page (a theme pressed, a page of the preview opened).
         frame.addEventListener('load', function () { outside.textContent = ''; });
 
-        var shown = null;
-        var shut = function () {
-            window.removeEventListener('message', onMessage);
-            if (shown) shown.close();
-        };
-        var close = window.QSControls.close(null, shut, { className: 'preview-contextual-ai-tools__template-close' });
-        head.appendChild(close);
-        modal.appendChild(head);
-
         var notes = document.createElement('div');
         notes.className = 'preview-contextual-ai-tools__template-dialog-notes';
         var note = document.createElement('p');
@@ -207,8 +192,49 @@
         note.textContent = _t('workflowsTemplatePreviewNote');
         notes.appendChild(note);
         notes.appendChild(outside);
-        modal.appendChild(notes);
-        modal.appendChild(frame);
+        show(preview.themes[0]);
+
+        return {
+            title: _t('workflowsTemplatePreviewTitle', { name: name }),
+            themes: themes,
+            themeButtons: themeButtons,
+            notes: notes,
+            frame: frame,
+            stop: function () { window.removeEventListener('message', onMessage); }
+        };
+    }
+
+    /** A template's built preview (previewInside()) in a dialog of its own, the panel's one modal. */
+    function openPreview(template, language, base, _t) {
+        var utils = window.QuickSiteUtils;
+        if (!utils || typeof utils.openModal !== 'function' || !template.preview) return;
+        var inside = previewInside(template, language, base, _t);
+
+        var modal = document.createElement('div');
+        modal.className = 'admin-modal-dialog preview-contextual-ai-tools__template-dialog';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'ai-tools-template-preview-title');
+
+        var head = document.createElement('div');
+        head.className = 'preview-contextual-ai-tools__template-dialog-head';
+        var title = document.createElement('h2');
+        title.id = 'ai-tools-template-preview-title';
+        title.className = 'preview-contextual-ai-tools__template-dialog-title';
+        title.textContent = inside.title;
+        head.appendChild(title);
+        if (inside.themes) head.appendChild(inside.themes);
+
+        var shown = null;
+        var shut = function () {
+            inside.stop();
+            if (shown) shown.close();
+        };
+        var close = window.QSControls.close(null, shut, { className: 'preview-contextual-ai-tools__template-close' });
+        head.appendChild(close);
+        modal.appendChild(head);
+        modal.appendChild(inside.notes);
+        modal.appendChild(inside.frame);
 
         // The frame's page takes the keyboard while the focus is in it; past its last link the focus comes back here.
         var back = document.createElement('span');
@@ -217,9 +243,8 @@
         back.addEventListener('focus', function () { close.focus(); });
         modal.appendChild(back);
 
-        show(preview.themes[0]);
         shown = utils.openModal(modal, {
-            focusable: function () { return themeButtons.concat([close, frame]); },
+            focusable: function () { return inside.themeButtons.concat([close, inside.frame]); },
             first: close,
             dismiss: shut
         });
@@ -319,5 +344,5 @@
         return msgs;
     }
 
-    window.QSTemplatePicker = { groupKinds, renderCard, openPreview, languageOverlap, isVisible, validateParam };
+    window.QSTemplatePicker = { groupKinds, renderCard, openPreview, previewInside, languageOverlap, isVisible, validateParam };
 }());

@@ -1202,65 +1202,6 @@
     }
 
     function setupProjectManagerEvents() {
-        // The project's first language, offered from the installation's language
-        // list with the installation's default language preselected — the one
-        // createProject uses when none is sent. getLanguageList returns both, and
-        // it is global, so it answers before any project exists. Filled once, the
-        // first time the dialog opens.
-        let createLanguagesLoading = null;
-
-        async function fillCreateLanguageSelect() {
-            const select = document.getElementById('create-project-language');
-            if (!select) return;
-            const placeholder = QSPanelWords.t('dashboard.projects.languagePlaceholder');
-            QSDom.setSelectPlaceholder(select, placeholder);
-            try {
-                const res = await QuickSiteAdmin.apiRequest('getLanguageList', 'GET');
-                const data = (res && res.ok && res.data && res.data.data) || {};
-                const languages = data.languages || [];
-                languages.forEach(l => {
-                    // Its name in the panel's language as the item's line, which the search matches too ("Dutch" finds
-                    // Nederlands).
-                    const named = QSPanelWords.languageName(l.code, l.name);
-                    select.appendChild(QSDom.el('option', Object.assign({
-                        value: l.code,
-                        text: (l.name && l.name !== l.code) ? l.name + ' (' + l.code + ')' : l.code
-                    }, named ? { dataset: { description: named } } : {})));
-                });
-                if (languages.some(l => l.code === data.default_language)) {
-                    select.value = data.default_language;
-                }
-            } catch (error) {
-                // The placeholder stands: a create sent without a language takes
-                // the command's own default.
-            }
-            if (window.QSSearchableSelect && !select._qsPicker) {
-                select._qsPicker = new window.QSSearchableSelect(select, {
-                    placeholder: placeholder,
-                    searchPlaceholder: QSPanelWords.t('common.search'),
-                    emptyText: QSPanelWords.t('common.noResults')
-                });
-            }
-        }
-
-        // New project: the focus in the name.
-        function openCreateProjectModal() {
-            openDialog('modal-create-project', document.getElementById('create-project-name'));
-            if (!createLanguagesLoading) {
-                createLanguagesLoading = fillCreateLanguageSelect();
-            }
-        }
-
-        document.getElementById('btn-create-project').addEventListener('click', openCreateProjectModal);
-
-        // ?create=project opens the form directly, for somebody who may send it.
-        // The memberships page's zero-membership empty state links here rather
-        // than carrying its own copy of this modal, and a link that only gets you
-        // to the right PAGE leaves the reader hunting for the button.
-        if (canRun('createProject') && new URLSearchParams(window.location.search).get('create') === 'project') {
-            openCreateProjectModal();
-        }
-        
         // Clone project modal: prefilled with the source's name (the copy gets
         // an id of its own, drawn by the server).
         document.getElementById('btn-clone-project').addEventListener('click', function() {
@@ -1370,52 +1311,6 @@
                 QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.cloneFailed'), 'error');
                 this.disabled = false;
                 this.replaceChildren(...restore);
-            }
-        });
-        
-        // Confirm create project
-        document.getElementById('btn-confirm-create').addEventListener('click', async function() {
-            const nameInput = document.getElementById('create-project-name');
-            const activateCheckbox = document.getElementById('create-project-activate');
-            const name = cleanProjectName(nameInput.value);
-            
-            if (!name) {
-                QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.nameRequired'), 'error');
-                return;
-            }
-
-            const originalText = QSDom.setButtonBusy(this, QSPanelWords.t('dashboard.projects.creating'));
-            try {
-                const body = { name: name, switch_to: activateCheckbox.checked };
-                const languageSelect = document.getElementById('create-project-language');
-                if (languageSelect && languageSelect.value) {
-                    body.language = languageSelect.value;
-                }
-                const result = await QuickSiteAdmin.apiRequest('createProject', 'POST', body);
-
-                if (result.ok) {
-                    const d = result.data?.data || {};
-                    const msg = QSPanelWords.t('dashboard.projects.created', {
-                        name: QuickSiteAdmin.projectLabel(d.project, d.name || name)
-                    });
-                    closeDialog('modal-create-project');
-                    if (activateCheckbox.checked) {
-                        reloadWithMessage(msg);
-                    } else {
-                        QuickSiteAdmin.showToast(msg, 'success');
-                        loadProjectManager();
-                        this.disabled = false;
-                        this.textContent = originalText;
-                    }
-                } else {
-                    QuickSiteAdmin.showToast(result.data?.message || QSPanelWords.t('dashboard.projects.createFailed'), 'error');
-                    this.disabled = false;
-                    this.textContent = originalText;
-                }
-            } catch (error) {
-                QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.createFailed'), 'error');
-                this.disabled = false;
-                this.textContent = originalText;
             }
         });
         
@@ -1775,6 +1670,13 @@
         await (window.QuickSiteAdmin?.permissionsReady || Promise.resolve());
 
         const hp = canRun;
+
+        // New Project is a script of its own (new-project.js), which may be open before this page has loaded its data. When it
+        // has made a project and this page stays: the list and the figures read again, the edited project unmoved.
+        window.addEventListener('quicksite:project-made', function () {
+            if (hp('listProjects')) loadProjectManager();
+            refreshSpaceFigures();
+        });
 
         // Load dashboard data, skipping sections the current user lacks permission
         // for OR that are project-scoped with no project bound.

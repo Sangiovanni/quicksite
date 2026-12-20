@@ -1486,7 +1486,7 @@ $GLOBALS['__help_commands'] = [
     ],
     
     'listSiteTemplates' => [
-        'description' => 'Lists the site templates offered by the editor picker. Any signed-in caller can read the catalogue without a project.',
+        'description' => 'Lists the site templates a site can start from, with the fields a run of one may ask for. Any signed-in caller can read the catalogue without a project.',
         'method' => 'GET',
         'url_structure' => '/management/listSiteTemplates',
         'parameters' => [
@@ -1506,12 +1506,13 @@ $GLOBALS['__help_commands'] = [
                 'language' => 'Resolved panel language code',
                 'kinds' => 'Ordered list of value and translated label pairs',
                 'templates' => 'Ordered entries with id, icon, title, description, kind, languages, dark, asks, hash, picture and preview',
+                'fields' => 'Ordered entries with id, type, label, help, placeholder and validation: what Start from a template takes beside the template itself',
                 'imageBase' => 'Root-relative base for template pictures',
                 'previewBase' => 'Root-relative base for template previews',
             ],
         ],
         'error_responses' => [],
-        'notes' => 'picture is a filename or null. Append the encoded filename to imageBase. preview is null or contains themes, languages, pages and scripts. Append the encoded template id, theme, language and page with .html to previewBase, separated by slashes. A stale preview is null while its template remains listed. asks names the workflow fields the template uses. Invalid template files are omitted. This command does not count against the write rate.',
+        'notes' => 'picture is a filename or null. Append the encoded filename to imageBase. preview is null or contains themes, languages, pages and scripts. Append the encoded template id, theme, language and page with .html to previewBase, separated by slashes. A stale preview is null while its template remains listed. asks names the facts the template uses, each the id of one of the fields. A field\'s label, help and placeholder come in the answer\'s language, help and placeholder empty when it has none; its validation is null when its value is not checked, else it holds minItems, maxItems, minLength, maxLength, min, max or pattern, a pattern the whole value has to match. Invalid template files are omitted. This command does not count against the write rate.',
     ],
 
     'checkStructureMulti' => [

@@ -9,11 +9,24 @@
 $baseUrl = rtrim(BASE_URL, '/');
 ?>
 
-<?php // The words dashboard.js reads, each part at its own path (QSPanelWords); `common` and `nav` come with the layout. ?>
-<?= __adminWords(['dashboard.projects', 'dashboard.storage', 'dashboard.sitemap']) ?>
+<?php
+// The words dashboard.js and new-project.js read, each part at its own path (QSPanelWords); `common` and `nav` come with the layout.
+// The New Project dialog draws the templates and runs them with the shared picker and runner, which read their words under
+// `preview`, the visual editor's section: those they read, one by one.
+?>
+<?= __adminWords(['dashboard.projects', 'dashboard.newProject', 'dashboard.storage', 'dashboard.sitemap', 'workflows.specs.startFromTemplate.title',
+    'preview.workflowsTemplatePreview', 'preview.workflowsTemplatePreviewOf', 'preview.workflowsTemplatePreviewTitle',
+    'preview.workflowsTemplatePreviewFrame', 'preview.workflowsTemplatePreviewOutside', 'preview.workflowsTemplateTheme',
+    'preview.workflowsTemplateThemeLight', 'preview.workflowsTemplateThemeDark',
+    'preview.aiToolsValidationRequired', 'preview.aiToolsValidationMin', 'preview.aiToolsValidationMax', 'preview.aiToolsValidationMinItems',
+    'preview.aiToolsValidationMaxItems', 'preview.aiToolsValidationPattern', 'preview.workflowsValidationMinLength', 'preview.workflowsValidationMaxLength',
+    'preview.aiToolsPlanChanged', 'preview.aiToolsRateNeverOneGo', 'preview.aiToolsRateRunPart', 'preview.aiToolsRateWaiting', 'preview.aiToolsStepRetry',
+    'preview.workflowsNoSuchPhase', 'preview.workflowsRateLeft', 'preview.workflowsRateRunInParts', 'preview.workflowsRateRunNeeds',
+    'preview.workflowsStepFailedAfterRetries', 'preview.workflowsStepMissingCommand']) ?>
 <?php // The route tree, the flags and the coverage badges of the sitemap card, shared with the Sitemap page. ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/core/sitemap-tree.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/sitemap-tree.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard.js') ?>"></script>
+<script src="<?= $baseUrl ?>/admin/assets/js/pages/new-project.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/new-project.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard-memberships.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard-memberships.js') ?>"></script>
 
 <div class="admin-page-header">
@@ -68,7 +81,7 @@ if (isset($_GET['denied'])): ?>
         <!-- Create Project — PRIMARY among the quick actions. Every
              other action here operates on a project you already have;
              this is the only one a brand-new account can use, so it is
-             the one that should read as the thing to do. -->
+             the one that should read as the thing to do. It opens js/pages/new-project.js's dialog. -->
         <button type="button" id="btn-create-project"<?= adminRequires('createProject') ?> class="admin-btn admin-btn--primary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
@@ -372,36 +385,8 @@ if (isset($_GET['denied'])): ?>
     </div>
 </template>
 
-<!-- New project: its name, its first language and whether to switch to it, shown in the panel's one modal (dashboard.js,
-     QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->
-<div id="modal-create-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-create-project-title" hidden>
-    <div class="admin-modal__header">
-        <h3 class="admin-modal__title" id="modal-create-project-title"><?= adminEscape(__admin('dashboard.projects.createTitle')) ?></h3>
-        <button type="button" class="admin-modal__close" data-close-modal data-qs-icon="close" aria-label="<?= adminAttr(__admin('common.close')) ?>" title="<?= adminAttr(__admin('common.close')) ?>"></button>
-    </div>
-    <div class="admin-modal__body">
-        <div class="admin-form-group">
-            <label class="admin-label" for="create-project-name"><?= adminEscape(__admin('dashboard.projects.nameLabel')) ?></label>
-            <input type="text" id="create-project-name" class="admin-input" maxlength="60" autocomplete="off" />
-            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.nameHelp')) ?></small>
-        </div>
-        <div class="admin-form-group">
-            <label class="admin-label" for="create-project-language"><?= adminEscape(__admin('dashboard.projects.languageLabel')) ?></label>
-            <select id="create-project-language" class="admin-select"></select>
-            <small class="admin-hint"><?= adminEscape(__admin('dashboard.projects.languageHelp')) ?></small>
-        </div>
-        <div class="admin-form-group">
-            <label class="admin-checkbox">
-                <input type="checkbox" id="create-project-activate" checked />
-                <span><?= adminEscape(__admin('dashboard.projects.activateAfterCreate')) ?></span>
-            </label>
-        </div>
-    </div>
-    <div class="admin-modal__footer">
-        <button type="button" class="admin-btn admin-btn--ghost" data-close-modal><?= adminEscape(__admin('common.cancel')) ?></button>
-        <button type="button" id="btn-confirm-create" class="admin-btn admin-btn--primary"><?= adminEscape(__admin('dashboard.projects.createBtn')) ?></button>
-    </div>
-</div>
+<?php // New project: blank, or from one of the site templates (js/pages/new-project.js). ?>
+<?php include SECURE_FOLDER_PATH . '/admin/templates/partials/new-project.php'; ?>
 
 <!-- Clone project: the copy's name, prefilled with the source's by dashboard.js, shown in the panel's one modal
      (QuickSiteUtils.openModal). Hidden here until it opens; its × at the top right. -->

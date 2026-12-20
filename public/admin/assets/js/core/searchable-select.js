@@ -41,7 +41,7 @@
  *   - the Complex tab's kind picker and the preview's target (preview.js)
  *   - the route, API and storage-key inputType pickers
  *   - the console's pickers of project data (command-form.js)
- *   - the New Project dialog's language (dashboard.js)
+ *   - the New Project dialog's main language (new-project.js)
  *   - the language a Translations page adds (translations.js)
  *
  * Search behaviour: case-insensitive substring match against the

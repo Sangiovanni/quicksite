@@ -244,6 +244,15 @@
     .social-previews__picker {
         max-width: none;
     }
+
+    /* New project: three sites across, each with room for a finger under it */
+    .new-project__cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .new-project .preview-contextual-ai-tools__template-preview,
+    .new-project .preview-contextual-ai-tools__template-theme {
+        min-height: 2.75rem;
+    }
 }
 
 @media (max-width: 40rem) {
@@ -753,6 +762,15 @@
     }
     .account-identity__value code {
         overflow-wrap: anywhere;
+    }
+
+    /* New project: two sites across, and as much of the screen as there is for them */
+    .new-project__cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .new-project__body,
+    .new-project__page {
+        gap: var(--space-sm);
     }
 }
 

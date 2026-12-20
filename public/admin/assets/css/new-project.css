@@ -1,0 +1,206 @@
+/* =============================================================================
+   NEW PROJECT — the Dashboard's dialog (partials/new-project.php, js/pages/new-project.js)
+
+   One box of the panel's one modal, whose pages take each other's place. The cards and the preview are the shared
+   picker's (css/preview-ai-tools.css), drawn there for the editor's narrow column: what differs in a wide dialog is here.
+   The cards stand four across; three on a tablet and two on a phone (css/responsive.css).
+   ============================================================================= */
+
+.admin-modal__content.new-project {
+    width: min(94%, 68rem);
+    max-height: 94vh;
+    max-height: 94dvh;
+    border: 1px solid var(--admin-border);
+}
+
+.new-project [hidden] {
+    display: none;
+}
+
+/* The page shown fills the body: what may shrink is its cards or its frame, and the body scrolls on a screen too short for that. */
+.new-project__body,
+.new-project__page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.new-project__page {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.new-project__body,
+.new-project__cards {
+    scrollbar-color: var(--admin-text-light) var(--admin-bg-secondary);
+}
+
+.new-project .admin-form-group {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.new-project .admin-label {
+    margin-bottom: var(--space-xs);
+}
+
+.new-project input {
+    accent-color: var(--admin-accent);
+}
+
+/* The language's button is as tall as the name's field beside it. */
+.new-project .qs-searchable-select__trigger {
+    min-height: 2.4375rem;
+}
+
+/* Two fields side by side where they fit, one under the other where they do not. */
+.new-project__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: var(--space-md);
+    flex-shrink: 0;
+}
+
+.new-project__own {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--admin-accent-subtle);
+    border-radius: var(--radius-md);
+}
+
+.new-project__pick {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-md);
+}
+
+.new-project .new-project__pick .admin-label {
+    margin-bottom: 0;
+}
+
+.new-project__picked {
+    color: var(--admin-accent);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+}
+
+/* The cards scroll in their own box, so that the name, the choice and the two boxes stay in view. */
+.new-project__cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    gap: var(--space-sm);
+    flex: 1 1 auto;
+    min-height: 15rem;
+    overflow-y: auto;
+    /* Room for a card's ring, which its box would cut. */
+    padding: 3px;
+}
+
+.new-project__cards .preview-contextual-ai-tools__template-name {
+    font-size: var(--font-size-sm);
+    hyphens: auto;
+}
+
+.new-project__cards .preview-contextual-ai-tools__template-line,
+.new-project__cards .preview-contextual-ai-tools__template-preview,
+.new-project .preview-contextual-ai-tools__template-theme,
+.new-project .preview-contextual-ai-tools__template-dialog-note,
+.new-project .preview-contextual-ai-tools__template-dialog-outside {
+    font-size: var(--font-size-xs);
+}
+
+.new-project__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: 0;
+    color: var(--admin-text-muted);
+}
+
+.new-project__boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-lg);
+}
+
+/* Over the rule of a dialog's body for its headings (admin.css, .admin-modal__body h4). */
+.new-project .new-project__heading {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    color: var(--admin-text);
+    overflow-wrap: anywhere;
+}
+
+/* A page's heading takes the focus when its page comes, so that it is read first: no control, no ring. */
+.new-project__heading:focus {
+    outline: none;
+}
+
+.new-project__line {
+    margin: 0;
+    max-width: 70ch;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.new-project__line--quiet {
+    color: var(--admin-text-muted);
+}
+
+.new-project__error {
+    margin: var(--space-xs) 0 0;
+    color: var(--admin-error);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.new-project__refusal {
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--admin-error-bg);
+    border-radius: var(--radius-md);
+}
+
+.new-project__group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.new-project__group legend {
+    padding: 0;
+}
+
+.new-project__preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
+.new-project__preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.new-project__bar {
+    width: 100%;
+    height: 0.75rem;
+    accent-color: var(--admin-accent);
+}

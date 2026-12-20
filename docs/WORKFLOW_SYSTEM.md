@@ -98,7 +98,8 @@ see *Adding a workflow* below. The panel runs workflows; it does not create them
 ### Admin UI
 
 Workflows are run from the visual editor's **Workflows** mode (`ai-tools`)
-(`/admin/preview` → Workflows). Any `/admin/workflows*` URL redirects there.
+(`/admin/preview` → Workflows). Any `/admin/workflows*` URL redirects there. One runs outside it too:
+*Start from a template*, in the Dashboard's *New Project* dialog (*Site templates*).
 
 | File | Purpose |
 |------|---------|
@@ -106,6 +107,7 @@ Workflows are run from the visual editor's **Workflows** mode (`ai-tools`)
 | `public/admin/assets/js/pages/preview/preview-ai-tools.js` | Client-side logic (list, filters, parameter forms, streaming, batch execution) |
 | `public/admin/assets/js/core/workflow-runner.js` | A run on the project it is given: the phases resolved, the steps sent, what a stop keeps |
 | `public/admin/assets/js/core/template-picker.js` | The templates' cards, their large preview, the checks of a workflow's fields |
+| `public/admin/assets/js/pages/new-project.js` | The New Project dialog: its form, and the run of *Start from a template* on the project it makes |
 | `public/admin/assets/js/pages/ai/lib/ai-call.js` | Browser-direct AI dispatch (BYOK) — no PHP proxy |
 
 See [ADMIN_PANEL.md §8.12](ADMIN_PANEL.md) for the runner UX.
@@ -341,10 +343,14 @@ that replaces a language's texts does the same.
 *Start from a template* (`start-from-template.json`) is one workflow for every ready-made site. Its first
 parameter is a picker of templates; its steps are the picked template's. It asks no model.
 
+**It runs in two places,** with the same steps and the same result: on the project being edited, from the visual editor's Workflows, and on a
+project just made, from the Dashboard's *New Project* ([ADMIN_PANEL.md](ADMIN_PANEL.md) §9.23).
+
 Signed-in callers can read the same template choices and translated kind labels with
 `GET /management/listSiteTemplates`, even before they have a project. The command takes `lang`, the panel language
 the names come in (else the request's `Accept-Language`), changes nothing, and returns the base addresses for the
-pictures and previews.
+pictures and previews. Its `fields` are the workflow's other parameters, each with its label, its help and its checks (`validation`), so that a
+form outside the editor asks and checks what this one does: *New Project* draws them from there.
 
 **A template is one file**, `<secure>/admin/workflows/templates/<id>.json`. Put a file there and the picker
 offers it: nothing else is edited. Like workflows, templates are shipped files: only that folder is read, and

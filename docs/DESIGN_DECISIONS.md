@@ -17538,3 +17538,26 @@ other commands while the run is active. A project file for recovery would change
 the existing browser-local recovery.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### New Project makes the site in its own dialog (locked 2026-12-19)
+
+**Decision**: The Dashboard's *New Project* offers the site templates as cards, with *Leave it blank* first and chosen. A template's site is made there, by the
+panel's workflow runner, in the dialog that asked for it, on the project `createProject` has just answered: the visual editor opens at the end, when it is
+asked for. The dialog is one box of the panel's one modal, whose pages take each other's place, the large preview included. A run that stops leaves the
+project with nothing written on it that says so: what is left is kept in the browser as the editor keeps it, and the person continues, deletes the
+project and starts over, or keeps it as it is. When the creation's answer is lost, the dialog looks for a project of that name that nobody
+has worked on before it offers to create again.
+
+**Reasoning**: Made where the person asks for it, a site is made the same way whether the panel then switches to it or not, and for somebody who has no project
+yet. The steps and their checks are the editor's own, so both ways make the same files. A blank project stays one request, for who knows what they want. The
+rest of a stopped run already has a place and a tool that offers it, and a mark on the project would need a rule in each of its copies, exports and
+backups. Nothing is asked before the first reset, as it can only touch the project made a moment before.
+
+**Alternatives considered**: Opening the editor first and making the site there needs the panel to switch, and a one-use message between two pages. One server
+command for the whole site would answer once, after all of it, and would need its own progress, checks and recovery. A file in the project that says it is unfinished
+would survive a closed tab, and would have to be left out of every copy and settled by somebody. A second dialog over the first for the
+preview would leave two to close.
+
+**Source**: the 1.0.0 line.

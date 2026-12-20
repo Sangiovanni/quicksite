@@ -1,5 +1,6 @@
 /**
- * QSWorkflowRunner — a workflow's run on one project, shared by the pages that run one (the visual editor's Workflows).
+ * QSWorkflowRunner — a workflow's run on one project, shared by the pages that run one (the visual editor's Workflows, the
+ * Dashboard's New Project dialog).
  * It draws nothing and knows no page: what it has to say goes through what the page hands it.
  *
  * forProject(project, word) answers a runner on that project, whatever project the page itself is on: each request it
@@ -11,7 +12,8 @@
  *   runPhases(run, each, changed)   each phase resolved as it is reached and given to each(k, phase), which answers its
  *                           outcome: {} when it is done, {stop, phase, from, resolved} when the run stops there. changed() is
  *                           called when a phase ends. Answers null, or where the run stopped: {index, outcome}
- *   executeSteps(steps, hooks)      a phase's steps, one at a time; what it answers and the hooks are at the function
+ *   executeSteps(steps, hooks)      a phase's steps, one at a time; what it answers (of the step that stopped it, its command,
+ *                           status, code and words) and the hooks are at the function
  *   keepRemainder(run, k, outcome, requests)   what a stopped run did not reach, kept in this browser for this account and
  *                           this project; readKept() and clearKept() read it and forget it
  *   startAllowance(run)     null when the write rate lets the run start, else {counted, plan} for rateRefusalWords()
@@ -112,10 +114,12 @@
         }
 
         /**
-         * Run one phase's steps, one at a time. Returns {ok, fail, stoppedAt, reason, command, ran}: stoppedAt is the
-         * first step not done (-1 when every step ran), reason 'rate' (the allowance), 'parts' (a run in parts), 'abort' (a
-         * failing step marked abortOnFail) or 'user' (the parts offer declined, or stopped() answered true); ran[i] is true
-         * for a step that succeeded.
+         * Run one phase's steps, one at a time. Returns {ok, fail, stoppedAt, reason, command, status, code, error, ran}:
+         * stoppedAt is the first step not done (-1 when every step ran), reason 'rate' (the allowance), 'parts' (a run in
+         * parts), 'abort' (a failing step marked abortOnFail: command names it, and status, code and error are its answer's
+         * HTTP status, its code and its words; when no answer came, status is 0, code is api.js's own, client.network_error,
+         * and the step may have been done all the same. A page decides on status and code; error is only shown) or 'user' (the parts offer declined, or stopped() answered
+         * true); ran[i] is true for a step that succeeded.
          *
          * hooks, each optional: status(message, kind) a sentence to show, kind 'warning' when it refuses the phase;
          * confirm(message, options) asks whether to run it in parts (none: no); prepare() before the first step;
@@ -126,7 +130,7 @@
             var noop = function () {};
             var opts = Object.assign({ status: noop, confirm: function () { return false; }, prepare: noop,
                 progress: noop, update: noop, afterStep: noop, stopped: function () { return false; } }, hooks);
-            var out = { ok: 0, fail: 0, stoppedAt: -1, reason: '', command: '', ran: [] };
+            var out = { ok: 0, fail: 0, stoppedAt: -1, reason: '', command: '', status: 0, code: '', error: '', ran: [] };
             var rate = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate() : { windows: [], waitSeconds: 0 };
             var counted = _countedSteps(steps);
             var keepAfter = null;
@@ -210,6 +214,9 @@
                     out.stoppedAt = j;
                     out.reason = 'abort';
                     out.command = steps[j].command || steps[j].name || '';
+                    out.status = result.status || 0;
+                    out.code = result.code || '';
+                    out.error = result.error || '';
                     break;
                 }
             }
@@ -294,7 +301,7 @@
             }
             var isSuccess = res.ok && ((data.status >= 200 && data.status < 300) || data.success === true);
             if (!isSuccess) {
-                return { ok: false, status: res.status, error: data.error || data.message || ('HTTP ' + res.status) };
+                return { ok: false, status: res.status, code: data.code, error: data.error || data.message || ('HTTP ' + res.status) };
             }
             return { ok: true, status: res.status, message: data.message || '', data: data };
         }
