@@ -3,9 +3,9 @@
  * inviteMember Command
  *
  * Offers project membership to an existing account — CONSENT model: the
- * invitation goes into the project's members.json `invitations` block (a
- * pending entry is STRUCTURALLY unable to grant access — every access check
- * reads `members` only) and materializes only when the invitee accepts
+ * invitation goes among the project's `invitations` (a pending entry is
+ * STRUCTURALLY unable to grant access — every access check reads `members`
+ * only) and materializes only when the invitee accepts
  * (from their membership inbox in the panel), where the inviter's authority is
  * re-validated.
  *
@@ -105,7 +105,7 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
         $invitation['note'] = $note;
     }
 
-    // All state checks run IN-LOCK against the fresh members.json — the rank
+    // All state checks run IN-LOCK against the roster as it is then — the rank
     // check uses the actor's CURRENT role (a concurrent demotion can't be
     // outrun), and member/pending conflicts can't race.
     $error = null;
@@ -152,15 +152,6 @@ function __command_inviteMember(array $params = [], array $urlParams = []): ApiR
     if ($written !== true) {
         [$status, $code, $message] = qs_members_failure_http($failure);
         return ApiResponse::create($status, $code)->withMessage($message);
-    }
-
-    // Status mirror (secondary write): the invitee's own cache gains the
-    // pending entry their membership inbox reads. Failure is silent by
-    // ruling — access is already correct (members.json committed), the mirror
-    // heals at the next repair (reconcileMemberships).
-    $mirror = qs_membership_mirror_entry('pending_invite', $today);
-    if (!qs_membership_cache_set($targetId, $project, $mirror)) {
-        error_log("inviteMember: cache mirror write failed for '{$targetId}' on '{$project}'");
     }
 
     return ApiResponse::create(201, 'resource.created')

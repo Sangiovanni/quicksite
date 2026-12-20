@@ -42,8 +42,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 $__userId   = (string) qs_caller_id();
-$__name     = (string)(qs_person_ref($__userId)['name'] ?? '');
-$__role     = $router->getTokenRole();     // role on the EDITED project, may be null
+// The page's one list: nothing is asked again.
+$__name     = (string)(adminAccess()['name'] ?? '');
+$__role     = adminAccess()['role'];       // role on the EDITED project, may be null
 $__project  = (string)($router->getCurrentProject() ?? '');
 
 $__offersSessions       = qs_user_offered('listSessions');

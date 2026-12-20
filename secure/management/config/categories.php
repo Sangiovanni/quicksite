@@ -184,7 +184,7 @@ return [
     // only.
     'project.members' => [
         'scope' => 'project',
-        'commands' => ['listMembers', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'approveJoinRequest', 'denyJoinRequest', 'reconcileMemberships'],
+        'commands' => ['listMembers', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'approveJoinRequest', 'denyJoinRequest'],
     ],
 
     // The reduced roster: active members only — who they are and their role, NO
@@ -245,8 +245,8 @@ return [
     // Creating a project, whose creator becomes its sole owner: asked of the user
     // interface, with no project to name, so an installation decides who may.
     // importProject is create-from-archive: it mints a NEW project (no marker can
-    // exist for a project that does not exist yet), birth-writes the importer as
-    // sole owner, and discards any archived roster — so it is GLOBAL like
+    // exist for a project that does not exist yet), whose importer is its sole
+    // owner, whatever the archive holds — so it is GLOBAL like
     // createProject, not the project-scoped project.data. The deep ZIP-internal
     // path/zip-slip sweep is importProject's own.
     'projects.create' => [

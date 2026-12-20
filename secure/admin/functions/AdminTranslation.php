@@ -164,7 +164,7 @@ class AdminTranslation {
      *
      * SHAPE FIRST, EXISTENCE SECOND. This value is
      * concatenated into a filesystem path, and it used to go in unexamined — so
-     * `?lang=../../projects/<id>/config/members` resolved out of the translations
+     * `?lang=../../projects/<id>/config/project` resolved out of the translations
      * directory, `file_exists` said yes, and loadTranslations() read that file
      * into the translation array. Two consequences, both reachable on the LOGIN
      * page with no credentials: any readable .json on the box could be loaded,

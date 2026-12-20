@@ -898,7 +898,7 @@ window.QSNewProject = (function () {
         button.disabled = el('delete-back').disabled = false;
         if (!gone) {
             button.focus();
-            refuse((result && result.data && result.data.message) || QSPanelWords.t('dashboard.projects.deleteFailed'));
+            refuse(window.QuickSiteAdmin.projectNotDeleted(result, job.label));
             return;
         }
         worker.clearKept();

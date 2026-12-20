@@ -524,8 +524,8 @@ lists them (`left` for the runtime's, `unreached` for the others).
 **QuickSite's own site is a template.** *QuickSite* (`quicksite.json`) is QuickSite's own website: its home page, its templates
 gallery, its docs and its commands reference, in English and French, with a dark mode. It is the exception to *What a shipped
 template shows*: its facts, its links and its marks are real by design, its pictures are QuickSite's own marks and pictures of its
-panel, and their records in `photos.json` name their source and their licence. The starter project QuickSite ships
-(`<secure>/projects/quicksite/`) is this template's output: a run with both languages, English first, and dark mode. A site made
+panel, and their records in `photos.json` name their source and their licence. The project folder QuickSite ships
+(`<secure>/projects/quicksite/`), which belongs to nobody, is this template's output: a run with both languages, English first, and dark mode. A site made
 from it says nothing about who runs it: its Privacy page names no operator, no servers' logs and no supervisory authority, and
 declares the server the presentation video plays from as a third party; a new owner sets their own on the panel's Privacy page.
 

@@ -2,7 +2,7 @@
 /**
  * setJoinPolicy Command
  *
- * Flips the project's `join_policy` in members.json — the knob that opens or
+ * Flips the project's `join_policy` — the knob that opens or
  * closes the SELF-SERVICE request lane — the knock an outsider makes from the
  * admin panel, an account operation rather than a command. Default (and absent
  * value) is 'closed'. It gates ONLY the front door: member-vouched proposals

@@ -3,8 +3,13 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
 /**
  * deleteProject Command
  * 
- * Deletes a project and all its files.
+ * Deletes a project and all its files, or nothing of it.
  * Can be called via API or internally from admin panel.
+ *
+ * Three steps, so that a project is never left half there: its folder is
+ * hidden, by one rename; the user interface is told that it is gone; its files
+ * are removed. A folder that can't be hidden, one of its files being open in
+ * another program, is refused (409 project.busy) with nothing changed.
  * 
  * WARNING: This operation is destructive and cannot be undone.
  * 
@@ -21,7 +26,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_membership_closing
+require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
@@ -83,164 +89,57 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
     // Count what we're about to delete
     $stats = countProjectFiles($projectPath);
 
-    // Membership cascade — capture BEFORE the directory (and the
-    // members.json inside it) is destroyed: who must be notified, and the
-    // project's display name for the notices.
-    $cascadeMembers = null;
-    $membersPath = $projectPath . '/config/members.json';
-    if (is_file($membersPath)) {
-        $cascadeMembers = json_decode((string)@file_get_contents($membersPath), true);
-        if (!is_array($cascadeMembers)) {
-            $cascadeMembers = null;
-            error_log("deleteProject: members.json for '{$projectName}' is unreadable — no membership cascade possible");
-        }
-    }
-    $cascadeName = qs_project_display_name($projectName);
-    $callerId = qs_caller_id();
-
-    // Delete the project directory recursively.
-    //
-    // qs_delete_tree keeps going past a failure and reports what is left, which
-    // is the whole point here: a delete that stopped at the first locked file
-    // used to answer a bare "failed" while most of the project was already
-    // gone. The caller could not tell a project that is intact from one that is
-    // half-removed, and neither could the next command to touch it.
-    //
-    // ⚠ THREE ENTRIES GO LAST, and that is load-bearing rather than tidy.
-    // Between them they are what makes this project addressable and authorized,
-    // which is to say: what a RETRY needs.
-    //
-    //   config.php, routes.php   the project context boots from these
-    //                            (projectContext.php dies without either), so a
-    //                            project missing them cannot be the target of
-    //                            any project-scoped command at all
-    //   config/                  holds members.json, the authoritative
-    //                            permission gate (users.php is only a cache)
-    //
-    // In scandir order all three came first, so any failure further down the
-    // tree destroyed them on the way past and left a project that could no
-    // longer be named or authorized: the retry answered "Insufficient
-    // permissions", then "Missing file: config.php", and the leftovers could
-    // only be cleared from the filesystem by hand. Deferred, they are removed
-    // only once everything else is already gone — and kept untouched when
-    // anything is not, which is the part ordering alone does not buy
-    // (qs_delete_tree continues past failures by design).
-    $removal = qs_delete_tree($projectPath, ['config', 'config.php', 'routes.php']);
-
-    // The project's cached space measurement goes too, however much of the tree was
-    // removed: a project made or imported later under the same name measures itself.
-    require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
-    qs_invalidate_space_cache($projectName);
-
-    if (!$removal['ok']) {
-        // No `path` => the absolute project directory. The central scrub in
-        // ApiResponse would render it "secure/projects/<id>", but the id is
-        // something the caller just named and the folder convention adds nothing
-        // — so say what actually failed and send the path where the person who
-        // can act on it is looking. Same treatment as qs_project_context_die().
-        //
-        // `survived` is PROJECT-RELATIVE for the same reason (qs_delete_tree
-        // builds it that way): the person reading the response asked to delete
-        // this project and needs to know which of ITS files are still there,
-        // not where the install lives on disk.
-        $partial = $removal['files'] > 0 || $removal['dirs'] > 0;
-        error_log("deleteProject: '{$projectName}' not fully removed — "
-            . count($removal['survived']) . " path(s) survived under {$projectPath}");
-        return ApiResponse::create(500, 'server.delete_failed')
-            ->withMessage($partial
-                ? 'Project only partially deleted'
-                : 'Failed to delete project directory')
+    // 1. Hidden, by one rename: whole or not at all. From here nothing reaches the
+    // project, and nothing of it is lost yet. Windows refuses to rename a folder
+    // while a file inside is open in any program; then nothing has happened.
+    $hiddenPath = qs_project_removing_path($projectName);
+    if (!hideProjectFolder($projectPath, $hiddenPath)) {
+        error_log("deleteProject: '{$projectName}' could not be hidden at {$hiddenPath}, so nothing of it was deleted: "
+            . (error_get_last()['message'] ?? 'no reason given'));
+        return ApiResponse::create(409, 'project.busy')
+            ->withMessage('The project is in use: one of its files is held open. Nothing was deleted. Try again in a moment.')
             ->withData([
-                'project'             => $projectName,
-                'partial'             => $partial,
-                'files_deleted'       => $removal['files'],
-                'directories_deleted' => $removal['dirs'],
-                'survived'            => $removal['survived'],
-                // Kept ON PURPOSE, not blocked — the distinction matters when
-                // someone reads this list looking for what to unlock.
-                'retained'            => $removal['retained'],
-                'hint'                => 'These paths could not be removed — most often a file held open by '
-                    . 'another process, or a permission the web server does not have. Release them and run '
-                    . 'deleteProject again; it is safe to repeat, and "retained" was kept deliberately so the '
-                    . 'project still has an owner to authorize that retry.',
+                'project' => $projectName,
+                'hint' => 'Close what uses the project, a preview, a download or a file open in another program, and run '
+                    . 'deleteProject again. If it stays refused, the web server may not be allowed to write in the folder '
+                    . 'that holds the projects.',
             ]);
     }
 
-    // The folder is gone, and every membership its roster held with it: every
-    // account's dashboard repair scans again on its next load.
-    qs_membership_token_bump();
+    // 2. The user interface is told: it forgets who belonged to the project, and lets
+    // each of them know. Should that fault, the folder is put back under its name,
+    // whole, and the request ends on the crash answer.
+    qs_membership_closing($projectName, qs_project_name_in($hiddenPath) ?? $projectName, qs_caller_id());
+    qs_user_tell(
+        static fn (\QuickSite\People $people) => $people->projectDeleted($projectName),
+        static function () use ($projectPath, $hiddenPath, $projectName): void {
+            if (!@rename($hiddenPath, $projectPath)) {
+                error_log("deleteProject: '{$projectName}' is whole, and could not be put back from {$hiddenPath}: rename it by hand.");
+            }
+        }
+    );
+
+    // 3. The files. The project is gone for everybody: what can't be removed now is
+    // bytes left on the disk, which the answer and PHP's error log name for whoever
+    // runs the server.
+    $removal = qs_delete_tree($hiddenPath);
+    if (!$removal['ok']) {
+        error_log("deleteProject: '{$projectName}' is deleted, and " . count($removal['survived'])
+            . " path(s) of it could not be removed from {$hiddenPath}");
+    }
+
+    // The project's cached space measurement goes too: a project made or imported
+    // later under the same id measures itself.
+    require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
+    qs_invalidate_space_cache($projectName);
 
     // Destroy this project's command log with it. The log lives in
     // secure/logs/p/<id>/ (deliberately OUTSIDE the project folder, so exports,
-    // clones and backups never carry it). A project id is a folder NAME and can
-    // therefore be re-used: without this purge, a newly created project of the
-    // same name would inherit the previous project's audit trail.
+    // clones and backups never carry it): without this, a project made later
+    // under the same id would inherit the audit trail of this one.
     require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';
     $logDir = qs_log_dir($projectName);
     $logsPurged = $logDir !== null ? qs_delete_tree($logDir)['files'] : 0;
-
-
-    // Membership cascade — the project is gone; update every affected
-    // user's status-mirror cache in ONE users.php write. The DELETING owner's
-    // own entry is plainly removed (self-initiated exits leave no tombstone);
-    // every other member AND every ENGAGED pending party gets a dismissable
-    // 'deleted' notice (they must know the project died — they
-    // were not refused). Engaged = an invitee (direction 'invite') or a
-    // self-requester (direction 'request', by == themselves). A SPONSORED,
-    // not-yet-validated proposal target was never engaged — never told
-    // anything — so the cascade must not conjure a notice for a project they
-    // never knew existed. A notice keeps the project's name (nothing is left to
-    // read it from); a self-requester gets its id, the
-    // name never having been theirs to see. Cache failure is silent by design
-    // (error_log only): access is already correct — the authority died with the
-    // folder.
-    $cascade = ['members_notified' => 0, 'invitees_notified' => 0, 'self_removed' => false];
-    if ($cascadeMembers !== null) {
-        $engaged = [];
-        $requesters = [];
-        foreach (($cascadeMembers['invitations'] ?? []) as $iuid => $inv) {
-            $direction = is_array($inv) ? ($inv['direction'] ?? 'invite') : 'invite';
-            if ($direction === 'invite') {
-                $engaged[] = (string)$iuid;
-            } elseif (is_array($inv) && ($inv['by'] ?? null) === (string)$iuid) {
-                $engaged[] = (string)$iuid;
-                $requesters[(string)$iuid] = true;
-            }
-        }
-        $affected = array_merge(
-            array_keys($cascadeMembers['members'] ?? []),
-            $engaged
-        );
-        $memberIds = $cascadeMembers['members'] ?? [];
-        $today = date('Y-m-d');
-        $written = qs_users_mutate(function (array &$cfg) use ($affected, $memberIds, $requesters, $projectName, $cascadeName, $callerId, $today, &$cascade) {
-            foreach (array_unique($affected) as $uid) {
-                $uid = (string)$uid;
-                if (!isset($cfg['users'][$uid])) {
-                    continue; // account gone — nothing to notify
-                }
-                if ($uid === $callerId) {
-                    unset($cfg['users'][$uid]['projects'][$projectName]);
-                    $cascade['self_removed'] = true;
-                    continue;
-                }
-                $cfg['users'][$uid]['projects'][$projectName] = [
-                    'name'   => (isset($requesters[$uid]) && !isset($memberIds[$uid])) ? $projectName : $cascadeName,
-                    'status' => 'deleted',
-                    'at'     => $today,
-                ];
-                if (isset($memberIds[$uid])) {
-                    $cascade['members_notified']++;
-                } else {
-                    $cascade['invitees_notified']++;
-                }
-            }
-            return true;
-        });
-        if ($written !== true) {
-            error_log("deleteProject: membership-cascade cache write failed for '{$projectName}'");
-        }
-    }
 
     $result = [
         'project' => $projectName,
@@ -249,13 +148,40 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
         'directories_deleted' => $stats['directories'],
         'size_freed' => qs_format_size($stats['size']),
         'size_bytes' => $stats['size'],
-        'log_files_purged' => $logsPurged,
-        'membership_cascade' => $cascade
+        'log_files_purged' => $logsPurged
     ];
+    if (!$removal['ok']) {
+        $result['files_deleted'] = $removal['files'];
+        $result['directories_deleted'] = $removal['dirs'];
+        // Relative to the project, so they say which of its files and nothing of the server's folders.
+        $result['survived'] = $removal['survived'];
+        $result['hint'] = 'The project is deleted. These files of it could not be removed from the disk: whoever runs '
+            . 'the server can remove the folder that holds them, named in the server\'s error log.';
+    }
 
     return ApiResponse::create(200, 'resource.deleted')
         ->withMessage("Project '$projectName' deleted successfully")
         ->withData($result);
+}
+
+/**
+ * Rename a project's folder to its hidden name. A file open in another program for an
+ * instant (a virus scan, a page being sent) is waited for, about a second in all.
+ */
+function hideProjectFolder(string $projectPath, string $hiddenPath): bool {
+    clearstatcache();
+    if (file_exists($hiddenPath)) {
+        return false;
+    }
+    for ($try = 0; $try < 6; $try++) {
+        if ($try > 0) {
+            usleep(200000);
+        }
+        if (@rename($projectPath, $hiddenPath)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

@@ -36,8 +36,8 @@ use RuntimeException;
  * What it tells the rest of an installation goes through the functions it
  * is built with, each doing nothing by default: the journal's line of an
  * account's event, what blocks a deletion, what a deleted account leaves
- * behind, what the first account is owed, and what runs once an answer is
- * out. A test builds it on throwaway folders with a clock of its own.
+ * behind, and what runs once an answer is out. A test builds it on throwaway
+ * folders with a clock of its own.
  */
 final class AccountsAndSessions implements UserCapabilities, UserRecognition, UserAccounts
 {
@@ -71,8 +71,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly Closure $forget;
 
-    private readonly Closure $firstAccount;
-
     private readonly Closure $afterAnswer;
 
     /** The settings, read once per request. */
@@ -89,7 +87,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, and the account's user id when known
      * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person alone owns, which block their account's deletion
      * @param (Closure(string): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes
-     * @param (Closure(string): void)|null $firstAccount what the first account is owed, once it is made
      * @param (Closure(Closure): void)|null $afterAnswer runs a piece of work once the request's answer is out, or never when the server can't
      */
     public function __construct(
@@ -103,7 +100,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ?Closure $trail = null,
         ?Closure $owned = null,
         ?Closure $forget = null,
-        ?Closure $firstAccount = null,
         ?Closure $afterAnswer = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
@@ -123,8 +119,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         };
         $this->owned = $owned ?? static fn (string $userId): array => [];
         $this->forget = $forget ?? static fn (string $userId): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
-        $this->firstAccount = $firstAccount ?? static function (string $userId): void {
-        };
         $this->afterAnswer = $afterAnswer ?? self::onceAnswered(...);
     }
 
@@ -414,13 +408,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         });
         if (isset($made['user_id'])) {
             ($this->trail)('account.created', ['via' => 'first_run'], $made['user_id']);
-            // What the first account is owed comes after it is on disk, and never undoes it: the panel is
-            // where whoever installed would repair what could not be done.
-            try {
-                ($this->firstAccount)($made['user_id']);
-            } catch (\Throwable $failed) {
-                Files::say('what the first account is owed could not be done: ' . get_debug_type($failed) . '.');
-            }
         }
         return $made;
     }
@@ -664,7 +651,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
                 'password_hash' => $hash,
                 'generation' => 0,
                 'status' => 'active',
-                'extra' => ['selected_project' => null, 'projects' => []],
+                'extra' => [],
             ];
             return [$accounts, ['user_id' => $userId, 'login' => $login]];
         });

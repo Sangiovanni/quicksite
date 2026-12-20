@@ -6,9 +6,9 @@
  * membership (category project.propose). The proposal lands in the
  * `invitations` block as `direction:'request'` with `by` = the sponsor and a
  * MANDATORY note (the vouch), and needs validation (approveJoinRequest,
- * category project.members) before the outsider is even ENGAGED: no mirror entry,
- * no inbox row, nothing on the target until authority converts it into a
- * real invitation. The sponsor names the role, but MAY NOT propose a role
+ * category project.members) before the outsider is told of anything: nothing
+ * shows on their memberships until authority converts it into a real
+ * invitation. The sponsor names the role, but MAY NOT propose a role
  * higher than their OWN rank: a viewer vouches for viewers, an editor up to
  * editors. `<=` (not
  * strictly-below) is also the only workable bound — a viewer must be able to
@@ -159,9 +159,8 @@ function __command_proposeMember(array $params = [], array $urlParams = []): Api
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // Deliberately NO mirror write: the target is not engaged until the
-    // proposal is validated (approveJoinRequest converts it into a real
-    // invitation and only THEN writes the pending_invite mirror).
+    // The target is deliberately told nothing until the proposal is validated
+    // (approveJoinRequest converts it into a real invitation).
 
     return ApiResponse::create(201, 'resource.created')
         ->withMessage('Proposal recorded — a project admin or the owner must validate it before the person is invited')

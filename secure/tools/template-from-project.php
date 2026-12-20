@@ -236,7 +236,7 @@ foreach (glob("$project/data/*") ?: [] as $f) {
 }
 foreach (glob("$project/config/*") ?: [] as $f) {
     $name = basename($f);
-    if (!str_ends_with($name, '.lock') && !in_array($name, ['members.json', 'project.json', 'route-layout.json'], true)) {
+    if (!str_ends_with($name, '.lock') && !in_array($name, ['project.json', 'route-layout.json'], true)) {
         qs_tool_refuse("$projectId holds config/$name, which a template does not carry");
     }
 }

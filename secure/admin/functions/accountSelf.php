@@ -28,8 +28,8 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
  * Answers "how much space do my projects use", aggregated across every project
  * where the caller's role is `owner`, plus a per-project breakdown.
  *
- * The OUTPUT is what is filtered: ownership is resolved per project from the
- * authoritative members.json, so the response can only ever describe projects
+ * The OUTPUT is what is filtered: the projects measured are those the caller
+ * owns (qs_owned_projects()), so the response can only ever describe projects
  * the caller owns. A caller who owns nothing gets an empty, zeroed report —
  * never a hint that other projects exist. This is deliberately NOT an
  * installation-wide enumeration; no project the caller has no relationship with

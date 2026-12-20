@@ -22,8 +22,8 @@ use RuntimeException;
  * password, a session signed in with another being refused; its status,
  * active or disabled, a disabled account signing in nowhere and its sessions
  * being refused; and `extra`, what the engine's own people functions keep
- * beside an account (its projects' copy, the project it selected, its stars,
- * its menu mode, its contacts): the example carries it and reads none of it.
+ * beside an account (its contacts): the example carries it and reads none of
+ * it.
  *
  * The file is read once per request and kept; a change reads it again under
  * the lock, so that what it changes is what the file holds then.

@@ -222,7 +222,7 @@ if(in_array($trimParametersManagement->command(), ROUTES_MANAGEMENT)){
 // Per-request project scoping + permission check
 // ============================================================================
 // The action's project comes from the URL ('/management/p/<projectId>/<command>'),
-// NEVER from selected_project. A project-scoped command's projectId is shape-checked
+// NEVER from the project the caller selected. A project-scoped command's projectId is shape-checked
 // as a path input, then the user interface is asked whether the caller may run the
 // command in that project, before it runs. A global command is asked about with no
 // project, or not at all when its category is open to anyone signed in.
@@ -251,10 +251,8 @@ $decodedBody = json_decode(REQUEST_BODY_RAW, true);
 $requestBody = is_array($decodedBody) ? $decodedBody : [];
 
 // The command log is PER-PROJECT. The bucket comes from the command's
-// SCOPE, never from PROJECT_NAME: a global command is given a benign working
-// context from the caller's UX-default project below, so PROJECT_NAME would
-// mis-file global actions into whichever project the user happens to have
-// selected. Project-scoped => the authorized marker project; global => null,
+// SCOPE: a global command concerns no project, whatever its parameters name.
+// Project-scoped => the authorized marker project; global => null,
 // which logCommand routes to the write-only `_global` bucket.
 $logProject = ($commandScope === 'project') ? $requestedProject : null;
 
@@ -338,11 +336,10 @@ if ($commandScope === 'project') {
     // Authorized only: bind PROJECT_PATH to the project for the command.
     qs_load_project_context($requestedProject, true);
 } else {
-    // Global command: authz is project-independent. Give it a benign working
-    // context from the caller's UX-default project (tolerant — a zero-membership
-    // user still gets a defined, empty context; never dies, never leaks). This is
-    // NOT an authz input — the question below names no project.
-    qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
+    // Global command: it concerns no project, and is given none. Its context is the
+    // empty one, defined so that nothing it loads meets a missing constant: the
+    // project the caller selected in the panel is never read by a command.
+    qs_load_project_context('', false);
     if (!qs_caller_may($command)) {
         sendForbiddenResponse($command);
     }

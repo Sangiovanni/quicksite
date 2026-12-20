@@ -144,7 +144,7 @@ window.QuickSiteAPI = (function() {
     // commands; global commands stay '/management/<cmd>'. This module decides which
     // is which and builds the path accordingly. The authoritative scope set and the
     // default project both come from the server (QUICKSITE_CONFIG, emitted from
-    // categories.php + the user's selected_project) so client + server agree.
+    // categories.php + the project the panel edits) so client + server agree.
 
     // The project the client targets by default. Seeded from the server; a future
     // project picker can override it via setCurrentProject(). UX DEFAULT ONLY — the

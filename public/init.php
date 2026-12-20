@@ -242,7 +242,7 @@ foreach (['cors.php'] as $configFile) {
 //   - public/p/index.php           the project peeled from /p/<projectId>/
 //   - public/management/index.php  the projectId peeled from the URL marker
 //   - public/admin/api/index.php   the projectId peeled from the URL marker
-//   - public/admin/index.php       the caller's own EDITED project (selected_project)
+//   - public/admin/index.php       the caller's own EDITED project (the one they selected)
 //
 // This file only makes the loader reachable from all four.
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContext.php';

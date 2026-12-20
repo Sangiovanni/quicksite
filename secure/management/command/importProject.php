@@ -303,29 +303,15 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
         }
     }
 
-    // BIRTH-WRITE: an imported archive's config/members.json is UNTRUSTED
-    // input — it could name any owner and any roster (a membership-hijack plant),
-    // or be absent entirely (an ownerless, inaccessible project). Discard whatever
-    // the ZIP carried (log it for audit) and mint a fresh trust file: the IMPORTER
-    // is the sole owner. (Export now excludes members.json, but old archives and
-    // hand-built ZIPs may still contain one — never trust it.)
-    // Resolved once at the top of the command for the quota check; reused here
-    // rather than re-validating the bearer token a second time. Same value,
-    // same nullable shape the birth-write and the index update below expect.
+    // Nothing an archive holds says who belongs to a project: a file of it that once did
+    // is a file like another, read by nothing. The importer owns the project, since the
+    // user interface is told that they created it (below).
     $importerId = $quotaUserId !== '' ? $quotaUserId : null;
-    $discarded = @json_decode((string)@file_get_contents($projectPath . '/config/members.json'), true);
-    if (is_array($discarded)) {
-        $dOwner   = $discarded['owner'] ?? '(none)';
-        $dMembers = is_array($discarded['members'] ?? null) ? count($discarded['members']) : 0;
-        $dInv     = is_array($discarded['invitations'] ?? null) ? count($discarded['invitations']) : 0;
-        error_log("importProject: discarded archive members.json for '{$projectName}' (owner='{$dOwner}', members={$dMembers}, invitations={$dInv}) — importer '{$importerId}' set as sole owner (containment)");
-    }
-    if (!qs_project_birth_write_members($projectPath, $importerId)) {
+    if ($importerId === null) {
         qs_delete_tree_rollback($projectPath, 'importProject');
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to initialise imported project membership');
     }
-    @unlink($projectPath . '/config/members.json.lock');
 
     // The project's generated scripts (its API client registry, its enums, its route table), which an archive never
     // carries: made now from the imported data, as the panel makes them, so the project is whole on disk before anyone
@@ -365,28 +351,24 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             // importFirstStructureFailure() refuses the whole archive for it instead.
             'skipped_disallowed_files' => count($stats['skipped_disallowed']),
             'skipped_disallowed' => $stats['skipped_disallowed'],
-            'membership' => 'archive members.json discarded; importer set as sole owner'
+            'membership' => 'importer set as sole owner, whatever the archive holds'
         ],
         'rebuild_stats' => $rebuildResult['stats'] ?? []
     ];
     
-    // Register the import in the importer's project index (no name: read from
-    // the project when shown) + move ONLY their
-    // per-user editing target with switch_to (the fixed-main model — a command
-    // NEVER repoints what a deployment serves, as in createProject). Edited at
-    // /p/<id>/.
-    if ($importerId !== null) {
-        $written = qs_users_mutate(function (array &$cfg) use ($importerId, $projectName, $switchTo) {
-            if (!isset($cfg['users'][$importerId])) {
-                return false;
-            }
-            $cfg['users'][$importerId]['projects'][$projectName] = qs_membership_mirror_entry('member', date('Y-m-d'));
-            if ($switchTo) {
-                $cfg['users'][$importerId]['selected_project'] = $projectName;
-            }
-            return true;
-        });
-        $result['switched_to'] = ($written === true && $switchTo);
+    // The user interface is told last, when nothing of the project can fail any more;
+    // should that fault, the folder goes, and the request ends on the crash answer.
+    qs_user_tell(
+        static fn (\QuickSite\People $people) => $people->projectCreated($projectName, $importerId),
+        static function () use ($projectPath): void {
+            qs_delete_tree_rollback($projectPath, 'importProject');
+        }
+    );
+    // With switch_to, the project the importer edits in the panel becomes this one, and
+    // nobody else's, as in createProject.
+    if ($switchTo) {
+        qs_user_ask(static fn (\QuickSite\People $people) => $people->selectProject($importerId, $projectName));
+        $result['switched_to'] = true;
     }
     $result['owner_user_id'] = $importerId;
 

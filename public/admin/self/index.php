@@ -51,11 +51,10 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/adminJsonEndpoint.php';
 
 $callerId = qs_admin_json_boot();
 
-// A defined, benign working context from the caller's UX-default project (never
-// an authz input), so an account that is a member of nothing still gets an empty
-// context rather than a fatal. Same non-strict binding /admin and /admin/api use.
+// No route here concerns the project the caller edits: each is given the empty
+// context, defined so that nothing it loads meets a missing constant.
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
+qs_load_project_context('', false);
 
 // qs_format_size, used by the space-usage report.
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';

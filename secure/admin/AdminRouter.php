@@ -260,12 +260,13 @@ class AdminRouter {
     }
 
     /**
-     * The caller's role in the project they are editing (getCurrentProject()), as its
-     * roster holds it, or null for nobody and for a member of nothing.
+     * The caller's role in the project they are editing (getCurrentProject()), or null
+     * for nobody and for a member of nothing.
      *
      * It is what a page shows of them. What the caller may do is access().
      */
     public function getTokenRole(): ?string {
+        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // getUserRoleForProject()
         $callerId = qs_caller_id();
         $project = $this->getCurrentProject();
         return $callerId === null || $project === null ? null : getUserRoleForProject($callerId, $project);
@@ -323,7 +324,7 @@ class AdminRouter {
         $commands = $callerId === null ? [] : $this->allowedCommands();
         sort($commands);
         $projects = [];
-        foreach ($this->myProjectIds() as $id) {
+        foreach (qs_caller_projects()['projects'] as $id) {
             $projects[$id] = qs_caller_allowed(self::COMMANDS_PER_PROJECT, $id);
         }
         return $this->access = [
@@ -337,31 +338,10 @@ class AdminRouter {
     /** The caller's projects, once read (myProjectIds()). */
     private ?array $myProjectIds = null;
 
-    /** Whether this request repaired the account's copy of its memberships, or had no need to (repairMemberships()). */
-    private bool $membershipsRepaired = false;
-
     /**
-     * Repairs the engine's copy of the account's memberships, before anything of the page is
-     * read from it: the project the caller edits, the header's list, the projects access()
-     * asks about. That copy is fast to read; the Dashboard lists every project from its own
-     * members.json (the authority), so its load alone repairs the copy, at most once in
-     * QS_MEMBERSHIP_REPAIR_TTL unless a membership changes, and the whole page agrees with
-     * its own list.
-     */
-    private function repairMemberships(string $callerId): void {
-        if ($this->membershipsRepaired) {
-            return;
-        }
-        $this->membershipsRepaired = true;
-        if ($this->page === 'dashboard') {
-            qs_membership_repair_account($callerId);
-        }
-    }
-
-    /**
-     * The ids of the projects the caller is a member of, from the engine's copy of the
-     * account's memberships (repairMemberships()): what the header's project list holds, and
-     * what access() asks about.
+     * The ids of the caller's projects, as the user interface answers them
+     * (qs_caller_projects()), in the order the header lists them: by name, then by id, since
+     * two projects may share a name.
      *
      * @return string[]
      */
@@ -369,13 +349,15 @@ class AdminRouter {
         if ($this->myProjectIds !== null) {
             return $this->myProjectIds;
         }
-        $callerId = qs_caller_id();
-        if ($callerId === null) {
-            return $this->myProjectIds = [];
+        require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+        require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+        $names = [];
+        foreach (qs_caller_projects()['projects'] as $id) {
+            $names[$id] = mb_strtolower(qs_project_display_name($id), 'UTF-8');
         }
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $this->repairMemberships($callerId);
-        return $this->myProjectIds = getUserProjectIds($callerId);
+        $ids = array_keys($names);
+        usort($ids, static fn (string $a, string $b): int => [$names[$a], $a] <=> [$names[$b], $b]);
+        return $this->myProjectIds = $ids;
     }
 
     /** The project the caller edits, as the request first read it (getCurrentProject()), and whether it was read. */
@@ -383,16 +365,14 @@ class AdminRouter {
     private bool $currentProjectRead = false;
 
     /**
-     * The project THIS user is EDITING = their per-user `selected_project`
-     * (resolveDefaultProject: selected_project when the membership is real, else their
-     * first real membership).
+     * The project THIS user is EDITING: the one they selected, while it is among their
+     * projects; else the first of them in the header's own order.
      *
      * "Switching project" (header picker AND the dashboard) means switching which project
      * you EDIT — this value — written through `/admin/state/selected-project` (panel
      * state, not a command). The editor marker, badge and
      * preview follow it; every project is authored and previewed at its own /p/<id>/.
-     * A UX pointer only — the dispatcher re-authorizes every request against
-     * members.json.
+     * A UX pointer only — the dispatcher asks about the project each request names.
      *
      * An account that is a member of NOTHING gets `null`, not a fallback project.
      * There is no installation-wide project to fall back to, and inventing one would hand
@@ -407,13 +387,8 @@ class AdminRouter {
         if ($this->currentProjectRead) {
             return $this->currentProject;
         }
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        $callerId = qs_caller_id();
-        if ($callerId !== null) {
-            $this->repairMemberships($callerId);
-        }
-        $proj = $callerId === null ? null : resolveDefaultProject($callerId);
-        $this->currentProject = $proj === '' ? null : $proj; // null, a member of nothing: the panel's empty state
+        // null, a member of nothing: the panel's empty state
+        $this->currentProject = qs_caller_projects()['selected'] ?? $this->myProjectIds()[0] ?? null;
         $this->currentProjectRead = true;
         return $this->currentProject;
     }

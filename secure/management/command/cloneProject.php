@@ -32,6 +32,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_may
+require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -94,7 +95,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     }
 
     // What a clone never carries: the source's backups, build and saved exports (they belong to
-    // the source; first run's copy leaves the same three behind), and its OAuth keys. A build and a
+    // the source), and its OAuth keys. A build and a
     // saved export hold the keys too, so leaving them is also what keeps the keys from travelling.
     $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS];
     $keyFile = 'oauth-secrets.json';
@@ -153,23 +154,21 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             ->withMessage('Failed to write the clone\'s name');
     }
 
-    // BIRTH-WRITE: never inherit the source's members.json (a clone hijack —
-    // the copy would carry the source's old owner, every member at
-    // their role, and every pending invitation). Overwrite it with a fresh trust
-    // file: the CLONER is the sole owner, no members, no invitations, private,
-    // closed. The source roster is intentionally discarded (a clone is a new,
-    // independent project — re-invite collaborators explicitly).
-    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    // A clone says nothing of who belongs to its source: that is nowhere in a project's
+    // folder. The user interface is told of a new project, whose creator the cloner is,
+    // as createProject tells it: last, and the folder goes should that fault.
     $clonerId = qs_caller_id();
-    if (!qs_project_birth_write_members($targetPath, $clonerId)) {
-        // Files exist but the trust file could not be minted — an ownerless
-        // project is inaccessible; roll back rather than orphan it.
+    if ($clonerId === null) {
         qs_delete_tree_rollback($targetPath, 'cloneProject');
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to initialise cloned project membership');
     }
-    @unlink($targetPath . '/config/members.json.lock'); // stale sidecar if it was copied
-    error_log("cloneProject: '{$newName}' birth-written to owner '{$clonerId}'; source '{$sourceProject}' roster NOT carried over (containment)");
+    qs_user_tell(
+        static fn (\QuickSite\People $people) => $people->projectCreated($newName, $clonerId),
+        static function () use ($targetPath): void {
+            qs_delete_tree_rollback($targetPath, 'cloneProject');
+        }
+    );
 
     // A measurement left under the same id is not this project's.
     qs_invalidate_space_cache($newName);
@@ -190,23 +189,11 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         'oauth_keys_not_copied' => $keysNotCopied,
     ];
     
-    // Register the clone in the cloner's own project index (users.php cache, no
-    // name: read from the project when shown) — like createProject. With switch_to, ONLY the cloner's per-user editing
-    // target (selected_project) moves to the new project; a command NEVER repoints
-    // any installation-wide pointer, nor syncs the live public dir — as in
-    // createProject. The new project is edited at /p/<id>/.
-    if ($clonerId !== null) {
-        $written = qs_users_mutate(function (array &$cfg) use ($clonerId, $newName, $switchTo) {
-            if (!isset($cfg['users'][$clonerId])) {
-                return false;
-            }
-            $cfg['users'][$clonerId]['projects'][$newName] = qs_membership_mirror_entry('member', date('Y-m-d'));
-            if ($switchTo) {
-                $cfg['users'][$clonerId]['selected_project'] = $newName;
-            }
-            return true;
-        });
-        $result['switched_to'] = ($written === true && $switchTo);
+    // With switch_to, the project the cloner edits in the panel becomes the clone, and
+    // nobody else's, as in createProject.
+    if ($switchTo) {
+        qs_user_ask(static fn (\QuickSite\People $people) => $people->selectProject($clonerId, $newName));
+        $result['switched_to'] = true;
     }
 
     return ApiResponse::create(201, 'resource.created')

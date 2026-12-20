@@ -144,10 +144,9 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
     }
     qs_load_project_context($__qsApiProject, true);
 } elseif (in_array($action, QS_API_STATIC_ARMS, true)) {
-    // Static arm: give it a benign, defined working context from the caller's
-    // UX-default project (never an authz input) so a zero-membership user still
-    // gets an empty context instead of a fatal.
-    qs_load_project_context(resolveDefaultProject($callerId) ?? '', false);
+    // Static arm: it concerns no project, and is given none. Its context is the
+    // empty one, defined so that nothing it loads meets a missing constant.
+    qs_load_project_context('', false);
 } else {
     // In neither list: an arm nobody wrote, or one whose commands nobody declared.
     http_response_code(404);

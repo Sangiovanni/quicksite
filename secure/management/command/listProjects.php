@@ -2,10 +2,9 @@
 /**
  * listProjects Command
  *
- * Lists the CALLER's projects — the scan of secure/projects/ is filtered to
- * the projects the authenticated user is a member of (authoritative
- * members.json), each annotated with the caller's role (my_role) and whether
- * it is the owner's (is_owner). There is no all-projects API view (by design):
+ * Lists the CALLER's projects, as the user interface answers them, each
+ * annotated with the caller's role (my_role) and whether it is the owner's
+ * (is_owner). There is no all-projects API view (by design):
  * a project you are not a member of simply isn't listed.
  *
  * @method GET
@@ -68,19 +67,16 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
             ]);
     }
     
-    // Scan projects directory — MEMBERSHIP-FILTERED: only projects
-    // the caller is a member of are listed, role from the authoritative
-    // members.json. No resolvable caller (e.g. an in-process run without a
-    // request context) → empty list, fail-closed.
+    // The caller's projects and no other: no folder is looked at to find them. Nobody
+    // recognized (an in-process run with no request) has none.
     $userId = qs_caller_id();
     $projects = [];
-    $dirs = glob($projectsDir . '/*', GLOB_ONLYDIR);
 
-    foreach ($dirs as $dir) {
-        $projectName = basename($dir);
-        $role = $userId !== null ? getUserRoleForProject($userId, $projectName) : null;
+    foreach (qs_caller_projects()['projects'] as $projectName) {
+        $dir = $projectsDir . '/' . $projectName;
+        $role = getUserRoleForProject($userId, $projectName);
         if ($role === null) {
-            continue; // not a member → not listed
+            continue; // its roster is wrong: nobody can do anything there until it is corrected
         }
         $projectInfo = getProjectInfo($dir, $projectName);
         $projectInfo['my_role'] = $role;

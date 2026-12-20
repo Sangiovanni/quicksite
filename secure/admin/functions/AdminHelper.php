@@ -137,7 +137,7 @@ function getCommandCategories(): array {
         'member_management' => [
             'label' => __admin('members.title'),
             'icon' => 'users',
-            'commands' => ['listMembers', 'getProjectRoster', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'transferOwnership', 'approveJoinRequest', 'denyJoinRequest', 'proposeMember', 'setJoinPolicy', 'reconcileMemberships']
+            'commands' => ['listMembers', 'getProjectRoster', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'transferOwnership', 'approveJoinRequest', 'denyJoinRequest', 'proposeMember', 'setJoinPolicy']
         ],
         // The caller's OWN memberships are not here: joining a project, leaving
         // one, and looking somebody up in order to invite them are operations on

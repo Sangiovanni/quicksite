@@ -46,6 +46,19 @@ const QS_PROJECT_NAME_FILE = 'config/project.json';
 /** The longest name, in characters. */
 const QS_PROJECT_NAME_MAX = 60;
 
+/**
+ * What the folder of a project being deleted is renamed to, before its id: deleteProject hides it, tells the
+ * user interface, then removes it. No id starts with a dot, so nothing reaches a hidden folder: no address, no
+ * command, no list of projects.
+ */
+const QS_PROJECT_REMOVING_PREFIX = '.removing-';
+
+/** Where a project's folder is while it is deleted. */
+function qs_project_removing_path(string $id): string
+{
+    return SECURE_FOLDER_PATH . '/projects/' . QS_PROJECT_REMOVING_PREFIX . $id;
+}
+
 /** One id, drawn. Whether it is free is qs_project_id_available()'s question. */
 function qs_project_id_draw(): string
 {
@@ -59,14 +72,15 @@ function qs_project_id_draw(): string
 /**
  * Whether an id may be given to a new project: not reserved, and nothing of that name in the
  * projects folder or the log folder — a log left by a project deleted outside the engine would
- * otherwise become the new project's history.
+ * otherwise become the new project's history. Nor the id of a project whose deletion stopped
+ * halfway, its folder hidden still: whoever runs the server may put it back.
  */
 function qs_project_id_available(string $id): bool
 {
     if (!is_valid_project_name($id) || in_array(strtolower($id), QS_PROJECT_ID_RESERVED, true)) {
         return false;
     }
-    $paths = [SECURE_FOLDER_PATH . '/projects/' . $id];
+    $paths = [SECURE_FOLDER_PATH . '/projects/' . $id, qs_project_removing_path($id)];
     if (defined('LOGS_PATH')) {
         $paths[] = LOGS_PATH . '/p/' . $id;
     }

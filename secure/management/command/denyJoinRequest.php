@@ -10,16 +10,14 @@
  * (canManageRole). Nobody may veto what they could not grant — an admin
  * cannot kill a proposal-for-admin before the owner sees it.
  *
- * Tombstones follow the other-initiated-termination principle:
- *   - SELF-REQUEST: the requester asked and gets answered — a dismissable
- *     `refused` notice (with the reason) lands in THEIR cache. Its display
- *     name is the project's id: a requester never learns a project's name.
- *   - SPONSORED PROPOSAL: the target was NEVER ENGAGED (no mirror, no inbox
- *     row) — denying it must not notify them of anything, a fortiori "must
- *     never read as refusal": they never read anything at all. The entry is
- *     simply removed. Known structural gap: the SPONSOR gets no denial notice
- *     (their own cache key for the project holds their membership entry);
- *     the reason still lands in this response + command history.
+ * Who is told what:
+ *   - SELF-REQUEST: the requester asked and gets answered — a `refused` notice,
+ *     with the reason, which they can dismiss. It names the project by its id:
+ *     a requester never learns a project's name.
+ *   - SPONSORED PROPOSAL: the target was NEVER TOLD of it — denying it must not
+ *     tell them of anything, a fortiori "must never read as refusal". The entry
+ *     is simply removed. The SPONSOR gets no notice either; the reason is in the
+ *     command history.
  *
  * @method POST
  * @route /management/p/<projectId>/denyJoinRequest
@@ -107,15 +105,11 @@ function __command_denyJoinRequest(array $params = [], array $urlParams = []): A
     }
 
     if ($wasSelf) {
-        // Refused tombstone in the requester's cache (dismissable; blocks
-        // re-requesting until acknowledged). Name privacy: the project's id,
-        // never its name — the requester is not a member.
-        $tombstone = ['name' => $project, 'status' => 'refused', 'at' => $today, 'note' => $note];
-        if (!qs_membership_cache_set($targetId, $project, $tombstone)) {
-            error_log("denyJoinRequest: refused-tombstone write failed for '{$targetId}' on '{$project}'");
-        }
+        // The requester is told, and cannot ask again before they dismiss it. By the
+        // project's id, never its name: they are not a member.
+        qs_membership_notice($targetId, $project, 'refused', ['name' => $project, 'at' => $today, 'note' => $note]);
     }
-    // Sponsored proposal: the target was never engaged — no cache touch.
+    // A sponsored proposal: the target was told of nothing, and still isn't.
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Join request denied')

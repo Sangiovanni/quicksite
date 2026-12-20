@@ -76,12 +76,15 @@ quicksite/
 │   │       └── site/index.php    #   a built site's front controller, copied verbatim
 │   ├── user-examples/            # The implementation of the user interface an installation
 │   │   │                         #   runs as shipped: who calls, and what they may run; the
-│   │   │                         #   accounts, their sessions, signing in and registering
+│   │   │                         #   accounts, their sessions, signing in and registering;
+│   │   │                         #   who belongs to each project
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
-│   │   ├── engineAccess.php      #   What the engine's people functions read and change of
-│   │   │                         #     an account: never a username or a password's hash;
-│   │   │                         #     and the roles' order, which the member commands apply
+│   │   ├── engineAccess.php      #   What the member commands and the panel's own routes read
+│   │   │                         #     and change of its data: an account's name and contacts,
+│   │   │                         #     never a username or a password's hash; a project's
+│   │   │                         #     roster; a person's notices and panel choices; and the
+│   │   │                         #     roles' order, which the member commands apply
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
 │   │                             #     limits, registration, sign-in limits), read as defaults;
 │   │                             #     roles.php.example: what each role grants, by category,
@@ -92,18 +95,17 @@ quicksite/
 │   │                             #   deployer changes of the shipped one's (gitignored)
 │   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
 │   │   └── user-examples/        #   the shipped one's: accounts.json, sessions/ (one file per
-│   │                             #   session), sign-in-limits.json, registration-limits.json,
-│   │                             #   setup-key.txt (while no account exists), trail-key.txt,
-│   │                             #   each changed under its .lock
+│   │                             #   session), memberships/ (who belongs to each project:
+│   │                             #   see below), sign-in-limits.json,
+│   │                             #   registration-limits.json, setup-key.txt (while no
+│   │                             #   account exists), trail-key.txt, each changed under its
+│   │                             #   .lock
 │   ├── projects/                 # Project data: one folder per project, named by its id
-│   │   └── quicksite/            # The starter project as shipped: QuickSite's own website, the
-│   │       │                     #   QuickSite template's output. First run copies it to an
-│   │       │                     #   id drawn for the first account and leaves this folder as
-│   │       │                     #   it came: no roster, so it is served to nobody
+│   │   └── quicksite/            # The one the download ships: QuickSite's own website, the
+│   │       │                     #   QuickSite template's output. It has no roster, so it
+│   │       │                     #   belongs to nobody and is served to nobody
 │   │       ├── config.php        # Project config (languages, settings)
 │   │       ├── config/           # Per-project settings that are not page content:
-│   │       │                     #   members.json (owner, join_policy, members
-│   │       │                     #   {userId → role} + pending invitations/requests — gitignored),
 │   │       │                     #   project.json (the project's name: {"name": "…"}; a project
 │   │       │                     #   without one is shown by its id),
 │   │       │                     #   route-layout.json, sitemap-config.json, custom-js-functions.json
@@ -147,13 +149,11 @@ quicksite/
 │   │                             #   them by their headers and runs one; log-prune.php and
 │   │                             #   cache-prune.php remove what the logs and caches no longer
 │   │                             #   need, session-sweep.php tidies the session stores,
-│   │                             #   reconcile-memberships.php brings every account's memberships
-│   │                             #   back to the rosters, template-previews.php builds the site
-│   │                             #   templates' previews, template-from-project.php writes a
-│   │                             #   site template from a project; README.md says how to run each
+│   │                             #   template-previews.php builds the site templates' previews,
+│   │                             #   template-from-project.php writes a site template from a
+│   │                             #   project; README.md says how to run each
 │   │   └── lib/                  #   what the tools share (not a tool: not listed)
 │   ├── cache/                    # Generated caches, safe to delete (gitignored)
-│   │   ├── membership/           #   each account's last dashboard repair, and the token
 │   │   ├── rate/                 #   each account's write-rate and upload-rate windows
 │   │   ├── resolver/             #   data-resolver responses, held for their TTL
 │   │   └── space/                #   measured per-project disk sizes
@@ -193,15 +193,76 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings and what each role grants — the engine holds no username, no password hash and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, who belongs to each project (*Who belongs to a project*, below) and what each role grants — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
 - **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. `cors.php` is auto-created from its `.example` template on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
-- **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
+- **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<userId>/` is one author's own library — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
 
 ### Page repeat files
 
 A repeat is stored with its tag in the authored page JSON under `templates/model/json/pages/`. Its route resolver is in `data/route-resolvers.json`. An export or backup carries those authored files. A build carries the resolver configuration and lists the routes that use repeats in `data/repeat-routes.json`. Compiled PHP draws the entries at request time.
+
+## Who belongs to a project
+
+The shipped implementation of the user interface keeps who belongs to each project in its own data, outside every project's folder. (A deployer's own implementation keeps it where it chooses.)
+
+```
+secure/data/user-examples/memberships/
+├── rosters/<projectId>.json      # One project's roster. It decides
+├── people/<hash>.json            # One person's side of it, drawn from the rosters
+└── unfinished/<projectId>.json   # A change not yet in every person's file: there for a moment
+```
+
+| In a roster | Means |
+|---|---|
+| `owner` | the owner's user id |
+| `members` | each member by their user id: their `role`, and `since`, the day they joined. The owner is one of them, and the only one whose role is `owner` |
+| `invitations` | who waits, by user id: the `role`, `direction` (`invite`; `request` for somebody who asked to join, or whom a member proposed), `by` (who invited, asked or proposed), `at` (the day), the `note`, and `sponsor` when a proposal became the invitation |
+| `join_policy` | `open` when anybody may ask to join; `closed` otherwise, as without the field |
+| `version` | how many times the file has been written |
+
+| In a person's file | Means |
+|---|---|
+| `user_id` | whose file it is. The file's name is this id's SHA-256 |
+| `projects` | the projects they belong to, are invited to or asked to join, each with its `status`: `member`, `invited` or `asked`. Somebody a member only proposed has nothing here: they are told nothing until the proposal is approved |
+| `notices` | what they have not dismissed yet, by project: refused, removed, deleted, a join request approved, a role changed |
+| `selected`, `stars`, `preferences` | the project the panel edits, the projects they starred, the menu they chose (`menu_mode`) |
+
+**The roster decides.** What somebody may run in a project is read from its roster alone. Which projects are theirs, so also who may open the site at `/p/<projectId>/`, is read from their own file, one small file however many there are, which only ever follows the rosters. A change takes the project out of the file of whoever stops belonging, writes the roster, then brings the file of each person it concerns in line; one that stopped halfway has left its `unfinished` file, and whoever meets it next finishes it. Nothing needs a regular repair. A `.lock` file beside a roster or a person's file is held by whoever writes it.
+
+**Copy `secure/data/` with `secure/projects/`** when you back up the server: a project's folder, its export, its backup and its build alike, says nothing of who belongs to it.
+
+### Correcting one by hand
+
+Every file is JSON you can read as it is. To find a person's file, search `people/` for their user id, which `secure/data/user-examples/accounts.json` gives beside their display name. Write as the account PHP runs as, so that QuickSite can read the file and replace it.
+
+1. Correct the roster. Never write `projects` in a person's file.
+2. Create `unfinished/<projectId>.json` holding `{}`. It names nobody, which means everybody. Until it is there, somebody you took out of the roster can run nothing in the project, and can still open its site.
+
+The next panel page anybody signed in opens brings every person's file in line with that roster, then removes the file you made. Do the second step alone, for each of their projects, when a person's file is lost: their projects come back, not their notices, their selection, their stars nor their preferences, which no roster holds. A person's file that is wrong stops the pages of that person and nobody else's, with a line in PHP's error log that names it: remove it, then do the same.
+
+**A project's folder you put there by hand** belongs to nobody until it has a roster. Its folder's name is its id: a letter first, then letters, digits and `-`, 50 characters at most. Write its roster, then do the second step; on an installation that has had no project yet, create the folders first. An owner, and a member with the role `owner`, are enough:
+
+```json
+{
+    "owner": "usr_…",
+    "members": { "usr_…": { "role": "owner" } }
+}
+```
+
+**A roster that is wrong** is never taken for an empty one: one that is not JSON, names no owner, gives the role `owner` to another member than its `owner` or to two, holds a role that is none of the six, lists somebody both as a member and as waiting, or holds an entry that waits without its role, its `direction` or its `by`, or a request without its `note`. Until it is corrected nobody can run anything in that project, its owner included: each command answers as for a project that is not there, `listProjects` leaves it out, and nothing writes the file over. The rest of the panel goes on, and the project's site at `/p/<projectId>/` stays open to the people whose own file says they belong. A line in PHP's error log names the file and says what is wrong with it.
+
+### A folder named `.removing-<projectId>`
+
+`deleteProject` gives a project's folder this name in `secure/projects/` before it removes it ([COMMAND_API.md](COMMAND_API.md), *A project is deleted whole or not at all*). One that stays was left by a server process that died on the way, or holds files that could not be removed. Nobody reaches it, no command finishes it, and its id is not given to a new project while it is there.
+
+| `rosters/<projectId>.json` | The project | Your way out |
+|---|---|---|
+| is there | whole, and its people still belong to it | **Put it back**: rename the folder to its id. Or **finish**: remove the folder and the roster, then create `unfinished/<projectId>.json` holding `{}`, which takes the project out of everybody's list |
+| is gone | deleted for everybody, some of its files perhaps removed already | **Finish**: remove the folder |
+
+The project's command history, `secure/logs/p/<projectId>/`, may still be there once you have finished: `log-prune` removes it, and no new project is given that id before. To put a project back, rename its folder before `log-prune` runs: it takes a project set aside for one that is gone.
 
 ## Folder customization
 

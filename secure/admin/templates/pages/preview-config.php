@@ -121,8 +121,8 @@ if (!empty($__previewRouteResolvers)) {
     }
 }
 
-// The project this panel works with (getCurrentProject = the caller's own
-// selected_project, same as the editor marker + the preview iframe, so edit and preview
+// The project this panel works with (getCurrentProject = the one the
+// caller selected, same as the editor marker + the preview iframe, so edit and preview
 // never diverge). Management commands go through QuickSiteAdmin.apiRequest, which adds
 // the project marker itself.
 $__previewProject  = $router->getCurrentProject();

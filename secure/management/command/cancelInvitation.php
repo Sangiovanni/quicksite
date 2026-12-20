@@ -2,9 +2,9 @@
 /**
  * cancelInvitation Command
  *
- * Withdraws a pending invitation before the invitee answers. Plain removal on
- * both sides — a withdrawn offer leaves NO tombstone in the invitee's cache
- * (it is not a decision against them).
+ * Withdraws a pending invitation before the invitee answers. It goes from their
+ * memberships too, and leaves them no notice: a withdrawn offer is not a
+ * decision against them.
  *
  * Rank rule: cancelling an offer is managing that role — the actor must
  * outrank the OFFERED role (canManageRole, in-lock, no inviter carve-out).
@@ -86,11 +86,6 @@ function __command_cancelInvitation(array $params = [], array $urlParams = []): 
     if ($written !== true) {
         [$status, $code, $message] = qs_members_failure_http($failure);
         return ApiResponse::create($status, $code)->withMessage($message);
-    }
-
-    // Mirror: plain removal of the invitee's pending entry (no tombstone).
-    if (!qs_membership_cache_set($targetId, $project, null)) {
-        error_log("cancelInvitation: cache mirror removal failed for '{$targetId}' on '{$project}'");
     }
 
     return ApiResponse::create(200, 'operation.success')

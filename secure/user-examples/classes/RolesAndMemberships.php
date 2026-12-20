@@ -16,20 +16,22 @@ use RuntimeException;
  * Answers which commands a person may run from the role they hold in a project and the categories that role grants, and which projects they belong to.
  *
  * What each role grants is read from the roles' files (Roles), once per
- * request. Who belongs to a project is the engine's own to keep, in each
- * project's roster and beside each account, and is read there. A command that
- * concerns no project is asked of no role: the files say what everyone signed
- * in may run.
+ * request. Who belongs to a project, with which role, is read from that
+ * project's roster, and a person's projects from their own file (Memberships).
+ * A command that concerns no project is asked of no role: the files say what
+ * everyone signed in may run.
  *
- * It is built with a function that answers the role a person holds in a
- * project, and one that tells whether a user id is an account's: the
- * installation's own by default. Building it reads no file.
+ * It is built with the memberships, a function that tells whether a user id is
+ * an account's, and one that says a project's name, which is the engine's to
+ * know. Building it reads no file.
  */
 final class RolesAndMemberships implements UserAccess
 {
-    private readonly Closure $role;
+    private readonly Memberships $memberships;
 
     private readonly Closure $isAccount;
+
+    private readonly Closure $projectName;
 
     private readonly string $shippedRoles;
 
@@ -39,23 +41,26 @@ final class RolesAndMemberships implements UserAccess
     private ?Roles $roles = null;
 
     /**
-     * @param (Closure(string, string): ?string)|null $role the role a person holds in a project, by their user id and its id, or null: its roster's by default
+     * @param Memberships|null $memberships who belongs to each project: the example's data folder's by default
      * @param (Closure(string): bool)|null $isAccount tells whether a user id is an account's: the example's own accounts by default
+     * @param (Closure(string): string)|null $projectName a project's name, by its id: the id itself by default
      * @param string|null $secure the secure folder: the installation's by default
      * @param string|null $shippedRoles the shipped roles file: the example's own by default
      * @param string|null $deployerRoles the deployer's roles file: <secure>/user/settings/roles.php by default
      */
     public function __construct(
-        ?Closure $role = null,
+        ?Memberships $memberships = null,
         ?Closure $isAccount = null,
+        ?Closure $projectName = null,
         ?string $secure = null,
         ?string $shippedRoles = null,
         ?string $deployerRoles = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
-        $this->role = $role ?? \getUserRoleForProject(...);
-        $this->isAccount = $isAccount ?? static fn (string $userId): bool => \qs_example_accounts()->find($userId) !== null;
+        $this->memberships = $memberships ?? Memberships::at($secure . '/data/user-examples');
+        $this->isAccount = $isAccount ?? static fn (string $userId): bool => Accounts::at($secure . '/data/user-examples')->find($userId) !== null;
+        $this->projectName = $projectName ?? static fn (string $project): string => $project;
         $this->shippedRoles = $shippedRoles ?? dirname(__DIR__) . '/' . Roles::SHIPPED;
         $this->deployerRoles = $deployerRoles ?? $secure . '/user/' . Roles::DEPLOYER;
     }
@@ -69,6 +74,12 @@ final class RolesAndMemberships implements UserAccess
      * page that lists them does, it writes nothing. The line holds nothing of
      * the caller. In a project no category is given to nobody: its owner has
      * them all.
+     *
+     * In a project whose roster is wrong nobody may run anything, its owner
+     * included, as in a project that isn't there: what it says of anybody can't
+     * be trusted, and a fault here would stop every page that also asks about
+     * another project, and tell a stranger that this one exists. PHP's error
+     * log names the file.
      *
      * @param array<string, string> $commands each command's name, with its category's name
      * @return list<string>
@@ -90,7 +101,11 @@ final class RolesAndMemberships implements UserAccess
             }
             return $allowed;
         }
-        $role = ($this->role)($userId, $project);
+        try {
+            $role = $this->memberships->role($userId, $project);
+        } catch (MembershipsFault) {
+            $role = null;
+        }
         if ($role !== null) {
             foreach ($commands as $command => $category) {
                 if ($roles->grants($role, $category)) {
@@ -111,41 +126,46 @@ final class RolesAndMemberships implements UserAccess
         return $this->roles ??= Roles::read($this->shippedRoles, $this->deployerRoles);
     }
 
+    /**
+     * Makes the roster of a project just created, its creator the owner and the one member; stops the call on a project that has one already.
+     *
+     * @throws RuntimeException when it has one, or it can't be made
+     */
     public function projectCreated(string $project, string $userId): void
     {
-        // The command that creates a project writes its roster, with its
-        // creator as the owner, and the creator's own entry: nothing is kept
-        // a second time here.
+        $this->memberships->create($project, $userId);
     }
 
+    /**
+     * Forgets a project that is gone: its roster, and the project in the file of everybody it concerned, each left a notice but who deleted it.
+     *
+     * @throws RuntimeException when it could not be forgotten: nothing was changed
+     */
     public function projectDeleted(string $project): void
     {
-        // The command that deletes a project removes its roster with its
-        // folder and tells its members: nothing is held here to forget.
+        $this->memberships->forget($project);
     }
 
+    /**
+     * Returns the projects a person belongs to, whatever their role, and the one they selected while it is among them: from their own file, no roster read.
+     *
+     * @throws RuntimeException when their file is wrong or can't be read
+     */
     public function projects(string $userId): array
     {
-        $ids = [];
-        foreach (\getUserProjectIds($userId) as $id) {
-            // A folder under an id the one id rule refuses is nobody's project.
-            if (\is_valid_project_name((string) $id)) {
-                $ids[] = (string) $id;
-            }
-        }
-        $selected = \qs_user_record($userId)['selected_project'] ?? null;
-        return ['projects' => $ids, 'selected' => is_string($selected) && in_array($selected, $ids, true) ? $selected : null];
+        $ids = $this->memberships->belongsTo($userId);
+        $selected = $this->memberships->person($userId)['selected'];
+        return ['projects' => $ids, 'selected' => in_array($selected, $ids, true) ? $selected : null];
     }
 
+    /**
+     * Keeps the project a person selects, which the engine has found among theirs.
+     *
+     * @throws RuntimeException when it can't be written
+     */
     public function selectProject(string $userId, string $project): void
     {
-        // The one writer of a person's selected project, which also repairs
-        // their entry for the project it opens.
-        require_once dirname(__DIR__, 2) . '/src/classes/ApiResponse.php';
-        require_once dirname(__DIR__, 2) . '/admin/functions/panelState.php';
-        if (\qs_admin_set_selected_project($userId, $project)->getStatus() >= 300) {
-            throw new RuntimeException('the selected project could not be saved');
-        }
+        $this->memberships->mine($userId, static fn (array $person): array => [array_replace($person, ['selected' => $project]), null]);
     }
 
     /**
@@ -156,79 +176,60 @@ final class RolesAndMemberships implements UserAccess
      * again. So the person transfers or deletes each first.
      *
      * @return list<array{project: string, name: string, member_count: int}>
+     * @throws RuntimeException when their file or one of these rosters is wrong or can't be read
      */
     public function owned(string $userId): array
     {
-        require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
         $owned = [];
-        foreach ($this->projectIds() as $project) {
-            $roster = \loadProjectMembers($project);
+        foreach ($this->memberships->belongsTo($userId) as $project) {
+            $roster = $this->memberships->roster($project);
             if (($roster['owner'] ?? null) === $userId) {
-                $owned[] = ['project' => $project, 'name' => \qs_project_display_name($project), 'member_count' => count($roster['members'] ?? [])];
+                $owned[] = ['project' => $project, 'name' => ($this->projectName)($project), 'member_count' => count($roster['members'])];
             }
         }
         return $owned;
     }
 
     /**
-     * Takes a person out of every project's roster, before their account goes: their membership, an invitation addressed to them, their own request to join; returns how many of each went, and the reason of the first roster that could not be written, or null.
+     * Takes a person out of every project's roster, before their account goes: their membership, an invitation addressed to them, their own request to join, a proposal about them; then forgets their own file. Returns how many of each went, and why the first roster that could not be changed was not, or null.
      *
+     * Every roster is read: a proposal about a person is in no file of theirs.
      * What names them inside an entry about someone else, as the one who
      * invited or proposed, is left: removing it would destroy a third
-     * person's pending invitation. A roster that can't be written stops the
-     * pass there: an account half taken out is worse than a deletion refused
-     * and tried again.
+     * person's pending invitation. A roster of theirs that can't be changed
+     * stops the pass there: an account half taken out is worse than a deletion
+     * refused and tried again. One that is wrong and is not theirs doesn't.
      *
      * @return array{failure: string|null, memberships: int, invitations: int}
+     * @throws RuntimeException when their own file is wrong, or can't be removed
      */
     public function forget(string $userId): array
     {
         $memberships = 0;
         $invitations = 0;
-        foreach ($this->projectIds() as $project) {
-            $roster = \loadProjectMembers($project);
-            if (!isset($roster['members'][$userId]) && !isset($roster['invitations'][$userId])) {
-                continue;
-            }
-            $member = false;
-            $invited = false;
-            $failure = null;
-            $written = \qs_members_mutate($project, static function (array &$held) use ($userId, &$member, &$invited) {
-                if (isset($held['members'][$userId])) {
-                    unset($held['members'][$userId]);
-                    $member = true;
-                }
-                if (isset($held['invitations'][$userId])) {
-                    unset($held['invitations'][$userId]);
-                    $invited = true;
-                }
-                return $member || $invited;
-            }, $failure);
-            if ($written !== true) {
-                if ($failure === null) {
-                    // Nothing was left to take out after all: another request did it meanwhile.
+        $theirs = $this->memberships->person($userId)['projects'];
+        foreach ($this->memberships->projects() as $project) {
+            try {
+                $roster = $this->memberships->roster($project);
+                if (!isset($roster['members'][$userId]) && !isset($roster['invitations'][$userId])) {
                     continue;
                 }
-                error_log('QuickSite, the example of the user interface: a person could not be taken out of the project ' . $project . ' (' . $failure . '): their account is not deleted.');
-                return ['failure' => (string) $failure, 'memberships' => $memberships, 'invitations' => $invitations];
+                $went = $this->memberships->change($project, static function (array $roster) use ($userId): array {
+                    $went = [isset($roster['members'][$userId]) ? 1 : 0, isset($roster['invitations'][$userId]) ? 1 : 0];
+                    unset($roster['members'][$userId], $roster['invitations'][$userId]);
+                    return [$went === [0, 0] ? null : $roster, [], $went];
+                });
+            } catch (MembershipsFault $fault) {
+                if ($fault->kind === MembershipsFault::MISSING || ($fault->kind === MembershipsFault::WRONG && !isset($theirs[$project]))) {
+                    continue;
+                }
+                Files::say('a person could not be taken out of the project ' . $project . ' (' . $fault->kind . '): their account is not deleted.');
+                return ['failure' => $fault->kind, 'memberships' => $memberships, 'invitations' => $invitations];
             }
-            $memberships += $member ? 1 : 0;
-            $invitations += $invited ? 1 : 0;
+            $memberships += $went[0];
+            $invitations += $went[1];
         }
+        $this->memberships->forgetPerson($userId);
         return ['failure' => null, 'memberships' => $memberships, 'invitations' => $invitations];
-    }
-
-    /**
-     * Returns the id of every project's folder.
-     *
-     * @return list<string>
-     */
-    private function projectIds(): array
-    {
-        $ids = [];
-        foreach (glob(dirname(__DIR__, 2) . '/projects/*', GLOB_ONLYDIR) ?: [] as $folder) {
-            $ids[] = basename($folder);
-        }
-        return $ids;
     }
 }

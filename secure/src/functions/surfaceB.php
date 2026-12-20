@@ -35,9 +35,9 @@
  *      or sets up the HTML live-render (freshness/backfill of qs-*.js, CSP header,
  *      REQUEST_URI rewrite) and returns so public/p/index.php's normal pipeline renders.
  *
- * The static passthrough serves ONLY files inside `…/public/`; `config/`
- * (members.json), `data/` (api-endpoints.json), `routes.php`, `config.php`,
- * `templates/`, `translate/` are unreachable by construction.
+ * The static passthrough serves ONLY files inside `…/public/`; `config/`,
+ * `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`,
+ * `translate/` are unreachable by construction.
  */
 
 require_once __DIR__ . '/projectPublicArtifacts.php'; // QS_RESERVED_BASE + regen helpers
@@ -66,65 +66,58 @@ const QS_SB_ETAG_CONTENT_MAX = 1048576; // 1 MiB
 const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
 
 /**
- * The surface-B membership gate: a project's site is served to its members and
- * to nobody else. PRE-INIT-safe: only needs
+ * The surface-B membership gate: a project's site is served to the people it
+ * belongs to, whatever their role, and to nobody else. PRE-INIT-safe: it needs
  * SECURE_FOLDER_PATH (defined here from the computed secure root when init.php
- * has not run yet) + members.json + the session store.
+ * has not run yet) and the user interface, which needs nothing more.
  *
  * EXISTENCE POSTURE: every refusal is 404, the SAME status an id that names no
  * project gets. A project is therefore indistinguishable from one that
  * does not exist — for an anonymous visitor and for an authenticated
- * non-member alike. `/management` already answers a uniform 403 for both cases
- * on every project-scoped command, so surface B was the install's only
- * project-existence oracle; answering 401 (no identity) or 403 (identity, not a
- * member) here would confirm "this id is a real project" to anyone who
+ * non-member alike. `/management` answers a uniform 403 for both cases
+ * on every project-scoped command; answering 401 (no identity) or 403 (identity,
+ * not a member) here would confirm "this id is a real project" to anyone who
  * asked. The cost is accepted and deliberate: a signed-out member of a
  * project sees 404 rather than a prompt to sign in.
  *
- * THE GATE NEVER ASKS WHETHER THE PROJECT EXISTS. That is not an oversight, it
- * is the whole mechanism: an id naming nothing has no members.json, so
- * getUserRoleForProject() finds no role for anyone, and the id reads as a
- * PROJECT WITH NO MEMBERS — which is precisely what it is. A ghost id and a
- * project therefore execute the SAME LINES and cannot answer differently.
- * Existence is a BINDING question (which folder do we serve from?), answered
- * only after this function admits, and admission already implies a members.json
- * — which cannot exist without the project.
+ * THE GATE ASKS ONE QUESTION, whatever the id: is it among the caller's
+ * projects (qs_caller_projects())? An id naming nothing, one of another shape
+ * and somebody else's project are all "not among them", found by the SAME
+ * LINES, so they cannot answer differently. Whether the project exists is asked
+ * in one place, inside that function, about the caller's OWN projects alone and
+ * after their identity: a project theirs whose folder is gone is left out of the
+ * list, and refused like the rest. Nothing is learned from it about a project
+ * that is not theirs.
  *
- * That property is load-bearing and was learned the hard way. The oracle was
- * closed once by making the two refusals emit matching headers, and a later
- * session rework reopened it: routing checked existence FIRST, so a
- * real id ran this gate (starting a session, emitting PHP's `Expires` and
- * `Pragma` cache-limiter headers) while a ghost id was refused earlier and
- * emitted neither. Any caller holding ANY cookie could read the difference. The
- * repair is structural rather than cosmetic — there is now ONE refusal path, so
- * there is no second path to keep in step. DO NOT reintroduce an existence test
- * ahead of the identity check below, here or in the caller.
+ * That property is load-bearing. Routing that looks at the disk first takes a
+ * real id and a ghost id down two paths, and the headers each path happens to
+ * send tell the two apart to anyone holding any cookie. There is ONE refusal
+ * path, so there is no second path to keep in step. DO NOT introduce an
+ * existence test ahead of the identity check below, here or in the caller.
  *
  * A PAGE'S IDENTITY. The gate asks the user interface who calls on the page's
  * surface, where the example recognizes the panel's session cookie and
- * nothing else.
- * The gate used to also accept an `Authorization: Bearer` header, which under
- * Apache never arrives (the header is not forwarded to this surface unless the
- * deployment configures it) but under nginx does — the same code deciding
- * access differently on the two supported targets. One credential path removes
- * that divergence, and it is the path that actually works: a preview iframe is
- * a plain browser navigation and can carry no header of its own. Every request
- * this gate sees is same-origin with the panel now that `/p/<id>/` is the only
- * way in, so the cookie is always the credential that is actually available.
+ * nothing else. A preview iframe is a plain browser navigation and can carry no
+ * header of its own, and every request this gate sees is same-origin with the
+ * panel, `/p/<id>/` being the only way in, so the cookie is always the
+ * credential that is available. An `Authorization` header is not read here:
+ * Apache forwards none to this surface unless the deployment configures it, and
+ * nginx does, so the same code would decide access differently on the two.
+ *
+ * WHAT IS NEVER KEPT. The question is asked at every request, a page's and each
+ * of its files': somebody taken out of the project is refused from the next one.
  *
  * Safe to call with ANY id a URL can carry — malformed, oversized, naming
  * nothing. Those cases are refused by the ordinary refusal path, not by
  * an early return of their own.
  *
- * @return int|null null = allowed (an authenticated member);
+ * @return int|null null = allowed (the project is the caller's);
  *                  404 = refused, reason deliberately not distinguished.
  */
 function qs_surface_b_gate(string $id, string $secure): ?int {
     if (!defined('SECURE_FOLDER_PATH')) {
         define('SECURE_FOLDER_PATH', $secure); // init.php's own define is if(!defined())-guarded
     }
-    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-
     require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
     // Identity first, for every id: a project, an id naming nothing and a
@@ -144,18 +137,13 @@ function qs_surface_b_gate(string $id, string $secure): ?int {
         header('Cache-Control: no-store, no-cache, must-revalidate');
         header('Pragma: no-cache');
     }
-    $userId = qs_caller_id() ?? '';
-    if ($userId === '') {
+    if (qs_caller_id() === null) {
         return 404; // no identity — indistinguishable from "no such project"
     }
-    // The shape rule is this function's own precondition, since it is handed raw URL
-    // segments: the one id rule, is_valid_project_name(). The role is read from the
-    // roster itself, which knows nothing of that rule, so a malformed id — one holding
-    // `_` included — is refused here, after the same identity check: a folder on disk
-    // under an id the rule refuses is served to nobody, its own members included.
-    // (loadProjectMembers refuses a separator or `..` itself; this is not its defence.)
-    if ($userId === '' || !is_valid_project_name($id) || getUserRoleForProject($userId, $id) === null) {
-        return 404; // identity, but not a member — same answer, no oracle
+    // Every id of another shape, every id that names nothing and every project of
+    // somebody else is simply not in the list.
+    if (!in_array($id, qs_caller_projects()['projects'], true)) {
+        return 404; // identity, but not theirs — same answer, no oracle
     }
     return null;
 }
@@ -186,14 +174,13 @@ function qs_surface_b_maybe_handle(): void {
     // (`/<space>/p/<id>/…`) still resolves, and a project's own route that
     // happens to contain a 'p' segment cannot pull the binding off the id.
     //
-    // ⚠ THIS LOOKUP IS DELIBERATELY FILESYSTEM-FREE. It used to accept only a
-    // 'p' whose next segment was an EXISTING project directory, which made
-    // "does this project exist?" a ROUTING decision taken BEFORE the gate — so
-    // a real id ran the gate and a ghost id did not, and the gate's side
-    // effects (a started session, hence PHP's cache-limiter headers) told the
-    // two apart to anyone holding any cookie at all. Existence is settled by
-    // the gate now, as the absence of a members.json. Adding an is_dir() back
-    // here reopens the oracle. (see qs_surface_b_gate)
+    // ⚠ THIS LOOKUP IS DELIBERATELY FILESYSTEM-FREE. Accepting only a 'p' whose
+    // next segment is an EXISTING project directory would make "does this project
+    // exist?" a ROUTING decision taken BEFORE the gate: a real id would run the
+    // gate and a ghost id would not, and what the gate sends on the way would tell
+    // the two apart to anyone holding any cookie at all. The gate settles it, inside
+    // the caller's own list of projects. Adding an is_dir() here reopens the oracle.
+    // (see qs_surface_b_gate)
     $idIndex = -1;
     $count = count($segs);
     for ($i = 0; $i < $count - 1; $i++) {
@@ -225,14 +212,14 @@ function qs_surface_b_maybe_handle(): void {
     // project to borrow a template from — and borrowing the REQUESTED project's own
     // template would hand a non-member that project's styling and branding.
     // The generic page is byte-identical whatever the reason, so it adds no oracle.
-    // The gate only needs members.json + the session store, none of the init constants.
+    // The gate needs the user interface alone, and none of the init constants.
     $denyStatus = qs_surface_b_gate($id, $secure);
     if ($denyStatus !== null) {
         qs_sb_deny($denyStatus, 'This site is not available.');
     }
-    // Admitted ⇒ the project's members.json was read and said so, and that file
-    // cannot exist without the project. Binding below needs no existence test of
-    // its own (and must not grow one — see the lookup note above).
+    // Admitted ⇒ the project is among the caller's, and the function that lists them
+    // left out any whose folder is not there. Binding below needs no existence test
+    // of its own (and must not grow one — see the lookup note above).
 
     $prefixSegs = array_slice($segs, 0, $idIndex + 2);       // [optional space] + p + id
     $subSegs    = array_slice($segs, $idIndex + 2);          // the rest (route or asset)

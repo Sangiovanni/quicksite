@@ -10,14 +10,11 @@
  * Not a tool: it declares no header, so the launcher (../tools.php) does not
  * list it, and it does nothing when run.
  *
- * THE THREE WAYS A STORE IS LOCKED, and how a removal takes each:
+ * THE TWO WAYS A STORE IS LOCKED, and how a removal takes each:
  *   - a lock file beside the file (`<file>.lock`: the command log, the security
  *     trail, the write-rate store): qs_tool_remove_beside();
  *   - the file's own lock, which its writer takes while it writes (the resolver
- *     and space caches): qs_tool_remove_self_locked();
- *   - none (the membership repair's cache, written whole and renamed into
- *     place): qs_tool_remove_unlocked(), which removes a file only when it is
- *     still the one it judged.
+ *     and space caches): qs_tool_remove_self_locked().
  * A file another process holds is kept and reported in use: the next run takes
  * it. A file that cannot be read, or that the store's rule cannot judge, is
  * reported and left; so is a link, whatever it leads to.
@@ -262,48 +259,6 @@ function qs_tool_remove_self_locked(string $file, callable $judge, bool $dryRun)
         flock($h, LOCK_UN);
         fclose($h);
     }
-}
-
-/**
- * Remove a file of a store that takes no lock (its writer writes a whole file
- * and renames it into place): read, judged, and removed only when it is still
- * the file that was judged (the same file, size and time), so a file written
- * again in between is kept.
- *
- * @return array{state: string, why: string, bytes: int}
- */
-function qs_tool_remove_unlocked(string $file, callable $judge, bool $dryRun): array {
-    if (is_link($file)) {
-        return ['state' => 'link', 'why' => 'a link: left alone', 'bytes' => 0];
-    }
-    clearstatcache();
-    $before = @stat($file);
-    $content = $before === false ? false : @file_get_contents($file);
-    if ($before === false || $content === false) {
-        clearstatcache();
-        return file_exists($file)
-            ? ['state' => 'unreadable', 'why' => 'it cannot be read', 'bytes' => 0]
-            : ['state' => 'keep', 'why' => 'gone already', 'bytes' => 0];
-    }
-    $verdict = $judge($content);
-    if ($verdict === null) {
-        return ['state' => 'unreadable', 'why' => 'its store\'s rule cannot judge what it holds', 'bytes' => 0];
-    }
-    if (!$verdict[0]) {
-        return ['state' => 'keep', 'why' => $verdict[1], 'bytes' => 0];
-    }
-    if ($dryRun) {
-        return ['state' => 'remove', 'why' => $verdict[1], 'bytes' => strlen($content)];
-    }
-    clearstatcache();
-    $now = @stat($file);
-    if ($now === false || $now['ino'] !== $before['ino'] || $now['size'] !== $before['size'] || $now['mtime'] !== $before['mtime']) {
-        return ['state' => 'keep', 'why' => 'written again while it was judged', 'bytes' => 0];
-    }
-    if (!@unlink($file)) {
-        return ['state' => 'failed', 'why' => 'it could not be removed', 'bytes' => 0];
-    }
-    return ['state' => 'remove', 'why' => $verdict[1], 'bytes' => strlen($content)];
 }
 
 /**

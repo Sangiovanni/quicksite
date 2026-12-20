@@ -788,6 +788,7 @@
             },
             "clonedKeysLeft": "{cloned}. {keys}",
             "deleteFailed": "Failed to delete project",
+            "deleteBusy": "{name} is in use, so nothing of it was deleted. Close what uses it (its preview, a download, a file open in another program), then try again in a moment.",
             "switchFailed": "Failed to switch project",
             "renameFailed": "Failed to rename project",
             "cloneFailed": "Failed to clone project",
@@ -5671,7 +5672,6 @@
             "lookupDone": "Lookup complete"
         },
         "panelState": {
-            "userNotFound": "User record not found",
             "selectionNotSaved": "Failed to persist selected project",
             "nowEditing": "Now editing project '{project}'",
             "starredNotBoolean": "starred must be true or false",

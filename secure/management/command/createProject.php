@@ -17,10 +17,9 @@
  * @param string $language The project's first language: a code from the
  *                         installation's language list (optional, default: the
  *                         installation's default language, qs_language_default())
- * @param bool $switch_to Make the new project the CREATOR's editing target
- *                        (their per-user selected_project) after creation
- *                        (optional, default: false). Never changes the served
- *                        project served anywhere else.
+ * @param bool $switch_to Make the new project the one its CREATOR edits in the
+ *                        panel, once it is created (optional, default: false).
+ *                        Never changes a project served anywhere else.
  *
  * @return ApiResponse Creation result
  */
@@ -188,39 +187,25 @@ HTACCESS;
     // An empty style.css
     createEmptyStylesheet($projectPath);
 
-    // --- Membership: the creator becomes the project's sole owner ---
-    // No project may exist without a members.json. Requires AuthManagement.
-    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    // The user interface is told last, when nothing of the project can fail any more:
+    // the creator owns it from then on, and nobody reached it before. Should that
+    // fault, the folder goes, and the request ends on the crash answer.
     $creatorId = qs_caller_id();
-
-    // Birth-write the trust file via the single canonical path — creator
-    // as sole owner. A create with no resolvable owner is invalid (an ownerless,
-    // inaccessible project); fail loudly rather than mint one.
-    if (!qs_project_birth_write_members($projectPath, $creatorId)) {
+    if ($creatorId === null) {
         return $fail(ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to initialise project membership'));
     }
-
-    // Update the creator's derived project index (users.php) — cache only, NO
-    // role key (role is authoritative in members.json) and no name (read from
-    // the project when it is shown). With switch_to,
-    // ONLY the creator's selected_project (their per-user EDITING target) moves
-    // to the new project — a command never repoints what a deployment serves;
-    // the site root keeps serving the fixed main and the new project is edited
-    // at /p/<id>/ (the fixed-main model).
-    $selectedProjectSet = false;
-    if ($creatorId !== null) {
-        $written = qs_users_mutate(function (array &$cfg) use ($creatorId, $projectName, $switchTo) {
-            if (!isset($cfg['users'][$creatorId])) {
-                return false;
-            }
-            $cfg['users'][$creatorId]['projects'][$projectName] = qs_membership_mirror_entry('member', date('Y-m-d'));
-            if ($switchTo) {
-                $cfg['users'][$creatorId]['selected_project'] = $projectName;
-            }
-            return true;
-        });
-        $selectedProjectSet = ($written === true && $switchTo);
+    qs_user_tell(
+        static fn (\QuickSite\People $people) => $people->projectCreated($projectName, $creatorId),
+        static function () use ($projectPath): void {
+            qs_delete_tree($projectPath);
+        }
+    );
+    // With switch_to, the project the creator edits in the panel becomes this one,
+    // and nobody else's: a command never repoints what a deployment serves. A fault
+    // here leaves the project made, and its creator finds it in their list.
+    if ($switchTo) {
+        qs_user_ask(static fn (\QuickSite\People $people) => $people->selectProject($creatorId, $projectName));
     }
 
     $result = [
@@ -230,7 +215,7 @@ HTACCESS;
         'default_language' => $defaultLang,
         'owner_user_id' => $creatorId,
         'created' => true,
-        'switched_to' => $selectedProjectSet
+        'switched_to' => $switchTo
     ];
 
     return ApiResponse::create(201, 'resource.created')

@@ -24,6 +24,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 // Membership self-service is served from /admin/self and never touches the
@@ -34,6 +35,14 @@ require_once SECURE_FOLDER_PATH . '/src/functions/securityLog.php';
 // Every answer here is said in the panel's words (answers.membership), in the
 // language of the panel that asked (qs_admin_json_boot()).
 require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
+
+/**
+ * The kinds of notices this file tells apart: about a project the person does not belong to, where one stands alone; that
+ * their own request to join was approved; and that somebody else changed their role.
+ */
+const QS_MEMBERSHIP_NOTICES = ['refused', 'removed', 'deleted'];
+const QS_MEMBERSHIP_APPROVED = 'approved';
+const QS_MEMBERSHIP_ROLE_CHANGED = 'role_changed';
 
 /**
  * Shared preamble: the caller's id, plus an F1-validated `project` parameter.
@@ -69,6 +78,14 @@ function qs_membership_resolve(array $params, ?string &$project, ?string &$userI
 }
 
 /**
+ * Whether a change was not made because the project has no roster it could read: none at all, or one that is wrong. The
+ * caller is then answered as for "nothing here for you", so that nobody learns from these routes which ids are projects.
+ */
+function qs_membership_absent(?string $failure): bool {
+    return in_array($failure, ['missing', 'invalid_project', 'corrupt'], true);
+}
+
+/**
  * The refusal of a roster write that failed (qs_members_mutate()'s $failure): the
  * status and the code qs_members_failure_http() maps it to, said in the panel's
  * words for that code. The commands that call that function answer its own
@@ -92,24 +109,16 @@ function qs_membership_roster_failure(?string $failure): ApiResponse {
  * The caller's membership INBOX: pending invitations, their own join requests,
  * and project notices — the terminal ones (refused / removed / deleted), the
  * approved one (their own join request accepted, with the role it gave) and the
- * role notice (someone else changed their role). A member entry can carry the
+ * role notice (someone else changed their role). A membership can carry the
  * approved notice and the role notice at once: each is its own row.
  *
- * Reads the caller's OWN `projects` cache (cheap — no all-projects scan), then
- * hydrates each pending entry, and each member entry carrying a notice, from
- * that project's AUTHORITATIVE members.json: a stale mirror can
- * never misrepresent an offer or a membership, and drift self-corrects TOWARD
- * AUTHORITY by the shared repair rule (qs_membership_reconciled_entry(), as
- * reconcileMemberships and the dashboard's repair apply it) — a dangling pending
- * entry is pruned; a pending mirror whose authority already shows MEMBERSHIP is
- * upgraded to a member entry (restores picker visibility when an approve/accept
- * mirror write was lost); a mirror whose pending KIND disagrees with the
- * authority's direction is healed to the authority's side, keeping its own date;
- * a member entry's notice is listed only while the roster lists the caller as a
- * member, and goes with an entry the roster contradicts.
- * Sponsored proposals (`by` != me) are never mine to see: a drifted mirror
- * pointing at one is pruned, and the row is not listed. The heal writes the copy
- * only, never members.json, so it is no membership change (no token bump).
+ * What waits for the caller is their own to read (qs_membership_standing()): no
+ * other person's entry and no other project is looked at. What an invitation or
+ * a request says, its author, its role, its note, is read from its project's
+ * roster, which holds it. A project whose folder is gone shows no invitation
+ * and no request; a notice that one was deleted stays until it is dismissed.
+ * A proposal somebody made about the caller is never theirs to see: nothing
+ * here knows of one.
  *
  * @return ApiResponse invitations[] + requests[] + notices[]
  */
@@ -123,146 +132,79 @@ function qs_membership_list_invitations(): ApiResponse {
     $invitations = [];
     $requests = [];
     $notices = [];
-    $prune = [];
-    $heal = []; // projectId => replacement mirror entry (drift → authority)
-    $today = date('Y-m-d');
+    $standing = qs_membership_standing($userId);
+    $exists = static fn (string $projectId): bool => is_dir(SECURE_FOLDER_PATH . '/projects/' . $projectId);
 
-    foreach ((qs_user_record($userId)['projects'] ?? []) as $projectId => $entry) {
-        if (!is_array($entry)) {
+    foreach ($standing['projects'] as $projectId => $entry) {
+        $projectId = (string)$projectId;
+        $waiting = $entry['status'] === 'member' || !$exists($projectId)
+            ? null
+            : loadProjectMembers($projectId)['invitations'][$userId] ?? null;
+        if (!is_array($waiting)) {
             continue;
         }
+        if ($entry['status'] === 'invited') {
+            // An invitation is the authority's consent: the invitee sees
+            // the project's name, read now.
+            $row = [
+                'project'      => $projectId,
+                'project_name' => qs_project_display_name($projectId),
+                'role'         => $waiting['role'] ?? null,
+                'invited_by'   => isset($waiting['by']) ? (string)$waiting['by'] : null,
+                'at'           => $waiting['at'] ?? null,
+            ];
+            if (isset($waiting['sponsor']) && is_string($waiting['sponsor'])) {
+                $row['sponsored_by'] = $waiting['sponsor'];
+            }
+            if (isset($waiting['note']) && is_string($waiting['note']) && $waiting['note'] !== '') {
+                $row['note'] = $waiting['note'];
+            }
+            $invitations[] = $row;
+        } else {
+            // My own join request. Name privacy: the id the requester typed,
+            // never the project's name — a requester is not a member.
+            $row = [
+                'project'      => $projectId,
+                'project_name' => $projectId,
+                'role'         => $waiting['role'] ?? null,
+                'at'           => $waiting['at'] ?? null,
+            ];
+            if (isset($waiting['note']) && is_string($waiting['note']) && $waiting['note'] !== '') {
+                $row['note'] = $waiting['note'];
+            }
+            $requests[] = $row;
+        }
+    }
+
+    foreach ($standing['notices'] as $projectId => $held) {
         $projectId = (string)$projectId;
-        $status = $entry['status'] ?? 'member';
-
-        if ($status === 'pending_invite' || $status === 'pending_request') {
-            // Defensive shape guard before the path read (cache keys are
-            // server-written, but this file is hand-editable).
-            if ($projectId === '' || strpbrk($projectId, "/\\") !== false || strpos($projectId, '..') !== false) {
-                continue;
-            }
-            // Drift heals toward AUTHORITY by the shared repair rule, as the
-            // dashboard's per-account repair applies it (qs_membership_sync_account()):
-            // a project whose folder is gone takes the ask with it; a roster that
-            // cannot be read leaves the entry alone and lists nothing; a readable one
-            // gives the entry it mirrors, the entry's own date kept.
-            if (!is_dir(SECURE_FOLDER_PATH . '/projects/' . $projectId)) {
-                $prune[] = $projectId;
-                continue;
-            }
-            $authority = loadProjectMembers($projectId);
-            if (!qs_membership_roster_readable($authority)) {
-                continue;
-            }
-            $desired = qs_membership_desired_statuses($authority)[$userId] ?? null;
-            $want = qs_membership_reconciled_entry($entry, $desired, $today);
-            if ($want === null) {
-                $prune[] = $projectId; // withdrawn, denied, or a proposal that was never mine
-                continue;
-            }
-            if ($want !== $entry) {
-                $heal[$projectId] = $want;
-            }
-            // Already a member there (approve/accept landed but the mirror write
-            // was lost): a membership is not an inbox item.
-            if ($desired === 'member') {
-                continue;
-            }
-
-            $inv = is_array($authority['invitations'][$userId] ?? null) ? $authority['invitations'][$userId] : [];
-
-            if ($desired === 'pending_invite') {
-                // An invitation is the authority's consent: the invitee sees
-                // the project's name, read now.
-                $row = [
-                    'project'      => $projectId,
-                    'project_name' => qs_project_display_name($projectId),
-                    'role'         => $inv['role'] ?? null,
-                    'invited_by'   => isset($inv['by']) ? (string)$inv['by'] : null,
-                    'at'           => $inv['at'] ?? ($entry['at'] ?? null),
-                ];
-                if (isset($inv['sponsor']) && is_string($inv['sponsor'])) {
-                    $row['sponsored_by'] = $inv['sponsor'];
+        foreach ($held as $kind => $notice) {
+            if ($kind === QS_MEMBERSHIP_APPROVED || $kind === QS_MEMBERSHIP_ROLE_CHANGED) {
+                // A member's notices: the project's name is theirs to read, so
+                // it is read now, as for any membership.
+                if (!$exists($projectId)) {
+                    continue;
                 }
-                if (isset($inv['note']) && is_string($inv['note']) && $inv['note'] !== '') {
-                    $row['note'] = $inv['note'];
-                }
-                $invitations[] = $row;
-            } else {
-                // 'pending_request': my own join request (a sponsored proposal,
-                // by != me, was never mine to see: the rule pruned it above).
-                // Name privacy: the id the requester typed, never the project's
-                // name — a requester is not a member.
-                $row = [
-                    'project'      => $projectId,
-                    'project_name' => $projectId,
-                    'role'         => $inv['role'] ?? null,
-                    'at'           => $inv['at'] ?? ($entry['at'] ?? null),
-                ];
-                if (isset($inv['note']) && is_string($inv['note']) && $inv['note'] !== '') {
-                    $row['note'] = $inv['note'];
-                }
-                $requests[] = $row;
+                $notices[] = ['project' => $projectId, 'project_name' => qs_project_display_name($projectId), 'status' => $kind]
+                    + ($kind === QS_MEMBERSHIP_APPROVED
+                        // The role the approval gave, which may be another than the one the request asked for.
+                        ? ['role' => $notice['role'] ?? null, 'at' => $notice['at'] ?? null]
+                        : ['from' => $notice['from'], 'to' => $notice['to'], 'by' => $notice['by'], 'at' => $notice['at']]);
+                continue;
             }
-        } elseif (in_array($status, QS_MEMBERSHIP_NOTICES, true)) {
             // A notice keeps the name it was written with (the project may be
             // gone, or no longer the caller's to read).
             $row = [
                 'project'      => $projectId,
-                'project_name' => $entry['name'] ?? $projectId,
-                'status'       => $status,
-                'at'           => $entry['at'] ?? null,
+                'project_name' => $notice['name'] ?? $projectId,
+                'status'       => $kind,
+                'at'           => $notice['at'] ?? null,
             ];
-            if (isset($entry['note']) && is_string($entry['note']) && $entry['note'] !== '') {
-                $row['note'] = $entry['note'];
+            if (isset($notice['note']) && is_string($notice['note']) && $notice['note'] !== '') {
+                $row['note'] = $notice['note'];
             }
             $notices[] = $row;
-        } elseif (qs_membership_has_approved_notice($entry) || qs_membership_role_change($entry) !== null) {
-            // A member entry's notices: the caller's own join request, accepted,
-            // and their role changed by someone else. Listed only while the
-            // roster lists them as a member: then the project's name is theirs
-            // to read, so it is read now, as for any membership.
-            if ($projectId === '' || strpbrk($projectId, "/\\") !== false || strpos($projectId, '..') !== false) {
-                continue;
-            }
-            if (!is_dir(SECURE_FOLDER_PATH . '/projects/' . $projectId)) {
-                $prune[] = $projectId;
-                continue;
-            }
-            $authority = loadProjectMembers($projectId);
-            if (!qs_membership_roster_readable($authority)) {
-                continue;
-            }
-            $desired = qs_membership_desired_statuses($authority)[$userId] ?? null;
-            $want = qs_membership_reconciled_entry($entry, $desired, $today);
-            if ($want === null) {
-                $prune[] = $projectId; // the roster no longer lists them
-                continue;
-            }
-            if ($want !== $entry) {
-                $heal[$projectId] = $want;
-            }
-            // One row per notice the entry carries, each naming the project.
-            $project = ['project' => $projectId, 'project_name' => qs_project_display_name($projectId)];
-            if (qs_membership_has_approved_notice($want)) {
-                // The role the approval gave; null for an entry that names none.
-                $notices[] = $project + [
-                    'status' => QS_MEMBERSHIP_APPROVED,
-                    'role'   => qs_membership_approved_role($want),
-                    'at'     => $entry['created'] ?? null,
-                ];
-            }
-            $change = qs_membership_role_change($want);
-            if ($change !== null) {
-                $notices[] = $project + [
-                    'status' => QS_MEMBERSHIP_ROLE_CHANGED,
-                    'from'   => $change['from'],
-                    'to'     => $change['to'],
-                    'by'     => $change['by'],
-                    'at'     => $change['at'],
-                ];
-            }
         }
-        // Any other member entry is not an inbox item.
     }
 
     // The rows hold a user id for each person they name: who invited, who
@@ -283,26 +225,6 @@ function qs_membership_list_invitations(): ApiResponse {
     foreach ($notices as $i => $row) {
         if (isset($row['by'])) {
             $notices[$i]['by'] = qs_person_ref($row['by']);
-        }
-    }
-
-    // Self-heal: prunes + drift-heals in ONE cache write. Secondary write —
-    // silent on failure (ruled), the next listing simply retries.
-    if ($prune !== [] || $heal !== []) {
-        $healed = qs_users_mutate(function (array &$cfg) use ($userId, $prune, $heal) {
-            if (!isset($cfg['users'][$userId])) {
-                return false;
-            }
-            foreach ($prune as $projectId) {
-                unset($cfg['users'][$userId]['projects'][$projectId]);
-            }
-            foreach ($heal as $projectId => $entry) {
-                $cfg['users'][$userId]['projects'][$projectId] = $entry;
-            }
-            return true;
-        });
-        if ($healed !== true) {
-            error_log("membership inbox: self-heal write failed for '{$userId}'");
         }
     }
 
@@ -380,15 +302,11 @@ function qs_membership_accept(array $params): ApiResponse {
 
     // Uniform not-found: a nonexistent project ('missing'/'invalid_project')
     // answers exactly like "no invitation here" — no existence oracle.
-    if ($failure === 'missing' || $failure === 'invalid_project' || $error === 'invitation.not_found') {
+    if (qs_membership_absent($failure) || $error === 'invitation.not_found') {
         return ApiResponse::create(404, 'invitation.not_found')
             ->withMessage(__admin('answers.membership.noInvitation'));
     }
     if ($error === 'invitation.void') {
-        // Mirror prune is best-effort; the authority prune already committed.
-        if (!qs_membership_cache_set($userId, $project, null)) {
-            error_log("membership accept: void-prune mirror removal failed for '{$userId}' on '{$project}'");
-        }
         return ApiResponse::create(409, 'invitation.void')
             ->withMessage(__admin('answers.membership.invitationVoid'));
     }
@@ -406,12 +324,6 @@ function qs_membership_accept(array $params): ApiResponse {
         return qs_membership_roster_failure($failure);
     }
 
-    // Status mirror: the caller is now a real member.
-    $mirror = qs_membership_mirror_entry('member', date('Y-m-d'));
-    if (!qs_membership_cache_set($userId, $project, $mirror)) {
-        error_log("membership accept: cache mirror write failed for '{$userId}' on '{$project}'");
-    }
-
     qs_security_log(QS_SEC_MEMBERSHIP, ['action' => 'accepted_invitation', 'project' => $project], $userId);
 
     return ApiResponse::create(200, 'operation.success')
@@ -426,7 +338,7 @@ function qs_membership_accept(array $params): ApiResponse {
 /**
  * The consent model's "no": removes the caller's OWN pending invitation.
  *
- * Self-initiated → plain removal everywhere, NO tombstone; the inviter simply
+ * Self-initiated: the caller is left no notice, and the inviter simply
  * sees the invitation gone from listMembers. Same uniform 404 as accept — a
  * nonexistent project is indistinguishable from "no invitation for you".
  *
@@ -451,17 +363,12 @@ function qs_membership_decline(array $params): ApiResponse {
         return true;
     }, $failure);
 
-    if ($failure === 'missing' || $failure === 'invalid_project' || $error === 'invitation.not_found') {
+    if (qs_membership_absent($failure) || $error === 'invitation.not_found') {
         return ApiResponse::create(404, 'invitation.not_found')
             ->withMessage(__admin('answers.membership.noInvitation'));
     }
     if ($written !== true) {
         return qs_membership_roster_failure($failure);
-    }
-
-    // Mirror: plain removal — declining is the caller's own decision.
-    if (!qs_membership_cache_set($userId, $project, null)) {
-        error_log("membership decline: cache mirror removal failed for '{$userId}' on '{$project}'");
     }
 
     qs_security_log(QS_SEC_MEMBERSHIP, ['action' => 'declined_invitation', 'project' => $project], $userId);
@@ -477,7 +384,7 @@ function qs_membership_decline(array $params): ApiResponse {
 /**
  * Self-service exit: removes the CALLER's own membership.
  *
- * Self-initiated → plain removal everywhere, NO tombstone. The owner cannot
+ * Self-initiated: the caller is left no notice. The owner cannot
  * leave — a project must never go ownerless (last-owner invariant):
  * transferOwnership first, or deleteProject. A uniform 404 keeps nonexistent
  * projects indistinguishable from "not a member".
@@ -507,7 +414,7 @@ function qs_membership_leave(array $params): ApiResponse {
         return true;
     }, $failure);
 
-    if ($failure === 'missing' || $failure === 'invalid_project' || $error === 'member.not_found') {
+    if (qs_membership_absent($failure) || $error === 'member.not_found') {
         return ApiResponse::create(404, 'member.not_found')
             ->withMessage(__admin('answers.common.notMember'));
     }
@@ -517,11 +424,6 @@ function qs_membership_leave(array $params): ApiResponse {
     }
     if ($written !== true) {
         return qs_membership_roster_failure($failure);
-    }
-
-    // Mirror: plain removal — leaving is the caller's own decision.
-    if (!qs_membership_cache_set($userId, $project, null)) {
-        error_log("membership leave: cache mirror removal failed for '{$userId}' on '{$project}'");
     }
 
     qs_security_log(QS_SEC_MEMBERSHIP, ['action' => 'left_project', 'project' => $project], $userId);
@@ -535,23 +437,20 @@ function qs_membership_leave(array $params): ApiResponse {
 }
 
 /**
- * Clear a notice from the CALLER's own `projects` cache — the "OK, seen it" for
- * the notices the inbox surfaces. A terminal notice (refused | removed |
- * deleted) is the whole entry, and goes. The approved notice and the role notice
- * are marks on a live member entry, and can wait side by side: the mark goes, the
- * approved one with the role it names, and the membership stays exactly as it was.
+ * Clear a notice of the CALLER's own — the "OK, seen it" for the notices the
+ * inbox surfaces. Only the notice goes: where the caller stands in the project
+ * never moves, whatever they dismiss.
  *
  * `notice` (optional) names the one to clear: refused, removed, deleted,
  * approved or role_changed. Without it, every notice the project holds for the
  * caller goes. Naming one the project does not hold answers 404.
  *
  * LIVE states are never dismissable: a membership is ended by leaving the
- * project, a pending invitation by declining it. So a member entry without a
- * mark, and every pending entry, is refused, and no dismissal can end one.
+ * project, a pending invitation by declining it. So a membership with no notice,
+ * and every pending entry, is refused, and no dismissal can end one.
  *
- * Pure cache operation: no members.json involved (for a 'deleted' notice the
- * project — and its members.json — no longer exists; that is the point). The
- * project id is shape-checked only, never existence-checked.
+ * No roster is read (for a 'deleted' notice the project no longer exists; that
+ * is the point). The project id is shape-checked only, never existence-checked.
  *
  * @param array $params project, notice (optional)
  * @return ApiResponse
@@ -569,63 +468,26 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
             ->withErrors(['notice' => __admin('answers.membership.unknownNotice')]);
     }
 
-    $error = null;
-    $status = null;
-    $cleared = [];
-    $written = qs_users_mutate(function (array &$cfg) use ($userId, $project, $kind, &$error, &$status, &$cleared) {
-        $entry = $cfg['users'][$userId]['projects'][$project] ?? null;
-        if (!is_array($entry)) {
-            $error = 'notice.not_found';
-            return false;
+    $standing = qs_membership_standing($userId);
+    if (!isset($standing['notices'][$project])) {
+        $held = $standing['projects'][$project]['status'] ?? null;
+        if ($held === null) {
+            return ApiResponse::create(404, 'notice.not_found')
+                ->withMessage(__admin('answers.membership.noNotice'));
         }
-        $status = $entry['status'] ?? 'member';
-        if (in_array($status, QS_MEMBERSHIP_NOTICES, true)) {
-            if ($kind !== null && $kind !== $status) {
-                $error = 'notice.not_found';
-                return false;
-            }
-            unset($cfg['users'][$userId]['projects'][$project]);
-            $cleared = [$status];
-            return true;
-        }
-        // A member entry's marks: each notice kind and the fields that hold it.
-        $marks = [];
-        if (qs_membership_has_approved_notice($entry)) {
-            $marks[QS_MEMBERSHIP_APPROVED] = ['notice', 'approved_role'];
-        }
-        if (qs_membership_role_change($entry) !== null) {
-            $marks[QS_MEMBERSHIP_ROLE_CHANGED] = ['role_change'];
-        }
-        if ($marks === []) {
-            $error = 'notice.not_dismissable';
-            return false;
-        }
-        if ($kind !== null) {
-            if (!isset($marks[$kind])) {
-                $error = 'notice.not_found';
-                return false;
-            }
-            $marks = [$kind => $marks[$kind]];
-        }
-        foreach (array_merge(...array_values($marks)) as $field) {
-            unset($cfg['users'][$userId]['projects'][$project][$field]);
-        }
-        $cleared = array_keys($marks);
-        return true;
-    });
-
-    if ($error === 'notice.not_found') {
-        return ApiResponse::create(404, 'notice.not_found')
-            ->withMessage(__admin('answers.membership.noNotice'));
-    }
-    if ($error === 'notice.not_dismissable') {
         return ApiResponse::create(400, 'notice.not_dismissable')
             ->withMessage(__admin('answers.membership.notDismissable'))
-            ->withData(['status' => $status]);
+            ->withData(['status' => ['invited' => 'pending_invite', 'asked' => 'pending_request'][$held] ?? $held]);
     }
-    if ($written !== true) {
+    try {
+        $cleared = qs_membership_dismiss($userId, $project, $kind);
+    } catch (\RuntimeException) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage(__admin('answers.membership.dismissalNotSaved'));
+    }
+    if ($cleared === []) {
+        return ApiResponse::create(404, 'notice.not_found')
+            ->withMessage(__admin('answers.membership.noNotice'));
     }
 
     return ApiResponse::create(200, 'operation.success')
@@ -640,7 +502,7 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
 /**
  * The self-service "knock": an authenticated non-member asks to join a project.
  *
- * The ask lands in the project's members.json `invitations` block as
+ * The ask lands among the project's `invitations` as
  * `direction:'request'` with `by` = the caller (self-authored) — structurally
  * unable to grant anything until it is approved (approveJoinRequest, category
  * project.members). The note is MANDATORY: a request always carries its
@@ -663,10 +525,10 @@ function qs_membership_dismiss_notice(array $params): ApiResponse {
  * 404 where the lane is closed, and the caller's own explicit ask OVERWRITES it
  * where the lane is open (their consent supersedes the sponsor's vouch).
  *
- * Re-request gate: while a `refused` or `removed` tombstone for this project
- * stands in the caller's own cache, a new request is refused (409
- * request.notice_pending) until it is dismissed — an acknowledgment gate,
- * reading only the caller's own data.
+ * Re-request gate: while a `refused` or `removed` notice about this project
+ * waits for the caller, a new request is refused (409 request.notice_pending)
+ * until it is dismissed — an acknowledgment gate, reading only the caller's own
+ * data.
  *
  * @param array $params project, note
  * @return ApiResponse
@@ -702,11 +564,10 @@ function qs_membership_request_join(array $params): ApiResponse {
             ->withMessage(__admin('answers.common.authRequired'));
     }
 
-    // Acknowledgment gate (own cache only — no oracle): a standing refused/
-    // removed tombstone for this project must be dismissed before re-asking.
-    $ownEntry = qs_user_record($userId)['projects'][$project] ?? null;
-    $ownStatus = is_array($ownEntry) ? ($ownEntry['status'] ?? 'member') : null;
-    if ($ownStatus === 'refused' || $ownStatus === 'removed') {
+    // Acknowledgment gate (the caller's own notices only — no oracle): one that says
+    // they were refused or removed must be dismissed before re-asking.
+    $ownNotices = qs_membership_standing($userId)['notices'][$project] ?? [];
+    if (isset($ownNotices['refused']) || isset($ownNotices['removed'])) {
         return ApiResponse::create(409, 'request.notice_pending')
             ->withMessage(__admin('answers.membership.noticeWaiting'));
     }
@@ -759,7 +620,7 @@ function qs_membership_request_join(array $params): ApiResponse {
 
     // Uniform not-found: a nonexistent project answers EXACTLY like a
     // project whose request lane is closed — no existence oracle.
-    if ($failure === 'missing' || $failure === 'invalid_project' || $error === 'unavailable') {
+    if (qs_membership_absent($failure) || $error === 'unavailable') {
         return ApiResponse::create(404, 'join.unavailable')
             ->withMessage(__admin('answers.membership.joinUnavailable'));
     }
@@ -779,13 +640,6 @@ function qs_membership_request_join(array $params): ApiResponse {
         return qs_membership_roster_failure($failure);
     }
 
-    // Status mirror (secondary write, silent-failure by ruling). No name: the
-    // inbox shows the id the requester typed.
-    $mirror = qs_membership_mirror_entry('pending_request', $today);
-    if (!qs_membership_cache_set($userId, $project, $mirror)) {
-        error_log("membership request: cache mirror write failed for '{$userId}' on '{$project}'");
-    }
-
     return ApiResponse::create(201, 'resource.created')
         ->withMessage(__admin('answers.membership.requestSent'))
         ->withData([
@@ -800,8 +654,8 @@ function qs_membership_request_join(array $params): ApiResponse {
  * Withdraw a `direction:'request'` entry the CALLER AUTHORED (`by` = caller).
  *
  * Without user_id it targets the caller's own join request; with user_id it
- * targets a proposal the caller sponsored (proposeMember). Self-initiated →
- * plain removal everywhere, NO tombstone.
+ * targets a proposal the caller sponsored (proposeMember). Self-initiated:
+ * nobody is left a notice.
  *
  * Privacy: the `by === caller` rule doubles as the containment gate — a user
  * probing for a sponsored proposal ABOUT them (by != them, never engaged) gets
@@ -836,21 +690,12 @@ function qs_membership_withdraw_request(array $params): ApiResponse {
         return true;
     }, $failure);
 
-    if ($failure === 'missing' || $failure === 'invalid_project' || $error === 'request.not_found') {
+    if (qs_membership_absent($failure) || $error === 'request.not_found') {
         return ApiResponse::create(404, 'request.not_found')
             ->withMessage(__admin('answers.membership.noRequest'));
     }
     if ($written !== true) {
         return qs_membership_roster_failure($failure);
-    }
-
-    // Mirror: my own request had a pending_request entry in MY cache — plain
-    // removal (self-initiated). A sponsored proposal never engaged its target:
-    // no cache entry exists anywhere, nothing to touch.
-    if ($targetId === $userId) {
-        if (!qs_membership_cache_set($userId, $project, null)) {
-            error_log("membership withdraw: cache mirror removal failed for '{$userId}' on '{$project}'");
-        }
     }
 
     return ApiResponse::create(200, 'operation.success')
@@ -873,9 +718,8 @@ function qs_membership_withdraw_request(array $params): ApiResponse {
  * adjudicated (denied, or answered by the person) — refusal reasons are NOT
  * delivered to sponsors.
  *
- * Read-only: scans ONLY projects where the caller's membership is REAL
- * (getUserProjectIds — authority-checked), reading each project's members.json
- * directly. No cache writes (proposals are mirrored nowhere by design).
+ * Read-only: reads the roster of the caller's own projects alone
+ * (qs_caller_projects()).
  *
  * PRIVACY: proposed users are {user_id, name} public references — the PRIVATE
  * username never appears. Project names are read from each project: the caller is a member
@@ -892,7 +736,7 @@ function qs_membership_list_proposals(): ApiResponse {
 
     $proposals = [];
 
-    foreach (getUserProjectIds($userId) as $projectId) {
+    foreach (qs_caller_projects()['projects'] as $projectId) {
         $authority = loadProjectMembers($projectId);
         foreach (($authority['invitations'] ?? []) as $targetId => $inv) {
             if (!is_array($inv)) {

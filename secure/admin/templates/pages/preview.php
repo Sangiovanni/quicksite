@@ -14,7 +14,7 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/editorTools.php'; // what ea
 // Get auth token for API calls
 $token = $router->getToken();
 
-// The editor edits getCurrentProject() (the per-user selected_project). Every server-side
+// The editor edits getCurrentProject() (the one the person selected). Every server-side
 // read on this page (and in the partials + preview-config.php it includes) comes from the
 // EDITED project's own path + config, so the sidebar/toolbar always describe the project on
 // screen — its routes, components, languages and theme flags.
@@ -30,11 +30,11 @@ $defaultLang = qs_project_default_language($editConfig);
 $languages = $isMultilingual ? qs_project_language_codes($editConfig) : [$defaultLang];
 
 // Get site URL for iframe (start with default language) + ?_editor=1 for editor mode.
-// The project you EDIT is getCurrentProject() (per-user selected_project); every project
+// The project you EDIT is getCurrentProject() (the one the person selected); every project
 // previews at its own /p/<id>/ from its own folder. A PRIVATE project's iframe is a plain
 // browser navigation with no headers of its own; it authenticates on the session cookie,
 // which the browser sends because surface B shares this origin.
-$previewProject = $router->getCurrentProject();          // what you EDIT (selected_project)
+$previewProject = $router->getCurrentProject();          // what you EDIT
 $siteUrl = $router->projectSiteBase($previewProject) . '/';
 if ($isMultilingual) {
     $siteUrl .= $defaultLang . '/';

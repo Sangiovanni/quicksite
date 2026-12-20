@@ -151,14 +151,11 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
         // (exportPathLeadsElsewhere()), and every walker below leaves out a link inside it.
         // An archive carries the project's own files, nothing a link reaches elsewhere.
 
-        // 3. Export config/*.json (project settings) — but NEVER members.json
-        // (privacy): it holds the membership graph + owner id + private
-        // invitation notes. Import discards any archived members.json and
-        // birth-writes the importer as sole owner, so shipping it would be a pure
-        // leak. (The members.json.lock sidecar is not .json — already skipped.)
+        // 3. Export config/*.json (project settings). None says who belongs to the
+        // project: that is nowhere in its folder, so no archive carries it.
         $configDir = $projectPath . '/config';
         if (is_dir($configDir) && !exportPathLeadsElsewhere($projectPath, 'config')) {
-            addJsonFilesOnly($zip, $configDir, $projectName . '/config', $stats, ['members.json']);
+            addJsonFilesOnly($zip, $configDir, $projectName . '/config', $stats);
         }
 
         // 4. Export templates/model/json/ (JSON structures only - no PHP!)
@@ -395,19 +392,15 @@ function exportPathLeadsElsewhere(string $root, string $rel): bool {
 }
 
 /**
- * Add only JSON files from a directory (no PHP). $excludeNames = basenames to
- * skip at THIS level (members.json is excluded from the config export). A link
- * — to a file or a folder, a Windows junction included — is left out.
+ * Add only JSON files from a directory (no PHP). A link — to a file or a folder,
+ * a Windows junction included — is left out.
  */
-function addJsonFilesOnly(ZipArchive $zip, string $dir, string $zipBase, array &$stats, array $excludeNames = []): void {
+function addJsonFilesOnly(ZipArchive $zip, string $dir, string $zipBase, array &$stats): void {
     $items = scandir($dir);
     $realDir = realpath($dir);
 
     foreach ($items as $item) {
         if ($item === '.' || $item === '..') {
-            continue;
-        }
-        if (in_array($item, $excludeNames, true)) {
             continue;
         }
 

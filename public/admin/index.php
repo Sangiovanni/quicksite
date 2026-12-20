@@ -28,7 +28,7 @@ require_once SECURE_FOLDER_PATH . '/admin/AdminRouter.php';
 // Initialize the admin router
 $router = new AdminRouter();
 
-// Bind the project THIS user is EDITING (their per-user selected_project).
+// Bind the project THIS user is EDITING (the one they selected).
 // The panel used to inherit an installation-wide served project, which is why every
 // page's CONFIG-derived value (languages, theme flags) described whatever project the
 // deployment happened to serve rather than the one on screen. There is no served project

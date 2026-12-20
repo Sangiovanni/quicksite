@@ -28,7 +28,7 @@ $__roles = roleChoices($__myRole);
 // whatever their commands, so no form would ever send one.
 $__mayInvite = adminMayRun('inviteMember') && $__roles['grant'] !== [];
 
-// join_policy for its own section — read server-side from members.json (no API
+// join_policy for its own section — read server-side from the roster (no API
 // read surface for join_policy exists, deliberately: the page renders on the same
 // engine), and ONLY for somebody who may run setJoinPolicy.
 $__joinPolicy = adminMayRun('setJoinPolicy')

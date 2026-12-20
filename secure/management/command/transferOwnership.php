@@ -4,17 +4,17 @@
  *
  * Rotates project ownership to an EXISTING member — transfer is a role
  * rotation, never an implicit add (invite + accept first). The whole rotation
- * is ONE atomic members.json write (flock + fresh in-lock read + invariant
- * backstop + temp/rename): owner field → new owner, new owner's role →
+ * is ONE write of the roster, under its lock, refused when it would leave the
+ * roster unsound: owner field → new owner, new owner's role →
  * 'owner', old owner → old_owner_role (default 'admin'). There is no
- * read-back-reverse pass — the atomic swap plus the backstop (exactly one
- * owner, owner field ⇔ owner role) IS the integrity guarantee (by design).
+ * read-back-reverse pass — the one write and that refusal (exactly one
+ * owner, owner field ⇔ owner role) ARE the integrity guarantee (by design).
  *
  * The target's account must also still exist at transfer time (the
  * cross-file existence check) — ownership never lands on a ghost account.
  *
- * Both parties remain members. The new owner is told: a role notice on their own
- * cache entry (qs_membership_note_role_change()) names their old role, owner
+ * Both parties remain members. The new owner is told: a role notice
+ * (qs_membership_note_role_change()) names their old role, owner
  * and who handed it over. The departing owner made the change and is told nothing;
  * a role notice of theirs still waiting goes, since they chose the role they keep.
  *
@@ -141,14 +141,10 @@ function __command_transferOwnership(array $params = [], array $urlParams = []):
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // The new owner is told; the departing owner, who made the change, is not. Secondary:
-    // members.json already holds the new roles.
-    if (!qs_membership_note_role_change($targetId, $project, $targetRole, ownerRole(), $actorId)) {
-        error_log("transferOwnership: the role notice could not be written for '{$targetId}' on '{$project}'");
-    }
-    if (!qs_membership_note_role_change($actorId, $project, ownerRole(), $oldOwnerRole, null)) {
-        error_log("transferOwnership: a waiting role notice could not be cleared for '{$actorId}' on '{$project}'");
-    }
+    // The new owner is told; the departing owner, who made the change, is not. After the
+    // change, which stands whatever becomes of the notice.
+    qs_membership_note_role_change($targetId, $project, $targetRole, ownerRole(), $actorId);
+    qs_membership_note_role_change($actorId, $project, ownerRole(), $oldOwnerRole, null);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Ownership transferred')

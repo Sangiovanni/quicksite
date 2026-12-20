@@ -788,6 +788,7 @@
             },
             "clonedKeysLeft": "{cloned}. {keys}",
             "deleteFailed": "Échec de la suppression du projet",
+            "deleteBusy": "{name} est en cours d'utilisation\u00a0: rien n'en a été supprimé. Fermez ce qui l'utilise (son aperçu, un téléchargement, un fichier ouvert dans un autre programme), puis réessayez dans un instant.",
             "switchFailed": "Échec du changement de projet",
             "renameFailed": "Échec du renommage du projet",
             "cloneFailed": "Échec de la duplication du projet",
@@ -5671,7 +5672,6 @@
             "lookupDone": "Recherche terminée"
         },
         "panelState": {
-            "userNotFound": "Enregistrement de l'utilisateur introuvable",
             "selectionNotSaved": "Impossible d'enregistrer le projet choisi",
             "nowEditing": "Vous éditez maintenant le projet «\u00a0{project}\u00a0»",
             "starredNotBoolean": "Le paramètre starred doit valoir true ou false",

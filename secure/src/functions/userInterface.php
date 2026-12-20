@@ -21,6 +21,13 @@
  *                    answers the same crash answer. Which commands the caller
  *                    may run is asked through it (AuthManagement.php,
  *                    qs_caller_allowed()), and so are people's names.
+ *   qs_caller_projects()
+ *                    the caller's projects, and the one they selected: asked
+ *                    once for the request, and read by everything that lists
+ *                    them, opens one or shows one.
+ *   qs_user_tell()   how the engine tells the user interface that a project
+ *                    was created, or is gone: a fault undoes what was done on
+ *                    the disk before the crash answer goes out.
  *   qs_person_names(), qs_person_ref()
  *                    the display names the user interface answers for user
  *                    ids: how a page and an answer name somebody they hold
@@ -36,6 +43,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/requestRuntime.php';
 // The crash answer, in each surface's own shape (qs_fatal_respond()).
 require_once __DIR__ . '/errorHygiene.php';
+// The one shape of a project's id (is_valid_project_name()), which holds no state of the installation.
+require_once __DIR__ . '/PathManagement.php';
 
 foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserRequest',
           'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
@@ -232,6 +241,61 @@ if (!function_exists('qs_user_ask')) {
         } catch (\Throwable $fault) {
             qs_user_crash($fault, qs_user_crash_shape());
         }
+    }
+}
+
+if (!function_exists('qs_user_tell')) {
+    /**
+     * Tells the user interface that something happened to a project; when that faults, undoes what the engine did before it told, then answers the crash answer and ends the request.
+     *
+     * qs_user_ask() ends the request at a fault, and what was done on the disk
+     * would stay: a folder nobody owns, or a project hidden from everybody.
+     *
+     * @param callable(\QuickSite\People): void $tell
+     * @param callable(): void $undo what puts the disk back as it was; it must not throw
+     */
+    function qs_user_tell(callable $tell, callable $undo): void
+    {
+        try {
+            $tell(\QuickSite\Caller::current()?->people ?? qs_people());
+        } catch (\Throwable $fault) {
+            $undo();
+            qs_user_crash($fault, qs_user_crash_shape());
+        }
+    }
+}
+
+if (!function_exists('qs_caller_projects')) {
+    /**
+     * The caller's projects, as ids, sorted, and the one they selected while it is among them; none for nobody, and where no request was asked about (a tool, a script).
+     *
+     * The user interface says whose a project is, the engine whether it
+     * exists: an id of another shape, or whose folder is not there, is left
+     * out here, so that nothing lists, opens or shows it.
+     *
+     * Asked once and kept for the request, for the caller it recognized and
+     * for nobody else: there is no asking about another person, and nothing is
+     * kept by user id, since one person may be answered differently from one
+     * request to the next.
+     *
+     * @return array{projects: list<string>, selected: string|null}
+     */
+    function qs_caller_projects(): array
+    {
+        static $answered = null;
+        if ($answered !== null) {
+            return $answered;
+        }
+        $callerId = qs_caller_id();
+        if ($callerId === null) {
+            return ['projects' => [], 'selected' => null];
+        }
+        $answer = qs_user_ask(static fn (\QuickSite\People $people): array => $people->projects($callerId));
+        $projects = array_values(array_filter(
+            $answer['projects'],
+            static fn (string $id): bool => is_valid_project_name($id) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $id)
+        ));
+        return $answered = ['projects' => $projects, 'selected' => in_array($answer['selected'], $projects, true) ? $answer['selected'] : null];
     }
 }
 

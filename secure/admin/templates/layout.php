@@ -39,15 +39,16 @@ $currentPage = $router->getPage();
 // commands are project-scoped (to prepend the '/management/p/<id>/' marker) and
 // (b) know which project it is working with. Both come from the authoritative
 // server source: the scope set from categories.php, and the EDITED project
-// (getCurrentProject = the caller's own selected_project) — the same project the
+// (getCurrentProject = the one the caller selected) — the same project the
 // preview iframe + the dashboard use, so editor/preview/badge/dashboard all agree.
 // Emitted into QUICKSITE_CONFIG below + used for the badge. currentProject is a UX
 // default only — the server re-authorizes every call.
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 $globalCommands = getGlobalCommands();
-$currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the project you EDIT (selected_project)
+$currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the project you EDIT
 
-// The header picker lists the caller's memberships so they can switch what they edit.
+// The header picker lists the caller's projects so they can switch what they edit, in the router's
+// order: by name, then by id.
 // "Back to site" + the preview always target /p/<id>/ — every project is reached that way.
 // A PRIVATE project's /p/<id>/ preview iframe is a plain browser navigation with
 // no headers of its own; it authenticates on the session cookie, which the
@@ -55,7 +56,7 @@ $currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the p
 // cookie's path is '/'. Nothing extra is emitted here.
 $myProjectIds = $router->myProjectIds();
 $starredProjects = [];
-// The account's mode (panel state, `panel_mode` kept beside the account): null until it picks one. A display preference and
+// The person's mode (panel state): null until they pick one. A display preference and
 // nothing else: it decides which menu entries are drawn (and shows a line on a page of the advanced menu opened in
 // simple); no permission and no command reads it.
 $panelMode = null;
@@ -65,11 +66,6 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 if (!$isLoginPage) {
     $__pkUserId = qs_caller_id();
     if ($__pkUserId !== null) {
-        // The picker shows each project as "Name #id", sorted by name, then id:
-        // two projects may share a name, the id tells them apart.
-        usort($myProjectIds, static function (string $a, string $b): int {
-            return [mb_strtolower(qs_project_display_name($a), 'UTF-8'), $a] <=> [mb_strtolower(qs_project_display_name($b), 'UTF-8'), $b];
-        });
         // The projects the account starred come first in every project list; the page
         // orders its lists (QuickSiteAdmin.orderProjectSelect) from this list.
         require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
@@ -248,7 +244,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         <div class="admin-header__actions">
             <?php
             // EDITED-project picker: which project this user is authoring right now
-            // (= getCurrentProject = their per-user selected_project). Changing it writes
+            // (= getCurrentProject = the one they selected). Changing it writes
             // that pointer through /admin/state — see the handler at the bottom of this file.
             // Single-project users see a plain badge; multi-project users get the dropdown.
             $editingProject = $currentProject;
@@ -496,7 +492,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         // Scripts read it and ask the server for none of it: QuickSiteAdmin.canRun() for a command in the edited project,
         // access.projects for another project of theirs. It shows or hides; the server re-authorizes each call.
         'access' => ['projects' => (object) $panelAccess['projects']] + $panelAccess,
-        // Project transport. currentProject = the EDITED project (selected_project), the same one preview + the
+        // Project transport. currentProject = the EDITED project (the one the person selected), the same one preview + the
         // dashboard use; globalCommands = the categories.php scope==='global' set. The client prepends the
         // '/management/p/<currentProject>/' marker for any command NOT in globalCommands. Both are UX/plumbing: the
         // server re-authorizes each call.

@@ -10,7 +10,7 @@
  *   - Management dispatcher + admin-api dispatcher: the per-request projectId
  *     peeled from the URL marker, AFTER it has been validated
  *     (is_valid_project_name) and membership-checked.
- *   - Admin panel: the caller's own EDITED project (selected_project), non-strict
+ *   - Admin panel: the caller's own EDITED project (the one they selected), non-strict
  *     so an account that is a member of nothing still boots into the empty state.
  *
  * Every define is `if (!defined())`-guarded, so the FIRST caller wins and a
@@ -27,9 +27,9 @@
  *                                     behaviour.
  *                             false → tolerate a missing/blank project: define
  *                                     safe empty CONFIG/ROUTES and return. Used
- *                                     for GLOBAL commands whose UX-default
- *                                     project may not resolve (e.g. a user with
- *                                     zero memberships). Never dies, never leaks.
+ *                                     for GLOBAL commands, which concern no
+ *                                     project, and for the panel of somebody who
+ *                                     belongs to none. Never dies, never leaks.
  */
 function qs_load_project_context(string $projectName, bool $strict = true): void
 {
@@ -163,8 +163,8 @@ require_once __DIR__ . '/requestRuntime.php';
 require_once __DIR__ . '/projectLanguage.php';   // qs_project_is_multilingual(): MULTILINGUAL_SUPPORT
 /**
  * Define safe, empty project-scoped constants for the tolerant (non-strict)
- * path — a GLOBAL command whose UX-default project could not be resolved
- * (e.g. a zero-membership user). Nothing here is authoritative or leaks; it
+ * path — a GLOBAL command, which concerns no project, or the panel of somebody
+ * who belongs to none. Nothing here is authoritative or leaks; it
  * exists only so shared code reading CONFIG/ROUTES/THEME_* does not fatal.
  */
 function qs_define_empty_project_context(): void

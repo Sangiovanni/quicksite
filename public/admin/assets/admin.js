@@ -637,11 +637,25 @@ const QuickSiteAdmin = {
         return (label === '' || label === pid) ? pid : label + ' #' + pid;
     },
 
+    /**
+     * Why a project was not deleted, in the panel's words: one in use says what to do; any other refusal says what
+     * the server answered.
+     *
+     * @param {object|null} result what deleteProject answered (apiRequest()), or null when nothing did
+     * @param {string} label the project, as projectLabel() shows it
+     */
+    projectNotDeleted(result, label) {
+        const answer = result && result.data;
+        return answer && answer.code === 'project.busy'
+            ? QSPanelWords.t('dashboard.projects.deleteBusy', { name: label })
+            : (answer && answer.message) || QSPanelWords.t('dashboard.projects.deleteFailed');
+    },
+
     /** The mark a starred project carries in a list. */
     PROJECT_STAR: '★',
 
     /**
-     * The projects this account starred — its `starred_projects`, kept beside the account, which
+     * The projects this account starred — its `starred_projects`, kept for the account, which
      * layout.php hands the page. Starred projects come first in each project list;
      * a list stars only a project it lists.
      *

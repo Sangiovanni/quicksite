@@ -26,7 +26,7 @@
  * So this file NEVER READS THE USER REGISTRY TO ANSWER A QUESTION ABOUT SOMEONE
  * ELSE. The display name is stored at add time, from the lookup the caller had
  * just performed, and the list route replays exactly what was stored. It does
- * not resolve ids against users.php at read time, and qs_contacts_add does not
+ * not resolve ids against the accounts at read time, and qs_contacts_add does not
  * verify that the id it is handed exists.
  *
  * That last point is the whole design, and it is counter-intuitive, so:
@@ -52,14 +52,11 @@
  * rule, not an existence check, and it answers identically for a well-formed id
  * that exists and a well-formed id that does not.
  *
- * WHERE THE DATA LIVES. secure/management/config/users.php, on the caller's own
- * record, written through qs_users_mutate — the same writer the membership
- * status mirror uses. That file already carries each user's name and a per-user
- * projects cache, so a per-user contacts list follows the pattern that exists
- * rather than inventing a second per-user store. The shape mirrors the projects
- * cache: a map keyed by the stable id, each entry a small record.
+ * WHERE THE DATA LIVES. Beside the caller's own account, in the shipped example's
+ * accounts' file, written through qs_users_mutate(): a map keyed by the stable
+ * id, each entry a small record.
  *
- * ⚠ users.php is the USER REGISTRY. A corrupting write locks people out, so
+ * ⚠ That file holds THE ACCOUNTS. A corrupting write locks people out, so
  * every write here validates BEFORE it mutates and the mutation callback returns
  * false — committing nothing — on anything it does not recognise.
  *
@@ -125,7 +122,7 @@ function qs_contact_clean_name($name): ?string {
  * entry is SKIPPED rather than served, so a damaged record degrades to a shorter
  * list instead of a broken page.
  *
- * @param mixed $raw the raw `contacts` value from a users.php record
+ * @param mixed $raw the raw `contacts` value of an account's record
  * @return array list of {user_id, name, added}
  */
 function qs_contacts_normalise($raw): array {

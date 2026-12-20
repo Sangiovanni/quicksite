@@ -237,7 +237,7 @@ if (!function_exists('qs_account_door_select')) {
             qs_account_door_nobody();
         }
         $taken = qs_account_door_takes(['project' => 'project'], $fields);
-        if (!in_array($taken['project'], $caller->people->projects($caller->userId)['projects'], true)) {
+        if (!in_array($taken['project'], qs_caller_projects()['projects'], true)) {
             qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
         }
         $caller->people->selectProject($caller->userId, $taken['project']);
@@ -260,7 +260,7 @@ if (!function_exists('qs_account_door_star')) {
             qs_account_door_nobody();
         }
         $taken = qs_account_door_takes(['project' => 'project', 'starred' => 'boolean'], $fields);
-        $projects = $caller->people->projects($caller->userId)['projects'];
+        $projects = qs_caller_projects()['projects'];
         if (!in_array($taken['project'], $projects, true)) {
             qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
         }

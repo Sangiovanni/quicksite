@@ -241,8 +241,8 @@ $quotaUserId = (string) qs_caller_id();
 //                   measured the caller's own projects, found them small, and
 //                   let the write through — so any member could push an owner
 //                   past their quota without spending any of their own.
-// Falls back to the caller when no owner is recorded, which keeps a malformed
-// members.json enforcing something rather than nothing (qs_quota_storage_owner).
+// Falls back to the caller for a project nobody owns, so that the limit always
+// holds somebody (qs_quota_storage_owner).
 $quotaOwnerId = qs_quota_storage_owner(defined('PROJECT_NAME') ? PROJECT_NAME : '', $quotaUserId);
 
 $rateWait = qs_quota_rate_wait($quotaUserId);

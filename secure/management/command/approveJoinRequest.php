@@ -6,13 +6,13 @@
  * LEDGER rule: membership materializes exactly when BOTH consents exist.
  *   - SELF-REQUEST (by == target): the requester consented by asking, the
  *     approver consents now → membership materializes immediately, and the
- *     requester's mirror entry carries the approved notice, which names the role
- *     granted, until they dismiss it.
+ *     requester is left the approved notice, which names the role granted,
+ *     until they dismiss it.
  *   - SPONSORED PROPOSAL (by == a sponsor): the approver consents now but the
  *     TARGET never asked → the entry CONVERTS into a normal invitation
  *     (`direction:'invite'`, `by` = the APPROVER whose rank now backs it,
  *     `sponsor` kept for attribution, note kept as context) and the target is
- *     engaged for the first time (pending_invite mirror). They answer through
+ *     told for the first time, by that invitation. They answer through
  *     the shipped invitation-accept lane, whose accept-time re-validation
  *     re-checks the APPROVER's rank — the authority chain stays sound with
  *     zero new accept logic.
@@ -179,17 +179,11 @@ function __command_approveJoinRequest(array $params = [], array $urlParams = [])
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // Status mirror (secondary write, silent-failure by ruling). No name: a
-    // member — or an authority-engaged invitee — reads the project's name when
-    // it is shown. A self-request's approval carries the approved notice, so the
-    // requester is told, with the role granted, which may not be the one their
-    // request held; a converted proposal carries none: the invitation it became
-    // is the news.
-    $mirror = $converted
-        ? qs_membership_mirror_entry('pending_invite', $today)
-        : qs_membership_approved_entry($today, $grantedRole);
-    if (!qs_membership_cache_set($targetId, $project, $mirror)) {
-        error_log("approveJoinRequest: cache mirror write failed for '{$targetId}' on '{$project}'");
+    // A requester is told, with the role granted, which may not be the one their
+    // request held. Somebody proposed is not: the invitation the proposal became is
+    // the news.
+    if (!$converted) {
+        qs_membership_notice($targetId, $project, 'approved', ['role' => $grantedRole, 'at' => $today]);
     }
 
     return ApiResponse::create(200, 'operation.success')

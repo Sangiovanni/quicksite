@@ -9697,7 +9697,7 @@ verb can reach into `QS.fetch`'s own request).
 **Source**: `secure/src/runtime/qs.js` (`applyCsrf`),
 `secure/src/classes/ApiEndpointManager.php` (`validateAuth`).
 
-### A delete that fails reports what survived, and keeps what a retry needs (locked 2026-08-24)
+### A delete that fails reports what survived, and keeps what a retry needs (locked 2026-08-24) (superseded 2026-12-20)
 
 **Decision**: one recursive delete, `qs_delete_tree()`, which continues past a
 failure, collects what it could not remove as project-relative paths, and takes
@@ -14370,7 +14370,7 @@ already, and the Project Manager's toggle sets the same star).
 `secure/admin/templates/layout.php`, `public/admin/assets/admin.js`, `public/admin/assets/js/core/api.js`,
 `public/admin/assets/js/pages/dashboard.js`, `public/admin/assets/js/pages/memberships.js`.
 
-### The header's project menu reads the account's copy of its memberships, and the dashboard repairs it from the authority (locked 2026-10-30)
+### The header's project menu reads the account's copy of its memberships, and the dashboard repairs it from the authority (locked 2026-10-30) (superseded 2026-12-20)
 
 **Decision**: Two sources stay. The header's project menu reads the account's copy of its memberships in
 `users.php` (drawing a page header reads no project folder); each project's `members.json` stays the authority,
@@ -17585,3 +17585,45 @@ preview would leave two to close.
 **Alternatives considered**: Deleting an entry when it expires turns each outage into an error page. Asking a dead source at each visit makes every visitor wait for its time limit. A limit on time or on memory would depend on the machine. A setting for each value adds choices that nobody has asked to make.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### Who belongs to a project is the user interface's to keep, in a file a project and a file a person (locked 2026-12-20)
+
+**Supersedes**: *The header's project menu reads the account's copy of its memberships, and the dashboard repairs it from the authority* (locked 2026-10-30).
+
+**Decision**: No project's folder says who belongs to it, and no account holds a copy of its memberships. The engine asks the user interface for the caller's projects once a request (`qs_caller_projects()`): the header, the project the panel edits, the list of projects, the account door and the previews' gate read that one answer. The shipped example keeps a roster a project, which alone decides, and a file a person, drawn from the rosters by one function. A change of a roster announces itself in a third file, takes the project out of the file of whoever stops belonging, writes the roster, brings in line the file of each person it concerns, then removes the announcement. Whoever meets an announcement finishes it: the next change of that roster, or the next question about that person, which is read from the roster itself when the change cannot be finished. A repair by hand is a corrected roster and an empty announcement. A roster that is wrong lets nobody run anything in its project, its owner included, is never written over, and stops nothing else; the project's site at `/p/<id>/` stays open to the people whose own file says they belong.
+
+**Reasoning**: The engine asks two questions on nearly every request, one about a person in one project and one about all of a person's projects, and each wants one small file. Two files say that somebody belongs, so a change can stop between them. The order keeps the only mistake that matters from happening: a person's list never holds a project whose roster does not hold them, which is what the previews' gate reads. The announcement replaces the repair pass, its token, the command and the tool, and it cannot drift, since nobody is answered from a file that an announced change concerns. Kept outside the projects, who belongs is carried by no export, backup, clone or archive, and their exceptions go. A roster that is wrong can be trusted about nobody, so it is closed for whoever could change something, and open to read for those the last sound roster knew: a crash instead would close every page that also asks about another project, and would tell a stranger that the project exists, since an id of no project answers 403.
+
+**Alternatives considered**: One file for every project (measured at 7 ms for 2,000 projects, rewritten whole at each change). A roster a project and a scan of them (229 ms to list one person's projects, against 0.2 ms). The roster left in each project's folder (an implementation of the user interface other than the example could not keep its own). A periodic pass that compares the two files (it answers wrongly until it runs).
+
+**Source**: the 1.0.0 line. Code: `secure/user-examples/classes/Memberships.php`, `secure/user-examples/classes/RolesAndMemberships.php`, `secure/src/functions/userInterface.php`, `secure/src/functions/surfaceB.php`. Behaviour: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md), *Who belongs to a project*.
+
+---
+
+### A project is told of once it is whole, and hidden before it goes (locked 2026-12-20)
+
+**Supersedes**: *A delete that fails reports what survived, and keeps what a retry needs* (locked 2026-08-24). And, in part, keeping its title because the rest of it stands: *A cloned or imported project is born with a fresh roster* (locked 2026-07-18), which wrote the roster into the new project's folder over whatever the copy or the archive held there.
+
+**Decision**: `createProject`, `cloneProject` and `importProject` write the project's files first and tell the user interface last, that a project was created and by whom; should that fault, the folder is removed and the request ends on the crash answer. `deleteProject` renames the folder to a hidden name, tells the user interface, then removes the files. A folder that cannot be renamed, one of its files being held open on Windows, is refused with 409 `project.busy` and nothing has changed; a fault while it tells puts the folder back whole. A file that cannot be removed at the end does not bring the project back: the answer names it. An id whose hidden folder is still there is never drawn again.
+
+**Reasoning**: A folder nobody owns is reached by nobody, so a birth needs no hidden name, and a project is never in somebody's list before it is whole. At a death the rename is the only step that a file in use can stop, and it comes first, so a deletion happens or does not. The three entries that were removed last, so that a project half deleted kept an owner who could try again, have no use once no project is half deleted and once its owner is not written inside it.
+
+**Alternatives considered**: The user interface told first (the files can fail after it, and it must then be told again). The files removed first (the bytes are gone when the telling fails, and a project that no longer exists stays in somebody's list). The removal tried in place and reported in part (its owner is left with a project that can be neither used nor restored).
+
+**Source**: ruled by Sangio in the 1.0.0 line on 2026-12-20. Code: `secure/management/command/deleteProject.php`, `secure/src/functions/userInterface.php` (`qs_user_tell()`), `secure/src/functions/projectIdentity.php` (`qs_project_removing_path()`). Behaviour: [COMMAND_API.md](COMMAND_API.md), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+---
+
+### The first account starts with no project (locked 2026-12-20)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *A project's id is drawn and its name is free, and first run gives the first account a copy of each project that shipped* (locked 2026-10-16), whose first run copied what shipped.
+
+**Decision**: Nothing is copied when the first account is made. The Dashboard then holds no project, and offers *New Project*, whose dialog has a blank project and the site templates, QuickSite's own site among them. The folder that ships in `secure/projects/` belongs to nobody and is served to nobody.
+
+**Reasoning**: The copy existed so that the starter was usable by the person who had just installed it. *New Project* makes the same site on request, beside the other templates, and whoever wants a blank project has nothing to delete first. The user interface's example also stops needing a function of the engine to make its first account.
+
+**Alternatives considered**: Keeping the copy beside the dialog (two ways to the same site, one of them unasked). Opening the dialog by itself at the first sign-in (it stands in front of a page nobody has seen yet).
+
+**Source**: the 1.0.0 line. Code: `secure/user-examples/classes/AccountsAndSessions.php`, `secure/user-examples/classes/Implementation.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md).

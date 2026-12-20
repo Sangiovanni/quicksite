@@ -8,10 +8,9 @@
  * below rank 6). The owner's role is immutable here — transferOwnership is
  * the only door. Self-targeting is refused explicitly.
  *
- * The role is authoritative in members.json only, and the target's status stays
- * 'member'. Once the role is written, the member is told: a role notice on their
- * own cache entry (qs_membership_note_role_change()) names the old role, the
- * new one and who changed it, until they dismiss it on My memberships.
+ * Once the role is written, the member is told: a role notice
+ * (qs_membership_note_role_change()) names the old role, the new one and who
+ * changed it, until they dismiss it on My memberships.
  *
  * @method POST
  * @route /management/p/<projectId>/changeMemberRole
@@ -129,10 +128,8 @@ function __command_changeMemberRole(array $params = [], array $urlParams = []): 
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // The member is told. Secondary: members.json already holds the new role.
-    if (!qs_membership_note_role_change($targetId, $project, (string)$previousRole, $newRole, $actorId)) {
-        error_log("changeMemberRole: the role notice could not be written for '{$targetId}' on '{$project}'");
-    }
+    // The member is told, after the change, which stands whatever becomes of the notice.
+    qs_membership_note_role_change($targetId, $project, (string)$previousRole, $newRole, $actorId);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Member role updated')

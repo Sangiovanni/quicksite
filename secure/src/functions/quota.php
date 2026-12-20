@@ -276,19 +276,6 @@ function qs_quota_storage_limited(): bool
 }
 
 /**
- * The account a write into an existing project is charged to: the project's
- * OWNER, because that is whose disk grows — not the caller, or any member with
- * write rights could push an owner past their quota while spending none of their
- * own. Falls back to the caller when no owner is recorded, which keeps a
- * malformed members.json enforcing something rather than nothing.
- */
-function qs_quota_storage_owner(string $project, string $callerId): string
-{
-    $owner = (string)(loadProjectMembers($project)['owner'] ?? '');
-    return $owner !== '' ? $owner : $callerId;
-}
-
-/**
  * Total bytes the given user's owned projects occupy right now.
  *
  * Consumes `spaceUsage.php` directly rather than running the account report in

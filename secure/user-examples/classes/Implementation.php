@@ -25,9 +25,8 @@ use QuickSite\UserRequest;
  * for it here and nothing else crosses: accounts and sessions writes its
  * events in the installation's journal, asks roles and memberships what
  * blocks an account's deletion and has it take the person out of every
- * project, and gives the first account the projects the installation
- * shipped with; roles and memberships asks accounts and sessions whether a
- * user id is an account's.
+ * project; roles and memberships asks accounts and sessions whether a user id
+ * is an account's, and the engine a project's name.
  */
 final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts
 {
@@ -37,7 +36,13 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
 
     public function __construct()
     {
-        $this->roles = new RolesAndMemberships(isAccount: fn (string $userId): bool => $this->accounts->holds($userId));
+        $this->roles = new RolesAndMemberships(
+            isAccount: fn (string $userId): bool => $this->accounts->holds($userId),
+            projectName: static function (string $project): string {
+                require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
+                return \qs_project_display_name($project);
+            },
+        );
         $this->accounts = new AccountsAndSessions(
             trail: static function (string $event, array $detail, ?string $userId): void {
                 require_once dirname(__DIR__, 2) . '/src/functions/securityLog.php';
@@ -45,10 +50,6 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
             },
             owned: $this->roles->owned(...),
             forget: $this->roles->forget(...),
-            firstAccount: static function (string $userId): void {
-                require_once dirname(__DIR__, 2) . '/src/functions/firstRun.php';
-                \qs_first_run_adopt_projects($userId);
-            },
         );
     }
 

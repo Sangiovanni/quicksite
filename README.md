@@ -241,10 +241,9 @@ Being able to read a file inside `secure/` is what proves the installation is yo
 
 The key is removed as soon as it is used, and the page is gone once an account exists.
 
-**What that first account gets.** It becomes the **owner of its own copy of the
-starter project** QuickSite ships with — under an id drawn for it, so its address
-is not the same on every installation — so the panel has a real site to edit the
-moment you sign in.
+**Your first project.** That first account belongs to no project. Once you are
+signed in, the Dashboard's **New Project** makes one: left blank, or with the site
+of one of the templates in it, QuickSite's own site among them.
 
 ### Manual setup
 
@@ -517,8 +516,7 @@ page.
 
 The account files are **not** created then, because they have no subject yet:
 
-- `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in), so no credential ever ships in the repository.
-- The starter project's copy, under a drawn id, with that id in any generated Cookies page key cells and with its `config/members.json` — also written then, making that account its owner. `secure/projects/quicksite/` itself stays as it shipped.
+- `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in, and who belongs to each project, from the first project on), so no credential ever ships in the repository.
 
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you
@@ -562,9 +560,9 @@ has nothing to overwrite them with: everything under
 `embed-security.php`, `import-policy.php` — the server-side secrets in
 `secure/admin/config/`, `secure/user/` (your settings of the shipped
 implementation of the user interface, `accounts.php` and `roles.php`, and your
-own implementation when you have one), the accounts and sessions in
-`secure/data/`, your logs, and every project
-under `secure/projects/`. Git only knows tracked files, so it cannot reach any
+own implementation when you have one), the accounts, the
+sessions and who belongs to each project in `secure/data/`, your logs, and every
+project you make under `secure/projects/`. Git only knows tracked files, so it cannot reach any
 of them. What it *does* replace is the `.example` template beside each of those,
 which is the shipped documentation of the defaults and is meant to move. The two
 in `secure/user-examples/settings/` are read as they stand, so what an update

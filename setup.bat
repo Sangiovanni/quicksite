@@ -306,8 +306,8 @@ echo        the routes from your browser, and says which one is missing.
 echo     5. Run setup.bat again and choose item 6 to read your setup key,
 echo        then create your first account on the /admin/ page.
 echo.
-echo   That first account becomes the owner of the starter project, so the
-echo   panel has something to edit the moment you sign in.
+echo   That account starts with no project: New Project, on the Dashboard, makes
+echo   a blank one or a whole site from a template.
 echo.
 pause
 goto :eof

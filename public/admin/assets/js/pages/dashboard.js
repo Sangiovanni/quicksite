@@ -532,7 +532,7 @@
                     reloadWithMessage(QSPanelWords.t('dashboard.projects.deleted'));
                     return;
                 }
-                QuickSiteAdmin.showToast(result.data?.message || QSPanelWords.t('dashboard.projects.deleteFailed'), 'error');
+                QuickSiteAdmin.showToast(QuickSiteAdmin.projectNotDeleted(result, label), 'error');
             } catch (error) {
                 QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.deleteFailed'), 'error');
             }

@@ -2,10 +2,10 @@
 /**
  * removeMember Command
  *
- * Removes a member from the project. Other-initiated termination → the
- * removed user's cache keeps a dismissable 'removed' notice (the principle:
- * self-initiated exits leave no tombstone, other-initiated ones do). The
- * optional note travels with the notice (control-stripped, capped).
+ * Removes a member from the project. The removed person is left a 'removed'
+ * notice, which they can dismiss (the principle: an exit somebody else decided
+ * leaves one, an exit of one's own does not). The optional note travels with the
+ * notice (control-stripped, capped).
  *
  * Rank rule (in-lock): canManageRole(actor, target's current role). The owner
  * is un-removable (transferOwnership first); self-removal is refused —
@@ -49,8 +49,8 @@ function __command_removeMember(array $params = [], array $urlParams = []): ApiR
 
     $targetId = trim((string)($params['user_id'] ?? ''));
     // The note-encoding guard, shared with every roster writer.
-    // Optional note here: this reason lands in the removed person's own cache
-    // notice, kept as JSON, which refuses a text that is not UTF-8.
+    // Optional note here: this reason lands in the notice the removed person
+    // is left, kept as JSON, which refuses a text that is not UTF-8.
     if (qs_note_encoding_invalid($params['note'] ?? null)) {
         return ApiResponse::create(400, 'validation.unencodable')
             ->withMessage('The note is not valid UTF-8 text')
@@ -107,21 +107,14 @@ function __command_removeMember(array $params = [], array $urlParams = []): ApiR
         return ApiResponse::create($status, $code)->withMessage($message);
     }
 
-    // Mirror: other-initiated termination → dismissable 'removed' notice in
-    // the target's own cache. It keeps the project's name as it is now: the
-    // target was a member, so the name was theirs to see, and once removed they
-    // can no longer read it from the project.
-    $notice = [
-        'name'   => qs_project_display_name($project),
-        'status' => 'removed',
-        'at'     => date('Y-m-d'),
-    ];
+    // The removed person is told. The notice keeps the project's name as it is now:
+    // the name was theirs to see, and once removed they can no longer read it from
+    // the project.
+    $notice = ['name' => qs_project_display_name($project), 'at' => date('Y-m-d')];
     if ($note !== null) {
         $notice['note'] = $note;
     }
-    if (!qs_membership_cache_set($targetId, $project, $notice)) {
-        error_log("removeMember: cache notice write failed for '{$targetId}' on '{$project}'");
-    }
+    qs_membership_notice($targetId, $project, 'removed', $notice);
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage('Member removed')

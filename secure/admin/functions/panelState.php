@@ -7,10 +7,10 @@
  * a fact about the panel, not about any project, so it is served here and
  * reached at `/admin/state/…` rather than through `/management`.
  *
- * Today that is three values in the account's users.php entry: `selected_project`
- * (the project the panel edits), `starred_projects` (the projects the account
- * starred, which come first in each of its project lists) and `panel_mode` (the
- * menu the account chose, simple or advanced).
+ * Three values of one person, which the user interface's example keeps for them
+ * (qs_panel_choices(), qs_panel_choose()): the project the panel edits, the
+ * projects they starred, which come first in each of their project lists, and the
+ * menu they chose, simple or advanced.
  *
  * Answers are ApiResponse envelopes — the same shape `/management` returns — so
  * the panel's existing error handling reads them unchanged.
@@ -25,16 +25,14 @@ require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
 
 if (!function_exists('qs_admin_set_selected_project')) {
     /**
-     * Set THIS caller's `selected_project` (users.php) — the project their panel
+     * Set THIS caller's selected project — the project their panel
      * EDITS (the header picker/badge, the visual editor's marker, the preview).
      * Which project a DEPLOYMENT serves is a web-server mapping, and nothing
      * here touches it.
      *
-     * selected_project is a UX default, NEVER an authz input: the dispatcher
-     * re-authorizes every request against the URL project + members.json. We
-     * still refuse selecting a project you are not a MEMBER of, so the panel
-     * never opens a project it cannot edit. The same write repairs the caller's
-     * cache entry for that project (a member entry), which the header's menu reads.
+     * It is a UX default, NEVER an authz input: the dispatcher asks about the
+     * project each request names. We still refuse selecting a project you are not
+     * a MEMBER of, so the panel never opens a project it cannot edit.
      *
      * @param string $userId  the authenticated caller's user id
      * @param string $project project id to make their editing target
@@ -57,38 +55,14 @@ if (!function_exists('qs_admin_set_selected_project')) {
                 ->withMessage(__admin('answers.common.authRequired'));
         }
 
-        // Must be a real member (authoritative members.json). Same refusal
-        // whether the project does not exist or the caller is simply not a
-        // member — no membership oracle.
+        // Must be a member, by the roster. Same refusal whether the project does
+        // not exist or the caller is simply not a member — no membership oracle.
         if (getUserRoleForProject($userId, $project) === null) {
             return ApiResponse::create(403, 'authz.not_a_member')
                 ->withMessage(__admin('answers.common.notMember'));
         }
 
-        // Written through THE users.php writer (qs_users_mutate — flock +
-        // temp/rename + opcache invalidate), never by hand.
-        $userMissing = false;
-        $written = qs_users_mutate(function (array &$cfg) use ($userId, $project, &$userMissing) {
-            if (!isset($cfg['users'][$userId])) {
-                $userMissing = true;
-                return false;
-            }
-            $cfg['users'][$userId]['selected_project'] = $project;
-            // A switch repairs the cache entry of the project it opens, which the check
-            // above just proved a membership: the header's menu (getUserProjectIds())
-            // lists it from then on, as after the dashboard's repair.
-            $projects = $cfg['users'][$userId]['projects'] ?? [];
-            if (is_array($projects)) {
-                $projects[$project] = qs_membership_reconciled_entry($projects[$project] ?? null, 'member', date('Y-m-d'));
-                $cfg['users'][$userId]['projects'] = $projects;
-            }
-            return true;
-        });
-        if ($userMissing) {
-            return ApiResponse::create(404, 'resource.not_found')
-                ->withMessage(__admin('answers.panelState.userNotFound'));
-        }
-        if ($written !== true) {
+        if (!qs_panel_choose($userId, static fn (array $choices): array => ['selected' => $project] + $choices)) {
             return ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage(__admin('answers.panelState.selectionNotSaved'));
         }
@@ -104,21 +78,16 @@ if (!function_exists('qs_admin_set_selected_project')) {
 
 if (!function_exists('qs_admin_starred_projects')) {
     /**
-     * THIS caller's starred projects (users.php `starred_projects`): project ids, each
-     * once. A list in the panel stars only a project it lists, so a star on a project
-     * the caller has left, or one since deleted, shows nowhere — and the writer below
-     * drops it the next time it writes. An entry without the key has nothing starred.
+     * THIS caller's starred projects: project ids, each once. A list in the panel stars
+     * only a project it lists, so a star on a project the caller has left, or one since
+     * deleted, shows nowhere — and the writer below drops it the next time it writes.
      *
      * @param string $userId the caller's user id; an id no account has reads as nothing starred
      * @return string[]
      */
     function qs_admin_starred_projects(string $userId): array {
-        $stored = qs_user_record($userId)['starred_projects'] ?? [];
-        if (!is_array($stored)) {
-            return [];
-        }
         $ids = [];
-        foreach ($stored as $id) {
+        foreach (qs_panel_choices($userId)['stars'] as $id) {
             if (is_string($id) && is_valid_project_name($id) && !in_array($id, $ids, true)) {
                 $ids[] = $id;
             }
@@ -129,9 +98,8 @@ if (!function_exists('qs_admin_starred_projects')) {
 
 if (!function_exists('qs_admin_set_project_star')) {
     /**
-     * Star or unstar a project for THIS caller — the one writer of users.php
-     * `starred_projects`. A star is a display preference: it orders the caller's own
-     * project lists and decides nothing else.
+     * Star or unstar a project for THIS caller. A star is a display preference: it orders
+     * the caller's own project lists and decides nothing else.
      *
      * Starring a project the caller is not a member of is refused, as selecting one
      * is; unstarring always goes through, so a star left on a project the caller no
@@ -172,37 +140,19 @@ if (!function_exists('qs_admin_set_project_star')) {
                 ->withMessage(__admin('answers.common.notMember'));
         }
 
-        $userMissing = false;
         $starredNow = [];
-        $written = qs_users_mutate(function (array &$cfg) use ($userId, $project, $starred, &$userMissing, &$starredNow) {
-            if (!isset($cfg['users'][$userId])) {
-                $userMissing = true;
-                return false;
-            }
-            $kept = [];
-            // Read inside the write lock: qs_user_record() reads the file at each call,
-            // so this is the list the write replaces.
-            foreach (qs_admin_starred_projects($userId) as $id) {
+        $written = qs_panel_choose($userId, static function (array $choices) use ($userId, $project, $starred, &$starredNow): array {
+            foreach (array_unique($choices['stars']) as $id) {
                 if ($id !== $project && getUserRoleForProject($userId, $id) !== null) {
-                    $kept[] = $id;
+                    $starredNow[] = $id;
                 }
             }
             if ($starred) {
-                $kept[] = $project;
+                $starredNow[] = $project;
             }
-            if ($kept === []) {
-                unset($cfg['users'][$userId]['starred_projects']);
-            } else {
-                $cfg['users'][$userId]['starred_projects'] = $kept;
-            }
-            $starredNow = $kept;
-            return true;
+            return ['stars' => $starredNow] + $choices;
         });
-        if ($userMissing) {
-            return ApiResponse::create(404, 'resource.not_found')
-                ->withMessage(__admin('answers.panelState.userNotFound'));
-        }
-        if ($written !== true) {
+        if (!$written) {
             return ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage(__admin('answers.panelState.starNotSaved'));
         }
@@ -220,8 +170,8 @@ if (!function_exists('qs_admin_set_project_star')) {
 }
 
 /**
- * The menus an account can choose: `simple` shows the pages a beginner needs, `advanced` every page (the
- * definition is panelMenu.php's). An entry without `panel_mode` has chosen nothing yet.
+ * The menus a person can choose: `simple` shows the pages a beginner needs, `advanced` every page (the
+ * definition is panelMenu.php's). Somebody without the preference has chosen nothing yet.
  *
  * ⚠ THE MODE IS NOT A PERMISSION. It decides which entries the menu draws, and a line at the top of a page of the
  * advanced menu opened in simple; nothing else: no page, no
@@ -230,24 +180,26 @@ if (!function_exists('qs_admin_set_project_star')) {
  */
 const QS_PANEL_MODES = ['simple', 'advanced'];
 
+/** The name of the preference that holds the menu a person chose. */
+const QS_PANEL_MODE_PREFERENCE = 'menu_mode';
+
 if (!function_exists('qs_admin_panel_mode')) {
     /**
-     * THIS caller's mode (users.php `panel_mode`), or null when it has chosen none. A value that is not one
+     * THIS caller's mode, or null when they have chosen none. A value that is not one
      * of the modes reads as none, so the panel asks again rather than guess.
      *
      * @param string $userId the caller's user id; an id no account has reads as no mode chosen
      */
     function qs_admin_panel_mode(string $userId): ?string {
-        $mode = qs_user_record($userId)['panel_mode'] ?? null;
+        $mode = qs_panel_choices($userId)['preferences'][QS_PANEL_MODE_PREFERENCE] ?? null;
         return in_array($mode, QS_PANEL_MODES, true) ? $mode : null;
     }
 }
 
 if (!function_exists('qs_admin_set_panel_mode')) {
     /**
-     * Set THIS caller's mode — the one writer of users.php `panel_mode`. The chooser and the account menu's
-     * Mode row both write it. A display preference, like a star: it decides which entries the menu draws,
-     * and grants or refuses nothing.
+     * Set THIS caller's mode. The chooser and the account menu's Mode row both write it. A display
+     * preference, like a star: it decides which entries the menu draws, and grants or refuses nothing.
      *
      * @param string $userId the authenticated caller's user id
      * @param mixed $mode 'simple' or 'advanced' (anything else is refused)
@@ -264,20 +216,10 @@ if (!function_exists('qs_admin_set_panel_mode')) {
                 ->withMessage(__admin('answers.common.authRequired'));
         }
 
-        $userMissing = false;
-        $written = qs_users_mutate(function (array &$cfg) use ($userId, $mode, &$userMissing) {
-            if (!isset($cfg['users'][$userId])) {
-                $userMissing = true;
-                return false;
-            }
-            $cfg['users'][$userId]['panel_mode'] = $mode;
-            return true;
-        });
-        if ($userMissing) {
-            return ApiResponse::create(404, 'resource.not_found')
-                ->withMessage(__admin('answers.panelState.userNotFound'));
-        }
-        if ($written !== true) {
+        $written = qs_panel_choose($userId, static fn (array $choices): array => [
+            'preferences' => [QS_PANEL_MODE_PREFERENCE => $mode] + $choices['preferences'],
+        ] + $choices);
+        if (!$written) {
             return ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage(__admin('answers.panelState.modeNotSaved'));
         }

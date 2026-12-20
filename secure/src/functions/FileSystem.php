@@ -137,27 +137,14 @@ function copyDirectory(string $source, string $dest): bool {
  * to. Windows refuses to delete a file marked read-only, so the mark is cleared
  * first; a file that still cannot be removed gets its mark back and is reported.
  *
- * ⚠ `$deferLast` IS NOT MERELY AN ORDERING. Those entries are attempted only
- * once everything else is gone, and are LEFT ALONE when anything else failed.
- * The distinction is the whole point: a caller whose own authority to delete
- * lives inside the tree — deleteProject, whose permission gate reads
- * config/members.json — would otherwise destroy that record on the way past and
- * leave a half-deleted project with no owner, which no retry can finish
- * because the retry is refused. Ordering alone does not fix it: this function
- * continues past failures by design, so a merely-reordered entry would still be
- * deleted at the end of a failed run.
- *
- * @param string   $dir       Directory path to delete.
- * @param string[] $deferLast Top-level entry names to remove last, and only if
- *                            everything else was removed.
- * @return array{ok: bool, files: int, dirs: int, survived: string[], retained: string[]}
+ * @param string $dir Directory path to delete.
+ * @return array{ok: bool, files: int, dirs: int, survived: string[]}
  *         `ok` is true only when nothing is left. `survived` is what could not
- *         be removed; `retained` is what was deliberately kept because
- *         something else failed. Both are capped at 50 entries — a response is
- *         a diagnosis, not an inventory.
+ *         be removed, capped at 50 entries — a response is a diagnosis, not an
+ *         inventory.
  */
-function qs_delete_tree(string $dir, array $deferLast = []): array {
-    $report = ['ok' => false, 'files' => 0, 'dirs' => 0, 'survived' => [], 'retained' => []];
+function qs_delete_tree(string $dir): array {
+    $report = ['ok' => false, 'files' => 0, 'dirs' => 0, 'survived' => []];
     // Without a trailing separator, which would make the link checks read its target.
     $root = rtrim($dir, '/\\') === '' ? $dir : rtrim($dir, '/\\');
     // Judged from the disk, not from a stat a caller made of it, and is_dir() before
@@ -177,49 +164,7 @@ function qs_delete_tree(string $dir, array $deferLast = []): array {
         return $report;
     }
 
-    if (empty($deferLast)) {
-        $report['ok'] = qs_delete_tree_walk($dir, '', $report);
-        return $report;
-    }
-
-    // Pass 1 — everything except the deferred entries.
-    $ok = true;
-    foreach (@scandir($dir) ?: [] as $item) {
-        if ($item === '.' || $item === '..' || in_array($item, $deferLast, true)) {
-            continue;
-        }
-        if (!qs_delete_tree_entry($dir, $item, $item, $report)) {
-            $ok = false;
-        }
-    }
-
-    // Something is still there, so the deferred entries stay too.
-    if (!$ok) {
-        foreach ($deferLast as $item) {
-            if (file_exists($dir . DIRECTORY_SEPARATOR . $item)) {
-                $report['retained'][] = $item;
-            }
-        }
-        qs_delete_tree_note($report, '.');
-        return $report;
-    }
-
-    // Pass 2 — the deferred entries, then the directory itself.
-    foreach ($deferLast as $item) {
-        $path = $dir . DIRECTORY_SEPARATOR . $item;
-        if (!file_exists($path) && !is_link($path)) {
-            continue;
-        }
-        if (!qs_delete_tree_entry($dir, $item, $item, $report)) {
-            $ok = false;
-        }
-    }
-    if ($ok && @rmdir($dir)) {
-        $report['dirs']++;
-        $report['ok'] = true;
-        return $report;
-    }
-    qs_delete_tree_note($report, '.');
+    $report['ok'] = qs_delete_tree_walk($dir, '', $report);
     return $report;
 }
 
@@ -356,10 +301,10 @@ function deleteDirectory(string $dir): bool {
  * what survived is reported relative to `$dir`. An entry that is not there is
  * already removed.
  *
- * @return array{ok: bool, files: int, dirs: int, survived: string[], retained: string[]}
+ * @return array{ok: bool, files: int, dirs: int, survived: string[]}
  */
 function qs_delete_entry(string $dir, string $item): array {
-    $report = ['ok' => true, 'files' => 0, 'dirs' => 0, 'survived' => [], 'retained' => []];
+    $report = ['ok' => true, 'files' => 0, 'dirs' => 0, 'survived' => []];
     $path = $dir . DIRECTORY_SEPARATOR . $item;
     if (file_exists($path) || is_link($path)) {
         $report['ok'] = qs_delete_tree_entry($dir, $item, $item, $report);

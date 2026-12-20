@@ -1,14 +1,13 @@
 <?php
 /**
- * cache-prune.php — removes from QuickSite's four caches what each one already
+ * cache-prune.php — removes from QuickSite's three caches what each one already
  * ignores, each by its own rule: the write-rate files whose windows are over,
- * the membership repair's files past their time, and the resolver's and the
- * space measurement's entries past their expiry (and a measurement of a project
- * that is gone). One of the deployer's tools in this folder (see its README.md);
+ * and the resolver's and the space measurement's entries past their expiry (and
+ * a measurement of a project that is gone). One of the deployer's tools in this folder (see its README.md);
  * the launcher, tools.php, lists it by the three lines below.
  *
  * @qs-tool   cache-prune
- * @qs-line   Remove what the four caches already ignore, each by its own rule
+ * @qs-line   Remove what the three caches already ignore, each by its own rule
  * @qs-usage  [--dry-run] [--quiet]
  *
  *   php secure/tools/cache-prune.php              remove now
@@ -20,10 +19,6 @@
  *     (quota.php, qs_rate_file_ended()), under the lock the store's writer takes;
  *     a lock left without its file too. The writer checks, once it holds its
  *     lock, that the lock is still the file at its path (qs_rate_store_mutate()).
- *   - membership/: an account's repair file whose repair is QS_MEMBERSHIP_REPAIR_TTL
- *     (300 s) old or more (AuthManagement.php, qs_membership_repair_file_stale());
- *     never the `token`. The store takes no lock: a file written again while it was
- *     judged is kept.
  *   - resolver/: an entry past its expiry (resolverCache.php,
  *     qs_resolver_cache_entry_state()), under the entry's own lock, which its writer
  *     takes. A malformed or unreadable entry is reported and left (the
@@ -48,7 +43,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require __DIR__ . '/lib/cli.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';          // the rate store; spaceUsage.php, AuthManagement.php
+require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';          // the rate store; spaceUsage.php
 require_once SECURE_FOLDER_PATH . '/src/functions/resolverCache.php';
 
 $opts = qs_tool_options($argv ?? [], [
@@ -59,9 +54,9 @@ $opts = qs_tool_options($argv ?? [], [
     . '  php ' . basename(__FILE__) . " --dry-run    list what would go; remove nothing\n"
     . '  php ' . basename(__FILE__) . " --quiet      exit code only (for cron)\n\n"
     . "Removes from the caches what each one already ignores: write-rate files\n"
-    . "whose windows are over, membership repairs older than " . QS_MEMBERSHIP_REPAIR_TTL . " seconds (never\n"
-    . "the token), resolver entries past their expiry, and space measurements past\n"
-    . "theirs or of a project that is gone. Never a file a writer holds.\n"
+    . "whose windows are over, resolver entries past their expiry, and space\n"
+    . "measurements past theirs or of a project that is gone. Never a file a\n"
+    . "writer holds.\n"
     . "Exit code: 0 ran, 1 refused to run, 2 left something that needs a look.\n");
 
 $dryRun = $opts['dry-run'];
@@ -93,21 +88,6 @@ if (($dir = cp_store($report, 'cache/rate')) !== null) {
                 static fn($content) => $content === null ? [true, 'a lock without its rate file'] : [false, 'whose rate file is back'],
                 false, false, $dryRun));
         }
-    }
-}
-
-// ── membership/ ───────────────────────────────────────────────────────────────
-if (($dir = cp_store($report, 'cache/membership')) !== null) {
-    foreach (qs_tool_names($dir) as $name) {
-        if (!qs_membership_repair_file_is_ours($name)) {
-            continue; // the token, or not the cache's
-        }
-        $path = $dir . DIRECTORY_SEPARATOR . $name;
-        $report->add(qs_tool_rel($path), qs_tool_remove_unlocked($path, static function (string $content) use ($now) {
-            $stale = qs_membership_repair_file_stale($content, $now);
-            return $stale === null ? null
-                : ($stale ? [true, 'its repair is ' . QS_MEMBERSHIP_REPAIR_TTL . ' s old or more'] : [false, 'with a repair still standing']);
-        }, $dryRun));
     }
 }
 

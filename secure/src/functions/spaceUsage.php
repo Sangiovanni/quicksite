@@ -9,10 +9,8 @@ require_once __DIR__ . '/utilsManagement.php'; // qs_json_write
  *
  * ── Two rules make the cache safe ────────────────────────────────────────────
  *
- * 1. **The project SET is never cached.** `qs_owned_projects()` is recomputed on
- *    every call from the authoritative `members.json`, never from the copy of
- *    their projects kept beside each account, which can be stale. Resolving the
- *    set costs a few small JSON reads; only the
+ * 1. **The project SET is never cached.** `qs_owned_projects()` is asked on
+ *    every call. Resolving the set costs a small read; only the
  *    recursive directory walk is expensive, and only that is cached. So creating,
  *    deleting, importing or transferring a project is reflected IMMEDIATELY, and a
  *    stale entry can only ever make a byte count slightly old — never show you a
@@ -21,8 +19,7 @@ require_once __DIR__ . '/utilsManagement.php'; // qs_json_write
  * 2. **Entries are keyed by PROJECT, not by user.** A project's size is the same
  *    number for everyone, so one shared entry serves whoever asks
  *    (maximal hit rate, no per-user fan-out). The file is server-side only and each
- *    request reads entries solely for projects the caller owns — the same
- *    read-what-you-own discipline members.json itself uses.
+ *    request reads entries solely for projects the caller owns.
  *
  * Staleness escape hatch: the account space report accepts `refresh=true`, which bypasses
  * and rewrites the entries — that is what the dashboard's refresh control calls
@@ -45,31 +42,6 @@ const QS_SPACE_CACHE_TTL = 300;
 /** Where measured sizes live — mirrors the resolver cache convention. */
 function qs_space_cache_path(): string {
     return SECURE_FOLDER_PATH . '/cache/space';
-}
-
-/**
- * The projects the given user OWNS, always freshly resolved.
- *
- * Ownership comes from each project's own members.json (authoritative), matching
- * how listProjects filters. A project directory with no readable membership simply
- * does not appear.
- *
- * @param string $userId Resolved caller id
- * @return string[] Project ids, sorted
- */
-function qs_owned_projects(string $userId): array {
-    if ($userId === '') {
-        return [];
-    }
-    $owned = [];
-    foreach (glob(SECURE_FOLDER_PATH . '/projects/*', GLOB_ONLYDIR) ?: [] as $dir) {
-        $project = basename($dir);
-        if (isOwnerRole(getUserRoleForProject($userId, $project))) {
-            $owned[] = $project;
-        }
-    }
-    sort($owned);
-    return $owned;
 }
 
 /**

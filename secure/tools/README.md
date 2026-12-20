@@ -49,7 +49,7 @@ which reads its `php.ini` as PHP always does.
 ```
 QuickSite deployer tools
 
-  cache-prune            Remove what the four caches already ignore, each by its own rule
+  cache-prune            Remove what the three caches already ignore, each by its own rule
                          php secure/tools/tools.php cache-prune [--dry-run] [--quiet]
 
   log-prune              Remove the logs' days past their age, stray locks and vanished projects' logs
@@ -424,14 +424,12 @@ remove, or a link.
 
 ### What it does
 
-QuickSite keeps four caches under `secure/cache/`. Each one already ignores an
+QuickSite keeps three caches under `secure/cache/`. Each one already ignores an
 entry once it is past its use, but keeps its file. The prune removes, from each,
 what that cache ignores, by that cache's own rule:
 
 - `rate/`: an account's write-rate file (and its lock) once every window it counts is
   over. A file whose window is still open stays;
-- `membership/`: an account's dashboard repair once it is 300 seconds old, the time
-  the repair stands for. The `token` file is never removed;
 - `resolver/`: a data-resolver response expired for at least 30 days;
 - `space/`: a project's measured disk size past its expiry, and the measurement of a
   project that no longer exists.
@@ -472,15 +470,14 @@ C:\wamp64\bin\php\php8.4.27\php.exe secure\tools\cache-prune.php --dry-run
 QuickSite cache prune (dry run)
   engine       /var/www/site/secure
   would remove cache/rate/3f1c…e9a0.json  (its windows are over)
-  would remove cache/membership/77b2…01cd.json  (its repair is 300 s old or more)
   would remove cache/space/old-site.json  (its project is gone)
-  examined     9
-  would remove 3 (412 B)
-  kept         6 (2 with a window still open; 1 with a repair still standing; 3 not expired)
+  examined     7
+  would remove 2 (355 B)
+  kept         5 (2 with a window still open; 3 not expired)
 ```
 
-A file name in `rate/` and `membership/` is a hash of an account's id: the account
-itself is never named. **in use**, **could not judge** and **link, left** are listed
+A file name in `rate/` is a hash of an account's id: the account itself is never
+named. **in use**, **could not judge** and **link, left** are listed
 as for `log-prune`.
 
 ### On a schedule (optional)
@@ -497,78 +494,6 @@ not remove, or a link.
 
 ---
 
-## `reconcile-memberships.php` — bring every account's memberships back in line
-
-### What it does
-
-Who belongs to a project is written in that project's roster
-(`config/members.json`). Each account also keeps its own copy of its memberships,
-which the panel's project menu and invitations read. The copy can drift: a roster
-edited by hand, a write that failed, a project folder removed by hand. For every
-project, the reconcile brings each account's copy back to what the roster says, as
-the `reconcileMemberships` command does for one project:
-
-- an account the roster lists as a member, as invited, or as asking to join gets
-  that entry;
-- an entry the roster contradicts is removed;
-- a notice (a refusal, a removal, a deleted project) is kept.
-
-Then an account's entry for a project that no longer exists, member or pending,
-becomes the *deleted* notice, as deleting a project leaves it. A roster is never
-written, and a project whose roster cannot be read is not reconciled against.
-
-### When you need it
-
-After editing a roster by hand, after removing a project's folder by hand, or when
-an account's project menu shows a project it should not (or misses one it should).
-It is not a routine task: the panel repairs an account's own copy when it opens.
-
-### How to run it
-
-From the installation's root folder:
-
-```bash
-php secure/tools/reconcile-memberships.php              # reconcile now
-php secure/tools/reconcile-memberships.php --dry-run    # list what would change; write nothing
-php secure/tools/reconcile-memberships.php --quiet      # print nothing (for cron)
-php secure/tools/reconcile-memberships.php --help
-```
-
-On Windows with WAMP:
-
-```bash
-C:\wamp64\bin\php\php8.4.27\php.exe secure\tools\reconcile-memberships.php --dry-run
-```
-
-### What it prints
-
-```
-QuickSite membership reconcile (dry run)
-  engine       /var/www/site/secure
-  would change account usr_3c7d… · project shop  (pending_invite → pending_invite, its name dropped)
-  would change account usr_9a01… · project old-site  (member → deleted)
-  examined     4 projects
-  would change 2
-  kept         3 (3 already in agreement)
-```
-
-One line per account entry that changes: its status before and after, and, when the
-status stays, the part of the entry that changes. A project whose roster cannot be
-read is listed as **could not judge**.
-
-### On a schedule (optional)
-
-With cron, once a week, if you want it:
-
-```bash
-15 4 * * 0 php /path/to/secure/tools/reconcile-memberships.php --quiet
-```
-
-Exit code: `0` when it ran; `1` when it refused to run; `2` when a roster could not
-be read or the account file could not be written, each listed.
-
----
-
 ## What is not here, and why
 
 Every other store keeps itself small, so no tool prunes it:
@@ -576,6 +501,9 @@ Every other store keeps itself small, so no tool prunes it:
 - **the sign-in and registration limits** of the shipped example of the user
   interface (`secure/data/user-examples/`): one file each, pruned of what has
   expired on every write;
+- **who belongs to each project**, in the same folder: a file a project and a file a
+  person, which keep in line by themselves. To correct one by hand, see *Who belongs
+  to a project* in `docs/PROJECT_STRUCTURE.md`;
 - **builds**: one per project, replaced by the next build;
 - **exports**: a project keeps its last five; the next export removes the oldest;
 - **backups**: each backup removes the oldest beyond the number it is told to keep
