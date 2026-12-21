@@ -1270,11 +1270,11 @@ Side channel: `QS.fetch` also dispatches `qs:fetch:loaded` / `qs:fetch:error` DO
 
 **A form's submit keeps the page when its chain sends something.** On an `onsubmit` handler the renderers write `QS.prevent(event)` first when the chain holds a verb the catalogue marks `sends` (one that makes a request: `fetch`, `fetchState`, `onScrollFetchState`, `refresh`, `requestMagicLink`, `exchangeMagicLink`, `logoutServer`), or when the element is a `<form>` with no `action` of its own. Otherwise the form's own submit would leave the page while the request is out, on a `GET` with every field in the address, and the answer would be lost. `CallTransformer::submitKeepsPage()` decides it once, for the live render and a build alike, from what the node authored; on an element other than a form only the first reason is read. A form with its own `action` whose chain only acts on the page (a `toast`) goes on posting there once the chain has run. `validate` stops a submit only when the form is invalid, or when it cannot be checked (no form found): a valid form goes on. `prevent` is the verb for a link: `{{call:prevent:event}}` keeps it from leaving, and the rest of its chain runs on the page. A `GET` or `HEAD` fetch puts a form's fields in its address, so one whose `body=` source holds a password field is not sent at all, and the console says why. The form tool and `addComplexElement` refuse to make such a form: a password field in a form whose `method` is `GET` or sent by a `GET` submit, and one placed in a form whose own `method` is `GET`.
 
-#### 9.0.2 Compile-time translation resolution
+#### 9.0.2 Translation resolution when serving a page
 
-The renderer resolves translation keys at compile time so the rendered HTML carries the per-language **string**, never the key — `qs.js` at runtime has no access to translation files.
+The live renderer and the built page resolve translation keys on the server when each page is served, so the HTML carries the per-language string.
 
-Two parallel resolution paths in `CallTransformer` (`buildCallJs`):
+`CallTransformer::transformSegments()` identifies translatable arguments and `resolveSegments()` resolves them for live rendering:
 
 1. **Keyword-arg path** — a `TRANSLATABLE_KEYWORD_ARGS` const lists per-verb kwarg names; its only consumer is `fetch`'s `toastSuccessKey` / `toastErrorKey`. Pattern: `{{call:fetch:@api/ep,toastSuccessKey=form.contact.success}}` → resolved kwarg value substituted in the rendered call.
 
@@ -1578,7 +1578,7 @@ PHP and the browser runtime:
 | `window.QS_CONSENT` | the key→category map and one fingerprint per category a visitor chooses: what `qs.js` writes, reads and keeps only while its category is consented; and `asks`, whether the site asks its visitors anything, which decides whether a banner shows and whether a visitor's recorded choice is kept |
 | `qs.js` | the runtime itself |
 | theme wiring | `[data-theme-toggle]` behaviour, keyed per project |
-| `qs-api-config.js` | `window.QS_API_ENDPOINTS` |
+| `qs-api-config.js` | `window.QS_API_ENDPOINTS`. Live and built pages load this script when the compiled registry has a client API. |
 | `qs-enums.js` | `window.QS_ENUMS` |
 | `window.QS_COUNT_STRINGS` | count-sentence strings, resolved for **this page's** language |
 | `window.QS_VISITOR_WORDS` | QuickSite's own words for this page's visitor, resolved for **this page's** language: the toasts `qs.js` shows after a call and, when the theme switch is wired, its two labels |

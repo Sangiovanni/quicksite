@@ -424,6 +424,9 @@ class WorkflowManager {
                 if (isset($param['placeholderKey']) && !isset($param['placeholder'])) {
                     $param['placeholder'] = __workflow($workflow, $param['placeholderKey'], '');
                 }
+                if (isset($param['validation']['patternMessageKey']) && !isset($param['validation']['patternMessage'])) {
+                    $param['validation']['patternMessage'] = __workflow($workflow, $param['validation']['patternMessageKey'], '');
+                }
                 if (!empty($param['options']) && is_array($param['options'])) {
                     foreach ($param['options'] as &$opt) {
                         if (isset($opt['labelKey']) && !isset($opt['label'])) {

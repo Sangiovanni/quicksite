@@ -643,6 +643,7 @@
 .preview-contextual-ai-tools__param-input,
 .preview-contextual-ai-tools__param-textarea,
 .preview-contextual-ai-tools__param-select {
+    box-sizing: border-box;
     width: 100%;
     padding: 6px 8px;
     background: var(--admin-bg);
@@ -1478,6 +1479,19 @@
 
 /* A picker of templates: radio cards that wrap as the panel narrows, each with its picture (or its icon), its name and its line;
    a Preview button under the card of a template that has a built preview */
+
+.preview-contextual-ai-tools__template-search {
+    min-width: 0;
+}
+
+.preview-contextual-ai-tools__template-search input {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.preview-contextual-ai-tools__template-search [role="status"]:not([hidden]) {
+    margin-top: var(--space-xs);
+}
 
 .preview-contextual-ai-tools__template-picker {
     display: grid;

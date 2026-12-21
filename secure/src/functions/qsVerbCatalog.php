@@ -6,6 +6,8 @@
  *   - secure/management/command/listJsFunctions.php (admin picker payload)
  *   - secure/src/classes/JsonToHtmlRenderer.php    (runtime page rendering)
  *   - secure/src/classes/JsonToPhpCompiler.php     (build path)
+ *   - secure/src/classes/CallTransformer.php       (call arguments and effects)
+ *   - secure/src/functions/interactionHelpers.php (interaction validation)
  *
  * Each entry: name, signature, args, description, example, events.
  *

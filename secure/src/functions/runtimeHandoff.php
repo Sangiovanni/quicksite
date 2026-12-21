@@ -383,10 +383,11 @@ if (!function_exists('qs_runtime_handoff')) {
 
         // 6. API config, then the enum registry. Enums load even when empty so
         //    QS.enum has a table to look against instead of warning.
-        if ($contentPath !== ''
-            && file_exists($contentPath . '/scripts/qs-api-config.js')
-            && filesize($contentPath . '/scripts/qs-api-config.js') > 100) {
-            $out .= '<script src="' . $base . 'scripts/qs-api-config.js' . $v($contentPath . '/scripts/qs-api-config.js') . '"></script>';
+        $apiConfigFile = $contentPath . '/scripts/qs-api-config.js';
+        $apiConfig = $contentPath !== '' && is_file($apiConfigFile) ? @file_get_contents($apiConfigFile) : false;
+        // The compiled registry is a JSON object. A quoted key after its opening brace names a client API.
+        if (is_string($apiConfig) && preg_match('/^window\.QS_API_ENDPOINTS\s*=\s*\{\s*"/m', $apiConfig) === 1) {
+            $out .= '<script src="' . $base . 'scripts/qs-api-config.js' . $v($apiConfigFile) . '"></script>';
         }
         if ($contentPath !== '' && file_exists($contentPath . '/scripts/qs-enums.js')) {
             $out .= '<script src="' . $base . 'scripts/qs-enums.js' . $v($contentPath . '/scripts/qs-enums.js') . '"></script>';

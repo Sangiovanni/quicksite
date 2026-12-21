@@ -835,6 +835,37 @@ window.QuickSiteUtils = (function() {
     // Initialize on Load
     // ============================================
 
+    /** Show an inline alert, or clear it when no message is supplied. */
+    function setInlineMessage(id, message) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.textContent = message ?? '';
+        box.hidden = message === undefined;
+    }
+
+    /** Toggle a password and keep its button and icons in step with the field. */
+    function togglePassword(button, input, eye, eyeOff, wordPrefix) {
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        if (eye) eye.style.display = reveal ? 'none' : '';
+        if (eyeOff) eyeOff.style.display = reveal ? '' : 'none';
+        const label = QSPanelWords.t(wordPrefix + (reveal ? '.hidePassword' : '.showPassword'));
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+        input.focus();
+    }
+
+    /** Bind the password controls drawn on the sign-in and account creation pages. */
+    function bindPasswordToggles() {
+        document.querySelectorAll('[data-password-toggle]').forEach(button => {
+            const input = document.getElementById(button.dataset.passwordToggle);
+            const eye = button.querySelector('[data-eye="show"]');
+            const eyeOff = button.querySelector('[data-eye="hide"]');
+            if (!input || !eye || !eyeOff) return;
+            button.addEventListener('click', () => togglePassword(button, input, eye, eyeOff, 'login'));
+        });
+    }
+
     // Load preferences on module init
     loadPreferences();
 
@@ -872,6 +903,9 @@ window.QuickSiteUtils = (function() {
 
         // Toast Notifications
         showToast,
+        setInlineMessage,
+        togglePassword,
+        bindPasswordToggles,
         
         // Dialogs
         confirm,

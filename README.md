@@ -341,7 +341,7 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
    > line with it. **Two server blocks?** Add the same line to the public one
    > as well — that is the block the client's bytes arrive at.
    >
-   > Apache needs nothing here: `LimitRequestBody` is unlimited by default.
+   > Apache’s `LimitRequestBody` defaults to 1 GiB from 2.4.54 and is unlimited on earlier releases. Keep it above PHP’s `post_max_size` when configuring this limit.
 
    **Both the routes and the named location are required.** Project pages
    would still render without `@quicksite_project`, but every stylesheet, script

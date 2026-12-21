@@ -93,7 +93,7 @@
             "labelKey": "workflows.specs.startFromTemplate.params.phone.label",
             "helpKey": "workflows.specs.startFromTemplate.params.phone.help",
             "condition": "chosen.template && chosen.template.asks.indexOf('phone') !== -1",
-            "validation": { "pattern": "\\+?[0-9][0-9 .()/-]{4,24}" }
+            "validation": { "pattern": "\\+?[0-9][0-9 .()/-]{4,24}", "patternMessageKey": "workflows.specs.startFromTemplate.params.phone.patternMessage" }
         },
         {
             "id": "email",
@@ -101,7 +101,7 @@
             "labelKey": "workflows.specs.startFromTemplate.params.email.label",
             "helpKey": "workflows.specs.startFromTemplate.params.email.help",
             "condition": "chosen.template && chosen.template.asks.indexOf('email') !== -1",
-            "validation": { "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+", "maxLength": 120 }
+            "validation": { "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+", "maxLength": 120, "patternMessageKey": "workflows.specs.startFromTemplate.params.email.patternMessage" }
         },
         {
             "id": "address",
@@ -117,7 +117,7 @@
             "labelKey": "workflows.specs.startFromTemplate.params.bookingUrl.label",
             "helpKey": "workflows.specs.startFromTemplate.params.bookingUrl.help",
             "condition": "chosen.template && chosen.template.asks.indexOf('bookingUrl') !== -1",
-            "validation": { "pattern": "https?://[^\\s\"<>]+", "maxLength": 300 }
+            "validation": { "pattern": "https?://[^\\s\"<>]+", "maxLength": 300, "patternMessageKey": "workflows.specs.startFromTemplate.params.bookingUrl.patternMessage" }
         }
     ],
     "dataRequirements": [

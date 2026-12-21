@@ -1,40 +1,14 @@
 <?php
 /**
- * OPcache invalidation — the single application point.
+ * Invalidate cached PHP configuration so the next require reads the current
+ * settings. QuickSite writes project configuration and routes, and reads
+ * deployment settings such as the operator's roles.php.
  *
- * QuickSite keeps configuration in PHP files it also WRITES, or an operator edits:
- * `environment.php`'s config, `cors.php`, a project's `config.php` and `routes.php`.
- * Every one of those is read back with `require`, and
- * `require` on a cached file returns what was COMPILED, not what is on disk.
+ * Force invalidation so the change takes effect regardless of timestamp
+ * validation. Invalidation is best effort because OPcache availability and
+ * the cache shared with the reader depend on the PHP process.
  *
- * ⚠ THE STALE DIRECTION IS THE DANGEROUS ONE. An operator turning the console
- * OFF, or moving an install from development BACK to production, is closing a
- * control — and the closed state is exactly the one the cache withholds. With
- * PHP's defaults that is a two-second window, which is already wrong for a
- * control somebody is deliberately closing. On a production install running
- * `opcache.validate_timestamps=0` — a normal tuning — it never lets go at all
- * short of a restart. Measured on a switch of this shape: writing it to false
- * and immediately re-rendering still showed the control it closed, while
- * DELETING the file worked, because absence is a filesystem question and
- * `require` is a compiled one.
- *
- * So every call passes force=true, and every call is best-effort: OPcache may
- * be absent (the CLI usually has it off), disabled, or — for a file another
- * process will read — in a different php-fpm pool, since OPcache memory is
- * per-pool. Free when the pool is shared, harmless when it is not. Callers that
- * care whether it happened read the return value; most correctly do not.
- *
- * WHY ONE FUNCTION. The same four lines were inlined at more than twenty sites
- * across commands, `src/functions/` and `src/classes/` — some suppressed, some
- * not — and the reasoning above lived in three of them and nowhere else
- * One home, one behaviour, one place to change if a future
- * PHP alters the semantics.
- *
- * WHY `src/functions/` AND NOT `utilsManagement.php`: `environment.php` is one
- * of its callers and travels into a production build, which carries only a
- * handful of files. utilsManagement.php does not travel, so putting this there
- * would make every built site fatal on its first environment read. This file is
- * in build.php's `$functionFiles` for the same reason.
+ * The environment loader uses this helper in live installations and builds.
  */
 
 if (!function_exists('qs_opcache_invalidate')) {

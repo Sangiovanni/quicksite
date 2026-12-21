@@ -17627,3 +17627,15 @@ preview would leave two to close.
 **Alternatives considered**: Keeping the copy beside the dialog (two ways to the same site, one of them unasked). Opening the dialog by itself at the first sign-in (it stands in front of a page nobody has seen yet).
 
 **Source**: the 1.0.0 line. Code: `secure/user-examples/classes/AccountsAndSessions.php`, `secure/user-examples/classes/Implementation.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md).
+
+---
+
+### The command log keeps of an address its scheme, its server and its path (locked 2026-12-21)
+
+**Decision**: An address a person types in a command's parameter (`uploadAsset`'s `url`, an API's `baseUrl`, the sitemap's base and extra addresses, a privacy page's server, policy and notice addresses: `QS_LOG_ADDRESS_PARAMETERS`) is recorded in the command log as its scheme, its server with its port and its path, followed by the parts left out when there were some: `https://example.com/a.png [left out: credentials, query]`. A name and a password before the server, the query and the fragment are left out. The address is read with the whitespace around it removed, and the cut fails closed: something is kept only when a server is found in it. An address that names a scheme and no server, a text with no server that holds an `@` anywhere, or one PHP cannot read as an address, is recorded `[address left out]`; a text with no server and no `@` is one of the site's paths, kept. The same cut applies to the body and to the query string, before the secret parameters and the key-name rule.
+
+**Reasoning**: An address can carry a name and a password, or a key in its query, and whoever may read the project's History would read them. The log's other filters look at the names of fields, so they cannot see inside a value. What an auditor wants of an address, which server was asked and for what, is its server and its path, and saying what was left out keeps the entry honest about what was sent.
+
+**Alternatives considered**: The address recorded whole (what is inside it is read by everybody who reads the History). The address left out of the log (an upload says no longer where its file came from, nor an API where it points). The server alone (the path is what names the file or the version an author chose). Every text of every body scanned for something that reads as an address (a page's links and texts are site content, whose log would change for every command). A text with no server kept but for a name before an `@` in its first segment (a space before the address, or a character no scheme holds, kept a password whole).
+
+**Source**: the 1.0.0 line, at the merge of the small items' second batch. Code: `secure/src/functions/LoggingManagement.php` (`qs_log_address()`, `qs_log_reduce_address_parameters()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*What is recorded, and what is stripped*).

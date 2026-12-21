@@ -831,21 +831,23 @@ window.PreviewTranslation = (function () {
     }
 
     function _formatMultiLangDeleteError(failures, total) {
-        if (total === 1 || failures.length === 1) {
-            // Single-call or single-failure case → plain "Failed to delete" line.
-            var first = failures[0];
-            var label = total > 1
-                ? '[' + first.lang.toUpperCase() + '] ' + first.error
-                : first.error;
-            return QSPanelWords.t('preview.translationDeleteError', { error: label });
+        if (total === 1) {
+            return QSPanelWords.t('preview.translationDeleteError', { error: failures[0].error });
         }
-        // Here {total} is two languages or more, so the word is always plural.
+        var list = QSSiteWords.current();
+        var colon = QSPanelWords.t('common.join.colon');
+        var details = failures.map(function (f) {
+            var code = f.lang === 'default' && list ? list.defaultLanguage : f.lang;
+            var name = (list && list.names[code]) || QSPanelWords.languageName(code) || code;
+            return name + colon + ' ' + f.error;
+        });
+        if (details.length === 1) {
+            return QSPanelWords.t('preview.translationDeleteError', { error: details[0] });
+        }
         return QSPanelWords.t('preview.translationDeleteMultiError', {
             n: QSPanelWords.number(failures.length),
             total: QSPanelWords.number(total),
-            details: failures.map(function (f) {
-                return f.lang.toUpperCase() + ': ' + f.error;
-            }).join(' | ')
+            details: details.join(QSPanelWords.t('common.join.semicolon'))
         });
     }
 

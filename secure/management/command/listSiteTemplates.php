@@ -32,13 +32,15 @@ foreach ($workflow['parameters'] ?? [] as $parameter) {
         $templates = $parameter['templates'];
         continue;
     }
+    $validation = $parameter['validation'] ?? null;
+    unset($validation['patternMessageKey']);
     $fields[] = [
         'id' => $parameter['id'],
         'type' => $parameter['type'],
         'label' => $parameter['label'] ?? $parameter['id'],
         'help' => $parameter['help'] ?? '',
         'placeholder' => $parameter['placeholder'] ?? '',
-        'validation' => $parameter['validation'] ?? null,
+        'validation' => $validation,
     ];
 }
 

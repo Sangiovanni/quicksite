@@ -28,6 +28,7 @@ window.QUICKSITE_CONFIG.quicksiteVersion = <?= qs_inline_script_json(qs_local_ve
     'settings.ai.defaultProvider', 'settings.ai.storage', 'settings.ai.storagePersistent', 'settings.ai.storageSession',
     'settings.ai.noneConfigured', 'settings.ai.addApiKey', 'settings.ai.runWithoutStoppingOn', 'settings.ai.runWithoutStoppingOff',
 ]) ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/pages/ai/lib/connections-store.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/ai/lib/connections-store.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/settings.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/settings.js') ?>"></script>
 
 <div class="admin-page-header">

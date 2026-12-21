@@ -16,21 +16,8 @@ require_once __DIR__ . '/../functions/environment.php';
 /**
  * EVERY RESPONSE CARRIES ITS OWN MESSAGE. There is no default and no fallback.
  *
- * There used to be a registry mapping (status, code) to a default message, so
- * that `create(400, 'validation.required')` could answer "Required parameter
- * missing" on its own. It failed at both halves of its job:
- *
- *   - It was never the message anyone wanted. All 1417 call sites in the engine
- *     pass their own withMessage(), because a useful message names the field,
- *     the file or the limit — which a table keyed on a code cannot know.
- *   - It covered a small and shrinking fraction of what the engine actually
- *     emits. Measured before its removal: 99 distinct (status, code) pairs
- *     unregistered, logging 65,498 "Unregistered response code" lines — 82% of
- *     an 8 MB error log, and every one of them describing a response that was
- *     already correct because the caller had supplied its own message.
- *
- * So the fallback existed to be unused, and the warning existed to fire on
- * responses that were fine. Both are gone, and the message is now MANDATORY.
+ * The caller supplies the sentence through withMessage() so it can name the
+ * field, file or limit specific to the response.
  *
  * "Mandatory" is enforced twice, because neither mechanism covers the other's
  * blind spot:

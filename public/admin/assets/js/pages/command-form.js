@@ -424,10 +424,7 @@ const FIELD_PICKERS = {
     createSnippet:    { kind: 'enum', param: 'category', values: 'snippetCategory', defaultValue: 'other' },
 
     // --- The storage and privacy registries ---------------------------------
-    // Each list comes from a read every role that may run these commands holds:
-    // listStorageItems and getPrivacyStatus are config.read, the four commands
-    // privacy.manage, and every role granted privacy.manage (editor and up) also
-    // holds config.read. So a picker never shows its user what they cannot read.
+    // The registry picker uses a list where the role can read it, or the form's text field.
     // An id that must exist is a dropdown; setCollectedDatum CREATES or edits, so
     // its id is the existing ones as suggestions, with free entry. The language a
     // description is read or written in is one the project has; left blank, the
@@ -878,7 +875,8 @@ function _initCommandPicker(form, cfg) {
         placeholder: QSPanelWords.t('commandForm.select.allCommands'),
         sentinelText: QSPanelWords.t('commandForm.select.commandCustom'),
         sentinelHint: QSPanelWords.t('commandForm.select.commandCustomHint'),
-        inputPlaceholder: QSPanelWords.t('commandForm.select.commandCustomPlaceholder')
+        inputPlaceholder: QSPanelWords.t('commandForm.select.commandCustomPlaceholder'),
+        emptyChoice: true
     });
     if (!built) return;
     (window.QS_COMMAND_GROUPS || []).forEach(group => {
@@ -1133,6 +1131,9 @@ async function _initSnippetSelect(form, cfg) {
  */
 async function _initRegistryPicker(form, cfg) {
     const storage = cfg.source === 'storageItems';
+    const listCommand = storage ? 'listStorageItems' : 'getPrivacyStatus';
+    if (!QuickSiteAdmin.canRun(listCommand)) return;
+
     const placeholder = QSPanelWords.t(storage ? 'commandForm.select.storageItem' : 'commandForm.select.collectedDatum');
 
     let select;
@@ -1155,7 +1156,7 @@ async function _initRegistryPicker(form, cfg) {
 
     const rows = async () => {
         try {
-            const res = await QuickSiteAdmin.apiRequest(storage ? 'listStorageItems' : 'getPrivacyStatus', 'GET');
+            const res = await QuickSiteAdmin.apiRequest(listCommand, 'GET');
             const data = (res && res.ok && res.data && res.data.data) || {};
             const list = (storage ? data.items : data.collectedData) || [];
             return list.filter(row => row && row.id !== undefined && row.id !== '').map(row => ({
@@ -5383,16 +5384,8 @@ document.addEventListener('click', function (e) {
     if (!btn) return;
     const input = document.getElementById(btn.getAttribute('data-password-toggle'));
     if (!input) return;
-    const reveal = input.type === 'password';
-    input.type = reveal ? 'text' : 'password';
-    const eye = btn.querySelector('[data-eye]');
-    const eyeOff = btn.querySelector('[data-eye-off]');
-    if (eye) eye.style.display = reveal ? 'none' : '';
-    if (eyeOff) eyeOff.style.display = reveal ? '' : 'none';
-    const label = QSPanelWords.t(reveal ? 'commandForm.field.hidePassword' : 'commandForm.field.showPassword');
-    btn.setAttribute('aria-label', label);
-    btn.setAttribute('title', label);
-    input.focus();
+    QuickSiteUtils.togglePassword(btn, input, btn.querySelector('[data-eye]'),
+        btn.querySelector('[data-eye-off]'), 'commandForm.field');
 });
 
 function renderCommandDocs(doc) {

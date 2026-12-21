@@ -165,8 +165,8 @@ function qs_upload_limits(): array
  * so an nginx deployment refuses uploads QuickSite advertises as fine, and does
  * it in the one way that hides the reason: nginx answers **413 with its own
  * HTML error page before PHP runs at all**, so no QuickSite code executes and
- * nothing in the response is JSON. Apache's `LimitRequestBody` defaults to
- * unlimited, which is why an Apache install cannot reproduce it.
+ * returns HTML. Apache's `LimitRequestBody` defaults to 1 GiB from 2.4.54,
+ * and is unlimited on earlier releases.
  *
  * The value is DERIVED, never written down. `post_max_size` is the directive
  * that bounds a whole request body — the same thing `client_max_body_size`

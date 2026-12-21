@@ -20,8 +20,6 @@
 
     // AI Storage Keys
     const AI_STORAGE_KEYS = {
-        keysV2: QuickSiteStorageKeys.aiKeysV2,
-        defaultProvider: QuickSiteStorageKeys.aiDefaultProvider,
         persist: QuickSiteStorageKeys.aiPersist,
         autoExecute: QuickSiteStorageKeys.aiAutoExecute
     };
@@ -92,27 +90,20 @@
         // "Run without stopping" is off until switched on (the AI tools runner reads it the same way).
         if (autoExecuteEl) autoExecuteEl.checked = localStorage.getItem(AI_STORAGE_KEYS.autoExecute) === 'true';
         
-        // Check for configured providers
-        const storedData = storage.getItem(AI_STORAGE_KEYS.keysV2);
-        const defaultProvider = storage.getItem(AI_STORAGE_KEYS.defaultProvider);
-        
-        if (storedData && defaultProvider) {
-            try {
-                const providers = JSON.parse(storedData);
-                const providerCount = Object.keys(providers).length;
-                const defaultName = providers[defaultProvider]?.name || defaultProvider;
-                
-                _replace(container, _renderDefinitionList([
-                    [QSPanelWords.t('settings.ai.status'), _renderBadge(QSPanelWords.t('settings.ai.configured'))],
-                    [QSPanelWords.t('settings.ai.providers'), QSPanelWords.count('settings.ai.providersConfiguredCount', providerCount)],
-                    [QSPanelWords.t('settings.ai.defaultProvider'), defaultName],
-                    [QSPanelWords.t('settings.ai.storage'), QSPanelWords.t(persist
-                        ? 'settings.ai.storagePersistent'
-                        : 'settings.ai.storageSession')]
-                ]));
-            } catch (e) {
-                showMuted(container, QSPanelWords.t('settings.ai.noneConfigured'));
-            }
+        const connections = window.QSConnectionsStore;
+        try { connections.migrateFromV2(); } catch (_e) { /* storage may be unavailable */ }
+        const store = connections.loadStore();
+
+        if (store.connections.length) {
+            const active = store.connections.find(connection => connection.id === store.defaultConnectionId);
+            _replace(container, _renderDefinitionList([
+                [QSPanelWords.t('settings.ai.status'), _renderBadge(QSPanelWords.t('settings.ai.configured'))],
+                [QSPanelWords.t('settings.ai.providers'), QSPanelWords.count('settings.ai.providersConfiguredCount', store.connections.length)],
+                [QSPanelWords.t('settings.ai.defaultProvider'), active?.name || '—'],
+                [QSPanelWords.t('settings.ai.storage'), QSPanelWords.t(persist
+                    ? 'settings.ai.storagePersistent'
+                    : 'settings.ai.storageSession')]
+            ]));
         } else {
             QSDom.clear(container);
             container.appendChild(QSDom.el('p', {

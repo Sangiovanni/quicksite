@@ -47,6 +47,70 @@
         return kinds;
     }
 
+    /** Text as the template and workflow searches compare it. */
+    function foldSearch(text) {
+        return String(text || '').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+    }
+
+    function searchWords(text) {
+        return foldSearch(text).split(/\s+/).filter(Boolean);
+    }
+
+    function matchesSearch(text, words) {
+        return words.every(function (word) { return text.includes(word); });
+    }
+
+    /**
+     * Filter a grid in place so its selected radio and its preview controls keep their state. A card options.keep
+     * names (the one chosen) stays shown whatever is typed. The line under the field says how many templates match,
+     * or that none does, to the eye and to a screen reader (role status); it is empty while nothing is typed.
+     */
+    function createSearch(grid, options) {
+        var input = document.createElement('input');
+        input.type = 'search';
+        input.className = 'admin-input';
+        input.placeholder = options.word('workflowsTemplateSearch');
+        input.setAttribute('aria-label', input.placeholder);
+        var status = document.createElement('p');
+        status.className = 'preview-contextual-ai-tools__param-help';
+        status.setAttribute('role', 'status');
+        status.hidden = true;
+        var element = document.createElement('div');
+        element.className = 'preview-contextual-ai-tools__template-search';
+        element.append(input, status);
+
+        function refresh() {
+            var words = searchWords(input.value);
+            var found = 0;
+            grid.querySelectorAll('.preview-contextual-ai-tools__template-card').forEach(function (card) {
+                var match = (!options.allow || options.allow(card)) && matchesSearch(card.dataset.templateSearch, words);
+                if (match && card.dataset.template) found++;
+                card.hidden = !match && !(options.keep && options.keep(card));
+            });
+            grid.querySelectorAll('.preview-contextual-ai-tools__template-kind').forEach(function (kind) {
+                kind.hidden = !kind.querySelector('.preview-contextual-ai-tools__template-card:not([hidden])');
+            });
+            // A blank card counts for nothing: it is no template.
+            var said = words.length === 0 ? ''
+                : found === 0 ? options.word('workflowsTemplateSearchEmpty')
+                : QSPanelWords.count('preview.workflowsTemplateSearchFound', found);
+            if (status.textContent !== said) status.textContent = said;
+            status.hidden = said === '';
+        }
+
+        input.addEventListener('input', refresh);
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') event.preventDefault();
+            if (event.key === 'Escape' && input.value !== '') {
+                event.preventDefault();
+                event.stopPropagation();
+                input.value = '';
+                refresh();
+            }
+        });
+        return { element: element, input: input, refresh: refresh };
+    }
+
     /**
      * One template's card: a radio whose label holds its picture (or its icon), its name and what the page adds, then its
      * Preview button when it has a built preview.
@@ -60,6 +124,7 @@
         var card = document.createElement('div');
         card.className = 'preview-contextual-ai-tools__template-card';
         card.dataset.template = template.id;
+        card.dataset.templateSearch = foldSearch([template.title || template.id, template.description, options.kindLabel].join(' '));
         var picked = options.value === template.id;
         card.classList.toggle('preview-contextual-ai-tools__template-card--chosen', picked);
 
@@ -321,7 +386,7 @@
                 try {
                     var re = new RegExp('^(?:' + v.pattern + ')$');
                     if (!re.test(value)) {
-                        msgs.push(_t('aiToolsValidationPattern'));
+                        msgs.push(v.patternMessage || _t('aiToolsValidationPattern'));
                     }
                 } catch (e) {
                     console.warn('[TemplatePicker] invalid pattern in workflow:', v.pattern, e);
@@ -344,5 +409,5 @@
         return msgs;
     }
 
-    window.QSTemplatePicker = { groupKinds, renderCard, openPreview, previewInside, languageOverlap, isVisible, validateParam };
+    window.QSTemplatePicker = { foldSearch, searchWords, matchesSearch, createSearch, groupKinds, renderCard, openPreview, previewInside, languageOverlap, isVisible, validateParam };
 }());

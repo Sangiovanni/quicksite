@@ -13,28 +13,6 @@
     'use strict';
 
     // ============================================================
-    // The alert
-    // ============================================================
-
-    function alertBox() {
-        return document.getElementById('register-alert');
-    }
-
-    function show(message) {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = message;
-        box.hidden = false;
-    }
-
-    function clear() {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = '';
-        box.hidden = true;
-    }
-
-    // ============================================================
     // The username notice: how long the browser keeps the username
     // ============================================================
 
@@ -43,29 +21,6 @@
         if (!body) return;
         body.textContent = QSPanelWords.t('register.usernameNotice.body', {
             hours: window.QuickSiteAPI.assignedLogin.hours,
-        });
-    }
-
-    // ============================================================
-    // Show / hide a password: each button names the input it reveals
-    // ============================================================
-
-    function setupPasswordToggles() {
-        document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
-            var input = document.getElementById(btn.getAttribute('data-password-toggle'));
-            var eye = btn.querySelector('[data-eye="show"]');
-            var eyeOff = btn.querySelector('[data-eye="hide"]');
-            if (!input || !eye || !eyeOff) return;
-            btn.addEventListener('click', function () {
-                var reveal = input.type === 'password';
-                var label = QSPanelWords.t(reveal ? 'login.hidePassword' : 'login.showPassword');
-                input.type = reveal ? 'text' : 'password';
-                eye.style.display = reveal ? 'none' : '';
-                eyeOff.style.display = reveal ? '' : 'none';
-                btn.setAttribute('aria-label', label);
-                btn.setAttribute('title', label);
-                input.focus();
-            });
         });
     }
 
@@ -90,11 +45,10 @@
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             if (busy) return;
-            clear();
 
             var password = passwordEl ? passwordEl.value : '';
             if (password !== (confirmEl ? confirmEl.value : '')) {
-                show(QSPanelWords.t('register.passwordMismatch'));
+                QuickSiteUtils.setInlineMessage('register-alert', QSPanelWords.t('register.passwordMismatch'));
                 return;
             }
 
@@ -111,18 +65,22 @@
                     window.location.href = window.QUICKSITE_CONFIG.adminBase + '/login';
                     return;
                 }
-                show(window.QuickSiteAPI.doorSays(result));
                 settle();
+                QuickSiteUtils.setInlineMessage('register-alert', window.QuickSiteAPI.doorSays(result));
             }).catch(function () {
-                show(QSPanelWords.t('common.error'));
                 settle();
+                QuickSiteUtils.setInlineMessage('register-alert', QSPanelWords.t('common.error'));
             });
+            // The messages after the request: the page works even when the shared helpers did not load.
+            QuickSiteUtils.setInlineMessage('register-alert');
         });
     }
 
+    // The form first, then the password's buttons: a page whose shared helpers (core/utils.js) did not load still
+    // creates the account.
     document.addEventListener('DOMContentLoaded', function () {
         fillUsernameNotice();
-        setupPasswordToggles();
         setupRegister();
+        QuickSiteUtils.bindPasswordToggles();
     });
 })();

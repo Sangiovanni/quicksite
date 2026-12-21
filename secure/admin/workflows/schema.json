@@ -213,6 +213,8 @@
               "minLength": { "type": "integer", "description": "Minimum character count for text/textarea params" },
               "maxLength": { "type": "integer", "description": "Maximum character count for text/textarea params" },
               "pattern": { "type": "string", "description": "Regex (JS) the value must match (text params)" },
+              "patternMessage": { "type": "string", "description": "Message shown when the pattern does not match" },
+              "patternMessageKey": { "type": "string", "description": "Translation key for the pattern mismatch message" },
               "min": { "type": "number", "description": "Minimum value for number params" },
               "max": { "type": "number", "description": "Maximum value for number params" },
               "minItems": { "type": "integer", "description": "Minimum number of selected items for tag-select params. Validation is skipped when the param's own `condition` evaluates false (param is hidden)." },

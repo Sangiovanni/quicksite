@@ -123,8 +123,8 @@ function validateAndDeleteAsset(string $filename, AssetMetadataManager $metaMana
     }
 
     // Delete the file
-    if (!unlink($filePath)) {
-        return ['success' => false, 'filename' => $filename, 'category' => $category, 'error' => 'Failed to delete file'];
+    if (!@unlink($filePath)) {
+        return ['success' => false, 'filename' => $filename, 'category' => $category, 'error' => 'Failed to delete file', 'serverFailure' => true];
     }
 
     // The mirror — remove the project-folder copy too. Deleting while editing the
@@ -187,8 +187,11 @@ if ($singleFilename !== null) {
     $result = validateAndDeleteAsset($singleFilename, $metaManager);
 
     if (!$result['success']) {
-        $status = str_contains($result['error'], 'not found') ? 404 : 400;
-        $code = str_contains($result['error'], 'not found') ? 'asset.not_found' : 'validation.invalid_format';
+        [$status, $code] = match (true) {
+            !empty($result['serverFailure']) => [500, 'server.file_delete_failed'],
+            $result['error'] === 'File not found' => [404, 'asset.not_found'],
+            default => [400, 'validation.invalid_format'],
+        };
         ApiResponse::create($status, $code)
             ->withMessage($result['error'])
             ->withData(['filename' => $result['filename'], 'category' => $result['category'] ?? null])
@@ -223,6 +226,7 @@ if ($singleFilename !== null) {
 // === Batch mode ===
 $deleted = [];
 $failed = [];
+$serverFailures = 0;
 $listChanged = false;
 $faviconFailed = false;
 
@@ -233,6 +237,9 @@ foreach ($filenamesToDelete as $fname) {
         $listChanged = $listChanged || $result['listChanged'];
         $faviconFailed = $faviconFailed || $result['faviconFailed'];
     } else {
+        if (!empty($result['serverFailure'])) {
+            $serverFailures++;
+        }
         $failed[] = ['filename' => $result['filename'], 'error' => $result['error']];
     }
 }
@@ -260,7 +267,8 @@ if ($notSaved !== []) {
 }
 
 if ($totalDeleted === 0) {
-    ApiResponse::create(400, 'operation.failed')
+    $allServerFailures = $serverFailures === $totalFailed;
+    ApiResponse::create($allServerFailures ? 500 : 400, $allServerFailures ? 'server.file_delete_failed' : 'operation.failed')
         ->withMessage("No files were deleted ({$totalFailed} failed)")
         ->withData(['deleted' => [], 'failed' => $failed])
         ->send();

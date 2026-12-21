@@ -68,6 +68,7 @@ window.QSNewProject = (function () {
     let inside = null;      // the preview shown (previewInside())
     let backTo = null;      // what takes the focus when the preview goes
 
+    let templateSearch = null;
     let catalogue = null;   // listSiteTemplates' answer, its templates in the cards' order: read once
     let tongues = null;     // getLanguageList's answer: read once
     let reading = null;     // the two being read
@@ -258,6 +259,8 @@ window.QSNewProject = (function () {
     function drawBlankCard() {
         const blank = { id: BLANK, title: say('blank'), icon: '+', picture: null, preview: null };
         el('cards').replaceChildren(QSTemplatePicker.renderCard(blank, cardOptions()));
+        templateSearch.input.value = '';
+        templateSearch.refresh();
         sayChoice();
     }
 
@@ -265,7 +268,11 @@ window.QSNewProject = (function () {
         const cards = el('cards');
         if (cards.children.length > 1) return;
         const options = cardOptions();
-        cards.append(...catalogue.templates.map((template) => QSTemplatePicker.renderCard(template, options)));
+        const labels = new Map(catalogue.kinds.map((kind) => [kind.value, kind.label]));
+        cards.append(...catalogue.templates.map((template) => QSTemplatePicker.renderCard(template, {
+            ...options, kindLabel: labels.get(template.kind) || sharedWord('workflowsTemplateKindOther')
+        })));
+        templateSearch.refresh();
     }
 
     function choose(id, card) {
@@ -273,6 +280,7 @@ window.QSNewProject = (function () {
         el('cards').querySelectorAll('.preview-contextual-ai-tools__template-card').forEach((one) => {
             one.classList.toggle('preview-contextual-ai-tools__template-card--chosen', one === card);
         });
+        templateSearch.refresh();
         sayChoice();
         refuse('');
         showLanguageProblem();
@@ -1039,6 +1047,11 @@ window.QSNewProject = (function () {
     function bind() {
         box = document.getElementById('new-project');
         if (!box) return;
+        templateSearch = QSTemplatePicker.createSearch(el('cards'), {
+            word: sharedWord,
+            keep: (card) => card.dataset.template === BLANK || card.dataset.template === draft.choice?.id
+        });
+        el('cards').before(templateSearch.element);
         const select = el('language');
         const placeholder = QSPanelWords.t('dashboard.projects.languagePlaceholder');
         QSDom.setSelectPlaceholder(select, placeholder);

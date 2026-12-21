@@ -2310,18 +2310,18 @@
             "autoExecuteCaution": "(use with caution)",
             "status": "Status",
             "configured": "Configured",
-            "providers": "Providers",
-            "defaultProvider": "Default Provider",
+            "providers": "Connections",
+            "defaultProvider": "Default Connection",
             "storage": "Storage",
             "storagePersistent": "Persistent (localStorage)",
             "storageSession": "Session only (cleared on tab close)",
-            "noneConfigured": "No AI providers configured",
-            "addApiKey": "Add API Key",
+            "noneConfigured": "No AI connections configured",
+            "addApiKey": "Add a Connection",
             "runWithoutStoppingOn": "Run without stopping: on",
             "runWithoutStoppingOff": "Run without stopping: off",
             "providersConfiguredCount": {
-                "one": "{count} provider configured",
-                "other": "{count} providers configured"
+                "one": "{count} connection configured",
+                "other": "{count} connections configured"
             }
         },
         "permissions": {
@@ -2786,11 +2786,13 @@
                     },
                     "phone": {
                         "label": "Phone number",
-                        "help": "Shown on the site, and called by its Call buttons. Digits, spaces and a leading + only. Left empty, the template's sample number."
+                        "help": "Shown on the site, and called by its Call buttons. Digits, spaces and a leading + only. Left empty, the template's sample number.",
+                        "patternMessage": "Enter a phone number such as +1 202 555 0142."
                     },
                     "email": {
                         "label": "E-mail address",
-                        "help": "Shown on the site, and written to by its e-mail links. Left empty, the template's sample address."
+                        "help": "Shown on the site, and written to by its e-mail links. Left empty, the template's sample address.",
+                        "patternMessage": "Enter an e-mail address such as name@example.com."
                     },
                     "address": {
                         "label": "Address",
@@ -2798,7 +2800,8 @@
                     },
                     "bookingUrl": {
                         "label": "Booking or ordering link",
-                        "help": "Where the template's main button leads (book, order, join): the page of the service you use, starting with https://. Left empty, a sample link."
+                        "help": "Where the template's main button leads (book, order, join): the page of the service you use, starting with https://. Left empty, a sample link.",
+                        "patternMessage": "Enter a link starting with http:// or https://, such as https://example.com/book."
                     }
                 }
             },
@@ -2969,6 +2972,12 @@
         "workflowsTemplateKinds": "Show",
         "workflowsTemplateKindAll": "All",
         "workflowsTemplateKindOther": "Other",
+        "workflowsTemplateSearch": "Search templates…",
+        "workflowsTemplateSearchEmpty": "No templates match your search.",
+        "workflowsTemplateSearchFound": {
+            "one": "{count} template found.",
+            "other": "{count} templates found."
+        },
         "workflowsTemplateKindCount": "{name} ({count})",
         "workflowsTemplatePreviewOutside": "This link is switched off in the preview. On your site, it works.",
         "workflowsFactNoAi": "No AI",

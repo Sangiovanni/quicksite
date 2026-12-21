@@ -135,6 +135,28 @@ const QS_LOG_SKIP_BODY_COMMANDS = [
 ];
 
 /**
+ * The parameters a person types an address in, per command: the log keeps of
+ * each address its scheme, its server with its port, and its path alone
+ * (qs_log_address()), in the body and in the query string alike.
+ *
+ * An address can carry a name and a password before its server, and a key in
+ * its query or its fragment; whoever reads the project's History would read
+ * them. The secret filters below look at the names of fields, never inside a
+ * value, so they cannot see one there.
+ *
+ * A NEW COMMAND THAT TAKES AN ADDRESS a person types lists the parameter here.
+ */
+const QS_LOG_ADDRESS_PARAMETERS = [
+    'uploadAsset'        => ['url'],
+    'addApi'             => ['baseUrl'],
+    'editApi'            => ['baseUrl'],
+    'getSiteMap'         => ['baseUrl'],
+    'setSiteMapConfig'   => ['baseUrl', 'customUrls'],
+    'setPrivacyHost'     => ['host', 'privacyUrl'],
+    'setPrivacyOperator' => ['noticeUrl'],
+];
+
+/**
  * Global-scope commands whose records are DROPPED instead of written to the
  * `_global` bucket.
  *
@@ -245,6 +267,75 @@ function qs_log_drop_secret_parameters(string $command, array $values): array {
 }
 
 /**
+ * An address as the command log keeps it: its scheme, its server with its port,
+ * and its path, followed by what was left out when something was, in words:
+ * `https://example.com/a.png [left out: credentials, query]`.
+ *
+ * Left out: a name and a password before the server (credentials), the query and
+ * the fragment. The address is read with the whitespace around it removed, and
+ * fails closed: something is kept only when a server is found in it, with or
+ * without a scheme. Left out whole: a text PHP cannot read as an address, an
+ * address that names a scheme and no server, whose rest can be anything (`data:`,
+ * a mistyped `https:/name:password@server`, `name:password@server`), and any text
+ * with no server that holds an `@`, wherever it stands (`name@server/path`, a
+ * space before the scheme's colon). A text with no server and no `@` is one of the
+ * site's own paths, and keeps it (`/img/a.png`).
+ */
+function qs_log_address(string $address): string {
+    $address = trim($address);
+    $parts = parse_url($address);
+    if ($parts === false) {
+        return '[address left out]';
+    }
+    $filled = static fn(string $part): bool => ($parts[$part] ?? '') !== '';
+    $scheme = isset($parts['scheme']) ? $parts['scheme'] . ':' : '';
+    $left = [];
+    if (isset($parts['host'])) {
+        $kept = $scheme . '//' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '');
+        if ($filled('user') || $filled('pass')) {
+            $left[] = 'credentials';
+        }
+    } elseif ($scheme !== '' || strpos($address, '@') !== false) {
+        return '[address left out]';
+    } else {
+        $kept = $parts['path'] ?? '';
+    }
+    foreach (['query', 'fragment'] as $part) {
+        if ($filled($part)) {
+            $left[] = $part;
+        }
+    }
+    return $left === [] ? $kept : $kept . ' [left out: ' . implode(', ', $left) . ']';
+}
+
+/**
+ * Each of a command's address parameters (QS_LOG_ADDRESS_PARAMETERS) as the log
+ * keeps an address, in a body or in a query string about to be logged: a text
+ * through qs_log_address(), each text of a list or a map the same way, anything
+ * else as it is.
+ */
+function qs_log_reduce_address_parameters(string $command, array $values): array {
+    $reduce = static function ($value, int $depth) use (&$reduce) {
+        if (is_string($value)) {
+            return qs_log_address($value);
+        }
+        if (!is_array($value)) {
+            return $value;
+        }
+        if ($depth > 8) {
+            return '[address left out]';
+        }
+        return array_map(static fn($item) => $reduce($item, $depth + 1), $value);
+    };
+    foreach (QS_LOG_ADDRESS_PARAMETERS[$command] ?? [] as $name) {
+        if (array_key_exists($name, $values)) {
+            $values[$name] = $reduce($values[$name], 0);
+        }
+    }
+    return $values;
+}
+
+/**
  * Sanitize a request body for logging — DENY BY DEFAULT.
  *
  * The rule is command-independent: credential-shaped keys are redacted for
@@ -252,8 +343,9 @@ function qs_log_drop_secret_parameters(string $command, array $values): array {
  * logged verbatim for every command not named would expose a NEW command
  * carrying a credential the moment it shipped, with no edit here and no
  * warning. The per-command cases below only RESHAPE bulky bodies; the command's
- * own secret parameters are then replaced whole, and the universal redaction
- * runs last, so no case can bypass it — including any case added later.
+ * addresses are then cut to what the log keeps of one, its own secret
+ * parameters replaced whole, and the universal redaction runs last, so no case
+ * can bypass it — including any case added later.
  */
 function sanitizeLogBody(string $command, array $body): ?array {
     if (in_array($command, QS_LOG_SKIP_BODY_COMMANDS, true)) {
@@ -263,18 +355,13 @@ function sanitizeLogBody(string $command, array $body): ?array {
     // Per-command RESHAPING only (size, not sensitivity). Never the last word.
     switch ($command) {
         case 'uploadAsset':
-            // Only log metadata, not file contents
-            $body = [
-                'filename' => $body['filename'] ?? null,
-                'category' => $body['category'] ?? null,
-                'size_logged' => isset($body['file']) ? (is_string($body['file']) ? strlen($body['file']) : 'file_upload') : null,
-                '_note' => 'File content omitted from log'
-            ];
+            // Record the source and its metadata. Uploaded files live outside the parameter body.
+            $body = array_intersect_key($body, array_flip(['url', 'templatePhoto', 'description', 'alt']));
             break;
 
         case 'editStyles':
             // Log summary for large style changes
-            $css = $body['css'] ?? '';
+            $css = $body['content'] ?? $body['css'] ?? '';
             if (is_string($css) && strlen($css) > 5000) {
                 $body = [
                     'css_length' => strlen($css),
@@ -286,21 +373,15 @@ function sanitizeLogBody(string $command, array $body): ?array {
     }
 
     // The gate every body passes through, whatever the command.
-    return qs_log_redact_secrets(qs_log_drop_secret_parameters($command, $body));
+    return qs_log_redact_secrets(qs_log_drop_secret_parameters($command, qs_log_reduce_address_parameters($command, $body)));
 }
 
 /**
  * Sanitize a command's REQUEST PARAMETERS for logging.
  *
- * ⚠ WHY THIS EXISTS. Until now the log recorded only the JSON body, and a large
- * part of the command surface does not use one. `getStructure/pages/home` takes
- * its arguments as URL path segments; `getCommandHistory?start_date=…` takes
- * them as a query string. Both were recorded as an empty body, so the trail said
- * *that* a command ran and never *what it was asked for* — which is most of what
- * an auditor wants from a read.
- *
- * ONE FIELD, NOT ONE PER PARAMETER, and the two sources stay distinguishable
- * inside it because they are shaped differently and collide if flattened:
+ * Record the arguments a caller supplied in the address, alongside the body.
+ * Keep the two sources separate because a query key and a path position carry
+ * different meanings.
  *
  *   url    positional path segments, in order  → a LIST
  *   query  the query string                    → a MAP
@@ -333,7 +414,7 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
         $out['url'] = array_values($urlParams);
     }
     if ($query !== []) {
-        $out['query'] = qs_log_redact_secrets(qs_log_drop_secret_parameters($command, $query));
+        $out['query'] = qs_log_redact_secrets(qs_log_drop_secret_parameters($command, qs_log_reduce_address_parameters($command, $query)));
     }
     return $out === [] ? null : $out;
 }

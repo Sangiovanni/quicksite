@@ -580,7 +580,12 @@
             const parts = [];
             if (a.name) parts.push(a.name);
             if (a.duration) parts.push(a.duration);
-            if (a.iterationCount && a.iterationCount !== '1') parts.push(a.iterationCount + 'x');
+            if (a.iterationCount === 'infinite') {
+                // The CSS keyword itself, as the name and the duration beside it are written.
+                parts.push('infinite');
+            } else if (a.iterationCount && a.iterationCount !== '1') {
+                parts.push(a.iterationCount + 'x');
+            }
             return parts.join(' ');
         }).filter(Boolean).join(', ') || 'animation';
     }

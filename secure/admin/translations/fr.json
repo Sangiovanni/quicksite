@@ -2310,18 +2310,18 @@
             "autoExecuteCaution": "(à utiliser avec prudence)",
             "status": "Statut",
             "configured": "Configuré",
-            "providers": "Fournisseurs",
-            "defaultProvider": "Fournisseur par défaut",
+            "providers": "Connexions",
+            "defaultProvider": "Connexion par défaut",
             "storage": "Stockage",
             "storagePersistent": "Persistant (localStorage)",
             "storageSession": "Session uniquement (effacé à la fermeture de l'onglet)",
-            "noneConfigured": "Aucun fournisseur d'IA configuré",
-            "addApiKey": "Ajouter une clé API",
+            "noneConfigured": "Aucune connexion IA configurée",
+            "addApiKey": "Ajouter une connexion",
             "runWithoutStoppingOn": "Exécuter sans s'arrêter\u00a0: activé",
             "runWithoutStoppingOff": "Exécuter sans s'arrêter\u00a0: désactivé",
             "providersConfiguredCount": {
-                "one": "{count} fournisseur configuré",
-                "other": "{count} fournisseurs configurés"
+                "one": "{count} connexion configurée",
+                "other": "{count} connexions configurées"
             }
         },
         "permissions": {
@@ -2786,11 +2786,13 @@
                     },
                     "phone": {
                         "label": "Numéro de téléphone",
-                        "help": "Affiché sur le site, et appelé par ses boutons Appeler. Des chiffres, des espaces et un + au début seulement. Laissé vide, le numéro d'exemple du modèle."
+                        "help": "Affiché sur le site, et appelé par ses boutons Appeler. Des chiffres, des espaces et un + au début seulement. Laissé vide, le numéro d'exemple du modèle.",
+                        "patternMessage": "Saisissez un numéro de téléphone comme +1 202 555 0142."
                     },
                     "email": {
                         "label": "Adresse e-mail",
-                        "help": "Affichée sur le site, et utilisée par ses liens e-mail. Laissée vide, l'adresse d'exemple du modèle."
+                        "help": "Affichée sur le site, et utilisée par ses liens e-mail. Laissée vide, l'adresse d'exemple du modèle.",
+                        "patternMessage": "Saisissez une adresse e-mail comme name@example.com."
                     },
                     "address": {
                         "label": "Adresse",
@@ -2798,7 +2800,8 @@
                     },
                     "bookingUrl": {
                         "label": "Lien de réservation ou de commande",
-                        "help": "Là où mène le bouton principal du modèle (réserver, commander, adhérer)\u00a0: la page du service que vous utilisez, commençant par https://. Laissé vide, un lien d'exemple."
+                        "help": "Là où mène le bouton principal du modèle (réserver, commander, adhérer)\u00a0: la page du service que vous utilisez, commençant par https://. Laissé vide, un lien d'exemple.",
+                        "patternMessage": "Saisissez un lien commençant par http:// ou https://, comme https://example.com/book."
                     }
                 }
             },
@@ -2969,6 +2972,12 @@
         "workflowsTemplateKinds": "Afficher",
         "workflowsTemplateKindAll": "Tous",
         "workflowsTemplateKindOther": "Autres",
+        "workflowsTemplateSearch": "Rechercher un modèle…",
+        "workflowsTemplateSearchEmpty": "Aucun modèle ne correspond à votre recherche.",
+        "workflowsTemplateSearchFound": {
+            "one": "{count} modèle trouvé.",
+            "other": "{count} modèles trouvés."
+        },
         "workflowsTemplateKindCount": "{name} ({count})",
         "workflowsTemplatePreviewOutside": "Ce lien est désactivé dans l'aperçu. Sur votre site, il fonctionne.",
         "workflowsFactNoAi": "Sans IA",

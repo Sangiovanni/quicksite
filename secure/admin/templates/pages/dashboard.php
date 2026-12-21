@@ -18,6 +18,7 @@ $baseUrl = rtrim(BASE_URL, '/');
     'preview.workflowsTemplatePreview', 'preview.workflowsTemplatePreviewOf', 'preview.workflowsTemplatePreviewTitle',
     'preview.workflowsTemplatePreviewFrame', 'preview.workflowsTemplatePreviewOutside', 'preview.workflowsTemplateTheme',
     'preview.workflowsTemplateThemeLight', 'preview.workflowsTemplateThemeDark',
+    'preview.workflowsTemplateSearch', 'preview.workflowsTemplateSearchEmpty', 'preview.workflowsTemplateSearchFound', 'preview.workflowsTemplateKindOther',
     'preview.aiToolsValidationRequired', 'preview.aiToolsValidationMin', 'preview.aiToolsValidationMax', 'preview.aiToolsValidationMinItems',
     'preview.aiToolsValidationMaxItems', 'preview.aiToolsValidationPattern', 'preview.workflowsValidationMinLength', 'preview.workflowsValidationMaxLength',
     'preview.aiToolsPlanChanged', 'preview.aiToolsRateNeverOneGo', 'preview.aiToolsRateRunPart', 'preview.aiToolsRateWaiting', 'preview.aiToolsStepRetry',

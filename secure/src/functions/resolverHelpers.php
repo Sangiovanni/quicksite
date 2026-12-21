@@ -784,7 +784,7 @@ function validateResolverConfigs(array $configs, ?ApiEndpointManager $apiManager
     // resolvers in the same route expose a key with the same name, the
     // save is REJECTED. Authors disambiguate by renaming, OR by accessing
     // the colliding values through the always-available namespaced form
-    // ($r0.title / $r1.title) and removing the offending flat expose
+    // ({{resolved:r0.title}} / {{resolved:r1.title}}) and removing the offending flat expose
     // from one resolver. Skip for non-data kinds — OAuth resolvers have
     // no expose field.
     $isAllData = (count($uniqueKinds) === 1 && $uniqueKinds[0] === 'data');

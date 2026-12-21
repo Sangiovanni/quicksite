@@ -18,28 +18,6 @@
     var SVG_NS = 'http://www.w3.org/2000/svg';
 
     // ============================================================
-    // The alert
-    // ============================================================
-
-    function alertBox() {
-        return document.getElementById('login-alert');
-    }
-
-    function show(message) {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = message;
-        box.hidden = false;
-    }
-
-    function clear() {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = '';
-        box.hidden = true;
-    }
-
-    // ============================================================
     // The username just assigned
     // ============================================================
 
@@ -90,28 +68,6 @@
     }
 
     // ============================================================
-    // Show / hide the password
-    // ============================================================
-
-    function setupPasswordToggle() {
-        var input = document.getElementById('password');
-        var btn = document.getElementById('password-toggle');
-        var eye = document.getElementById('password-eye');
-        var eyeOff = document.getElementById('password-eye-off');
-        if (!input || !btn || !eye || !eyeOff) return;
-        btn.addEventListener('click', function () {
-            var reveal = input.type === 'password';
-            var label = QSPanelWords.t(reveal ? 'login.hidePassword' : 'login.showPassword');
-            input.type = reveal ? 'text' : 'password';
-            eye.style.display = reveal ? 'none' : '';
-            eyeOff.style.display = reveal ? '' : 'none';
-            btn.setAttribute('aria-label', label);
-            btn.setAttribute('title', label);
-            input.focus();
-        });
-    }
-
-    // ============================================================
     // Sign in
     // ============================================================
 
@@ -131,16 +87,16 @@
             if (busy) return;
             busy = true;
             if (submit) submit.disabled = true;
-            clear();
 
+            // The message last: the page signs a person in even when the shared helpers did not load.
             function refused(message) {
-                show(message);
                 if (passwordEl) {
                     passwordEl.value = '';
                     passwordEl.focus();
                 }
                 busy = false;
                 if (submit) submit.disabled = false;
+                QuickSiteUtils.setInlineMessage('login-alert', message);
             }
 
             window.QuickSiteAPI.accountDoor('signIn', {
@@ -157,11 +113,14 @@
             }).catch(function () {
                 refused(QSPanelWords.t('common.error'));
             });
+            QuickSiteUtils.setInlineMessage('login-alert');
         });
     }
 
+    // The form first, then the password's button: a page whose shared helpers (core/utils.js) did not load still
+    // signs a person in.
     document.addEventListener('DOMContentLoaded', function () {
-        setupPasswordToggle();
         setupSignIn();
+        QuickSiteUtils.bindPasswordToggles();
     });
 })();

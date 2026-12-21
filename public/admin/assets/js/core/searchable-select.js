@@ -332,9 +332,6 @@
             this.dropdownEl.style.left = left + 'px';
             this._positionDropdown(rect);
 
-            // A close() in the same tick has dropped the field already.
-            setTimeout(() => { if (this.searchInputEl) this.searchInputEl.focus(); }, 0);
-
             // A click on one of the widget's labels is the widget's own: the
             // label clicks the trigger next, which toggles the list.
             this._closeHandler = (e) => {
@@ -343,9 +340,8 @@
                     this.close();
                 }
             };
-            // Defer the document-level listener by a tick so the click
-            // that opened the dropdown doesn't immediately close it.
-            setTimeout(() => document.addEventListener('click', this._closeHandler), 0);
+            document.addEventListener('click', this._closeHandler);
+            this.searchInputEl.focus({ preventScroll: true });
         }
 
         /**
@@ -402,7 +398,7 @@
             }
         }
 
-        close() {
+        close(restoreFocus = true) {
             if (!this.isOpen) return;
             this.isOpen = false;
             this.triggerEl.classList.remove('qs-searchable-select__trigger--open');
@@ -419,6 +415,7 @@
                 document.removeEventListener('click', this._closeHandler);
                 this._closeHandler = null;
             }
+            if (restoreFocus) this.triggerEl.focus({ preventScroll: true });
         }
 
         _handleSearchKey(e) {
@@ -426,7 +423,6 @@
                 // As a native select: Tab leaves the list closed, from its trigger, which the browser then moves on
                 // from (the next control, or the one before with Shift).
                 this.close();
-                this.triggerEl.focus();
                 return;
             }
             if (e.key === 'ArrowDown') {
@@ -447,7 +443,6 @@
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 this.close();
-                this.triggerEl.focus();
             }
         }
 
@@ -602,7 +597,6 @@
             // the native select would have done.
             this.nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
             this.close();
-            this.triggerEl.focus();
         }
 
         _updateFocusedItem() {
@@ -631,7 +625,7 @@
          * Idempotent — safe to call twice.
          */
         destroy() {
-            this.close();
+            this.close(false);
             this._pointedLabels.forEach(([label, oldFor, hadId]) => {
                 label.htmlFor = oldFor;
                 if (!hadId) label.removeAttribute('id');

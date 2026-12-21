@@ -96,18 +96,4 @@
     
     console.log('[SidebarResize] Initialized');
     
-    // Export for external access if needed
-    window.PreviewSidebarResize = {
-        getWidth: () => sidebar.offsetWidth,
-        setWidth: (width) => {
-            const maxWidth = getMaxWidth();
-            width = Math.max(getMinWidth(), Math.min(maxWidth, width));
-            sidebar.style.width = width + 'px';
-            saveWidth();
-        },
-        reset: () => {
-            sidebar.style.width = '';
-            localStorage.removeItem(SIDEBAR_STORAGE_KEY);
-        }
-    };
 })();

@@ -23,28 +23,6 @@
     }
 
     // ============================================================
-    // The alert
-    // ============================================================
-
-    function alertBox() {
-        return document.getElementById('setup-alert');
-    }
-
-    function show(message) {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = message;
-        box.hidden = false;
-    }
-
-    function clear() {
-        var box = alertBox();
-        if (!box) return;
-        box.textContent = '';
-        box.hidden = true;
-    }
-
-    // ============================================================
     // The form's controls: closed until the key is written
     // ============================================================
 
@@ -99,32 +77,9 @@
                 toLogin();
                 return;
             }
-            show(window.QuickSiteAPI.doorSays(result));
+            QuickSiteUtils.setInlineMessage('setup-alert', window.QuickSiteAPI.doorSays(result));
         }).catch(function () {
-            show(QSPanelWords.t('common.error'));
-        });
-    }
-
-    // ============================================================
-    // Show / hide a password: each button names the input it reveals
-    // ============================================================
-
-    function setupPasswordToggles() {
-        document.querySelectorAll('[data-password-toggle]').forEach(function (btn) {
-            var input = document.getElementById(btn.getAttribute('data-password-toggle'));
-            var eye = btn.querySelector('[data-eye="show"]');
-            var eyeOff = btn.querySelector('[data-eye="hide"]');
-            if (!input || !eye || !eyeOff) return;
-            btn.addEventListener('click', function () {
-                var reveal = input.type === 'password';
-                var label = QSPanelWords.t(reveal ? 'login.hidePassword' : 'login.showPassword');
-                input.type = reveal ? 'text' : 'password';
-                eye.style.display = reveal ? 'none' : '';
-                eyeOff.style.display = reveal ? '' : 'none';
-                btn.setAttribute('aria-label', label);
-                btn.setAttribute('title', label);
-                input.focus();
-            });
+            QuickSiteUtils.setInlineMessage('setup-alert', QSPanelWords.t('common.error'));
         });
     }
 
@@ -148,11 +103,10 @@
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             if (busy) return;
-            clear();
 
             var password = passwordEl ? passwordEl.value : '';
             if (password !== (confirmEl ? confirmEl.value : '')) {
-                show(QSPanelWords.t('setup.passwordMismatch'));
+                QuickSiteUtils.setInlineMessage('setup-alert', QSPanelWords.t('setup.passwordMismatch'));
                 return;
             }
 
@@ -170,21 +124,26 @@
                     toLogin();
                     return;
                 }
-                show(window.QuickSiteAPI.doorSays(result));
                 settle();
+                QuickSiteUtils.setInlineMessage('setup-alert', window.QuickSiteAPI.doorSays(result));
             }).catch(function () {
-                show(QSPanelWords.t('common.error'));
                 settle();
+                QuickSiteUtils.setInlineMessage('setup-alert', QSPanelWords.t('common.error'));
             });
+            // The messages after the request: the page works even when the shared helpers did not load.
+            QuickSiteUtils.setInlineMessage('setup-alert');
         });
     }
 
+    // The form first, then the password's buttons: a page whose shared helpers (core/utils.js) did not load still
+    // creates the first account.
     document.addEventListener('DOMContentLoaded', function () {
         var form = document.getElementById('admin-setup-form');
         fillUsernameNotice();
-        setupPasswordToggles();
-        if (!form) return;
-        setupFirstRun(form);
-        requestKey(form);
+        if (form) {
+            setupFirstRun(form);
+            requestKey(form);
+        }
+        QuickSiteUtils.bindPasswordToggles();
     });
 })();

@@ -1527,21 +1527,8 @@
         showLoading();
         startLoadingTimeout();
         overlayInjected = false;
-        // Rebuild URL for component AND page previews so emulation
-        // changes (qs_emulate_* / qs_emulate_page_*) propagate. Pages
-        // previously used `iframe.src = iframe.src` which reused the OLD
-        // URL — the updated _emulate query was never picked up, so
-        // 'Apply Preview' on the page emulation panel silently did
-        // nothing without a hard refresh. Layouts keep the self-assign
-        // path since they don't emulate.
-        if (currentEditType === 'component'
-            || currentEditType === 'page'
-            || currentEditType === undefined
-            || currentEditType === null) {
-            iframe.src = buildUrl(currentEditType, currentEditName);
-        } else {
-            iframe.src = iframe.src;
-        }
+        // Rebuild the address with the current emulation values.
+        iframe.contentWindow.location.replace(buildUrl(currentEditType, currentEditName));
     }
     
     /**
@@ -1590,7 +1577,9 @@
         overlayInjected = false;
         currentEditType = editType;
         currentEditName = editName;
-        iframe.src = buildUrl(editType, editName);
+        // Reveal a layout once the frame has loaded, since it can be below the fold.
+        layoutToReveal = editType === 'layout' ? editName : null;
+        iframe.contentWindow.location.replace(buildUrl(editType, editName));
     }
 
     /**
@@ -1598,6 +1587,7 @@
      * where a run's review and answer box are.
      */
     function navigateTo(editType, editName, opts) {
+        writeEditTarget(editType, editName);
         loadFrame(editType, editName);
         
         // Reset tool state: switch back to select mode and clear selection.
@@ -1626,13 +1616,19 @@
         // The page title and description fields follow the page and the language shown
         updatePageTitleField(editType, editName);
         updatePageDescriptionField(editType, editName);
-        
-        // A menu or a footer is brought into view once the iframe has loaded, as it can be below the
-        // fold. Nothing is selected, as on a page: the tool's panel waits for a click.
-        layoutToReveal = editType === 'layout' ? editName : null;
+
     }
     
     // ==================== The Edit list ====================
+
+    function writeEditTarget(type, name) {
+        const url = new URL(window.location.href);
+        const target = type === 'layout' ? name : type + '-' + name;
+        if (url.searchParams.get('target') !== target) {
+            url.searchParams.set('target', target);
+            window.history.replaceState(window.history.state, '', url);
+        }
+    }
 
     /** The list's value, on the closed list too: the searchable select reads its select only when told. */
     function showEditTarget(value) {
@@ -11556,23 +11552,18 @@
     
     // Check for deep-link target from URL parameter (e.g., ?target=page-home)
     const urlTarget = new URLSearchParams(window.location.search).get('target');
-    // A page or a component the link set the list to: the frame, which opened on the site's root,
-    // moves to it below. A menu or a footer is left to the first page, as the list is.
     let deepLinked = false;
     if (urlTarget && targetSelect) {
         // Parse target format: "page-home", "component-card", "menu", "footer"
         const parsed = parseStruct(urlTarget);
         if (parsed) {
-            const selectValue = parsed.name ? `${parsed.type}:${parsed.name}` : `layout:${parsed.type}`;
+            const selectValue = parsed.name !== null ? `${parsed.type}:${parsed.name}` : `layout:${parsed.type}`;
             const option = targetSelect.querySelector(`option[value="${CSS.escape(selectValue)}"]`);
             if (option) {
                 showEditTarget(selectValue);
-                deepLinked = !selectValue.startsWith('layout:');
+                deepLinked = true;
             }
         }
-        // Clean URL without reloading
-        const cleanUrl = window.location.pathname;
-        window.history.replaceState({}, '', cleanUrl);
     }
 
     // The language remembered for this project in this browser (QSSiteWords): the frame, which opened on the default
@@ -11592,8 +11583,8 @@
     if (targetSelect && targetSelect.value) {
         let value = targetSelect.value;
         
-        // On initial load, select the first page instead of layout options
-        if (value.startsWith('layout:')) {
+        // The first page is the default when no valid target was requested.
+        if (!deepLinked && value.startsWith('layout:')) {
             const firstPageOption = targetSelect.querySelector('option[value^="page:"]');
             if (firstPageOption) {
                 showEditTarget(firstPageOption.value);
@@ -11610,6 +11601,7 @@
             currentEditType = 'page';
             currentEditName = value;
         }
+        writeEditTarget(currentEditType, currentEditName);
         // A deep link (the Sitemap's edit link) set the list, or the remembered language is not the default: the
         // frame moves to it, as the list's own change moves it. Without either, the frame's first address already
         // shows the list's first page in the default language.

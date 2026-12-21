@@ -249,6 +249,9 @@ $commandScope     = $categoriesConfig[$commandCategory]['scope'] ?? 'project';
 // otherwise-successful request.
 $decodedBody = json_decode(REQUEST_BODY_RAW, true);
 $requestBody = is_array($decodedBody) ? $decodedBody : [];
+if ($command === 'uploadAsset' && $_POST !== []) {
+    $requestBody = $_POST;
+}
 
 // The command log is PER-PROJECT. The bucket comes from the command's
 // SCOPE: a global command concerns no project, whatever its parameters name.

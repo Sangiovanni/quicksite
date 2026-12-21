@@ -41,7 +41,7 @@ window.PreviewAiTools = (function () {
     var _allWorkflows = [];
     var _groups = [];                        // the panel's groups in order, { id, title, line } (PreviewConfig.workflowGroups)
     var _factsById = {};                     // each row's second line, its parts in words (_factParts())
-    var _hayById = {};                       // what a search reads of each row, folded (_fold())
+    var _hayById = {};                       // what a search reads of each row, folded
     var _searchWords = [];                   // the search, folded and cut into words: a row holds every one
     var _searchDebounceId = null;
     var _noAi = false;                       // the No AI switch: only the rows that ask no model
@@ -358,13 +358,8 @@ window.PreviewAiTools = (function () {
             _factsById[w.id] = _factParts(w);
             var facts = _factsById[w.id].map(function (part) { return part.text; }).join(' ');
             // A search reads the title, the description, the second line, the group's name and the tags, which nothing shows.
-            _hayById[w.id] = _fold([w.title, w.description, facts, groupTitle[w.category]].concat(w.tags || []).join(' '));
+            _hayById[w.id] = QSTemplatePicker.foldSearch([w.title, w.description, facts, groupTitle[w.category]].concat(w.tags || []).join(' '));
         });
-    }
-
-    /** Text as a search compares it: lower case, its accents dropped ("Créer" finds "creer" and the other way round). */
-    function _fold(text) {
-        return String(text || '').normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
     }
 
     /**
@@ -500,7 +495,7 @@ window.PreviewAiTools = (function () {
 
     function _matchesSearch(workflow) {
         var hay = _hayById[workflow.id] || '';
-        return _searchWords.every(function (word) { return hay.indexOf(word) !== -1; });
+        return QSTemplatePicker.matchesSearch(hay, _searchWords);
     }
 
     /** The Options line opens and closes; its state is not kept. */
@@ -542,7 +537,7 @@ window.PreviewAiTools = (function () {
         if (_searchDebounceId) clearTimeout(_searchDebounceId);
         _searchDebounceId = setTimeout(function () {
             _searchDebounceId = null;
-            _searchWords = _fold(raw).split(/\s+/).filter(Boolean);
+            _searchWords = QSTemplatePicker.searchWords(raw);
             _renderList();
         }, SEARCH_DEBOUNCE_MS);
     }
@@ -2043,26 +2038,38 @@ window.PreviewAiTools = (function () {
         group.setAttribute('role', 'radiogroup');
         group.setAttribute('aria-labelledby', _paramControlId(param.id) + '-label');
         var kinds = QSTemplatePicker.groupKinds(param.options, list, _t('workflowsTemplateKindOther'));
-        if (kinds.length < 2) {
-            for (var i = 0; i < list.length; i++) {
-                group.appendChild(_renderTemplateCard(param, list[i], group));
-            }
-            return group;
-        }
-        group.classList.add('preview-contextual-ai-tools__template-picker--kinds');
-        for (var k = 0; k < kinds.length; k++) {
-            group.appendChild(_renderTemplateKind(param, kinds[k], group));
-        }
+        var search = QSTemplatePicker.createSearch(group, {
+            word: _t,
+            allow: function (card) {
+                var kind = card.closest('.preview-contextual-ai-tools__template-kind');
+                var shown = _templateKindShown[param.id];
+                return !kind || shown == null || kind.dataset.kind === shown || card.dataset.template === _paramValues[param.id];
+            },
+            // The card chosen never leaves the grid, whatever is typed.
+            keep: function (card) { return card.dataset.template === _paramValues[param.id]; }
+        });
         var pick = document.createElement('div');
         pick.className = 'preview-contextual-ai-tools__template-pick';
-        pick.appendChild(_renderTemplateKindButtons(param, kinds, list.length, group));
+        pick.appendChild(search.element);
+        if (kinds.length < 2) {
+            var label = kinds.length ? kinds[0].label : _t('workflowsTemplateKindOther');
+            for (var i = 0; i < list.length; i++) {
+                group.appendChild(_renderTemplateCard(param, list[i], group, label, search.refresh));
+            }
+        } else {
+            group.classList.add('preview-contextual-ai-tools__template-picker--kinds');
+            for (var k = 0; k < kinds.length; k++) {
+                group.appendChild(_renderTemplateKind(param, kinds[k], group, search.refresh));
+            }
+            pick.appendChild(_renderTemplateKindButtons(param, kinds, list.length, search.refresh));
+        }
         pick.appendChild(group);
-        _showTemplateKind(param, group);
+        search.refresh();
         return pick;
     }
 
     /** One kind of a picker: its name, then its templates' cards. */
-    function _renderTemplateKind(param, kind, group) {
+    function _renderTemplateKind(param, kind, group, refresh) {
         var section = document.createElement('div');
         section.className = 'preview-contextual-ai-tools__template-kind';
         section.dataset.kind = kind.value;
@@ -2073,17 +2080,14 @@ window.PreviewAiTools = (function () {
         var cards = document.createElement('div');
         cards.className = 'preview-contextual-ai-tools__template-kind-cards';
         for (var i = 0; i < kind.templates.length; i++) {
-            cards.appendChild(_renderTemplateCard(param, kind.templates[i], group));
+            cards.appendChild(_renderTemplateCard(param, kind.templates[i], group, kind.label, refresh));
         }
         section.appendChild(cards);
         return section;
     }
 
-    /**
-     * The buttons above a picker's cards: All, then one per kind, each with the number of its templates. The one
-     * pressed is the kind shown; it lasts while the editor's page is open, and nothing of it is stored.
-     */
-    function _renderTemplateKindButtons(param, kinds, total, group) {
+    /** Kind buttons narrow the search and remember their choice while this editor page is open. */
+    function _renderTemplateKindButtons(param, kinds, total, refresh) {
         var row = document.createElement('div');
         row.className = 'preview-contextual-ai-tools__template-kinds';
         row.setAttribute('role', 'group');
@@ -2094,9 +2098,13 @@ window.PreviewAiTools = (function () {
             b.className = 'preview-contextual-ai-tools__template-kind-btn';
             b.dataset.kind = value === null ? '*' : value;
             b.textContent = _t('workflowsTemplateKindCount', { count: QSPanelWords.number(count), name: label });
+            b.setAttribute('aria-pressed', String((_templateKindShown[param.id] ?? null) === value));
             b.addEventListener('click', function () {
                 _templateKindShown[param.id] = value;
-                _showTemplateKind(param, group);
+                row.querySelectorAll('button').forEach(function (button) {
+                    button.setAttribute('aria-pressed', String(button === b));
+                });
+                refresh();
             });
             row.appendChild(b);
         };
@@ -2105,35 +2113,12 @@ window.PreviewAiTools = (function () {
         return row;
     }
 
-    /**
-     * Shows the cards of the kind a picker's buttons hold (all of them when none is pressed), and says so on the
-     * buttons. The card picked is never hidden, whatever its kind; a kind with no card shown is hidden with its name.
-     */
-    function _showTemplateKind(param, group) {
-        var shown = Object.prototype.hasOwnProperty.call(_templateKindShown, param.id) ? _templateKindShown[param.id] : null;
-        var sections = group.querySelectorAll('.preview-contextual-ai-tools__template-kind');
-        for (var s = 0; s < sections.length; s++) {
-            var cards = sections[s].querySelectorAll('.preview-contextual-ai-tools__template-card');
-            var any = false;
-            for (var c = 0; c < cards.length; c++) {
-                var show = shown === null || sections[s].dataset.kind === shown || cards[c].dataset.template === _paramValues[param.id];
-                cards[c].hidden = !show;
-                any = any || show;
-            }
-            sections[s].hidden = !any;
-        }
-        var row = group.parentNode ? group.parentNode.querySelector('.preview-contextual-ai-tools__template-kinds') : null;
-        var buttons = row ? row.querySelectorAll('.preview-contextual-ai-tools__template-kind-btn') : [];
-        for (var b = 0; b < buttons.length; b++) {
-            buttons[b].setAttribute('aria-pressed', buttons[b].dataset.kind === (shown === null ? '*' : shown) ? 'true' : 'false');
-        }
-    }
-
-    function _renderTemplateCard(param, template, group) {
+    function _renderTemplateCard(param, template, group, kindLabel, refresh) {
         var assets = (window.PreviewConfig.adminUrl || '') + 'assets/';
         return QSTemplatePicker.renderCard(template, {
             name: _paramControlId(param.id),
             value: _paramValues[param.id],
+            kindLabel: kindLabel,
             imageBase: assets + 'images/templates/',
             previewBase: assets + 'template-previews/',
             word: _t,
@@ -2145,8 +2130,7 @@ window.PreviewAiTools = (function () {
                 for (var c = 0; c < cards.length; c++) {
                     cards[c].classList.toggle('preview-contextual-ai-tools__template-card--chosen', cards[c] === card);
                 }
-                // The card picked before may be of a kind that is not shown: it leaves with its kind.
-                if (group.classList.contains('preview-contextual-ai-tools__template-picker--kinds')) _showTemplateKind(param, group);
+                refresh();
                 _onParamChanged(param.id);
             }
         });
@@ -2920,7 +2904,12 @@ window.PreviewAiTools = (function () {
         _updateActionStates();
         _morphPrimary(_t('aiToolsRunActive'));
         try {
+            // Keep the saved work available if the request for the resumed plan is interrupted.
             await run.runner.prepare(run, opts.resume);
+            if (opts.resume) {
+                run.runner.clearKept();
+                _renderKept();
+            }
             _plan = run.plan.slice();
             _renderRunLine();
             _renderBatch();
@@ -2947,12 +2936,20 @@ window.PreviewAiTools = (function () {
             if (run.ran) await _checkPageTitles(_activeWorkflowSpec, toaster);
         } catch (err) {
             if (err && err.planChanged) {
+                if (opts.resume && !run.states[run.first]) run.runner.clearKept();
                 // What ran stays done; nothing is kept: the rest was planned against a plan that no longer holds.
                 if (run.plan[run.index]) run.states[run.index] = 'stopped';
                 _renderRunLine();
                 if (_stepsHeaderState) _stepsHeaderState.textContent = err.message;
                 toaster(err.message, 'warning');
             } else {
+                // A later phase has no state until the runner has received it.
+                var phase = run.plan[run.index];
+                if (phase && run.index > run.first && !run.states[run.index]) {
+                    run.states[run.index] = 'stopped';
+                    run.runner.keepRemainder(run, run.index, { phase: phase, from: 0, resolved: false }, _requests);
+                    _renderRunLine();
+                }
                 console.error('[PreviewAiTools] run failed:', err);
                 var failMsg = _t('aiToolsRunFailed', { error: (err && err.message) || String(err) });
                 if (_stepsHeaderState) _stepsHeaderState.textContent = failMsg;
@@ -4046,8 +4043,6 @@ window.PreviewAiTools = (function () {
         }
         await _onCardClick(workflow, { restore: { params: kept.params || {}, requests: kept.requests || {} } });
         if (!_activeWorkflowSpec || _activeWorkflowSummary !== workflow) return;
-        _clearKept();
-        _renderKept();
         await _startRun({ send: !!_getDefaultConnection(), resume: kept });
     }
 

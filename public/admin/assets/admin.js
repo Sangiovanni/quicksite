@@ -502,13 +502,9 @@ const QuickSiteAdmin = {
     },
 
     /**
-     * A duration in the panel's words, as __adminDuration() (AdminTranslation.php)
-     * says it on the pages the server writes: under a minute in seconds, under an
-     * hour in minutes, under a day in hours, then in days, the unit chosen after
-     * rounding. 'up' (a wait: nobody is told to try again too early) or 'nearest'
-     * (an "about"). Anything under a second counts as one. The words are
-     * common.duration.<unit> (counted: .one / .other), which layout.php hands on every page; the two must keep
-     * the same rule.
+     * A duration in the panel's words: seconds, minutes, hours or days, with
+     * the unit chosen after rounding. Waits round up and estimates to the
+     * nearest unit. Anything under a second counts as one.
      *
      * @param {number} seconds
      * @param {string} [round] 'up' (the default) or 'nearest'

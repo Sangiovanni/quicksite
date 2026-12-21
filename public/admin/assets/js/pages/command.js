@@ -21,13 +21,19 @@
         
         if (!searchInput || !categories.length) return;
         
+        let openBeforeSearch = null;
         searchInput.addEventListener('input', function() {
             const query = this.value.toLowerCase().trim();
+            if (query && !openBeforeSearch) {
+                openBeforeSearch = new Set(Array.from(categories).filter(category =>
+                    category.classList.contains('admin-category--open')));
+            }
             let totalVisible = 0;
             
             categories.forEach(category => {
                 const commands = category.querySelectorAll('.admin-command-link');
                 let visibleCount = 0;
+                let runnableCount = 0;
                 
                 commands.forEach(link => {
                     const commandName = link.dataset.command.toLowerCase();
@@ -39,6 +45,7 @@
                     link.removeAttribute('title');
                     link.toggleAttribute('data-not-allowed', !hasPermission);
                     if (!hasPermission) link.setAttribute('aria-hidden', 'true');
+                    else runnableCount++;
                     
                     if (!matches) {
                         link.style.display = 'none';
@@ -54,7 +61,10 @@
                 totalVisible += visibleCount;
                 
                 // Show/hide category based on matches
-                category.style.display = visibleCount > 0 ? '' : 'none';
+                category.toggleAttribute('data-not-allowed', runnableCount === 0);
+                if (runnableCount === 0) category.setAttribute('aria-hidden', 'true');
+                else category.removeAttribute('aria-hidden');
+                category.style.display = query && visibleCount === 0 ? 'none' : '';
                 
                 // Update count
                 const countEl = category.querySelector('.admin-category__count');
@@ -63,13 +73,14 @@
                 }
                 
                 // Open category if there's a search query and matches
-                if (query && visibleCount > 0) {
-                    category.classList.add('admin-category--open');
-                } else if (!query) {
-                    category.classList.remove('admin-category--open');
+                if (query || openBeforeSearch) {
+                    category.classList.toggle('admin-category--open',
+                        query ? visibleCount > 0 : openBeforeSearch.has(category));
                 }
             });
             
+            if (!query) openBeforeSearch = null;
+
             // If search has ≤3 results, show hidden items as disabled
             if (query && totalVisible <= 3) {
                 showDisabledCommands(categories, query);
@@ -85,9 +96,11 @@
     function showDisabledCommands(categories, query) {
         categories.forEach(category => {
             const hiddenCommands = category.querySelectorAll('.admin-command-link[data-not-allowed]');
+            let matched = false;
             hiddenCommands.forEach(link => {
                 const commandName = link.dataset.command.toLowerCase();
                 if (commandName.includes(query)) {
+                    matched = true;
                     // Show as disabled instead of hidden
                     link.removeAttribute('data-not-allowed');
                     link.classList.add('admin-disabled-permission');
@@ -97,9 +110,9 @@
                 }
             });
             
-            // Recalculate category visibility
-            const visibleOrDisabled = category.querySelectorAll('.admin-command-link:not([style*="display: none"])');
-            if (visibleOrDisabled.length > 0) {
+            if (matched) {
+                category.removeAttribute('data-not-allowed');
+                category.removeAttribute('aria-hidden');
                 category.style.display = '';
                 category.classList.add('admin-category--open');
             }
