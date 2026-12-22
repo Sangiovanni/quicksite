@@ -1171,6 +1171,10 @@ In `steps`, write `"condition": "param.keepAssets !== true"` (with `param.` pref
 ### 7. System placeholders (`{{__xxx}}`)
 Placeholders starting with `__` (like `{{__current_page;lang=en}}`) are preserved through step resolution — they're filled when the page is served, not by WorkflowManager. So are the request-time ones, `{{param:NAME}}` (the address's values) and `{{resolved:NAME}}` (what a route's resolver fetched); `{{param.x}}`, with a dot, is the run's own parameter. A component's slots are kept too, in a step that writes into a component (see *`steps`*).
 
+#### Page repeat placeholders
+
+A workflow preserves row placeholders in a page structure, including component placement data. Write a binding in the form its final text, attribute or enum choice accepts. The page's repeat supplies the value when the component is drawn.
+
 ### 8. `$each` in step params — late resolution for arrays
 ```json
 "params": {

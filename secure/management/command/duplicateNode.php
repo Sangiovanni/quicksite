@@ -353,7 +353,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
         }
 
         // The whole structure about to be written, every node of it.
-        $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+        $unsafeStructureParam = qs_structure_write_error($structure, 'component', $name);
         if ($unsafeStructureParam !== null) {
             return qs_unsafe_structure_param_response($unsafeStructureParam);
         }
@@ -436,7 +436,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
     }
 
     // The whole structure about to be written, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($insertResult['structure'], $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($insertResult['structure'], $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

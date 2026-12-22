@@ -17639,3 +17639,15 @@ preview would leave two to close.
 **Alternatives considered**: The address recorded whole (what is inside it is read by everybody who reads the History). The address left out of the log (an upload says no longer where its file came from, nor an API where it points). The server alone (the path is what names the file or the version an author chose). Every text of every body scanned for something that reads as an address (a page's links and texts are site content, whose log would change for every command). A text with no server kept but for a name before an `@` in its first segment (a space before the address, or a character no scheme holds, kept a password whole).
 
 **Source**: the 1.0.0 line, at the merge of the small items' second batch. Code: `secure/src/functions/LoggingManagement.php` (`qs_log_address()`, `qs_log_reduce_address_parameters()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*What is recorded, and what is stripped*).
+
+---
+
+### A component draws in the row scope of its caller (locked 2026-12-20)
+
+**Decision**: The engine checks the bound tree of a component placed in a page repeat. Each row reference must reach a valid destination through every nested slot. The live renderer and compiler draw the same bound template in the caller's row scope. A row can select an authored enum option for a class or text.
+
+**Reasoning**: The same component can serve an ordinary placement and a repeating placement. Checking the destinations keeps constraints on text, attributes and addresses consistent while allowing a caller to pass values through nested components.
+
+**Alternatives considered**: Expanding one component file per row would tie the site to a fetched answer. Checking the component file and the placement separately would miss how an address and its pieces fit together.
+
+**Source**: the 1.0.0 line.

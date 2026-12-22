@@ -4426,6 +4426,38 @@
         ]);
     }
 
+    function _rowBindingLabels(value) {
+        return Array.from(value.matchAll(/\{\{row:[a-zA-Z_][a-zA-Z0-9_]*\.(value|key|position)(?:\/([^{}]*))?\}\}/g), match => {
+            if (match[2] === undefined) return match[1];
+            return match[2].split('/').pop().replace(/~1/g, '/').replace(/~0/g, '~');
+        });
+    }
+
+    function _watchComponentRowInput(row) {
+        const input = row.querySelector('input');
+        const label = row.querySelector('label');
+        if (label) {
+            input.setAttribute('aria-label', label.textContent);
+        }
+        const sample = QSDom.el('small', { class: 'admin-hint', 'data-row-binding-label': '' });
+        const sync = () => {
+            sample.textContent = _rowBindingLabels(input.value).join(', ');
+            sample.hidden = sample.textContent === '';
+        };
+        input.addEventListener('input', sync);
+        row.appendChild(sample);
+        sync();
+        return row;
+    }
+
+    function selectedRepeatAlias() {
+        if (parseStruct(selectedStruct)?.type !== 'page' || selectedFrameNode == null) return null;
+        const element = iframe.contentDocument?.querySelector(
+            '[data-qs-struct="' + CSS.escape(selectedStruct) + '"][data-qs-node="' + CSS.escape(String(selectedFrameNode)) + '"]'
+        );
+        return element?.closest('[data-qs-repeat]')?.getAttribute('data-qs-repeat') || null;
+    }
+
     /** The count of a component's variables, in the Add form's list. */
     function componentVariablesLabel(count) {
         return QSPanelWords.count('preview.componentVariablesCount', count);
@@ -5347,6 +5379,36 @@
         return /^[A-Za-z_][A-Za-z0-9_-]*$/.test(v);
     }
 
+    function _editComponentRowBindings(component, bindings, struct, node) {
+        const inputs = [];
+        const rows = bindings.map(([name, value]) => {
+            const row = _watchComponentRowInput(_renderParamRow(name, { value, 'data-var-name': name }, null));
+            inputs.push(row.querySelector('input'));
+            return row;
+        });
+        // The panel's one dialog (its × at the top right, Escape and the backdrop cancel): Save sends what changed,
+        // and a refusal is shown in the dialog, which stays open with what was typed.
+        QuickSiteUtils.confirm('', {
+            title: QSPanelWords.t('preview.componentRowBindings', { component }),
+            type: 'info',
+            body: rows,
+            focus: inputs[0],
+            confirmText: QSPanelWords.t('common.save'),
+            action: async () => {
+                const data = Object.fromEntries(inputs.map(input => [input.dataset.varName, input.value])
+                    .filter(([, value], index) => value !== bindings[index][1]));
+                if (Object.keys(data).length === 0) return true;
+                const { type, name } = parseStruct(struct);
+                const response = await QuickSiteAdmin.apiRequest('editComponentToNode', 'POST',
+                    { type, name, nodeId: String(node), data });
+                if (!response.ok) return { ok: false, message: response.data?.message || QSPanelWords.t('common.saveFailed') };
+                reloadPreview();
+                broadcastStructureChanged();
+                return true;
+            }
+        });
+    }
+
     // ---------- Edit Params (form-reuse in 'edit' mode) ----------
 
     /**
@@ -5395,25 +5457,30 @@
         // Fetch the node's saved structure. allowRoot=true so editing
         // the page's <main> root works (Save Snippet refuses root, but
         // editing its class/data-* is a legitimate use case).
-        let nodeData;
+        let result;
         try {
-            const result = await extractSelectedNodeStructure({ allowRoot: true });
-            nodeData = result.nodeData;
+            result = await extractSelectedNodeStructure({ allowRoot: true });
         } catch (err) {
             showToast(err.message || QSPanelWords.t('preview.elementLoadFailed'), 'error');
             return;
         }
 
+        const { nodeData } = result;
         // List-shape page root (the whole structure is an array) cannot
         // be edited as a single node — the user should pick a child.
         if (Array.isArray(nodeData)) {
             showToast(QSPanelWords.t('preview.editParamsRootList'), 'warning');
             return;
         }
-        // Component reference + text nodes: no editable params here.
         if (!nodeData.tag) {
             if (nodeData.component) {
-                showToast(QSPanelWords.t('preview.editParamsComponentCall'), 'info');
+                const bindings = Object.entries(nodeData.data || {}).filter(([, value]) =>
+                    typeof value === 'string' && value.includes('{{row:'));
+                if (bindings.length > 0) {
+                    _editComponentRowBindings(nodeData.component, bindings, result.struct, result.node);
+                } else {
+                    showToast(QSPanelWords.t('preview.editParamsComponentCall'), 'info');
+                }
             } else if (nodeData.textKey !== undefined) {
                 showToast(QSPanelWords.t('preview.editParamsTextNode'), 'info');
             } else {
@@ -5431,8 +5498,8 @@
         // the wrong node. Snapshots resolve that race.
         contextualAddOriginalParams = JSON.parse(JSON.stringify(params));
         contextualAddOriginalTag = tag;
-        contextualAddOriginalStruct = selectedStruct;
-        contextualAddOriginalNode = selectedNode;
+        contextualAddOriginalStruct = result.struct;
+        contextualAddOriginalNode = result.node;
 
         // Switch the contextual area to the add-section (where the form
         // lives) and flip our internal mode flag.
@@ -6735,6 +6802,7 @@
         
         function renderComponentVars(comp) {
             const vars = comp.variables || [];
+            const alias = selectedRepeatAlias();
             
             if (addComponentVars) addComponentVars.style.display = 'block';
             
@@ -6770,6 +6838,11 @@
                             options.map(opt => _renderOption(opt, opt, opt === defaultVal)))
                     );
                     enumSection.appendChild(row);
+                    if (alias) {
+                        enumSection.appendChild(_watchComponentRowInput(_renderParamRow(v.name, {
+                            'data-row-var-name': v.name, placeholder: '{{row:' + alias + '.value}}'
+                        }, null)));
+                    }
                 });
                 addComponentVarsContainer.appendChild(enumSection);
             }
@@ -6789,7 +6862,7 @@
                         'data-var-name': v.name,
                         placeholder: showRouteList ? QSPanelWords.t('preview.hrefPlaceholder') : '{{' + v.name + '}}'
                     }, showBrowse ? (ASSET_BROWSABLE_TAGS[v.parentTag] || '') : null, datalistId);
-                    paramSection.appendChild(row);
+                    paramSection.appendChild(alias ? _watchComponentRowInput(row) : row);
                     
                     if (showBrowse) {
                         row.querySelector('.preview-asset-browse-btn').addEventListener('click', () => {
@@ -6816,19 +6889,18 @@
                 infoRow.append(
                     QSDom.iconEl(QuickSiteUtils.ICON_PATHS.info, 14),
                     ' ',
-                    QSDom.el('span', { style: 'font-size:0.75rem;', text: QSPanelWords.t('preview.componentTextKeysNote',
+                    QSDom.el('span', { style: 'font-size:0.75rem;', text: alias ? QSPanelWords.t('preview.componentRowTextNote') : QSPanelWords.t('preview.componentTextKeysNote',
                         { names: textKeyVars.map(v => v.name).join(', ') }) })
                 );
                 textSection.appendChild(infoRow);
                 
-                // Hidden inputs for data collection
-                textKeyVars.forEach(v => {
-                    const hidden = document.createElement('input');
-                    hidden.type = 'hidden';
-                    hidden.dataset.varName = v.name;
-                    hidden.value = '';
-                    textSection.appendChild(hidden);
-                });
+                if (alias) {
+                    textKeyVars.forEach(v => {
+                        textSection.appendChild(_watchComponentRowInput(_renderParamRow(v.name, {
+                            'data-row-var-name': v.name, placeholder: '__RAW__{{row:' + alias + '.value}}'
+                        }, null)));
+                    });
+                }
                 
                 addComponentVarsContainer.appendChild(textSection);
             }
@@ -8652,7 +8724,10 @@
             if (input.value) vars[varName] = input.value;
         });
         
-        // Parse struct to get type and name
+        addComponentVarsContainer?.querySelectorAll('input[data-row-var-name]').forEach(input => {
+            if (input.value) vars[input.dataset.rowVarName] = input.value;
+        });
+
         const structInfo = parseStruct(selectedStruct);
         if (!structInfo || !structInfo.type) {
             throw new Error(QSPanelWords.t('preview.invalidStructureType'));
@@ -8818,16 +8893,18 @@
      * attrs — pass { allowRoot: true } to relax the guard.
      */
     async function extractSelectedNodeStructure(opts) {
+        const node = selectedNode;
+        const struct = selectedStruct;
         const allowRoot = !!(opts && opts.allowRoot);
         // Must have selection
-        if (selectedStruct == null || selectedNode == null) {
+        if (struct == null || node == null) {
             throw new Error(QSPanelWords.t('preview.selectNodeFirst'));
         }
-        if (!allowRoot && selectedNode === '' && currentEditType !== 'component') {
+        if (!allowRoot && node === '' && currentEditType !== 'component') {
             throw new Error(QSPanelWords.t('preview.cannotSaveRoot'));
         }
 
-        const structInfo = parseStruct(selectedStruct);
+        const structInfo = parseStruct(struct);
         if (!structInfo || !structInfo.type) {
             throw new Error(QSPanelWords.t('preview.invalidStructureType'));
         }
@@ -8843,19 +8920,12 @@
         }
 
         const structure = response.data.data.structure;
-        const nodeData = selectedNode === '' ? structure : navigateToNode(structure, selectedNode);
+        const nodeData = node === '' ? structure : navigateToNode(structure, node);
         if (!nodeData) {
             throw new Error(QSPanelWords.t('preview.nodeNotFoundInStructure'));
         }
 
-        let inRepeat = !!nodeData.repeat;
-        let ancestor = selectedNode;
-        while (!inRepeat && ancestor.includes('.')) {
-            ancestor = ancestor.slice(0, ancestor.lastIndexOf('.'));
-            inRepeat = !!navigateToNode(structure, ancestor)?.repeat;
-        }
-        if (!Array.isArray(structure)) inRepeat ||= !!structure.repeat;
-        return { nodeData: JSON.parse(JSON.stringify(nodeData)), structInfo, inRepeat };
+        return { nodeData: JSON.parse(JSON.stringify(nodeData)), structInfo, struct, node };
     }
 
     /** Show a node's structure line (`<tag class="…">` and its child count) in `container`, as text. */
@@ -8927,8 +8997,7 @@
         if (!saveComponentForm) return;
 
         try {
-            const { nodeData, inRepeat } = await extractSelectedNodeStructure();
-            if (inRepeat) throw new Error(QSPanelWords.t('preview.repeatComponentBlocked'));
+            const { nodeData } = await extractSelectedNodeStructure();
 
             saveComponentStructureData = nodeData;
 
@@ -8978,9 +9047,18 @@
     function deepCloneForComponent(node, usedNames = {}) {
         if (!node || typeof node !== 'object') return node;
 
-        // Preserve component references as-is (nested components)
+        const asSlot = (value, hint) => typeof value === 'string' && value.includes('{{row:')
+            ? '{{' + deriveVarName(hint, usedNames) + '}}'
+            : value;
+
         if (node.component) {
-            return JSON.parse(JSON.stringify(node));
+            const nested = JSON.parse(JSON.stringify(node));
+            for (const field of ['data', 'params']) {
+                for (const [name, value] of Object.entries(nested[field] || {})) {
+                    nested[field][name] = asSlot(value, name);
+                }
+            }
+            return nested;
         }
 
         const clone = {};
@@ -8994,7 +9072,7 @@
                     const varName = deriveVarName(node.textKey, usedNames);
                     clone.textKey = '{{' + varName + '}}';
                 } else {
-                    clone.textKey = node.textKey;
+                    clone.textKey = asSlot(node.textKey, 'text');
                 }
             } else if (key === 'altKey') {
                 if (node.altKey && !node.altKey.startsWith('__RAW__')) {
@@ -9019,7 +9097,7 @@
                             clone.params[pKey] = pVal;
                         }
                     } else {
-                        clone.params[pKey] = pVal;
+                        clone.params[pKey] = asSlot(pVal, pKey);
                     }
                 }
             } else if (typeof node[key] === 'object' && node[key] !== null) {

@@ -34,6 +34,7 @@ class JsonToPhpCompiler {
     /** How many elements that cannot show formatting (TagRegistry::PLAIN_TEXT_TAGS) hold the node being compiled. */
     private int $plainTextDepth = 0;
     private int $repeatDepth = 0;
+    private array $rowEnums = [];
     private array $nodePath = [];
 
     /**
@@ -489,6 +490,19 @@ class JsonToPhpCompiler {
      */
     private function compileTextNode(array $node, bool $echo = false): string {
         $textKey = $node['textKey'];
+        if ($this->rowEnums !== [] && is_string($textKey)) {
+            $raw = str_starts_with($textKey, '__RAW__');
+            $marker = $raw ? substr($textKey, 7) : $textKey;
+            if (isset($this->rowEnums[$marker])) {
+                $choice = $this->rowEnums[$marker];
+                $code = 'switch (' . $this->rowEnumIndexExpr($choice) . ") {\n";
+                foreach ($choice['options'] as $index => $option) {
+                    $node['textKey'] = ($raw ? '__RAW__' : '') . (string) $option;
+                    $code .= "case {$index}:\n" . $this->compileTextNode($node, $echo) . "break;\n";
+                }
+                return $code . "}\n";
+            }
+        }
         if (empty($textKey)) {
             return '';
         }
@@ -734,6 +748,19 @@ class JsonToPhpCompiler {
                     continue;
                 }
 
+                if ($this->rowEnums !== [] && strtolower($attrName) === 'class' && is_string($attrValue)) {
+                    $parts = qs_repeat_enum_fragments($attrValue, $this->rowEnums);
+                    if ($parts !== [$attrValue] || isset($this->rowEnums[$attrValue])) {
+                        $expr = $this->rowEnumClassExpr($attrName, $parts);
+                        $output .= '" . ' . $expr . ' . "';
+                        continue;
+                    }
+                }
+                $rowAttribute = $this->repeatDepth > 0 && is_string($attrValue) && str_contains($attrValue, '{{row:');
+                if ($rowAttribute && !qs_repeat_allows_attribute($tag, $attrName)) {
+                    continue;
+                }
+
                 // Handle event handler attributes (on*) - only allow {{call:...}} syntax
                 if (preg_match('/^on[a-z]+$/i', $attrName)) {
                     if (is_string($attrValue) && strpos($attrValue, '{{call:') !== false) {
@@ -755,7 +782,7 @@ class JsonToPhpCompiler {
                     continue;
                 }
                 
-                if ($this->repeatDepth > 0 && is_string($attrValue) && str_contains($attrValue, '{{row:')) {
+                if ($rowAttribute) {
                     if (in_array($attrName, TagRegistry::TRANSLATABLE_ATTRIBUTES, true)
                         && str_starts_with($attrValue, '__RAW__')) {
                         $attrValue = substr($attrValue, 7);
@@ -1069,44 +1096,45 @@ class JsonToPhpCompiler {
         $enums = $componentStructure['__enums__'] ?? null;
         unset($componentStructure['__enums__']);
         
-        // Resolve enum variables: enrich data with mapped values
+        $previousEnums = $this->rowEnums;
         if ($enums) {
-            $data = qs_component_enum_data($enums, $data, $componentName);
+            $data = $this->repeatDepth === 0
+                ? qs_component_enum_data($enums, $data, $componentName)
+                : qs_repeat_component_data($enums, $data, $componentName, $this->rowEnums);
         }
         
         // Then process component template with data
-        $processedComponent = $this->processComponentTemplate($componentStructure, $data);
+        $processedComponent = qs_bind_component_template($componentStructure, $data);
 
         // The call's own `params` merged into the bound root, by the one merge the renderer makes
         // (qs_component_call_params()): a class given where a page calls a component is built as served
         $processedComponent = qs_component_call_params($processedComponent, $node['params'] ?? null);
         
-        // Compile the processed component
-        return $this->compileNode($processedComponent, $echo);
+        try {
+            return $this->compileNode($processedComponent, $echo);
+        } finally {
+            $this->rowEnums = $previousEnums;
+        }
     }
-    
-    /**
-     * Process component template by replacing {{placeholders}} with data
-     */
-    private function processComponentTemplate($template, array $data) {
-        if (is_string($template)) {
-            // The slot rule lives in componentPolicy.php beside the rule for
-            // the reference itself, so this method binds a slot exactly as the
-            // renderer does — a spelling of its own that missed the optional `$`
-            // prefix would bind `{{$label}}` in a preview and ship it unbound in
-            // a build.
-            return qs_resolve_component_placeholders($template, $data);
-        }
-        
-        if (is_array($template)) {
-            $processed = [];
-            foreach ($template as $key => $value) {
-                $processed[$key] = $this->processComponentTemplate($value, $data);
+
+    private function rowEnumIndexExpr(array $choice): string {
+        return '$__repeat->enumIndex(' . var_export($choice['reference'], true) . ', '
+            . var_export($choice['indices'], true) . ', ' . ($choice['default'] ?? 0) . ', '
+            . var_export(implode('.', $this->nodePath), true) . ', ' . var_export($choice['name'], true) . ')';
+    }
+
+    private function rowEnumClassExpr(string $name, array $parts): string {
+        $pieces = [];
+        foreach ($parts as $part) {
+            if (!isset($this->rowEnums[$part])) {
+                $pieces[] = $this->attributeValueExpr($name, $part);
+                continue;
             }
-            return $processed;
+            $choice = $this->rowEnums[$part];
+            $options = array_map(static fn($value): string => (string) $value, $choice['options']);
+            $pieces[] = '(' . var_export($options, true) . '[' . $this->rowEnumIndexExpr($choice) . '])';
         }
-        
-        return $template;
+        return 'qs_repeat_enum_class(' . var_export($name, true) . ', ' . implode(' . ', $pieces) . ')';
     }
 
     /**

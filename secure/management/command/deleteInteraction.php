@@ -204,7 +204,7 @@ function __command_deleteInteraction(array $params = [], array $urlParams = []):
 
     // The whole structure about to be written, every node of it. A removal
     // writes the file too, so it is checked like any other write.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure, $structType === 'page');
+    $unsafeStructureParam = qs_structure_write_error($updatedStructure, $structType, $pageName);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

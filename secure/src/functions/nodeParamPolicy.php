@@ -215,7 +215,8 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
      *         `node` is the address NodeNavigator uses — "0.2.1", or "root" for a
      *         component file's root element, whose children are "0", "1", …
      */
-    function qs_first_unsafe_structure_param($structure, bool $page = false, bool $drawing = false): ?array {
+    function qs_first_unsafe_structure_param($structure, bool $page = false, bool $drawing = false,
+        ?callable $componentReader = null): ?array {
         require_once __DIR__ . '/repeatPolicy.php';
         if (!is_array($structure)) {
             return null;
@@ -223,16 +224,26 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
         // One node, whichever of its keys it holds: a root with only params or children is one too.
         if (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])
             || isset($structure['params']) || isset($structure['children']) || array_key_exists('repeat', $structure)) {
-            return qs_first_unsafe_node_param($structure, 'root', $page, [], false, $drawing);
+            return qs_first_unsafe_node_param($structure, 'root', $page, [], false, $drawing, $componentReader);
         }
         foreach ($structure as $index => $node) {
-            $failure = qs_first_unsafe_node_param($node, (string) $index, $page, [], false, $drawing);
+            $failure = qs_first_unsafe_node_param($node, (string) $index, $page, [], false, $drawing, $componentReader);
             if ($failure !== null) {
                 return $failure;
             }
         }
         return null;
     }
+}
+
+/** Check a structure write together with the repeat pages that may use it. */
+function qs_structure_write_error($structure, string $type, ?string $name): ?array
+{
+    $error = qs_first_unsafe_structure_param($structure, $type === 'page');
+    if ($error !== null || $type !== 'component' || $name === null) {
+        return $error;
+    }
+    return qs_repeat_component_change_error(PROJECT_PATH, [$name => $structure]);
 }
 
 if (!function_exists('qs_first_unsafe_node_param')) {
@@ -243,7 +254,8 @@ if (!function_exists('qs_first_unsafe_node_param')) {
      * @param string $path this node's address
      * @return array|null
      */
-    function qs_first_unsafe_node_param($node, string $path, bool $page, array $aliases = [], bool $generated = false, bool $drawing = false): ?array {
+    function qs_first_unsafe_node_param($node, string $path, bool $page, array $aliases = [], bool $generated = false,
+        bool $drawing = false, ?callable $componentReader = null, array $componentStack = [], array $rowEnums = []): ?array {
         if (!is_array($node)) {
             return null;
         }
@@ -254,7 +266,58 @@ if (!function_exists('qs_first_unsafe_node_param')) {
             return ['node' => $path, 'attribute' => $repeatError[0], 'message' => $repeatError[1]];
         }
 
-        if (isset($node['params']) && is_array($node['params'])) {
+        $placement = $aliases !== [] && isset($node['component']);
+        if ($placement || ($componentStack !== [] && (isset($node['textKey'])
+            || (is_string($node['tag'] ?? null) && TagRegistry::isVoidElement($node['tag']))))) {
+            $hidden = qs_repeat_token_error($node['children'] ?? null, $aliases, false)
+                ?? qs_repeat_enum_sink_error($node['children'] ?? null, $rowEnums);
+            if ($hidden !== null) {
+                return ['node' => $path, 'attribute' => 'children', 'message' => $hidden];
+            }
+        }
+        if ($rowEnums !== []) {
+            $other = $node;
+            unset($other['children']);
+            if ($placement) {
+                unset($other['data'], $other['params']);
+            } elseif (isset($node['textKey']) && is_string($node['textKey'])) {
+                $text = $node['textKey'];
+                $slot = str_starts_with($text, '__RAW__') ? substr($text, 7) : $text;
+                if (isset($rowEnums[$slot])) {
+                    unset($other['textKey']);
+                }
+            } elseif (is_array($other['params'] ?? null)) {
+                foreach ($other['params'] as $attribute => $value) {
+                    if (strtolower((string) $attribute) === 'class' && is_string($value)) {
+                        // Split where a browser splits a class list (ASCII whitespace, not a vertical tab), so no
+                        // enum option is ever joined to a fixed part of a class name once drawn.
+                        foreach (preg_split('/[ \t\n\f\r]+/', $value) as $class) {
+                            if (!isset($rowEnums[$class]) && qs_repeat_enum_sink_error($class, $rowEnums) !== null) {
+                                return ['node' => $path, 'attribute' => 'class',
+                                    'message' => 'An enum slot must supply complete class names.'];
+                            }
+                        }
+                        unset($other['params'][$attribute]);
+                    }
+                }
+            }
+            $error = qs_repeat_enum_sink_error($other, $rowEnums);
+            if ($error !== null) {
+                return ['node' => $path, 'attribute' => 'enum', 'message' => $error];
+            }
+        }
+        if ($placement) {
+            $failure = qs_repeat_component_error($node, $path, $aliases, $componentReader, $componentStack, $rowEnums);
+            if ($failure !== null) {
+                return $failure;
+            }
+        }
+        if ($componentStack !== [] && !$placement && !isset($node['textKey'])
+            && (!is_string($node['tag'] ?? null) || !TagRegistry::isAllowed($node['tag']))) {
+            return ['node' => $path, 'attribute' => 'tag', 'message' => 'The component node has no drawable tag.'];
+        }
+
+        if (!$placement && isset($node['params']) && is_array($node['params'])) {
             $seen = [];
             // The tag the node renders with, so a binding is judged against it (an
             // iframe's src). A component instance's params land on the root of
@@ -292,7 +355,8 @@ if (!function_exists('qs_first_unsafe_node_param')) {
         $childBase = $path === 'root' ? '' : $path . '.';
         if (isset($node['children']) && is_array($node['children'])) {
             foreach ($node['children'] as $index => $child) {
-                $failure = qs_first_unsafe_node_param($child, $childBase . $index, $page, $aliases, $generated, $drawing);
+                $failure = qs_first_unsafe_node_param($child, $childBase . $index, $page, $aliases, $generated, $drawing,
+                    $componentReader, $componentStack, $rowEnums);
                 if ($failure !== null) {
                     return $failure;
                 }
@@ -388,6 +452,7 @@ if (!function_exists('qs_first_unsafe_param_in_tree')) {
     function qs_first_unsafe_param_in_tree(string $root): ?array {
         require_once __DIR__ . '/repeatPolicy.php';
         $root = rtrim(str_replace('\\', '/', $root), '/');
+        $readComponent = qs_repeat_component_reader($root);
         foreach (['templates/model/json' => false, 'snippets' => true] as $subdir => $wrapped) {
             $dir = $root . '/' . $subdir;
             if (!is_dir($dir)) {
@@ -411,7 +476,9 @@ if (!function_exists('qs_first_unsafe_param_in_tree')) {
                 $relativePath = substr($path, strlen($root) + 1);
                 $failure = qs_first_unsafe_structure_param(
                     $wrapped ? ($data['structure'] ?? null) : $data,
-                    qs_repeat_is_page_file($relativePath)
+                    qs_repeat_is_page_file($relativePath),
+                    false,
+                    $readComponent
                 );
                 if ($failure !== null) {
                     $failure['file'] = $relativePath;

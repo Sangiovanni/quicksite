@@ -402,7 +402,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
 
     // The whole structure about to be written: the snippet's tree and the page
     // it lands in.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($structure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

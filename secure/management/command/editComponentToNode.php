@@ -50,6 +50,9 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
     $name = $params['name'] ?? null;
     $nodeId = $params['nodeId'];
     $userData = $params['data'] ?? [];
+    if (!is_array($userData)) {
+        return ApiResponse::create(400, 'validation.invalid_type')->withMessage('Component data must be an object.');
+    }
     
     // Validate structure type
     $allowed_types = ['menu', 'footer', 'page', 'component'];
@@ -147,14 +150,26 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
     $variables = [];
     qs_component_variables($componentStructure, $variables);
     
-    // Validate user data - only param-type variables can be edited
+    require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
+    $enumSources = [];
+    $enums = $componentStructure['__enums__'] ?? [];
+    foreach (is_array($enums) ? $enums : [] as $enum) {
+        if (is_array($enum) && is_string($enum['source'] ?? null)) {
+            $enumSources[$enum['source']] = true;
+        }
+    }
+
+    // Validate user data before checking the prospective page.
     $errors = [];
     $updatedData = $currentData;
     $changedVariables = [];
     
     foreach ($userData as $varName => $value) {
-        // Check if variable exists in component
-        if (!isset($variables[$varName])) {
+        $oldValue = $currentData[$varName] ?? null;
+        $rowValue = is_string($value) && qs_repeat_token_error($value, [], false) !== null;
+        $oldRowValue = is_string($oldValue) && qs_repeat_token_error($oldValue, [], false) !== null;
+        $enumSource = isset($enumSources[$varName]) && ($rowValue || $oldRowValue);
+        if (!isset($variables[$varName]) && !$enumSource) {
             $errors[] = [
                 'field' => "data.{$varName}",
                 'reason' => 'unknown_variable',
@@ -163,10 +178,9 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
             continue;
         }
         
-        $varInfo = $variables[$varName];
+        $varInfo = $variables[$varName] ?? ['type' => 'param'];
         
-        // Check if it's a textKey-type variable (not editable here)
-        if ($varInfo['type'] === 'textKey') {
+        if ($varInfo['type'] === 'textKey' && !$rowValue && !$enumSource) {
             $errors[] = [
                 'field' => "data.{$varName}",
                 'reason' => 'textKey_not_editable',
@@ -175,8 +189,6 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
             continue;
         }
         
-        // param-type variable - can be edited
-        $oldValue = $currentData[$varName] ?? null;
         if ($oldValue !== $value) {
             $updatedData[$varName] = $value;
             $changedVariables[] = [
@@ -231,7 +243,7 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
     }
 
     // The whole structure about to be written, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure, $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($updatedStructure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

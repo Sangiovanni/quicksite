@@ -56,6 +56,7 @@ class JsonToHtmlRenderer {
     // Editor mode state
     private $editorMode = false;
     private ?QsRepeatContext $repeatContext = null;
+    private array $rowEnums = [];
     private $currentStructure = '';      // menu, footer, page-home
     private $currentNodePath = [];       // Path as array [0, 1, 2]
     private $inComponent = false;        // Are we inside a component?
@@ -246,7 +247,7 @@ class JsonToHtmlRenderer {
         }
         
         // Process placeholders with sample data
-        $processedTemplate = $this->processComponentTemplate($componentTemplate, $sampleData);
+        $processedTemplate = qs_bind_component_template($componentTemplate, $sampleData);
         
         // In emulation mode, mark resolved textKeys as raw to prevent translation lookup
         if (!empty($emulatedRawValues)) {
@@ -502,28 +503,29 @@ class JsonToHtmlRenderer {
             $enums = $componentTemplate['__enums__'] ?? null;
             unset($componentTemplate['__enums__']);
             
-            // Resolve enum variables: enrich data with mapped values
+            $previousEnums = $this->rowEnums;
             if ($enums) {
-                $componentData = qs_component_enum_data($enums, $componentData, $componentName);
+                $componentData = $this->repeatContext === null
+                    ? qs_component_enum_data($enums, $componentData, $componentName)
+                    : qs_repeat_component_data($enums, $componentData, $componentName, $this->rowEnums);
             }
             
             // Replace placeholders with data
-            $processedTemplate = $this->processComponentTemplate($componentTemplate, $componentData);
+            $processedTemplate = qs_bind_component_template($componentTemplate, $componentData);
 
             // The call's own `params` (an extra class, a style, the hidden list template's
             // marker) merged into the bound root by the one merge a build makes too
             // (qs_component_call_params(): class and style joined, any other the call's).
             $processedTemplate = qs_component_call_params($processedTemplate, $node['params'] ?? null);
 
-            // Render the processed template (mark as component root)
-            $html = $this->renderNode($processedTemplate, true);
-            
-            // Restore context after exiting component
-            $this->inComponent = $prevInComponent;
-            $this->currentComponentName = $prevComponentName;
-            $this->currentComponentNode = $prevComponentNode;
-            
-            return $html;
+            try {
+                return $this->renderNode($processedTemplate, true);
+            } finally {
+                $this->inComponent = $prevInComponent;
+                $this->currentComponentName = $prevComponentName;
+                $this->currentComponentNode = $prevComponentNode;
+                $this->rowEnums = $previousEnums;
+            }
         }
 
         // Handle text node
@@ -542,7 +544,7 @@ class JsonToHtmlRenderer {
                 } finally {
                     $this->repeatContext->pop($repeat['as']);
                 }
-                $mark = ' data-qs-repeat=""';
+                $mark = ' data-qs-repeat="' . $repeat['as'] . '"';
                 if ($count !== null) {
                     $mark .= ' data-qs-repeat-count="' . $count . '"';
                     if ($count > QS_REPEAT_MAX_ENTRIES / 2 || strlen($sample) * $count > QS_REPEAT_MAX_HTML_BYTES / 2
@@ -580,8 +582,28 @@ class JsonToHtmlRenderer {
      * @param array $node Text node with 'textKey'
      * @return string Escaped translated text
      */
+    private function rowEnumOption(array $choice): string {
+        $index = $this->repeatContext->enumIndex(
+            $choice['reference'], $choice['indices'], $choice['default'] ?? 0,
+            implode('.', $this->currentNodePath), $choice['name']
+        );
+        return (string) $choice['options'][$index];
+    }
+
     private function renderTextNode(array $node): string {
         $textKey = $node['textKey'];
+        $enumText = false;
+        if ($this->rowEnums !== [] && is_string($textKey)) {
+            $raw = str_starts_with($textKey, '__RAW__');
+            $marker = $raw ? substr($textKey, 7) : $textKey;
+            if (isset($this->rowEnums[$marker])) {
+                $enumText = true;
+                $choice = $this->rowEnums[$marker];
+                $textKey = $this->repeatContext->labelOnly()
+                    ? '__RAW__' . $this->repeatContext->scalar($choice['reference'], implode('.', $this->currentNodePath))
+                    : (($raw ? '__RAW__' : '') . $this->rowEnumOption($choice));
+            }
+        }
         
         if (empty($textKey)) {
             return '';
@@ -629,7 +651,7 @@ class JsonToHtmlRenderer {
                 $nodePath = implode('.', $this->currentNodePath);
                 $struct = htmlspecialchars($this->currentStructure, ENT_QUOTES);
                 $inComponent = $this->inComponent ? ' data-qs-in-component' : '';
-                $rowText = str_contains($textKey, '{{row:') ? ' data-qs-row-text=""' : '';
+                $rowText = $enumText || str_contains($textKey, '{{row:') ? ' data-qs-row-text=""' : '';
                 return '<span data-qs-textkey="' . $escapedKey . '"' . $rowText . ' data-qs-raw="true" data-qs-node="' . $nodePath . '" data-qs-struct="' . $struct . '" data-qs-textonly="true"' . $inComponent . '>' . $escapedRaw . '</span>';
             }
             return $escapedRaw;
@@ -666,7 +688,8 @@ class JsonToHtmlRenderer {
             $nodePath = implode('.', $this->currentNodePath);
             $struct = htmlspecialchars($this->currentStructure, ENT_QUOTES);
             $inComponent = $this->inComponent ? ' data-qs-in-component' : '';
-            return '<span data-qs-textkey="' . $escapedKey . '" data-qs-node="' . $nodePath . '" data-qs-struct="' . $struct . '" data-qs-textonly="true"' . $inComponent . '>' . $translatedText . '</span>';
+            $rowText = $enumText ? ' data-qs-row-text=""' : '';
+            return '<span data-qs-textkey="' . $escapedKey . '"' . $rowText . ' data-qs-node="' . $nodePath . '" data-qs-struct="' . $struct . '" data-qs-textonly="true"' . $inComponent . '>' . $translatedText . '</span>';
         }
 
         return $translatedText;
@@ -754,7 +777,7 @@ class JsonToHtmlRenderer {
                 if (strtolower($tag) === 'iframe' && strtolower($attrName) === 'sandbox') {
                     continue;
                 }
-                $html .= $this->renderAttribute($attrName, $attrValue,
+                $html .= $this->renderAttribute($tag, $attrName, $attrValue,
                     $refreshContentKey !== null && (string) $attrName === $refreshContentKey,
                     is_string($attrValue) && CallTransformer::submitKeepsPage($tag, (string) $attrName, $attrValue, $params));
             }
@@ -919,7 +942,7 @@ class JsonToHtmlRenderer {
      *                       (CallTransformer::submitKeepsPage())
      * @return string Rendered attribute (e.g., ' class="value"')
      */
-    private function renderAttribute(string $name, $value, bool $refreshContent = false, bool $keepPage = false): string {
+    private function renderAttribute(string $tag, string $name, $value, bool $refreshContent = false, bool $keepPage = false): string {
         // Sanitize attribute name. The charset rule is shared with the compiler
         // and the write-side param check so all three make the same decision
         // about the same name (TagRegistry::isRenderableAttributeName).
@@ -928,6 +951,22 @@ class JsonToHtmlRenderer {
             return '';
         }
     
+        if ($this->rowEnums !== [] && strtolower($name) === 'class' && is_string($value)) {
+            $parts = qs_repeat_enum_fragments($value, $this->rowEnums);
+            foreach ($parts as &$part) {
+                if (isset($this->rowEnums[$part])) {
+                    $part = $this->rowEnumOption($this->rowEnums[$part]);
+                }
+            }
+            unset($part);
+            $value = implode('', $parts);
+        }
+
+        $rowAttribute = $this->repeatContext !== null && is_string($value) && str_contains($value, '{{row:');
+        if ($rowAttribute && !qs_repeat_allows_attribute($tag, $name)) {
+            return '';
+        }
+
         // Handle event handler attributes (on*)
         // Block raw JS, but allow {{call:...}} syntax which gets transformed to safe QS.* calls
         if (preg_match('/^on[a-z]+$/i', $name)) {
@@ -977,8 +1016,6 @@ class JsonToHtmlRenderer {
         if ($value === '' && !in_array($name, TagRegistry::EMPTY_MEANINGFUL_ATTRIBUTES, true)) {
             return '';
         }
-
-        $rowAttribute = $this->repeatContext !== null && is_string($value) && str_contains($value, '{{row:');
 
         // Translatable attributes (TagRegistry's list) - auto-translate if value looks like a translation key.
         // ⚠ A RAW TEXT IS READ HERE AND ONLY HERE (and in a text node): `__RAW__` says "this is text, not a
@@ -1136,32 +1173,6 @@ class JsonToHtmlRenderer {
     }
 
     /**
-     * Process component template by replacing {{placeholders}} with data
-     * 
-     * @param mixed $template Component template (can be nested arrays)
-     * @param array $data Data to replace placeholders
-     * @return mixed Processed template
-     */
-    private function processComponentTemplate($template, array $data) {
-        if (is_string($template)) {
-            // The slot rule lives in componentPolicy.php beside the rule for
-            // the reference itself, so the compiler, the two preview commands
-            // and the snippet CSS extractor all bind a slot the same way.
-            return qs_resolve_component_placeholders($template, $data);
-        }
-
-        if (is_array($template)) {
-            $processed = [];
-            foreach ($template as $key => $value) {
-                $processed[$key] = $this->processComponentTemplate($value, $data);
-            }
-            return $processed;
-        }
-
-        return $template;
-    }
-
-    /**
      * In emulation mode, mark resolved textKey values as raw to prevent translation lookup.
      * Only affects textKeys that exactly match an emulated regular variable value.
      * The value typed stands for the word the page would look up, so the text also carries this render's
@@ -1197,6 +1208,9 @@ class JsonToHtmlRenderer {
      */
     private function processDataPlaceholders($data) {
         if (is_string($data)) {
+            if ($this->repeatContext !== null && str_contains($data, '{{row:')) {
+                return $data;
+            }
             return qs_fill_address_placeholders($data, $this->systemContext(), [], [],
                 fn(string $lang): string => $this->buildLanguageSwitchUrl($lang), true);
         }

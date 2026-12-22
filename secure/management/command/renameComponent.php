@@ -101,13 +101,18 @@ function renameComponentPageFiles(string $jsonDir): array {
  *
  * @return array|null the first failure, with `file` relative to the model directory
  */
-function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, array $pageFiles): ?array {
+function renameComponentFirstUnsafeParam(string $jsonDir, string $oldName, string $newName, array $pageFiles): ?array {
     $componentsDir = $jsonDir . '/components';
 
     $moved = json_decode((string) @file_get_contents($componentsDir . '/' . $oldName . '.json'), true);
     $failure = qs_first_unsafe_structure_param($moved);
     if ($failure !== null) {
         $failure['file'] = 'components/' . $oldName . '.json';
+        return $failure;
+    }
+
+    $failure = qs_repeat_component_change_error(PROJECT_PATH, [$oldName => $moved, $newName => $moved]);
+    if ($failure !== null) {
         return $failure;
     }
 
@@ -189,7 +194,7 @@ function __command_renameComponent(array $params = [], array $urlParams = []): A
     
     $jsonDir = PROJECT_PATH . '/templates/model/json';
     $pageFiles = renameComponentPageFiles($jsonDir);
-    $unsafeStructureParam = renameComponentFirstUnsafeParam($jsonDir, $oldName, $pageFiles);
+    $unsafeStructureParam = renameComponentFirstUnsafeParam($jsonDir, $oldName, $newName, $pageFiles);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

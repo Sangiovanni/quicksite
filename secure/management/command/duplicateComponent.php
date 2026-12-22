@@ -90,7 +90,8 @@ function __command_duplicateComponent(array $params = [], array $urlParams = [])
     }
     
     // The copy is a new structure file, so it is checked like any other write.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure);
+    $unsafeStructureParam = qs_first_unsafe_structure_param($structure)
+        ?? qs_repeat_component_change_error(PROJECT_PATH, [$sourceName => $structure, $newName => $structure]);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

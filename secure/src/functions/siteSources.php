@@ -309,7 +309,7 @@ function qs_sources_walk($node, array $path, array $place, array $ctx, array &$o
         $data = is_array($node['data'] ?? null) ? $node['data'] : [];
         $enums = is_array($template['__enums__'] ?? null) ? $template['__enums__'] : [];
         unset($template['__enums__']);
-        $template = qs_site_keys_fill($template, qs_component_enum_data($enums, $data));
+        $template = qs_bind_component_template($template, qs_component_enum_data($enums, $data));
         $template = qs_component_call_params($template, $node['params'] ?? null);
         if (!is_array($template) || !(isset($template['tag']) || isset($template['component']))) {
             return;

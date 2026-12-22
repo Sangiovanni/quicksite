@@ -353,7 +353,7 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     }
 
     // The whole structure this command is about to write, every node of it.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($structure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

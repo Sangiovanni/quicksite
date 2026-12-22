@@ -415,7 +415,7 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         $transfer = (object) ['body' => '', 'refused' => false];
         curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($handle, string $piece) use ($budget, $transfer): int {
             $bytes = strlen($piece);
-            if (!$budget->take(strlen($transfer->body) + $bytes, $bytes)) {
+            if (!$budget->reserve(strlen($transfer->body) + $bytes, $bytes)) {
                 $transfer->refused = true;
                 return 0;
             }
@@ -553,6 +553,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
             $curlResults[spl_object_id($info['handle'])] = $info['result'];
         }
 
+        $collected = [];
         // Collection phase — read each response body + parse + cache write.
         foreach ($prepared as $idx => $prep) {
             $ch           = $prep['handle'];
@@ -590,6 +591,17 @@ function serverFetchMulti(array $specs, array $context = []): array {
                 }
             }
 
+            $bodyBytes = is_string($responseBody) ? strlen($responseBody) : 0;
+            if ($transfer !== null) {
+                $prep['budget']->finish($bodyBytes, $result['ok']);
+                $transfer->body = '';
+            }
+            $collected[$idx] = [$result, $bodyBytes, $unreadable];
+        }
+
+        // All discarded transfers have released their bytes before any copy can claim them.
+        foreach ($collected as $idx => [$result, $bodyBytes, $unreadable]) {
+            $prep = $prepared[$idx];
             $copy = ($result['down'] ?? false)
                 ? qs_server_fetch_last_copy($prep['endpointRef'], $prep['inputs'], $prep['stale'], $prep['budget']) : null;
             if ($copy !== null) {
@@ -600,7 +612,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
             if ($prep['cacheable'] && $result['ok']) {
                 // An entry with no length is one a page with a repeat does not read: it asks the source itself.
                 writeResolverCache('@' . $prep['endpointRef'], $prep['inputs'], $result, $prep['cacheTTL'],
-                    $unreadable ? null : strlen($responseBody));
+                    $unreadable ? null : $bodyBytes);
             }
             $results[$idx] = $result;
         }

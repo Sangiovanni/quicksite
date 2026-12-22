@@ -470,15 +470,39 @@ function cssWriteAllTargets(string $content, string $livePath, string $projectPa
  *                              classes are already literal.
  * @return array ['classes' => [...], 'ids' => [...], 'tags' => [...]]
  */
-function extractCssSelectorsFromStructure(array $structure, string $componentsDir, array &$components = [], array $data = []): array {
+function extractCssSelectorsFromStructure(array $structure, string $componentsDir, array &$components = [], array $data = [],
+    array $rowEnums = [], array $stack = []): array {
     $classes = [];
     $ids = [];
     $tags = [];
 
     foreach ($structure as $node) {
+        // A nested call can add an enum class to the root of the component it calls.
+        // Its params still use the caller's slots.
+        if (isset($node['tag']) || ($rowEnums !== [] && isset($node['component']))) {
+            foreach ((array) ($node['params'] ?? []) as $name => $value) {
+                if (($rowEnums === [] ? $name : strtolower((string) $name)) !== 'class' || !is_string($value)) {
+                    continue;
+                }
+                $boundClass = qs_resolve_component_placeholders($value, $data);
+                foreach (preg_split('/\s+/', trim($boundClass)) as $class) {
+                    if (isset($rowEnums[$class])) {
+                        foreach ($rowEnums[$class]['options'] as $option) {
+                            $classes = array_merge($classes, preg_split('/\s+/', trim((string) $option)));
+                        }
+                    } else {
+                        $classes[] = $class;
+                    }
+                }
+            }
+        }
+
         // Handle component references
         if (isset($node['component'])) {
             $componentName = $node['component'];
+            if (!qs_is_valid_component_reference($componentName) || in_array($componentName, $stack, true)) {
+                continue;
+            }
 
             // Bind this reference's own data map against the slots in scope
             // HERE, before it becomes the scope one level down. That ordering
@@ -512,7 +536,16 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
             }
 
             // Recursively extract from component
+            $choices = [];
             if (isset($components[$componentName])) {
+                $template = $components[$componentName];
+                if (is_array($template['__enums__'] ?? null)) {
+                    require_once __DIR__ . '/repeatPolicy.php';
+                    qs_repeat_component_data($template['__enums__'], $nodeData, null, $choices);
+                    foreach ($choices as $marker => $choice) {
+                        $nodeData[$choice['name']] = $marker;
+                    }
+                }
                 // $componentsDir and $nodeData are both threaded through: a
                 // component may itself reference a component, and a recursion
                 // that dropped either would resolve nothing one level down —
@@ -521,7 +554,9 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
                     is_array($components[$componentName][0] ?? null) ? $components[$componentName] : [$components[$componentName]],
                     $componentsDir,
                     $components,
-                    $nodeData
+                    $nodeData,
+                    $rowEnums + $choices,
+                    [...$stack, $componentName]
                 );
                 $classes = array_merge($classes, $componentSelectors['classes']);
                 $ids = array_merge($ids, $componentSelectors['ids']);
@@ -531,7 +566,7 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
             // Also extract from the reference's own data (a component may take
             // its class straight from the referencing node, the way the
             // starter project's 404 page hands img-dynamic a literal class).
-            if (isset($nodeData['class']) && is_string($nodeData['class'])) {
+            if (isset($nodeData['class']) && is_string($nodeData['class']) && !isset($choices[$nodeData['class']]) && !isset($rowEnums[$nodeData['class']])) {
                 $nodeClasses = preg_split('/\s+/', trim($nodeData['class']));
                 $classes = array_merge($classes, $nodeClasses);
             }
@@ -546,17 +581,7 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
         if (isset($node['tag'])) {
             $tags[] = $node['tag'];
 
-            // Extract params. Inside a component these carry that component's
-            // slots, so they bind against the data in scope; at the top level
-            // $data is empty and the substitution is a no-op. The is_string
-            // guards are the type contract of the shared resolver — a stored
-            // `"class": ["a"]` would otherwise reach trim() and fatal on PHP 8.
             if (isset($node['params']) && is_array($node['params'])) {
-                if (isset($node['params']['class']) && is_string($node['params']['class'])) {
-                    $boundClass = qs_resolve_component_placeholders($node['params']['class'], $data);
-                    $nodeClasses = preg_split('/\s+/', trim($boundClass));
-                    $classes = array_merge($classes, $nodeClasses);
-                }
                 if (isset($node['params']['id']) && is_string($node['params']['id'])) {
                     $ids[] = qs_resolve_component_placeholders($node['params']['id'], $data);
                 }
@@ -565,7 +590,7 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
 
         // Recurse into children
         if (isset($node['children']) && is_array($node['children'])) {
-            $childSelectors = extractCssSelectorsFromStructure($node['children'], $componentsDir, $components, $data);
+            $childSelectors = extractCssSelectorsFromStructure($node['children'], $componentsDir, $components, $data, $rowEnums, $stack);
             $classes = array_merge($classes, $childSelectors['classes']);
             $ids = array_merge($ids, $childSelectors['ids']);
             $tags = array_merge($tags, $childSelectors['tags']);

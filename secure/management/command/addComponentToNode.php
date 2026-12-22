@@ -80,6 +80,9 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
     $position = $params['position'] ?? 'after';
     $componentName = $params['component'];
     $userData = $params['data'] ?? [];
+    if (!is_array($userData)) {
+        return ApiResponse::create(400, 'validation.invalid_type')->withMessage('Component data must be an object.');
+    }
     
     // Validate structure type
     $allowed_types = ['menu', 'footer', 'page', 'component'];
@@ -256,6 +259,14 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
         }
     }
     
+    // Let the placement gate report a row binding whose slot does not exist.
+    require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
+    foreach (array_diff_key($userData, $finalData) as $slot => $value) {
+        if (qs_repeat_token_error($value, [], false) !== null) {
+            $finalData[$slot] = $value;
+        }
+    }
+
     // Build the component node
     $newNode = [
         'component' => $componentName
@@ -315,7 +326,7 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
 
     // The whole structure about to be written. Both checks come before the
     // translation entries below, so a refused insert writes nothing at all.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($updatedStructure, $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($updatedStructure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

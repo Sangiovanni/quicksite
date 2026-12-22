@@ -922,7 +922,7 @@ function qs_site_translation_keys(string $projectPath, ?bool &$complete = null):
                 }
                 foreach ($enum['map'] as $option) {
                     if (is_scalar($option)) {
-                        qs_site_keys_walk(qs_site_keys_fill($template, [(string) $variable => $option]), $keys, $componentsDir, [$name], true);
+                        qs_site_keys_walk(qs_bind_component_template($template, [(string) $variable => $option]), $keys, $componentsDir, [$name], true);
                     }
                 }
             }
@@ -1032,13 +1032,14 @@ function qs_site_keys_add(array &$keys, string $key, string $need): void {
  * @param mixed    $node  one node, or a structure stored as a list of nodes
  * @param string[] $stack the components the walk is inside of
  */
-function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $stack, bool $asWritten): void {
+function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $stack, bool $asWritten,
+    array $rowEnums = []): void {
     if (!is_array($node)) {
         return;
     }
     if (array_is_list($node)) {
         foreach ($node as $child) {
-            qs_site_keys_walk($child, $keys, $componentsDir, $stack, $asWritten);
+            qs_site_keys_walk($child, $keys, $componentsDir, $stack, $asWritten, $rowEnums);
         }
         return;
     }
@@ -1046,12 +1047,18 @@ function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $st
     $slotFree = static fn(string $v): bool => !$asWritten || qs_component_slot_names($v) === [];
 
     if (isset($node['component'])) {
-        qs_site_keys_placed($node, $keys, $componentsDir, $stack, $asWritten);
+        qs_site_keys_placed($node, $keys, $componentsDir, $stack, $asWritten, $rowEnums);
         return;
     }
     if (isset($node['textKey'])) {
         // renderTextNode(): empty draws nothing, __RAW__ is text, a lone unbound slot shows as written (qs_component_is_lone_slot()).
         $text = $node['textKey'];
+        if (is_string($text) && isset($rowEnums[$text])) {
+            foreach ($rowEnums[$text]['options'] as $option) {
+                qs_site_keys_walk(['textKey' => (string) $option], $keys, $componentsDir, $stack, $asWritten);
+            }
+            return;
+        }
         if (is_string($text) && !empty($text) && strpos($text, '__RAW__') !== 0
             && !qs_component_is_lone_slot($text) && $slotFree($text)) {
             qs_site_keys_add($keys, $text, $need);
@@ -1081,7 +1088,7 @@ function qs_site_keys_walk($node, array &$keys, string $componentsDir, array $st
     }
     if (isset($node['children']) && is_array($node['children'])) {
         foreach ($node['children'] as $child) {
-            qs_site_keys_walk($child, $keys, $componentsDir, $stack, $asWritten);
+            qs_site_keys_walk($child, $keys, $componentsDir, $stack, $asWritten, $rowEnums);
         }
     }
 }
@@ -1104,7 +1111,8 @@ function qs_site_keys_call_chain(string $chain, array &$keys, bool $asWritten): 
  * call's params over its root's, then walked; a reference that resolves to no file, a call of a component the walk
  * is inside of, or one deeper than QS_SITE_KEYS_COMPONENT_DEPTH names nothing.
  */
-function qs_site_keys_placed(array $node, array &$keys, string $componentsDir, array $stack, bool $asWritten): void {
+function qs_site_keys_placed(array $node, array &$keys, string $componentsDir, array $stack, bool $asWritten,
+    array $rowEnums): void {
     $name = $node['component'];
     if (!is_string($name) || in_array($name, $stack, true) || count($stack) >= QS_SITE_KEYS_COMPONENT_DEPTH) {
         return;
@@ -1117,24 +1125,15 @@ function qs_site_keys_placed(array $node, array &$keys, string $componentsDir, a
     $data = is_array($node['data'] ?? null) ? $node['data'] : [];
     $enums = is_array($template['__enums__'] ?? null) ? $template['__enums__'] : [];
     unset($template['__enums__']);
-    $template = qs_site_keys_fill($template, qs_component_enum_data($enums, $data));
+    if ($enums !== []) {
+        require_once __DIR__ . '/repeatPolicy.php';
+        $data = qs_repeat_component_data($enums, $data, null, $rowEnums);
+    }
+    $template = qs_bind_component_template($template, $data);
     // The call's params over its root's, by the one merge both surfaces make (qs_component_call_params())
     $template = qs_component_call_params($template, $node['params'] ?? null);
     $stack[] = $name;
-    qs_site_keys_walk($template, $keys, $componentsDir, $stack, $asWritten);
-}
-
-/** A component's template with its data written in, string by string (the renderer's processComponentTemplate()). */
-function qs_site_keys_fill($template, array $data) {
-    if (is_string($template)) {
-        return qs_resolve_component_placeholders($template, $data);
-    }
-    if (is_array($template)) {
-        foreach ($template as $k => $v) {
-            $template[$k] = qs_site_keys_fill($v, $data);
-        }
-    }
-    return $template;
+    qs_site_keys_walk($template, $keys, $componentsDir, $stack, $asWritten, $rowEnums);
 }
 
 /**

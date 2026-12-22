@@ -229,7 +229,7 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
     // The whole structure about to be written. Checked on the RESULT, so
     // deleting the one node that fails is always accepted — that is how an
     // author clears a refusal.
-    $unsafeStructureParam = qs_first_unsafe_structure_param($structure, $type === 'page');
+    $unsafeStructureParam = qs_structure_write_error($structure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

@@ -15,12 +15,30 @@ final class QsRepeatAnswerBudget
 
     public function take(int $answerBytes, int $additionalBytes): bool
     {
+        if (!$this->reserve($answerBytes, $additionalBytes)) {
+            return false;
+        }
+        $this->largest = max($this->largest, $answerBytes);
+        return true;
+    }
+
+    /** Count a transfer's bytes before keeping or discarding its answer. */
+    public function reserve(int $answerBytes, int $additionalBytes): bool
+    {
         if (!$this->fits($answerBytes, $additionalBytes)) {
             return false;
         }
         $this->used += $additionalBytes;
-        $this->largest = max($this->largest, $answerBytes);
         return true;
+    }
+
+    public function finish(int $bytes, bool $keep): void
+    {
+        if ($keep) {
+            $this->largest = max($this->largest, $bytes);
+        } else {
+            $this->used -= $bytes;
+        }
     }
 
     public function nearLimit(): bool
@@ -46,6 +64,7 @@ final class QsRepeatContext
 
     private array $rows = [];
     private bool $warned = false;
+    private bool $enumWarned = false;
     private int $entries = 0;
     private int $bytes = 0;
     private array $noticed = [];
@@ -211,7 +230,23 @@ final class QsRepeatContext
         throw new QsRepeatLimit();
     }
 
-    public function scalar(string $reference, string $node): ?string
+    public function enumIndex(string $reference, array $indices, int $default, string $node, string $name): int
+    {
+        if ($this->labelOnly()) {
+            return $default;
+        }
+        $key = $this->scalar($reference, $node, false);
+        if ($key !== null && isset($indices[$key])) {
+            return $indices[$key];
+        }
+        if (!$this->enumWarned) {
+            error_log("[repeat] {$this->page} node {$node}: unknown choice for enum '{$name}', using its default");
+            $this->enumWarned = true;
+        }
+        return $default;
+    }
+
+    public function scalar(string $reference, string $node, bool $warn = true): ?string
     {
         $parsed = qs_repeat_reference($reference, false);
         if ($this->labelOnly()) {
@@ -230,7 +265,9 @@ final class QsRepeatContext
         }
         $value = self::lookup($value, $parts);
         if (is_array($value) || is_object($value)) {
-            $this->warn($node, $reference);
+            if ($warn) {
+                $this->warn($node, $reference);
+            }
             return null;
         }
         return is_string($value) ? $value : ($value === null ? null : json_encode($value, JSON_PRESERVE_ZERO_FRACTION));
@@ -256,6 +293,11 @@ final class QsRepeatContext
             $this->warned = true;
         }
     }
+}
+
+function qs_repeat_enum_class(string $name, string $value): string
+{
+    return $value === '' ? '' : ' ' . $name . '="' . htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '"';
 }
 
 function qs_repeat_attribute(string $name, string $value, ?array $system, array $routeParams, ?array $resolved,

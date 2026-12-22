@@ -2976,7 +2976,9 @@ cache state without needing to tail logs.
 
 A page element saved with `repeat` shows once in the Visual Editor with the **Repeated** mark. The value in a row placeholder is shown by the last name in its path. Turn on **Use Live Data** in the page emulation panel to see the first entry and the collection count. The mark warns when the sample or resolver response suggests the repeat is near a limit.
 
-Use **Text** to edit the page's ordinary words. A row-bound text explains why its text must be edited in the page structure. Changes in a repeat use the template's node paths. A move that would take a row reference out of scope is refused and the frame is restored. A repeat can be duplicated as a unit. A component cannot be placed inside it. Use [the structure command](COMMAND_API.md#repeating-a-part-of-a-page) to declare or change a repeat.
+Use **Add Element** and choose **Component** to place a component inside the repeated element. Enter a row placeholder in a variable field to bind it to the row. The field shows the last name in the path. **Edit Params** on a placed component opens a dialog with its row values. If a change is refused, the dialog shows the reason and keeps what was typed, and the preview keeps the saved structure.
+
+Use **Text** to edit ordinary words. Text supplied by a row shows a message directing you to the page structure. Changes in a repeat use the template's node paths. A move that would take a row reference out of scope is refused and the frame is restored. A repeat can be duplicated as a unit. Use the structure command to declare or change a repeat. [Repeating a part of a page](COMMAND_API.md#repeating-a-part-of-a-page)
 
 #### `onMiss` — failure-mode fallback
 

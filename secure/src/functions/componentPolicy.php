@@ -192,24 +192,45 @@ if (!function_exists('qs_resolve_component_placeholders')) {
      * @param array  $data     the referencing node's `data` map
      * @return string the same string with every bound slot substituted
      */
-    function qs_resolve_component_placeholders(string $template, array $data): string {
+    function qs_resolve_component_placeholders(string $template, array $data, ?callable $onBind = null): string {
         if ($data === [] || strpos($template, '{{') === false) {
             return $template;
         }
 
         return preg_replace_callback(
             '/\{\{(\$?[\w-]+)\}\}/',
-            static function (array $matches) use ($data): string {
+            static function (array $matches) use ($data, $onBind): string {
                 $name = $matches[1];
                 if (!array_key_exists($name, $data) && $name[0] === '$') {
                     $name = substr($name, 1);
                 }
                 $value = $data[$name] ?? null;
-                return is_scalar($value) ? (string) $value : $matches[0];
+                if (!is_scalar($value)) {
+                    return $matches[0];
+                }
+                if ($onBind !== null) {
+                    $onBind($name);
+                }
+                return (string) $value;
             },
             $template
         );
     }
+}
+
+/** Bind a component tree without reading any value the replacement brings in. */
+function qs_bind_component_template($template, array $data, ?callable $onBind = null)
+{
+    if (is_string($template)) {
+        return qs_resolve_component_placeholders($template, $data, $onBind);
+    }
+    if (is_array($template)) {
+        foreach ($template as &$value) {
+            $value = qs_bind_component_template($value, $data, $onBind);
+        }
+        unset($value);
+    }
+    return $template;
 }
 
 if (!function_exists('qs_component_is_lone_slot')) {
@@ -303,7 +324,7 @@ if (!function_exists('qs_component_enum_data')) {
      * @param string|null $componentName for the log line an unknown choice leaves; null leaves none
      * @return array the data, each enum's variable set
      */
-    function qs_component_enum_data(array $enums, array $data, ?string $componentName = null): array {
+    function qs_component_enum_data(array $enums, array $data, ?string $componentName = null, ?callable $defer = null): array {
         foreach ($enums as $variable => $enum) {
             if (!is_array($enum) || !isset($enum['source'], $enum['map']) || !is_array($enum['map']) || $enum['map'] === []) {
                 continue;
@@ -311,6 +332,11 @@ if (!function_exists('qs_component_enum_data')) {
             $map = $enum['map'];
             $chosen = is_scalar($enum['source']) ? ($data[$enum['source']] ?? null) : null;
             $default = $enum['default'] ?? array_key_first($map);
+            $deferred = $defer === null ? null : $defer($variable, $chosen, $map, $default);
+            if ($deferred !== null) {
+                $data[$variable] = $deferred;
+                continue;
+            }
             if (!is_scalar($chosen) || !isset($map[$chosen])) {
                 if ($chosen !== null && $componentName !== null) {
                     error_log("Component '{$componentName}': enum '{$variable}' has unknown key '"
@@ -564,20 +590,21 @@ if (!function_exists('qs_component_placements')) {
      * NodeNavigator numbers none inside it.
      *
      * @param mixed $structure a stored structure: a node, or a list of nodes
-     * @return list<array{id: string, component: mixed}>
+     * @return list<array{id: string, component: mixed, repeated: bool}>
      */
     function qs_component_placements($structure): array {
         $found = [];
-        $walk = static function ($node, string $id) use (&$walk, &$found): void {
+        $walk = static function ($node, string $id, bool $repeated = false) use (&$walk, &$found): void {
             if (!is_array($node) || ($node !== [] && array_is_list($node))) {
                 return;
             }
+            $repeated = $repeated || isset($node['repeat']);
             if (isset($node['component'])) {
-                $found[] = ['id' => $id, 'component' => $node['component']];
+                $found[] = ['id' => $id, 'component' => $node['component'], 'repeated' => $repeated];
             }
             if (isset($node['children']) && is_array($node['children'])) {
                 foreach ($node['children'] as $index => $child) {
-                    $walk($child, $id . '.' . $index);
+                    $walk($child, $id . '.' . $index, $repeated);
                 }
             }
         };
@@ -610,12 +637,13 @@ if (!function_exists('qs_component_usages')) {
     function qs_component_usages(string $projectPath, string $componentName): array {
         require_once __DIR__ . '/utilsManagement.php'; // scanAllPageJsonFiles()
         $json = $projectPath . '/templates/model/json';
-        $locations = static function (string $file) use ($componentName): array {
+        $locations = static function (string $file, int &$repeatCount = 0) use ($componentName): array {
             $structure = is_file($file) ? json_decode((string) @file_get_contents($file), true) : null;
             $ids = [];
             foreach (qs_component_placements($structure) as $placement) {
                 if ($placement['component'] === $componentName) {
                     $ids[] = $placement['id'];
+                    $repeatCount += (int) $placement['repeated'];
                 }
             }
             return $ids;
@@ -648,9 +676,14 @@ if (!function_exists('qs_component_usages')) {
             return count($x) <=> count($y);
         });
         foreach ($pages as $page) {
-            $ids = $locations($page['path']);
+            $repeatCount = 0;
+            $ids = $locations($page['path'], $repeatCount);
             if ($ids !== []) {
-                $usages['pages'][] = $entry(['name' => $page['route']], 'page', $ids);
+                $usage = $entry(['name' => $page['route']], 'page', $ids);
+                if ($repeatCount > 0) {
+                    $usage['repeat_count'] = $repeatCount;
+                }
+                $usages['pages'][] = $usage;
             }
         }
 
@@ -677,6 +710,13 @@ if (!function_exists('qs_delete_component')) {
         if (!file_exists($file)) {
             return ApiResponse::create(404, 'file.not_found')
                 ->withMessage("Component '{$name}' does not exist");
+        }
+
+        require_once __DIR__ . '/nodeParamPolicy.php';
+        require_once __DIR__ . '/repeatPolicy.php';
+        $error = qs_repeat_component_change_error($projectPath, [$name => null]);
+        if ($error !== null) {
+            return qs_unsafe_structure_param_response($error);
         }
 
         $usages = qs_component_usages($projectPath, $name);

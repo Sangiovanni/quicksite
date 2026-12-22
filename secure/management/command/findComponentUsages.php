@@ -80,7 +80,8 @@ function __command_findComponentUsages(array $params = [], array $urlParams = []
     }
     
     $isUsed = $totalUsages > 0;
-    $canDelete = empty($usages['components']); // Can delete only if no other components use it
+    $repeatPages = array_values(array_filter($usages['pages'], static fn(array $page): bool => isset($page['repeat_count'])));
+    $canDelete = $usages['components'] === [] && $repeatPages === [];
     
     return ApiResponse::create(200, 'operation.success')
         ->withMessage($isUsed 
@@ -91,9 +92,11 @@ function __command_findComponentUsages(array $params = [], array $urlParams = []
             'component' => $componentName,
             'is_used' => $isUsed,
             'can_delete' => $canDelete,
-            'delete_warning' => !$canDelete 
+            'delete_warning' => $repeatPages !== []
+                ? 'Cannot delete: component is used in page repeats (' . implode(', ', array_column($repeatPages, 'name')) . ')'
+                : (!$canDelete
                 ? 'Cannot delete: component is used by other components'
-                : ($isUsed ? 'Warning: component is used in pages/menu/footer' : null),
+                : ($isUsed ? 'Warning: component is used in pages/menu/footer' : null)),
             'total_usages' => $totalUsages,
             'used_in' => $usedIn,
             'usages' => $usages

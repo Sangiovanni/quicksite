@@ -962,6 +962,7 @@ function importFirstInvalidSetting(array $config): ?array {
  *                    `file` names the entry and `reason` the check it failed
  */
 function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
+    $components = [];
     $hasConfig = false;
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
@@ -977,12 +978,21 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
         if (!$isDirectory && $relativePath === 'config.json') {
             $hasConfig = true;
         }
+        if (!$isDirectory && str_starts_with($relativePath, 'templates/model/json/components/')) {
+            $components[$relativePath] = $i;
+        }
     }
     if (!$hasConfig) {
         return ['file' => 'config.json', 'reason' => 'missing_file',
                 'message' => 'The archive has no config.json, so it names no language. An archive must carry config.json with LANGUAGES_SUPPORTED listing its languages.'];
     }
 
+    $readComponent = static function (string $name) use ($components, $zip): ?array {
+        $index = $components["templates/model/json/components/{$name}.json"] ?? null;
+        $content = $index === null ? false : $zip->getFromIndex($index);
+        $template = $content === false ? null : json_decode($content, true);
+        return is_array($template) ? $template : null;
+    };
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
         $relativePath = $name === false ? null : importEntryRelativePath($name, $prefix);
@@ -1084,7 +1094,9 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
         require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
         $failure = qs_first_unsafe_structure_param(
             $kind === 'snippet' ? ($data['structure'] ?? null) : $data,
-            qs_repeat_is_page_file($relativePath)
+            qs_repeat_is_page_file($relativePath),
+            false,
+            $readComponent
         );
         if ($failure !== null) {
             return $failure + ['file' => $relativePath, 'reason' => 'unsafe_value'];

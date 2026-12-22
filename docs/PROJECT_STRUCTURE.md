@@ -201,7 +201,7 @@ operator's own site.
 
 ### Page repeat files
 
-A repeat is stored with its tag in the authored page JSON under `templates/model/json/pages/`. Its route resolver is in `data/route-resolvers.json`. An export or backup carries those authored files. A build carries the resolver configuration and lists the routes that use repeats in `data/repeat-routes.json`. Compiled PHP draws the entries at request time.
+A repeat is stored with its tag in the authored page JSON under `templates/model/json/pages/`. Its route resolver is in `data/route-resolvers.json`. An export or backup carries those authored files. A build carries the resolver configuration and lists the routes that use repeats in `data/repeat-routes.json`. A component placement is stored in the page's authored JSON with its row bindings in `data`. The component's JSON under `templates/model/json/components/` holds the slots. Compiled PHP draws the entries at request time.
 
 ## Who belongs to a project
 
