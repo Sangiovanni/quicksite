@@ -82,7 +82,7 @@
 
             <div class="new-project__page" data-page="details" hidden>
                 <h4 class="new-project__heading" id="new-project-details-title" tabindex="-1"></h4>
-                <p class="new-project__line"><?= adminEscape(__admin('dashboard.newProject.allOptional')) ?></p>
+                <p class="new-project__line" id="new-project-optional"><?= adminEscape(__admin('dashboard.newProject.allOptional')) ?></p>
                 <fieldset class="new-project__group" id="new-project-others">
                     <legend class="admin-label"><?= adminEscape(__admin('dashboard.newProject.anotherLanguage')) ?></legend>
                     <div class="new-project__boxes" id="new-project-others-list"></div>

@@ -12,7 +12,7 @@
  * or detailed documentation for a specific command.
  */
 
-require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+require_once dirname(__DIR__, 2) . '/src/classes/ApiResponse.php';
 
 // Define commands in global scope for access from __command_help()
 $GLOBALS['__help_commands'] = [
@@ -194,7 +194,7 @@ $GLOBALS['__help_commands'] = [
             'resolver' => [
                 'required' => false,
                 'type' => 'object|array',
-                'description' => 'One resolver config object, or an array of them. Omit it — or send null, {} or [] — to clear the route, or to remove one slot when combined with index. Config fields: "kind" ("data", the default, or the side-effect kinds "oauth-start", "oauth-callback", "oauth-logout"); for kind=data, "endpoint" (required, an "@apiId/endpointId" reference that must resolve in the project\'s API registry and must not be callableFrom="client"), "inputs" (object of input name to "param:<segment>" / "query:<key>" / a bare literal; "session:<field>" is accepted and always reads as nothing, as a resolver is given no session), "expose" (object of template variable name to a response dot-path; "" means the whole response), "cacheTTL" (non-negative integer seconds), "onMiss" ("render-empty") and "delivery" ("server" or "browser", default "browser"). Server delivery keeps the exposed values out of the browser scripts while still allowing placeholders and PHP templates to read them. Values printed by the page are public. For the oauth kinds, "provider" (a preset id or a "{:routeParam}" placeholder) and, on oauth-start only, "callback_url" — the data fields are refused on an oauth kind and vice versa.',
+                'description' => 'One resolver config object, or an array of them. Omit it — or send null, {} or [] — to clear the route, or to remove one slot when combined with index. Config fields: "kind" ("data", the default, or the side-effect kinds "oauth-start", "oauth-callback", "oauth-logout"); for kind=data, "endpoint" (required, a server-callable "@apiId/endpointId" reference or "installation:help"), "buildEndpoint" (optional, for "installation:help" outside the original installation root: an anonymous server-callable HTTPS GET registry reference), "inputs" (object of input name to "param:<segment>" / "query:<key>" / a bare literal; "session:<field>" is accepted and always reads as nothing, as a resolver is given no session), "expose" (object of template variable name to a response dot-path; "" means the whole response), "cacheTTL" (non-negative integer seconds), "onMiss" ("render-empty") and "delivery" ("server" or "browser", default "browser"). Server delivery keeps the exposed values out of the browser scripts while still allowing placeholders and PHP templates to read them. Values printed by the page are public. For the oauth kinds, "provider" (a preset id or a "{:routeParam}" placeholder) and, on oauth-start only, "callback_url" — the data fields are refused on an oauth kind and vice versa.',
                 'example' => '{"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}'
             ],
             'index' => [
@@ -206,6 +206,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'example_post' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}}',
+        'example_installation_help' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "command-reference", "resolver": {"endpoint": "installation:help", "expose": {"commands": "data.commands"}, "delivery": "server", "cacheTTL": 300}}. Omit inputs.command for all commands or supply a command name to read its data. Inside the installation this reads the public help response in process and uses the resolver cache.',
         'example_array' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": [{"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}, {"endpoint": "@books-api/get-chapters", "inputs": {"id": "param:id"}, "expose": {"chapters": "data.chapters"}, "cacheTTL": 60}]} (replaces the whole entry with several resolvers, which run in parallel)',
         'example_patch_slot' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "expose": {"book": "data"}}, "index": 0} (patches the first resolver and leaves the others alone)',
         'example_append' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-chapters", "expose": {"chapters": "data"}}, "index": 2} (appends a resolver: index must equal the current length)',
@@ -235,7 +236,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_type' => 'index is not a non-negative JSON integer, or resolver is neither an object, an array of objects, nor null.',
             '400.validation.conflict' => 'An array resolver was combined with index. Pass a single resolver object with index to patch one slot, or an array with no index to replace the whole entry.',
             '400.resolver.index_out_of_range' => 'index targets a slot that does not exist: past the end when patching or appending (append must equal the current length), or at/past the end when removing. data.currentLength reports the length the caller should have used.',
-            '400.validation.invalid' => 'Top-level resolver fields (kind, endpoint, inputs, expose, delivery, cacheTTL, onMiss, provider, callback_url) are refused even when resolver is present. Each misplaced_field error names a field to put inside resolver. For errors inside resolver, errors[] carries a field path re-pathed to resolver[N].x.y plus a resolverIndex, so each error maps back to one slot. Reasons include a missing or unregistered endpoint, an endpoint marked callableFrom="client", a kind outside the allowed set, a field that does not apply to the kind, a malformed inputs or expose name, a negative cacheTTL, an onMiss or delivery outside the allowed set, two resolvers exposing the same flat template variable (reason "collision"), and an array that mixes data with side-effect kinds (reason "mixed_kinds").',
+            '400.validation.invalid' => 'Top-level resolver fields (kind, endpoint, buildEndpoint, inputs, expose, delivery, cacheTTL, onMiss, provider, callback_url) are refused even when resolver is present. Each misplaced_field error names a field to put inside resolver. For errors inside resolver, errors[] carries a field path re-pathed to resolver[N].x.y plus a resolverIndex, so each error maps back to one slot. Reasons include a missing or unregistered endpoint, an endpoint marked callableFrom="client", a kind outside the allowed set, a field that does not apply to the kind, a malformed inputs or expose name, a negative cacheTTL, an onMiss or delivery outside the allowed set, two resolvers exposing the same flat template variable (reason "collision"), and an array that mixes data with side-effect kinds (reason "mixed_kinds").',
             '200.resolver.cleared' => 'Every resolver was removed from the route. A 200, not an error.',
             '200.resolver.unchanged' => 'A clear was requested but the route had no resolver attached — the idempotent no-op. A 200, not an error.',
             '200.resolver.removed' => 'The resolver at index was removed and the array shrank. data.removedIndex echoes the slot. A 200, not an error.',
@@ -494,7 +495,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_write_failed' => 'Failed to create the download archive',
             '500.server.file_read_failed' => 'The download archive could not be read'
         ],
-        'notes' => 'The ZIP is created ON DEMAND from the build folder, streamed, and removed - no archive is stored, so a download can never be stale against the build it claims to be, and an archive whose transfer the client cuts is removed too. A BUILD THAT CARRIES THE OAUTH SECRETS (made with include_oauth_secrets) is a credential: it downloads only for someone who may set the project\'s OAuth keys (setOAuthCredentials), as only they may ask for one; anybody else is refused with 403 before any archive is made. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other complete build downloads for whoever may build. Errors still answer the usual JSON envelope; success answers bytes. A browser cannot fetch this with a plain link because the surface requires an Authorization header as well as the session cookie: fetch it with the header, then hand the blob to the user (the admin panel does this through QuickSiteAdmin.downloadFile).'
+        'notes' => 'The ZIP is created ON DEMAND from the build folder, streamed, and removed - no archive is stored, so a download can never be stale against the build it claims to be, and an archive whose transfer the client cuts is removed too. A BUILD THAT CARRIES THE OAUTH SECRETS (made with include_oauth_secrets) is a credential: it downloads only for someone who may set the project\'s OAuth keys (setOAuthCredentials), as only they may ask for one; anybody else is refused with 403 before any archive is made. A build whose build_manifest.json does not say oauth_secrets_included false is treated as carrying them. Every other complete build downloads for whoever may build. A build whose pages read the installation\'s own help keeps, beside its two folders, a record of the installation it was made in (qs-installation.php): the archive leaves it out and names nothing of the installation\'s layout, and a build downloaded and put back by hand is built again where it runs to read that help in process. Errors still answer the usual JSON envelope; success answers bytes. A browser cannot fetch this with a plain link because the surface requires an Authorization header as well as the session cookie: fetch it with the header, then hand the blob to the user (the admin panel does this through QuickSiteAdmin.downloadFile).'
     ],
     
     'getCommandHistory' => [
@@ -1506,8 +1507,8 @@ $GLOBALS['__help_commands'] = [
             'data' => [
                 'language' => 'Resolved panel language code',
                 'kinds' => 'Ordered list of value and translated label pairs',
-                'templates' => 'Ordered entries with id, icon, title, description, kind, languages, dark, asks, hash, picture and preview',
-                'fields' => 'Ordered entries with id, type, label, help, placeholder and validation: what Start from a template takes beside the template itself',
+                'templates' => 'Ordered entries with id, icon, title, description, kind, languages, dark, asks, hash, picture and preview. For an installation-help template, asks includes externalHelp and helpAddress. A preview with missing sample data lists the affected pages in missingSamples',
+                'fields' => 'Ordered entries with id, type, label, help, placeholder, validation, condition (when the field is asked, or null), required and default: what Start from a template takes beside the template itself',
                 'imageBase' => 'Root-relative base for template pictures',
                 'previewBase' => 'Root-relative base for template previews',
             ],
@@ -7541,17 +7542,15 @@ function __help_command_surface(): array {
     if (defined('ROUTES_MANAGEMENT')) {
         $routed = ROUTES_MANAGEMENT;
     } else {
-        $routesPath = SECURE_FOLDER_PATH . '/management/routes.php';
+        $routesPath = __DIR__ . '/../routes.php';
         $routed = file_exists($routesPath) ? require $routesPath : [];
     }
     $routed = is_array($routed) ? array_values(array_unique($routed)) : [];
 
-    // loadCategoriesConfig() is the shared reader (AuthManagement.php); it is
+    // loadCategoriesConfig() is the shared reader; it is
     // what the access check itself resolves a command through, so this
     // index and the authorization it describes cannot drift apart.
-    if (!function_exists('loadCategoriesConfig')) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    }
+    require_once dirname(__DIR__, 2) . '/src/functions/commandCategories.php';
     $categories = loadCategoriesConfig();
 
     $index = [];
@@ -7616,9 +7615,8 @@ function __help_command_scopes(): array {
  * @return array{note:string, signed_in:string[], roles:array<int, array{role:string, grants:string[]|string}>, settings_file:string}
  */
 function __help_role_system(): array {
-    if (!function_exists('qs_example_shipped_roles')) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    }
+    require_once dirname(__DIR__, 2) . '/src/classes/user/People.php';
+    require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
     $given = qs_example_shipped_roles();
     $signedIn = $given[\QuickSite\UserExamples\Roles::SIGNED_IN];
     unset($given[\QuickSite\UserExamples\Roles::SIGNED_IN]);
@@ -7654,7 +7652,7 @@ function __help_with_scope(string $command, array $entry, array $scopes): array 
     // A parameter that carries a secret (secretParameters.php, the one list) is
     // marked: the engine reads it from the request's body alone, and the
     // console draws it masked and never sends it in an address.
-    require_once SECURE_FOLDER_PATH . '/src/functions/secretParameters.php';
+    require_once dirname(__DIR__, 2) . '/src/functions/secretParameters.php';
     foreach (qs_secret_parameters($command) as $name) {
         if (isset($entry['parameters'][$name]) && is_array($entry['parameters'][$name])) {
             $entry['parameters'][$name]['secret'] = true;
@@ -7826,7 +7824,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
 }
 
 // Execute via HTTP (only when not called internally)
-if (!defined('COMMAND_INTERNAL_CALL')) {
+if (!defined('COMMAND_INTERNAL_CALL') && empty($qsHelpResolverLoad)) {
     $urlSegments = $trimParametersManagement->additionalParams();
     __command_help([], $urlSegments)->send();
 }

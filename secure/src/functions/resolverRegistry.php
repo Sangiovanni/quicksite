@@ -1,4 +1,17 @@
 <?php
+
+const QS_INSTALLATION_HELP = 'installation:help';
+
+/** A portable help resolver uses an anonymous, server-callable HTTPS GET. */
+function qs_is_remote_help_endpoint(array $api, array $endpoint): bool {
+    $auth = qs_api_effective_auth($api['auth'] ?? ['type' => 'none'], $endpoint['auth'] ?? null);
+    return ($auth['type'] ?? null) === 'none'
+        && empty($endpoint['headers'])
+        && is_string($endpoint['method'] ?? null) && strtoupper($endpoint['method']) === 'GET'
+        && is_string($api['baseUrl'] ?? null)
+        && strtolower((string) parse_url($api['baseUrl'], PHP_URL_SCHEME)) === 'https'
+        && qs_api_effective_callable_from($api, $endpoint) !== 'client';
+}
 /**
  * Route resolvers — the READ half, and the only half a served page needs.
  *

@@ -1494,6 +1494,17 @@ crawlers are even more conservative about running JS).
 
 Resolver responses preserve whole numbers outside PHP's integer range as text.
 
+The reserved `installation:help` source reads the anonymous public command response in process. The live project
+view uses the current installation. A local build uses the installation recorded at build time when its canonical
+filesystem location is under that installation's root. The URL and folder space can vary independently of the root.
+Outside that root, the explicit `buildEndpoint` selects an anonymous server-callable HTTPS GET through the normal
+registry and outbound checks. The local and remote responses use separate cache identities. The management
+command stays with the installation while the build carries its runtime. The record of that installation, its canonical
+root and its secure folder's name, is a file of its own beside the build's two folders, `qs-installation.php`: it stays
+on the server, never in the document root, and the archive `downloadBuild` streams leaves it out, so what leaves names
+nothing of the installation's layout. A build downloaded and put back by hand carries no record: it reads `help` by its
+registry binding, or shows that it cannot, until it is built again where it runs.
+
 Sidecar shape supports both **scalar** (single config object) and **array** (list
 of configs, multi-resolver). The on-disk shape is the only thing that differs — both
 flow through the same `getResolversForRoute()` accessor which returns a normalised

@@ -91,6 +91,8 @@
 // including a built one, and must not drag the authoring class (and its
 // utilsManagement dependency) along with it.
 require_once __DIR__ . '/apiRegistry.php';
+require_once __DIR__ . '/resolverRegistry.php';
+require_once __DIR__ . '/installationHelpSource.php';
 require_once __DIR__ . '/../classes/OutboundUrlPolicy.php';
 
 /**
@@ -152,6 +154,15 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
             'status' => 0,
             'data' => null,
             'error' => "Endpoint @{$endpointRef} is marked callableFrom='client' and cannot be invoked server-side. Either change its callableFrom to 'server' / 'both' in /admin/apis, or call it from the browser via QS.fetch.",
+        ]];
+    }
+
+    if (!empty($context['remoteHelp']) && !qs_is_remote_help_endpoint($api, $endpoint)) {
+        return ['state' => 'error', 'result' => [
+            'ok' => false,
+            'status' => 0,
+            'data' => null,
+            'error' => 'Remote help requires an anonymous server-callable HTTPS GET endpoint',
         ]];
     }
 
@@ -351,40 +362,15 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // The right place for a per-call observe(start, endpoint, callableFrom)
     // before curl_exec + observe(end, status, durationMs, cacheHit) after.
 
-    // Cache read attempt (cacheStatus reporting is the caller's, so a route
-    // with several resolvers gets a status for each).
-    //
-    // Eligibility: cacheTTL>0 + auth type doesn't carry per-user identity.
-    // The auth-cacheable rule (LOCKED): only `none` and `apiKey` —
-    // `bearer`/`cookie`/`basic` would cross-leak user data across sessions.
-    require_once __DIR__ . '/resolverCache.php';
-    $cacheTTL = (int) ($context['cacheTTL'] ?? 0);
-    $cacheable = false;
-    $cacheStatus = 'skip';
-    $stale = null;
-    $budget = $context['answerBudget'] ?? null;
-    if ($cacheTTL <= 0) {
-        $cacheStatus = 'skip';
-    } elseif (!isResolverAuthCacheable($authType)) {
-        $cacheStatus = 'disabled';
-    } else {
-        $cacheable = true;
-        $cached = qs_read_resolver_cache_entry('@' . $endpointRef, $inputs, $budget);
-        if ($cached !== null) {
-            $fresh = $cached['expires_at'] >= time();
-            if ($fresh || ($cached['retry_at'] ?? 0) > time()) {
-                if (qs_resolver_cache_take($cached, $budget)) {
-                    return ['state' => 'hit', 'result' => $cached['response'], 'cacheStatus' => $fresh ? 'hit' : 'stale'];
-                }
-                return ['state' => 'error', 'result' => qs_server_fetch_size_error()];
-            }
-            $stale = $cached;
-        }
-        $cacheStatus = 'miss';
+    $cache = qs_server_fetch_cache_lookup('@' . $endpointRef, $inputs, $context, $authType);
+    if (isset($cache['state'])) {
+        return $cache;
     }
+    ['cacheTTL' => $cacheTTL, 'cacheable' => $cacheable, 'cacheStatus' => $cacheStatus,
+        'stale' => $stale, 'budget' => $budget] = $cache;
 
     if ($unresolved) {
-        $copy = qs_server_fetch_last_copy($endpointRef, $inputs, $stale, $budget);
+        $copy = qs_server_fetch_last_copy('@' . $endpointRef, $inputs, $stale, $budget);
         if ($copy !== null) {
             return ['state' => 'hit', 'result' => $copy, 'cacheStatus' => 'stale'];
         }
@@ -463,12 +449,42 @@ function _serverFetchParseResponse(string $responseBody, int $httpCode): array {
     ];
 }
 
+function qs_server_fetch_cache_lookup(string $cacheRef, array $inputs, array $context, string $authType): array {
+    require_once __DIR__ . '/resolverCache.php';
+    $cacheTTL = (int) ($context['cacheTTL'] ?? 0);
+    $cacheable = false;
+    $cacheStatus = 'skip';
+    $stale = null;
+    $budget = $context['answerBudget'] ?? null;
+    if ($cacheTTL <= 0) {
+        $cacheStatus = 'skip';
+    } elseif (!isResolverAuthCacheable($authType)) {
+        $cacheStatus = 'disabled';
+    } else {
+        $cacheable = true;
+        $cached = qs_read_resolver_cache_entry($cacheRef, $inputs, $budget);
+        if ($cached !== null) {
+            $fresh = $cached['expires_at'] >= time();
+            if ($fresh || ($cached['retry_at'] ?? 0) > time()) {
+                if (qs_resolver_cache_take($cached, $budget)) {
+                    return ['state' => 'hit', 'result' => $cached['response'], 'cacheStatus' => $fresh ? 'hit' : 'stale'];
+                }
+                return ['state' => 'error', 'result' => qs_server_fetch_size_error()];
+            }
+            $stale = $cached;
+        }
+        $cacheStatus = 'miss';
+    }
+
+    return compact('cacheTTL', 'cacheable', 'cacheStatus', 'stale', 'budget');
+}
+
 /** The last good copy of a source that is down, its next call put off. Null with none, or with none the page has room for. */
 function qs_server_fetch_last_copy(string $endpointRef, array $inputs, ?array $stale, ?QsRepeatAnswerBudget $budget): ?array {
     if ($stale === null || ($budget !== null && !$budget->fits($stale['body_bytes'], $stale['body_bytes']))) {
         return null;
     }
-    qs_resolver_cache_defer('@' . $endpointRef, $inputs, $stale, $budget);
+    qs_resolver_cache_defer($endpointRef, $inputs, $stale, $budget);
     return qs_resolver_cache_take($stale, $budget) ? $stale['response'] : null;
 }
 
@@ -514,7 +530,17 @@ function serverFetchMulti(array $specs, array $context = []): array {
         $specInputs     = $spec['inputs'] ?? [];
         $mergedContext  = array_merge($context, $spec['context'] ?? []);
 
-        $prep = _serverFetchPrepare($endpointRef, $specInputs, $mergedContext);
+        $buildEndpoint = $spec['buildEndpoint'] ?? null;
+        if ($endpointRef === QS_INSTALLATION_HELP && qs_installation_help_file() === null
+            && is_string($buildEndpoint) && $buildEndpoint !== ''
+        ) {
+            $endpointRef = $buildEndpoint;
+            $mergedContext['remoteHelp'] = true;
+        }
+
+        $prep = $endpointRef === QS_INSTALLATION_HELP
+            ? qs_prepare_installation_help($specInputs, $mergedContext)
+            : _serverFetchPrepare($endpointRef, $specInputs, $mergedContext);
 
         if ($prep['state'] === 'error') {
             $results[$idx]  = $prep['result'];
@@ -603,7 +629,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
         foreach ($collected as $idx => [$result, $bodyBytes, $unreadable]) {
             $prep = $prepared[$idx];
             $copy = ($result['down'] ?? false)
-                ? qs_server_fetch_last_copy($prep['endpointRef'], $prep['inputs'], $prep['stale'], $prep['budget']) : null;
+                ? qs_server_fetch_last_copy('@' . $prep['endpointRef'], $prep['inputs'], $prep['stale'], $prep['budget']) : null;
             if ($copy !== null) {
                 $results[$idx] = $copy;
                 $statuses[$idx] = 'stale';

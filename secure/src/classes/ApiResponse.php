@@ -11,7 +11,9 @@ require_once __DIR__ . '/../functions/publicPaths.php';
 // qs_is_development() — pre-init safe and dependency-free by construction, so
 // requiring it here cannot reorder anything. Used only to decide how LOUDLY a
 // missing message fails; see requireMessage().
-require_once __DIR__ . '/../functions/environment.php';
+if (!function_exists('qs_is_development')) {
+    require_once __DIR__ . '/../functions/environment.php';
+}
 
 /**
  * EVERY RESPONSE CARRIES ITS OWN MESSAGE. There is no default and no fallback.

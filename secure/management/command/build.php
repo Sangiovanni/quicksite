@@ -574,6 +574,16 @@ $siteWords = [];
 foreach (qs_project_language_codes() as $siteLanguage) {
     $siteWords[$siteLanguage] = qs_visitor_words($siteLanguage);
 }
+require_once SECURE_FOLDER_PATH . '/src/functions/resolverRegistry.php';
+$installationHelp = null;
+foreach (qs_resolvers_load_sidecar() as $entry) {
+    foreach (qs_resolver_normalize_entry($entry) as $resolver) {
+        if (($resolver['endpoint'] ?? null) === QS_INSTALLATION_HELP) {
+            $installationHelp = ['root' => realpath(SERVER_ROOT), 'secure' => SECURE_FOLDER_NAME];
+            break 2;
+        }
+    }
+}
 $siteConfigPhp = qs_site_config_php(
     (string) PROJECT_NAME,
     $buildPublicName,
@@ -587,6 +597,17 @@ if (file_put_contents($publicContentPath . '/qs-site.php', $siteConfigPhp) === f
     abort_build(
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to write the site parameters (qs-site.php)')
+    );
+}
+// A build that reads the installation's own help records the installation it was made in beside its two folders, on the
+// server alone: downloadBuild leaves the record out (QS_BUILD_INSTALLATION_RECORD, buildSiteRuntime.php).
+if ($installationHelp !== null && is_string($installationHelp['root']) && $installationHelp['root'] !== ''
+    && file_put_contents($buildFullPath . '/' . QS_BUILD_INSTALLATION_RECORD,
+        qs_build_installation_record_php($installationHelp['root'], (string) $installationHelp['secure'])) === false
+) {
+    abort_build(
+        ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage('Failed to write the installation record (' . QS_BUILD_INSTALLATION_RECORD . ')')
     );
 }
 
@@ -706,6 +727,7 @@ $functionFiles = [
     'opcacheHygiene.php',
 'apiRegistry.php',
     'resolverRegistry.php',
+    'installationHelpSource.php',
     'runtimePlaceholders.php',
     'repeatPolicy.php',
     'repeatRuntime.php',

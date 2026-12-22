@@ -24,6 +24,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/buildSiteRuntime.php'; // QS_BUILD_INSTALLATION_RECORD
 
 /** Prefix for the on-demand archives, so the sweep below can recognise its own. */
 const QS_BUILD_DOWNLOAD_TMP_PREFIX = '.qs-download-';
@@ -110,6 +111,16 @@ if ($zip->open($tmpZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 }
 
 addDirectoryToZip($zip, $buildFolder, $buildName);
+// The installation a build was made in stays on the server (QS_BUILD_INSTALLATION_RECORD): the archive that leaves names
+// nothing of its layout. A build downloaded and put back by hand is built again where it runs.
+$record = $buildName . '/' . QS_BUILD_INSTALLATION_RECORD;
+if ($zip->locateName($record) !== false && !$zip->deleteName($record)) {
+    @unlink($tmpZip);
+    ApiResponse::create(500, 'server.file_write_failed')
+        ->withMessage('Failed to leave the installation record out of the download archive')
+        ->withData(['build' => $buildName])
+        ->send();
+}
 
 if (!$zip->close() || !is_file($tmpZip)) {
     @unlink($tmpZip);

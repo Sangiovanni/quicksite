@@ -183,6 +183,13 @@ template is written in, in its light theme and in its dark theme when it has one
 They are kept as static files under `public/admin/assets/template-previews/`. A
 template's photos are kept once for its two themes, byte for byte.
 
+A data resolver reads its whole JSON response from the template's `previewSamples`
+map, keyed by route and zero-based resolver slot. Use only public synthetic examples
+of the fields the page selects. The scratch build supplies those values before
+fetching, and a real fetch attempt fails the run. A missing sample draws no entries
+and adds a note in the preview dialog. A change to a sample or the provider makes
+the preview stale.
+
 A preview holds the template's own pages and nothing else. A link that leads out of
 it (a booking page, a call, a letter, a page the preview does not hold) is switched
 off in the preview's copy, and a press on it makes the panel say that the link works
@@ -280,6 +287,15 @@ template's that the project no longer holds is removed; another template's never
 The template's head (its icon, its name's key, its kind) is kept from the file when
 there is one.
 
+The tool writes installation-help and anonymous server-callable public GET
+resolvers after the routes and any required API definitions. It drops a help
+resolver's deployment binding and its registry entry so **Start from a template**
+can ask for the installation address when a site is built for another server.
+The tool refuses credentials, custom headers, a fixed query in an endpoint's
+path (a key can sit there: give its values as the resolver's inputs), private
+samples and unsupported sources. Author public gallery samples separately in
+the template's head.
+
 A site made from a template is someone else's, so the template leaves out what says
 who runs this one: the operator, the servers' logs, the supervisory authority, and the
 operator's own servers as their own (a copy declares them third parties). With
@@ -287,7 +303,7 @@ operator's own servers as their own (a copy declares them third parties). With
 template's shape, for the site itself to run after the template.
 
 It refuses, writing nothing, a project holding something no step of a template makes:
-a file among its media that is not a recorded picture, aliases, an API, a layout per
+a file among its media that is not a recorded picture, aliases, an unsupported API, a layout per
 route, a consent layer, declared collected data, a setting of `config.php` no command
 writes, a snippet of its own, a data or config file it does not know; a picture whose
 name is not a template photo's (lowercase letters, digits and hyphens, led by the

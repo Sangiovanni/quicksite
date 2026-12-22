@@ -48,7 +48,7 @@
  * for the project's own site to run after the template, followed by the privacy page's generator.
  *
  * WHAT IT REFUSES, saying why and writing nothing: a project holding something no step of a template can make (a file
- * that is not a picture among its media, aliases, an API, a per-route layout, a consent layer, a declared collected
+ * that is not a picture among its media, aliases, an unsupported API, a per-route layout, a consent layer, a declared collected
  * datum, a setting of config.php no command writes, a project snippet, a data or config file it does not know); a
  * picture whose name is not a template photo's (lowercase letters, digits and hyphens, led by the template's id); a
  * structure or a word holding `$if`, `$each` or a starting word, which a run would read as its own.
@@ -69,6 +69,7 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/lib/cli.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/filePolicy.php'; // qs_is_template_photo_name()
+require_once SECURE_FOLDER_PATH . '/src/functions/resolverHelpers.php';
 
 /** The components a run's options make, each with the option's condition: a template never writes them itself. */
 const QS_TFP_OPTION_COMPONENTS = ['lang-switch' => 'param.multilingual === true', 'theme-switch' => 'param.darkMode === true'];
@@ -143,6 +144,137 @@ function qs_tfp_routes(array $tree, string $prefix = ''): array {
     return $out;
 }
 
+/** Copy only fields the template commands can recreate. */
+function qs_tfp_fields(array $record, array $fields, string $where): array {
+    $extra = array_diff(array_keys($record), $fields);
+    if ($extra !== []) qs_tool_refuse("$where has unsupported field " . reset($extra));
+    return $record;
+}
+
+function qs_tfp_public_auth($auth, string $where): void {
+    if ($auth !== null && $auth !== [] && $auth !== ['type' => 'none']) {
+        qs_tool_refuse("$where has credentials or unsupported authentication");
+    }
+}
+
+/** Registry definitions precede the resolvers. Installation help gets its binding when applied. */
+function qs_tfp_data_steps(string $project, array $routes): array {
+    $file = "$project/data/route-resolvers.json";
+    $sidecar = is_file($file) ? qs_tfp_json($file) : [];
+    $file = "$project/data/api-endpoints.json";
+    $registry = is_file($file) ? qs_tfp_json($file) : [];
+    qs_tfp_fields($registry, ['version', 'updated', 'apis'], 'data/api-endpoints.json');
+    $apis = $registry['apis'] ?? [];
+    if (!is_array($apis)) qs_tool_refuse('data/api-endpoints.json has an invalid API list');
+    if ($sidecar === [] && $apis === []) return [];
+
+    $manager = is_file($file) ? new ApiEndpointManager($project) : null;
+    $resolvers = [];
+    $bindings = [];
+    $ordinary = [];
+    $usesHelp = false;
+    foreach ($sidecar as $route => $entry) {
+        $route = (string) $route;
+        if (!in_array($route, $routes, true)) qs_tool_refuse("Resolver route $route does not exist");
+        if (!is_array($entry) || $entry === []) qs_tool_refuse("Resolver entry on $route is not a configuration");
+        $list = qs_resolver_is_array_shape($entry);
+        $slots = $list ? $entry : [$entry];
+        foreach ($slots as $index => &$slot) {
+            $where = "Resolver $route at slot $index";
+            if (!is_array($slot)) qs_tool_refuse("$where is not a configuration");
+            if (($slot['kind'] ?? 'data') !== 'data') qs_tool_refuse("$where has unsupported kind " . (string) ($slot['kind'] ?? ''));
+            qs_tfp_fields($slot, ['kind', 'endpoint', 'buildEndpoint', 'inputs', 'expose', 'delivery', 'cacheTTL', 'onMiss'], $where);
+            foreach ((array) ($slot['inputs'] ?? []) as $name => $input) {
+                if (is_string($input) && str_starts_with($input, 'session:')) {
+                    qs_tool_refuse("$where uses a private session input named $name");
+                }
+            }
+            $ref = $slot['endpoint'] ?? null;
+            $usesHelp = $usesHelp || $ref === QS_INSTALLATION_HELP;
+            if ($manager === null && (($ref !== null && $ref !== QS_INSTALLATION_HELP) || isset($slot['buildEndpoint']))) {
+                qs_tool_refuse("$where names a source but data/api-endpoints.json is missing");
+            }
+            if (is_string($ref) && $ref !== QS_INSTALLATION_HELP) {
+                [$apiId, $endpointId] = array_pad(explode('/', ltrim($ref, '@'), 2), 2, null);
+                $endpoint = $manager->getEndpoint($endpointId ?? $apiId, $endpointId === null ? null : $apiId);
+                if ($endpoint !== null) $ordinary['@' . $endpoint['apiId'] . '/' . $endpoint['id']] = true;
+            }
+        }
+        unset($slot);
+        $errors = validateResolverConfigs($slots, $manager);
+        if ($errors !== []) {
+            $error = $errors[0];
+            $endpoint = $slots[$error['resolverIndex'] ?? 0]['endpoint'] ?? '';
+            $source = is_string($endpoint) && preg_match('~^@?[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?$~D', $endpoint)
+                ? " ($endpoint)" : '';
+            qs_tool_refuse("Resolver on $route$source cannot be exported: " . $error['field'] . ' ' . $error['reason']);
+        }
+        foreach ($slots as &$slot) {
+            if (isset($slot['buildEndpoint'])) {
+                $bindings[$slot['buildEndpoint']] = true;
+                unset($slot['buildEndpoint']);
+            }
+        }
+        unset($slot);
+        qs_tfp_run_reads($slots, "Resolvers on $route", true);
+        $resolvers[] = ['command' => 'setRouteResolver', 'params' => ['route' => $route, 'resolver' => $list ? $slots : $slots[0]]];
+    }
+    $steps = [];
+    foreach ($apis as $apiId => $api) {
+        $where = "API $apiId";
+        if (!is_array($api)) qs_tool_refuse("$where is not a configuration");
+        qs_tfp_fields($api, ['name', 'description', 'baseUrl', 'auth', 'endpoints', 'created', 'updated'], $where);
+        qs_tfp_public_auth($api['auth'] ?? null, $where);
+        $base = $api['baseUrl'] ?? '';
+        $url = is_string($base) && filter_var($base, FILTER_VALIDATE_URL) ? parse_url($base) : false;
+        if (!$url || !in_array(strtolower($url['scheme']), ['http', 'https'], true)
+            || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($url))) {
+            qs_tool_refuse("$where has an unsupported base URL");
+        }
+        $endpoints = $api['endpoints'] ?? [];
+        if (!is_array($endpoints) || !array_is_list($endpoints)) qs_tool_refuse("$where has an invalid endpoint list");
+        $export = [];
+        $hasBinding = false;
+        foreach ($endpoints as $endpoint) {
+            if (!is_array($endpoint) || !is_string($endpoint['id'] ?? null)) qs_tool_refuse("$where has an invalid endpoint");
+            $ref = "@$apiId/" . $endpoint['id'];
+            qs_tfp_fields($endpoint, ['id', 'name', 'description', 'path', 'method', 'auth', 'callableFrom', 'parameters',
+                'responseSchema', 'requestSchema', 'responseBindings', 'headers', 'created', 'updated'], "Endpoint $ref");
+            $endpointAuth = $endpoint['auth'] ?? null;
+            if (!in_array($endpointAuth, ['', 'none', 'inherit', 'required'], true)) {
+                qs_tfp_public_auth($endpointAuth, "Endpoint $ref");
+            }
+            if (!empty($endpoint['headers'])) qs_tool_refuse("Endpoint $ref has custom headers");
+            if (strtoupper((string) ($endpoint['method'] ?? '')) !== 'GET'
+                || qs_api_effective_callable_from($api, $endpoint) === 'client') {
+                qs_tool_refuse("Endpoint $ref must be a server-callable GET");
+            }
+            if (isset($bindings[$ref])) {
+                if (isset($ordinary[$ref])) qs_tool_refuse("Endpoint $ref also serves an ordinary resolver");
+                $hasBinding = true;
+                continue;
+            }
+            if (str_contains((string) ($endpoint['path'] ?? ''), '?')) {
+                qs_tool_refuse("Endpoint $ref has a fixed query in its path, which can hold a key: give its values as the resolver's inputs");
+            }
+            unset($endpoint['created'], $endpoint['updated']);
+            $export[] = $endpoint;
+        }
+        if ($hasBinding) {
+            if ($export !== []) qs_tool_refuse("$where mixes an installation help binding with other endpoints");
+            continue;
+        }
+        if ($usesHelp && $apiId === 'reference') {
+            qs_tool_refuse("$where uses the id reserved for this template's installation help binding");
+        }
+        $steps[] = ['command' => 'addApi', 'params' => ['apiId' => (string) $apiId, 'name' => $api['name'] ?? $apiId,
+            'baseUrl' => $base, 'description' => $api['description'] ?? '', 'auth' => ['type' => 'none']]];
+        if ($export !== []) $steps[] = ['command' => 'editApi', 'params' => ['apiId' => (string) $apiId, 'endpoints' => $export]];
+    }
+    qs_tfp_run_reads($steps, 'The API registry', true);
+    return array_merge($steps, $resolvers);
+}
+
 /** The components a structure calls, by name. */
 function qs_tfp_calls($node, array &$out): void {
     if (!is_array($node)) return;
@@ -190,15 +322,16 @@ function qs_tfp_option_ifs($node) {
 }
 
 /** What a run would read as its own in a project's content: a `$if` or `$each` key, or a starting word. */
-function qs_tfp_run_reads($value, string $where): void {
+function qs_tfp_run_reads($value, string $where, bool $inline = false): void {
     if (is_string($value)) {
+        if ($inline && str_contains($value, '{{')) qs_tool_refuse("$where holds an inline workflow placeholder");
         if (str_contains($value, '{{startingWord:')) qs_tool_refuse("$where holds a starting word ({{startingWord:…}}), which a template's run would fill");
         return;
     }
     if (!is_array($value)) return;
     foreach ($value as $k => $v) {
         if ($k === '$if' || $k === '$each') qs_tool_refuse("$where holds a $k key, which a template's run would read as its own");
-        qs_tfp_run_reads($v, $where);
+        qs_tfp_run_reads($v, $where, $inline);
     }
 }
 
@@ -230,7 +363,7 @@ foreach (array_keys($config) as $key) {
 foreach (glob("$project/data/*") ?: [] as $f) {
     $name = basename($f);
     if (str_ends_with($name, '.lock')) continue;
-    if (!in_array($name, ['aliases.json', 'api-endpoints.json', 'assets_metadata.json', 'consent.json', 'privacy.json'], true)) {
+    if (!in_array($name, ['aliases.json', 'api-endpoints.json', 'assets_metadata.json', 'consent.json', 'privacy.json', 'route-resolvers.json'], true)) {
         qs_tool_refuse("$projectId holds data/$name, which a template does not carry");
     }
 }
@@ -242,7 +375,6 @@ foreach (glob("$project/config/*") ?: [] as $f) {
 }
 if (glob("$project/snippets/*") ?: []) qs_tool_refuse("$projectId holds snippets of its own, which a template does not carry");
 if (is_file("$project/data/aliases.json") && qs_tfp_json("$project/data/aliases.json") !== []) qs_tool_refuse("$projectId holds aliases, which a template does not carry");
-if (is_file("$project/data/api-endpoints.json") && (qs_tfp_json("$project/data/api-endpoints.json")['apis'] ?? []) !== []) qs_tool_refuse("$projectId registers an API, which a template does not carry");
 if (is_file("$project/config/route-layout.json") && (qs_tfp_json("$project/config/route-layout.json")['routes'] ?? []) !== []) qs_tool_refuse("$projectId sets a layout per route, which a template does not carry");
 $privacy = is_file("$project/data/privacy.json") ? qs_tfp_json("$project/data/privacy.json") : [];
 $consent = is_file("$project/data/consent.json") ? qs_tfp_json("$project/data/consent.json") : [];
@@ -259,6 +391,8 @@ $data = [];
 foreach ($routes as $r) {
     if ($r !== 'home' && $r !== '404') $steps[] = ['command' => 'addRoute', 'params' => ['route' => $r]];
 }
+
+array_push($steps, ...qs_tfp_data_steps($project, array_merge($routes, ['404'])));
 
 // 2. The pictures, in the order they came, each with its alt key; the favicon.
 $pictures = [];

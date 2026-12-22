@@ -443,6 +443,21 @@ With several windows, the one named is the one that frees last. `write_rate.wait
 
 Copy `<secure>/management/config/quota.php.example` to `quota.php` to set the numbers. Every value is an integer; the example documents each default and how to turn each limit off.
 
+## Reading installation help on a page
+
+With `setRouteResolver`, use `"endpoint": "installation:help"` to read the public `help` response from the
+installation running the page. Omit `inputs.command` to expose `data.commands`, or supply a command name to
+expose fields in that command's `data`. The response follows the resolver's `cacheTTL` and page budgets.
+Use `"delivery": "server"` to keep the exposed values on the server while rendering the page.
+
+```json
+{"route":"command-reference","resolver":{"endpoint":"installation:help","expose":{"commands":"data.commands"},"delivery":"server","cacheTTL":300}}
+```
+
+A standalone build outside the original installation can use an explicit `buildEndpoint`, a registry reference to
+an anonymous server-callable HTTPS GET endpoint serving the same help response. The live view and builds under
+the original installation root use the in-process source.
+
 ## Repeating a part of a page
 
 Use `editStructure` to put `repeat` on a page tag. The tag and its children are rendered once per entry in the supplied list or map. The route resolver exposes the collection. `from` takes `resolved:NAME` or the value of an enclosing alias, `row:ALIAS.value`. A slash separates literal path names. Use `~1` for a slash and `~0` for a tilde. A dot in a path name stays a dot. `as` names the row and must differ from each enclosing alias. With `key`, the tag is drawn for that one literal key when present.

@@ -550,6 +550,10 @@
             "$ref": "#/definitions/specCommand"
           }
         },
+        "previewSamples": {
+          "type": "object",
+          "description": "Public synthetic JSON answers for the gallery, keyed by route path, then zero-based resolver slot. Each answer contains the fields the page selects."
+        },
         "data": {
           "type": "object",
           "description": "What the template's steps read: the run's static data. The shipped templates keep here their texts per language (`texts`), their colours (`light`), their dark theme's colours (`dark`) and their stylesheet (`styles`). A template with a non-empty `dark` is offered with a dark mode.",

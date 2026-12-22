@@ -80,6 +80,26 @@
             "condition": "chosen.template && chosen.template.dark === true"
         },
         {
+            "id": "externalHelp",
+            "type": "checkbox",
+            "labelKey": "workflows.specs.startFromTemplate.params.externalHelp.label",
+            "helpKey": "workflows.specs.startFromTemplate.params.externalHelp.help",
+            "default": false,
+            "condition": "chosen.template && chosen.template.asks.indexOf('externalHelp') !== -1"
+        },
+        {
+            "id": "helpAddress",
+            "type": "text",
+            "labelKey": "workflows.specs.startFromTemplate.params.helpAddress.label",
+            "helpKey": "workflows.specs.startFromTemplate.params.helpAddress.help",
+            "required": true,
+            "condition": "chosen.template && chosen.template.asks.indexOf('helpAddress') !== -1 && param.externalHelp === true",
+            "validation": {
+                "pattern": "[Hh][Tt][Tt][Pp][Ss]://(?:[a-zA-Z0-9.-]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:/[^\\s?#\\\\{}]*)?",
+                "patternMessageKey": "workflows.specs.startFromTemplate.helpAddressInvalid"
+            }
+        },
+        {
             "id": "businessName",
             "type": "text",
             "labelKey": "workflows.specs.startFromTemplate.params.businessName.label",

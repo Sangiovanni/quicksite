@@ -256,6 +256,12 @@
         note.className = 'preview-contextual-ai-tools__template-dialog-note';
         note.textContent = _t('workflowsTemplatePreviewNote');
         notes.appendChild(note);
+        if (preview.missingSamples && preview.missingSamples.length) {
+            var missing = document.createElement('p');
+            missing.className = 'preview-contextual-ai-tools__template-dialog-note';
+            missing.textContent = _t('workflowsTemplatePreviewNoSample');
+            notes.appendChild(missing);
+        }
         notes.appendChild(outside);
         show(preview.themes[0]);
 
@@ -381,6 +387,20 @@
             }
             if (v.maxLength != null && value.length > v.maxLength) {
                 msgs.push(QSPanelWords.count('preview.workflowsValidationMaxLength', Number(v.maxLength)));
+            }
+            // New Project creates the project before planning the workflow. Reject malformed
+            // ports, IPv6 literals and DNS labels here so they cannot leave an empty project.
+            if (param.id === 'helpAddress') {
+                try {
+                    var host = new URL(value).hostname;
+                    if (host[0] !== '[' && (host.length > 253 || host.replace(/\.$/, '').split('.').some(function (label) {
+                        return !label || label.length > 63 || label.startsWith('-') || label.endsWith('-');
+                    }))) {
+                        return [v.patternMessage || _t('aiToolsValidationPattern')];
+                    }
+                } catch (e) {
+                    return [v.patternMessage || _t('aiToolsValidationPattern')];
+                }
             }
             if (v.pattern) {
                 try {

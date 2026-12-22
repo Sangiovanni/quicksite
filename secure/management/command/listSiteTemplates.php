@@ -41,6 +41,9 @@ foreach ($workflow['parameters'] ?? [] as $parameter) {
         'help' => $parameter['help'] ?? '',
         'placeholder' => $parameter['placeholder'] ?? '',
         'validation' => $validation,
+        'condition' => $parameter['condition'] ?? null,
+        'required' => $parameter['required'] ?? false,
+        'default' => $parameter['default'] ?? null,
     ];
 }
 

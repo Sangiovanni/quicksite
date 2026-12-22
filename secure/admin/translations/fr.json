@@ -2755,6 +2755,9 @@
             "startFromTemplate": {
                 "title": "Partir d'un modèle",
                 "description": "Construit un site prêt à l'emploi à partir du modèle choisi\u00a0: en une langue ou plusieurs, avec un thème sombre si vous le souhaitez. Il remplace le contenu du projet.",
+                "helpAddressInvalid": "Saisissez une adresse HTTPS absolue pour l'installation QuickSite.",
+                "helpPermission": "Vous n'avez pas les autorisations nécessaires pour configurer l'aide de l'installation dans ce projet.",
+                "helpRegistryConflict": "L'API nommée reference a déjà une autre configuration.",
                 "params": {
                     "template": {
                         "label": "Modèle",
@@ -2781,6 +2784,14 @@
                     "darkMode": {
                         "label": "Inclure le mode sombre",
                         "help": "Ajoute les couleurs sombres du modèle et un bouton clair/sombre dans son menu"
+                    },
+                    "externalHelp": {
+                        "label": "Construire pour un autre serveur",
+                        "help": "Utilisez l'adresse publique de cette installation QuickSite si vous déployez le site ailleurs."
+                    },
+                    "helpAddress": {
+                        "label": "Adresse publique de l'installation QuickSite",
+                        "help": "Saisissez l'adresse HTTPS complète, avec le dossier s'il figure dans l'adresse."
                     },
                     "businessName": {
                         "label": "Nom",
@@ -2968,6 +2979,7 @@
         "workflowsTemplatePreviewTitle": "Aperçu\u00a0: {name}",
         "workflowsTemplatePreviewFrame": "Aperçu de {name}",
         "workflowsTemplatePreviewNote": "L'aperçu montre toutes les options activées\u00a0: toutes les langues du modèle et son bouton clair/sombre. Une exécution ne construit que ce que vous choisissez.",
+        "workflowsTemplatePreviewNoSample": "Aucune donnée d'exemple pour certaines pages.",
         "workflowsTemplateTheme": "Thème",
         "workflowsTemplateThemeLight": "Clair",
         "workflowsTemplateThemeDark": "Sombre",

@@ -31,6 +31,28 @@ if (!function_exists('qs_site_runtime_source')) {
     }
 }
 
+/*
+ * The file a build that reads the installation's own `help` keeps beside its two folders: the installation it was made in,
+ * its canonical root and its secure folder's name, which the built front controller reads to tell whether the site runs
+ * inside that installation (src/runtime/site/index.php spells the same name). It stays on the server: never in the document
+ * root, and left out of the archive downloadBuild streams, so what leaves names nothing of the installation's layout. A build
+ * downloaded and put back by hand carries none: it is built again where it runs.
+ */
+if (!defined('QS_BUILD_INSTALLATION_RECORD')) {
+    define('QS_BUILD_INSTALLATION_RECORD', 'qs-installation.php');
+}
+
+if (!function_exists('qs_build_installation_record_php')) {
+    /** The record's PHP: the two values through var_export; a direct request answers 404, as qs-site.php's does. */
+    function qs_build_installation_record_php(string $root, string $secure): string
+    {
+        return "<?php\n/**\n * QuickSite — the installation this build was made in. GENERATED, kept on the server: a download of\n"
+            . " * the build leaves it out. index.php reads it to tell whether the site runs inside that installation.\n */\n\n"
+            . "if (!defined('QS_SITE_BOOT')) {\n    http_response_code(404);\n    exit;\n}\n\n"
+            . "return [\n    'root' => " . var_export($root, true) . ",\n    'secure' => " . var_export($secure, true) . ",\n];\n";
+    }
+}
+
 if (!function_exists('qs_site_config_php')) {
     /**
      * The generated `qs-site.php` — the seven values that make one build

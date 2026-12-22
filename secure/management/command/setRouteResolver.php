@@ -112,7 +112,7 @@ $index          = $params['index']    ?? null;
 
 // A misplaced field could silently clear the route or save a resolver without it.
 $misplaced = [];
-foreach (['kind', 'endpoint', 'inputs', 'expose', 'delivery', 'cacheTTL', 'onMiss', 'provider', 'callback_url'] as $field) {
+foreach (['kind', 'endpoint', 'buildEndpoint', 'inputs', 'expose', 'delivery', 'cacheTTL', 'onMiss', 'provider', 'callback_url'] as $field) {
     if (array_key_exists($field, $params)) {
         $misplaced[] = [
             'field'  => $field,

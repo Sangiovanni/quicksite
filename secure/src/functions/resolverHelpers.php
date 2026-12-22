@@ -486,7 +486,7 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
         // Reject fields that belong to the data-resolver schema — author
         // likely mixed shapes by mistake; explicit error beats silent
         // ignore so they fix the config rather than expect both to work.
-        foreach (['endpoint', 'inputs', 'expose', 'cacheTTL', 'onMiss'] as $dataField) {
+        foreach (['endpoint', 'buildEndpoint', 'inputs', 'expose', 'cacheTTL', 'onMiss'] as $dataField) {
             if (isset($config[$dataField])) {
                 $errors[] = [
                     'field'  => 'resolver.' . $dataField,
@@ -501,7 +501,7 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
     }
 
     // ── kind == 'data' → existing data-resolver validation below ──
-    $apiManager = $apiManager ?? new ApiEndpointManager();
+
 
     // endpoint — required, string, must exist in registry, server-callable.
     if (!isset($config['endpoint']) || !is_string($config['endpoint']) || $config['endpoint'] === '') {
@@ -510,7 +510,16 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
             'reason' => 'required',
             'hint'   => 'Provide an @apiId/endpointId reference from the API registry.',
         ];
+    } elseif ($config['endpoint'] === QS_INSTALLATION_HELP) {
+        if (array_diff(array_keys((array) ($config['inputs'] ?? [])), ['command'])) {
+            $errors[] = [
+                'field' => 'resolver.inputs',
+                'reason' => 'invalid_value',
+                'hint' => 'Installation help accepts only the optional command input.',
+            ];
+        }
     } else {
+        $apiManager ??= new ApiEndpointManager();
         $ref = ltrim($config['endpoint'], '@');
         $apiId = null;
         $endpointId = $ref;
@@ -539,6 +548,26 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
                     ];
                 }
             }
+        }
+    }
+
+    if (array_key_exists('buildEndpoint', $config)) {
+        $buildRef = $config['buildEndpoint'];
+        $endpoint = null;
+        $api = null;
+        if (is_string($buildRef) && preg_match('~^@([a-zA-Z0-9_-]+)/([a-zA-Z0-9_-]+)$~D', $buildRef, $match)) {
+            $apiManager ??= new ApiEndpointManager();
+            $api = $apiManager->getApi($match[1]);
+            $endpoint = $apiManager->getEndpoint($match[2], $match[1]);
+        }
+        if (($config['endpoint'] ?? null) !== QS_INSTALLATION_HELP
+            || $api === null || $endpoint === null || !qs_is_remote_help_endpoint($api, $endpoint)
+        ) {
+            $errors[] = [
+                'field' => 'resolver.buildEndpoint',
+                'reason' => 'invalid_value',
+                'hint' => 'For installation help, use an anonymous server-callable HTTPS GET endpoint.',
+            ];
         }
     }
 

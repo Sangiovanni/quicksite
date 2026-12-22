@@ -2755,6 +2755,9 @@
             "startFromTemplate": {
                 "title": "Start from a template",
                 "description": "Builds a ready-made site from the template you pick: in one language or several, with a dark theme if you want one. It replaces what the project holds.",
+                "helpAddressInvalid": "Enter an absolute HTTPS address for the QuickSite installation.",
+                "helpPermission": "You do not have permission to set up the installation help source for this project.",
+                "helpRegistryConflict": "The API named reference already has a different configuration.",
                 "params": {
                     "template": {
                         "label": "Template",
@@ -2781,6 +2784,14 @@
                     "darkMode": {
                         "label": "Include dark mode",
                         "help": "Adds the template's dark colours and a light/dark button in its menu"
+                    },
+                    "externalHelp": {
+                        "label": "Build for another server",
+                        "help": "Use the public address of this QuickSite installation when you deploy the site elsewhere."
+                    },
+                    "helpAddress": {
+                        "label": "Public address of the QuickSite installation",
+                        "help": "Enter the full HTTPS address, including any folder in the address."
                     },
                     "businessName": {
                         "label": "Name",
@@ -2968,6 +2979,7 @@
         "workflowsTemplatePreviewTitle": "Preview: {name}",
         "workflowsTemplatePreviewFrame": "Preview of {name}",
         "workflowsTemplatePreviewNote": "The preview shows every option on: all the template's languages and its light/dark button. A run builds only what you choose.",
+        "workflowsTemplatePreviewNoSample": "No sample data for one or more pages.",
         "workflowsTemplateTheme": "Theme",
         "workflowsTemplateThemeLight": "Light",
         "workflowsTemplateThemeDark": "Dark",

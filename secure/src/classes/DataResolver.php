@@ -259,6 +259,7 @@ class DataResolver {
             $specs[$idx] = [
                 'endpointRef' => (string) $config['endpoint'],
                 'inputs'      => $resolvedInputs,
+                'buildEndpoint' => $config['buildEndpoint'] ?? null,
                 'context'     => $perResolverContext,
             ];
         }

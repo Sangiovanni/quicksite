@@ -17689,3 +17689,25 @@ preview would leave two to close.
 **Alternatives considered**: An id of the example's shape keeping the folder named by the id, any other one hashed (two rules, and a path still built from an id for the example's people). The id cleaned of what a path cannot hold (two ids can clean to one name, and two people would share a library). Reading a folder named by the id when the hashed one is missing (code kept for data of before, which nothing in this release keeps).
 
 **Source**: the 1.0.0 line, once who belongs to a project had moved behind the user interface. Code: `secure/src/functions/SnippetManagement.php` (`getPersonalSnippetsPath()`), `secure/src/functions/quota.php` (`qs_small_write_growth_refusal()`). Behaviour: [COMMAND_API.md](COMMAND_API.md), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+---
+
+### Installation help has an in-process source and an explicit standalone binding (locked 2026-12-21)
+
+**Decision**: The reserved `installation:help` source reads the anonymous public help answer in process in a live
+project and in builds under the canonical root of the installation that built them. A standalone build uses an
+explicit anonymous HTTPS GET endpoint in the project's registry. The template workflow sets that binding when the
+author chooses to build for another server. The record of the installation a build was made in, its root and its
+secure folder's name, stays on the server, in a file beside the build's two folders that no download carries.
+
+**Reasoning**: Live pages can follow changes to the installation's help after the cache expires. The installation's
+filesystem root identifies local builds across URL folder spaces. The explicit remote binding lets the same page
+structure run on another server with the registry's normal outbound policy.
+
+**Alternatives considered**: A same-origin HTTP request would depend on the public URL and on a working network
+path back to the installation. Bundling management with a standalone build would widen what the build carries.
+Binding by the visitor's host would make the source depend on the incoming request. The record in the
+build's `qs-site.php` would leave with every download, naming the installation's path and its renamed secure folder;
+a hash of the path can be guessed offline.
+
+**Source**: the 1.0.0 line.

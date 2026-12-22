@@ -187,6 +187,20 @@ define('PUBLIC_FOLDER_ROOT',  SERVER_ROOT . DIRECTORY_SEPARATOR . $qsToNative($q
 define('PUBLIC_CONTENT_PATH', __DIR__);
 define('SECURE_FOLDER_PATH',  SERVER_ROOT . DIRECTORY_SEPARATOR . $qsToNative($qsSecureName));
 
+// A build can use the live help reader only when its files are inside the installation that built it. That installation
+// is recorded beside the build's two folders (qs-installation.php: QS_BUILD_INSTALLATION_RECORD, buildSiteRuntime.php), on
+// the server alone: a download of the build leaves the record out, so a build that has none reads no help in process.
+$qsHelpRecordFile = SERVER_ROOT . DIRECTORY_SEPARATOR . 'qs-installation.php';
+$qsHelpRecord = is_file($qsHelpRecordFile) ? require $qsHelpRecordFile : null;
+$qsHelpRoot = is_array($qsHelpRecord) ? ($qsHelpRecord['root'] ?? null) : null;
+$qsHelpSecure = is_array($qsHelpRecord) ? ($qsHelpRecord['secure'] ?? null) : null;
+$qsBuildRoot = realpath(SERVER_ROOT);
+if (is_string($qsHelpRoot) && $qsHelpRoot !== '' && is_string($qsHelpSecure) && $qsHelpSecure !== '' && $qsBuildRoot !== false
+    && str_starts_with($qsBuildRoot . DIRECTORY_SEPARATOR, rtrim($qsHelpRoot, '/\\') . DIRECTORY_SEPARATOR)
+) {
+    define('QS_INSTALLATION_HELP_FILE', $qsHelpRoot . DIRECTORY_SEPARATOR . $qsHelpSecure . '/management/command/help.php');
+}
+
 if (!is_dir(SECURE_FOLDER_PATH)) {
     qs_site_fail('the secure folder is missing', SECURE_FOLDER_PATH);
 }

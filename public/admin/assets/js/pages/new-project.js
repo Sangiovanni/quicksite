@@ -402,7 +402,9 @@ window.QSNewProject = (function () {
 
         const facts = factsOf(template);
         el('examples').textContent = say(facts.length ? 'examplesLeft' : 'examples');
+        el('examples').hidden = facts.length > 0 && !facts.some((field) => field.type === 'text' && !field.required);
         el('facts').replaceChildren(...facts.map(renderFact));
+        updateFactVisibility();
         showPage('details', el('details-title'));
     }
 
@@ -418,7 +420,23 @@ window.QSNewProject = (function () {
     /** What a fact holds now: what was typed, else the project's name for the one that starts as it. */
     function factValue(id) {
         if (id in draft.facts) return draft.facts[id];
-        return id === NAME_FACT ? el('name').value.trim() : '';
+        if (id === NAME_FACT) return el('name').value.trim();
+        const field = fieldOf(id);
+        return field.type === 'checkbox' ? field.default === true : (field.default || '');
+    }
+
+    function factVisible(field) {
+        return QSTemplatePicker.isVisible(field.condition, draft.facts, { template: draft.choice });
+    }
+
+    function updateFactVisibility() {
+        let required = false;
+        factsOf(draft.choice).forEach((field) => {
+            const group = document.getElementById('new-project-fact-' + field.id + '-group');
+            group.hidden = !factVisible(field);
+            required = required || (!group.hidden && field.required);
+        });
+        el('optional').hidden = required;
     }
 
     function renderOther(code) {
@@ -433,28 +451,42 @@ window.QSNewProject = (function () {
 
     function renderFact(field) {
         const id = 'new-project-fact-' + field.id;
+        const checkbox = field.type === 'checkbox';
         const input = QSDom.el('input', {
-            type: 'text', id: id, class: 'admin-input', placeholder: field.placeholder || '', 'aria-describedby': id + '-help ' + id + '-error'
+            type: checkbox ? 'checkbox' : 'text', id: id,
+            'aria-describedby': id + '-help ' + id + '-error'
         });
-        input.value = factValue(field.id);
+        if (checkbox) {
+            input.checked = factValue(field.id);
+        } else {
+            input.className = 'admin-input';
+            input.placeholder = field.placeholder || '';
+            input.value = factValue(field.id);
+        }
         const error = QSDom.el('p', { class: 'new-project__error', id: id + '-error', role: 'alert' });
         error.hidden = true;
         input.addEventListener('input', () => {
-            draft.facts[field.id] = input.value;
+            draft.facts[field.id] = checkbox ? input.checked : input.value;
+            if (checkbox) updateFactVisibility();
             // Once said wrong, a value is judged as it is corrected.
             if (!error.hidden) fieldError(error, input, factProblem(field));
         });
-        return QSDom.el('div', { class: 'admin-form-group' }, [
-            QSDom.el('label', { class: 'admin-label', for: id, text: field.label }),
-            input,
-            QSDom.el('small', { class: 'admin-hint', id: id + '-help', text: field.help }),
+        const label = checkbox
+            ? QSDom.el('label', { class: 'admin-checkbox', for: id }, [input, QSDom.el('span', { text: field.label })])
+            : QSDom.el('label', { class: 'admin-label', for: id, text: field.label });
+        return QSDom.el('div', { class: 'admin-form-group', id: id + '-group' }, [
+            label,
+            ...(checkbox ? [] : [input]),
+            QSDom.el(checkbox ? 'div' : 'small', { class: 'admin-hint', id: id + '-help', text: field.help }),
             error
         ]);
     }
 
     /** What is wrong with a fact, by the checks the editor's form makes. */
     function factProblem(field) {
-        return QSTemplatePicker.validateParam(field, factValue(field.id).trim(), sharedWord).join(' · ');
+        if (!factVisible(field)) return '';
+        const value = factValue(field.id);
+        return QSTemplatePicker.validateParam(field, typeof value === 'string' ? value.trim() : value, sharedWord).join(' · ');
     }
 
     /** Whether every fact may be sent; the first that may not takes the focus. */
@@ -480,7 +512,9 @@ window.QSNewProject = (function () {
             darkMode: template.dark && draft.dark
         };
         catalogue.fields.forEach((field) => {
-            if (!(field.id in params)) params[field.id] = template.asks.includes(field.id) ? factValue(field.id).trim() : '';
+            if (field.id in params) return;
+            const value = template.asks.includes(field.id) && factVisible(field) ? factValue(field.id) : '';
+            params[field.id] = typeof value === 'string' ? value.trim() : value;
         });
         return params;
     }

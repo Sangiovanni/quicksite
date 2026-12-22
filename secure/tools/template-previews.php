@@ -260,7 +260,7 @@ foreach (glob($templatesDir . '/*.json') ?: [] as $file) {
         echo "  skipped    $id: not a template\n";
         continue;
     }
-    $templates[$id] = ['file' => $file, 'languages' => array_values($t['languages']), 'dark' => !empty($t['data']['dark']), 'widths' => qs_tp_widths($t)];
+    $templates[$id] = ['file' => $file, 'samples' => $t['previewSamples'] ?? [], 'languages' => array_values($t['languages']), 'dark' => !empty($t['data']['dark']), 'widths' => qs_tp_widths($t)];
 }
 ksort($templates);
 $engine = qs_tp_engine();
@@ -332,6 +332,77 @@ function qs_tp_copy(string $from, string $to, array $skip = []): void {
     }
 }
 
+/** Install the sample provider into this tool's disposable build, before it serves a page. */
+function qs_tp_samples(string $secure, array $samples): array {
+    $sidecar = json_decode((string) @file_get_contents("$secure/data/route-resolvers.json"), true) ?? [];
+    $missing = [];
+    foreach ($sidecar as $route => $entry) {
+        $slots = array_is_list($entry) ? $entry : [$entry];
+        foreach ($slots as $index => $resolver) {
+            if (($resolver['kind'] ?? 'data') !== 'data') {
+                throw new RuntimeException("page $route uses an unsupported resolver kind");
+            }
+            if (!isset($samples[$route][$index])) $missing[$route] = true;
+        }
+    }
+    foreach ($samples as $route => $answers) {
+        if (!isset($sidecar[$route]) || !is_array($answers) || $answers === []) {
+            throw new RuntimeException("sample for $route names no resolver slots");
+        }
+        $entry = $sidecar[$route];
+        $slots = array_is_list($entry) ? $entry : [$entry];
+        foreach ($answers as $index => $answer) {
+            if (!isset($slots[$index]) || !is_array($answer) || $answer === [] || strlen(json_encode($answer, JSON_THROW_ON_ERROR)) > 16384) {
+                throw new RuntimeException("sample for $route at slot $index must be a small JSON answer for an existing resolver");
+            }
+        }
+    }
+    if ($sidecar === []) return [];
+
+    // Keep the ordinary input, projection and repeat paths. The two substitutions affect this scratch build alone.
+    $runtime = "$secure/src/functions/resolverRuntime.php";
+    $bind = <<<'PHP'
+        $context['previewSamples'] = $GLOBALS['qs_tp_samples'][$routePath] ?? [];
+        foreach ($resolverConfigs as $index => &$config) {
+            if (!isset($context['previewSamples'][$index])) $config['onMiss'] = 'render-empty';
+        }
+        unset($config);
+        $result = $resolver->resolveMany($resolverConfigs, $context);
+PHP;
+    $code = str_replace('        $result = $resolver->resolveMany($resolverConfigs, $context);', $bind,
+        (string) file_get_contents($runtime), $changed);
+    if ($changed !== 1 || file_put_contents($runtime, $code) === false) {
+        throw new RuntimeException('the preview could not bind samples to routes');
+    }
+    $fetch = "$secure/src/functions/serverFetch.php";
+    $signature = 'function serverFetchMulti(array $specs, array $context = []): array {';
+    $provider = <<<'PHP'
+    $answers = $context['previewSamples'];
+    $results = [];
+    foreach ($specs as $index => $spec) {
+        if (!isset($answers[$index])) {
+            $results[] = ['ok' => false, 'status' => 404, 'down' => true, 'error' => 'No sample'];
+            continue;
+        }
+        $sample = $answers[$index];
+        $budget = $context['answerBudget'] ?? null;
+        $size = strlen(json_encode($sample, JSON_THROW_ON_ERROR));
+        if ($budget !== null && !$budget->take($size, 0)) throw new RuntimeException('Preview answers exceed the page budget');
+        $results[] = ['ok' => true, 'status' => 200, 'data' => $sample];
+    }
+    return $results;
+}
+
+function qs_tp_unused_server_fetch(array $specs, array $context): array {
+PHP;
+    $code = str_replace($signature, $signature . "
+" . $provider, (string) file_get_contents($fetch), $changed);
+    if ($changed !== 1 || file_put_contents($fetch, $code) === false) {
+        throw new RuntimeException('the preview could not replace the real resolver fetch');
+    }
+    return array_keys($missing);
+}
+
 /** A local port nothing listens on. */
 function qs_tp_port(): int {
     $s = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
@@ -347,7 +418,10 @@ function qs_tp_port(): int {
  * and a cache shared between PHP processes would hand one build the files of the build before it.
  */
 function qs_tp_serve(string $docroot, string $router, int $port, string $log) {
-    $proc = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'xdebug.mode=off', '-d', 'opcache.enable=0', '-S', "127.0.0.1:$port", '-t', $docroot, $router],
+    $proc = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'xdebug.mode=off', '-d', 'opcache.enable=0',
+        '-d', 'error_log=', '-d', 'allow_url_fopen=0',
+        '-d', 'disable_functions=curl_init,curl_multi_init,fsockopen,pfsockopen,stream_socket_client,gethostbyname,gethostbynamel,dns_get_record',
+        '-S', "127.0.0.1:$port", '-t', $docroot, $router],
         [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $pipes);
     if (!is_resource($proc)) throw new RuntimeException('the built-in server did not start');
     fclose($pipes[0]);
@@ -559,9 +633,29 @@ try {
     foreach (['logs', 'cache'] as $dir) @mkdir("$temp/$secureName/$dir", 0755, true);
 
     // What the web server's rules do for the panel, for PHP's built-in server.
+    file_put_contents("$temp/offline.php", <<<'PHP'
+<?php
+function qs_tp_real_fetch(): never {
+    file_put_contents(__DIR__ . '/real-fetch', 'attempted');
+    throw new RuntimeException('A template preview attempted a real fetch');
+}
+function curl_init(...$args) { qs_tp_real_fetch(); }
+function curl_multi_init(...$args) { qs_tp_real_fetch(); }
+function fsockopen(...$args) { qs_tp_real_fetch(); }
+function pfsockopen(...$args) { qs_tp_real_fetch(); }
+function stream_socket_client(...$args) { qs_tp_real_fetch(); }
+function gethostbyname(...$args) { qs_tp_real_fetch(); }
+function gethostbynamel(...$args) { qs_tp_real_fetch(); }
+function dns_get_record(...$args) { qs_tp_real_fetch(); }
+set_error_handler(static function (int $level, string $message): bool {
+    if (str_contains($message, 'wrapper is disabled in the server configuration')) qs_tp_real_fetch();
+    return false;
+});
+PHP);
     $router = "$temp/router.php";
     file_put_contents($router, <<<'PHP'
 <?php
+require __DIR__ . '/offline.php';
 $docroot = rtrim(str_replace('\\', '/', $_SERVER['DOCUMENT_ROOT']), '/');
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path !== '/' && is_file($docroot . rawurldecode($path))) return false;
@@ -602,6 +696,7 @@ PHP);
     }
     foreach ($todo as $id => $t) {
         $written = [];
+        $missingSamples = [];
         $scripts = false;
         $work = "$temp/out/$id";
         foreach ($t['dark'] ? ['light', 'dark'] : ['light'] as $theme) {
@@ -653,13 +748,16 @@ PHP);
             if ($langs !== []) $langs = array_values(array_intersect($t['languages'], $langs));
             $pages = array_values(array_filter((array) $manifest['compiled_pages'], static fn($p) => $p !== '404'));
             $buildPublic = "$build/public";
+            if (!is_array($t['samples'])) throw new RuntimeException("$id: previewSamples must map routes to answers");
+            $missingSamples = array_unique(array_merge($missingSamples, qs_tp_samples("$build/secure", $t['samples'])));
             // A router of its own for each build: no build's server is started on a file another build's server ran.
             $siteRouter = "$temp/site-router-$pid.php";
-            file_put_contents($siteRouter, '<?php $p = (string) parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);'
+            file_put_contents($siteRouter, '<?php require __DIR__ . "/offline.php"; $p = (string) parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);'
                 . ' if ($p !== "/" && is_file($_SERVER["DOCUMENT_ROOT"] . rawurldecode($p))) return false;'
-                . ' require ' . var_export("$buildPublic/" . QS_TP_SPACE . '/index.php', true) . ';');
+                . ' $GLOBALS["qs_tp_samples"] = ' . var_export($t['samples'], true) . '; require ' . var_export("$buildPublic/" . QS_TP_SPACE . '/index.php', true) . ';');
             $sitePort = qs_tp_port();
-            $site = qs_tp_serve($buildPublic, $siteRouter, $sitePort, "$temp/site.log");
+            $siteLog = "$temp/site-$pid.log";
+            $site = qs_tp_serve($buildPublic, $siteRouter, $sitePort, $siteLog);
             $assets = [];
             $count = 0;
             // Every page fetched first: a page that needs the site's runtime in any language is left out of the preview
@@ -670,6 +768,7 @@ PHP);
                 foreach ($pages as $page) {
                     $uri = '/' . QS_TP_SPACE . ($lang !== '' ? "/$lang" : '') . ($page === 'home' ? '/' : "/$page");
                     [$st, , $html] = qs_tp_http($sitePort, 'GET', $uri);
+                    if (is_file("$temp/real-fetch")) throw new RuntimeException("$id: a real fetch was attempted");
                     if ($st !== 200 || stripos($html, '<html') === false) throw new RuntimeException("$id: its built page $uri did not answer ($st)");
                     if (($attr = qs_tp_needs_runtime($html)) !== null) $runtime[$page] ??= $attr;
                     $fetched[$lang][$page] = $html;
@@ -677,6 +776,11 @@ PHP);
             }
             qs_tp_stop($site);
             $site = null;
+            foreach (file($siteLog, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+                if (str_contains($line, '[repeat] ') && str_contains($line, ': cannot draw ')) {
+                    throw new RuntimeException("$id: a sample does not satisfy its page: $line");
+                }
+            }
             if (isset($runtime['home'])) {
                 throw new RuntimeException("$id: its home page carries {$runtime['home']}, which needs the site's runtime: a preview does not carry it");
             }
@@ -731,6 +835,11 @@ PHP);
             'photos' => qs_tp_photos($t['file']),
             'files' => $written,
         ];
+        $missingSamples = array_values(array_intersect($pages, $missingSamples));
+        if ($missingSamples !== []) {
+            $preview['missingSamples'] = $missingSamples;
+            echo "  no sample  $id: " . implode(', ', $missingSamples) . "\n";
+        }
         file_put_contents("$work/preview.json", json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
         // The whole preview replaced at once: a file a template no longer builds does not stay.
         qs_tp_rmdir("$previewsDir/$id");

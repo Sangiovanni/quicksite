@@ -83,6 +83,7 @@ lacks still shows (in English) until it is written.
 | keyframes · a keyframe's frame · easing · event · trigger | keyframes (*une keyframe*) · une étape · courbe d'accélération · événement · déclencheur |
 | state store · wizard · draft · preview | store d'état (*le store*) · assistant · brouillon · aperçu |
 | Server only (resolver delivery) | Serveur seul |
+| Sample data (template preview) | données d'exemple |
 | page · route · menu · footer · home | page · route · menu · pied de page · accueil |
 
 **Words, files, projects**

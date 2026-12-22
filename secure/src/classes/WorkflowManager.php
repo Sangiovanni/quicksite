@@ -20,6 +20,10 @@ require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_allowed, getCommandCategory
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/resolverRegistry.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php';
+
+final class TemplateHelpBindingException extends DomainException {}
 
 class WorkflowManager {
     
@@ -250,6 +254,15 @@ class WorkflowManager {
             if (!is_string($key) || $key === '') return $direct !== '' ? $direct : ($field === 'title' ? $id : '');
             return (string) __workflow($template, $key, $direct !== '' ? $direct : ($field === 'title' ? $id : ''));
         };
+        $asks = array_values(array_filter(
+            is_array($template['asks'] ?? null) ? $template['asks'] : [],
+            static fn($field) => is_string($field) && RegexPatterns::match('identifier_alphanum', $field)
+                && !in_array($field, ['externalHelp', 'helpAddress'], true)
+        ));
+        if ($this->templateReadsInstallationHelp($template)) {
+            array_push($asks, 'externalHelp', 'helpAddress');
+        }
+
         return [
             'id' => $id,
             'icon' => is_string($template['icon'] ?? null) ? $template['icon'] : '',
@@ -258,10 +271,7 @@ class WorkflowManager {
             'kind' => is_string($template['kind'] ?? null) && RegexPatterns::match('identifier_alphanum', $template['kind']) ? $template['kind'] : '',
             'languages' => array_values($template['languages']),
             'dark' => is_array($template['data']['dark'] ?? null) && $template['data']['dark'] !== [],
-            'asks' => array_values(array_filter(
-                is_array($template['asks'] ?? null) ? $template['asks'] : [],
-                static fn($field) => is_string($field) && RegexPatterns::match('identifier_alphanum', $field)
-            )),
+            'asks' => $asks,
             'hash' => (string) ($template['_hash'] ?? ''),
             'picture' => $this->templatePicture($id),
             'preview' => $this->templatePreview($id, (string) ($template['_hash'] ?? '')),
@@ -304,7 +314,7 @@ class WorkflowManager {
             'languages' => $list($manifest['languages'] ?? null),
             'pages' => $pages,
             'scripts' => !empty($manifest['scripts']),
-        ];
+        ] + (empty($manifest['missingSamples']) ? [] : ['missingSamples' => $list($manifest['missingSamples'])]);
     }
 
     /** The catalogue choices in file order, shared by every template picker. */
@@ -316,8 +326,16 @@ class WorkflowManager {
     private function offerTemplates(array &$workflow): void {
         if (empty($workflow['parameters']) || !is_array($workflow['parameters'])) return;
         foreach ($workflow['parameters'] as &$param) {
-            if (!is_array($param) || ($param['type'] ?? null) !== 'template') continue;
-            $param['templates'] = $this->templateChoices();
+            if (!is_array($param)) continue;
+            if (($param['type'] ?? null) === 'template') {
+                $param['templates'] = $this->templateChoices();
+            }
+            if (($workflow['id'] ?? null) === 'start-from-template' && ($param['id'] ?? null) === 'helpAddress') {
+                $base = qs_declared_public_base()['abs'] ?? '';
+                if (self::templateHelpManagementBase($base) !== null) {
+                    $param['default'] = rtrim($base, '/');
+                }
+            }
         }
         unset($param);
     }
@@ -337,6 +355,106 @@ class WorkflowManager {
             throw new InvalidArgumentException("workflow '" . ($workflow['id'] ?? '') . "': no such template");
         }
         return $template;
+    }
+
+    /** The literal resolver slots in a template step, with their original keys. */
+    private function templateHelpResolvers(array $step): array {
+        if (($step['command'] ?? null) !== 'setRouteResolver') return [];
+        return array_filter(
+            qs_resolver_normalize_entry($step['params']['resolver'] ?? null),
+            static fn($resolver) => ($resolver['endpoint'] ?? null) === QS_INSTALLATION_HELP
+        );
+    }
+
+    private function templateReadsInstallationHelp(array $template): bool {
+        foreach ($template['steps'] as $step) {
+            if (is_array($step) && $this->templateHelpResolvers($step) !== []) return true;
+        }
+        return false;
+    }
+
+    private static function templateHelpManagementBase(string $address): ?string {
+        $address = trim($address);
+        if (!filter_var($address, FILTER_VALIDATE_URL) || strpbrk($address, chr(92) . '{}') !== false) return null;
+        $parts = parse_url($address);
+        if (strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
+            || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts))
+        ) {
+            return null;
+        }
+        $base = rtrim($address, '/');
+        return str_ends_with(rtrim($parts['path'] ?? '', '/'), '/management')
+            ? $base : $base . '/management';
+    }
+
+    /** The binding is checked while planning, before a pre-workflow can write. */
+    private function templateHelpBinding(array $template, array $params): ?array {
+        if (!$this->templateReadsInstallationHelp($template)) return null;
+
+        $external = ($params['externalHelp'] ?? false) === true;
+        $commands = $external ? ['setRouteResolver', 'addApi', 'editApi'] : ['setRouteResolver'];
+        if (defined('PROJECT_NAME') && array_diff($commands, qs_caller_allowed($commands, (string) PROJECT_NAME))) {
+            throw new TemplateHelpBindingException('helpPermission', 403);
+        }
+        if (!$external) return null;
+
+        $base = is_string($params['helpAddress'] ?? null) ? self::templateHelpManagementBase($params['helpAddress']) : null;
+        if ($base === null) {
+            throw new TemplateHelpBindingException('helpAddressInvalid', 400);
+        }
+
+        $apiId = 'reference';
+        $api = ['name' => 'QuickSite reference', 'description' => '', 'baseUrl' => $base, 'auth' => ['type' => 'none']];
+        $endpoint = [
+            'id' => 'help', 'name' => 'Help', 'path' => '/help/:command', 'method' => 'GET',
+            'callableFrom' => 'server', 'parameters' => [['name' => 'command', 'type' => 'string', 'required' => false]],
+        ];
+        $existing = qs_api_get($apiId);
+        $steps = [];
+        if ($existing === null) {
+            $steps[] = ['command' => 'addApi', 'params' => ['apiId' => $apiId] + $api, 'abortOnFail' => true];
+            $steps[] = ['command' => 'editApi', 'params' => ['apiId' => $apiId, 'addEndpoint' => $endpoint], 'abortOnFail' => true];
+        } else {
+            $existingEndpoints = $existing['endpoints'] ?? [];
+            if (!is_array($existingEndpoints) || count($existingEndpoints) !== 1 || !is_array($existingEndpoints[0] ?? null)) {
+                throw new TemplateHelpBindingException('helpRegistryConflict', 409);
+            }
+            unset($existing['endpoints'], $existing['created'], $existing['updated']);
+            $existingEndpoint = $existingEndpoints[0];
+            unset($existingEndpoint['created'], $existingEndpoint['updated']);
+            if ($existing != $api || $existingEndpoint != $endpoint) {
+                throw new TemplateHelpBindingException('helpRegistryConflict', 409);
+            }
+        }
+        return ['endpoint' => '@' . $apiId . '/' . $endpoint['id'], 'steps' => $steps];
+    }
+
+    private function templateSteps(array $template, array $params): array {
+        $binding = $this->templateHelpBinding($template, $params);
+        if ($binding === null && !$this->templateReadsInstallationHelp($template)) return $template['steps'];
+
+        $steps = [];
+        $registration = $binding['steps'] ?? [];
+        foreach ($template['steps'] as $step) {
+            $slots = $this->templateHelpResolvers($step);
+            if ($slots !== []) {
+                array_push($steps, ...$registration);
+                $registration = [];
+                // Only the choice made at application can supply a deployment binding.
+                $list = qs_resolver_is_array_shape($step['params']['resolver']);
+                foreach ($slots as $index => $slot) {
+                    unset($slot['buildEndpoint']);
+                    if ($binding !== null) $slot['buildEndpoint'] = $binding['endpoint'];
+                    if ($list) {
+                        $step['params']['resolver'][$index] = $slot;
+                    } else {
+                        $step['params']['resolver'] = $slot;
+                    }
+                }
+            }
+            $steps[] = $step;
+        }
+        return $steps;
     }
 
     /** The steps a workflow's file can send: its own, and for one that takes its steps from a template, every template's. */
@@ -538,7 +656,7 @@ class WorkflowManager {
         // (its texts, its dark theme) as static data.
         $template = $this->chosenTemplate($workflow, $userParams);
         if ($template !== null) {
-            $workflow['steps'] = $template['steps'];
+            $workflow['steps'] = $this->templateSteps($template, $userParams);
             $workflow['staticData'] = array_merge(
                 is_array($template['data'] ?? null) ? $template['data'] : [],
                 ['template' => ['id' => $template['id'], 'languages' => array_values($template['languages'])]],
@@ -620,9 +738,10 @@ class WorkflowManager {
     public function getWorkflowPhases(array $workflow, array $userParams = []): array {
         // A run that takes its steps from a template has no phase until one is chosen, and none at all for a name
         // that is no template (chosenTemplate() refuses it): Fresh Start never runs ahead of steps that do not exist.
-        if (is_string($workflow['stepsFrom'] ?? null) && $workflow['stepsFrom'] !== ''
-            && $this->chosenTemplate($workflow, $userParams) === null) {
-            return [];
+        if (is_string($workflow['stepsFrom'] ?? null) && $workflow['stepsFrom'] !== '') {
+            $template = $this->chosenTemplate($workflow, $userParams);
+            if ($template === null) return [];
+            $this->templateHelpBinding($template, $userParams);
         }
         $phases = [];
         $this->collectPhases($workflow, $userParams, 'main', [], $phases, []);

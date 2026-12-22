@@ -349,8 +349,15 @@ project just made, from the Dashboard's *New Project* ([ADMIN_PANEL.md](ADMIN_PA
 Signed-in callers can read the same template choices and translated kind labels with
 `GET /management/listSiteTemplates`, even before they have a project. The command takes `lang`, the panel language
 the names come in (else the request's `Accept-Language`), changes nothing, and returns the base addresses for the
-pictures and previews. Its `fields` are the workflow's other parameters, each with its label, its help and its checks (`validation`), including a localized `patternMessage` when supplied, so that a
+pictures and previews. Its `fields` are the workflow's other parameters, each with its label, its help, its checks (`validation`), including a localized `patternMessage` when supplied, when it is asked (`condition`), whether it must be filled (`required`) and its first value (`default`), so that a
 form outside the editor asks and checks what this one does: *New Project* draws them from there.
+
+**Templates that read installation help.** Both forms show **Build for another server** for a template with an
+`installation:help` resolver. Leave it clear to use the current installation. For another server, confirm the
+**Public address of the QuickSite installation**, including its folder if any. The workflow offers the configured
+public base when available and requires absolute HTTPS. It adds `/management` once and creates or reuses the
+anonymous server-side `reference/help` endpoint. A conflicting registry entry or missing permission stops the run
+before setup changes the site.
 
 **A template is one file**, `<secure>/admin/workflows/templates/<id>.json`. Put a file there and the picker
 offers it: nothing else is edited. Like workflows, templates are shipped files: only that folder is read, and
@@ -508,6 +515,15 @@ has one, and keeps the pages as static files under `public/admin/assets/template
 shows a preview only while it matches the template's file: change the file, and its card shows no **Preview**
 button until the tool has run again. `--check` builds nothing and says which previews are stale.
 
+**Previews of pages with data.** Put public, synthetic examples under the template's top-level
+`previewSamples` key, by route path and zero-based resolver slot. Each value is the whole JSON response the
+resolver's `expose` paths read. Keep an unkeyed list to two representative entries. For keyed repeats, include
+one entry for each key the page selects. A help fixture can show one parameter and an answer code such as
+`400.route.invalid_segment`. The tool checks the sample against the rendered page, serves it in a temporary build
+and fails if the run attempts a real fetch. Missing samples draw no rows. The Preview dialog shows a localized note
+outside the page when a page lacks sample data. The template file and the tool's provider count toward preview freshness.
+Applied templates and ordinary builds use their configured sources.
+
 **A link that leads out of a preview.** A preview holds the template's own pages, in its own languages, and nothing else:
 that list is the build's, so nothing is written in a template for it. A link to anything else (the sample's booking page, a
 call, a letter, a page the preview does not hold) is switched off in the preview's copy, and a press on it makes the dialog
@@ -541,9 +557,15 @@ It writes every address, picture, component, page, the menu and the footer, each
 palette, and the privacy settings a copy may carry, then each policy generator; every structure and word list is the template's
 data. It leaves out what describes who runs the site (the operator, the servers' logs, the supervisory authority, the
 operator's own servers as their own), which `--deployment=<file>` writes as a step list for that site to run after the template.
-It refuses a project holding anything no template step can make (another kind of media, an API, aliases, a consent layer, a
+It refuses a project holding anything no template step can make (another kind of media, an unsupported API, aliases, a consent layer, a
 setting no command writes, and the like), and a picture whose name is not a template photo's. `--check` writes nothing and says
 whether the template and its photos are still what the project gives. Then build the previews again.
+
+The exporter carries route data resolvers for installation help and anonymous, server-callable public GET endpoints.
+It writes routes, API registrations and resolvers before page structures. Ordinary API bases travel with their definitions.
+Installation-help resolvers keep the portable `installation:help` source. The workflow supplies the build binding
+when requested. Credentials, custom headers, a fixed query in an endpoint's path, private samples and unrepresentable
+sidecars are refused by name.
 
 ---
 

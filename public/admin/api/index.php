@@ -835,6 +835,9 @@ switch ($action) {
                 break;
             }
             echo json_encode(['success' => true, 'data' => ['phase' => $phase]]);
+        } catch (TemplateHelpBindingException $e) {
+            http_response_code($e->getCode());
+            echo json_encode(['error' => __admin('workflows.specs.startFromTemplate.' . $e->getMessage())]);
         } catch (\Throwable $e) {
             error_log('[workflow-generate-steps] ' . $input['workflowId'] . ': ' . $e->getMessage());
             http_response_code(500);

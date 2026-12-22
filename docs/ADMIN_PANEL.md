@@ -1237,6 +1237,13 @@ One row of *Start a new site* builds a ready-made site: it runs *Fresh Start* an
 - **Include dark mode** — shown for a template that has dark colours. Ticked, the site gets them and a light/dark button in its menu; a visitor sees the light theme first.
 - **Name**, **Phone number**, **E-mail address**, **Address**, **Booking or ordering link** — shown only for a template that asks for them (the templates by type of business), all optional. What is typed lands in every place the site shows it, in each language, and in the links that call, write or book. A field left empty keeps the template's sample, which says of itself that it is one. **Run** stays off while a phone number, an e-mail address or a link is not written as one.
 
+Templates that read installation help offer **Build for another server**. Tick it to enter the full HTTPS
+**Public address of the QuickSite installation**. The Dashboard's **New Project** dialog offers the same fields.
+Leave the box clear for a site served inside this installation.
+
+Pages with live data draw from the template's samples in **Preview**. When data is missing from any of the
+preview's pages, the dialog displays **No sample data for one or more pages** outside the page.
+
 A preview is shown only while it matches its template's file; a template changed since shows no **Preview** button until `<secure>/tools/template-previews.php` has built it again. A page that needs the site's runtime (a search field's, say) is not in the preview, nor a page that only such a page leads to: a link to it says that it works on a real site, as a link leading out of the preview does.
 
 #### Runner — INPUTS zone (accent border)
@@ -4960,6 +4967,8 @@ set, and a secret field left empty keeps the stored one. Its menu entry is **Aut
 opens it in either mode.
 
 ### 9.23 New Project (the Dashboard's dialog)
+
+The template form asks where to build a site if its template reads installation help. The Preview dialog uses the panel's language for its sample-data note. Both are shared with **Start from a template** (§8.12).
 
 **New Project** makes a project: left blank, or with the site of one of the templates in it ([WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) *Site templates*).
 It needs `createProject` and no project of one's own, so it works for an account that is a member of nothing.
