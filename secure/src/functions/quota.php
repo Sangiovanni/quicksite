@@ -514,9 +514,10 @@ function qs_small_file_kind(string $path): ?string
 
 /**
  * Where a small file sits: its project and its path inside it, or — for a
- * personal snippet — its owner and its path inside their snippet folder.
+ * personal snippet — its person's folder (getPersonalSnippetsPath(), named by
+ * a hash of their id) and its path inside it.
  *
- * @return array{project:?string, owner:?string, path:string, personal:bool}|null
+ * @return array{project:?string, folder:?string, path:string, personal:bool}|null
  */
 function qs_small_file_relative(string $path): ?array
 {
@@ -528,7 +529,7 @@ function qs_small_file_relative(string $path): ?array
         if ($cut === false) {
             return null;
         }
-        return ['project' => null, 'owner' => substr($rest, 0, $cut), 'path' => substr($rest, $cut + 1), 'personal' => true];
+        return ['project' => null, 'folder' => substr($rest, 0, $cut), 'path' => substr($rest, $cut + 1), 'personal' => true];
     }
     if (strpos($norm, $secure . '/projects/') !== 0) {
         return null;
@@ -538,7 +539,7 @@ function qs_small_file_relative(string $path): ?array
     if ($cut === false) {
         return null;
     }
-    return ['project' => substr($rest, 0, $cut), 'owner' => null, 'path' => substr($rest, $cut + 1), 'personal' => false];
+    return ['project' => substr($rest, 0, $cut), 'folder' => null, 'path' => substr($rest, $cut + 1), 'personal' => false];
 }
 
 /**
@@ -670,7 +671,9 @@ function qs_small_write_growth_refusal(int $growth, ?array $where): ?ApiResponse
         return null;
     }
     $callerId = (string) qs_caller_id();
-    $ownerId  = $where['personal'] ? (string)$where['owner'] : qs_quota_storage_owner((string)$where['project'], $callerId);
+    // A personal snippet is written by its own person alone, in their own folder (getPersonalSnippetsPath() of the
+    // caller), whose name is a hash of their id: they are whom it is charged to.
+    $ownerId  = $where['personal'] ? $callerId : qs_quota_storage_owner((string)$where['project'], $callerId);
     $breach   = qs_quota_check_growth($ownerId, $growth, $callerId === '' ? null : $callerId);
     if ($breach === null) {
         return null;

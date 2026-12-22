@@ -335,6 +335,45 @@ class AdminRouter {
         ];
     }
 
+    /** What the caller chose of the panel, once asked (panelChoices()). */
+    private ?array $panelChoices = null;
+
+    /**
+     * What the caller chose of the panel itself, as the user interface keeps it for them, asked once before the
+     * page's first byte (render()) and drawn by the layout:
+     *
+     *   stars      the projects they starred, among theirs: first in every project list. null when the user interface
+     *              keeps no stars, and the panel then draws no star
+     *   modes      whether it keeps their preferences, so that they have a menu to choose: without, the panel draws the
+     *              whole menu, with no Mode row and no chooser
+     *   menu_mode  the menu they chose, `simple` or `advanced` (QS_PANEL_MODES), or null while they have chosen none
+     *
+     * Nothing here grants anything: each command and each page asks allowed().
+     *
+     * @return array{stars: list<string>|null, modes: bool, menu_mode: string|null}
+     */
+    public function panelChoices(): array {
+        if ($this->panelChoices !== null) {
+            return $this->panelChoices;
+        }
+        $callerId = qs_caller_id();
+        if ($callerId === null) {
+            return $this->panelChoices = ['stars' => null, 'modes' => false, 'menu_mode' => null];
+        }
+        require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+        require_once SECURE_FOLDER_PATH . '/admin/functions/panelMenu.php'; // QS_PANEL_PREFERENCES, the names the engine declares
+        $projects = qs_caller_projects()['projects'];
+        $stars = qs_user_ask(static fn (\QuickSite\People $people): ?array => $people->stars($callerId, $projects));
+        $preferences = qs_user_ask(static fn (\QuickSite\People $people): ?array => $people->preferences($callerId, QS_PANEL_PREFERENCES));
+        $mode = null;
+        foreach ($preferences ?? [] as $preference) {
+            if ($preference['name'] === QS_PANEL_MODE_PREFERENCE) {
+                $mode = $preference['value'];
+            }
+        }
+        return $this->panelChoices = ['stars' => $stars, 'modes' => $preferences !== null, 'menu_mode' => $mode];
+    }
+
     /** The caller's projects, once read (myProjectIds()). */
     private ?array $myProjectIds = null;
 
@@ -369,8 +408,8 @@ class AdminRouter {
      * projects; else the first of them in the header's own order.
      *
      * "Switching project" (header picker AND the dashboard) means switching which project
-     * you EDIT — this value — written through `/admin/state/selected-project` (panel
-     * state, not a command). The editor marker, badge and
+     * you EDIT — this value — kept for the person by the user interface, and written through
+     * the account door's selectProject (not a command). The editor marker, badge and
      * preview follow it; every project is authored and previewed at its own /p/<id>/.
      * A UX pointer only — the dispatcher asks about the project each request names.
      *
@@ -696,6 +735,7 @@ class AdminRouter {
         // page, and handed to what draws it. Nothing is written yet, so a fault of the
         // user interface still gets its crash page whole.
         adminAccess($this->access());
+        $this->panelChoices();
 
         // Initialize translation helper
         $lang = AdminTranslation::getInstance();

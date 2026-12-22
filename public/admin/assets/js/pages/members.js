@@ -831,7 +831,7 @@
                 window.location.href = window.location.pathname + '?t=' + Date.now();
                 return;
             }
-            toast(serverMessage(res, QSPanelWords.t('members.queue.elsewhereSwitchFailed')), 'error');
+            toast(window.QuickSiteAPI.doorSays(res, null, QSPanelWords.t('members.queue.elsewhereSwitchFailed')), 'error');
             button.disabled = false;
         }, function () {
             toast(QSPanelWords.t('members.queue.elsewhereSwitchFailed'), 'error');

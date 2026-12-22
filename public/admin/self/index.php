@@ -10,11 +10,12 @@
  * interface, answered at the account door, /management/account/<name>.)
  *
  * WHY ITS OWN FILE. /admin/api is read-only by contract — its arms exist to give
- * a form its options — and /admin/state holds the panel's own per-user state
- * (which project you have open). Account and membership are neither: they are
- * operations on the caller's identity and their access to projects. A third
- * concern gets a third door rather than being folded into a surface whose
- * contract it would break.
+ * a form its options. Account and membership are not that: they are operations
+ * on the caller's identity and their access to projects. A second concern gets
+ * a second door rather than being folded into a surface whose contract it would
+ * break. (Which project the panel has open, the stars and the menu chosen are
+ * the person's own, kept by the user interface and written at the account
+ * door.)
  *
  * ROUTES — reads are GET, writes are POST, and the method is enforced per route.
  * A write reachable by GET is a write a link or a prefetch could make, so the
@@ -60,7 +61,7 @@ qs_load_project_context('', false);
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 
 // The route key: /admin/self/<key>, with the PUBLIC_FOLDER_SPACE segments and
-// the 'admin'/'self' prefix peeled off exactly as /admin/state does.
+// the 'admin'/'self' prefix peeled off exactly as /admin/api does.
 $parts = explode('/', trim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '', '/'));
 foreach (array_filter(explode('/', PUBLIC_FOLDER_SPACE)) as $_) {
     array_shift($parts);

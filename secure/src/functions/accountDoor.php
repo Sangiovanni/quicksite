@@ -11,9 +11,12 @@
  * its general shape and its cookies (QuickSite\People::operation()). The
  * door knows none of the operations and compares a name with no list:
  * refusing a name an implementation does not offer is that implementation's
- * answer. Four names the engine answers itself, from what the user
+ * answer. Five names the engine answers itself, from what the user
  * interface answers about the request: whoAmI, accountOptions,
- * selectProject and starProject; operation() never receives them.
+ * selectProject, starProject and setPreference; operation() never receives
+ * them. The last three are a person's own state of the panel: the project
+ * their panel edits, the projects they starred, the preferences the engine
+ * declares (QS_PANEL_PREFERENCES); none of them grants anything.
  *
  * THE ORDER IS FIXED, and nothing of the implementation is loaded until the
  * request's own checks have passed, so a request refused by one of them
@@ -29,7 +32,7 @@
  *      a JSON body that is no object                            400 request.malformed_body
  *   4. the address: one name, of an operation's shape           404 account.unknown
  *   5. the user interface: its check, offers(), identify()      the crash answer
- *   6. the four names the engine answers
+ *   6. the five names the engine answers
  *   7. any other name: operation()                              the crash answer, for a wrong answer
  *
  * Every name takes POST, so that the refusal of step 1 covers every call an
@@ -116,6 +119,7 @@ if (!function_exists('qs_account_door')) {
                 'accountOptions' => qs_account_door_options($caller, $fields),
                 'selectProject' => qs_account_door_select($caller, $fields),
                 'starProject' => qs_account_door_star($caller, $fields),
+                'setPreference' => qs_account_door_prefer($caller, $fields),
                 default => qs_account_door_operation($caller, $name, $fields),
             };
         } catch (\QuickSite\UserContractException | \LogicException | \RuntimeException $fault) {
@@ -273,6 +277,38 @@ if (!function_exists('qs_account_door_star')) {
     }
 }
 
+if (!function_exists('qs_account_door_prefer')) {
+    /**
+     * setPreference: keeps one of the preferences the engine declares for a person, and answers what they chose then. 404 to anyone while the user interface keeps no preferences; 401 for nobody; 400 for fields other than `name` and `value`, a name the engine does not declare, or a value that name does not take.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_prefer(\QuickSite\Caller $caller, array $fields): never
+    {
+        if (!$caller->people->keepsPreferences()) {
+            qs_account_door_unknown();
+        }
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        $taken = qs_account_door_takes(['name' => 'word', 'value' => 'word'], $fields);
+        // The engine's declaration of its preferences, beside the menus it names.
+        require_once dirname(__DIR__, 2) . '/admin/functions/panelMenu.php';
+        $values = QS_PANEL_PREFERENCES[$taken['name']] ?? null;
+        if ($values === null || !in_array($taken['value'], $values, true)) {
+            qs_account_door_answer(400, 'request.invalid_parameters', 'The parameters are not valid.', [], [$values === null
+                ? ['field' => 'name', 'code' => 'validation.invalid_value', 'message' => 'No preference has this name.']
+                : ['field' => 'value', 'code' => 'validation.invalid_value', 'message' => 'This preference takes no such value.']]);
+        }
+        $caller->people->setPreference($caller->userId, $taken['name'], $taken['value']);
+        qs_account_door_answer(200, 'account.preference_saved', 'The preference is saved.', [
+            'name' => $taken['name'],
+            'value' => $taken['value'],
+            'preferences' => $caller->people->preferences($caller->userId, QS_PANEL_PREFERENCES),
+        ]);
+    }
+}
+
 if (!function_exists('qs_account_door_operation')) {
     /**
      * Any other name: what the user interface answers the operation, once checked, with the cookies it asks for, Retry-After from its retry_after, and the challenge HTTP requires with a 401. An implementation with no operation at all answers as for a name nobody answers.
@@ -305,7 +341,7 @@ if (!function_exists('qs_account_door_takes')) {
      * as a command's parameter is: "true" and "false" are a boolean where
      * one is taken.
      *
-     * @param array<string, string> $takes each field with its kind: project, a project's id as the contract shapes one, or boolean
+     * @param array<string, string> $takes each field with its kind: project, a project's id as the contract shapes one; boolean; or word, 1 to 64 letters, digits, underscores and hyphens
      * @param array<array-key, mixed> $fields
      * @return array<string, mixed>
      */
@@ -318,11 +354,19 @@ if (!function_exists('qs_account_door_takes')) {
             if ($kind === 'boolean' && is_string($value) && in_array(strtolower($value), ['true', 'false'], true)) {
                 $value = strtolower($value) === 'true';
             }
-            $fits = $kind === 'boolean' ? is_bool($value) : (is_string($value) && preg_match('/' . \QuickSite\People::PROJECT_ID . '/', $value) === 1);
+            $fits = match ($kind) {
+                'boolean' => is_bool($value),
+                'word' => is_string($value) && preg_match('/^[A-Za-z0-9_-]{1,64}\z/', $value) === 1,
+                default => is_string($value) && preg_match('/' . \QuickSite\People::PROJECT_ID . '/', $value) === 1,
+            };
             if (!array_key_exists($field, $fields)) {
                 $errors[] = ['field' => $field, 'code' => 'validation.required', 'message' => 'This field is required.'];
             } elseif (!$fits) {
-                $errors[] = ['field' => $field, 'code' => 'validation.type', 'message' => $kind === 'boolean' ? 'This field is true or false.' : 'This field is a project\'s id.'];
+                $errors[] = ['field' => $field, 'code' => 'validation.type', 'message' => match ($kind) {
+                    'boolean' => 'This field is true or false.',
+                    'word' => 'This field is a word: 1 to 64 letters, digits, underscores and hyphens.',
+                    default => 'This field is a project\'s id.',
+                }];
             } else {
                 $taken[$field] = $value;
             }

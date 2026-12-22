@@ -8,7 +8,7 @@
  * one is an operation on your account's access, served by /admin/self. Both
  * doors answer any authenticated caller, so a 0-membership account gets a clean
  * page, never 403 noise. Switching which project you EDIT is a third thing
- * again (panel state — QuickSiteAdmin.setSelectedProject).
+ * again (the account door's selectProject — QuickSiteAdmin.setSelectedProject).
  *
  * Built with QSDom.el + named _render* helpers (one Element each) per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing.
@@ -47,7 +47,8 @@
         return admin.accountRequest(route, method, body);
     }
 
-    // Panel state, not a command — same {ok, status, data} shape as api().
+    // The account door's selectProject, not a command — same {ok, status, data} shape as api(); its refusal is said
+    // by doorSays().
     function selectProject(project) {
         var admin = window.QuickSiteAdmin;
         if (!admin || typeof admin.setSelectedProject !== 'function') {
@@ -196,8 +197,9 @@
         return window.QuickSiteAdmin.projectLabel(id, name);
     }
 
-    /** A row's star toggle: the panel's (QuickSiteAdmin.syncStarToggle / bindStarToggle). */
+    /** A row's star toggle: the panel's (QuickSiteAdmin.syncStarToggle / bindStarToggle); none where no stars are kept. */
     function _renderStarToggle(projectId) {
+        if (!window.QuickSiteAdmin.keepsStars()) return null;
         var star = el('button', { class: 'admin-btn admin-btn--ghost admin-project-star', type: 'button' });
         window.QuickSiteAdmin.syncStarToggle(star, projectId);
         window.QuickSiteAdmin.bindStarToggle(star);
@@ -268,7 +270,7 @@
                 window.location.href = window.location.pathname + '?t=' + Date.now();
             } else {
                 if (btn) btn.disabled = false;
-                toast(serverMessage(res), 'error');
+                toast(window.QuickSiteAPI.doorSays(res), 'error');
             }
         });
     }
@@ -294,7 +296,7 @@
                 window.location.href = url;
             } else {
                 if (btn) btn.disabled = false;
-                toast(serverMessage(res), 'error');
+                toast(window.QuickSiteAPI.doorSays(res), 'error');
             }
         });
     }

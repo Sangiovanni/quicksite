@@ -800,78 +800,55 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * Change which project THIS user's panel edits (their `selected_project`).
+     * The name of the preference that holds the menu a person chose: the engine declares it, with the values it
+     * takes, beside the menus (QS_PANEL_PREFERENCES, panelMenu.php).
+     */
+    const MENU_MODE_PREFERENCE = 'menu_mode';
+
+    /**
+     * Change which project THIS user's panel edits: the account door's selectProject.
      *
-     * NOT a command. The command surface is a CLI for developing a project;
-     * which project a person has open is a fact about the panel, so it is
-     * served by /admin/state — its own endpoint, because /admin/api is
-     * read-only. Membership is still enforced server-side: selecting a project
-     * you are not a member of is refused, and the value is never an
-     * authorization input (every request re-authorizes against the URL project).
+     * NOT a command. Which project a person has open is theirs, kept for them by
+     * the user interface as their stars and their menu are, so it goes to the
+     * account door. The door refuses a project not among theirs, whether it
+     * exists or not (403 account.project_not_yours), and the value is never an
+     * authorization input: every request re-authorizes against the URL project.
      *
-     * Resolves with the same {ok, status, data} shape request() uses, so a
-     * caller branches on `res.ok` and reads `res.data.message` exactly as it
-     * did when this was a management command.
+     * Resolves as accountDoor() does, with {ok, status, data}: a caller branches
+     * on `res.ok` and says a refusal with doorSays(res).
      *
      * @param {string} projectId
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
+     * @returns {Promise<{ok: boolean, status: number, data: Object}>}
      */
     async function setSelectedProject(projectId) {
-        return postPanelState('selected-project', { project: projectId });
+        return accountDoor('selectProject', { project: projectId });
     }
 
     /**
-     * Star or unstar a project for THIS user (their `starred_projects`): starred
-     * projects come first in each of their project lists. Panel state, like
-     * setSelectedProject; starring a project you are not a member of is refused.
-     * A success answers the whole list, `data.data.starred_projects`.
+     * Star or unstar a project for THIS user: the account door's starProject.
+     * Starred projects come first in each of their project lists. Like the
+     * selection, a project not among theirs is refused. A success answers the
+     * whole list of their stars, `data.data.stars`.
      *
      * @param {string} projectId
      * @param {boolean} starred
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
+     * @returns {Promise<{ok: boolean, status: number, data: Object}>}
      */
     async function setProjectStar(projectId, starred) {
-        return postPanelState('project-star', { project: projectId, starred: starred === true });
+        return accountDoor('starProject', { project: projectId, starred: starred === true });
     }
 
     /**
-     * Save THIS user's panel mode (their `panel_mode`): 'simple' or 'advanced', the menu the panel draws for
-     * them. Panel state, like the star, and like it no permission: it hides menu entries and refuses nothing.
+     * Save THIS user's panel mode, 'simple' or 'advanced', the menu the panel
+     * draws for them: the account door's setPreference, under the preference
+     * the engine declares for it. Like the star, no permission: it hides menu
+     * entries and refuses nothing.
      *
      * @param {string} mode 'simple' or 'advanced'
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
+     * @returns {Promise<{ok: boolean, status: number, data: Object}>}
      */
     async function setPanelMode(mode) {
-        return postPanelState('panel-mode', { mode: mode });
-    }
-
-    /** One POST to /admin/state/<key>, answered in request()'s {ok, status, data} shape. */
-    async function postPanelState(key, body) {
-        const token = getToken();
-        if (!token) {
-            return clientError('client.no_token', QSPanelWords.t('common.request.noToken'), 401);
-        }
-
-        try {
-            const response = await watchedFetch(`${config.adminBase}/state/${key}`, {
-                method: 'POST',
-                credentials: 'same-origin',   // the session cookie is the credential
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                    'Accept-Language': QSPanelWords.lang
-                },
-                body: JSON.stringify(body)
-            });
-            return {
-                ok: response.ok,
-                status: response.status,
-                data: await readResponseBody(response)
-            };
-        } catch (error) {
-            logRequestError('Panel state request error:', error);
-            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
-        }
+        return accountDoor('setPreference', { name: MENU_MODE_PREFERENCE, value: mode });
     }
 
     /**
@@ -1005,15 +982,17 @@ window.QuickSiteAPI = (function() {
      * The sentence to show for an answer of the account door: the page's own
      * word for the code when it names one, else the panel's word for the code
      * (the `door` section: door.account.sign_in_refused, …), else the
-     * answer's own message. A password's minimum length and its byte limit are
-     * filled in from the answer; an answer that carries a wait says it after
-     * its sentence (door.wait), whatever its code.
+     * answer's own message, else the page's own sentence when it gives one,
+     * else the panel's Error. A password's minimum length and its byte limit
+     * are filled in from the answer; an answer that carries a wait says it
+     * after its sentence (door.wait), whatever its code.
      *
      * @param {{status: number, data: Object}} result - what accountDoor() resolved with
      * @param {Object<string, string>} [own] - a page's own words, by code: {'account.password_refused': 'account.delete.wrongCredentials'}
+     * @param {string} [otherwise] - the page's own sentence, said when the answer names nothing the panel knows and carries no message
      * @returns {string}
      */
-    function doorSays(result, own) {
+    function doorSays(result, own, otherwise) {
         const answer = (result && result.data) || {};
         const code = typeof answer.code === 'string' ? answer.code : '';
         const detail = (answer.data && typeof answer.data === 'object') ? answer.data : {};
@@ -1031,7 +1010,7 @@ window.QuickSiteAPI = (function() {
             }
         }
         if (!text) {
-            text = answer.message || answer.error || QSPanelWords.t('common.error');
+            text = answer.message || answer.error || otherwise || QSPanelWords.t('common.error');
         }
         // No word for a code names a wait: an answer that carries one says it after its sentence.
         if (wait > 0 && QSPanelWords.has('door.wait')) {
@@ -1262,7 +1241,7 @@ window.QuickSiteAPI = (function() {
         postHelper,
         helperPath,
 
-        // Panel state (/admin/state) — not commands. See setSelectedProject.
+        // A person's own state of the panel, at the account door — not commands. See setSelectedProject.
         setSelectedProject,
         setProjectStar,
         setPanelMode,

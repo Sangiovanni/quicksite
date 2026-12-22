@@ -10,16 +10,19 @@ namespace QuickSite\UserExamples;
 use QuickSite\UserAccess;
 use QuickSite\UserAccounts;
 use QuickSite\UserCapabilities;
+use QuickSite\UserPreferences;
 use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
+use QuickSite\UserStars;
 
 /**
- * The implementation an installation runs as shipped: it keeps the three required interfaces and the account door's by handing each question to the part that answers it, and decides nothing itself.
+ * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the stars and the preferences by handing each question to the part that answers it, and decides nothing itself.
  *
  * Two parts, each a class a deployer's entry can build alone:
  * AccountsAndSessions (what is offered, who calls, the display names, the
  * operations at the account door) and RolesAndMemberships (which commands a
- * person may run, their projects). It keeps no stars through the contract.
+ * person may run, their projects, the one they selected, their stars and
+ * their preferences).
  *
  * Where a part needs another, or the installation, it is given a function
  * for it here and nothing else crosses: accounts and sessions writes its
@@ -28,7 +31,7 @@ use QuickSite\UserRequest;
  * project; roles and memberships asks accounts and sessions whether a user id
  * is an account's, and the engine a project's name.
  */
-final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts
+final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences
 {
     private readonly AccountsAndSessions $accounts;
 
@@ -103,6 +106,26 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     public function selectProject(string $userId, string $project): void
     {
         $this->roles->selectProject($userId, $project);
+    }
+
+    public function stars(string $userId): array
+    {
+        return $this->roles->stars($userId);
+    }
+
+    public function starProject(string $userId, string $project, bool $starred): void
+    {
+        $this->roles->starProject($userId, $project, $starred);
+    }
+
+    public function preferences(string $userId): array
+    {
+        return $this->roles->preferences($userId);
+    }
+
+    public function setPreference(string $userId, string $name, string $value): void
+    {
+        $this->roles->setPreference($userId, $name, $value);
     }
 
     /**

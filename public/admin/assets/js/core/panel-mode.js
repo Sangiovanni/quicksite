@@ -2,8 +2,9 @@
  * The panel's mode: simple or advanced, the menu an account chose. Loaded on every panel page of a signed-in
  * account, after admin.js.
  *
- *  - The account menu's Mode row (layout.php) switches it: at once, without a reload, and saved on the account
- *    (/admin/state/panel-mode). A save that fails says so and puts the menu back as it was.
+ *  - The account menu's Mode row (layout.php) switches it: at once, without a reload, and saved for the account by
+ *    the user interface (the account door's setPreference). A save that fails says so and puts the menu back as it was.
+ *    Loaded only where the user interface keeps the person's preferences: otherwise the panel draws the whole menu.
  *  - An account with no mode yet is asked once by the chooser (templates/partials/mode-chooser.php), on the first
  *    panel page it loads, once the panel is set up: its lists go through the same role filter as the
  *    menu. The chooser closes only by a pick. After the pick the account menu opens, its Mode row glows, and a

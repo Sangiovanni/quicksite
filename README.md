@@ -325,8 +325,8 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
 
    There is no `index index.php;` — QuickSite has no front controller at the web
    root, on purpose: the root stays free for your own site. The routes carry the
-   routing for all six of QuickSite's namespaces (`/admin/api/`, `/admin/self/`,
-   `/admin/state/`, `/management/`, `/admin/`, `/p/`).
+   routing for all five of QuickSite's namespaces (`/admin/api/`, `/admin/self/`,
+   `/management/`, `/admin/`, `/p/`).
 
    > **⚠ Uploads: nginx allows a 1 MB request body by default**, which is
    > *smaller* than what a normal PHP configuration accepts — and it refuses the

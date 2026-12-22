@@ -960,7 +960,7 @@ window.QSNewProject = (function () {
         el('switch-again').disabled = false;
         if (!(result && result.ok)) {
             el('switch-again').focus();
-            refuse((result && result.data && result.data.message) || QSPanelWords.t('dashboard.projects.switchFailed'));
+            refuse(window.QuickSiteAPI.doorSays(result, null, QSPanelWords.t('dashboard.projects.switchFailed')));
             return;
         }
         close();

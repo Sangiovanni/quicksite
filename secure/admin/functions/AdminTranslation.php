@@ -41,7 +41,7 @@ class AdminTranslation {
     }
 
     /**
-     * The panel's JSON endpoints (/admin/api, /admin/self, /admin/state) answer in the language the panel's own request
+     * The panel's JSON endpoints (/admin/api, /admin/self) answer in the language the panel's own request
      * names: api.js sends the panel's language as Accept-Language. Called by qs_admin_json_boot() before any word is read.
      * So does a command that answers the panel's words, with the language its own parameter names ($named), which comes first
      * when the panel has it. Nothing is kept: no cookie is read or set.

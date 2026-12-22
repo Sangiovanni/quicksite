@@ -4,9 +4,9 @@
  * data, and the rules of the roles they still apply.
  *
  * The member commands and the panel's membership routes decide and write by
- * themselves what happens to a project's roster; the panel keeps what a person
- * selected, starred and prefers, and their contacts. They reach the example's
- * data through the functions here, and reach nothing else of it:
+ * themselves what happens to a project's roster; the panel keeps a person's
+ * contacts. They reach the example's data through the functions here, and
+ * reach nothing else of it:
  *
  *   the accounts     loadUsersConfig(), qs_user_record(), qs_users_mutate(): a
  *                    record holds the account's display name and status, to
@@ -16,8 +16,7 @@
  *                    make nor remove an account, nor touch its name or status.
  *   the memberships  loadProjectMembers() to qs_quota_storage_owner(): a
  *                    project's roster, read and changed through its one writer;
- *                    what waits for a person and their notices; what a person
- *                    selected, starred and prefers.
+ *                    what waits for a person and their notices.
  *   the roles        isValidRole() to roleChoices(): who may give which role,
  *                    and who manages whom. They read no roles' file: the six
  *                    roles and their order are fixed. What somebody may run is
@@ -398,40 +397,6 @@ if (!function_exists('qs_membership_closing')) {
     function qs_membership_closing(string $project, string $name, ?string $userId): void
     {
         qs_example_memberships()->closing($project, $name, $userId);
-    }
-}
-
-if (!function_exists('qs_panel_choices')) {
-    /**
-     * What a person chose in the panel: `selected`, the project they edit, or null; `stars`, the projects they starred; `preferences`, by name. A project among them may be gone, or theirs no more.
-     *
-     * @return array{selected: string|null, stars: list<string>, preferences: array<string, mixed>}
-     */
-    function qs_panel_choices(string $userId): array
-    {
-        $person = qs_example_asked(static fn (\QuickSite\UserExamples\Memberships $memberships): array => $memberships->person($userId));
-        return ['selected' => $person['selected'], 'stars' => $person['stars'], 'preferences' => $person['preferences']];
-    }
-}
-
-if (!function_exists('qs_panel_choose')) {
-    /**
-     * Changes what a person chose in the panel: the function given receives their choices as qs_panel_choices() says them, as they are then, and returns those to keep. False when they could not be written.
-     *
-     * @param callable(array{selected: string|null, stars: list<string>, preferences: array<string, mixed>}): array<string, mixed> $choose
-     */
-    function qs_panel_choose(string $userId, callable $choose): bool
-    {
-        try {
-            qs_example_memberships()->mine($userId, static function (array $person) use ($choose): array {
-                $choices = array_intersect_key($person, ['selected' => true, 'stars' => true, 'preferences' => true]);
-                return [array_replace($person, array_intersect_key($choose($choices), $choices)), null];
-            });
-            return true;
-        } catch (\RuntimeException) {
-            // Said in PHP's error log by the example, naming the file.
-            return false;
-        }
     }
 }
 

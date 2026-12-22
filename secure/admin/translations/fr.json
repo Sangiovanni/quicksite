@@ -776,7 +776,8 @@
             "restoreQuestion": "Restaurer la sauvegarde «\u00a0{name}\u00a0»\u00a0?",
             "editing": "En édition",
             "noProjects": "Vous n'êtes encore membre d'aucun projet.",
-            "noProjectsHint": "Créez un projet pour commencer.",
+            "noProjectYet": "Vous n'avez pas encore de projet.",
+            "noProjectsHint": "Créez le premier\u00a0: partez d'une page blanche ou d'un modèle.",
             "noProjectsAskHint": "Demandez au propriétaire d'un projet de vous inviter, ou demandez à rejoindre un projet depuis Mes adhésions.",
             "creating": "Création…",
             "exporting": "Export…",
@@ -1496,7 +1497,8 @@
             "first_run_over": "Le premier compte existe déjà. Connectez-vous avec ce compte.",
             "sole_owner": "Ce compte possède encore des projets. Transférez-les ou supprimez-les d'abord.",
             "managed_elsewhere": "Ce compte n'a pas de mot de passe ici.",
-            "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets."
+            "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets.",
+            "project_not_yours": "Ce projet ne fait pas partie des vôtres."
         },
         "access": {
             "not_recognized": "Vous n'êtes plus connecté. Connectez-vous à nouveau."
@@ -5682,19 +5684,6 @@
         "directory": {
             "lookupDone": "Recherche terminée"
         },
-        "panelState": {
-            "selectionNotSaved": "Impossible d'enregistrer le projet choisi",
-            "nowEditing": "Vous éditez maintenant le projet «\u00a0{project}\u00a0»",
-            "starredNotBoolean": "Le paramètre starred doit valoir true ou false",
-            "mustBeBoolean": "Doit valoir true ou false",
-            "starNotSaved": "Impossible d'enregistrer le favori",
-            "starred": "Projet «\u00a0{project}\u00a0» ajouté aux favoris",
-            "unstarred": "Projet «\u00a0{project}\u00a0» retiré des favoris",
-            "modeInvalid": "Le paramètre mode doit valoir simple ou advanced",
-            "mustBeMode": "Doit valoir simple ou advanced",
-            "modeNotSaved": "Impossible d'enregistrer le mode",
-            "modeSet": "Mode du panneau réglé sur «\u00a0{mode}\u00a0»"
-        },
         "api": {
             "projectScoped": "Cette action porte sur un projet. Ciblez un projet avec /admin/api/p/<projectId>/{action}",
             "forbidden": "Accès refusé",
@@ -5723,10 +5712,6 @@
         "self": {
             "unknownRoute": "Route de compte inconnue",
             "methodOnly": "Cette route n'accepte que {method}"
-        },
-        "state": {
-            "postOnly": "Cet endpoint n'accepte que POST",
-            "unknownKey": "Clé d'état du panneau inconnue"
         }
     },
     "roles": {

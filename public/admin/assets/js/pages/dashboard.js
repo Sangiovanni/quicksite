@@ -408,7 +408,7 @@
     async function loadProjectManager() {
         const infoContainer = document.getElementById('current-project-info');
 
-        // The dashboard reflects the project you are EDITING (selected_project).
+        // The dashboard reflects the project you are EDITING (the one you selected).
         // listProjects is membership-filtered (my_role) and lists no privileged project.
         currentProject = (window.QUICKSITE_CONFIG && window.QUICKSITE_CONFIG.currentProject) || null;
 
@@ -442,11 +442,14 @@
         _syncRenameButton();
     }
 
-    /** The page's first line: the edited project's star, its name, that you edit it, and your role on it. @returns {HTMLElement} */
+    /** The page's first line: the edited project's star (where stars are kept), its name, that you edit it, and your role on it. @returns {HTMLElement} */
     function _renderProjectChip(edited) {
-        const star = QSDom.el('button', { type: 'button', class: 'admin-btn admin-btn--ghost admin-project-star', id: 'btn-star-project' });
-        QuickSiteAdmin.syncStarToggle(star, edited.project);
-        QuickSiteAdmin.bindStarToggle(star);
+        let star = null;
+        if (QuickSiteAdmin.keepsStars()) {
+            star = QSDom.el('button', { type: 'button', class: 'admin-btn admin-btn--ghost admin-project-star', id: 'btn-star-project' });
+            QuickSiteAdmin.syncStarToggle(star, edited.project);
+            QuickSiteAdmin.bindStarToggle(star);
+        }
         return QSDom.el('div', { class: 'dashboard-current__line' }, [
             star,
             QSDom.el('span', { class: 'dashboard-current__name', text: QuickSiteAdmin.projectLabel(edited.project, edited.name) }),
@@ -470,12 +473,16 @@
         }, [QSDom.svgIcon('M8 8h12v12H8zM16 8V4H4v12h4', 14)]);
     }
 
-    /** The same line for an account in no project yet, with what it may do about it. @returns {HTMLElement} */
+    /**
+     * The same line for an account in no project yet, with what it may do about it: somebody who may create one is told
+     * to make their first (the first person of an installation sees this first), somebody who may not is told how to be
+     * let in. @returns {HTMLElement}
+     */
     function _renderProjectManagerEmpty() {
-        const hint = canRun('createProject') ? 'dashboard.projects.noProjectsHint' : 'dashboard.projects.noProjectsAskHint';
+        const creates = canRun('createProject');
         return QSDom.el('div', {}, [
-            QSDom.el('div', { class: 'dashboard-current__line', text: QSPanelWords.t('dashboard.projects.noProjects') }),
-            QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t(hint) }),
+            QSDom.el('div', { class: 'dashboard-current__line', text: QSPanelWords.t(creates ? 'dashboard.projects.noProjectYet' : 'dashboard.projects.noProjects') }),
+            QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t(creates ? 'dashboard.projects.noProjectsHint' : 'dashboard.projects.noProjectsAskHint') }),
         ]);
     }
 
@@ -543,7 +550,7 @@
 
     /**
      * A row's name: another project's switches to it, after one question; the edited project's
-     * is only its name. The same write as the header's list, panel state and not a command.
+     * is only its name. The same write as the header's list: the account door's selectProject, not a command.
      *
      * @returns {HTMLElement}
      */
@@ -571,7 +578,7 @@
                     reloadWithMessage(QSPanelWords.t('dashboard.projects.switched', { name: label }));
                     return;
                 }
-                QuickSiteAdmin.showToast(result.data?.message || QSPanelWords.t('dashboard.projects.switchFailed'), 'error');
+                QuickSiteAdmin.showToast(QuickSiteAPI.doorSays(result, null, QSPanelWords.t('dashboard.projects.switchFailed')), 'error');
             } catch (error) {
                 QuickSiteAdmin.showToast(QSPanelWords.t('dashboard.projects.switchFailed'), 'error');
             }

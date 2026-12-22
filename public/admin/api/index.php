@@ -36,7 +36,7 @@ $__qsApiProject = null;
 require_once __DIR__ . '/../../init.php';
 
 // Fatal handling, the JSON headers, and the auth gate — shared with the panel's
-// other JSON endpoint (/admin/state) so the two cannot drift apart. Without the
+// other JSON endpoint (/admin/self) so the two cannot drift apart. Without the
 // fatal handling, a fatal anywhere below (a malformed project config.php is
 // enough) would leave the status at 200 with PHP's own error, absolute
 // filesystem path included, as the body.

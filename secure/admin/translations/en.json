@@ -776,7 +776,8 @@
             "restoreQuestion": "Restore the backup “{name}”?",
             "editing": "Editing",
             "noProjects": "You are not a member of any project yet.",
-            "noProjectsHint": "Create a project to get started.",
+            "noProjectYet": "You have no project yet.",
+            "noProjectsHint": "Create your first one: start blank, or from a template.",
             "noProjectsAskHint": "Ask a project's owner to invite you, or ask to join a project from My memberships.",
             "creating": "Creating...",
             "exporting": "Exporting...",
@@ -1496,7 +1497,8 @@
             "first_run_over": "The first account already exists. Sign in with it.",
             "sole_owner": "This account still owns projects. Transfer or delete them first.",
             "managed_elsewhere": "This account has no password here.",
-            "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects."
+            "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects.",
+            "project_not_yours": "This project is not among yours."
         },
         "access": {
             "not_recognized": "You are no longer signed in. Sign in again."
@@ -5682,19 +5684,6 @@
         "directory": {
             "lookupDone": "Lookup complete"
         },
-        "panelState": {
-            "selectionNotSaved": "Failed to persist selected project",
-            "nowEditing": "Now editing project '{project}'",
-            "starredNotBoolean": "starred must be true or false",
-            "mustBeBoolean": "Must be true or false",
-            "starNotSaved": "Failed to persist the star",
-            "starred": "Project '{project}' starred",
-            "unstarred": "Project '{project}' unstarred",
-            "modeInvalid": "mode must be simple or advanced",
-            "mustBeMode": "Must be simple or advanced",
-            "modeNotSaved": "Failed to persist the mode",
-            "modeSet": "Panel mode set to '{mode}'"
-        },
         "api": {
             "projectScoped": "This action is project-scoped. Target a project with /admin/api/p/<projectId>/{action}",
             "forbidden": "Forbidden",
@@ -5723,10 +5712,6 @@
         "self": {
             "unknownRoute": "Unknown account route",
             "methodOnly": "This route only accepts {method}"
-        },
-        "state": {
-            "postOnly": "This endpoint only accepts POST",
-            "unknownKey": "Unknown panel state key"
         }
     },
     "roles": {

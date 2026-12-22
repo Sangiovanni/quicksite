@@ -7246,11 +7246,11 @@ $GLOBALS['__help_commands'] = [
             'scope' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => "Where the snippet is stored. 'project' (default) puts it in the marker project's own snippets folder, visible to every member of that project. 'personal' puts it in the CALLER'S OWN library (<secure>/snippets/custom/<userId>/), which they can reuse in any project they are a member of and which no other user can list, read, insert or delete. Any other value is refused with 400 validation.invalid_value.",
+                'description' => "Where the snippet is stored. 'project' (default) puts it in the marker project's own snippets folder, visible to every member of that project. 'personal' puts it in the CALLER'S OWN library (<secure>/snippets/custom/<folder>/, the folder named by the SHA-256 of their user id), which they can reuse in any project they are a member of and which no other user can list, read, insert or delete. Any other value is refused with 400 validation.invalid_value.",
                 'example' => 'personal'
             ]
         ],
-        'notes' => 'A structure carrying a tag the renderer would refuse (a blocked tag, or one that is not on the allowlist) is rejected with 400 validation.blocked_tag — the same TagRegistry policy the renderer and the compiler enforce. The project written to is bound to the URL marker; a body \'project\' that disagrees is refused with 400 project.mismatch. The snippet keeps a selectors list of the classes and ids it uses, and a css field holding the rules they have in the project\'s stylesheet at that moment; either is left out when there is nothing to keep. Category folder is created if it does not exist. data.path is relative to the project for scope project, and <secure>/snippets/custom/<userId>/… for scope personal.',
+        'notes' => 'A structure carrying a tag the renderer would refuse (a blocked tag, or one that is not on the allowlist) is rejected with 400 validation.blocked_tag — the same TagRegistry policy the renderer and the compiler enforce. The project written to is bound to the URL marker; a body \'project\' that disagrees is refused with 400 project.mismatch. The snippet keeps a selectors list of the classes and ids it uses, and a css field holding the rules they have in the project\'s stylesheet at that moment; either is left out when there is nothing to keep. Category folder is created if it does not exist. data.path is relative to the project for scope project, and <secure>/snippets/custom/<folder>/… for scope personal.',
         'example_post' => 'POST /management/p/<projectId>/createSnippet with body: {"id": "my-nav", "name": "My Nav", "category": "nav", "structure": {"tag": "nav"}, "scope": "personal"}',
         'success_response' => [
             'status' => 201,
@@ -7260,7 +7260,7 @@ $GLOBALS['__help_commands'] = [
                 'id' => 'my-nav',
                 'name' => 'My Nav',
                 'category' => 'nav',
-                'path' => '<secure>/snippets/custom/<userId>/nav/my-nav.json',
+                'path' => '<secure>/snippets/custom/<folder>/nav/my-nav.json',
                 'project' => 'h4w8tn3ra'
             ]
         ],

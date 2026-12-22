@@ -19,7 +19,24 @@
  * applyMenuGroups(), after a switch of mode). A group's `active` lists the pages that light it.
  */
 
-require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
+/**
+ * The preferences the engine declares, each name with the values it takes: what the user interface keeps for a person
+ * (QuickSite\UserPreferences), and what the account door's setPreference accepts. One today, the menu a person chose:
+ * `simple` shows the pages a beginner needs, `advanced` every page. A person who has chosen nothing has the simple menu
+ * behind the chooser, which asks them once. An implementation that keeps no preferences gives everybody the whole menu,
+ * with no Mode row and no chooser.
+ *
+ * ⚠ THE MODE IS NOT A PERMISSION. It decides which entries the menu draws, and a line at the top of a page of the
+ * advanced menu opened in simple; nothing else: no page, no command and no control is refused because of it, here or
+ * anywhere. A page left out of the simple menu opens at its address for anyone whose role allows it.
+ */
+const QS_PANEL_PREFERENCES = ['menu_mode' => ['simple', 'advanced']];
+
+/** The name of the preference that holds the menu a person chose. */
+const QS_PANEL_MODE_PREFERENCE = 'menu_mode';
+
+/** The menus a person can choose, as the declaration names them. */
+const QS_PANEL_MODES = QS_PANEL_PREFERENCES[QS_PANEL_MODE_PREFERENCE];
 
 if (!function_exists('qs_admin_menu')) {
     /**

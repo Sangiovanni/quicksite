@@ -17651,3 +17651,41 @@ preview would leave two to close.
 **Alternatives considered**: Expanding one component file per row would tie the site to a fetched answer. Checking the component file and the placement separately would miss how an address and its pieces fit together.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### A person's own state of the panel is the user interface's, written at the account door (locked 2026-12-22)
+
+**Supersedes** (in part), keeping their titles because the rest of each stands: *The command surface is a project CLI; the panel is a tool that uses it* (locked 2026-09-03), which served the project a person edits at `/admin/state`; *A star orders an account's own project lists, and is kept in its account entry* (locked 2026-10-30), which kept and wrote the stars there; *A beginner's menu and the full one: a mode on the account, chosen once after sign-in* (locked 2026-11-10), which kept the mode there; and *The panel's own server answers in the panel's language, named by the request* (locked 2026-11-23), whose third endpoint is gone.
+
+**Decision**: The project a person's panel edits, the projects they starred and the menu they chose are kept for them by the user interface, and written at the account door: `selectProject`, `starProject`, and `setPreference` with the name `menu_mode` and the value `simple` or `advanced`. `/admin/state` is gone. The stars are the optional part `UserStars`; the preferences are the optional part `UserPreferences`, which keeps short text under a short name. The engine declares every name and the values each takes (`QS_PANEL_PREFERENCES`, beside the menus): the door refuses any other with 400, and a name or a value the engine does not know in an implementation's answer is dropped, that preference read as not chosen. The panel asks for the stars and the preferences once, before a page is drawn. Without the stars part no star is drawn; without the preferences part the panel draws the whole menu, with no Mode row and no chooser. A refusal is said in the panel's words, chosen by its code, as for every answer of the door.
+
+**Reasoning**: Everything about a person lands behind the user interface, so that a deployer who keeps people elsewhere keeps these too with their own implementation. All three are about one person and grant nothing, which is what the door answers. The stars are the precedent: an optional part of two methods, which the engine reads as a page is drawn. A named set asks an implementation nothing more than one value would, and a second preference is a line of the engine's declaration rather than a change of the contract; an implementation that knows no names and no rules cannot be the place where anything is put, since only the engine's names pass the door. The whole menu without the part keeps one behaviour, and keeps nobody from a page: the simple menu only hides entries.
+
+**Alternatives considered**: One value, `menuMode()` and `setMenuMode()` (a new part and a new name at the door for each preference to come). The mode kept in the browser when the part is absent (a second behaviour to build and to test, and lost in another browser). `/admin/state` kept for the mode alone until QuickEngine's contract answers (ruled on 2026-12-20: nothing waits for those answers).
+
+**Source**: the 1.0.0 line, on the design of 2026-12-18 and Sangio's ruling of 2026-12-20. Code: `secure/src/classes/user/UserPreferences.php`, `secure/src/classes/user/People.php` (`stars()`, `preferences()`, `setPreference()`), `secure/src/functions/accountDoor.php`, `secure/user-examples/classes/RolesAndMemberships.php`, `secure/admin/AdminRouter.php` (`panelChoices()`), `secure/admin/functions/panelMenu.php` (`QS_PANEL_PREFERENCES`), `public/admin/assets/js/core/api.js`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md), [ARCHITECTURE.md](ARCHITECTURE.md) §3, [COMMAND_API.md](COMMAND_API.md) (*The account door*).
+
+---
+
+### The first Dashboard says to make the first project, and opens nothing by itself (locked 2026-12-22)
+
+**Decision**: The Dashboard of somebody in no project who may create one says *You have no project yet.* and *Create your first one: start blank, or from a template.*, with **New Project** and **Import**. The New Project dialog opens when **New Project** is pressed, never by itself. Somebody who may not create a project reads *You are not a member of any project yet.*, and how to be let into one.
+
+**Reasoning**: No starter is copied for the first account (see above), so this is the first page the first person of an installation sees. The old sentence was written for somebody waiting to be invited, and stays for the person it fits. A dialog that opens by itself stands in front of a page nobody has seen yet.
+
+**Alternatives considered**: The dialog opened at the first sign-in. One sentence for both people.
+
+**Source**: Sangio's ruling of 2026-12-22 ("Yes, as proposed"), in the 1.0.0 line. Code: `public/admin/assets/js/pages/dashboard.js` (`_renderProjectManagerEmpty()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md).
+
+---
+
+### A person's own snippets are kept under any user id the user interface answers (locked 2026-12-22)
+
+**Decision**: The folder of a person's own snippets, `<secure>/snippets/custom/<folder>/`, is named by the SHA-256 of their user id, whatever its shape. No code moves a folder named otherwise: it is read by nothing, and an installation that has one renames it to the SHA-256 of the user id (64 lowercase hexadecimal characters). A personal snippet's bytes are charged to its person, the only one who writes their folder.
+
+**Reasoning**: A user id is any text up to 255 characters, and no path is built from it, so until now an id of another shape than the shipped example's had no personal tier at all: with a deployer's own ids nobody could keep a snippet. The hash is how the shipped example names a person's own file, and no id can make it a path. One rule for every id, and no branch kept for data written before it. The quota read a snippet's owner from its folder's name, which a hash names nobody by.
+
+**Alternatives considered**: An id of the example's shape keeping the folder named by the id, any other one hashed (two rules, and a path still built from an id for the example's people). The id cleaned of what a path cannot hold (two ids can clean to one name, and two people would share a library). Reading a folder named by the id when the hashed one is missing (code kept for data of before, which nothing in this release keeps).
+
+**Source**: the 1.0.0 line, once who belongs to a project had moved behind the user interface. Code: `secure/src/functions/SnippetManagement.php` (`getPersonalSnippetsPath()`), `secure/src/functions/quota.php` (`qs_small_write_growth_refusal()`). Behaviour: [COMMAND_API.md](COMMAND_API.md), [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).

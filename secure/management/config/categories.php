@@ -261,7 +261,7 @@ return [
     // the whole installation (updating the engine, deciding what a domain serves) is
     // done on the server, by whoever has a shell there, and is no command.
     //
-    // The project a person edits is panel state, not a command: the command surface is
-    // a CLI for DEVELOPING a project. The panel reaches that pointer at
-    // /admin/state/selected-project.
+    // The project a person edits is their own, not a command: the command surface is
+    // a CLI for DEVELOPING a project. The user interface keeps it for them, and the
+    // panel writes it at the account door (selectProject).
 ];

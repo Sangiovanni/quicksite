@@ -19,33 +19,30 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
 /**
  * Generate nginx location block content for QuickSite routing
  *
- * Creates 7 location blocks in order of specificity:
+ * Creates 6 location blocks in order of specificity:
  *   1. /prefix/admin/api/    — Admin panel AJAX helper
  *   2. /prefix/admin/self/   — The caller's own account and memberships
- *   3. /prefix/admin/state/  — The panel's own per-user state
- *   4. /prefix/management/   — Management API
- *   5. /prefix/admin/        — Admin panel
- *   6. /prefix/p/            — Project renderer (surface B, /p/<id>/)
- *   7. /prefix/              — Public root: always FREE
+ *   3. /prefix/management/   — Management API
+ *   4. /prefix/admin/        — Admin panel
+ *   5. /prefix/p/            — Project renderer (surface B, /p/<id>/)
+ *   6. /prefix/              — Public root: always FREE
  *
- * ── WHY THREE BLOCKS UNDER /admin/ AND NOT ONE ───────────────────────────────
+ * ── WHY TWO BLOCKS UNDER /admin/ AND NOT ONE ─────────────────────────────────
  *
- * public/admin/ holds three self-contained front controllers — api/, self/ and
- * state/ — each with its own index.php and its own .htaccess, and each one
- * answers JSON. nginx takes the LONGEST MATCHING PREFIX, so without a block of
- * its own a request for /admin/self/invitations matches `location /admin/`,
- * whose try_files deliberately omits `$uri/` and therefore falls through to the
- * PANEL front controller. AdminRouter has no page called `self` or `state`, so
- * it answers its HTML 404 page to a client parsing JSON.
+ * public/admin/ holds two self-contained front controllers — api/ and self/ —
+ * each with its own index.php and its own .htaccess, and each one answers JSON.
+ * nginx takes the LONGEST MATCHING PREFIX, so without a block of its own a
+ * request for /admin/self/invitations matches `location /admin/`, whose
+ * try_files deliberately omits `$uri/` and therefore falls through to the PANEL
+ * front controller. AdminRouter has no page called `self`, so it answers its
+ * HTML 404 page to a client parsing JSON.
  *
- * That is not theory: /admin/self/ and /admin/state/ were added after this
- * generator was written, nothing re-checked it, and on every nginx install the
- * project picker, My Account, My Memberships, the members badge and the
- * dashboard account panel were unreachable. Apache never showed it — each
- * directory's own .htaccess is picked up automatically, so no central list has
- * to be kept in step there and none was.
+ * Without such a block, My Memberships, the members badge and the dashboard's
+ * account panel are unreachable on nginx, and Apache does not show it: each
+ * directory's own .htaccess is picked up there automatically, so no central list
+ * has to be kept in step with the folders, and this one must be by hand.
  *
- * ⚠ ADDING A FOURTH FRONT CONTROLLER UNDER public/admin/ MEANS ADDING A BLOCK
+ * ⚠ ADDING A THIRD FRONT CONTROLLER UNDER public/admin/ MEANS ADDING A BLOCK
  * HERE. Check both directions off the filesystem — that no directory
  * shadows a panel page, and that every front-controller directory has a
  * location block — so the omission is caught here rather than on
@@ -187,12 +184,6 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
     $config .= "    try_files \$uri \$uri/ {$prefix}/admin/self/index.php\$is_args\$args;\n";
     $config .= "}\n\n";
 
-    $config .= "# Admin panel state endpoint — the panel's own per-user state (which project\n";
-    $config .= "# you have open). Same reason for its own location as the two blocks above.\n";
-    $config .= "location {$prefix}/admin/state/ {\n";
-    $config .= "    try_files \$uri \$uri/ {$prefix}/admin/state/index.php\$is_args\$args;\n";
-    $config .= "}\n\n";
-
     // Management API. This is the ONLY namespace that receives file uploads
     // (uploadAsset and importProject; nothing under /admin/api/ takes a file).
     // nginx applies the limit of every location a request passes, and the
@@ -318,7 +309,7 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
  */
 function qs_nginx_namespaces(): array
 {
-    return ['/management/', '/admin/', '/admin/api/', '/admin/self/', '/admin/state/', '/p/'];
+    return ['/management/', '/admin/', '/admin/api/', '/admin/self/', '/p/'];
 }
 
 /**

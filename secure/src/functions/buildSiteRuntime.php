@@ -386,7 +386,7 @@ if (!function_exists('qs_site_nginx_config')) {
 # location for each of the installation's own namespaces, and one for its
 # DOCUMENT ROOT, which is always the free form, ending in `=404`:
 #
-#     /admin/api/  /admin/self/  /admin/state/  /management/  /admin/  /p/  and the root
+#     /admin/api/  /admin/self/  /management/  /admin/  /p/  and the root
 #
 # So a site at the root of that server block is declared twice. Two location
 # blocks with the same prefix are `[emerg] duplicate location`, and nginx then

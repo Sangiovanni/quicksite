@@ -10,7 +10,7 @@ require_once __DIR__ . '/userInterface.php';
  * Three-tier snippet scope:
  *   Core     = shipped, read-only (secure/snippets/core/)
  *   Personal = user-created, shared across THAT USER'S projects
- *              (secure/snippets/custom/{userId}/)
+ *              (secure/snippets/custom/<the user's folder>/, getPersonalSnippetsPath())
  *   Project  = user-created, project-only (secure/projects/{proj}/snippets/)
  *
  * The middle tier is per-USER, which is what "available to all projects" means:
@@ -84,25 +84,25 @@ function getCustomSnippetsRoot(): string {
 /**
  * Path to ONE user's personal snippet directory.
  *
+ * The folder is named by the SHA-256 of the user id, 64 hexadecimal
+ * characters, as the shipped example names a person's own file: a user id is
+ * any text the user interface answers, up to 255 characters, and no path is
+ * built from it. Two ids never share a folder.
+ *
  * @param string|null $userId Defaults to the authenticated caller.
  * @return string|null null when there is no caller to attribute the snippets to,
- *                     or when the id is not a well-formed user id. Callers treat
- *                     null as "this tier does not exist for you" and skip it —
- *                     fail closed, because this value becomes a path segment.
+ *                     or when the id is not a user id. Callers treat null as
+ *                     "this tier does not exist for you" and skip it.
  */
 function getPersonalSnippetsPath(?string $userId = null): ?string {
     if ($userId === null) {
         $userId = qs_caller_id();
     }
-    // The id is minted as 'usr_' . bin2hex(random_bytes(16)). Pin that shape
-    // rather than sanitising: this string is concatenated into a filesystem
-    // path, and an allowlist is the only form of that check that cannot be
-    // out-thought.
-    if (!is_string($userId) || preg_match('/^usr_[a-f0-9]{32}$/D', $userId) !== 1) {
+    if (!\QuickSite\People::isUserId($userId)) {
         return null;
     }
 
-    return getCustomSnippetsRoot() . '/' . $userId;
+    return getCustomSnippetsRoot() . '/' . hash('sha256', $userId);
 }
 
 /**

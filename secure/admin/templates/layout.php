@@ -55,23 +55,21 @@ $currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the p
 // browser already sends because the panel and surface B share an origin and the
 // cookie's path is '/'. Nothing extra is emitted here.
 $myProjectIds = $router->myProjectIds();
-$starredProjects = [];
-// The person's mode (panel state): null until they pick one. A display preference and
-// nothing else: it decides which menu entries are drawn (and shows a line on a page of the advanced menu opened in
-// simple); no permission and no command reads it.
-$panelMode = null;
+// What the person chose of the panel, as the user interface keeps it for them (AdminRouter::panelChoices(), asked
+// before the page's first byte). Their stars come first in every project list, which the page orders
+// (QuickSiteAdmin.orderProjectSelect) from this list; null when the user interface keeps no stars, and then no star is
+// drawn. Their mode is null until they pick one: a display preference and nothing else, it decides which menu entries
+// are drawn (and shows a line on a page of the advanced menu opened in simple); no permission and no command reads it.
+// Where the user interface keeps no preferences there is no mode: the whole menu, no Mode row, no chooser.
+$panelChoices = $isLoginPage ? ['stars' => null, 'modes' => false, 'menu_mode' => null] : $router->panelChoices();
+$starredProjects = $panelChoices['stars'];
+$panelModes = $panelChoices['modes'];
+$panelMode = $panelChoices['menu_mode'];
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_label (the picker)
 // qs_user_offered(), qs_user_offers(): which of the account door's operations the account menu draws.
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 if (!$isLoginPage) {
     $__pkUserId = qs_caller_id();
-    if ($__pkUserId !== null) {
-        // The projects the account starred come first in every project list; the page
-        // orders its lists (QuickSiteAdmin.orderProjectSelect) from this list.
-        require_once SECURE_FOLDER_PATH . '/admin/functions/panelState.php';
-        $starredProjects = qs_admin_starred_projects($__pkUserId);
-        $panelMode = qs_admin_panel_mode($__pkUserId);
-    }
 }
 
 // The write rate as it stands for this account (quota.php): every window with what
@@ -178,8 +176,9 @@ $langNames = [
 </head>
 <?php
 // The simple menu until the account picks advanced: an account that has not chosen sees the simple menu
-// behind the chooser. The class only hides menu entries (panelMenu.php); it is no permission.
-$panelSimple = !$isLoginPage && $panelMode !== 'advanced';
+// behind the chooser. Where the user interface keeps no preferences, the whole menu. The class only hides menu
+// entries (panelMenu.php); it is no permission.
+$panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
 ?>
 <body class="admin-body<?= $isLoginPage ? ' admin-body--login' : '' ?><?= $panelSimple ? ' admin-body--simple' : '' ?>" data-page="<?= adminEscape($currentPage) ?>">
     
@@ -245,7 +244,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
             <?php
             // EDITED-project picker: which project this user is authoring right now
             // (= getCurrentProject = the one they selected). Changing it writes
-            // that pointer through /admin/state — see the handler at the bottom of this file.
+            // that pointer through the account door — see the handler at the bottom of this file.
             // Single-project users see a plain badge; multi-project users get the dropdown.
             $editingProject = $currentProject;
             ?>
@@ -354,7 +353,9 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
 
                 <!-- The menu the account chose, the current one marked (none before the first pick): simple shows the
                      pages a beginner needs, advanced every page. It hides menu entries and grants or refuses
-                     nothing. js/core/panel-mode.js answers a click, at once and saved. -->
+                     nothing. js/core/panel-mode.js answers a click, at once and saved. Drawn only where the user
+                     interface keeps the person's preferences. -->
+                <?php if ($panelModes): ?>
                 <div class="admin-account__mode" id="admin-account-mode" role="group" aria-labelledby="admin-account-mode-label">
                     <span class="admin-account__mode-label" id="admin-account-mode-label"><?= adminEscape(__admin('nav.mode')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
                     <?php foreach (QS_PANEL_MODES as $modeOption): ?>
@@ -362,6 +363,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                             data-panel-mode="<?= adminAttr($modeOption) ?>" aria-pressed="<?= $modeOption === $panelMode ? 'true' : 'false' ?>"><?= adminEscape(__admin('nav.mode' . ucfirst($modeOption))) ?></button>
                     <?php endforeach; ?>
                 </div>
+                <?php endif; ?>
 
                 <!-- The two sign-outs are operations of the account door, which admin.js sends
                      (initAccountSignOut, data-account-sign-out names the operation): a POST with the
@@ -443,7 +445,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
 
     <!-- Main Content -->
     <main class="admin-main<?= $isLoginPage ? ' admin-main--centered' : '' ?>">
-        <?php if (!$isLoginPage && function_exists('qs_admin_menu_page_is_advanced') && qs_admin_menu_page_is_advanced($currentPage)): ?>
+        <?php if (!$isLoginPage && $panelModes && function_exists('qs_admin_menu_page_is_advanced') && qs_admin_menu_page_is_advanced($currentPage)): ?>
         <!-- A page the simple menu does not show, opened from its address or a link: in simple (the page's class) it says where
              it lives, with the Mode row's own switch. Drawn in either mode, shown in simple alone, so a switch needs no reload. It
              opens the page as ever: the mode is no lock. -->
@@ -498,12 +500,13 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         // server re-authorizes each call.
         'currentProject' => $currentProject,
         'globalCommands' => $globalCommands,
-        // The account's starred projects (panel state): first in each project list.
+        // The account's starred projects, kept for them by the user interface: first in each project list; null where
+        // it keeps no stars, and no star is drawn.
         'starredProjects' => $starredProjects,
         // The write rate on load (null on the auth pages); api.js keeps it current.
         'writeRate' => $writeRatePanel,
-        // The account's mode (panel state): 'simple', 'advanced', or null until its first pick, when
-        // js/core/panel-mode.js opens the chooser. A display preference, never an authorization input.
+        // The account's mode, kept for them by the user interface: 'simple', 'advanced', or null until its first pick,
+        // when js/core/panel-mode.js opens the chooser. A display preference, never an authorization input.
         'panelMode' => $panelMode,
         // The edited project's own values are project DATA.
         'defaultLang' => qs_project_default_language(),
@@ -554,12 +557,13 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
     <!-- Admin JavaScript -->
     <script src="<?= $versionedAsset('/admin.js') ?>"></script>
 
-    <?php if (!$isLoginPage): ?>
+    <?php if (!$isLoginPage && $panelModes): ?>
     <?php if ($panelMode === null) {
         // Asked once, of a signed-in account that has not chosen: never on sign-in, register or first run.
         require SECURE_FOLDER_PATH . '/admin/templates/partials/mode-chooser.php';
     } ?>
-    <!-- The mode: the account menu's Mode row and, for an account that has not chosen, the chooser. After admin.js. -->
+    <!-- The mode: the account menu's Mode row and, for an account that has not chosen, the chooser. After admin.js.
+         Only where the user interface keeps the person's preferences: otherwise there is no mode to switch. -->
     <script src="<?= $versionedAsset('/js/core/panel-mode.js') ?>"></script>
     <?php endif; ?>
 
@@ -570,7 +574,8 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
         // dashboard's project switch calls the same thing. Every project is edited
         // at its own surface B (/p/<id>/). setSelectedProject
         // RESOLVES with a {ok, status, data} object (it does NOT reject on non-2xx) —
-        // branch on ok. It is panel state, not a command, so it goes to /admin/state.
+        // branch on ok. It is the person's own, not a command: the account door's
+        // selectProject, whose refusal QuickSiteAPI.doorSays() says in the panel's words.
         var picker = document.getElementById('admin-project-picker');
         if (picker) {
             // The project edited when the page loaded: a switch that fails goes back to it.
@@ -613,7 +618,7 @@ $panelSimple = !$isLoginPage && $panelMode !== 'advanced';
                             window.location.href = window.location.pathname + '?t=' + Date.now();
                         } else {
                             backToEditing();
-                            QuickSiteUtils.showToast(QSPanelWords.t('nav.switchProjectFailed', { message: (res && res.data && res.data.message) || QSPanelWords.t('common.unknownError') }), 'error');
+                            QuickSiteUtils.showToast(QSPanelWords.t('nav.switchProjectFailed', { message: QuickSiteAPI.doorSays(res, null, QSPanelWords.t('common.unknownError')) }), 'error');
                         }
                     })
                     .catch(function (err) {

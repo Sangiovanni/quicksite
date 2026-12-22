@@ -548,11 +548,12 @@ const QuickSiteAdmin = {
      * Change which project this user's panel edits - delegates to QuickSiteAPI.
      *
      * NOT a command: the command surface is a CLI for developing a project, and
-     * which project somebody has open is panel state. It goes to /admin/state,
-     * and resolves with the same {ok, status, data} shape apiRequest uses, so
-     * every caller branches on res.ok exactly as before.
+     * which project somebody has open is theirs. It goes to the account door
+     * (selectProject), and resolves with the same {ok, status, data} shape
+     * apiRequest uses: a caller branches on res.ok and says a refusal with
+     * QuickSiteAPI.doorSays(res).
      *
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
+     * @returns {Promise<{ok: boolean, status: number, data: Object}>}
      */
     async setSelectedProject(projectId) {
         return window.QuickSiteAPI.setSelectedProject(projectId);
@@ -651,7 +652,7 @@ const QuickSiteAdmin = {
     PROJECT_STAR: '★',
 
     /**
-     * The projects this account starred — its `starred_projects`, kept for the account, which
+     * The projects this account starred, kept for it by the user interface, which
      * layout.php hands the page. Starred projects come first in each project list;
      * a list stars only a project it lists.
      *
@@ -662,13 +663,23 @@ const QuickSiteAdmin = {
         return Array.isArray(list) ? list.slice() : [];
     },
 
+    /**
+     * Whether the user interface keeps this account's stars: layout.php hands no list
+     * where it keeps none, and then no page draws a star.
+     *
+     * @returns {boolean}
+     */
+    keepsStars() {
+        return Array.isArray(window.QUICKSITE_CONFIG?.starredProjects);
+    },
+
     /** @returns {boolean} */
     isProjectStarred(id) {
         return this.starredProjects().indexOf(String(id || '')) !== -1;
     },
 
     /**
-     * Star or unstar a project (panel state, /admin/state/project-star). On success
+     * Star or unstar a project (the account door's starProject). On success
      * the account's list becomes the server's answer and `quicksite:stars-changed`
      * fires on the document with it (event.detail.starred), so every list on the
      * page re-orders. A refusal changes nothing. Resolves with the request's
@@ -679,7 +690,7 @@ const QuickSiteAdmin = {
      */
     async setProjectStar(id, starred) {
         const res = await window.QuickSiteAPI.setProjectStar(id, starred);
-        const list = res && res.ok ? res.data?.data?.starred_projects : null;
+        const list = res && res.ok ? res.data?.data?.stars : null;
         if (Array.isArray(list)) {
             if (window.QUICKSITE_CONFIG) window.QUICKSITE_CONFIG.starredProjects = list.slice();
             document.dispatchEvent(new CustomEvent('quicksite:stars-changed', { detail: { starred: list.slice() } }));
@@ -757,8 +768,8 @@ const QuickSiteAdmin = {
      * Make a button a star toggle: a click stars or unstars the project it names
      * (`projectOf()` when given, else its data-project), and it redraws whenever
      * the account's stars change (`quicksite:stars-changed`) — until the page drops
-     * the button (a list redrawn). A refused star says so in the panel's toast and
-     * changes nothing.
+     * the button (a list redrawn). A refused star says so in the panel's toast, in
+     * the panel's words (QuickSiteAPI.doorSays()), and changes nothing.
      *
      * @param {HTMLButtonElement} button
      * @param {function(): ?string} [projectOf]
@@ -773,7 +784,7 @@ const QuickSiteAdmin = {
             button.disabled = true;
             const res = await this.setProjectStar(id, !this.isProjectStarred(id));
             if (!res || !res.ok) {
-                this.showToast(this.t('common.starFailed', { message: (res && res.data && res.data.message) || '' }), 'error');
+                this.showToast(this.t('common.starFailed', { message: window.QuickSiteAPI.doorSays(res) }), 'error');
             }
             this.syncStarToggle(button, current());
         });

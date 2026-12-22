@@ -20,8 +20,7 @@ quicksite/
 │   │   │   └── template-previews/ #  each site template's built preview: static pages the
 │   │   │                         #   panel shows in a frame with no access to it; written
 │   │   │                         #   by secure/tools/template-previews.php
-│   │   ├── self/                 # The signed-in account and its project memberships
-│   │   └── state/                # The panel's own per-user state (which project it edits)
+│   │   └── self/                 # The signed-in account and its project memberships
 │   └── management/               # API entry point
 │       ├── index.php             # API router — the account door (/management/account/<name>),
 │       │                         #   auth, dispatch, logging
@@ -77,13 +76,14 @@ quicksite/
 │   ├── user-examples/            # The implementation of the user interface an installation
 │   │   │                         #   runs as shipped: who calls, and what they may run; the
 │   │   │                         #   accounts, their sessions, signing in and registering;
-│   │   │                         #   who belongs to each project
+│   │   │                         #   who belongs to each project; what each person selected,
+│   │   │                         #   starred and chose of the panel
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
 │   │   ├── engineAccess.php      #   What the member commands and the panel's own routes read
 │   │   │                         #     and change of its data: an account's name and contacts,
 │   │   │                         #     never a username or a password's hash; a project's
-│   │   │                         #     roster; a person's notices and panel choices; and the
+│   │   │                         #     roster; a person's notices; and the
 │   │   │                         #     roles' order, which the member commands apply
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
 │   │                             #     limits, registration, sign-in limits), read as defaults;
@@ -139,8 +139,9 @@ quicksite/
 │   ├── snippets/                 # Reusable content snippets (nav, cards, forms, etc.)
 │   │   ├── core/                 #   shipped with the engine, read-only
 │   │   └── custom/               #   personal libraries — one folder per user
-│   │       └── <userId>/         #     that user's own snippets, private to them. The folder
-│   │                             #     name IS the user id, which is minted as usr_ + hex
+│   │       └── <hash>/           #     that user's own snippets, private to them. The folder
+│   │                             #     is named by the SHA-256 of the user id, whatever its
+│   │                             #     shape; a folder named otherwise is read by nothing
 │   ├── deploy/                   # Apache + nginx vhost examples for the install (the nginx routes
 │   │                             #   themselves are written by setup, OUTSIDE this tree, or printed)
 │   ├── tools/                    # The deployer's tools: scripts an operator runs on the machine,
@@ -197,7 +198,7 @@ operator's own site.
 - **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. `cors.php` is auto-created from its `.example` template on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
-- **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<userId>/` is one author's own library — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
+- **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<hash>/` is one author's own library, its folder named by the SHA-256 of their user id — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
 
 ### Page repeat files
 
@@ -205,7 +206,7 @@ A repeat is stored with its tag in the authored page JSON under `templates/model
 
 ## Who belongs to a project
 
-The shipped implementation of the user interface keeps who belongs to each project in its own data, outside every project's folder. (A deployer's own implementation keeps it where it chooses.)
+The shipped implementation of the user interface keeps who belongs to each project in its own data, outside every project's folder, and, in each person's own file, what is theirs alone of the panel. (A deployer's own implementation keeps them where it chooses.)
 
 ```
 secure/data/user-examples/memberships/
@@ -227,7 +228,7 @@ secure/data/user-examples/memberships/
 | `user_id` | whose file it is. The file's name is this id's SHA-256 |
 | `projects` | the projects they belong to, are invited to or asked to join, each with its `status`: `member`, `invited` or `asked`. Somebody a member only proposed has nothing here: they are told nothing until the proposal is approved |
 | `notices` | what they have not dismissed yet, by project: refused, removed, deleted, a join request approved, a role changed |
-| `selected`, `stars`, `preferences` | the project the panel edits, the projects they starred, the menu they chose (`menu_mode`) |
+| `selected`, `stars`, `preferences` | what is theirs alone of the panel, kept here by the shipped implementation: the project the panel edits; the projects they starred, each star they set or take back keeping only the stars of the projects they belong to, so a star on a project they left goes then; and their preferences, each value by its name (`menu_mode`: `simple` or `advanced`, the menu they chose). None of them grants anything |
 
 **The roster decides.** What somebody may run in a project is read from its roster alone. Which projects are theirs, so also who may open the site at `/p/<projectId>/`, is read from their own file, one small file however many there are, which only ever follows the rosters. A change takes the project out of the file of whoever stops belonging, writes the roster, then brings the file of each person it concerns in line; one that stopped halfway has left its `unfinished` file, and whoever meets it next finishes it. Nothing needs a regular repair. A `.lock` file beside a roster or a person's file is held by whoever writes it.
 

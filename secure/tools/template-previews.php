@@ -565,7 +565,7 @@ try {
 $docroot = rtrim(str_replace('\\', '/', $_SERVER['DOCUMENT_ROOT']), '/');
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($path !== '/' && is_file($docroot . rawurldecode($path))) return false;
-foreach (['/admin/api/', '/admin/self/', '/admin/state/', '/admin/', '/management/', '/p/'] as $prefix) {
+foreach (['/admin/api/', '/admin/self/', '/admin/', '/management/', '/p/'] as $prefix) {
     if (strpos($path . '/', $prefix) === 0) {
         $script = $prefix . 'index.php';
         $_SERVER['SCRIPT_NAME'] = $script;

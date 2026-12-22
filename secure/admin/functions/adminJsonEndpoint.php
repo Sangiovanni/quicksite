@@ -3,15 +3,13 @@
  * Shared boot for the admin panel's JSON endpoints.
  *
  * THE PANEL IS A TOOL THAT USES THE CLI; IT IS NOT PART OF IT. Anything about
- * the installation, the account, or the panel's own state is not a command
- * (by design). Those surfaces live here instead — but they still have to
- * authenticate exactly as `/management` does, because they run engine code on
- * the caller's behalf.
+ * the installation or the account is not a command (by design). Those surfaces
+ * live here instead — but they still have to authenticate exactly as
+ * `/management` does, because they run engine code on the caller's behalf.
  *
- * There are three of them today:
+ * There are two of them today:
  *   - public/admin/api/index.php    read-only helper arms (form options and
  *                                   installation-wide lookups)
- *   - public/admin/state/index.php  the panel's own per-user state (writes)
  *   - public/admin/self/index.php   the account and its project memberships
  *
  * ONE implementation of the gate, not two. A second hand-rolled copy of a

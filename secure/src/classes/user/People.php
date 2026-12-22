@@ -64,7 +64,7 @@ final class People
     /** The scopes a command has: global, or a project's. */
     private const SCOPES = ['global', 'project'];
 
-    /** The interfaces every implementation implements; UserAccounts and UserStars are optional. */
+    /** The interfaces every implementation implements; UserAccounts, UserStars and UserPreferences are optional. */
     private const REQUIRED = [UserCapabilities::class, UserRecognition::class, UserAccess::class];
 
     /** The most errors the message of a wrong answer names; the exception holds them all. */
@@ -73,7 +73,7 @@ final class People
     /** The prefixes of a cookie's name that a browser takes only over HTTPS, compared without regard to case. */
     private const HTTPS_PREFIXES = ['__host-', '__secure-'];
 
-    /** The schema of the answer of each method of the three required interfaces and of UserStars, by the method's name. */
+    /** The schema of the answer of each method of the three required interfaces, of UserStars and of UserPreferences, by the method's name. */
     private const ANSWERS = [
         'offers' => UserCapabilities::OFFERS,
         'identify' => UserRecognition::IDENTIFY,
@@ -81,6 +81,7 @@ final class People
         'allowed' => UserAccess::ALLOWED,
         'projects' => UserAccess::PROJECTS,
         'stars' => UserStars::STARS,
+        'preferences' => UserPreferences::PREFERENCES,
     ];
 
     /** The implementation, once loaded and checked. */
@@ -421,6 +422,76 @@ final class People
         $implementation = $this->implementation();
         self::expect($implementation instanceof UserStars, 'starProject() is asked only of an implementation that keeps stars');
         self::ask('starProject', static fn () => $implementation->starProject($userId, $project, $starred));
+    }
+
+    /**
+     * Tells whether the implementation keeps a person's preferences: whether it implements UserPreferences.
+     *
+     * @throws UserContractException when the implementation can't be used
+     */
+    public function keepsPreferences(): bool
+    {
+        return $this->implementation() instanceof UserPreferences;
+    }
+
+    /**
+     * Returns what a person chose among the preferences the engine declares, once checked: each name they chose with its value, in the order the answer gave them; null when the implementation keeps no preferences, which is no wrong answer.
+     *
+     * A name the engine does not declare, and a value its name does not take,
+     * are no wrong answer, and are dropped here, so that no reader meets them:
+     * that preference reads as not chosen. A name named twice is a wrong
+     * answer.
+     *
+     * @param array<string, list<string>> $declared each name the engine declares, with the values it takes
+     * @return list<array{name: string, value: string}>|null
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the user id is not one, or a name declared or a value it takes has not the shape of one
+     */
+    public function preferences(string $userId, array $declared): ?array
+    {
+        self::expect(self::isUserId($userId), 'preferences() is asked about a user id');
+        foreach ($declared as $name => $values) {
+            self::expect(
+                self::isPreferenceName($name) && is_array($values) && array_is_list($values)
+                    && array_filter($values, static fn (mixed $value): bool => !self::isPreferenceValue($value)) === [],
+                'preferences() is answered among the names the engine declares, each with a list of the values it takes'
+            );
+        }
+        $implementation = $this->implementation();
+        if (!$implementation instanceof UserPreferences) {
+            return null;
+        }
+        $answer = self::ask('preferences', static fn (): array => $implementation->preferences($userId));
+        $errors = self::shapeErrors('preferences', self::ANSWERS['preferences'], $answer);
+        if ($errors === []) {
+            $seen = [];
+            foreach ($answer as $index => $preference) {
+                if (isset($seen[$preference['name']])) {
+                    $errors[] = self::error('/' . $index . '/name', 'contract.duplicate');
+                }
+                $seen[$preference['name']] = true;
+            }
+        }
+        self::refuse('preferences', $errors);
+        return array_values(array_filter(
+            $answer,
+            static fn (array $preference): bool => in_array($preference['value'], $declared[$preference['name']] ?? [], true)
+        ));
+    }
+
+    /**
+     * Has the implementation keep one value under a name for a person, the name one the engine declares and the value one that name takes, as the engine's caller has found them.
+     *
+     * @throws UserContractException when the implementation can't be used, or it throws
+     * @throws LogicException when the implementation keeps no preferences, or the user id, the name or the value has not the shape of one
+     */
+    public function setPreference(string $userId, string $name, string $value): void
+    {
+        self::expect(self::isUserId($userId), 'setPreference() is asked about a user id');
+        self::expect(self::isPreferenceName($name) && self::isPreferenceValue($value), 'setPreference() is handed a name and a value of a preference\'s shape');
+        $implementation = $this->implementation();
+        self::expect($implementation instanceof UserPreferences, 'setPreference() is asked only of an implementation that keeps preferences');
+        self::ask('setPreference', static fn () => $implementation->setPreference($userId, $name, $value));
     }
 
     /**
@@ -788,6 +859,22 @@ final class People
     private static function isProject(mixed $value): bool
     {
         return is_string($value) && Schema::isUtf8($value) && self::validator('project id', UserAccess::PROJECT)->check($value) === [];
+    }
+
+    /**
+     * Tells whether a value is a preference's name, as the contract shapes one.
+     */
+    private static function isPreferenceName(mixed $value): bool
+    {
+        return is_string($value) && Schema::isUtf8($value) && self::validator('preference name', UserPreferences::NAME)->check($value) === [];
+    }
+
+    /**
+     * Tells whether a value is a preference's value, as the contract shapes one.
+     */
+    private static function isPreferenceValue(mixed $value): bool
+    {
+        return is_string($value) && Schema::isUtf8($value) && self::validator('preference value', UserPreferences::VALUE)->check($value) === [];
     }
 
     /**
