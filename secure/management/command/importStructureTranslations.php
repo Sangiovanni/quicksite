@@ -5,9 +5,8 @@
  * grid in another language.
  *
  * Lets the user translate an existing table without touching its JSON
- * structure: paste a French CSV against the table id "q1Sales" and we
- * write French values for every `table.q1Sales.head.<col>` /
- * `table.q1Sales.body.<r>.<c>` key that the table already references.
+ * structure: paste a grid and each cell's value is written to the
+ * translation key the corresponding table cell references.
  *
  * Counterpart to the Table wizard's Translatable paste mode (which
  * CREATES the structure + writes the FIRST language's values). This
@@ -32,6 +31,7 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 /**
@@ -114,6 +114,25 @@ function _measureTableDimensions(array $tableNode): ?array {
 
 // The words are written by the shared translation writer
 // (src/functions/translationHelpers.php writeTranslationsToFile()).
+
+/**
+ * Match pasted values to the cells' own keys. A cell with no single text key
+ * has no translation destination for a whole pasted value.
+ */
+function _mapTableRowTranslations($cells, array $values, array &$flat): void {
+    if (!is_array($cells)) return;
+    foreach ($cells as $column => $cell) {
+        if (!is_array($cell) || !in_array($cell['tag'] ?? null, ['th', 'td'], true)) continue;
+        $children = $cell['children'] ?? [];
+        $key = $cell['textKey'] ?? (is_array($children) && count($children) === 1
+            ? ($children[0]['textKey'] ?? null)
+            : null);
+        if (isValidTranslationKey($key) && !str_starts_with($key, '__RAW__')
+            && !qs_component_is_lone_slot($key)) {
+            $flat[$key] = (string)($values[$column] ?? '');
+        }
+    }
+}
 
 /**
  * @param array $params Body: route, kind, structureId, language, header[], rows[][]
@@ -280,37 +299,22 @@ function __command_importStructureTranslations(array $params = [], array $urlPar
     }
 
     // ---- build the flat translation map ----------------------------------
-    // Empty cells per the planning: write the empty string (matches the
-    // "no translation yet" state). Don't skip — the key MUST exist after
-    // this write or the renderer will fall back to the key text.
     $flat = [];
-    if ($dims['hasHead']) {
-        foreach ($header as $c => $val) {
-            $key = "table.$structureId.head.$c";
-            $flat[$key] = (string)$val;
-        }
-    }
-    foreach ($rows as $r => $row) {
-        // Pad short rows with empty cells (keeps the key namespace
-        // rectangular even if the user pasted a slightly-jagged grid).
-        for ($c = 0; $c < $expectedCols; $c++) {
-            $flat["table.$structureId.body.$r.$c"] = (string)($row[$c] ?? '');
+    foreach ($tableNode['children'] as $section) {
+        if (($section['tag'] ?? '') === 'thead') {
+            _mapTableRowTranslations($section['children'][0]['children'] ?? [], $header, $flat);
+        } elseif (($section['tag'] ?? '') === 'tbody' && is_array($section['children'] ?? null)) {
+            foreach ($section['children'] as $r => $row) {
+                _mapTableRowTranslations($row['children'] ?? [], $rows[$r] ?? [], $flat);
+            }
         }
     }
 
-    if (empty($flat)) {
-        // Should be unreachable given the validation above, but defensive.
-        return ApiResponse::create(400, 'validation.invalid_value')
-            ->withMessage('Nothing to write — empty grid.');
-    }
-
-    // ---- write through the shared writer -----------------------------------
-    // Its clash check (a word is never replaced by a group, nor a group by a word), its size check,
-    // and its copy into default.json: every write on a one-language site, whose pages read that file,
-    // and a write in the default language on a multilingual one.
-    $written = writeTranslationsToFile($language, convertDotNotationToNested($flat), false);
-    if (!$written['ok']) {
-        return qs_translation_write_refusal_response($written);
+    if ($flat !== []) {
+        $written = writeTranslationsToFile($language, convertDotNotationToNested($flat), false);
+        if (!$written['ok']) {
+            return qs_translation_write_refusal_response($written);
+        }
     }
 
     return ApiResponse::create(200, 'operation.success')

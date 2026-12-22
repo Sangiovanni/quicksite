@@ -452,7 +452,7 @@ function _serverFetchParseResponse(string $responseBody, int $httpCode): array {
     // mapping reads dot-paths into the decoded value, so non-JSON
     // responses simply yield null exposes — the template's `onMiss`
     // fallback handles it).
-    $decoded = json_decode($responseBody, true);
+    $decoded = json_decode($responseBody, true, flags: JSON_BIGINT_AS_STRING);
     $data = ($decoded !== null || json_last_error() === JSON_ERROR_NONE)
         ? $decoded
         : $responseBody;

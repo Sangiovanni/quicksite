@@ -116,8 +116,11 @@ $__previewResolverDefaults = [];
 if (!empty($__previewRouteResolvers)) {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
     $__previewApiManager = new ApiEndpointManager();
-    foreach ($__previewRouteResolvers as $__routePath => $__resolverCfg) {
-        $__previewResolverDefaults[$__routePath] = getResolverDefaultsForRoute($__resolverCfg, $__previewApiManager);
+    foreach ($__previewRouteResolvers as $__routePath => $__resolverEntry) {
+        $__previewResolverDefaults[$__routePath] = [];
+        foreach (qs_resolver_normalize_entry($__resolverEntry) as $__resolverCfg) {
+            $__previewResolverDefaults[$__routePath] += getResolverDefaultsForRoute($__resolverCfg, $__previewApiManager);
+        }
     }
 }
 

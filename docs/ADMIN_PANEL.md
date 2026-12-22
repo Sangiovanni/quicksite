@@ -225,7 +225,8 @@ commands you may not run arrives hidden (§1), so the first frame is right and a
 A group with no entry left is drawn as nothing, and a group with one entry left as that entry, in the
 group's place, a plain link with its own words, icon and count: the page arrives so, and
 `QuickSiteAdmin.applyMenuGroups()` does it again after a switch. The Visual Editor needs only what
-reading a page needs, so a viewer has it in the menu; Build's other entries need `editStructure` too.
+reading a page needs and Builds only `getBuild`, so a viewer has both in the menu; Build's other entries
+need `editStructure` too.
 
 The mode is kept for the person, as their starred projects are (ARCHITECTURE.md §3), and
 written through `/admin/state/panel-mode` (`{"mode": "simple"|"advanced"}`, any other value refused),
@@ -443,14 +444,13 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `aiKeysV2` | localStorage / sessionStorage | `connections-store.js` — read-only, for the v2 → v3 migration; `settings.js` — read-only, for the Settings page's AI status |
 | `aiDefaultProvider` | localStorage / sessionStorage | `connections-store.js`, `settings.js` — read-only: the v2 default provider, read by the migration and by the Settings page's AI status |
 | `aiPersist` | localStorage | `connections-store.js`, `ai-connections.js`, `settings.js` |
-| `aiAutoPreview` | localStorage | declared; no current reader |
 | `aiAutoExecute` | localStorage | `preview-ai-tools.js`, `ai-connections.js`, `settings.js` — **Run without stopping**: on only once `'true'` is stored (all three read it so) |
 | `aiKeptSteps` | localStorage | `workflow-runner.js` — what a stopped run did not reach, per account and project (the key gets `:<account>:<project>` appended): the workflow and the run's parameters, the steps of the phase it stopped in that did not run, and its later phases (by name, resolved when the kept run reaches them), and the stored path of each picture the run brought in by its link (`swaps`); offered again from the panel's banner, never run on their own (§8.12) |
 | `styleSourceDraft` | localStorage | `preview-style-source.js` (visual-editor CSS mode → Source view; debounced draft of unsaved edits, kept with its project and offered back only in that project on the next entry, cleared on save, on **Cancel** (the file read again) and on discard) |
 | `sidebarWidth` | localStorage | `preview-sidebar-resize.js` — the visual editor's options panel's width in pixels, as its handle left it; stored as `quicksite_sidebar_width` |
 | `previewFrame` | localStorage | `preview.js` — the visual editor's device and each device frame's last size, as JSON (`{"device": "mobile", "sizes": {"mobile": [375, 667], "tablet": [768, 1024]}}`); one per browser, for every project. A missing, malformed or out-of-range part gives that part's default (§8.3) |
 | `toolsShowNames` | localStorage | `preview.js` — whether the editor's tool row, and the actions of its Select and Text panels, show each button's name beside its icon (**Show names**): `'false'` hides them, anything else shows them; stored as `quicksite-tools-show-names` |
-| `emulateComponent`, `emulatePage` | localStorage | `preview.js` — the sample values an Emulation fills the preview with, as JSON: per component (`qs_emulate_<component>`) and per page (`qs_emulate_page_<route>`); kept in this browser, nothing written to the project |
+| `emulateComponent`, `emulatePage` | localStorage | `preview.js` — the sample values an Emulation fills the preview with, as JSON: per project and component (`qs_emulate_component:<project>:<component>`) or page (`qs_emulate_page:<project>:<route>`); kept in this browser, nothing written to the project |
 | `addLastTab` | localStorage | `preview.js` — the tab the advanced Add form last opened on, any of its five, Text included; with none kept, the form opens on HTML Tag, its first tab |
 | `addPreviewExpanded`, `addPositionExpanded`, `addAdvancedExpanded` | localStorage | `preview.js` — whether each folding section of the Add form is open (`'1'`) or folded (`'0'`); `contextual-add.php` names each on its header (`data-storage-key`) |
 | `tagShowHtmlCode`, `addFavoriteTags` | localStorage | `preview.js` — the Add form's HTML Tag tab: whether a tag's example is shown as its HTML (`'true'`) or drawn, and the tags starred as favourites, newest first, as a JSON list of ten at most; stored as `tagSelector_showHtmlCode` and `qs-add-favorite-tags` |
@@ -546,7 +546,7 @@ The row under the toolbar exposes seven tools, each backed by a `data-mode="..."
 | **Text** | a paragraph, `<p>` | its text |
 | **Title** | `<h1>` (Big), `<h2>` (Medium) or `<h3>` (Small) | its size, three cards side by side, each word in its own size; its text. It starts on Big on a page with no big title and on Medium on one that has one; while Big is picked on such a page, it says search engines read a page's big title as its subject, so one per page is best — a hint, never a refusal |
 | **Button** | `<button>` with its text: `type="submit"` where it lands inside a form (it sends the form), `type="button"` anywhere else | its text, and a line saying which: it sends the form, or it does nothing until an action is given to it in Advanced, under Interactions |
-| **Link** | `<a>` with its text and `href`; `target="_blank"` when **Open in a new tab** is ticked (unticked at first) | its text; where it goes: a page of the site from a list (a page whose address takes a parameter is not listed) or an outside address, written in full (`https://`, `http://`, `mailto:` or `tel:`) |
+| **Link** | `<a>` with its text and `href`; `target="_blank"` and `rel="noopener"` when **Open in a new tab** is ticked (unticked at first) | its text; where it goes: a page of the site from a list (a page whose address takes a parameter is not listed) or an outside address, written in full (`https://`, `http://`, `mailto:` or `tel:`) |
 | **Image** | `<img>` with its `src`, and its short description as its `alt`, a key of its own; no description: the picture's own `alt` from Media as Media holds it (its key, §9.15), when it has one, else no `alt` | a file from Media; the short description |
 | **Video**, **Audio** | `<video>` / `<audio>` with its `src`, and its play controls (the engine's default) | a file from Media |
 | **List** | a bulleted list, `<ul>`, an `<li>` per line | its lines: three to start, **+ Add an item** adds one and each line's **×** removes it (one always stays); a line left empty takes its placeholder's words (*Item 3*) |
@@ -848,18 +848,15 @@ A table given an id carries the `data-qs-complex="table"` +
 `data-qs-complex-id="<id>"` attribute pair on its root and is
 **translatable in bulk**: select the rendered
 table in Select mode, click **Translate from CSV** in the action
-toolbar (the button shows when the selected element is a table carrying
-both attributes), paste a CSV
+toolbar (the button shows for a table carrying both attributes in a page's own structure), paste a CSV
 in another language, pick the target language, click Apply. The table
 must be in a page's structure. The
 `POST /management/p/<projectId>/importStructureTranslations` command validates that
 the pasted grid has the table's header cells and its number of body rows
 (a body row that is too short is filled with empty cells, one too long is
 cut; a mismatch returns a 422 with a diff — no partial writes) and writes
-the values into the picked language's translation file under the keys
-`table.<id>.head.<col>` and `table.<id>.body.<r>.<c>`, the ones a
-Translatable paste gives the cells (a cell holding a RAW text or a key of
-its own does not show them). The page JSON is **not modified** — this is a
+each value to the corresponding cell's own key in the picked language.
+Cells without a single translation key are skipped. The page JSON is **not modified** — this is a
 translation-only workflow. The dialog is the panel's one modal (§5.1): the
 focus starts in the paste area, and its ×, **Cancel**, Escape and the
 backdrop close it, the focus back on **Translate from CSV**. The words go through the shared translation
@@ -1159,7 +1156,7 @@ Picking a rule reads it (`getStyleRule`, inside its block when it has one) and i
 
 **Easing picker** (`QSEasingPicker`, §5.8) is shared between the wizard's easing field and the Animation Preview modal's Timing Function "custom curve" button.
 
-**The dialogs.** The keyframe editor, the State & Animation Editor, the Animation Preview, the Apply-keyframe modal, the Transition wizard and the easing picker are boxes of the panel's one modal (§5.1). Each opens with the focus where a person starts — the keyframe's name (its first frame's position when editing, the name being fixed), the State & Animation Editor's body (it scrolls, and its rows load after it opens), the Animation Preview's Duration, the selector search, `x1` — and its ×, **Cancel**, Escape and the backdrop close it, the focus going back to the control that opened it, or, after a save that draws the Motion tab again, to that control drawn in its place. The Animation Preview opened from a state's ▶ in the State & Animation Editor, the easing picker, and the questions the dialogs ask (a frame's position, *Replace the keyframe…*, *Remove the animation…*) open above, and their Escape closes them alone. In the State & Animation Editor, **+ Add Property** puts the focus on the row's property picker, and Escape in the row folds it, not the editor; the property picker, the colour picker and **+ Add Animation**'s list of keyframes are drawn in the dialog's layer (§5.1), the keyframes as buttons the arrows move between, Escape or Tab closing the list with the focus back on **+ Add Animation**. **Preview Hover** steps the editor aside while the hover state shows on the page and brings it back with the focus on **Preview Hover**; Escape meanwhile closes the editor. The keyframe editor's **Preview animation** does the same: the editor steps aside while the keyframe plays twice on the selected element (the page when none is selected), then the preview stops and the editor comes back with the focus on **Preview animation**. In the property picker's list and **+ Add Animation**'s, the row the arrow keys reach is shaded and ringed. Where the two states, or the two animations, do not fit side by side, they stack.
+**The dialogs.** The keyframe editor, the State & Animation Editor, the Animation Preview, the Apply-keyframe modal, the Transition wizard and the easing picker are boxes of the panel's one modal (§5.1). Each opens with the focus where a person starts — the keyframe's name (its first frame's position when editing, the name being fixed), the State & Animation Editor's body (it scrolls, and its rows load after it opens), the Animation Preview's Duration, the selector search, `x1` — and its ×, **Cancel**, Escape and the backdrop close it, the focus going back to the control that opened it, or, after a save that draws the Motion tab again, to that control drawn in its place. The Animation Preview opened from a state's ▶ in the State & Animation Editor, the easing picker, and the questions the dialogs ask (a frame's position, *Replace the keyframe…*, *Remove the animation…*) open above, and their Escape closes them alone. In the State & Animation Editor, **+ Add Property** puts the focus on the row's property picker, and Escape in the row folds it, not the editor; the property picker, the colour picker and **+ Add Animation**'s list of keyframes are drawn in the dialog's layer (§5.1), the keyframes as buttons the arrows move between, Escape or Tab closing the list with the focus back on **+ Add Animation**. **Preview Hover** steps the editor aside while the hover state shows on the page and brings it back with the focus on **Preview Hover**; Escape meanwhile closes the editor. The keyframe editor's **Preview animation** does the same: the editor steps aside while the keyframe plays twice on the element selected in the CSS tool (the page when none is selected), then the preview stops and the editor comes back with the focus on **Preview animation**. In the property picker's list and **+ Add Animation**'s, the row the arrow keys reach is shaded and ringed. Where the two states, or the two animations, do not fit side by side, they stack.
 
 **Files**
 
@@ -1294,7 +1291,7 @@ A run goes through the workflow's **phases**: each pre-workflow, the workflow it
   - **Send again** (with the connection's key) sends the same prompt once more, for a new answer; what was kept of the last one is dropped.
   - **An answer the provider stopped** for another reason (a safety filter) is not continued: use Send again, or change the request.
 - **A step's options** — a failing step is counted and the run carries on, unless it sets `abortOnFail: true`: the run then stops at that step (`Stopped: {command} failed, and its step stops the run when it fails.`), its later phases not run. `retryOn` sends a step again on the statuses it lists, up to `maxRetries` times (default 3) `retryDelayMs` apart (default 1000), the row saying so (`Retrying (1 of 3) in 2 s — {error}`, then `Failed: {error} (after 3 retries)`).
-- **Stop, and what is kept** — Stop at a review or while an answer is awaited, a step's `abortOnFail` and the write rate (below) end the run and keep the rest for later: the steps of the phase it stopped in that did not run (from the failed or refused step), and its later phases, kept by name and resolved when the kept run reaches them. The banner at the top of the panel says which run stopped and before what (`{label}: stopped before {name}`, or `{n} steps kept from a stopped run`), lists the later phases (`Then: …`), warns that the page may have changed, and offers **Run them** — which reopens that workflow with the run's parameters and requests and resumes there — and **Discard**. A failed request for the next phase also keeps that phase and the rest. A new run waits until the kept rest is run or discarded.
+- **Stop, and what is kept** — Stop at a review or while an answer is awaited, a step's `abortOnFail` and the write rate (below) end the run and keep the rest for later: the steps of the phase it stopped in that did not run (from the failed or refused step), and its later phases, kept by name and resolved when the kept run reaches them. The banner at the top of the panel says which run stopped and before what (`{label}: stopped before {name}`, or `{n} steps kept from a stopped run`), lists the later phases (`Then: …`), warns that the page may have changed, and offers **Run them** — which reopens that workflow with the run's parameters and requests and resumes there — and **Discard**. The rest stays kept until the resumed run starts: a resume the write rate refuses, or that the person declines at **Run without stopping**'s question, keeps it, and so does a resume whose plan cannot be asked for; one whose plan no longer has a phase where it stopped keeps nothing. A failed request for the next phase also keeps that phase and the rest. A new run waits until the kept rest is run or discarded.
 - **Pictures by link, and from outside** — once a step downloads a picture by its link (`uploadAsset` with `url`), the steps still to run show and send the path it was stored at in that link's place, kept steps included ([WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) *A picture brought in by its link*). When the run ends, finished or stopped, a box under the run's line lists **Pictures from outside the site**: every picture address its steps placed outside the site (a failed download, a use before the upload, an address with no upload), with `Not one of your assets: replace it, or it may disappear.` A run with none shows no box.
 - **The run's plan changed** — the runner asks for each phase by its place and by its key, the entries that lead to it ([WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) *Sub-Workflows*). A sub-workflow's condition or `forEach` that reads the project's data can plan another phase in that place once an earlier phase has changed the project; the server then refuses the phase, and the run stops there with `The run's plan changed: start the run again.` (the batch header and a warning). What ran stays done and nothing is kept. A kept rest resumes only where its phase still is, else it is refused with the same words and nothing runs; the kept rest is then gone.
 - **During a run** — its parameters and ← Back are locked; leaving Workflows and coming back returns to the run, its review or its wait still on screen.
@@ -2916,7 +2913,8 @@ misconfig visibly; an optional one the endpoint declares is removed from the pat
 #### Expose — response dot-paths
 
 Each entry maps a template variable name to a dot-path through the
-response JSON. `data.product.name` walks `$response['data']['product']
+response JSON. Whole numbers outside PHP's integer range are kept as text so their digits remain exact.
+`data.product.name` walks `$response['data']['product']
 ['name']`. An **empty string path** is shorthand for "expose the whole
 response":
 
@@ -3095,11 +3093,10 @@ without `render-empty` short-circuits the whole page.
 | Resolver fails + **config bug** + no `onMiss`, or with it on a page with a `repeat` (endpoint missing from registry, `apiKey` not set, a refused `auth`, `headers` or token source, `callableFrom: client` server-side call, etc.) | Any resolver fails this way | **500** — verbose inline page surfacing the misconfig (route, error message, fix hint). |
 
 `$GLOBALS['__qs_resolver_failure']` is populated for `404` / `500`
-template branches with `{ route, status, error }` so the template can
-log or surface the cause. The multi-resolver case carries the
-**first unrecovered failure's** route, status and error (its index is not
-kept). Every resolver has fired by then; only the first unrecovered failure
-is recorded.
+template branches with `{ route, status, error, resolverIndex }` so the
+template can log or surface the first unrecovered failure. A local configuration
+error covered by `render-empty` goes to the PHP error log with its route and
+resolver index.
 
 #### Editor emulation panel
 
@@ -4684,7 +4681,7 @@ The page is open to every member of the project: viewing a build needs `getBuild
 
 #### Getting there
 
-Three routes. The menu entry needs `editStructure` as well as `getBuild`; the other two are gated on the same read the page is:
+Three routes, each gated on the same read the page is, `getBuild`:
 
 - **Build → Builds** in the menu.
 - **Dashboard → Manage Space → Builds → Open builds page**, beside the same build the panel lists.

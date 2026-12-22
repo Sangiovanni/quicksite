@@ -782,10 +782,9 @@ function validateResolverConfigs(array $configs, ?ApiEndpointManager $apiManager
     // Phase 3 — flat-namespace collision detection (data resolvers only).
     // By design: when two data
     // resolvers in the same route expose a key with the same name, the
-    // save is REJECTED. Authors disambiguate by renaming, OR by accessing
-    // the colliding values through the always-available namespaced form
-    // ({{resolved:r0.title}} / {{resolved:r1.title}}) and removing the offending flat expose
-    // from one resolver. Skip for non-data kinds — OAuth resolvers have
+    // save is rejected. Authors can give each value its own expose name.
+    // The namespaced form uses the same expose names.
+    // Skip for non-data kinds — OAuth resolvers have
     // no expose field.
     $isAllData = (count($uniqueKinds) === 1 && $uniqueKinds[0] === 'data');
     if ($isAllData) {
@@ -804,7 +803,7 @@ function validateResolverConfigs(array $configs, ?ApiEndpointManager $apiManager
                         'value'         => $name,
                         'collidesWith'  => "resolver[{$otherIdx}].expose.{$name}",
                         'resolverIndex' => $idx,
-                        'hint'          => "Two resolvers expose '{$name}' to the flat template namespace. Rename one (e.g. {$name}Alt), OR use the namespaced form in your template (\$r{$idx}['{$name}'] / \$r{$otherIdx}['{$name}']) and remove the colliding flat exposure from one resolver.",
+                        'hint'          => "Two resolvers expose '{$name}' to the flat template namespace. Rename one (e.g. {$name}Alt). The namespaced form uses the same expose names.",
                     ];
                 } else {
                     $exposeKeyToResolverIndex[$name] = $idx;

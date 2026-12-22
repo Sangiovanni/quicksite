@@ -195,14 +195,14 @@ function qsDataAttributeCatalog(): array {
         // ─── AUTH-STATE BINDINGS ───
         [
             'name' => 'data-auth-show',
-            'description' => 'Show this element only when logged IN or OUT. Auth sugar over data-storage-show (presence of a token). Requires data-auth-source on this element or an ancestor.',
+            'description' => 'Show this element when logged in or out, or while a sign-in exchange is connecting or has failed. The in and out modes use data-auth-source on this element or an ancestor.',
             'category' => 'auth',
             'valueShape' => 'enum',
-            'valueOptions' => ['in', 'out'],
+            'valueOptions' => ['in', 'out', 'connecting', 'failed'],
             'valuePlaceholder' => 'in',
             'tagsAllowed' => ['*'],
             'companion' => ['data-auth-source'],
-            'docAnchor' => 'ADMIN_PANEL.md#95-auth-flows',
+            'docAnchor' => 'ADMIN_PANEL.md#auth-state-ui-primitives',
             'examplePayload' => '<button data-auth-show="in" data-auth-source="localStorage:authToken">Logout</button>',
             'since' => 'v1.0.0-beta.7'
         ],
@@ -214,7 +214,7 @@ function qsDataAttributeCatalog(): array {
             'valuePlaceholder' => 'localStorage:authToken',
             'tagsAllowed' => ['*'],
             'companion' => ['data-auth-show'],
-            'docAnchor' => 'ADMIN_PANEL.md#95-auth-flows',
+            'docAnchor' => 'ADMIN_PANEL.md#auth-state-ui-primitives',
             'examplePayload' => '<body data-auth-source="localStorage:authToken">…</body>',
             'since' => 'v1.0.0-beta.7'
         ],
@@ -227,7 +227,7 @@ function qsDataAttributeCatalog(): array {
             'valueShape' => 'storage-spec',
             'valuePlaceholder' => 'has:localStorage:userPrefs',
             'tagsAllowed' => ['*'],
-            'docAnchor' => 'ADMIN_PANEL.md#95-auth-flows',
+            'docAnchor' => 'ADMIN_PANEL.md#auth-state-ui-primitives',
             'examplePayload' => '<div data-storage-show="has:localStorage:userPrefs">…</div>',
             'since' => 'v1.0.0-beta.7'
         ],
@@ -238,7 +238,7 @@ function qsDataAttributeCatalog(): array {
             'valueShape' => 'storage-spec',
             'valuePlaceholder' => 'localStorage:userEmail',
             'tagsAllowed' => ['*'],
-            'docAnchor' => 'ADMIN_PANEL.md#95-auth-flows',
+            'docAnchor' => 'ADMIN_PANEL.md#auth-state-ui-primitives',
             'examplePayload' => '<span data-storage-value="localStorage:userEmail"></span>',
             'since' => 'v1.0.0-beta.7'
         ],
@@ -380,7 +380,7 @@ function qsDataAttributeCatalog(): array {
             'valuePlaceholder' => '(editor-only)',
             'tagsAllowed' => ['*'],
             'internal' => true,
-            'docAnchor' => 'ADMIN_PANEL.md#88-text-authoring',
+            'docAnchor' => 'ADMIN_PANEL.md#88-text-authoring-add--text-tab-inline-edit-raw--key',
             'examplePayload' => '(emitted by JsonToHtmlRenderer::renderText in editor mode)',
             'since' => 'pre-beta.7'
         ],
@@ -393,7 +393,7 @@ function qsDataAttributeCatalog(): array {
             'valuePlaceholder' => '(editor-only)',
             'tagsAllowed' => ['*'],
             'internal' => true,
-            'docAnchor' => 'ADMIN_PANEL.md#88-text-authoring',
+            'docAnchor' => 'ADMIN_PANEL.md#88-text-authoring-add--text-tab-inline-edit-raw--key',
             'examplePayload' => '(emitted by JsonToHtmlRenderer::renderText in editor mode for __RAW__ text)',
             'since' => 'v1.0.0-beta.7'
         ],

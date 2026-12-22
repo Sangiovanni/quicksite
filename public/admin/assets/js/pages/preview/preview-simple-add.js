@@ -68,7 +68,10 @@ window.PreviewSimpleAdd = (function () {
             texts: () => 1,
             build: (v, keys) => {
                 const params = { href: v.href };
-                if (v.newTab) params.target = '_blank';
+                if (v.newTab) {
+                    params.target = '_blank';
+                    params.rel = 'noopener';
+                }
                 return node('a', params, keys[0], [v.text]);
             },
         },

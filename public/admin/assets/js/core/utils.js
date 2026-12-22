@@ -12,7 +12,7 @@ window.QuickSiteUtils = (function() {
     // Preferences Management
     // ============================================
 
-    const PREFS_KEY = 'quicksite_admin_prefs';
+    const PREFS_KEY = QuickSiteStorageKeys.adminPrefs;
     let preferences = {};
 
     /**
@@ -57,7 +57,7 @@ window.QuickSiteUtils = (function() {
     // Pending Messages (for cross-page notifications)
     // ============================================
 
-    const PENDING_MSG_KEY = 'quicksite_pending_message';
+    const PENDING_MSG_KEY = QuickSiteStorageKeys.pendingMessage;
 
     /**
      * Store a message to show after redirect

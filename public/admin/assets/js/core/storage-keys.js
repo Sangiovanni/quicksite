@@ -30,7 +30,6 @@ window.QuickSiteStorageKeys = Object.freeze({
     aiConnectionsV3:     'quicksite_ai_connections_v3',   // current AI connections store
     aiDefaultProvider:   'quicksite_ai_default_provider',
     aiPersist:           'quicksite_ai_persist',
-    aiAutoPreview:       'quicksite_ai_auto_preview',
     aiAutoExecute:       'quicksite_ai_auto_execute',
     // The steps a batch run did not reach when the write rate stopped it, kept
     // per account and project (the key gets ':<account>:<project>' appended) and
@@ -58,11 +57,10 @@ window.QuickSiteStorageKeys = Object.freeze({
     toolsShowNames:      'quicksite-tools-show-names',
 
     // Visual editor — the sample values a component's or a page's Emulation
-    // fills the preview with, as JSON, per component (the key gets the
-    // component's name appended) and per page (the key gets the page's route
-    // appended). Kept in this browser; nothing is written to the project.
-    emulateComponent:    'qs_emulate_',
-    emulatePage:         'qs_emulate_page_',
+    // fills the preview with, as JSON. Each key gets the project ID and the
+    // component name or page route appended. Kept in this browser.
+    emulateComponent:    'qs_emulate_component:',
+    emulatePage:         'qs_emulate_page:',
 
     // Visual editor — the Add form (advanced): the tab it last opened on, and
     // whether each of its folding sections is open ('1') or folded ('0'). The

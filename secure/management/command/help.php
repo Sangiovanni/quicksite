@@ -180,7 +180,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'setRouteResolver' => [
-        'description' => 'Attaches, patches or clears the server-side data resolver(s) on a route. One idempotent command covers six body shapes: replace the whole entry with a single resolver or with an array of them, patch or append one slot by index, remove one slot by index, or clear the route entirely. Resolvers run before the page renders and expose their results to the template.',
+        'description' => 'Attaches, patches or clears the server-side data resolver(s) on a route. One idempotent command covers six body shapes: replace the whole entry with a single resolver or with an array of them, patch or append one slot by index, remove one slot by index, or clear the route entirely. Resolvers run before the page renders and expose their results to the template. Whole numbers outside the PHP integer range are exposed as text to preserve their digits.',
         'method' => 'POST',
         'url_structure' => '/management/p/<projectId>/setRouteResolver',
         'parameters' => [
@@ -243,7 +243,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.operation_failed' => 'The resolver sidecar could not be written.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'The six body shapes are: {route, resolver} replace with one; {route, resolver: [...]} replace with several; {route, resolver, index} patch that slot; {route, resolver, index: <length>} append; {route, index} remove that slot; {route} clear all. The on-disk shape follows the length — a single resolver is stored as a scalar, several as an array — but data.resolvers in the response is ALWAYS the resulting array, empty when cleared. Every resolver on one route must be the same kind: side-effect kinds short-circuit the render with a redirect while data resolvers feed it, so a mixed array is refused. Across data resolvers, expose names share one flat template namespace and a duplicate is refused at save time; the always-available $r0 / $r1 namespaced form is the alternative. Use cleanResolverCache to drop cached resolver responses after changing an endpoint. Removing one slot answers 200 resolver.removed, with removedIndex in place of mode and index; clearing the route answers 200 resolver.cleared, with cleared: true in their place and resolvers empty.'
+        'notes' => 'The six body shapes are: {route, resolver} replace with one; {route, resolver: [...]} replace with several; {route, resolver, index} patch that slot; {route, resolver, index: <length>} append; {route, index} remove that slot; {route} clear all. The on-disk shape follows the length — a single resolver is stored as a scalar, several as an array — but data.resolvers in the response is ALWAYS the resulting array, empty when cleared. Every resolver on one route must be the same kind: side-effect kinds short-circuit the render with a redirect while data resolvers feed it, so a mixed array is refused. Across data resolvers, expose names share one flat template namespace and a duplicate is refused at save time; rename one expose name to keep both values. The $r0 / $r1 form uses those same expose names. Use cleanResolverCache to drop cached resolver responses after changing an endpoint. Removing one slot answers 200 resolver.removed, with removedIndex in place of mode and index; clearing the route answers 200 resolver.cleared, with cleared: true in their place and resolvers empty.'
     ],
 
     'cleanResolverCache' => [
@@ -5773,7 +5773,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'importStructureTranslations' => [
-        'description' => 'Bulk-write translation values for a complex-element subtree (currently: Table) by submitting a CSV-shaped grid in another language. Translation-only — no JSON structure change. Validates that the target structure exists on the named page AND that the pasted grid dimensions match exactly; refuses partial writes on mismatch.',
+        'description' => 'Bulk-write translation values for a complex-element subtree (currently: Table) by submitting a CSV-shaped grid in another language. Each value is written to the translation key of its corresponding cell. Cells without a single translation key are skipped. The target structure must exist on the named page and its header width and body row count must match the pasted grid.',
         'method' => 'POST',
         'parameters' => [
             'route' => [

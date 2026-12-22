@@ -41,7 +41,7 @@
 
     /** The red asterisk a required field's label carries. */
     function requiredMark() {
-        return QSDom.el('span', { text: '*' });
+        return QSDom.el('span', { class: 'admin-required-mark', text: '*' });
     }
 
     window.QSComplexWizard = window.QSComplexWizard || {};

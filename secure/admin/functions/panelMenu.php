@@ -34,8 +34,8 @@ if (!function_exists('qs_admin_menu')) {
              'icon' => '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'],
 
             // Build: the toggle opens the Visual Editor. The editor opens for every role, read-only for a viewer,
-            // so it needs only what reading a page needs; every other entry also needs editStructure, which
-            // the whole group asked for before the Visual Editor had a check of its own.
+            // so it needs only what reading a page needs, and Builds only what its page needs; every other
+            // entry also needs editStructure.
             ['group' => 'build', 'page' => 'preview', 'label' => 'nav.build',
              'active' => ['workflows', 'command', 'history', 'preview', 'apis', 'builds'],
              'icon' => '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
@@ -53,8 +53,10 @@ if (!function_exists('qs_admin_menu')) {
                 // API Endpoints sit under Build, not Settings: an authoring surface used during build.
                 ['page' => 'apis', 'label' => 'nav.apiEndpoints', 'requires' => 'editStructure,listApiEndpoints',
                  'icon' => '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22 6 12 13 2 6"/>'],
-                // Builds: since deploy left the engine, a build is how a beginner gets the site out.
-                ['page' => 'builds', 'label' => 'nav.builds', 'requires' => 'editStructure,getBuild', 'simple' => true,
+                // Builds: a build is how a beginner gets the site out. It asks for the read its page is gated on
+                // (AdminRouter::PAGE_PERMISSIONS), so a viewer has it too: the page shows them the build, and
+                // builds.js draws its controls for a role that runs their commands.
+                ['page' => 'builds', 'label' => 'nav.builds', 'requires' => 'getBuild', 'simple' => true,
                  'icon' => '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>'],
              ]],
 

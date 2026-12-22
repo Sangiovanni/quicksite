@@ -1489,6 +1489,8 @@ crawlers are even more conservative about running JS).
 | Hydration handoff | `secure/src/functions/runtimeHandoff.php` → `window.QS_RESOLVED` (store-keyed, for state-store skip-fetch) + `window.QS_RESOLVED_BY_INDEX` (resolver-index-keyed mirror of PHP `$r0` / `$r1`). One writer for every surface — see §9.5. |
 | Admin UI | `/admin/sitemap` context menu — list view + per-config modal — see [ADMIN_PANEL.md §9.7](ADMIN_PANEL.md). |
 
+Resolver responses preserve whole numbers outside PHP's integer range as text.
+
 Sidecar shape supports both **scalar** (single config object) and **array** (list
 of configs, multi-resolver). The on-disk shape is the only thing that differs — both
 flow through the same `getResolversForRoute()` accessor which returns a normalised
@@ -1501,10 +1503,9 @@ Multi-resolver semantics:
   the cached entry.
 - **Exposed vars merge into a flat namespace** (`{{resolved:NAME}}`). Collisions
   across resolvers are **rejected at save time** by
-  `resolverHelpers.php::validateResolverConfigs`. Authors disambiguate by renaming
-  OR by using the **namespaced address** (`{{resolved:r0.NAME}}` / `$r0['NAME']`
-  in templates and `window.QS_RESOLVED_BY_INDEX.r0.NAME` in JS for shared
-  resolvers).
+  `resolverHelpers.php::validateResolverConfigs`. Give each exposed value a
+  unique name. The **namespaced address** uses the same name (`{{resolved:r0.NAME}}`
+  or `$r0['NAME']` in templates and `window.QS_RESOLVED_BY_INDEX.r0.NAME` in JS).
 - **Per-resolver `onMiss`** applies independently. `render-empty` on a failed
   resolver exposes its vars as null and the page continues rendering. Any
   failure WITHOUT `onMiss='render-empty'` short-circuits the whole page (404 or

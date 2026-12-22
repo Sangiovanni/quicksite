@@ -10,6 +10,7 @@ require_once __DIR__ . '/utilsManagement.php';
  */
 
 require_once __DIR__ . '/PathManagement.php'; // is_valid_project_name (the project-name gate)
+require_once __DIR__ . '/projectIdentity.php';
 
 if (!defined('LOGS_PATH')) {
     define('LOGS_PATH', SECURE_FOLDER_PATH . '/logs');
@@ -976,10 +977,12 @@ function qs_log_day_is_recent(string $date, int $now): bool {
 
 /**
  * Whether a folder of `logs/p/` is the log of a project that no longer exists: a
- * name a project could have (is_valid_project_name()), with no project folder of
- * that name. A command of a project that is gone is logged to `_global`
+ * name a project could have, with neither a project folder nor one set aside
+ * during deletion. A command of a project that is gone is logged to `_global`
  * (writeLogEntry()), so nothing writes there again.
  */
 function qs_log_project_vanished(string $name): bool {
-    return is_valid_project_name($name) && !is_dir(SECURE_FOLDER_PATH . '/projects/' . $name);
+    return is_valid_project_name($name)
+        && !is_dir(SECURE_FOLDER_PATH . '/projects/' . $name)
+        && !is_dir(qs_project_removing_path($name));
 }

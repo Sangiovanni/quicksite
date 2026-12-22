@@ -1382,13 +1382,15 @@
             keyframePreviewStyleElement.textContent = keyframeCSS;
             iframeDoc.head.appendChild(keyframePreviewStyleElement);
             
-            let targetElement = null;
-            const selectedElement = window.PreviewState?.get('selectedElement');
-            if (selectedElement && selectedElement.element) {
-                targetElement = selectedElement.element;
-            } else {
-                targetElement = iframeDoc.body;
-            }
+            // The element selected in the editor: the CSS tool's, where this editor opens (the frame marks it
+            // .qs-style-selected, and entering the tool clears the editor's other selection), else that one.
+            const selectedStruct = window.PreviewState?.get('selectedStruct');
+            const selectedNode = window.PreviewState?.get('selectedNode');
+            const targetElement = iframeDoc.querySelector('.qs-style-selected')
+                || (selectedStruct && selectedNode != null
+                    ? iframeDoc.querySelector(`[data-qs-struct="${CSS.escape(selectedStruct)}"][data-qs-node="${CSS.escape(selectedNode)}"]`)
+                    : null)
+                || iframeDoc.body;
             
             if (targetElement) {
                 const originalAnimation = targetElement.style.animation;

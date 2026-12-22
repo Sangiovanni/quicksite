@@ -375,8 +375,6 @@
     // the session cookie is the credential — and api.js replaces it when a
     // deployment plugs in its own token source.)
     const previewBase = PreviewConfig.previewBase || PreviewConfig.baseUrl;
-    const adminUrl = PreviewConfig.adminUrl;
-    const structureUrl = PreviewConfig.structureUrl;
     // Both follow a run that changes the project's languages (rebuildLanguageList()).
     let multilingual = PreviewConfig.multilingual;
     let defaultLang = PreviewConfig.defaultLang;
@@ -1370,7 +1368,7 @@
             url += '?_component=' + encodeURIComponent(editName) + '&_editor=1';
             // Include emulation data if available
             try {
-                const raw = localStorage.getItem(QuickSiteStorageKeys.emulateComponent + editName);
+                const raw = localStorage.getItem(emulationStorageKey(QuickSiteStorageKeys.emulateComponent, editName));
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
@@ -1447,10 +1445,12 @@
         return url;
     }
 
+    function emulationStorageKey(prefix, name) {
+        return prefix + PreviewConfig.currentProject + ':' + name;
+    }
+
     /**
-     * Read the editor's saved page-emulation values for a
-     * route. Storage key is namespaced (qs_emulate_page_*) so it can't
-     * collide with the component-emulation pattern (qs_emulate_*).
+     * Read the editor's saved page-emulation values for a route.
      *
      * Returns {routeParams: {...}, resolved: {...}} or null when nothing
      * is saved / parse failed. Both sub-objects default to empty when
@@ -1458,7 +1458,7 @@
      */
     function _getPageEmulationData(routePath) {
         if (!routePath) return null;
-        const storageKey = QuickSiteStorageKeys.emulatePage + routePath;
+        const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulatePage, routePath);
         try {
             const raw = localStorage.getItem(storageKey);
             if (!raw) return null;
@@ -1482,8 +1482,7 @@
      * Derive the list of variables that the editor's
      * emulation panel should offer fields for, given a route path:
      *   - Route params: extract ':name' segments from the route pattern.
-     *   - Resolved vars: read the resolver's `expose` keys from
-     *     PreviewConfig.routeResolvers[routePath].expose.
+     *   - Resolved vars: read each resolver's `expose` keys.
      *
      * Returns {routeParams: ['slug', ...], resolved: ['product', ...]}.
      * Either array may be empty (static route + no resolver = no fields,
@@ -1499,9 +1498,14 @@
         });
         const resolvers = (PreviewConfig && PreviewConfig.routeResolvers) || {};
         const cfg = resolvers[routePath];
-        if (cfg && cfg.expose && typeof cfg.expose === 'object') {
-            out.resolved = Object.keys(cfg.expose);
+        const configs = Array.isArray(cfg) ? cfg : [cfg];
+        const names = new Set();
+        for (const resolver of configs) {
+            if (resolver?.expose && typeof resolver.expose === 'object') {
+                Object.keys(resolver.expose).forEach(name => names.add(name));
+            }
         }
+        out.resolved = Array.from(names);
         return out;
     }
     
@@ -1527,7 +1531,8 @@
         showLoading();
         startLoadingTimeout();
         overlayInjected = false;
-        // Rebuild the address with the current emulation values.
+        // Rebuild the address without adding a history entry. Page and
+        // component previews use the current emulation values.
         iframe.contentWindow.location.replace(buildUrl(currentEditType, currentEditName));
     }
     
@@ -3495,14 +3500,13 @@
         ctxNodeTranslateCsv.style.display = 'none';
         translateCsvContext = null;
 
-        if (!data || !data.node) return;
+        const page = parseStruct(data?.struct);
+        if (page?.type !== 'page' || data?.node == null) return;
         const iframeDoc = iframe && (iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document));
         if (!iframeDoc) return;
 
-        // selectedNode = data-qs-node id of the clicked element.
-        const safeNode = String(data.node).replace(/"/g, '\\"');
-        const el = iframeDoc.querySelector('[data-qs-node="' + safeNode + '"]');
-        if (!el) return;
+        const el = iframeDoc.querySelector(`[data-qs-struct="${CSS.escape(data.struct)}"][data-qs-node="${CSS.escape(data.node)}"]`);
+        if (!el || el.hasAttribute('data-qs-in-component')) return;
 
         const kind = el.getAttribute('data-qs-complex');
         const sid = el.getAttribute('data-qs-complex-id');
@@ -3511,11 +3515,7 @@
         const dims = _measureTableDimsFromDom(el);
         if (!dims) return;
 
-        // The route to pass to the backend is the current page name. The
-        // selection's struct field shape is `page-<route>` for pages;
-        // strip the prefix to get the route as the backend expects.
-        let route = data.struct || '';
-        if (route.indexOf('page-') === 0) route = route.substring('page-'.length);
+        const route = page.name;
 
         translateCsvContext = {
             structureId: sid,
@@ -10715,7 +10715,7 @@
             }
             
             // Load existing emulation data from localStorage
-            const storageKey = QuickSiteStorageKeys.emulateComponent + currentEditName;
+            const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulateComponent, currentEditName);
             let savedData = {};
             try { savedData = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch(e) {}
             
@@ -10893,8 +10893,7 @@
     /**
      * Apply emulation: store values in localStorage and reload preview.
      * Branches by edit type — pages use a nested {routeParams, resolved}
-     * shape under qs_emulate_page_*, components use the existing flat
-     * shape under qs_emulate_*.
+     * shape and components use a flat shape.
      */
     function applyEmulation() {
         if (!emulationPanelFields) return;
@@ -10925,7 +10924,7 @@
             if (previousSaved && previousSaved.useLive) {
                 data.useLive = true;
             }
-            const storageKey = QuickSiteStorageKeys.emulatePage + currentEditName;
+            const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulatePage, currentEditName);
             if (hasValues || data.useLive) {
                 localStorage.setItem(storageKey, JSON.stringify(data));
             } else {
@@ -10950,7 +10949,7 @@
             }
         });
 
-        const storageKey = QuickSiteStorageKeys.emulateComponent + currentEditName;
+        const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulateComponent, currentEditName);
 
         if (hasValues) {
             localStorage.setItem(storageKey, JSON.stringify(data));
@@ -10972,8 +10971,8 @@
             || currentEditType === undefined
             || currentEditType === null);
         const storageKey = isPageEmulation
-            ? QuickSiteStorageKeys.emulatePage + currentEditName
-            : QuickSiteStorageKeys.emulateComponent + currentEditName;
+            ? emulationStorageKey(QuickSiteStorageKeys.emulatePage, currentEditName)
+            : emulationStorageKey(QuickSiteStorageKeys.emulateComponent, currentEditName);
         localStorage.removeItem(storageKey);
 
         // Reset all fields
@@ -11033,7 +11032,7 @@
                 data[section][varName] = value;
             });
         }
-        const storageKey = QuickSiteStorageKeys.emulatePage + currentEditName;
+        const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulatePage, currentEditName);
         const hasValues = Object.keys(data.routeParams).length > 0
                        || Object.keys(data.resolved).length > 0;
         if (hasValues || data.useLive) {

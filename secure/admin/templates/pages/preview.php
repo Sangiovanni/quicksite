@@ -11,9 +11,6 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php'; // the e
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // flattenRoutes()
 require_once SECURE_FOLDER_PATH . '/admin/functions/editorTools.php'; // what each tool needs, what simple leaves out
 
-// Get auth token for API calls
-$token = $router->getToken();
-
 // The editor edits getCurrentProject() (the one the person selected). Every server-side
 // read on this page (and in the partials + preview-config.php it includes) comes from the
 // EDITED project's own path + config, so the sidebar/toolbar always describe the project on

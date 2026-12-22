@@ -351,7 +351,8 @@ a small `.lock` file beside it. Nothing else removes them. The prune removes:
 - security trail days older than 365 days;
 - a `.lock` file left without its day file;
 - the log folder of a project that no longer exists (deleting a project removes its
-  own; one is left where a project's folder was removed by hand).
+  own; one is left where a project's folder was removed by hand). A project
+  folder set aside during deletion still counts as present.
 
 Both ages are options. A file dated today, yesterday or tomorrow is never touched,
 and neither is a project's folder holding one: the web server's PHP may date its

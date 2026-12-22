@@ -87,7 +87,7 @@ function qs_read_resolver_cache_entry(string $endpointRef, array $inputs, ?QsRep
     }
     try {
         $content = flock($file, LOCK_SH) ? qs_read_resolver_cache_body($file, $budget) : false;
-        $entry = is_string($content) ? json_decode($content, true) : null;
+        $entry = is_string($content) ? json_decode($content, true, flags: JSON_BIGINT_AS_STRING) : null;
         return is_array($entry) && is_int($entry['expires_at'] ?? null) && is_array($entry['response'] ?? null)
             ? $entry : null;
     } finally {
@@ -136,7 +136,7 @@ function qs_resolver_cache_defer(string $endpointRef, array $inputs, array $stal
             return;
         }
         $content = qs_read_resolver_cache_body($file, $budget);
-        $entry = is_string($content) ? json_decode($content, true) : null;
+        $entry = is_string($content) ? json_decode($content, true, flags: JSON_BIGINT_AS_STRING) : null;
         $now = time();
         if (!is_array($entry) || ($entry['expires_at'] ?? null) !== $stale['expires_at']
             || $entry['expires_at'] >= $now || ($entry['retry_at'] ?? 0) > $now) {

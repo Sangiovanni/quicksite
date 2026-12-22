@@ -24,38 +24,6 @@
 require_once __DIR__ . '/resolverRegistry.php';
 require_once __DIR__ . '/../classes/DataResolver.php';
 
-if (!function_exists('qs_resolver_error_is_config_bug')) {
-    /**
-     * Is this failure a LOCAL misconfiguration rather than an upstream problem?
-     *
-     * The distinction decides what the visitor sees. An upstream 404 means "no
-     * such product" and deserves the project's own 404 page; a resolver
-     * pointing at an endpoint that is not in the registry means the site is
-     * broken and the developer needs to see it loudly — even on a route that
-     * opted into `onMiss: render-empty`, which is about upstream failures, not
-     * about typos.
-     *
-     * Recognised by status 0 (nothing was sent) plus an error string this
-     * engine emits itself.
-     */
-    function qs_resolver_error_is_config_bug(string $errMsg, int $status): bool
-    {
-        if ($status !== 0) {
-            return false;
-        }
-        return stripos($errMsg, 'not found in registry') !== false
-            || stripos($errMsg, 'API not found')         !== false
-            || stripos($errMsg, 'callableFrom')          !== false
-            || stripos($errMsg, 'apiKey not configured') !== false
-            || stripos($errMsg, 'apiKey of API') !== false
-            || stripos($errMsg, 'tokenSource of API') !== false
-            || stripos($errMsg, 'Invalid auth on endpoint') !== false
-            || stripos($errMsg, 'not called:') !== false
-            || stripos($errMsg, 'missing endpoint')      !== false
-            || stripos($errMsg, 'missing required field') !== false;
-    }
-}
-
 if (!function_exists('qs_resolve_route_data')) {
     /**
      * Fire a route's data resolvers and publish what they returned.
@@ -91,6 +59,7 @@ if (!function_exists('qs_resolve_route_data')) {
 
         $resolver = new DataResolver();
         $context  = [
+            'routePath'    => $routePath,
             'routeParams'  => $routeParams,
             'query'        => $_GET,
             // Server-side session inputs are not wired yet; a bearer-authed
@@ -136,6 +105,7 @@ if (!function_exists('qs_resolve_route_data')) {
             'route'  => $routePath,
             'status' => $status,
             'error'  => $errMsg,
+            'resolverIndex' => $firstError['resolverIndex'] ?? null,
         ];
 
         if ($firstError['localFailure'] ?? false) {

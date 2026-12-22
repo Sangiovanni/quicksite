@@ -16,6 +16,7 @@
 
 function getTagExamples(): array {
     $t = fn(string $key): string => adminEscape(__admin($key));
+    $mediaBase = adminAttr(rtrim(BASE_URL, '/') . '/admin/assets/media/');
     return [
         // ===== LAYOUT TAGS =====
         'div' => '<div class="tag-ex-container">' . $t('preview.example.container') . '</div>',
@@ -135,13 +136,13 @@ function getTagExamples(): array {
         
         'picture' => '<div class="tag-ex-figure"><div class="tag-ex-img-placeholder"><span class="tag-ex-img-icon">🖼️</span></div><p class="tag-ex-figcaption">' . $t('preview.example.responsiveImage') . '</p></div>',
         
-        'video' => '<video class="tag-ex-video" controls><source src="/admin/assets/media/sample.mp4" type="video/mp4">' . $t('preview.example.videoNotSupported') . '</video>',
+        'video' => '<video class="tag-ex-video" controls><source src="' . $mediaBase . 'sample.mp4" type="video/mp4">' . $t('preview.example.videoNotSupported') . '</video>',
         
-        'audio' => '<audio class="tag-ex-audio" controls><source src="/admin/assets/media/sample.wav" type="audio/wav">' . $t('preview.example.audioNotSupported') . '</audio>',
+        'audio' => '<audio class="tag-ex-audio" controls><source src="' . $mediaBase . 'sample.wav" type="audio/wav">' . $t('preview.example.audioNotSupported') . '</audio>',
         
-        'source' => '<video class="tag-ex-video" controls><source src="/admin/assets/media/sample.mp4" type="video/mp4"></video>',
+        'source' => '<video class="tag-ex-video" controls><source src="' . $mediaBase . 'sample.mp4" type="video/mp4"></video>',
         
-        'track' => '<video class="tag-ex-video" controls><source src="/admin/assets/media/sample.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="' . $t('preview.example.trackLabel') . '"></video>',
+        'track' => '<video class="tag-ex-video" controls><source src="' . $mediaBase . 'sample.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="' . $t('preview.example.trackLabel') . '"></video>',
         
         'iframe' => '<div class="tag-ex-iframe"><span class="tag-ex-iframe-icon">🌐</span><p class="tag-ex-iframe-label">' . $t('preview.example.embeddedContent') . '</p></div>',
         

@@ -733,6 +733,10 @@ code,
 
 .admin-label--required::after {
     content: ' *';
+}
+
+.admin-label--required::after,
+.admin-required-mark {
     color: var(--admin-error);
 }
 
@@ -11965,6 +11969,7 @@ kbd {
 
 .preview-emulation-panel__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-xs);
     margin-top: var(--space-sm);

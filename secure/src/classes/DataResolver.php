@@ -59,6 +59,38 @@
 
 require_once __DIR__ . '/../functions/serverFetch.php';
 
+if (!function_exists('qs_resolver_error_is_config_bug')) {
+    /**
+     * Is this failure a LOCAL misconfiguration rather than an upstream problem?
+     *
+     * The distinction decides what the visitor sees. An upstream 404 means "no
+     * such product" and deserves the project's own 404 page; a resolver
+     * pointing at an endpoint that is not in the registry means the site is
+     * broken and the developer needs to see it loudly. A route that opted into
+     * `onMiss: render-empty` (which is about upstream failures, not typos) still
+     * renders, and the failure is written to the PHP log.
+     *
+     * Recognised by status 0 (nothing was sent) plus an error string this
+     * engine emits itself.
+     */
+    function qs_resolver_error_is_config_bug(string $errMsg, int $status): bool
+    {
+        if ($status !== 0) {
+            return false;
+        }
+        return stripos($errMsg, 'not found in registry') !== false
+            || stripos($errMsg, 'API not found')         !== false
+            || stripos($errMsg, 'callableFrom')          !== false
+            || stripos($errMsg, 'apiKey not configured') !== false
+            || stripos($errMsg, 'apiKey of API') !== false
+            || stripos($errMsg, 'tokenSource of API') !== false
+            || stripos($errMsg, 'Invalid auth on endpoint') !== false
+            || stripos($errMsg, 'not called:') !== false
+            || stripos($errMsg, 'missing endpoint')      !== false
+            || stripos($errMsg, 'missing required field') !== false;
+    }
+}
+
 class DataResolver {
 
     /**
@@ -272,7 +304,10 @@ class DataResolver {
                 $down = $fetchResult['down'] ?? false;
                 $localFailure = $repeatPage && !$down && ($fetchResult['status'] ?? 0) === 0;
                 if (!$localFailure && ($onMiss === 'render-empty' || ($repeatPage && $down))) {
-                    // Render-empty — expose null vars; page still renders.
+                    // The author can diagnose local configuration while the page renders with empty values.
+                    if (qs_resolver_error_is_config_bug($fetchResult['error'] ?? '', (int)($fetchResult['status'] ?? 0))) {
+                        error_log("[resolver] " . ($context['routePath'] ?? '') . " [{$idx}]: " . $fetchResult['error']);
+                    }
                     foreach (($config['expose'] ?? []) as $varName => $_path) {
                         $resolverExposed[(string) $varName] = null;
                         if ($repeatPage && $down) {

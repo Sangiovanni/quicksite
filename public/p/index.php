@@ -303,7 +303,7 @@ $__emulateResolved    = null;
 if ($__editorMode && !empty($_GET['_emulate'])) {
     $__emulateDecoded = base64_decode($_GET['_emulate'], true);
     if ($__emulateDecoded !== false) {
-        $__emulateParsed = json_decode($__emulateDecoded, true);
+        $__emulateParsed = json_decode($__emulateDecoded, true, flags: JSON_BIGINT_AS_STRING);
         if (is_array($__emulateParsed)) {
             if (isset($__emulateParsed['routeParams']) && is_array($__emulateParsed['routeParams'])) {
                 // Coerce to string values only (matches the real

@@ -87,7 +87,7 @@
                     </button>
                 </div>
                 <!-- Dynamic params -->
-                <div class="preview-contextual-js-form-params" id="js-page-event-params"></div>
+                <div class="preview-contextual-js-form-params" id="js-page-event-params" role="group" aria-label="<?= adminAttr(__admin('preview.interactionsArguments')) ?>"></div>
                 <!-- Preview -->
                 <div class="preview-contextual-js-form-preview">
                     <span class="preview-contextual-js-form-label"><?= adminEscape(__admin('preview.previewCode')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
@@ -444,7 +444,7 @@
                 </button>
             </div>
             
-            <div class="preview-contextual-js-form-params" id="js-form-params">
+            <div class="preview-contextual-js-form-params" id="js-form-params" role="group" aria-label="<?= adminAttr(__admin('preview.interactionsArguments')) ?>">
                 <!-- Dynamic params will be populated based on selected function -->
             </div>
             

@@ -265,7 +265,7 @@ function qsVerbCatalog(): array {
             'category' => 'form',
             'signature' => 'QS.validate(event, formSelector)',
             'args' => [
-                ['name' => 'event', 'type' => 'event', 'required' => true, 'description' => 'Keep the word event: the renderer forwards the event object, and on failure preventDefault() is called on it.'],
+                ['name' => 'event', 'type' => 'event', 'required' => true, 'default' => 'event', 'description' => 'Keep the word event: the renderer forwards the event object, and on failure preventDefault() is called on it.', 'inputType' => 'eventArg'],
                 ['name' => 'formSelector', 'type' => 'string', 'required' => true, 'description' => 'The <form> to check, as a CSS selector: #contact-form.', 'inputType' => 'selector']
             ],
             'description' => 'Check a form before it is sent: required fields, a valid email and so on, by the form\'s own HTML5 rules (required, minlength, pattern, type=email, ...). On failure the form is not sent and the rest of the {{call:...}} chain does not run, so a chained fetch only runs when the form is valid. Each invalid field\'s browser error message goes into a sibling [data-error-for="<fieldname>"] container, which is cleared when the field becomes valid. A valid form goes on: to its own action when nothing in the chain sends it, else the page stays while the chain does. A form it cannot find counts as invalid.',

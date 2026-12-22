@@ -58,7 +58,6 @@
     let currentStyles = {};
     let newProperties = [];
     let deletedProperties = [];
-    let stylePreviewInjected = false;
     let currentSelectedSelector = null;
     
     // Color picker tracking
@@ -913,7 +912,6 @@
                 styleEl = doc.createElement('style');
                 styleEl.id = 'qs-live-preview-style';
                 doc.head.appendChild(styleEl);
-                stylePreviewInjected = true;
             }
             
             // A rule inside @media is previewed inside it: the page shows the change only where
@@ -937,7 +935,6 @@
             const styleEl = iframe.contentDocument.getElementById('qs-live-preview-style');
             if (styleEl) {
                 styleEl.remove();
-                stylePreviewInjected = false;
             }
         } catch (e) {
             console.error('Failed to remove live preview:', e);

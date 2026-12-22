@@ -2906,16 +2906,21 @@ window.PreviewAiTools = (function () {
         try {
             // Keep the saved work available if the request for the resumed plan is interrupted.
             await run.runner.prepare(run, opts.resume);
+            _plan = run.plan.slice();
+            _renderRunLine();
+            _renderBatch();
+            if (run.first >= run.plan.length) {
+                // No phase where the kept rest stopped: the plan changed, and nothing is kept.
+                if (opts.resume) run.runner.clearKept();
+                return;
+            }
+            // A resume the allowance or the person refuses keeps its steps for later.
+            if (!_rateAllowsStart(run)) return;
+            if (_autoContinue() && !(await _confirmRunStart(run))) return;
             if (opts.resume) {
                 run.runner.clearKept();
                 _renderKept();
             }
-            _plan = run.plan.slice();
-            _renderRunLine();
-            _renderBatch();
-            if (run.first >= run.plan.length) return;
-            if (!_rateAllowsStart(run)) return;
-            if (_autoContinue() && !(await _confirmRunStart(run))) return;
             var stopped = await run.runner.runPhases(run, function (k, phase) {
                 return _runPhase(run, k, phase, k === run.first && opts.answer
                     ? { answer: opts.answer, answerChars: opts.answerChars || 0 } : {});
