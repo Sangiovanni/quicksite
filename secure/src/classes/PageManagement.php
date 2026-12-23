@@ -113,6 +113,12 @@ class PageManagement {
         }
 
         $header .= $themeScript;
+        // The editor's version of a page loads the editor's part itself (surfaceB.php).
+        $editorMode = isset($_GET['_editor']) && $_GET['_editor'] === '1';
+        if ($editorMode) {
+            require_once SECURE_FOLDER_PATH . '/src/functions/surfaceB.php';
+            $header .= qs_surface_b_editor_tags($base);
+        }
         $header .= "</head>";
         $body = "<body>";
 
@@ -120,9 +126,6 @@ class PageManagement {
         require_once SECURE_FOLDER_PATH . '/src/classes/Translator.php';
 
         $translator = new Translator($this->lang);
-
-        // Check for editor mode (visual editor preview)
-        $editorMode = isset($_GET['_editor']) && $_GET['_editor'] === '1';
 
         // Pass context with baseUrl, lang, and route info
         $context = [

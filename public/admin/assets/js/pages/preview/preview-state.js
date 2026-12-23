@@ -9,7 +9,8 @@
  * Usage:
  *   PreviewState.set('selectedNode', '0.1.2');
  *   const node = PreviewState.get('selectedNode');
- *   PreviewState.getIframe().contentWindow.postMessage(...);
+ *
+ * The page the frame shows is spoken to through EditorBridge (core/editor-bridge.js), never from here.
  */
 (function() {
     'use strict';
@@ -22,7 +23,6 @@
         currentMode: 'select',
         currentEditType: 'page',
         currentEditName: '',
-        overlayInjected: false,
         
         // Selection state
         selectedStruct: null,
@@ -40,7 +40,6 @@
     
     // DOM element references (set during init)
     let elements = {
-        iframe: null,
         container: null,
         wrapper: null,
         loading: null,
@@ -94,20 +93,6 @@
     }
     
     /**
-     * Send a message to the preview iframe
-     */
-    function sendToIframe(action, data) {
-        try {
-            const iframeWindow = elements.iframe?.contentWindow;
-            if (iframeWindow) {
-                iframeWindow.postMessage({ source: 'quicksite-admin', action, ...data }, window.location.origin);
-            }
-        } catch (e) {
-            console.warn('[PreviewState] Could not send message to iframe:', e);
-        }
-    }
-    
-    /**
      * Deep clone an object, removing _nodeId properties
      */
     function cloneWithoutNodeIds(obj) {
@@ -122,6 +107,37 @@
         return clone;
     }
     
+    // A class or an id may hold a character a selector reads otherwise (`md:flex`, `w-1/2`, `404`). Every selector made from
+    // a name is made here, the name escaped, and a selector is read back here, for its name or for a search.
+
+    /** The selector of a class. */
+    function classSelector(name) {
+        return '.' + CSS.escape(name);
+    }
+
+    /** The selector of an id. */
+    function idSelector(name) {
+        return '#' + CSS.escape(name);
+    }
+
+    /**
+     * A selector as a person reads it, its escapes undone: `.md:flex` for `.md\:flex`. For showing, for a search and for
+     * the name it holds; never a selector itself.
+     */
+    function readableSelector(selector) {
+        return selector.replace(/\\(?:([0-9a-f]{1,6})\s?|(.))/gi, (escape, code, character) => {
+            if (!code) return character;
+            const point = parseInt(code, 16);
+            return point > 0 && point <= 0x10FFFF ? String.fromCodePoint(point) : escape;
+        });
+    }
+
+    /** Whether a selector answers a search, by its own text or as a person reads it. */
+    function selectorAnswers(selector, search) {
+        const sought = search.toLowerCase();
+        return selector.toLowerCase().includes(sought) || readableSelector(selector).toLowerCase().includes(sought);
+    }
+
     /**
      * Parse a CSS styles string into a property/value object.
      * "color: red; font-size: 16px;" -> { color: 'red', 'font-size': '16px' }
@@ -264,7 +280,6 @@
         },
         
         // DOM Element accessors
-        getIframe: function() { return elements.iframe; },
         getContainer: function() { return elements.container; },
         getWrapper: function() { return elements.wrapper; },
         getTargetSelect: function() { return elements.targetSelect; },
@@ -280,13 +295,13 @@
         utils: {
             parseStruct: parseStruct,
             getNodeByPath: getNodeByPath,
-            sendToIframe: sendToIframe,
             cloneWithoutNodeIds: cloneWithoutNodeIds,
+            classSelector: classSelector,
+            idSelector: idSelector,
+            readableSelector: readableSelector,
+            selectorAnswers: selectorAnswers,
             parseStylesString: parseStylesString
-        },
-        
-        // Direct access to sendToIframe (commonly used)
-        sendToIframe: sendToIframe
+        }
     };
     
     console.log('[PreviewState] Module loaded');

@@ -19,6 +19,7 @@
  *
  * Image, Video and Audio pick their file from Media through Choose… (the picker, with an upload in it); nothing opens by itself.
  * An empty element that can hold others (a new Block, an empty form) opens the form on Inside, anything else on After.
+ * What the page says of the selected element and of itself comes through EditorBridge (core/editor-bridge.js).
  *
  * preview.js decides which form opens (the page's admin-body--simple class), owns the Add form's position,
  * Cancel and Add, and hands this module what it needs through init(). The mode is no permission: what a role
@@ -172,10 +173,10 @@ window.PreviewSimpleAdd = (function () {
 
     /**
      * Wire the form. `context` comes from preview.js:
-     *   target()          {struct, node, frameNode}: the selection the Add form acts on
+     *   target()          {struct, node}: the selection the Add form acts on
+     *   element()         what the page said of the selected element (the bridge's ELEMENT), or null
      *   position()        'before' | 'after' | 'inside'
      *   structInfo()      parseStruct(struct): {type, name}
-     *   frameDocument()   the preview's document, or null
      *   editedLanguage()  the language being edited
      *   openAssetPicker(input, category, options)
      *   holdsChildren()   whether the selected element can hold others
@@ -265,8 +266,8 @@ window.PreviewSimpleAdd = (function () {
         row?.querySelector('.preview-asset-inline')?.remove();
         loadPages();
         // An empty element that can hold others is there to be filled: Inside. Anything else keeps the form's After.
-        const target = frameElement();
-        if (target && ctx.holdsChildren() && target.children.length === 0 && target.textContent.trim() === '') ctx.setPosition('inside');
+        const element = ctx.element();
+        if (element && ctx.holdsChildren() && element.empty) ctx.setPosition('inside');
         pick('text');
     }
 
@@ -359,29 +360,16 @@ window.PreviewSimpleAdd = (function () {
 
     // ──────────────────────────── What the page says ────────────────────────────
 
-    function frameElement() {
-        const doc = ctx && ctx.frameDocument();
-        const t = ctx && ctx.target();
-        if (!doc || !t || t.struct == null) return null;
-        const esc = (s) => (window.CSS && CSS.escape) ? CSS.escape(String(s)) : String(s).replace(/"/g, '\\"');
-        const nodeId = t.frameNode != null ? t.frameNode : t.node;
-        return doc.querySelector('[data-qs-struct="' + esc(t.struct) + '"][data-qs-node="' + esc(nodeId) + '"]')
-            || doc.querySelector('[data-qs-struct="' + esc(t.struct) + '"] [data-qs-node="' + esc(nodeId) + '"]');
-    }
-
     /** Whether the page shown already has a big title (an h1), menu and footer included. */
     function pageHasBigTitle() {
-        const doc = ctx && ctx.frameDocument();
-        return !!(doc && doc.querySelector('h1'));
+        return EditorBridge.facts().bigTitle;
     }
 
     /** Whether an element added at the chosen position lands inside a form. */
     function landsInForm() {
-        const el = frameElement();
-        if (!el) return false;
-        const pos = ctx.position();
-        const holder = pos === 'inside' ? el : el.parentElement;
-        return !!(holder && holder.closest('form'));
+        const element = ctx.element();
+        if (!element) return false;
+        return ctx.position() === 'inside' ? element.inForm : element.besideInForm;
     }
 
     // ──────────────────────────── Adding ────────────────────────────

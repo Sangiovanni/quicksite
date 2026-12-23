@@ -2,7 +2,7 @@
  * Preview Navigation Module
  * 
  * Handles element navigation in the Visual Editor (parent/sibling/child).
- * Uses PreviewState for shared state access.
+ * Uses PreviewState for shared state access, and asks the page for each step through EditorBridge.
  * 
  * Features:
  * - Navigate to parent element
@@ -13,6 +13,7 @@
  * 
  * Dependencies:
  * - PreviewState module (must be loaded first)
+ * - EditorBridge (core/editor-bridge.js, loaded before it): send
  */
 (function() {
     'use strict';
@@ -72,7 +73,7 @@
         const state = getState();
         if (!state || !state.navHasParent || !state.selectedStruct || state.selectedNode == null) return;
         
-        PreviewState.sendToIframe('navigateToParent', {
+        EditorBridge.send('navigateToParent', {
             struct: state.selectedStruct,
             node: state.selectedNode
         });
@@ -85,7 +86,7 @@
         const state = getState();
         if (!state || !state.navHasPrevSibling || !state.selectedStruct || state.selectedNode == null) return;
         
-        PreviewState.sendToIframe('navigateToPrevSibling', {
+        EditorBridge.send('navigateToPrevSibling', {
             struct: state.selectedStruct,
             node: state.selectedNode
         });
@@ -98,7 +99,7 @@
         const state = getState();
         if (!state || !state.navHasNextSibling || !state.selectedStruct || state.selectedNode == null) return;
         
-        PreviewState.sendToIframe('navigateToNextSibling', {
+        EditorBridge.send('navigateToNextSibling', {
             struct: state.selectedStruct,
             node: state.selectedNode
         });
@@ -111,7 +112,7 @@
         const state = getState();
         if (!state || !state.navHasChildren || !state.selectedStruct || state.selectedNode == null) return;
         
-        PreviewState.sendToIframe('navigateToFirstChild', {
+        EditorBridge.send('navigateToFirstChild', {
             struct: state.selectedStruct,
             node: state.selectedNode
         });

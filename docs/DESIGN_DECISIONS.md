@@ -17763,3 +17763,15 @@ a hash of the path can be guessed offline.
 **Alternatives considered**: the note's length kept (it says nothing an audit needs). Every body of a member command dropped (the ids are the audit). The secret filter's patterns given the word *note* (other commands have a `note` that is a site's content).
 
 **Source**: ruled by Sangio on 2026-12-05 (the log keeps ids, never a note), in the 1.0.0 line. Code: `secure/src/functions/memberVerbs.php` (`qs_member_verb_logged()`), `secure/src/functions/LoggingManagement.php` (`qs_log_reduce_parameters()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*What is recorded, and what is stripped*).
+
+---
+
+### The visual editor and the page it shows exchange messages alone (locked 2026-12-23)
+
+**Decision**: The panel no longer reaches into the page of the editor's frame. The editor's version of a page loads the editor's part itself, by three tags the server writes and three files answered under the project's own address, and the panel and the page exchange messages of one shape through one module, `EditorBridge`. Every message of the page passes that module's checks before a tool sees it: the frame's own window, the site's origin, the current page, a listed type, a listed shape for each field, a tool that hears it, a structure the frame shows. Two gestures made in the page are saved at once, a text edited in place and an element moved, each in its own tool, thirty a minute at most, and a text takes the place of a text alone, which the panel reads from the server first; nothing else is written on the page's word. The frame's `sandbox` leaves out the top's navigation and windows of its own.
+
+**Reasoning**: The page shares its document with the site's own scripts, and a panel that reads and writes inside it can work on one origin only. Messages work the same between two origins, so a project's preview can later answer on a host of its own with the editor as it is. The checks stand in one place because a rule kept by each tool is one that a new tool forgets. A message proves that the page said it and no more: the shapes keep a value of the page's out of an address, of markup, of a command's parameter and of a prompt. The script runs in the page's `<head>`, before anything is drawn, so no link is followed in the instant after a page arrives.
+
+**Alternatives considered**: The panel asking before each save of a gesture made in the page, which would end editing in place. The bridge grown inside the shared state module, which every tool reads for another purpose. The editor's files moved beside the site's runtime: they are the panel's, and a build carries that folder.
+
+**Source**: the 1.0.0 line. Code: `public/admin/assets/js/core/editor-bridge.js`, `public/admin/assets/js/pages/preview/preview-iframe-inject.js`, `public/admin/assets/js/pages/preview/preview.js` (`pageHello()`, `pageStarted()`, `initPageMessages()`), `secure/src/functions/surfaceB.php` (`QS_SB_EDITOR_FILES`, `qs_surface_b_editor_tags()`), `secure/admin/templates/pages/preview/main-area.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §8.5.

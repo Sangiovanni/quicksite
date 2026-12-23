@@ -137,6 +137,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/site-words.js` | `window.QSSiteWords`: the one list of a site's words (§9.20) — the languages, every language's words read under that language, and on request where the site names each key and each key's state per language (by the rule of the `translation-keys-grouped` helper). A surface reads it when it opens: one cache per page and project, a failed read keeping the last list and saying so, a read older than a write never replacing what the write put in. Every write of the site's words answered on the page, made through it or by any other script (`quicksite:command-answered`), marks it stale and announces `quicksite:translations-changed`, to the page and to the project's other tabs in this browser. Holds the engine's test of a translated attribute's key (`isAttributeKey()`, the twin of `Translator::isAttributeKey()`: Media and the editor's snippet preview read it), and the panel's one **Create** (the word typed, in the language being edited alone; never over a text any language holds; a word required), the language calls (`addLang`, `deleteLang`, `setDefaultLang`: one language to two and back, the engine carries the words), and the editing language remembered per project (`editorLanguage`, §6). Loaded in `<head>`. |
 | `js/core/srcset.js` | `window.QSSrcset`: a `srcset` read and written as the engine reads it: each file's address split by the HTML standard's rules, the same as `UrlPolicy::srcsetAddresses()` and the site runtime's copy in `qs.js`, with its descriptors; whether rows of one kind can hold a value, and the first reason they cannot; rows written back into a line, sorted by their descriptor; each row's problem; a picture's format by its extension. Draws nothing. Loaded by the visual editor: its srcset field (§8.1, *A srcset's field*) and the Workflows tool's outside pictures (§8.12). |
 | `js/core/address.js` | `window.QSAddress`: where an address leads, read as the engine reads it: an address read once into its form (empty, a fragment, absolute with its server, another scheme, starting with one `/`, relative), the same as `qs_address_form()` in `siteSources.php`; whether it leaves the site (absolute, its server not one of the site's own: the twin of `qs_address_outside()`); an attribute's address trimmed at both ends as a browser trims it. Draws nothing. Loaded by the visual editor: the Workflows tool's outside pictures (§8.12) and the route picker, which reads a saved address not starting with one `/` as one typed in full. |
+| `js/core/editor-bridge.js` | `window.EditorBridge`: the one channel between the visual editor and the page its frame shows. It sends, asks and hears, checks every message of the page before a tool sees it, and is the only script of the panel that names the frame's window (§8.5). |
 | `js/core/text-markers.js` | `window.QSTextMarkers`: formatting inside one translated sentence, the editor's side of the grammar whose engine side is `textMarkers.php`, read from the one list of markers the editor's payload carries (`TagRegistry::editorPayload()`): a word's parts, the word as nodes, the word where formatting cannot show, a sentence written back as one word. Holds no list of its own. Loaded by the visual editor and the Social previews page. |
 | `js/core/social-figures.js` | `window.QSSocialFigures`: a shared link's texts judged by `getSocialPreview`'s platform table — a text's length in characters or bytes, its cut at a platform's length, the platforms that draw a page's card (X by its card type), the platforms a text is longer than. Holds no figure of its own. Loaded by the Social previews page and the visual editor (the Description field's mark, §8.2). |
 | `js/core/template-picker.js` | `window.QSTemplatePicker`: the site templates as a page offers them (§8.12, *Start from a template*), in one copy: the kinds they are grouped under (`groupKinds()`), a template's card (`renderCard()`), its large preview in a dialog of its own (`openPreview()`) or as the parts another dialog places among its own (`previewInside()`), the languages it shares with a list (`languageOverlap()`), their search (`createSearch()`), and a workflow field's rules: whether it shows (`isVisible()`) and what is wrong with its value (`validateParam()`). The page hands it the templates (what `listSiteTemplates` answers), the words and the addresses. Loaded on every signed-in page. |
@@ -370,9 +371,9 @@ This folder holds the BYOK connection UI and the shared AI-call library; workflo
 | File | Purpose |
 |---|---|
 | `preview.js` | Main orchestrator — mode/node/iframe/layout/component/snippet/drag/mobile. **Monolith.** |
-| `preview-state.js` | Shared state hub (getter/setter/listener). |
+| `preview-state.js` | Shared state hub (getter/setter/listener); a class's or an id's selector, and a selector read back. |
 | `preview-navigation.js` | Element navigation: to the parent, a sibling or the first child, by button and arrow key. |
-| `preview-iframe-inject.js` | Iframe DOM injection + cross-doc messaging. |
+| `preview-iframe-inject.js` | The editor's part inside the page: the outlines, a selection, a move, a text edited in place, and what the panel has the page show. The page loads it itself, as `scripts/qs-editor.js` under the project's own address (§8.5). |
 | `preview-sidebar-resize.js` | Sidebar resize + persistence. |
 | `preview-style-selectors.js` | Selector browser. |
 | `preview-style-editor.js` | Property editor (color picker, `var()` support). |
@@ -580,7 +581,7 @@ There is no class, no ID and no key-or-literal choice: each text gets a translat
 
 **The tag preview.** Picking a tag in the **HTML Tag** tab shows a small example of it under the picker, and its **`</>`** button switches to the example's HTML as the page holds it once parsed: a boolean attribute reads `open=""`, a table row sits in the `<tbody>` the browser adds, an `<option>` is closed. A tag that renders nothing visible (`script`, `meta`, `template`…) reads "No visual preview". The examples come with the page, one `<template>` per tag written by `_tag-selector.php` from `_tag-examples.php`, so picking a tag copies its example and parses nothing.
 
-**The Selectors tab and `@media`.** The **Selectors** tab of the CSS mode lists every rule of the stylesheet: tags, classes, ids and attributes outside any `@media` block, and under **Media Queries** each block with the rules it holds; after them, the tags, classes and ids the page shown uses that have no rule yet, and never `:root` (the Theme tab's). A rule written for one of those is added before the stylesheet's first `@media` block (and the comment directly above it), so it never overrides a width block: on a phone or a tablet the block's rule for the same element still wins; a rule that exists is edited where it is. A chip with a rule is that rule: a chip under `@media (max-width: 768px)` is the rule inside that block, not the rule of the same selector outside it. Selecting it marks that chip, the box under the list shows `@media (max-width: 768px)` beside the selector, and **Edit Styles** (its pencil), **Copy From…** and **Animate** read and write the rule inside its block — the style editor's and the State & Animation Editor's headers show the query too, and the style editor's live preview applies only where the rule does. **Copy From…** offers every other rule, a rule inside a block with its query; from a rule inside a block, the rule of the same selector outside it is one of them. The Motion tab's **Apply to selector…** and **+ Add transition** list the rules the same way and write the one picked, inside its block (§8.11). A selector holding `+` (`h1 + p`) is read as written. The editor's own script in the preview is never listed as an id.
+**The Selectors tab and `@media`.** The **Selectors** tab of the CSS mode lists every rule of the stylesheet: tags, classes, ids and attributes outside any `@media` block, and under **Media Queries** each block with the rules it holds; after them, the tags, classes and ids the page shown uses that have no rule yet, and never `:root` (the Theme tab's). A rule written for one of those is added before the stylesheet's first `@media` block (and the comment directly above it), so it never overrides a width block: on a phone or a tablet the block's rule for the same element still wins; a rule that exists is edited where it is. A chip with a rule is that rule: a chip under `@media (max-width: 768px)` is the rule inside that block, not the rule of the same selector outside it. Selecting it marks that chip, the box under the list shows `@media (max-width: 768px)` beside the selector, and **Edit Styles** (its pencil), **Copy From…** and **Animate** read and write the rule inside its block — the style editor's and the State & Animation Editor's headers show the query too, and the style editor's live preview applies only where the rule does. **Copy From…** offers every other rule, a rule inside a block with its query; from a rule inside a block, the rule of the same selector outside it is one of them. The Motion tab's **Apply to selector…** and **+ Add transition** list the rules the same way and write the one picked, inside its block (§8.11). A selector holding `+` (`h1 + p`) is read as written. The editor's own script in the preview is never listed as an id. A class or an id whose name holds a character a selector reads otherwise (`md:flex`, `w-1/2`, `404`) is listed as a stylesheet writes it, `.md\:flex`, and a search finds it either way. The pickers of **Interactions** offer it by its name and save that same selector (§9.9.4).
 
 **A slider's number.** A property the editor sets with a slider (`opacity`, from 0 to 1) has a number field beside it, and the two move together: a number typed within the slider's bounds moves it at once; on leaving the field, a number outside them becomes the nearest bound, and anything that is not a number goes back to the last value. In a narrow sidebar the slider gives way and the number field keeps its width. The slider shows in the style editor's new property row (Selectors → **Edit Styles** → **Add Property**) and in the State & Animation Editor's add rows; a property the style editor already holds is a text field.
 
@@ -623,8 +624,8 @@ Menu and footer are global — editing them in any page's preview applies site-w
 └───────────────┘                 └────────────────┘
 ```
 
-1. Iframe loads with `?_editor=1` → renderer adds `data-qs-node` / `data-qs-struct`.
-2. Click → iframe sends node path via `postMessage`.
+1. Iframe loads with `?_editor=1` → renderer adds `data-qs-node` / `data-qs-struct`, and the page loads the editor's part.
+2. Click → the page's script sends the node path via `postMessage`.
 3. The element info row shows the selected node, and the panel the tool's actions for it.
 4. Edit → API call to `editStructure` / `editNode` / `setStyleRule` / `setTranslationKeys` / etc.
 5. The preview updates in place where it can (a text, an add, a delete, a duplicate, a changed element, a stylesheet reloaded alone) and reloads otherwise.
@@ -632,7 +633,40 @@ Menu and footer are global — editing them in any page's preview applies site-w
 An add, a delete or a duplicate updates the page in place: the engine renders the new node, and the
 editor renumbers the nodes after it **within the same structure only** — the page, the menu and the
 footer each number their nodes from 0, so a change to one never moves the ids of another. When the
-page cannot show an add in place, the editor reloads it.
+page cannot show a change in place, or does not say it could, the editor reloads it.
+
+**The page and the panel exchange messages, and nothing else.** The panel never reads or writes inside the page.
+In the editor's version of a page, and in no other, the server ends the `<head>` with three tags: the overlay's
+stylesheet, the grammar of a text's formatting markers and the editor's script. They answer under the project's own
+address, `scripts/qs-editor.css`, `scripts/qs-editor-markers.js` and `scripts/qs-editor.js`, from the panel's own
+files, and a project's file of one of those names never answers for it. On the panel's side `EditorBridge`
+(`core/editor-bridge.js`) holds the frame:
+
+| | |
+|---|---|
+| **One shape** | `{ qs: 'editor', v: 1, epoch, type, id?, re?, data }`, both ways. A question carries an `id`, its answer the same number as `re`. |
+| **A page starts** | It says `ready` once it has loaded, with what it is made of (its title, its tags, classes and ids, whether it holds a menu, a footer, a consent layer). The panel answers `hello`: the tool in use, the mode to show, the previews not saved yet. The loading veil lifts once the page has taken them, so an unsaved rule, a theme variable or the Source view's text survives a reload and a change of page. |
+| **Each side checks the other** | The panel takes a message from its frame's own window, at the site's origin, in the current page's `epoch`, of a type it lists. The page takes one from its own parent, at the panel's origin. A page opened in a tab of its own has no parent, and the script does nothing. |
+| **Silence** | Three seconds after a load with no `ready`, the frame shows something that is no page of the editor (an error, another address): the panel says so. |
+
+**What the panel believes.** The editor's script shares the page with the site's own scripts, so a message proves
+that the page said it, and nothing more. Every field has a shape the bridge lists (a structure the Edit list knows, a
+node's digits and dots, a tag of the engine's list, a yes or no), and a message with one that has not is dropped whole;
+any other text is shown as text and used for nothing else. A selection is kept only in what the frame shows: the page or
+the component the editor sent it to, and with a page its menu, its footer and its consent layer (the menu and the footer
+are edited in the home page, so with either of them edited that page is the one shown). And only in a tool that selects.
+On a message's word alone nothing is saved, with two exceptions, the two gestures made in the page itself: a **text
+edited in place**, while the Text tool is on; and an **element moved**, while Move is on. A text takes the place of a
+text and of nothing else, by the server's word: its key is one of the site's words, or the node it names is a raw text
+already, which the panel reads before it saves. Thirty in a minute at most: past that the panel stops, says so and
+loads the page again.
+
+What stays possible, therefore: while the Text tool is on, a script in the page could change the words that page shows,
+as the person editing can; while Move is on, the order of its elements. With any other tool on, nothing is written on
+the page's word. No project can put a script of its own in a page (ARCHITECTURE §8); this is the wall behind that rule.
+
+The frame carries `sandbox="allow-scripts allow-same-origin allow-forms"`: a page shown in the editor cannot send the
+whole tab to another address, nor open a window.
 
 A duplicate's copy keeps its words in every language: each new key takes the original's word in
 each language that holds one (`duplicateNode`). A key the editor makes for a new text (a component
@@ -1006,7 +1040,7 @@ This matters because a one-language site still lists its one language (`'en'` or
 
 **Live reload after writes** — every write path (save, per-row delete, bulk delete) ends with `_reloadPreviewIframe()` → `PreviewState.reloadPreview()`, the same hook every other write flow (style, JS interactions, animations) uses. Authoring feels real-time.
 
-**Iframe nav-guard** — translation mode is registered in `isEditorMode()` in `preview-iframe-inject.js` so link clicks + form submits in the preview are swallowed (same as select/drag/text/style/js/add). Without this, accidentally clicking a link in the preview would navigate the iframe to a different page than the editor's "page" picker — silent edit-target drift.
+**Links in the preview** — a link clicked, a form sent or a button that submits goes nowhere in the editor, in every tool and from the first moment of the page: the editor's script runs in the page's `<head>`, before anything is drawn. Otherwise a click in the preview could leave the page the Edit list names, a silent drift of what is edited.
 
 **Files**
 
@@ -1076,7 +1110,7 @@ The **conflict notice** sits between the toolbar and the editor, in the draft ba
 
 Match highlighting paints into a separate `<pre>` overlay layer (between the highlight and the textarea) so every match is visible at once; the current match gets a stronger amber + outline. Substring search is case-insensitive.
 
-**Live preview.** While Source holds unsaved edits, every keystroke (debounced ~200ms) injects / updates a `<style id="qs-source-live-styles">` element appended to the iframe's `<head>`. The iframe is hidden while Source is active, but exiting Source (tab click, mode switch) immediately shows the unsaved edits applied — no save needed. Because the injection is the whole stylesheet as edited, it also covers what the other tabs change until the edits are saved, reloaded or cancelled, which remove it and hot-reload `style.css`. With no unsaved edits there is no injection, so the preview shows the file itself.
+**Live preview.** While Source holds unsaved edits, every keystroke (debounced ~200ms) is sent to the page, which shows it in a `<style>` at the end of its `<head>` (`EditorBridge.live()`). The iframe is hidden while Source is active, but exiting Source (tab click, mode switch) immediately shows the unsaved edits applied — no save needed. Because the injection is the whole stylesheet as edited, it also covers what the other tabs change until the edits are saved, reloaded or cancelled, which remove it and hot-reload `style.css`. A reload of the preview, or a move to another page, keeps showing them. With no unsaved edits there is no injection, so the preview shows the file itself.
 
 **Draft persistence.** While the content differs from the version it was made on, it is debounced-written (500ms) to `localStorage` under `styleSourceDraft` (see §6), together with that version and the project; leaving the page writes it at once. When Source mounts, a draft of the same project that differs from the file is offered by a banner between the toolbar and the editor: **Restore** (the edits come back, on the version they were made on) or **Discard** (clear the draft). When the file has changed since the draft was made, the banner says so, and Restore brings the conflict notice with the edits. A draft of another project is not offered; one without its version or its project is dropped. The draft is cleared on a successful save, on Reload and on Cancel.
 
@@ -3436,6 +3470,11 @@ segments.
 | `route` | QSSearchableSelect of project routes; with `allowExternal: true`, a `Custom URL…` sentinel swaps the row to free-text input | `allowExternal: bool` (default `false`) | redirect.url *(allowExternal)*, exchangeMagicLink.returnTo, requestMagicLink.returnTo |
 | `routeParam` | QSSearchableSelect of `:name` segments extracted from the current page's route slug | — | exchangeMagicLink.paramName |
 | `translationKey` | `QSComplexWizard.createTextKeyPicker` (a search field over the list of the site's keys, and a Create form when the key typed is not one of them, for a role that may run `setTranslationKeys`); with `allowFreeText: true`, a `Custom text…` sentinel swaps the row to free-text input. A positional arg the catalog marks `translationKey` is looked up in the page's language on the server (§9.9.7) | `allowFreeText: bool` (default `false`) | toast.message *(allowFreeText)* |
+
+**A class or an id with a character of a selector's own.** The `selector` and `matchTarget` pickers offer `md:flex`,
+`w-1/2`, `404` or `grid-cols-[1fr,2fr]` by its name, `.md:flex`, and save the selector that finds it, `.md\:flex`,
+which the runtime hands whole to `querySelectorAll()`. A comma of the name's own stays inside its argument. The
+`class` picker saves the name alone, as it is.
 
 #### 9.9.5 Hybrid-picker pattern (`allowExternal` / `allowFreeText`)
 

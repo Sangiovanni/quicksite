@@ -10,6 +10,7 @@
  *
  * Dependencies:
  * - QSPanelWords (the panel's words)
+ * - EditorBridge (the page the frame shows: a keyframe played on it)
  * - PreviewState global (from preview-state.js)
  */
 (function() {
@@ -31,7 +32,6 @@
     let editingKeyframeName = null;
     let keyframeFrames = [];
     let selectedFramePercent = null;
-    let keyframePreviewStyleElement = null;
     
     // Animation Preview Modal state
     let currentPreviewKeyframe = null;
@@ -86,9 +86,6 @@
     const KEYFRAME_PREVIEW_RUN_MS = 1000;
     const KEYFRAME_PREVIEW_SETTLE_MS = 600;
     let keyframePreviewSeq = 0;
-    
-    // Shared references (management calls go through QuickSiteAdmin.apiRequest)
-    let iframe = null;
 
     // ==================== Utility Functions ====================
     
@@ -161,8 +158,6 @@
         animationPreviewCount = document.getElementById('animation-preview-count');
         animationPreviewInfinite = document.getElementById('animation-preview-infinite');
         animationPreviewCss = document.getElementById('animation-preview-css');
-        
-        iframe = document.getElementById('preview-iframe');
         
         // Initialize components
         initKeyframeEditor();
@@ -973,7 +968,7 @@
         keyframeFrames = [];
         selectedFramePercent = null;
         
-        stopKeyframePreviewInIframe();
+        EditorBridge.send('stopKeyframe');
     }
 
     // ==================== Keyframe Timeline ====================
@@ -1361,6 +1356,7 @@
     /**
      * Preview animation: the keyframe as the form holds it, played KEYFRAME_PREVIEW_RUNS times on the selected element
      * (the page's body when none is), the editor stepping aside meanwhile; then the preview stops and the editor comes back.
+     * The page puts itself back after the same time, should the panel's stop not reach it.
      */
     function previewKeyframeAnimation() {
         const name = keyframeNameInput.value.trim() || 'preview-temp-animation';
@@ -1370,74 +1366,34 @@
             return;
         }
         
-        const keyframeCSS = generateKeyframeCSS(name, keyframeFrames);
-        
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            
-            stopKeyframePreviewInIframe();
-            
-            keyframePreviewStyleElement = iframeDoc.createElement('style');
-            keyframePreviewStyleElement.id = 'preview-keyframe-animation-style';
-            keyframePreviewStyleElement.textContent = keyframeCSS;
-            iframeDoc.head.appendChild(keyframePreviewStyleElement);
-            
-            // The element selected in the editor: the CSS tool's, where this editor opens (the frame marks it
-            // .qs-style-selected, and entering the tool clears the editor's other selection), else that one.
-            const selectedStruct = window.PreviewState?.get('selectedStruct');
-            const selectedNode = window.PreviewState?.get('selectedNode');
-            const targetElement = iframeDoc.querySelector('.qs-style-selected')
-                || (selectedStruct && selectedNode != null
-                    ? iframeDoc.querySelector(`[data-qs-struct="${CSS.escape(selectedStruct)}"][data-qs-node="${CSS.escape(selectedNode)}"]`)
-                    : null)
-                || iframeDoc.body;
-            
-            if (targetElement) {
-                const originalAnimation = targetElement.style.animation;
-                targetElement.style.animation = `${name} ${KEYFRAME_PREVIEW_RUN_MS}ms ease-in-out ${KEYFRAME_PREVIEW_RUNS}`;
-                targetElement.dataset.previewOriginalAnimation = originalAnimation;
-                targetElement.dataset.previewAnimating = 'true';
-
-                // Out of the way while it plays: the editor covers the page it previews on. It comes back once the
-                // runs are over and a beat has passed, unless it was closed (or previewed again) meanwhile.
-                const seq = ++keyframePreviewSeq;
-                stepAsideKeyframe(true);
-                setTimeout(() => {
-                    if (seq !== keyframePreviewSeq || !keyframeDialog) return;
-                    stopKeyframePreviewInIframe();
-                    stepAsideKeyframe(false);
-                }, KEYFRAME_PREVIEW_RUNS * KEYFRAME_PREVIEW_RUN_MS + KEYFRAME_PREVIEW_SETTLE_MS);
-
-                showToast(QSPanelWords.t('preview.previewingAnimation'), 'info');
-            }
-        } catch (error) {
-            console.error('Failed to preview animation:', error);
+        // No page to play it on: the editor stays where it is
+        if (EditorBridge.state() !== 'ready') {
             showToast(QSPanelWords.t('preview.previewFailed'), 'error');
-            // Never leave the author with an editor that vanished.
+            return;
+        }
+        
+        // The page plays it on the CSS tool's element, where this editor opens (entering the tool clears the editor's
+        // other selection), else on that other one, which the panel alone knows.
+        const playMs = KEYFRAME_PREVIEW_RUNS * KEYFRAME_PREVIEW_RUN_MS + KEYFRAME_PREVIEW_SETTLE_MS;
+        EditorBridge.send('playKeyframe', {
+            css: generateKeyframeCSS(name, keyframeFrames),
+            animation: `${name} ${KEYFRAME_PREVIEW_RUN_MS}ms ease-in-out ${KEYFRAME_PREVIEW_RUNS}`,
+            ms: playMs,
+            struct: PreviewState.get('selectedStruct'),
+            node: PreviewState.get('selectedNode')
+        });
+            
+        // Out of the way while it plays: the editor covers the page it previews on. It comes back once the
+        // runs are over and a beat has passed, unless it was closed (or previewed again) meanwhile.
+        const seq = ++keyframePreviewSeq;
+        stepAsideKeyframe(true);
+        setTimeout(() => {
+            if (seq !== keyframePreviewSeq || !keyframeDialog) return;
+            EditorBridge.send('stopKeyframe');
             stepAsideKeyframe(false);
-        }
-    }
-    
-    function stopKeyframePreviewInIframe() {
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+        }, playMs);
             
-            const existingStyle = iframeDoc.getElementById('preview-keyframe-animation-style');
-            if (existingStyle) {
-                existingStyle.remove();
-            }
-            
-            const animatingElements = iframeDoc.querySelectorAll('[data-preview-animating="true"]');
-            animatingElements.forEach(el => {
-                el.style.animation = el.dataset.previewOriginalAnimation || '';
-                delete el.dataset.previewOriginalAnimation;
-                delete el.dataset.previewAnimating;
-            });
-            
-            keyframePreviewStyleElement = null;
-        } catch (error) {
-            console.error('Failed to stop preview:', error);
-        }
+        showToast(QSPanelWords.t('preview.previewingAnimation'), 'info');
     }
     
     /**
@@ -1502,7 +1458,7 @@
         });
         
         try {
-            stopKeyframePreviewInIframe();
+            EditorBridge.send('stopKeyframe');
             
             const response = await QuickSiteAdmin.apiRequest('setKeyframes', 'PATCH', {
                 name: name,
@@ -1680,8 +1636,7 @@
     function _renderRuleList(listEl, cls, filter, onPick) {
         const rules = _offeredRules();
         const typed = String(filter || '').trim();
-        const needle = typed.toLowerCase();
-        const matched = needle ? rules.filter((rule) => rule.selector.toLowerCase().indexOf(needle) !== -1) : rules;
+        const matched = typed ? rules.filter((rule) => PreviewState.utils.selectorAnswers(rule.selector, typed)) : rules;
         if (typed && !rules.some((rule) => rule.selector === typed && !rule.mediaQuery)) {
             matched.push({ selector: typed, mediaQuery: null, hasRules: false, typed: true });
         }

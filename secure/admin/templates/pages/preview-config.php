@@ -202,6 +202,8 @@ window.PreviewConfig = {
 </script>
 
 <!-- Preview JavaScript Modules (load order matters) -->
+<!-- The one channel to the page the frame shows (EditorBridge): before every script that sends, asks or hears through it -->
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/editor-bridge.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/editor-bridge.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-state.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-state.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-navigation.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-navigation.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-style-theme.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-style-theme.js') ?>"></script>
@@ -260,7 +262,7 @@ window.PreviewConfig = {
 <!-- The simple Add (Select → Add in simple mode): its list's sends. Before preview.js, which hands it the target. -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-simple-add.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-simple-add.js') ?>"></script>
 
-<!-- A translation's markers (QSTextMarkers): the snippet preview and the update of a saved text read them; preview.js injects the same file into the frame, whose inline edit writes a sentence back with them -->
+<!-- A translation's markers (QSTextMarkers): the snippet preview and the update of a saved text read them; the page the frame shows loads the same file (surfaceB.php), and its inline edit writes a sentence back with them -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/text-markers.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/text-markers.js') ?>"></script>
 
 <!-- Preview JavaScript (Main) -->

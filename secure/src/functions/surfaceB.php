@@ -4,19 +4,13 @@
  *
  * Surface B: the live WIP site of a project, rendered from
  * `secure/projects/<id>/public/` + templates by the existing engine, and served under
- * `/p/<id>/`. EVERY project is reached this way — there is no privileged root
- * project any more, and the web root is free (the renderer lives at public/p/index.php).
+ * `/p/<id>/`. EVERY project is reached this way: none is privileged, and the web
+ * root is free (the renderer lives at public/p/index.php).
  *
- * ONE ENTRY, ALWAYS. A project is reached at `/p/<id>/` and nowhere else. There
- * was a second entry — a production domain declaring `SetEnv QS_PROJECT <id>`
- * and serving that project at its root — and it is WITHDRAWN: production is
- * build-only. A project stays in development at `/p/<id>/` for its whole life
- * and the BUILD is the production artifact, so nothing needs a live, unbuilt
- * project answering the public internet. The rule that made a declaring domain
- * refuse every `/p/…` URL went with it; it existed only to stop such a domain
- * being used to reach the install's other projects, and with no such domain
- * left it did nothing but break the editor's preview iframe wherever the
- * variable happened to be set.
+ * ONE ENTRY, ALWAYS. A project is reached at `/p/<id>/` and nowhere else: no
+ * domain serves an unbuilt project at its root. A project stays in development
+ * at `/p/<id>/` for its whole life, and what answers the public internet is its
+ * BUILD, so a live project is never a visitor's to reach.
  *
  * Two-part flow, wired into public/p/index.php:
  *   1. qs_surface_b_maybe_handle()  — runs FIRST, BEFORE init.php. Binds the project
@@ -204,13 +198,12 @@ function qs_surface_b_maybe_handle(): void {
     // THE single decision point for every id this surface is asked about: a project,
     // a nonexistent id and a malformed one all arrive here and are answered by the
     // same lines at the same moment in the request. A refused request answers a
-    // generic, engine-owned status page and stops — it does not reach init.php,
-    // and neither does a nonexistent one any more, so there is no longer a pair
-    // of refusal paths whose responses have to be kept matching by hand.
-    // There is no served MAIN project whose error page the NORMAL pipeline could
-    // render, so there is no other
-    // project to borrow a template from — and borrowing the REQUESTED project's own
-    // template would hand a non-member that project's styling and branding.
+    // generic, engine-owned status page and stops before the rest of init.php,
+    // whichever of the three it was: one refusal path, and no second one whose
+    // responses would have to be kept matching by hand.
+    // The page is the engine's: no project is privileged, so there is none to borrow
+    // a template from, and the REQUESTED project's own template would hand a
+    // non-member that project's styling and branding.
     // The generic page is byte-identical whatever the reason, so it adds no oracle.
     // The gate needs the user interface alone, and none of the init constants.
     $denyStatus = qs_surface_b_gate($id, $secure);
@@ -269,6 +262,11 @@ function qs_surface_b_finish(): void {
         if ($subpath === 'scripts/qs.js') {
             qs_sb_send_file($sb['secure'] . '/src/runtime/qs.js');
         }
+        // So are the editor's three files, the panel's own: the page loads them from its own address, and
+        // nothing from the panel's.
+        if (isset(QS_SB_EDITOR_FILES[$subpath])) {
+            qs_sb_send_file(ADMIN_ASSET_ROOT . QS_SB_EDITOR_FILES[$subpath]);
+        }
         $resolved = qs_surface_b_resolve_static($projectDir . '/public', $subpath);
         if (isset($resolved['file'])) {
             qs_sb_send_file($resolved['file']);
@@ -302,6 +300,32 @@ function qs_surface_b_finish(): void {
     $_SERVER['REQUEST_URI'] = '/' . $subpath . ($query ? '?' . $query : '');
     $GLOBALS['__qs_sb']['rewritten'] = true;
     // return → public/index.php continues its normal render pipeline.
+}
+
+/**
+ * The editor's part of a page: the names it is asked by under the project's address, and the panel's own file behind each
+ * (from ADMIN_ASSET_ROOT). The names are the engine's, as `scripts/qs.js` is: a project's own file never answers for one.
+ */
+const QS_SB_EDITOR_FILES = [
+    'scripts/qs-editor.css'        => '/admin/assets/css/preview-iframe-overlay.css',
+    'scripts/qs-editor-markers.js' => '/admin/assets/js/core/text-markers.js',
+    'scripts/qs-editor.js'         => '/admin/assets/js/pages/preview/preview-iframe-inject.js',
+];
+
+/**
+ * The three tags the editor's version of a page (`_editor=1`) ends its <head> with, and no other page has: the overlay's
+ * stylesheet, the grammar of a text's markers, the editor's script. The script is a plain one, in the <head>, so that it
+ * holds the page's links before one can be clicked. Its own tag tells it where the panel is, by an address on the panel's
+ * origin: the only one it obeys. The panel and the site's pages answer on one origin, so that address is the root of theirs.
+ *
+ * @param string $base The page's own base address, a slash at its end.
+ */
+function qs_surface_b_editor_tags(string $base): string {
+    $href = static fn(string $name): string => htmlspecialchars(
+        $base . $name . '?v=' . qs_asset_version(ADMIN_ASSET_ROOT . QS_SB_EDITOR_FILES[$name]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return '<link rel="stylesheet" href="' . $href('scripts/qs-editor.css') . '">'
+        . '<script src="' . $href('scripts/qs-editor-markers.js') . '"></script>'
+        . '<script src="' . $href('scripts/qs-editor.js') . '" data-qs-panel="/"></script>';
 }
 
 /**
@@ -666,13 +690,11 @@ function qs_sb_emit_range(string $file, int $start, int $length): void {
 /**
  * Emit surface-B response security headers for the HTML render.
  *
- * The policy itself is NOT written here any more. It lives in
- * src/functions/contentSecurityPolicy.php, which a built site also carries and
- * calls, because this surface and that one had drifted into sending a full
- * policy and no policy at all — the preview protected better than the artifact
- * a visitor reaches. One writer now; read that file for why each directive is
- * the value it is, and in particular for why `connect-src` is derived from the
- * project's API registry rather than fixed at `'self'`.
+ * The policy itself is written in src/functions/contentSecurityPolicy.php, which
+ * a built site also carries and calls: one writer, so that the preview and the
+ * artifact a visitor reaches are protected alike. Read that file for why each
+ * directive is the value it is, and in particular for why `connect-src` is
+ * derived from the project's API registry rather than fixed at `'self'`.
  *
  * init.php already sends X-Frame-Options; `frame-ancestors` agrees with it.
  * The install's own public/.htaccess adds X-Content-Type-Options.
@@ -680,10 +702,8 @@ function qs_sb_emit_range(string $file, int $start, int $length): void {
  * ⚠ Referrer-Policy is sent HERE, from PHP, for the reason a built site sends
  * it from PHP: a project's public/.htaccess sets it, but that file governs the
  * project's static directory, and a `/p/<projectId>/` PAGE is live-rendered
- * through the install's front controller instead — so the rendered page got
- * neither the project's .htaccess nor a header of its own, and a built page
- * carried a header its preview did not. Found by diffing the two surfaces'
- * response headers, which is the thing nobody had done.
+ * through the install's front controller instead. Without this line a built page
+ * would carry a header its preview does not.
  *
  * @param string|null $projectPath The project being served; defaults to PROJECT_PATH.
  */
@@ -753,7 +773,7 @@ function qs_sb_error_page_file(int $status): ?string {
  * declared and valid (QS_ERROR_PAGE_<status>); the built-in minimal page
  * is the default.
  *
- * EVERY REFUSAL THAT NAMES AN ID NOW HAPPENS PRE-INIT, through the one gate, so
+ * EVERY REFUSAL THAT NAMES AN ID HAPPENS PRE-INIT, through the one gate, so
  * every response an id-existence comparison could be built from is produced by
  * this function at the same point in the request. What still reaches it AFTER
  * init.php is the bare `/p/` backstop in public/p/index.php — no id, nothing to
@@ -765,20 +785,20 @@ function qs_sb_error_page_file(int $status): ?string {
  * security headers itself so the header SET is the same either way (init.php's
  * own header() calls are idempotent).
  *
- * That header symmetry is a courtesy now, not the containment. Containment is
- * that "private" and "does not exist" are ONE code path — relying on the
- * symmetry alone, a session rework slipped straight past it, adding
- * `Expires` and `Pragma` on one side only.
+ * That header symmetry is a courtesy, not the containment. Containment is that
+ * "private" and "does not exist" are ONE code path: symmetry alone holds only
+ * until one side gains a header of its own.
  *
  * A REFUSAL'S HEADERS DEPEND ON NOTHING BUT ITS STATUS. The cache trio below is
- * emitted unconditionally for exactly the reason above: reading the gate's
- * cookie starts a PHP session, and session_start()'s cache limiter emits
+ * emitted unconditionally for exactly the reason above: an implementation of the
+ * user interface may start a PHP session when it reads the gate's cookie, and
+ * session_start()'s cache limiter emits
  * `Expires` / `Cache-Control` / `Pragma` on its own. Emitting them here too
  * means a caller holding a cookie and a caller holding none get the same
  * response — PHP's versions are simply overwritten in place, keeping their
  * position, so the ORDER matches as well. Without this the deny would carry
- * three extra headers for anyone who presented a cookie, which is how the
- * signed-in and anonymous refusals drifted apart in the first place.
+ * three extra headers for anyone who presented a cookie, and tell the signed-in
+ * refusal from the anonymous one.
  */
 function qs_sb_deny(int $status, string $message): void {
     if (!headers_sent()) {

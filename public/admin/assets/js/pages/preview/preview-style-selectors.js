@@ -4,7 +4,7 @@
  * 
  * Dependencies:
  * - QSPanelWords (the panel's words)
- * - PreviewState global (from preview-state.js)
+ * - EditorBridge (the page the frame shows: its tags, classes and ids, the elements a selector matches)
  */
 (function() {
     'use strict';
@@ -16,11 +16,9 @@
     // apply-keyframe picker load the data without drawing it, and the Style tool opens the tab's
     // load only while isLoaded() is false: so isLoaded() answers this.
     let selectorsShown = false;
-    // Set by the qs:editor:structure-changed listener (bottom of file).
-    // Producers: preview.js broadcastStructureChanged() after each
-    // addNode / editNode / deleteNode / duplicateNode / addComponentToNode
-    // / addComplexElement / insertSnippet success. Cleared the next time
-    // getCategorizedSelectors runs after re-scanning the iframe DOM.
+    // Set by the two listeners at the bottom of the file: a change of the
+    // structure, and the page saying anew what it is made of. Cleared the next
+    // time getCategorizedSelectors runs, after merging the page's own again.
     let selectorsStale = false;
     let allSelectors = [];
     let categorizedSelectors = {
@@ -65,27 +63,10 @@
     let selectorMediaList = null;
     let selectorMediaCount = null;
     
-    // Shared references (management calls go through QuickSiteAdmin.apiRequest)
-    let iframe = null;
-    
     // Callback references
     let onOpenStyleEditor = null;
     let onOpenTransitionEditor = null;
     let onCopyStyleFrom = null;
-
-    // ==================== Utility Functions ====================
-    
-    function sendToIframe(action, data) {
-        // Delegate to PreviewState canonical sender (uses its own iframe ref).
-        if (window.PreviewState && PreviewState.sendToIframe) {
-            PreviewState.sendToIframe(action, data);
-            return;
-        }
-        // Fallback for very early calls before PreviewState.init().
-        if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({ source: 'quicksite-admin', action, ...data }, window.location.origin);
-        }
-    }
 
     // ==================== Initialization ====================
     
@@ -119,8 +100,6 @@
         selectorMediaList = document.getElementById('selectors-media-list');
         selectorMediaCount = document.getElementById('selectors-media-count');
         
-        iframe = document.getElementById('preview-iframe');
-        
         // Initialize event handlers
         initSelectorBrowser();
     }
@@ -145,7 +124,7 @@
                 // Categorize CSS selectors from stylesheet
                 categorizeSelectors(data.data);
                 
-                // Merge with DOM-present tags/classes/IDs from the iframe
+                // Merge with the tags, classes and IDs present in the page
                 mergeWithDomSelectors();
                 
                 return true;
@@ -249,24 +228,18 @@
     // ==================== DOM Selector Merging ====================
 
     /**
-     * Scan the iframe DOM for tag names and class names not already in the
-     * CSS selectors list, then merge them in. This gives a complete picture
-     * of all targetable selectors on the current page.
+     * Merge in the tags, classes and ids the page last said it holds
+     * (EditorBridge.facts()) that are not already in the CSS selectors
+     * list. This gives a complete picture of all targetable selectors on
+     * the current page.
      */
     function mergeWithDomSelectors() {
-        let iframeDoc;
-        try {
-            iframeDoc = iframe?.contentDocument || iframe?.contentWindow?.document;
-        } catch (e) {
-            console.warn('[SelectorBrowser] Cannot access iframe document for DOM scan:', e);
-            return;
-        }
-        if (!iframeDoc) return;
+        const facts = EditorBridge.facts();
 
         // Strip previously-merged DOM-only entries (hasRules: false) so
-        // ids/classes/tags removed from the iframe disappear from the
+        // ids/classes/tags removed from the page disappear from the
         // cache too. CSS-backed entries (hasRules: true) survive — those
-        // are owned by loadSelectorsData (CSS fetch), not this scan.
+        // are owned by loadSelectorsData (CSS fetch), not this merge.
         categorizedSelectors.tags = categorizedSelectors.tags.filter(function(t) { return t.hasRules; });
         categorizedSelectors.classes = categorizedSelectors.classes.filter(function(c) { return c.hasRules; });
         categorizedSelectors.ids = categorizedSelectors.ids.filter(function(i) { return i.hasRules; });
@@ -276,58 +249,24 @@
         const existingClasses = new Set(categorizedSelectors.classes.map(c => c.selector));
         const existingIds = new Set(categorizedSelectors.ids.map(i => i.selector));
 
-        // Scan all elements in the iframe body
-        const allElements = iframeDoc.body?.querySelectorAll('*') || [];
-        const domTags = new Set();
-        const domClasses = new Set();
-        const domIds = new Set();
-
-        allElements.forEach(function(el) {
-            // Skip QuickSite overlay elements
-            if (el.closest('#qs-overlay-root') || el.id === 'qs-overlay-root') return;
-            if (el.closest('#qs-live-preview-style')) return;
-
-            // A script or a style is never the page's own (both are blocked tags): the
-            // editor's own, whose ids and classes are no selector to offer
-            const tag = el.tagName.toLowerCase();
-            if (tag === 'script' || tag === 'style') return;
-
-            // Collect tag name
-            if (tag !== 'link' && tag !== 'meta') {
-                domTags.add(tag);
-            }
-
-            // Collect classes (skip qs- internal classes)
-            el.classList.forEach(function(cls) {
-                if (!cls.startsWith('qs-')) {
-                    domClasses.add(cls);
-                }
-            });
-
-            // Collect IDs (skip qs- internal IDs)
-            if (el.id && !el.id.startsWith('qs-') && !el.id.startsWith('qs_')) {
-                domIds.add(el.id);
-            }
-        });
-
         // Merge tags that are in DOM but not yet in CSS selectors
-        domTags.forEach(function(tag) {
+        facts.tags.forEach(function(tag) {
             if (!existingTags.has(tag)) {
                 categorizedSelectors.tags.push({ selector: tag, mediaQuery: null, hasRules: false });
             }
         });
 
-        // Merge classes
-        domClasses.forEach(function(cls) {
-            const classSelector = '.' + cls;
+        // Merge classes (skip qs- internal classes)
+        facts.classes.filter(cls => !cls.startsWith('qs-')).forEach(function(cls) {
+            const classSelector = PreviewState.utils.classSelector(cls);
             if (!existingClasses.has(classSelector)) {
                 categorizedSelectors.classes.push({ selector: classSelector, mediaQuery: null, hasRules: false });
             }
         });
 
-        // Merge IDs
-        domIds.forEach(function(id) {
-            const idSelector = '#' + id;
+        // Merge IDs (skip qs- internal IDs)
+        facts.ids.filter(id => !id.startsWith('qs-') && !id.startsWith('qs_')).forEach(function(id) {
+            const idSelector = PreviewState.utils.idSelector(id);
             if (!existingIds.has(idSelector)) {
                 categorizedSelectors.ids.push({ selector: idSelector, mediaQuery: null, hasRules: false });
             }
@@ -440,16 +379,16 @@
         chip.dataset.hasRules = hasRules ? '1' : '0';
         if (mediaQuery) chip.dataset.media = mediaQuery;
         
-        // Hover: highlight elements in iframe
+        // Hover: highlight elements in the page
         chip.addEventListener('mouseenter', () => {
             hoveredSelector = selector;
-            sendToIframe('highlightBySelector', { selector });
+            EditorBridge.send('highlightBySelector', { selector });
         });
         
         chip.addEventListener('mouseleave', () => {
             if (hoveredSelector === selector) {
                 hoveredSelector = null;
-                sendToIframe('clearSelectorHighlight', {});
+                EditorBridge.send('clearSelectorHighlight');
             }
         });
         
@@ -519,8 +458,8 @@
         const activeChip = findRuleChip(selector, mediaQuery);
         if (activeChip) activeChip.classList.add('preview-selector-item--active');
         
-        // Highlight and count matching elements in iframe
-        sendToIframe('selectBySelector', { selector });
+        // Highlight and count matching elements in the page
+        EditorBridge.send('selectBySelector', { selector });
         
         // Count matches
         countSelectorMatches(selector);
@@ -548,27 +487,27 @@
             el.classList.remove('preview-selector-item--active');
         });
         
-        // Clear highlight in iframe
-        sendToIframe('clearSelectorHighlight', {});
+        // Clear highlight in the page
+        EditorBridge.send('clearSelectorHighlight');
     }
     
     /**
-     * Count how many elements match the selector in the iframe
+     * Count how many elements match the selected selector in the page. The line fills in when the page answers; until
+     * then no count is known. A selector the page cannot read, or no answer: a count that could not be read, 0 kept.
      */
     function countSelectorMatches(selector) {
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            if (iframeDoc) {
-                const matches = iframeDoc.querySelectorAll(selector);
-                const count = matches.length;
-                renderMatchCount(count);
-                editingSelectorCount = count;
-            }
-        } catch (e) {
-            console.warn('Could not count selector matches:', e);
-            renderMatchCount(null);
-            editingSelectorCount = 0;
-        }
+        const asked = currentSelectedSelector;
+        const show = (count) => {
+            // Another selector is selected by now, or none
+            if (currentSelectedSelector !== asked) return;
+            renderMatchCount(count);
+            editingSelectorCount = count === null ? 0 : count;
+        };
+
+        editingSelectorCount = 0;
+        // Blank, at its own height: the buttons under it stay where they are
+        if (selectorMatches) selectorMatches.textContent = '\xa0';
+        EditorBridge.ask('countMatches', { selector }).then(({ count }) => show(count), () => show(null));
     }
 
     /**
@@ -606,11 +545,8 @@
             return;
         }
         
-        const searchLower = query.toLowerCase();
-        
         selectorsGroups?.querySelectorAll('.preview-selector-item:not(.preview-selector-item--create)').forEach(chip => {
-            const selector = chip.dataset.selector || '';
-            const matches = selector.toLowerCase().includes(searchLower);
+            const matches = PreviewState.utils.selectorAnswers(chip.dataset.selector || '', query);
             chip.style.display = matches ? '' : 'none';
         });
         
@@ -638,28 +574,6 @@
         elementFilterActive = true;
         elementFilterInfo = elementInfo;
         
-        // Build a set of relevant selectors for this element
-        const relevantSelectors = new Set();
-        
-        // The element's tag
-        if (elementInfo.tag) {
-            relevantSelectors.add(elementInfo.tag.toLowerCase());
-        }
-        
-        // The element's classes
-        if (elementInfo.classList && elementInfo.classList.length > 0) {
-            elementInfo.classList.forEach(function(cls) {
-                if (!cls.startsWith('qs-')) {
-                    relevantSelectors.add('.' + cls);
-                }
-            });
-        }
-        
-        // The element's ID
-        if (elementInfo.id) {
-            relevantSelectors.add('#' + elementInfo.id);
-        }
-        
         // Show filter bar
         showElementFilterBar(elementInfo);
         
@@ -674,9 +588,7 @@
     function filterByElementAndSearch(searchQuery) {
         if (!elementFilterInfo) return;
         
-        const searchLower = searchQuery.toLowerCase();
-        
-        // Build a set of relevant selectors for this element
+        // The element's own selectors: its tag, its classes, its id, written as the list writes them
         const relevantSelectors = new Set();
         if (elementFilterInfo.tag) {
             relevantSelectors.add(elementFilterInfo.tag.toLowerCase());
@@ -684,22 +596,22 @@
         if (elementFilterInfo.classList) {
             elementFilterInfo.classList.forEach(function(cls) {
                 if (!cls.startsWith('qs-')) {
-                    relevantSelectors.add('.' + cls);
+                    relevantSelectors.add(PreviewState.utils.classSelector(cls));
                 }
             });
         }
         if (elementFilterInfo.id) {
-            relevantSelectors.add('#' + elementFilterInfo.id);
+            relevantSelectors.add(PreviewState.utils.idSelector(elementFilterInfo.id));
         }
         
         selectorsGroups?.querySelectorAll('.preview-selector-item:not(.preview-selector-item--create)').forEach(chip => {
             const selector = chip.dataset.selector || '';
             
-            // Must match element (tag, class, or id)
-            const matchesElement = relevantSelectors.has(selector.toLowerCase());
+            // Must match element (tag, class, or id). A tag alone is read whatever its letters' case
+            const matchesElement = relevantSelectors.has(selector) || relevantSelectors.has(selector.toLowerCase());
             
             // Also must match text search if provided
-            const matchesSearch = !searchQuery || selector.toLowerCase().includes(searchLower);
+            const matchesSearch = !searchQuery || PreviewState.utils.selectorAnswers(selector, searchQuery);
             
             chip.style.display = (matchesElement && matchesSearch) ? '' : 'none';
         });
@@ -808,19 +720,21 @@
     }
     
     /**
-     * Check if an exact selector already exists among all known selectors.
+     * Check if an exact selector already exists among all known selectors, as it is written or as it reads (a search
+     * for .md:flex names the class the list writes .md\:flex).
      */
     function selectorExists(selector) {
         const lower = selector.toLowerCase();
+        const same = (known) => known.toLowerCase() === lower || PreviewState.utils.readableSelector(known).toLowerCase() === lower;
         for (const group of ['tags', 'classes', 'ids', 'attributes']) {
             for (const item of categorizedSelectors[group]) {
-                if (item.selector.toLowerCase() === lower) return true;
+                if (same(item.selector)) return true;
             }
         }
         for (const items of Object.values(categorizedSelectors.media)) {
             for (const item of items) {
                 const sel = typeof item === 'string' ? item : item.selector;
-                if (sel && sel.toLowerCase() === lower) return true;
+                if (sel && same(sel)) return true;
             }
         }
         return false;
@@ -1184,11 +1098,9 @@
         // Get data for external use
         getAllSelectors: function() { return allSelectors; },
         getCategorizedSelectors: function() {
-            // Lazy refresh: a structure mutation fired since last call,
-            // so re-scan the iframe DOM before handing the cache back.
-            // mergeWithDomSelectors only ADDS new ids/classes/tags it
-            // finds — removals aren't tracked (acceptable for the
-            // picker; a full re-fetch happens on style mode reload).
+            // Lazy refresh: the page may have changed since the last call,
+            // so what it last said is merged in before handing the cache
+            // back. Synchronous: some callers read it at each keystroke.
             if (selectorsStale && selectorsLoaded) {
                 mergeWithDomSelectors();
                 selectorsStale = false;
@@ -1214,11 +1126,17 @@
     };
 
     // Mark cache stale on every structure mutation so the next
-    // getCategorizedSelectors call re-scans the iframe DOM. Fired
+    // getCategorizedSelectors call merges the page's own again. Fired
     // by preview.js broadcastStructureChanged() after each successful
     // addNode / editNode / deleteNode / duplicateNode /
     // addComponentToNode / addComplexElement / insertSnippet.
     window.addEventListener('qs:editor:structure-changed', function() {
+        selectorsStale = true;
+    });
+
+    // And whenever the page says what it is made of: a new page starts, or
+    // the one shown has changed.
+    EditorBridge.on('facts', function() {
         selectorsStale = true;
     });
 

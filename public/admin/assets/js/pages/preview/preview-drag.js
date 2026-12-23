@@ -6,18 +6,21 @@
  * Features:
  * - Drag mode UI state (lock/undo/redo/nav buttons)
  * - Element move API persistence via moveNode command
- * - Undo/redo forwarding via iframe message protocol
+ * - Undo/redo and element navigation forwarded to the page
  * - Keyboard shortcuts (Ctrl+Z / Ctrl+Y in drag mode)
  *
+ * The page makes a move, an undo or a redo itself and asks this module to save it (elementMoved); answered no, it takes
+ * that very move back. What else the page says of the tool is heard here too, through the same bridge.
+ *
  * Dependencies:
- * - window.PreviewState  (sendToIframe, utils.parseStruct)  — loaded before this file
- * - window.QSPanelWords  (the panel's words)                — loaded first on every page
- * - window.QuickSiteAdmin (apiRequest, showToast)           — loaded before this file
+ * - window.EditorBridge  (send, on)                             — loaded before this file
+ * - window.PreviewState  (utils.parseStruct, reloadPreview)     — loaded before this file
+ * - window.QSPanelWords  (the panel's words)                    — loaded first on every page
+ * - window.QuickSiteAdmin (apiRequest, showToast)               — loaded before this file
  *
  * Public API (window.PreviewDrag):
  *   init()                              — query DOM refs and bind button events
  *   onModeEnter()                       — called by preview.js when switching to drag mode
- *   handleMessage(data)                 — called for every iframe postMessage; returns true if consumed
  *   handleKeydown(e)                    — called from keydown handler; returns true if consumed
  *   setShowContextualInfo(fn)           — inject showContextualInfo callback from preview.js
  *   setUpdateGlobalElementInfo(fn)      — inject updateGlobalElementInfo callback from preview.js
@@ -53,12 +56,6 @@
         }
     }
 
-    function sendToIframe(action, data) {
-        if (window.PreviewState) {
-            PreviewState.sendToIframe(action, data);
-        }
-    }
-
     function parseStruct(struct) {
         if (window.PreviewState) {
             return PreviewState.utils.parseStruct(struct);
@@ -74,38 +71,32 @@
     // ==================== Element Move Handler ====================
 
     /**
-     * Persist a drag-reorder operation to the server via moveNode command.
-     * The iframe has already moved the DOM live — on failure we ask it to rollback.
+     * Save an element's move, made in the page already: a drop, or its undo or redo (move.move).
+     * @returns {Promise<{saved: boolean}>} the page's answer: it numbers its nodes again after a yes, and takes the
+     *     move back after a no.
      */
-    async function handleElementMoved(data) {
-        console.log('[PreviewDrag] Element moved:', data);
+    async function handleElementMoved(move) {
+        console.log('[PreviewDrag] Element moved:', move);
 
-        const source    = data.sourceElement;
-        const target    = data.targetElement;
-        const position  = data.position;        // 'before', 'after' or 'inside-end' (the last child)
-        const isUndoRedo      = !!data.isUndoRedo;
-        const undoRedoAction  = data.undoRedoAction; // 'undo' or 'redo'
-
-        if (!source || !target || !source.struct || !source.node || !target.node) {
-            console.error('[PreviewDrag] Invalid move data:', { source, target, position });
+        // A structure's own root has an empty node: it neither moves nor takes an element beside it.
+        if (!move.source || !move.target) {
+            console.error('[PreviewDrag] Invalid move data:', move);
             showError(QSPanelWords.t('preview.elementMoveInvalid'));
-            sendToIframe('rollbackDrag', {});
-            return;
+            return { saved: false };
         }
 
-        const structInfo = parseStruct(source.struct);
+        const structInfo = parseStruct(move.struct);
         if (!structInfo || !structInfo.type) {
             showError(QSPanelWords.t('preview.invalidStructureType'));
-            sendToIframe('rollbackDrag', {});
-            return;
+            return { saved: false };
         }
 
         try {
             const params = {
                 type:         structInfo.type,
-                sourceNodeId: source.node,
-                targetNodeId: target.node,
-                position:     position
+                sourceNodeId: move.source,
+                targetNodeId: move.target,
+                position:     move.position     // 'before', 'after' or 'inside-end' (the last child)
             };
             if (structInfo.name) {
                 params.name = structInfo.name;
@@ -119,65 +110,31 @@
                     result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.elementMoveFailed')
                 );
             }
-
-            // DOM is already correct — ask iframe to reindex all node IDs for this struct
-            sendToIframe('reindexNodes', { struct: source.struct });
-
-            // Highlight the moved element after reindex
-            setTimeout(() => {
-                const iframeEl = window.PreviewState?.getIframe();
-                const iframeDoc = iframeEl
-                    ? (iframeEl.contentDocument || iframeEl.contentWindow?.document)
-                    : null;
-
-                const newNodeId = result.data?.data?.newNodeId;
-                const highlightSelector = newNodeId
-                    ? `[data-qs-struct="${source.struct}"][data-qs-node="${newNodeId}"], ` +
-                      `[data-qs-struct="${source.struct}"] [data-qs-node="${newNodeId}"]`
-                    : null;
-
-                const sourceEl = (highlightSelector && iframeDoc)
-                    ? iframeDoc.querySelector(highlightSelector)
-                    : null;
-
-                if (sourceEl) {
-                    sourceEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    sourceEl.style.outline       = '3px solid var(--primary, #3b82f6)';
-                    sourceEl.style.outlineOffset = '2px';
-                    setTimeout(() => {
-                        sourceEl.style.outline       = '';
-                        sourceEl.style.outlineOffset = '';
-                    }, 1500);
-                }
-            }, 50);
-
-            showToast(
-                isUndoRedo
-                    ? (undoRedoAction === 'undo' ? QSPanelWords.t('preview.elementMoveUndone') : QSPanelWords.t('preview.elementMoveRedone'))
-                    : QSPanelWords.t('preview.elementMoved'),
-                'success'
-            );
-            console.log('[PreviewDrag] Move saved successfully');
-
-            // Live data: what the element shows is its repeat's first entry, which only the server knows.
-            if (data.repeatScopeChanged) window.PreviewState?.reloadPreview();
-
         } catch (error) {
             console.error('[PreviewDrag] Move error:', error);
             showError(error.message);
-            if (isUndoRedo) {
-                sendToIframe(undoRedoAction === 'undo' ? 'dragRedo' : 'dragUndo', {});
-            } else {
-                sendToIframe('rollbackDrag', {});
-            }
+            return { saved: false };
         }
+
+        showToast(
+            move.move === 'undo' ? QSPanelWords.t('preview.elementMoveUndone')
+                : move.move === 'redo' ? QSPanelWords.t('preview.elementMoveRedone')
+                    : QSPanelWords.t('preview.elementMoved'),
+            'success'
+        );
+        console.log('[PreviewDrag] Move saved successfully');
+
+        // Live data: what the element shows is its repeat's first entry, which only the server knows.
+        if (move.repeatScopeChanged) window.PreviewState?.reloadPreview();
+
+        return { saved: true };
     }
 
     // ==================== Mode Enter ====================
 
     /**
-     * Reset drag UI to its default state.
-     * Called by preview.js when setMode('drag') is invoked.
+     * Reset drag UI to its default state: called by preview.js when setMode('drag') is invoked, and
+     * when a page starts in the tool.
      */
     function onModeEnter() {
         if (dragDefault) dragDefault.style.display = '';
@@ -186,88 +143,61 @@
         if (dragLockBtn) dragLockBtn.classList.remove('preview-sidebar-tool-option--active');
     }
 
-    // ==================== Iframe Message Handling ====================
+    // ==================== What the Page Says ====================
 
-    const DRAG_ACTIONS = new Set([
-        'elementMoved',
-        'dragStarted',
-        'dragElementSelected',
-        'dragElementLocked',
-        'dragElementUnlocked',
-        'dragElementDeselected',
-        'dragStackUpdate',
-        'dragModeReady'
-    ]);
-
-    /**
-     * Handle a postMessage from the preview iframe.
-     * @returns {boolean} true if the message was consumed, false otherwise.
-     */
-    function handleMessage(data) {
-        if (!DRAG_ACTIONS.has(data.action)) return false;
-
-        switch (data.action) {
-
-            case 'elementMoved':
-                handleElementMoved(data);
-                return true;
-
-            case 'dragStarted':
-                if (showContextualInfoFn) showContextualInfoFn(data);
-                return true;
-
-            case 'dragElementSelected':
-                if (dragDefault) dragDefault.style.display = 'none';
-                if (dragInfo)    dragInfo.style.display    = '';
-                if (dragNavParent) dragNavParent.disabled  = !data.hasParent;
-                if (dragNavPrev)   dragNavPrev.disabled    = !data.hasPrevSibling;
-                if (dragNavNext)   dragNavNext.disabled    = !data.hasNextSibling;
-                if (dragNavChild)  dragNavChild.disabled   = !data.hasChildren;
-                if (dragLockBtn)   dragLockBtn.classList.remove('preview-sidebar-tool-option--active');
-                if (dragHint)      dragHint.textContent    = QSPanelWords.t('preview.dragSelectHint');
-                if (updateGlobalElementInfoFn) updateGlobalElementInfoFn(data);
-                return true;
-
-            case 'dragElementLocked':
-                if (dragLockBtn) dragLockBtn.classList.toggle('preview-sidebar-tool-option--active', !!data.persistent);
-                if (dragHint)    dragHint.textContent = QSPanelWords.t('preview.dragLockedHint');
-                // Disable nav buttons while element is locked
-                if (dragNavParent) dragNavParent.disabled = true;
-                if (dragNavPrev)   dragNavPrev.disabled   = true;
-                if (dragNavNext)   dragNavNext.disabled   = true;
-                if (dragNavChild)  dragNavChild.disabled  = true;
-                return true;
-
-            case 'dragElementUnlocked':
-                if (dragLockBtn) dragLockBtn.classList.remove('preview-sidebar-tool-option--active');
-                if (dragHint)    dragHint.textContent      = QSPanelWords.t('preview.dragSelectHint');
-                if (dragNavParent) dragNavParent.disabled  = !data.hasParent;
-                if (dragNavPrev)   dragNavPrev.disabled    = !data.hasPrevSibling;
-                if (dragNavNext)   dragNavNext.disabled    = !data.hasNextSibling;
-                if (dragNavChild)  dragNavChild.disabled   = !data.hasChildren;
-                return true;
-
-            case 'dragElementDeselected':
-                if (dragLockBtn) dragLockBtn.classList.remove('preview-sidebar-tool-option--active');
-                if (dragHint)    dragHint.textContent = QSPanelWords.t('preview.dragSelectHint');
-                if (dragDefault) dragDefault.style.display = '';
-                if (dragInfo)    dragInfo.style.display    = 'none';
-                return true;
-
-            case 'dragStackUpdate':
-                if (dragUndoBtn) dragUndoBtn.disabled = (data.undoCount === 0);
-                if (dragRedoBtn) dragRedoBtn.disabled = (data.redoCount === 0);
-                return true;
-
-            case 'dragModeReady':
-                if (dragUndoBtn) dragUndoBtn.disabled = (data.undoCount === 0);
-                if (dragRedoBtn) dragRedoBtn.disabled = (data.redoCount === 0);
-                onModeEnter(); // a frame drawn again holds no selection and no lock
-                return true;
-        }
-
-        return false;
+    /** The four navigation buttons: each open when the element has somewhere to go that way. */
+    function offerNavigation(place) {
+        if (dragNavParent) dragNavParent.disabled = !place.hasParent;
+        if (dragNavPrev)   dragNavPrev.disabled   = !place.hasPrevSibling;
+        if (dragNavNext)   dragNavNext.disabled   = !place.hasNextSibling;
+        if (dragNavChild)  dragNavChild.disabled  = !place.hasChildren;
     }
+
+    /** Undo and Redo: each open when the page holds a move for it. */
+    function offerHistory(history) {
+        if (dragUndoBtn) dragUndoBtn.disabled = (history.undoCount === 0);
+        if (dragRedoBtn) dragRedoBtn.disabled = (history.redoCount === 0);
+    }
+
+    /** No element locked: the lock button off, and the hint that goes with it. */
+    function showUnlocked() {
+        if (dragLockBtn) dragLockBtn.classList.remove('preview-sidebar-tool-option--active');
+        if (dragHint)    dragHint.textContent = QSPanelWords.t('preview.dragSelectHint');
+    }
+
+    EditorBridge.on('elementMoved', handleElementMoved);
+
+    EditorBridge.on('dragStarted', function (element) {
+        if (showContextualInfoFn) showContextualInfoFn(element);
+    });
+
+    EditorBridge.on('dragElementSelected', function (element) {
+        if (dragDefault) dragDefault.style.display = 'none';
+        if (dragInfo)    dragInfo.style.display    = '';
+        offerNavigation(element);
+        showUnlocked();
+        if (updateGlobalElementInfoFn) updateGlobalElementInfoFn(element);
+    });
+
+    EditorBridge.on('dragElementLocked', function (lock) {
+        if (dragLockBtn) dragLockBtn.classList.toggle('preview-sidebar-tool-option--active', lock.persistent);
+        if (dragHint)    dragHint.textContent = QSPanelWords.t('preview.dragLockedHint');
+        offerNavigation({}); // a locked element stays the one selected
+    });
+
+    EditorBridge.on('dragElementUnlocked', function (place) {
+        showUnlocked();
+        offerNavigation(place);
+    });
+
+    EditorBridge.on('dragElementDeselected', onModeEnter);
+
+    EditorBridge.on('dragStackUpdate', offerHistory);
+
+    EditorBridge.on('dragModeReady', function (history) {
+        offerHistory(history);
+        onModeEnter(); // a page that starts holds no selection and no lock
+    });
 
     // ==================== Keyboard Handling ====================
 
@@ -278,12 +208,12 @@
     function handleKeydown(e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
             e.preventDefault();
-            sendToIframe('dragUndo', {});
+            EditorBridge.send('dragUndo');
             return true;
         }
         if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
             e.preventDefault();
-            sendToIframe('dragRedo', {});
+            EditorBridge.send('dragRedo');
             return true;
         }
         return false;
@@ -304,14 +234,14 @@
         dragNavNext   = document.getElementById('ctx-drag-nav-next');
         dragNavChild  = document.getElementById('ctx-drag-nav-child');
 
-        // Bind toolbar button events (forward to iframe)
-        if (dragLockBtn) dragLockBtn.addEventListener('click', function () { sendToIframe('dragToggleLock', {}); });
-        if (dragUndoBtn) dragUndoBtn.addEventListener('click', function () { sendToIframe('dragUndo', {}); });
-        if (dragRedoBtn) dragRedoBtn.addEventListener('click', function () { sendToIframe('dragRedo', {}); });
-        if (dragNavParent) dragNavParent.addEventListener('click', function () { sendToIframe('dragNavParent', {}); });
-        if (dragNavPrev)   dragNavPrev.addEventListener('click',   function () { sendToIframe('dragNavPrev', {}); });
-        if (dragNavNext)   dragNavNext.addEventListener('click',   function () { sendToIframe('dragNavNext', {}); });
-        if (dragNavChild)  dragNavChild.addEventListener('click',  function () { sendToIframe('dragNavChild', {}); });
+        // Bind toolbar button events (forwarded to the page)
+        if (dragLockBtn) dragLockBtn.addEventListener('click', function () { EditorBridge.send('dragToggleLock'); });
+        if (dragUndoBtn) dragUndoBtn.addEventListener('click', function () { EditorBridge.send('dragUndo'); });
+        if (dragRedoBtn) dragRedoBtn.addEventListener('click', function () { EditorBridge.send('dragRedo'); });
+        if (dragNavParent) dragNavParent.addEventListener('click', function () { EditorBridge.send('dragNavParent'); });
+        if (dragNavPrev)   dragNavPrev.addEventListener('click',   function () { EditorBridge.send('dragNavPrev'); });
+        if (dragNavNext)   dragNavNext.addEventListener('click',   function () { EditorBridge.send('dragNavNext'); });
+        if (dragNavChild)  dragNavChild.addEventListener('click',  function () { EditorBridge.send('dragNavChild'); });
 
         console.log('[PreviewDrag] Initialized');
     }
@@ -321,7 +251,6 @@
     window.PreviewDrag = {
         init: init,
         onModeEnter: onModeEnter,
-        handleMessage: handleMessage,
         handleKeydown: handleKeydown,
 
         // Dependency injection — called by preview.js during its init

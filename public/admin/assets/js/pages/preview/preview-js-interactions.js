@@ -5,6 +5,8 @@
  * Dependencies:
  * - QSPanelWords (core/panel-words.js): its words, the `preview` and `common` sections
  *   preview-config.php and layout.php hand it
+ * - EditorBridge (core/editor-bridge.js): the page's data- attribute names (facts), and
+ *   clearJsSelection sent to it
  */
 (function() {
     'use strict';
@@ -149,7 +151,6 @@
 
     // Callback references for cross-module communication
     let showToastFn = null;
-    let sendToIframeFn = null;
     let reloadPreviewFn = null;
     let getSelectorsLoadedFn = null;
     let loadSelectorsDataFn = null;
@@ -553,11 +554,6 @@
             await loadSelectorsDataFn();
         }
         
-        // Request page structure classes from iframe
-        if (sendToIframeFn) {
-            sendToIframeFn('getPageClasses', {});
-        }
-        
         // Fetch interactions from API
         await loadInteractions();
     }
@@ -579,10 +575,8 @@
         if (addForm) addForm.style.display = 'none';
         if (actions) actions.style.display = '';
         
-        // Clear selection in iframe
-        if (sendToIframeFn) {
-            sendToIframeFn('clearJsSelection', {});
-        }
+        // Clear selection in the page
+        EditorBridge.send('clearJsSelection');
     }
 
     // ==================== Load Interactions ====================
@@ -3159,9 +3153,8 @@
      */
     function stripPseudoFromSelector(sel) {
         if (!sel || typeof sel !== 'string') return sel;
-        // Remove ::pseudo-element first, then :pseudo-class
-        // Split on first : that's not part of an escaped sequence
-        return sel.replace(/::?[a-zA-Z-]+(\([^)]*\))?/g, '').trim() || sel;
+        // Every ::pseudo-element and :pseudo-class goes; an escaped character (`.md\:flex`) is the name's own and stays
+        return sel.replace(/(\\.)|::?[a-zA-Z-]+(\([^)]*\))?/g, (found, escaped) => escaped || '').trim() || sel;
     }
 
     /**
@@ -3214,8 +3207,12 @@
 
         // ---- Token-mode helpers ----
         function isSelectorPart(part) { return /^[.#> ]/.test(part); }
+        /** A list cut at each comma but an escaped one, which is a name's own (a field holds no line break). */
+        function cutAtCommas(str) {
+            return str.replace(/(\\.)|,/g, (found, escaped) => escaped || '\n').split('\n');
+        }
         function parseSelectorList(str) {
-            return (str || '').split(',').map(s => s.trim()).filter(Boolean);
+            return cutAtCommas(str || '').map(s => s.trim()).filter(Boolean);
         }
         function isSelectorListValue(str) {
             const parts = parseSelectorList(str);
@@ -3279,6 +3276,8 @@
             const items = [];
             const categorizedSelectors = getCategorizedSelectorsFn ? getCategorizedSelectorsFn() : { ids: [], classes: [], tags: [] };
             const pageStructureClasses = getPageStructureClassesFn ? getPageStructureClassesFn() : [];
+            // An option's value is a selector as the runtime's querySelector() takes it; its words, the same as a person reads it
+            const { classSelector, readableSelector } = PreviewState.utils;
             
             if (inputType === 'selector') {
                 const seenValues = new Set();
@@ -3289,15 +3288,15 @@
                 (categorizedSelectors.ids || []).forEach(s => {
                     var clean = stripPseudoFromSelector(s.selector);
                     if (clean && !seenValues.has(clean)) {
-                        items.push({ value: clean, label: clean, type: 'id' });
+                        items.push({ value: clean, label: readableSelector(clean), type: 'id' });
                         seenValues.add(clean);
                     }
                 });
                 
                 pageStructureClasses.forEach(cls => {
-                    const selector = '.' + cls;
+                    const selector = classSelector(cls);
                     if (!seenValues.has(selector)) {
-                        items.push({ value: selector, label: selector, type: 'dom' });
+                        items.push({ value: selector, label: '.' + cls, type: 'dom' });
                         seenValues.add(selector);
                     }
                 });
@@ -3305,7 +3304,7 @@
                 (categorizedSelectors.classes || []).forEach(s => {
                     var clean = stripPseudoFromSelector(s.selector);
                     if (clean && !seenValues.has(clean)) {
-                        items.push({ value: clean, label: clean + ' (CSS)', type: 'class' });
+                        items.push({ value: clean, label: readableSelector(clean) + ' (CSS)', type: 'class' });
                         seenValues.add(clean);
                     }
                 });
@@ -3335,7 +3334,7 @@
                 
                 (categorizedSelectors.classes || []).forEach(s => {
                     var clean = stripPseudoFromSelector(s.selector);
-                    const className = (clean || s.selector).replace(/^\./, '');
+                    const className = readableSelector(clean || s.selector).replace(/^\./, '');
                     if (!seenClasses.has(className)) {
                         items.push({ value: className, label: className + ' (CSS)', type: 'class' });
                         seenClasses.add(className);
@@ -3345,15 +3344,15 @@
                 // Suggestions for QS.filter's matchAttr arg.
                 // 1) Special textContent entry (the default).
                 // 2) Child CSS selectors (.class / #id) — match a child's text.
-                // 3) data-* attributes discovered in the iframe DOM.
+                // 3) data-* attributes the page's elements carry.
                 const seenValues = new Set();
                 items.push({ value: 'textContent', label: QSPanelWords.t('preview.matchTargetFullText'), type: 'special' });
                 seenValues.add('textContent');
                 
                 pageStructureClasses.forEach(cls => {
-                    const sel = '.' + cls;
+                    const sel = classSelector(cls);
                     if (!seenValues.has(sel)) {
-                        items.push({ value: sel, label: QSPanelWords.t('preview.matchTargetChildText', { selector: sel }), type: 'dom' });
+                        items.push({ value: sel, label: QSPanelWords.t('preview.matchTargetChildText', { selector: '.' + cls }), type: 'dom' });
                         seenValues.add(sel);
                     }
                 });
@@ -3361,7 +3360,7 @@
                 (categorizedSelectors.ids || []).forEach(s => {
                     var clean = stripPseudoFromSelector(s.selector);
                     if (clean && !seenValues.has(clean)) {
-                        items.push({ value: clean, label: QSPanelWords.t('preview.matchTargetChildText', { selector: clean }), type: 'id' });
+                        items.push({ value: clean, label: QSPanelWords.t('preview.matchTargetChildText', { selector: readableSelector(clean) }), type: 'id' });
                         seenValues.add(clean);
                     }
                 });
@@ -3369,32 +3368,18 @@
                 (categorizedSelectors.classes || []).forEach(s => {
                     var clean = stripPseudoFromSelector(s.selector);
                     if (clean && !seenValues.has(clean)) {
-                        items.push({ value: clean, label: QSPanelWords.t('preview.matchTargetChildText', { selector: clean }), type: 'class' });
+                        items.push({ value: clean, label: QSPanelWords.t('preview.matchTargetChildText', { selector: readableSelector(clean) }), type: 'class' });
                         seenValues.add(clean);
                     }
                 });
                 
-                // Collect data-* attribute names from the iframe DOM (skip qs-internal ones).
-                try {
-                    const iframe = document.getElementById('preview-iframe');
-                    const iframeDoc = iframe && (iframe.contentDocument || iframe.contentWindow?.document);
-                    if (iframeDoc) {
-                        const dataAttrs = new Set();
-                        iframeDoc.querySelectorAll('[data-qs-node]').forEach(el => {
-                            for (const a of el.attributes) {
-                                if (a.name.startsWith('data-') && !a.name.startsWith('data-qs-')) {
-                                    dataAttrs.add(a.name);
-                                }
-                            }
-                        });
-                        Array.from(dataAttrs).sort().forEach(name => {
-                            if (!seenValues.has(name)) {
-                                items.push({ value: name, label: QSPanelWords.t('preview.matchTargetAttribute', { name: name }), type: 'attr' });
-                                seenValues.add(name);
-                            }
-                        });
+                // The names the page gave, sorted, the engine's own (data-qs-*) left out.
+                EditorBridge.facts().dataAttributes.forEach(name => {
+                    if (!seenValues.has(name)) {
+                        items.push({ value: name, label: QSPanelWords.t('preview.matchTargetAttribute', { name: name }), type: 'attr' });
+                        seenValues.add(name);
                     }
-                } catch (e) { /* iframe inaccessible — skip */ }
+                });
             }
             
             return items;
@@ -3563,7 +3548,7 @@
                 // If user typed a comma, commit-and-continue: split, push valid
                 // selector parts to chips, keep the trailing fragment in buffer.
                 if (typingInput.value.indexOf(',') !== -1) {
-                    const segs = typingInput.value.split(',');
+                    const segs = cutAtCommas(typingInput.value);
                     const trailing = segs.pop();
                     segs.map(s => s.trim()).filter(Boolean).forEach(s => pushChip(s));
                     typingInput.value = trailing;
@@ -6290,25 +6275,26 @@
             var seen = new Set();
             var categorized = getCategorizedSelectorsFn ? getCategorizedSelectorsFn() : { ids: [], classes: [], tags: [] };
             var pageClasses = getPageStructureClassesFn ? getPageStructureClassesFn() : [];
+            var readableSelector = PreviewState.utils.readableSelector;
             
             (categorized.ids || []).forEach(function(s) {
                 var clean = stripPseudoFromSelector(s.selector);
                 if (clean && !seen.has(clean)) {
-                    items.push({ value: clean, label: clean, type: 'id' });
+                    items.push({ value: clean, label: readableSelector(clean), type: 'id' });
                     seen.add(clean);
                 }
             });
             pageClasses.forEach(function(cls) {
-                var sel = '.' + cls;
+                var sel = PreviewState.utils.classSelector(cls);
                 if (!seen.has(sel)) {
-                    items.push({ value: sel, label: sel, type: 'dom' });
+                    items.push({ value: sel, label: '.' + cls, type: 'dom' });
                     seen.add(sel);
                 }
             });
             (categorized.classes || []).forEach(function(s) {
                 var clean = stripPseudoFromSelector(s.selector);
                 if (clean && !seen.has(clean)) {
-                    items.push({ value: clean, label: clean, type: 'class' });
+                    items.push({ value: clean, label: readableSelector(clean), type: 'class' });
                     seen.add(clean);
                 }
             });
@@ -6783,7 +6769,6 @@
         
         // Callback setters
         setShowToast: function(fn) { showToastFn = fn; },
-        setSendToIframe: function(fn) { sendToIframeFn = fn; },
         setReloadPreview: function(fn) { reloadPreviewFn = fn; },
         setGetSelectorsLoaded: function(fn) { getSelectorsLoadedFn = fn; },
         setLoadSelectorsData: function(fn) { loadSelectorsDataFn = fn; },

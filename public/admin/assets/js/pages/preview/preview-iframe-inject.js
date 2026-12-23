@@ -1,24 +1,148 @@
 /**
- * QuickSite Visual Editor - Iframe Overlay Script
- * 
- * This script is injected into the preview iframe to enable:
- * - Element selection and highlighting
- * - Drag-and-drop reordering
- * - Text editing
- * - Style mode selection
- * - JS mode interaction detection
- * - Navigation (parent/sibling/child)
- * 
- * Communication with parent window via postMessage.
+ * QuickSite Visual Editor — the editor's part inside the page its frame shows: the outlines, a selection, a move, a text
+ * edited in place, and what the panel asks the page or has it show.
+ *
+ * The page loads it itself. In the editor's version of a page (`_editor=1`) the server writes three tags in the <head>
+ * (qs_surface_b_editor_tags(), surfaceB.php): this script's names the panel. It runs before anything of the page is drawn,
+ * so no link is followed before the editor has its hands on them. The panel never reaches into the page: the two exchange
+ * messages, whose one shape, whose start and whose checks are written in core/editor-bridge.js, the panel's side.
+ *
+ * It obeys its own parent, at the panel's origin, the types of HANDLERS and the modes of MODES, and nothing else. In a tab of
+ * its own it has no parent and does nothing. It shares the page with the site's own scripts, which can hear what it hears and
+ * say what it says: it is told nothing a reader of the page may not know, and it writes no word of the site in the console.
  */
 (function() {
     'use strict';
-    
-    console.log('[QuickSite] Overlay script loaded');
-    
-    // Security: parent (admin) and this iframe (preview) are same-origin.
-    // Use the explicit origin for every postMessage instead of '*'.
-    const ALLOWED_ORIGIN = window.location.origin;
+
+    if (window.parent === window) return;
+
+    // ===== THE CHANNEL =====
+
+    const CHANNEL = 'editor';
+    const VERSION = 1;
+    /** The panel's origin, from an address the server wrote on this script's own tag. */
+    const PANEL_ORIGIN = new URL(document.currentScript.getAttribute('data-qs-panel'), window.location.href).origin;
+    /** This page's own mark: the panel tells one page from the next by it. */
+    const PAGE = Array.from(window.crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('');
+    const MODES = new Set(['select', 'drag', 'text', 'style', 'js', 'add', 'translation']);
+
+    let epoch = null;           // the panel's number for this page, from its hello; nothing but `ready` is said before
+    let loaded = false;         // the page has loaded: it may say it is ready
+    let lastId = 0;
+    const waiting = new Map();  // this page's questions with no answer yet: id -> resolve
+
+    function post(type, data, more) {
+        if (epoch === null && type !== 'ready') return;
+        window.parent.postMessage(
+            Object.assign({ qs: CHANNEL, v: VERSION, epoch: epoch, type: type, data: data === undefined ? {} : data }, more), PANEL_ORIGIN);
+    }
+
+    /** Asks the panel: its answer, or null when it refused, or when none came in `ms` (no limit without it). */
+    function ask(type, data, ms) {
+        const id = ++lastId;
+        return new Promise(function(resolve) {
+            waiting.set(id, resolve);
+            if (ms) setTimeout(function() { settle(id, null); }, ms);
+            post(type, data, { id: id });
+        });
+    }
+
+    function settle(id, answer) {
+        const resolve = waiting.get(id);
+        waiting.delete(id);
+        if (resolve) resolve(answer);
+    }
+
+    /**
+     * What the panel may say. A handler takes the fields of its type; what it returns is the answer to a question (ANSWERS in
+     * the bridge says its fields), and nobody reads it after an order.
+     */
+    const HANDLERS = {
+        hello: start,
+        setMode: d => setMode(d.mode),
+        // The selection
+        clearSelection: clearSelection,
+        selectNode: d => selectByNode(d.struct, d.node),
+        describeNode: function(d) {
+            const el = findNode(d.struct, d.node);
+            return { element: el ? getElementInfo(el) : null };
+        },
+        revealNode: function(d) {
+            const el = document.querySelector(qsNodeSel(d.struct, d.node));
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
+        // The frame just got shorter: what is selected comes back into view
+        revealSelection: function() {
+            if (selectedElement) selectedElement.scrollIntoView({ block: 'nearest' });
+        },
+        navigateToParent: d => navigateToParent(d.struct, d.node),
+        navigateToPrevSibling: d => navigateToPrevSibling(d.struct, d.node),
+        navigateToNextSibling: d => navigateToNextSibling(d.struct, d.node),
+        navigateToFirstChild: d => navigateToFirstChild(d.struct, d.node),
+        clearJsSelection: clearJsSelection,
+        clearStyleSelection: clearStyleSelection,
+        highlightBySelector: d => highlightBySelector(d.selector),
+        selectBySelector: d => selectBySelector(d.selector),
+        clearSelectorHighlight: clearSelectorHighlight,
+        countMatches: d => ({ count: countMatches(d.selector) }),
+        // The page follows its structure, saved already: whether it could show the change. Not shown, the panel loads it again.
+        insertNode: d => ({ shown: insertNodeIntoDom(d.struct, d.targetNode, d.position, d.html, d.newNodeId, d.movedText || 0) }),
+        updateNode: d => ({ shown: updateNodeInDom(d.struct, d.nodeId, d.html) }),
+        duplicateNode: d => ({ shown: duplicateNodeInDom(d.struct, d.sourceNodeId, d.newNodeId, d.html) }),
+        // emptied: the structure's last element is gone, and only the server draws an empty structure's placeholder
+        removeNode: function(d) {
+            const shown = removeNodeFromDom(d.struct, d.nodeId);
+            return { shown: shown, emptied: shown && !document.querySelector(qsStructSel(d.struct)) };
+        },
+        showStruct: d => ({ found: toggleStructVisibility(d.struct, true) }),
+        hideStruct: d => ({ found: toggleStructVisibility(d.struct, false) }),
+        showConsent: d => showConsent(d.which, d.show),
+        showWord: d => showSavedWord(d.key, d.word),
+        markRepeats: d => markRepeats(d.words),
+        // Move
+        dragToggleLock: toggleDragLockPersistent,
+        dragUndo: () => inTurn(dragUndoMove),
+        dragRedo: () => inTurn(dragRedoMove),
+        dragNavParent: dragNavigateParent,
+        dragNavPrev: dragNavigatePrevSibling,
+        dragNavNext: dragNavigateNextSibling,
+        dragNavChild: dragNavigateChild,
+        // The site's look
+        setTheme: d => setTheme(d.mode),
+        liveStyle: d => showPreview(d.slot, d.css),
+        reloadStylesheet: () => ({ found: reloadStylesheet() }),
+        variableValues: d => ({ values: variableValues(d.names) }),
+        previewState: d => ({ count: previewState(d.selector, d.declarations, d.ms) }),
+        playKeyframe: d => playKeyframe(d),
+        stopKeyframe: stopKeyframe,
+        reload: () => window.location.reload(),
+    };
+
+    window.addEventListener('message', function(e) {
+        if (e.source !== window.parent || e.origin !== PANEL_ORIGIN) return;
+        const message = e.data;
+        if (!message || typeof message !== 'object' || message.qs !== CHANNEL || message.v !== VERSION) return;
+        if (message.type === 'ping') {
+            if (loaded) sayReady();
+            return;
+        }
+        if (message.type === 'hello') epoch = message.epoch;
+        else if (message.epoch !== epoch) return;
+        if (message.type === 'answer') {
+            settle(message.re, message.data);
+            return;
+        }
+        if (!Object.prototype.hasOwnProperty.call(HANDLERS, message.type)) return;
+        let answer = null;
+        try {
+            answer = HANDLERS[message.type](message.data || {}) || {};
+        } catch (err) {
+            console.error('[QuickSite] ' + message.type + ' failed:', err);
+        }
+        if (Number.isInteger(message.id)) post('answer', answer, { re: message.id });
+    });
+
+    // ===== THE PAGE =====
 
     // Every class this script adds to the page's elements: a hover, the selection's outline, an
     // empty element's hint, a drag's states. A selection reports the author's classes only, so
@@ -32,6 +156,9 @@
         'qs-selector-selected', 'qs-style-selected', 'qs-styleable', 'qs-text-editable', 'qs-text-editing'
     ]);
     
+    /** A class, an id or a name the panel takes: the bridge's own shape of one. Any other is shown, never handed for use. */
+    const NAME = /^[^\s\p{Cc}"'`<>{}\\;&]{1,100}$/u;
+
     // Safe attribute-selector helper: CSS.escape() guards against quotes
     // or special chars sneaking into struct/nodeId values used in selectors.
     function qsAttr(name, value) {
@@ -44,7 +171,15 @@
         return qsAttr('data-qs-struct', struct);
     }
     
-    let currentMode = 'select';
+    /** The element of a node: marked with both, else the node inside an element of the structure. */
+    function findNode(struct, node) {
+        const direct = document.querySelector(qsNodeSel(struct, node));
+        if (direct) return direct;
+        const holder = document.querySelector(qsStructSel(struct));
+        return holder ? holder.querySelector(qsAttr('data-qs-node', node)) : null;
+    }
+
+    let currentMode = null;     // the tool in use, one of MODES; none before the panel's hello
     let hoveredElement = null;
     let selectedElement = null;
     
@@ -56,8 +191,6 @@
     let dropTarget = null;
     let dropPosition = null; // 'before', 'after', or 'inside'
     let dragGhost = null;
-    let dragOriginalParent = null;
-    let dragOriginalNextSibling = null;
     let dragStartX = 0;
     let dragStartY = 0;
     let dragThreshold = 5; // pixels before drag actually starts
@@ -76,17 +209,15 @@
     let dragRedoStack = [];
     
     // Text edit state. A translated text is edited as its word: the sentence the element shows, written back
-    // with its markers by QSTextMarkers (core/text-markers.js, injected beside this script); its list and the
-    // elements that show no formatting come from the panel with each setMode (TagRegistry's TAG_INFO).
+    // with its markers by QSTextMarkers (core/text-markers.js, which the page loads beside this script); its list and the
+    // elements that show no formatting come from the panel's hello (TagRegistry's TAG_INFO).
     let editingElement = null;
     let editingTextKey = null;
     let originalNodes = null;   // the element's nodes when the edit started: Escape and an unchanged save put them back
     let originalWord = null;    // the word they write
+    let wordPending = false;    // the panel has been asked for the word as stored: nothing is typed until it comes
     let textMarkers = null;     // { name: 'pair' | 'void' }
     let plainTextTags = [];
-    // The words of the language shown, by key, as they are stored (placeholders unfilled), sent by the panel with text
-    // mode: an edited text starts from its stored word, never from the page's drawing of it. Null until sent.
-    let storedWords = null;
     
     // Elements to ignore
     const ignoreTags = ['SCRIPT', 'STYLE', 'META', 'LINK', 'NOSCRIPT', 'BR', 'HR', 'HTML', 'HEAD'];
@@ -109,149 +240,244 @@
         + ' cursor: pointer; }';
     document.head.appendChild(emptyHintStyle);
     
-    // Listen for messages from admin
-    window.addEventListener('message', function(e) {
-        // Security: reject messages from any other origin (admin is same-origin)
-        if (e.origin !== ALLOWED_ORIGIN) return;
-        if (e.data && e.data.source === 'quicksite-admin') {
-            console.log('[QuickSite] Received message:', e.data.action);
-            if (e.data.action === 'setMode') {
-                if (e.data.textMarkers) textMarkers = e.data.textMarkers;
-                if (Array.isArray(e.data.plainTextTags)) plainTextTags = e.data.plainTextTags;
-                setMode(e.data.mode);
-            }
-            if (e.data.action === 'storedWords') {
-                storedWords = e.data.words && typeof e.data.words === 'object' ? e.data.words : null;
-            }
-            if (e.data.action === 'clearSelection') {
-                clearSelection();
-            }
-            if (e.data.action === 'highlightNode') {
-                highlightByNode(e.data.struct, e.data.node);
-            }
-            if (e.data.action === 'selectNode') {
-                selectByNode(e.data.struct, e.data.node);
-            }
-            if (e.data.action === 'revealNode') {
-                const revealed = document.querySelector(qsNodeSel(e.data.struct, e.data.node));
-                if (revealed) revealed.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            if (e.data.action === 'insertNode') {
-                insertNodeIntoDom(e.data.struct, e.data.targetNode, e.data.position, e.data.html, e.data.newNodeId, e.data.movedText || 0);
-            }
-            if (e.data.action === 'updateNode') {
-                updateNodeInDom(e.data.struct, e.data.nodeId, e.data.html);
-            }
-            if (e.data.action === 'removeNode') {
-                removeNodeFromDom(e.data.struct, e.data.nodeId);
-            }
-            if (e.data.action === 'duplicateNode') {
-                duplicateNodeInDom(e.data.struct, e.data.sourceNodeId, e.data.newNodeId, e.data.html);
-            }
-            if (e.data.action === 'rollbackDrag') {
-                rollbackDrag();
-            }
-            if (e.data.action === 'reindexNodes') {
-                reindexAllNodes(e.data.struct);
-            }
-            // The frame just got shorter: what is selected comes back into view
-            if (e.data.action === 'revealSelection' && selectedElement) {
-                selectedElement.scrollIntoView({ block: 'nearest' });
-            }
-            // Drag tool options from parent
-            if (e.data.action === 'dragToggleLock') {
-                toggleDragLockPersistent();
-            }
-            if (e.data.action === 'dragUndo') {
-                dragUndoMove();
-            }
-            if (e.data.action === 'dragRedo') {
-                dragRedoMove();
-            }
-            // Drag navigation from parent buttons
-            if (e.data.action === 'dragNavParent') {
-                dragNavigateParent();
-            }
-            if (e.data.action === 'dragNavPrev') {
-                dragNavigatePrevSibling();
-            }
-            if (e.data.action === 'dragNavNext') {
-                dragNavigateNextSibling();
-            }
-            if (e.data.action === 'dragNavChild') {
-                dragNavigateChild();
-            }
-            if (e.data.action === 'showStruct') {
-                toggleStructVisibility(e.data.struct, true);
-            }
-            if (e.data.action === 'hideStruct') {
-                toggleStructVisibility(e.data.struct, false);
-            }
-            if (e.data.action === 'clearStyleSelection') {
-                clearStyleSelection();
-            }
-            if (e.data.action === 'applyLiveStyle') {
-                applyLiveStyle(e.data.struct, e.data.nodeId, e.data.property, e.data.value);
-            }
-            // Selector-based highlighting
-            if (e.data.action === 'highlightBySelector') {
-                highlightBySelector(e.data.selector);
-            }
-            if (e.data.action === 'selectBySelector') {
-                selectBySelector(e.data.selector);
-            }
-            if (e.data.action === 'clearSelectorHighlight') {
-                clearSelectorHighlight();
-            }
-            // JS Mode: Get all classes from DOM
-            if (e.data.action === 'getPageClasses') {
-                getPageClasses();
-            }
-            // Navigation handlers
-            if (e.data.action === 'navigateToParent') {
-                navigateToParent(e.data.struct, e.data.node);
-            }
-            if (e.data.action === 'navigateToPrevSibling') {
-                navigateToPrevSibling(e.data.struct, e.data.node);
-            }
-            if (e.data.action === 'navigateToNextSibling') {
-                navigateToNextSibling(e.data.struct, e.data.node);
-            }
-            if (e.data.action === 'navigateToFirstChild') {
-                navigateToFirstChild(e.data.struct, e.data.node);
-            }
-        }
-    });
-    
-    // Get all unique CSS classes from the current page DOM
-    function getPageClasses() {
-        const classSet = new Set();
-        
-        // Get all elements with class attribute
-        document.querySelectorAll('[class]').forEach(el => {
-            // The editor's own classes left out (QS_EDITOR_CLASSES): an author's keeps its name,
-            // a snippet's qs-snippet-* included
-            el.classList.forEach(cls => {
-                if (!QS_EDITOR_CLASSES.has(cls)) {
-                    classSet.add(cls);
+    // ===== THE START, AND WHAT THE PAGE SAYS OF ITSELF =====
+
+    /** The mode the page's own script chose, read once, before the panel marks another. */
+    let ownTheme = null;
+    let factsSaid = '';
+    let factsTimer = null;
+
+    function sayReady() {
+        const facts = readFacts();
+        factsSaid = JSON.stringify(facts);
+        post('ready', { page: PAGE, theme: ownTheme, facts: facts });
+    }
+
+    /** The panel's hello: all this page starts with, put in place before it is answered. */
+    function start(d) {
+        textMarkers = d.textMarkers;
+        plainTextTags = d.plainTextTags;
+        if (d.theme) setTheme(d.theme);
+        previewStyles.forEach(function(style) { style.remove(); });
+        previewStyles.clear();
+        d.previews.forEach(function(preview) { showPreview(preview[0], preview[1]); });
+        setMode(d.mode);
+    }
+
+    function setTheme(mode) {
+        if (mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode);
+    }
+
+    /** What the page is made of: the panel's pickers, its toolbar and its forms read it, and never the page. */
+    function readFacts() {
+        const tags = new Set();
+        const classes = new Set();
+        const ids = new Set();
+        const rootClasses = new Set();
+        const dataAttributes = new Set();
+        const addClasses = function(el, names) {
+            // The editor's own classes left out (QS_EDITOR_CLASSES): an author's keeps its name, a snippet's qs-snippet-* included
+            el.classList.forEach(function(cls) {
+                if (!QS_EDITOR_CLASSES.has(cls) && NAME.test(cls)) names.add(cls);
+            });
+        };
+        addClasses(document.documentElement, rootClasses);
+        addClasses(document.body, rootClasses);
+        document.body.querySelectorAll('*').forEach(function(el) {
+            const tag = el.tagName.toLowerCase();
+            // A script or a style is never the page's own (both are blocked tags)
+            if (tag === 'script' || tag === 'style') return;
+            if (tag !== 'link' && tag !== 'meta' && /^[a-z][a-z0-9-]{0,31}$/.test(tag)) tags.add(tag);
+            addClasses(el, classes);
+            if (NAME.test(el.id)) ids.add(el.id);
+            if (!el.hasAttribute('data-qs-node')) return;
+            el.getAttributeNames().forEach(function(name) {
+                if (name.indexOf('data-') === 0 && name.indexOf('data-qs-') !== 0 && /^[^\s\p{Cc}"'<>/=]{1,100}$/u.test(name)) {
+                    dataAttributes.add(name);
                 }
             });
         });
-        
-        // Convert to sorted array
-        const classes = Array.from(classSet).sort();
-        
-        // Send back to parent
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'pageClassesResult',
-            classes: classes
-        }, ALLOWED_ORIGIN);
-        
-        console.log('[QuickSite] Sent page classes:', classes.length, 'unique classes');
+        const sorted = (names, max) => Array.from(names).sort().slice(0, max);
+        const shows = function(id) {
+            const el = document.getElementById(id);
+            return el ? !el.hidden : null;
+        };
+        return {
+            title: document.title,
+            menu: document.querySelector(qsStructSel('menu')) !== null,
+            footer: document.querySelector(qsStructSel('footer')) !== null,
+            consentBanner: shows('qs-consent-banner'),
+            consentPopup: shows('qs-consent-popup'),
+            bigTitle: document.querySelector('h1') !== null,
+            tags: sorted(tags, 200),
+            classes: sorted(classes, 5000),
+            rootClasses: sorted(rootClasses, 200),
+            ids: sorted(ids, 5000),
+            dataAttributes: sorted(dataAttributes, 1000)
+        };
     }
-    
-    // Navigation functions
+
+    /** The facts again, when they are no longer what the panel was told. */
+    function sayFacts() {
+        clearTimeout(factsTimer);
+        factsTimer = null;
+        const facts = readFacts();
+        const said = JSON.stringify(facts);
+        if (said === factsSaid) return;
+        factsSaid = said;
+        post('facts', facts);
+    }
+
+    /** A page that changes by itself says so a moment later, once for all the changes of that moment. */
+    function sayFactsSoon() {
+        if (factsTimer === null) factsTimer = setTimeout(sayFacts, 150);
+    }
+
+    // ===== WHAT THE PANEL HAS THE PAGE SHOW =====
+
+    /** The panel's previews, one <style> a slot, at the end of the <head>: an unsaved rule, variables, a whole stylesheet. */
+    const previewStyles = new Map();
+
+    function showPreview(slot, css) {
+        let style = previewStyles.get(slot);
+        if (css === '') {
+            if (style) style.remove();
+            previewStyles.delete(slot);
+            return;
+        }
+        if (!style) {
+            style = document.createElement('style');
+            style.setAttribute('data-qs-preview', slot);
+            previewStyles.set(slot, style);
+            document.head.appendChild(style);
+        }
+        style.textContent = css;
+    }
+
+    /** The project's stylesheet fetched again, the page left as it stands: whether the page links it. */
+    function reloadStylesheet() {
+        let found = false;
+        document.querySelectorAll('link[rel="stylesheet"]').forEach(function(link) {
+            if (link.href && link.href.indexOf('style/style.css') !== -1) {
+                link.href = link.href.split('?')[0] + '?v=' + Date.now();
+                found = true;
+            }
+        });
+        return found;
+    }
+
+    /** Each custom property as the page computes it now: the mode shown and the previews count. */
+    function variableValues(names) {
+        const computed = window.getComputedStyle(document.documentElement);
+        const values = {};
+        names.forEach(function(name) { values[name] = computed.getPropertyValue(name).trim(); });
+        return values;
+    }
+
+    /** How many elements a selector matches; null for one the browser cannot read. */
+    function countMatches(selector) {
+        try {
+            return Math.min(document.querySelectorAll(selector).length, 100000);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /** Puts back what a state's preview wrote; null while none shows. */
+    let endStatePreview = null;
+
+    /** A state's declarations ([property, value]) on every element of a selector for `ms`: how many there are. */
+    function previewState(selector, declarations, ms) {
+        if (endStatePreview) endStatePreview();
+        const styles = Array.from(document.querySelectorAll(selector), el => [el, el.getAttribute('style')]);
+        if (styles.length === 0) return 0;
+        styles.forEach(function(pair) {
+            declarations.forEach(function(declaration) { pair[0].style.setProperty(declaration[0], declaration[1]); });
+        });
+        const timer = setTimeout(function() { endStatePreview(); }, ms);
+        endStatePreview = function() {
+            clearTimeout(timer);
+            endStatePreview = null;
+            styles.forEach(function(pair) {
+                // An attribute the browser has not written out since setProperty() leaves an empty one behind when it is
+                // removed: reading it first writes it out
+                if (pair[1]) pair[0].setAttribute('style', pair[1]);
+                else if (pair[0].getAttribute('style') !== null) pair[0].removeAttribute('style');
+            });
+        };
+        return Math.min(styles.length, 100000);
+    }
+
+    /** Ends the keyframe being played; null while none plays. */
+    let endKeyframe = null;
+
+    function stopKeyframe() {
+        if (endKeyframe) endKeyframe();
+    }
+
+    /**
+     * A keyframe played on the element selected: the CSS tool's (.qs-style-selected), else the node the panel holds, else the
+     * page. css: its rule; animation: how it plays; ms: when the page puts itself back, unless the panel stops it before.
+     */
+    function playKeyframe(d) {
+        stopKeyframe();
+        const style = document.createElement('style');
+        style.textContent = d.css;
+        document.head.appendChild(style);
+        const target = document.querySelector('.qs-style-selected')
+            || (d.struct && d.node !== null ? document.querySelector(qsNodeSel(d.struct, d.node)) : null)
+            || document.body;
+        const own = target.style.animation;
+        target.style.animation = d.animation;
+        const timer = setTimeout(function() { endKeyframe(); }, d.ms);
+        endKeyframe = function() {
+            clearTimeout(timer);
+            endKeyframe = null;
+            style.remove();
+            target.style.animation = own;
+            if (!target.getAttribute('style')) target.removeAttribute('style');
+        };
+    }
+
+    /** A part of the consent layer shown or hidden, for this preview alone. */
+    function showConsent(which, show) {
+        const el = document.getElementById(which === 'banner' ? 'qs-consent-banner' : 'qs-consent-popup');
+        if (el) el.hidden = !show;
+    }
+
+    /**
+     * The badge of each repeated part, in the panel's words and its language ({ repeated, repeatedCount, nearLimit, lang }):
+     * how many entries it is drawn for, and whether it nears a limit. The server writes both on the part in the editor's
+     * version of a page (JsonToHtmlRenderer); preview-iframe-overlay.css draws the badge. Said again, the badges are drawn anew.
+     */
+    function markRepeats(words) {
+        document.querySelectorAll('[data-qs-repeat-mark]').forEach(function(el) {
+            ['data-qs-repeat-mark', 'data-qs-repeat-mark-beside', 'data-qs-repeat-mark-limit'].forEach(name => el.removeAttribute(name));
+        });
+        const number = new Intl.NumberFormat(words.lang);
+        document.querySelectorAll('[data-qs-repeat]').forEach(function(el) {
+            const count = el.getAttribute('data-qs-repeat-count');
+            const label = count === null ? words.repeated
+                : words.repeatedCount.replace('{count}', () => number.format(Number(count)));
+            const near = el.hasAttribute('data-qs-repeat-limit');
+            const text = near ? label + ' · ' + words.nearLimit : label;
+            el.setAttribute('data-qs-repeat-label', text);
+            // The mark is drawn inside an element. A table, its parts and its rows lay out anything in them that is
+            // no cell as one more cell, so the last cell of the (first) row holds it, beside the row when there is room.
+            const inTable = el.matches('table, thead, tbody, tfoot, tr');
+            const cells = inTable ? el.cells || el.rows[0]?.cells || [] : [];
+            const holder = inTable ? cells[cells.length - 1] : el;
+            if (!holder) return;
+            const held = holder.getAttribute('data-qs-repeat-mark');
+            holder.setAttribute('data-qs-repeat-mark', held ? held + ' · ' + text : text);
+            holder.toggleAttribute('data-qs-repeat-mark-beside', inTable
+                && holder.getBoundingClientRect().right + 200 < holder.closest('table').parentElement.getBoundingClientRect().right);
+            if (near) holder.setAttribute('data-qs-repeat-mark-limit', '');
+        });
+    }
+
+    // ===== THE SELECTION =====
+
     function selectElementAndNotify(el) {
         if (!el) return;
         clearSelection();
@@ -263,22 +489,11 @@
         if (currentMode === 'js') {
             document.querySelectorAll('.qs-js-selected').forEach(function(n){ n.classList.remove('qs-js-selected'); });
             el.classList.add('qs-js-selected');
-            const info = getElementInfo(el);
-            window.parent.postMessage({
-                source: 'quicksite-preview',
-                action: 'interactionSelected',
-                element: info
-            }, ALLOWED_ORIGIN);
+            post('interactionSelected', { element: getElementInfo(el) });
             return;
         }
         el.classList.add('qs-selected');
-
-        const info = getElementInfo(el);
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'elementSelected',
-            ...info
-        }, ALLOWED_ORIGIN);
+        post('elementSelected', getElementInfo(el));
     }
     
     function navigateToParent(struct, nodeId) {
@@ -370,27 +585,13 @@
 
     // Insert a new node into the DOM without full page reload. `movedText`: how many text
     // children of the target the engine moved into the new node (an add inside an element
-    // holding text), 0 for any other add.
+    // holding text), 0 for any other add. Answers whether the page shows it, as do the update,
+    // the removal and the duplicate below.
     function insertNodeIntoDom(struct, targetNode, position, html, newNodeId, movedText) {
-        console.log('[QuickSite] Inserting node:', { struct, targetNode, position, newNodeId, movedText });
-        
-        // Find the target element - try direct match first, then within struct container
-        let targetEl = document.querySelector(qsNodeSel(struct, targetNode));
-        if (!targetEl) {
-            // If not found with struct attribute, search within struct container
-            const structContainer = document.querySelector(qsStructSel(struct));
-            if (structContainer) {
-                targetEl = structContainer.querySelector(qsAttr('data-qs-node', targetNode));
-            }
-        }
+        const targetEl = findNode(struct, targetNode);
         if (!targetEl) {
             console.error('[QuickSite] Target element not found:', struct, targetNode);
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'insertNodeFailed', 
-                error: 'Target element not found' 
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
         }
         
         // The engine rendered the new node: parse it first, so an answer that cannot be shown
@@ -401,12 +602,7 @@
 
         if (!newElement) {
             console.error('[QuickSite] Invalid HTML for new node');
-            window.parent.postMessage({
-                source: 'quicksite-preview',
-                action: 'insertNodeFailed',
-                error: 'Invalid HTML'
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
         }
 
         // Parse newNodeId to get the inserted index
@@ -424,12 +620,7 @@
             const leftBehind = childrenOf(struct, targetNode).filter(function(c) { return c.el.hasAttribute('data-qs-textonly'); });
             if (carried.length !== movedText || leftBehind.length !== movedText) {
                 console.error('[QuickSite] The moved text does not match the page:', { movedText, carried: carried.length, onPage: leftBehind.length });
-                window.parent.postMessage({
-                    source: 'quicksite-preview',
-                    action: 'insertNodeFailed',
-                    error: 'Moved text not found'
-                }, ALLOWED_ORIGIN);
-                return;
+                return false;
             }
             leftBehind.forEach(function(c) { c.el.remove(); });
             childrenOf(struct, targetNode)
@@ -452,8 +643,6 @@
             targetEl.appendChild(newElement);
         }
         
-        console.log('[QuickSite] Node inserted successfully:', newNodeId);
-        
         // An element added empty (a box, a list with nothing yet) gets the empty-element hint, as on load, so it
         // can be seen and selected
         if (currentMode === 'select' || currentMode === 'drag') {
@@ -463,28 +652,16 @@
         // Select the new element and notify parent (this updates the info bar)
         selectElementAndNotify(newElement);
         newElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        sayFacts();
+        return true;
     }
     
     // Update an existing node in the DOM (replace its content)
     function updateNodeInDom(struct, nodeId, html) {
-        console.log('[QuickSite] Updating node:', { struct, nodeId });
-        
-        // Find the target element - try direct match first, then within struct container
-        let targetEl = document.querySelector(qsNodeSel(struct, nodeId));
-        if (!targetEl) {
-            const structContainer = document.querySelector(qsStructSel(struct));
-            if (structContainer) {
-                targetEl = structContainer.querySelector(qsAttr('data-qs-node', nodeId));
-            }
-        }
+        const targetEl = findNode(struct, nodeId);
         if (!targetEl) {
             console.error('[QuickSite] Target element not found:', struct, nodeId);
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'updateNodeFailed', 
-                error: 'Target element not found' 
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
         }
         
         // Create a temporary container to parse the HTML
@@ -494,44 +671,24 @@
         
         if (!newElement) {
             console.error('[QuickSite] Invalid HTML for node update');
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'updateNodeFailed', 
-                error: 'Invalid HTML' 
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
         }
         
         // Replace the old element with the new one
         targetEl.parentNode.replaceChild(newElement, targetEl);
         
-        console.log('[QuickSite] Node updated successfully:', nodeId);
-        
         // Re-select the updated element and notify parent (updates info bar)
         selectElementAndNotify(newElement);
+        sayFacts();
+        return true;
     }
     
     // Remove a node from the DOM and reindex siblings
     function removeNodeFromDom(struct, nodeId) {
-        console.log('[QuickSite] Removing node:', { struct, nodeId });
-        
-        // Find the target element - try direct match first, then within struct container
-        let targetEl = document.querySelector(qsNodeSel(struct, nodeId));
-        if (!targetEl) {
-            // If not found with struct attribute, search within struct container
-            const structContainer = document.querySelector(qsStructSel(struct));
-            if (structContainer) {
-                targetEl = structContainer.querySelector(qsAttr('data-qs-node', nodeId));
-            }
-        }
+        const targetEl = findNode(struct, nodeId);
         if (!targetEl) {
             console.error('[QuickSite] Target element not found:', struct, nodeId);
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'removeNodeFailed', 
-                error: 'Target element not found' 
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
         }
         
         const nodeIdParts = nodeId.split('.');
@@ -542,26 +699,9 @@
         targetEl.remove();
         renumberSiblings(struct, parentPath, deletedIndex + 1, -1);
 
-        console.log('[QuickSite] Node removed successfully:', nodeId);
-        
-        // Notify parent of success
-        window.parent.postMessage({ 
-            source: 'quicksite-preview', 
-            action: 'removeNodeSuccess', 
-            nodeId: nodeId 
-        }, ALLOWED_ORIGIN);
-
-        // The structure's last element is gone. Only the server renders the empty
-        // structure's placeholder (the selectable root), so the editor reloads.
-        if (!document.querySelector(qsStructSel(struct))) {
-            window.parent.postMessage({
-                source: 'quicksite-preview',
-                action: 'structureEmptied',
-                struct: struct
-            }, ALLOWED_ORIGIN);
-        }
-        
         clearSelection();
+        sayFacts();
+        return true;
     }
     
     // Helper: reindex child nodes when parent's nodeId changed
@@ -686,24 +826,20 @@
     
     // Duplicate a node in the DOM (clone and insert after with new nodeId)
     function duplicateNodeInDom(struct, sourceNodeId, newNodeId, html) {
-        console.log('[QuickSite] Duplicating node:', { struct, sourceNodeId, newNodeId, hasHtml: !!html });
-        
-        // Find the source element - try direct match first, then within struct container
-        let sourceEl = document.querySelector(qsNodeSel(struct, sourceNodeId));
-        if (!sourceEl) {
-            const structContainer = document.querySelector(qsStructSel(struct));
-            if (structContainer) {
-                sourceEl = structContainer.querySelector(qsAttr('data-qs-node', sourceNodeId));
-            }
-        }
+        const sourceEl = findNode(struct, sourceNodeId);
         if (!sourceEl) {
             console.error('[QuickSite] Source element not found:', struct, sourceNodeId);
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'duplicateNodeFailed', 
-                error: 'Source element not found' 
-            }, ALLOWED_ORIGIN);
-            return;
+            return false;
+        }
+
+        // The engine rendered the copy (its own translation keys): parsed first, so an answer that cannot be
+        // shown changes nothing on the page
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+        const newEl = temp.firstElementChild;
+        if (!newEl) {
+            console.error('[QuickSite] Invalid HTML for the copy');
+            return false;
         }
         
         // Parse the newNodeId to get parent path and index
@@ -711,54 +847,29 @@
         const newIndex = parseInt(nodeIdParts[nodeIdParts.length - 1], 10);
         const parentPath = nodeIdParts.slice(0, -1).join('.');
         
-        // FIRST: the siblings from the new index on move down one
+        // The siblings from the new index on move down one
         renumberSiblings(struct, parentPath, newIndex, 1);
 
-        // THEN: Insert the new element using server-rendered HTML (correct translations)
-        // or fall back to cloneNode if no HTML provided
-        let newEl;
-        if (html) {
-            const temp = document.createElement('div');
-            temp.innerHTML = html;
-            newEl = temp.firstElementChild;
-        }
-        if (!newEl) {
-            // Fallback: deep clone source element and update node IDs
-            newEl = sourceEl.cloneNode(true);
-            newEl.setAttribute('data-qs-node', newNodeId);
-            const children = newEl.querySelectorAll('[data-qs-node]');
-            children.forEach(function(child) {
-                const childNodeId = child.getAttribute('data-qs-node');
-                if (childNodeId && childNodeId.startsWith(sourceNodeId + '.')) {
-                    const suffix = childNodeId.substring(sourceNodeId.length);
-                    child.setAttribute('data-qs-node', newNodeId + suffix);
-                }
-            });
-        }
-        
-        // Remove selected class from new element
-        newEl.classList.remove('qs-selected', 'qs-hover');
-        
-        // Insert after source element
+        // Then the copy stands after its source
         sourceEl.parentNode.insertBefore(newEl, sourceEl.nextSibling);
-        
-        console.log('[QuickSite] Node duplicated successfully:', newNodeId);
         
         // Select the new element and notify parent (updates info bar)
         selectElementAndNotify(newEl);
         newEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        sayFacts();
+        return true;
     }
     
     /**
      * Show or hide all elements belonging to a structure (e.g., 'menu' or 'footer').
-     * Used by route layout toggles for live preview.
+     * Used by route layout toggles for live preview. Answers whether the page holds the structure.
      */
     function toggleStructVisibility(struct, show) {
         const elements = document.querySelectorAll(qsStructSel(struct));
         elements.forEach(function(el) {
             el.style.display = show ? '' : 'none';
         });
-        console.log('[QuickSite] ' + (show ? 'Showing' : 'Hiding') + ' struct:', struct, '(' + elements.length + ' elements)');
+        return elements.length > 0;
     }
     
     /**
@@ -817,6 +928,7 @@
     }
     
     function setMode(mode) {
+        if (!MODES.has(mode)) return;
         // Clean up previous mode
         if (currentMode === 'drag') {
             disableDragMode();
@@ -869,16 +981,6 @@
         if (selectedElement) {
             selectedElement.classList.remove('qs-selected');
             selectedElement = null;
-        }
-    }
-    
-    function highlightByNode(struct, node) {
-        clearSelection();
-        const el = document.querySelector(qsNodeSel(struct, node));
-        if (el) {
-            selectedElement = el;
-            el.classList.add('qs-selected');
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     }
     
@@ -1059,10 +1161,8 @@
         const component = el.getAttribute('data-qs-component');
         const componentNode = el.getAttribute('data-qs-component-node');
         
-        const id = el.id || null;
-        const classes = el.className && typeof el.className === 'string'
-            ? el.className.split(/\s+/).filter(c => c && !QS_EDITOR_CLASSES.has(c)).join(' ')
-            : null;
+        // The author's classes: as written, to be shown, and those a tool may use (NAME)
+        const authorClasses = Array.from(el.classList).filter(c => !QS_EDITOR_CLASSES.has(c));
         
         // Get direct text content
         let textContent = null;
@@ -1149,14 +1249,19 @@
             componentNode: componentNode,
             isComponent: !!component,
             kind: kind,
+            inComponent: el.hasAttribute('data-qs-in-component'),
+            textOnly: false,
             repeatLabel: el.getAttribute('data-qs-repeat-label'),
+            // The name the entry of the closest repeat goes by, for a component added there to take its data from
+            repeatAlias: el.closest('[data-qs-repeat]')?.getAttribute('data-qs-repeat') || null,
             // DOM info
             tag: el.tagName.toLowerCase(),
-            id: id,
-            classes: classes || null,
+            id: NAME.test(el.id) ? el.id : null,
+            classes: typeof el.className === 'string' && authorClasses.length ? authorClasses.join(' ') : null,
+            classList: authorClasses.filter(c => NAME.test(c)),
             childCount: el.children.length,
             textContent: textContent,
-            textKeys: textKeys,
+            textKeys: textKeys.slice(0, 1000),
             params: params,
             // Navigation info
             hasParent: hasParent,
@@ -1168,7 +1273,37 @@
             holdsChildren: !cannotHoldChildren(el),
             // Whether text placed beside this node continues its line, read by the Add panel's
             // Text tab to offer Before / After there.
-            inline: isInlineLevel(el)
+            inline: isInlineLevel(el),
+            // An element with nothing in it is there to be filled: the simple Add starts on Inside
+            empty: el.children.length === 0 && el.textContent.trim() === '',
+            // Whether what is added inside it, or beside it, lands in a form: what a new button does depends on it
+            inForm: el.closest('form') !== null,
+            besideInForm: !!el.parentElement && el.parentElement.closest('form') !== null,
+            // A structure a wizard made, by its kind and its id, and a table's sizes: Translate from CSV needs them
+            complex: ownName(el, 'data-qs-complex'),
+            complexId: ownName(el, 'data-qs-complex-id'),
+            table: tableSizes(el)
+        };
+    }
+
+    function ownName(el, attribute) {
+        const value = el.getAttribute(attribute);
+        return value !== null && NAME.test(value) ? value : null;
+    }
+
+    /** A table's own rows and columns, its header apart; null for any other element. */
+    function tableSizes(el) {
+        if (el.tagName !== 'TABLE') return null;
+        const head = el.querySelector(':scope > thead');
+        const body = el.querySelector(':scope > tbody');
+        const rows = body ? body.querySelectorAll(':scope > tr') : [];
+        const cells = row => (row ? row.querySelectorAll(':scope > th, :scope > td').length : 0);
+        const headerCols = head ? cells(head.querySelector(':scope > tr')) : 0;
+        return {
+            hasHead: head !== null,
+            headerCols: headerCols,
+            bodyRows: rows.length,
+            cols: Math.max(headerCols, cells(rows[0]))
         };
     }
     
@@ -1195,12 +1330,7 @@
         dragLockPersistent = false;
         
         // Notify parent to show drag options and set initial hint
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'dragModeReady',
-            undoCount: dragUndoStack.length,
-            redoCount: dragRedoStack.length
-        }, ALLOWED_ORIGIN);
+        post('dragModeReady', { undoCount: dragUndoStack.length, redoCount: dragRedoStack.length });
         
         console.log('[QuickSite] Drag mode enabled (Phase 1: select)');
     }
@@ -1236,8 +1366,6 @@
         dragInfo = null;
         dropTarget = null;
         dropPosition = null;
-        dragOriginalParent = null;
-        dragOriginalNextSibling = null;
         dragSelectedElement = null;
         dragLocked = false;
         dragLockPersistent = false;
@@ -1262,14 +1390,7 @@
         el.classList.add('qs-drag-selected');
         
         // Send element info to parent for info panel
-        const info = getElementInfo(el);
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'dragElementSelected',
-            ...info
-        }, ALLOWED_ORIGIN);
-        
-        console.log('[QuickSite] Drag Phase 1: selected', info.tag, info.node);
+        post('dragElementSelected', getElementInfo(el));
     }
     
     function dragLockElement(persistent) {
@@ -1279,11 +1400,7 @@
         dragSelectedElement.classList.remove('qs-drag-selected');
         dragSelectedElement.classList.add('qs-drag-locked');
         
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'dragElementLocked',
-            persistent: dragLockPersistent
-        }, ALLOWED_ORIGIN);
+        post('dragElementLocked', { persistent: dragLockPersistent });
         
         console.log('[QuickSite] Drag Phase 2: locked', dragLockPersistent ? '(persistent)' : '(momentary)');
     }
@@ -1295,12 +1412,7 @@
         dragSelectedElement.classList.remove('qs-drag-locked');
         dragSelectedElement.classList.add('qs-drag-selected');
         
-        const navInfo = getDragNavInfo(dragSelectedElement);
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'dragElementUnlocked',
-            ...navInfo
-        }, ALLOWED_ORIGIN);
+        post('dragElementUnlocked', getDragNavInfo(dragSelectedElement));
         
         console.log('[QuickSite] Drag: unlocked, back to Phase 1');
     }
@@ -1387,6 +1499,69 @@
     }
     
     // ===== DRAG UNDO/REDO =====
+
+    /** The moves announced so far, each settled before the next is made. */
+    let movesDone = Promise.resolve();
+
+    /**
+     * A move, an undo or a redo in its turn: once the one before has its answer. Until then the structure's numbers are still
+     * the old ones, and the next move would name other nodes to the server.
+     */
+    function inTurn(step) {
+        movesDone = movesDone.then(step).catch(err => console.error('[QuickSite] A move failed:', err));
+    }
+
+    /**
+     * A move made in the page, told to the panel, which saves it and answers with a yes or a no. Saved, the structure is
+     * numbered again and the element shown. Refused, `takeBack` undoes it, and nothing is announced: a refusal never makes
+     * another save. Settled once the page stands as the server has it.
+     */
+    function announceMove(entry, move, takeBack) {
+        return ask('elementMoved', move).then(function(answer) {
+            if (answer && answer.saved === true) {
+                reindexAllNodes(entry.struct);
+                flash(entry.element);
+                return;
+            }
+            takeBack();
+            notifyDragStackState();
+        });
+    }
+
+    /** An element put in a parent, before a sibling when it is still there, else last. */
+    function place(el, parent, nextSibling) {
+        if (nextSibling && nextSibling.parentNode === parent) parent.insertBefore(el, nextSibling);
+        else parent.appendChild(el);
+    }
+
+    function dropFrom(stack, entry) {
+        const at = stack.indexOf(entry);
+        if (at !== -1) stack.splice(at, 1);
+    }
+
+    /** Eases an element back to its look after a move taken back or given up. */
+    function easeBack(el) {
+        el.classList.add('qs-drag-rollback');
+        setTimeout(() => { el.classList.remove('qs-drag-rollback'); }, 300);
+    }
+
+    /** The element moved, brought into view and outlined a moment. */
+    function flash(el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.style.outline = '3px solid var(--primary, #3b82f6)';
+        el.style.outlineOffset = '2px';
+        setTimeout(() => {
+            el.style.outline = '';
+            el.style.outlineOffset = '';
+            if (!el.getAttribute('style')) el.removeAttribute('style');
+        }, 1500);
+    }
+
+    /** With live data, an element taken to another repeat shows that one's first entry, which only the server knows. */
+    function crossesRepeats(fromParent, toParent) {
+        return new URLSearchParams(location.search).get('_live') === '1'
+            && fromParent?.closest('[data-qs-repeat]') !== toParent?.closest('[data-qs-repeat]');
+    }
     
     function dragPushUndo(entry) {
         dragUndoStack.push(entry);
@@ -1395,92 +1570,79 @@
     }
     
     function notifyDragStackState() {
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'dragStackUpdate',
-            undoCount: dragUndoStack.length,
-            redoCount: dragRedoStack.length
-        }, ALLOWED_ORIGIN);
+        post('dragStackUpdate', { undoCount: dragUndoStack.length, redoCount: dragRedoStack.length });
     }
     
     function dragUndoMove() {
         if (dragUndoStack.length === 0) return;
         const entry = dragUndoStack.pop();
+        const el = entry.element;
         
         // The redo entry: the element goes back where it came from (old), and a redo takes it
         // to where it stands now (new).
         const redoEntry = {
-            element: entry.element,
+            element: el,
             oldParent: entry.oldParent,
             oldNextSibling: entry.oldNextSibling,
-            newParent: entry.element.parentNode,
-            newNextSibling: entry.element.nextElementSibling,
+            newParent: el.parentNode,
+            newNextSibling: el.nextElementSibling,
             struct: entry.struct
         };
         
-        // Move element back to original position
-        if (entry.oldNextSibling && entry.oldNextSibling.parentNode === entry.oldParent) {
-            entry.oldParent.insertBefore(entry.element, entry.oldNextSibling);
-        } else {
-            entry.oldParent.appendChild(entry.element);
-        }
-        
-        // Push redo before async API call
+        place(el, entry.oldParent, entry.oldNextSibling);
         dragRedoStack.push(redoEntry);
         notifyDragStackState();
         
         // Re-select the element at its restored position
-        dragSelectElement(entry.element);
-        entry.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        
-        // Compute move params from current DOM state and call API
-        performUndoRedoApiCall(entry.element, entry.struct, 'undo');
+        dragSelectElement(el);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        return saveStep(entry, 'undo', redoEntry.newParent, function() {
+            place(el, redoEntry.newParent, redoEntry.newNextSibling);
+            dropFrom(dragRedoStack, redoEntry);
+            dragUndoStack.push(entry);
+        });
     }
     
     function dragRedoMove() {
         if (dragRedoStack.length === 0) return;
         const entry = dragRedoStack.pop();
+        const el = entry.element;
         
         // The undo entry: an undo takes the element back to where it stands now (old); the redo
         // takes it to where the move had put it (new).
         const undoEntry = {
-            element: entry.element,
-            oldParent: entry.element.parentNode,
-            oldNextSibling: entry.element.nextElementSibling,
+            element: el,
+            oldParent: el.parentNode,
+            oldNextSibling: el.nextElementSibling,
             newParent: entry.newParent,
             newNextSibling: entry.newNextSibling,
             struct: entry.struct
         };
         
-        // Move element to redo position
-        if (entry.newNextSibling && entry.newNextSibling.parentNode === entry.newParent) {
-            entry.newParent.insertBefore(entry.element, entry.newNextSibling);
-        } else {
-            entry.newParent.appendChild(entry.element);
-        }
-        
-        // Push undo
+        place(el, entry.newParent, entry.newNextSibling);
         dragUndoStack.push(undoEntry);
         notifyDragStackState();
         
         // Re-select the element at its new position
-        dragSelectElement(entry.element);
-        entry.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        
-        // Call API to sync
-        performUndoRedoApiCall(entry.element, entry.struct, 'redo');
+        dragSelectElement(el);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        return saveStep(entry, 'redo', undoEntry.oldParent, function() {
+            place(el, undoEntry.oldParent, undoEntry.oldNextSibling);
+            dropFrom(dragUndoStack, undoEntry);
+            dragRedoStack.push(entry);
+        });
     }
     
     /**
-     * After undo/redo DOM move, compute API params from current DOM position
-     * and post 'elementMoved' to parent for server sync.
+     * An undo or a redo, made in the page already, announced as the move it is: where the element stands now, told by a
+     * sibling or its parent.
      */
-    function performUndoRedoApiCall(element, struct, action) {
-        // After DOM move, figure out the element's new position relative to a sibling or parent
-        const sourceInfo = getElementInfo(element);
-        
+    function saveStep(entry, kind, fromParent, takeBack) {
+        const element = entry.element;
         // Menu, page and footer nodes can be DOM siblings but have separate node IDs.
-        const targetSelector = qsStructSel(struct) + '[data-qs-node]:not([data-qs-node=""])';
+        const targetSelector = qsStructSel(entry.struct) + '[data-qs-node]:not([data-qs-node=""])';
         let targetEl = element.previousElementSibling;
         let position = 'after';
         while (targetEl && !targetEl.matches(targetSelector)) {
@@ -1502,18 +1664,19 @@
             console.warn('[QuickSite] Undo/redo: could not determine target element');
             return;
         }
-        
-        const targetInfo = getElementInfo(targetEl);
-        
-        window.parent.postMessage({
-            source: 'quicksite-preview',
-            action: 'elementMoved',
-            sourceElement: sourceInfo,
-            targetElement: targetInfo,
+
+        return announceMove(entry, {
+            struct: entry.struct,
+            source: element.getAttribute('data-qs-node'),
+            target: targetEl.getAttribute('data-qs-node'),
             position: position,
-            isUndoRedo: true,
-            undoRedoAction: action
-        }, ALLOWED_ORIGIN);
+            move: kind,
+            repeatScopeChanged: crossesRepeats(fromParent, element.parentElement)
+        }, function() {
+            takeBack();
+            easeBack(element);
+            if (dragSelectedElement === element) dragSelectElement(element);
+        });
     }
     
     // ===== TEXT MODE FUNCTIONALITY =====
@@ -1523,7 +1686,6 @@
         document.querySelectorAll('[data-qs-textkey]').forEach(el => {
             el.classList.add('qs-text-editable');
         });
-        console.log('[QuickSite] Text mode enabled');
     }
     
     function disableTextMode() {
@@ -1563,6 +1725,17 @@
         }
     }
 
+    /** A word just saved, shown in every other text of its key as the renderer draws it there; the text being edited is left alone. */
+    function showSavedWord(key, word) {
+        document.querySelectorAll(qsAttr('data-qs-textkey', key)).forEach(function(el) {
+            if (el.getAttribute('contenteditable') === 'true') return;
+            const plain = window.QSTextMarkers && textMarkers && plainTextTags.length && el.closest(plainTextTags.join(','));
+            // Inside an element that shows no formatting, the words alone
+            if (plain) el.textContent = window.QSTextMarkers.remove(word, textMarkers);
+            else showWord(el, word);
+        });
+    }
+
     /** A line break where the caret is, inside the text being edited (Shift+Enter). */
     function insertLineBreak() {
         const selection = window.getSelection();
@@ -1588,7 +1761,7 @@
 
     function startTextEdit(el) {
         if (el.hasAttribute('data-qs-row-text')) {
-            window.parent.postMessage({ source: 'quicksite-preview', action: 'repeatTextEditBlocked' }, ALLOWED_ORIGIN);
+            post('repeatTextEditBlocked');
             return;
         }
         if (editingElement) {
@@ -1599,117 +1772,109 @@
         editingElement = el;
         editingTextKey = el.getAttribute('data-qs-textkey');
         originalNodes = Array.from(el.childNodes, node => node.cloneNode(true));
-        // The stored word, where the page drew it otherwise (a placeholder it filled: {{__lang}}, a parameter, a
-        // resolved value): the text is edited as it is written. A raw text is its own word, and a key the panel
-        // sent no word for is edited as drawn. Escape and an unchanged save put the drawing back.
-        const stored = storedWords && !el.hasAttribute('data-qs-raw')
-            && Object.prototype.hasOwnProperty.call(storedWords, editingTextKey) ? storedWords[editingTextKey] : null;
-        if (typeof stored === 'string' && stored !== writtenWord(el)) {
-            showWord(el, stored);
-        }
         originalWord = writtenWord(el);
 
         el.classList.add('qs-text-editing');
         el.setAttribute('contenteditable', 'true');
         el.focus();
-        
-        // Select all text for easy replacement
-        const selection = window.getSelection();
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        selection.removeAllRanges();
-        selection.addRange(range);
+        selectWholeText(el);
         
         // Send element info to parent for info bar display
         // Text-only nodes have data-qs-node directly on the span
         const isTextOnly = el.hasAttribute('data-qs-textonly');
         const nodeEl = isTextOnly ? el : el.closest('[data-qs-node]');
         if (nodeEl) {
-            const elementInfo = isTextOnly ? {
-                struct: el.getAttribute('data-qs-struct'),
-                node: el.getAttribute('data-qs-node'),
-                component: null,
-                componentNode: null,
-                isComponent: false,
-                tag: null,
-                id: null,
-                classes: null,
-                childCount: 0,
-                textContent: el.textContent.trim().substring(0, 100),
-                textKeys: [editingTextKey],
-                textOnly: true,
-                hasParent: true,
-                hasPrevSibling: false,
-                hasNextSibling: false,
-                hasChildren: false
-            } : getElementInfo(nodeEl);
-            window.parent.postMessage({ 
-                source: 'quicksite-preview', 
-                action: 'textElementInfo',
-                element: elementInfo
-            }, ALLOWED_ORIGIN);
+            const info = getElementInfo(nodeEl);
+            // The text alone, not the <span> that carries it in this frame
+            post('textElementInfo', { element: isTextOnly ? Object.assign(info, {
+                component: null, componentNode: null, isComponent: false, kind: 'element', textOnly: true,
+                tag: null, id: null, classes: null, classList: [], childCount: 0, params: {}, repeatLabel: null,
+                textContent: el.textContent.trim().substring(0, 100), textKeys: [editingTextKey],
+                hasParent: true, hasPrevSibling: false, hasNextSibling: false, hasChildren: false
+            }) : info });
         }
-        
-        console.log('[QuickSite] Started editing:', editingTextKey);
+
+        // A raw text is its own word. A translated one is edited as it is stored, which the page may draw otherwise (a
+        // placeholder it filled: {{__lang}}, a parameter, a resolved value): the panel is asked for that word alone, and
+        // nothing is typed until it comes. A key it has no word for is edited as drawn. Escape and an unchanged save put
+        // the drawing back.
+        if (!el.hasAttribute('data-qs-raw')) editStoredWord(el);
     }
-    
-    function finishTextEdit() {
-        if (!editingElement) return;
 
-        const newText = writtenWord(editingElement);
-        const textKey = editingTextKey;
-        const struct = editingElement.closest('[data-qs-struct]')?.getAttribute('data-qs-struct') || '';
-        // Node path of the edited text node — needed to update RAW/LIT literals
-        // directly in the structure (those aren't translation keys).
-        const node = editingElement.getAttribute('data-qs-node')
-            || editingElement.closest('[data-qs-node]')?.getAttribute('data-qs-node') || '';
+    /** Select all of an edited text, for easy replacement. */
+    function selectWholeText(el) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
 
-        // Clean up editing state. Whether the text changed is decided on the word it writes, so an
-        // unchanged text writes nothing and keeps its nodes. A changed one is left holding exactly
-        // the word that is saved, drawn as the page draws it: whatever else reached it while it
-        // was editable (a dropped picture, a style the sentence cannot hold) leaves the page now
-        // rather than at the next reload.
+    function editStoredWord(el) {
+        const nodes = originalNodes;    // this edit, and not a later one of the same text
+        wordPending = true;
+        ask('wordFor', { key: editingTextKey }, 5000).then(function(answer) {
+            if (editingElement !== el || originalNodes !== nodes) return;
+            wordPending = false;
+            const stored = answer ? answer.word : null;
+            if (typeof stored !== 'string' || stored === originalWord) return;
+            showWord(el, stored);
+            originalWord = writtenWord(el);
+            selectWholeText(el);
+        });
+    }
+
+    /** No text is being edited any more. */
+    function endTextEdit() {
         editingElement.classList.remove('qs-text-editing');
         editingElement.setAttribute('contenteditable', 'false');
-
-        if (newText !== originalWord) {
-            showWord(editingElement, newText);
-            console.log('[QuickSite] Text changed:', textKey, originalWord, '->', newText);
-
-            window.parent.postMessage({
-                source: 'quicksite-preview',
-                action: 'textEdited',
-                textKey: textKey,
-                newValue: newText,
-                oldValue: originalWord,
-                structure: struct,
-                node: node
-            }, ALLOWED_ORIGIN);
-        } else {
-            editingElement.replaceChildren(...originalNodes);
-            console.log('[QuickSite] Text unchanged, not saving');
-        }
-
         editingElement = null;
         editingTextKey = null;
         originalNodes = null;
         originalWord = null;
+        wordPending = false;
+    }
+
+    function finishTextEdit() {
+        if (!editingElement) return;
+
+        const el = editingElement;
+        const nodes = originalNodes;
+        const newText = writtenWord(el);
+        if (newText === originalWord) {
+            // Whether the text changed is decided on the word it writes, so an unchanged text writes
+            // nothing and keeps its nodes.
+            el.replaceChildren(...nodes);
+            endTextEdit();
+            return;
+        }
+
+        // A raw text is no translation key: its node names it in the structure
+        const raw = editingTextKey.startsWith('__RAW__');
+        const edited = {
+            struct: el.closest('[data-qs-struct]')?.getAttribute('data-qs-struct') || '',
+            node: el.closest('[data-qs-node]')?.getAttribute('data-qs-node') || '',
+            key: raw ? null : editingTextKey,
+            word: newText
+        };
+        // A changed text is left holding exactly the word that is saved, drawn as the page draws it: whatever else
+        // reached it while it was editable (a dropped picture, a style the sentence cannot hold) leaves the page now
+        // rather than at the next reload.
+        showWord(el, newText);
+        endTextEdit();
+        ask('textEdited', edited).then(function(answer) {
+            if (answer && answer.saved === true) return;
+            // Not saved: the text shows what it showed before, unless it is being edited again
+            if (editingElement === el) originalNodes = nodes;
+            else el.replaceChildren(...nodes);
+        });
     }
 
     function cancelTextEdit() {
         if (!editingElement) return;
-
         // Restore the nodes the text had when the edit started
         editingElement.replaceChildren(...originalNodes);
-        editingElement.classList.remove('qs-text-editing');
-        editingElement.setAttribute('contenteditable', 'false');
-
-        console.log('[QuickSite] Edit cancelled, restored:', editingTextKey);
-
-        editingElement = null;
-        editingTextKey = null;
-        originalNodes = null;
-        originalWord = null;
+        endTextEdit();
     }
     
     // ===== STYLE MODE FUNCTIONALITY =====
@@ -1730,71 +1895,11 @@
         console.log('[QuickSite] Style mode disabled');
     }
     
-    function getStyleInfo(el) {
-        const computed = window.getComputedStyle(el);
-        
-        // Get class list (the editor's own classes left out: QS_EDITOR_CLASSES)
-        const classList = Array.from(el.classList).filter(c => !QS_EDITOR_CLASSES.has(c));
-        
-        // CSS properties we expose in the simplified panel
-        const commonProps = [
-            'padding', 'margin',
-            'color', 'background-color',
-            'font-size', 'font-weight',
-            'width', 'max-width',
-            'border-radius',
-            'display', 'gap'
-        ];
-        
-        const styles = {};
-        commonProps.forEach(prop => {
-            styles[prop] = computed.getPropertyValue(prop);
-        });
-        
-        // Detect CSS variables in use (check inline style)
-        const cssVars = [];
-        const inlineStyle = el.getAttribute('style') || '';
-        const varMatches = inlineStyle.matchAll(/var\((--[\w-]+)\)/g);
-        for (const match of varMatches) {
-            cssVars.push(match[1]);
-        }
-        
-        // Build selector suggestion
-        const tag = el.tagName.toLowerCase();
-        let selector = tag;
-        if (classList.length > 0) {
-            selector = '.' + classList[0]; // Primary class
-        } else if (el.id) {
-            selector = '#' + el.id;
-        }
-        
-        return {
-            selector: selector,
-            tag: tag,
-            id: el.id || null,
-            classList: classList,
-            styles: styles,
-            cssVars: cssVars
-        };
-    }
-    
     // Clear style selection (called from parent)
     function clearStyleSelection() {
         document.querySelectorAll('.qs-style-selected').forEach(el => {
             el.classList.remove('qs-style-selected');
         });
-    }
-    
-    // Apply live style preview to an element
-    function applyLiveStyle(struct, nodeId, property, value) {
-        const selector = qsNodeSel(struct, nodeId);
-        const el = document.querySelector(selector);
-        if (el) {
-            // Convert property to camelCase for style property
-            const camelProp = property.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
-            el.style[camelProp] = value;
-            console.log('[QuickSite] Live style applied:', property, '=', value);
-        }
     }
     
     // ===== JS MODE FUNCTIONALITY =====
@@ -2026,8 +2131,6 @@
             dragGhost = null;
         }
         dragElement = null;
-        dragOriginalParent = null;
-        dragOriginalNextSibling = null;
         
         // Don't activate drag immediately — wait for threshold
         dragPendingElement = el;
@@ -2038,8 +2141,6 @@
         
         // Capture element info NOW (original IDs before any DOM moves)
         dragInfo = getElementInfo(el);
-        
-        console.log('[QuickSite] Drag pending:', dragInfo);
     }
     
     function activateDrag(e) {
@@ -2048,10 +2149,6 @@
         dragElement = dragPendingElement;
         dragPendingElement = null;
         dragActivated = true;
-        
-        // Store original position for rollback
-        dragOriginalParent = dragElement.parentNode;
-        dragOriginalNextSibling = dragElement.nextElementSibling;
         
         // Add dragging class
         dragElement.classList.add('qs-dragging');
@@ -2075,13 +2172,7 @@
         }
         
         // Notify parent with element info (so info panel shows details)
-        window.parent.postMessage({ 
-            source: 'quicksite-preview', 
-            action: 'dragStarted',
-            ...dragInfo
-        }, ALLOWED_ORIGIN);
-        
-        console.log('[QuickSite] Drag activated');
+        post('dragStarted', dragInfo);
     }
     
     function positionGhost(e) {
@@ -2222,66 +2313,9 @@
         });
         
         // Check if we have a valid and meaningful move.
-        if (dragElement && dragInfo && dropTarget && dropPosition) {
-            if (isMeaningfulMove(dragElement, dropTarget, dropPosition)) {
-                // Save undo state BEFORE the DOM move
-                const undoEntry = {
-                    element: dragElement,
-                    oldParent: dragOriginalParent,
-                    oldNextSibling: dragOriginalNextSibling,
-                    struct: dragInfo.struct
-                };
-                
-                // Perform the DOM move now
-                try {
-                    if (dropPosition === 'before') {
-                        dropTarget.parentNode.insertBefore(dragElement, dropTarget);
-                    } else if (dropPosition === 'after') {
-                        dropTarget.parentNode.insertBefore(dragElement, dropTarget.nextSibling);
-                    } else {
-                        // 'inside' — append as last child of target
-                        dropTarget.appendChild(dragElement);
-                    }
-                } catch (domErr) {
-                    console.warn('[QuickSite] DOM move failed:', domErr.message);
-                    isDragging = false;
-                    dragActivated = false;
-                    dragInfo = null;
-                    dropTarget = null;
-                    dropPosition = null;
-                    return;
-                }
-                
-                // Save new position for undo entry
-                undoEntry.newParent = dragElement.parentNode;
-                undoEntry.newNextSibling = dragElement.nextElementSibling;
-                dragPushUndo(undoEntry);
-                
-                const finalTargetInfo = getElementInfo(dropTarget);
-                
-                console.log('[QuickSite] Drop confirmed:', {
-                    sourceElement: dragInfo,
-                    targetElement: finalTargetInfo,
-                    position: dropPosition
-                });
-                
-                window.parent.postMessage({ 
-                    source: 'quicksite-preview', 
-                    action: 'elementMoved',
-                    sourceElement: dragInfo,
-                    targetElement: finalTargetInfo,
-                    // With live data, an element taken to another repeat shows that one's first entry.
-                    repeatScopeChanged: new URLSearchParams(location.search).get('_live') === '1'
-                        && dragOriginalParent?.closest('[data-qs-repeat]') !== dragElement.parentElement.closest('[data-qs-repeat]'),
-                    // A drop inside appended the element (the target's last child), so the server
-                    // is asked for the same place, 'inside-end': its 'inside' is the first child.
-                    position: dropPosition === 'inside' ? 'inside-end' : dropPosition
-                }, ALLOWED_ORIGIN);
-            } else {
-                console.log('[QuickSite] No meaningful move (same position)');
-            }
-        } else if (dragElement && dragInfo) {
-            console.log('[QuickSite] No valid drop target');
+        if (dragElement && dropTarget && dropPosition && isMeaningfulMove(dragElement, dropTarget, dropPosition)) {
+            const el = dragElement, target = dropTarget, position = dropPosition;
+            inTurn(() => dropElement(el, target, position));
         }
         
         isDragging = false;
@@ -2294,7 +2328,6 @@
         if (dragLockPersistent && dragSelectedElement) {
             // Persistent lock: element stays locked, re-apply visual
             dragSelectedElement.classList.add('qs-drag-locked');
-            // Keep dragElement + rollback refs alive for the persistent lock case
         } else if (dragLocked && !dragLockPersistent) {
             // Momentary lock (long-press): unlock back to Phase 1
             dragLocked = false;
@@ -2302,12 +2335,7 @@
                 dragSelectedElement.classList.remove('qs-drag-locked');
                 dragSelectedElement.classList.add('qs-drag-selected');
             }
-            const navInfo = getDragNavInfo(dragSelectedElement);
-            window.parent.postMessage({
-                source: 'quicksite-preview',
-                action: 'dragElementUnlocked',
-                ...navInfo
-            }, ALLOWED_ORIGIN);
+            post('dragElementUnlocked', getDragNavInfo(dragSelectedElement));
         } else {
             // Re-select the element in Phase 1 after drop
             if (dragSelectedElement) {
@@ -2315,46 +2343,44 @@
             }
         }
         
-        // Keep dragElement, dragOriginalParent, dragOriginalNextSibling alive
-        // for potential rollback from parent on API failure.
-    }
-    
-    /**
-     * Rollback drag: restore element to original position
-     */
-    function rollbackDrag() {
-        if (!dragElement || !dragOriginalParent) {
-            console.log('[QuickSite] No drag to rollback');
-            return;
-        }
-        
-        console.log('[QuickSite] Rolling back drag');
-        const el = dragElement;
-        el.classList.add('qs-drag-rollback');
-        
-        if (dragOriginalNextSibling && dragOriginalNextSibling.parentNode === dragOriginalParent) {
-            dragOriginalParent.insertBefore(el, dragOriginalNextSibling);
-        } else {
-            dragOriginalParent.appendChild(el);
-        }
-        
-        // Clean up after animation
-        setTimeout(() => {
-            el.classList.remove('qs-drag-rollback');
-        }, 300);
-        
-        // A refused move was never made: it is no step to undo.
-        if (dragUndoStack.length > 0 && dragUndoStack[dragUndoStack.length - 1].element === el) {
-            dragUndoStack.pop();
-            notifyDragStackState();
-        }
-
-        // Clear rollback state
         dragElement = null;
-        dragOriginalParent = null;
-        dragOriginalNextSibling = null;
     }
     
+    /** The drop: the element put before, after or last inside its target, and the move announced. */
+    function dropElement(el, target, position) {
+        // The page may have changed while the move before was being saved
+        if (!el.isConnected || !target.isConnected || !canDropAt(el, target, position)) return;
+        const entry = {
+            element: el,
+            oldParent: el.parentNode,
+            oldNextSibling: el.nextElementSibling,
+            struct: el.getAttribute('data-qs-struct')
+        };
+        const move = {
+            struct: entry.struct,
+            source: el.getAttribute('data-qs-node'),
+            target: target.getAttribute('data-qs-node'),
+            // A drop inside appends the element (the target's last child), so the server
+            // is asked for the same place, 'inside-end': its 'inside' is the first child.
+            position: position === 'inside' ? 'inside-end' : position,
+            move: 'drop'
+        };
+        if (position === 'before') target.parentNode.insertBefore(el, target);
+        else if (position === 'after') target.parentNode.insertBefore(el, target.nextSibling);
+        else target.appendChild(el);
+
+        entry.newParent = el.parentNode;
+        entry.newNextSibling = el.nextElementSibling;
+        dragPushUndo(entry);
+        move.repeatScopeChanged = crossesRepeats(entry.oldParent, entry.newParent);
+        return announceMove(entry, move, function() {
+            place(el, entry.oldParent, entry.oldNextSibling);
+            easeBack(el);
+            // A refused move was never made: it is no step to undo.
+            dropFrom(dragUndoStack, entry);
+        });
+    }
+
     // ===== EVENT HANDLERS =====
     
     // Hover handling
@@ -2378,6 +2404,8 @@
     }, true);
     
     // ===== Navigation guard (capture phase) =====
+    // From the first moment of the page: this script runs before anything is drawn, so a click made before the tools are
+    // ready goes nowhere either.
     // Some previewed sites attach their own click handlers that call
     // window.location = ... programmatically — preventDefault on the bubble
     // phase doesn't stop that. Run a capture-phase blocker FIRST so we can
@@ -2385,12 +2413,6 @@
     // own listeners get a chance to navigate. Only swallows nav-related
     // targets so regular text/selection clicks still reach the bubble
     // handler below for mode-specific behavior.
-    function isEditorMode() {
-        return currentMode === 'select'  || currentMode === 'drag' ||
-               currentMode === 'text'    || currentMode === 'style' ||
-               currentMode === 'js'      || currentMode === 'add'  ||
-               currentMode === 'translation';
-    }
     function navTarget(el) {
         if (!el || !el.closest) return null;
         // Explicit nav / submit elements.
@@ -2404,15 +2426,15 @@
         return null;
     }
     document.addEventListener('click', function(e) {
-        if (isEditorMode() && navTarget(e.target)) {
+        if (navTarget(e.target)) {
             e.preventDefault();
             e.stopPropagation();
             // stopImmediatePropagation would also kill the downstream
             // capture-phase listeners on `document` — including the
             // mode-specific select/style/js/add handlers below. Only
-            // call it in modes where there is NO downstream handler
-            // that needs the click (drag), so anchors / form
-            // submits stay selectable in all authoring modes.
+            // call it where there is NO downstream handler that
+            // needs the click (drag, or no tool yet), so anchors /
+            // form submits stay selectable in all authoring modes.
             //
             // Why: without that, anchor text is unreachable in Text mode,
             // and in select mode an <a> (an oauth-button) cannot be
@@ -2436,18 +2458,16 @@
     }, true);
     document.addEventListener('auxclick', function(e) {
         // Middle-click (button 1) on a link opens a new tab — block in editor.
-        if (isEditorMode() && navTarget(e.target)) {
+        if (navTarget(e.target)) {
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
         }
     }, true);
     document.addEventListener('submit', function(e) {
-        if (isEditorMode()) {
-            e.preventDefault();
-            e.stopPropagation();
-            e.stopImmediatePropagation();
-        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
     }, true);
 
     // Click handling
@@ -2469,14 +2489,7 @@
                 selectedElement = target;
                 target.classList.add('qs-selected');
                 
-                const info = getElementInfo(target);
-                console.log('[QuickSite] Element selected:', info);
-                
-                window.parent.postMessage({ 
-                    source: 'quicksite-preview', 
-                    action: 'elementSelected',
-                    ...info
-                }, ALLOWED_ORIGIN);
+                post('elementSelected', getElementInfo(target));
             }
             return false;
         }
@@ -2503,17 +2516,7 @@
                 selectedElement = target;
                 target.classList.add('qs-style-selected');
                 
-                const elementInfo = getElementInfo(target);
-                const styleInfo = getStyleInfo(target);
-                
-                console.log('[QuickSite] Style mode - element selected:', styleInfo);
-                
-                window.parent.postMessage({ 
-                    source: 'quicksite-preview', 
-                    action: 'styleSelected',
-                    element: elementInfo,
-                    style: styleInfo
-                }, ALLOWED_ORIGIN);
+                post('styleSelected', { element: getElementInfo(target) });
             }
             return false;
         }
@@ -2535,15 +2538,7 @@
                 selectedElement = target;
                 target.classList.add('qs-js-selected');
 
-                const elementInfo = getElementInfo(target);
-
-                console.log('[QuickSite] JS mode - element selected:', elementInfo);
-
-                window.parent.postMessage({
-                    source: 'quicksite-preview',
-                    action: 'interactionSelected',
-                    element: elementInfo
-                }, ALLOWED_ORIGIN);
+                post('interactionSelected', { element: getElementInfo(target) });
             }
             return false;
         }
@@ -2583,7 +2578,8 @@
                     document.querySelectorAll('.qs-drag-shifting').forEach(el => el.classList.remove('qs-drag-shifting'));
                     hideDropIndicator();
                     
-                    if (dragActivated) rollbackDrag();
+                    // The element never left its place: a move is made on release
+                    if (dragActivated) easeBack(dragElement);
                     
                     isDragging = false;
                     dragActivated = false;
@@ -2599,12 +2595,7 @@
                         dragLockPersistent = false;
                         dragSelectedElement.classList.remove('qs-drag-locked');
                         dragSelectedElement.classList.add('qs-drag-selected');
-                        const navInfo = getDragNavInfo(dragSelectedElement);
-                        window.parent.postMessage({
-                            source: 'quicksite-preview',
-                            action: 'dragElementUnlocked',
-                            ...navInfo
-                        }, ALLOWED_ORIGIN);
+                        post('dragElementUnlocked', getDragNavInfo(dragSelectedElement));
                     }
                 } else if (dragLocked) {
                     // Unlock if locked
@@ -2613,10 +2604,7 @@
                     // Deselect
                     dragSelectedElement.classList.remove('qs-drag-selected');
                     dragSelectedElement = null;
-                    window.parent.postMessage({
-                        source: 'quicksite-preview',
-                        action: 'dragElementDeselected'
-                    }, ALLOWED_ORIGIN);
+                    post('dragElementDeselected');
                 }
                 return;
             }
@@ -2654,12 +2642,12 @@
             // Ctrl+Z / Ctrl+Y for undo/redo (always available in drag mode)
             if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
                 e.preventDefault();
-                dragUndoMove();
+                inTurn(dragUndoMove);
                 return;
             }
             if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
                 e.preventDefault();
-                dragRedoMove();
+                inTurn(dragRedoMove);
                 return;
             }
         }
@@ -2693,12 +2681,18 @@
         }
     }, true);
     
+    // Nothing is typed in a text while its stored word is on its way (editStoredWord()): it would be typed over the drawing
+    document.addEventListener('beforeinput', function(e) {
+        if (wordPending && editingElement && editingElement.contains(e.target)) e.preventDefault();
+    }, true);
+
     // A paste into the text being edited is plain text: the clipboard's text, each run of
     // line breaks one space (a text is one line; Enter saves), inserted by the browser so
     // Ctrl+Z undoes it. A rich paste would otherwise put its markup and styles in the page.
     document.addEventListener('paste', function(e) {
         if (currentMode !== 'text' || !editingElement || !editingElement.contains(e.target)) return;
         e.preventDefault();
+        if (wordPending) return;
         const text = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').replace(/[\r\n]+/g, ' ');
         if (!document.execCommand('insertText', false, text)) {
             const selection = window.getSelection();
@@ -2837,21 +2831,24 @@
         }
     }, true);
     
-    // Notify parent that we're ready
-    window.parent.postMessage({ 
-        source: 'quicksite-preview', 
-        action: 'overlayReady'
-    }, ALLOWED_ORIGIN);
-    
-    // Initial scan for empty elements (default mode is select)
-    scanEmptyElements();
-    
-    // Re-scan empty elements after DOM mutations (insert, delete, duplicate, drag)
-    var emptyHintTimer = null;
-    var emptyHintObserver = new MutationObserver(function() {
-        if (currentMode !== 'select' && currentMode !== 'drag') return;
-        if (emptyHintTimer) clearTimeout(emptyHintTimer);
-        emptyHintTimer = setTimeout(scanEmptyElements, 80);
-    });
-    emptyHintObserver.observe(document.body, { childList: true, subtree: true });
+    // ===== THE PAGE HAS LOADED =====
+
+    /** After the page's own load handlers, so what it says of itself is what they left. */
+    function begin() {
+        loaded = true;
+        const own = document.documentElement.getAttribute('data-theme');
+        ownTheme = own === 'light' || own === 'dark' ? own : null;
+        // What changes in the page by itself: the empty elements' hints follow, in the tools that show them, and the facts
+        let emptyHintTimer = null;
+        new MutationObserver(function() {
+            sayFactsSoon();
+            if (currentMode !== 'select' && currentMode !== 'drag') return;
+            if (emptyHintTimer) clearTimeout(emptyHintTimer);
+            emptyHintTimer = setTimeout(scanEmptyElements, 80);
+        }).observe(document.body, { childList: true, subtree: true });
+        sayReady();
+    }
+
+    if (document.readyState === 'complete') begin();
+    else window.addEventListener('load', function() { setTimeout(begin, 0); });
 })();

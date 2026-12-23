@@ -888,8 +888,9 @@ compiler, recognise it before substituting and leave the result alone, which is 
 language picker resolve to the same address in the editor's preview, on the per-project view and
 in a deployed build.
 
-A request for a **static sub-resource** under `/p/<projectId>/` — an image, a stylesheet, or the
-shared `qs.js` runtime — is served by the same entry point through a prefix-checked passthrough
+A request for a **static sub-resource** under `/p/<projectId>/` — an image, a stylesheet, the
+shared `qs.js` runtime, or the three files the editor's version of a page loads
+(`scripts/qs-editor.*`, ADMIN_PANEL §8.5) — is served by the same entry point through a prefix-checked passthrough
 that cannot escape that project's `public/` folder (§8). The passthrough serves the website as it
 is: **hidden paths are never served** — no path segment may begin with a dot, so neither a hidden
 file nor anything inside a hidden directory is reachable. A deployment that needs to publish

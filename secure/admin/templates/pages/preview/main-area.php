@@ -165,9 +165,12 @@
             </button>
         </div>
         <div class="preview-frame-wrapper" id="preview-frame-wrapper">
+            <!-- The page shown runs its scripts at its own origin, and never sends the whole tab elsewhere: the tokens
+                 IframeSandbox refuses to an author's own frames (NEVER_ALLOWED) are none of these. -->
             <iframe
                 id="preview-iframe"
                 class="preview-iframe"
+                sandbox="allow-scripts allow-same-origin allow-forms"
                 src="<?= $siteUrl ?>"
                 title="<?= adminAttr(__admin('preview.iframeTitle')) ?>"
             ></iframe>

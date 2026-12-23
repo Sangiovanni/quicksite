@@ -113,6 +113,7 @@ if (isset($_GET['_component']) && isset($_GET['_editor']) && $_GET['_editor'] ==
             font-family: monospace;
         }
     </style>
+    <?= qs_surface_b_editor_tags(QS_PUBLIC_BASE) ?>
 </head>
 <body>
     <div class="component-preview-wrapper">

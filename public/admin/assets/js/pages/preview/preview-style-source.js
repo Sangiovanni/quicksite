@@ -44,8 +44,8 @@
     // latest, so an opening's read that answers after a save cannot put an older file back.
     var _readSeq       = 0;
     var _draftTimer    = null;
-    // Debounce timer for the iframe <style> injection. Cleared on save / reload so the injection is
-    // never written after those state-resync actions.
+    // Debounce timer for the injection of the edits into the page (syncLiveStyles). Cleared on save /
+    // reload so the injection is never written after those state-resync actions.
     var _injectTimer   = null;
     // When true, the next page-unload beforeunload event is allowed to proceed without prompting. Set
     // after the user explicitly confirms a same-tab navigation (the Refine link) — otherwise they'd
@@ -132,8 +132,6 @@
         // keeps them aligned.
         try { _editor.resetScroll(); } catch (e) { /* no-op */ }
         try { _editor.focus();       } catch (e) { /* no-op */ }
-        // The iframe may have reloaded while Source was away, which drops the injection of unsaved edits.
-        syncLiveStyles();
         // Every opening reads the file again: whatever wrote it meanwhile, Source shows it or says so.
         rereadStyles();
     }
@@ -197,8 +195,7 @@
         if (_search.query) runSearch(_search.query, /* preserveIdx */ true);
         updateDirty();
         schedulePersistDraft();
-        // Debounced <style> sync into the iframe, so the preview reflects unsaved edits the moment
-        // Source is exited.
+        // Debounced sync into the page, so the preview reflects unsaved edits the moment Source is exited.
         scheduleInjectLiveStyles();
     }
 
@@ -600,59 +597,20 @@
         if (offered && stored && stored.savedAt === offered.savedAt) clearDraft();
     }
 
-    // ── Live iframe injection ──
-    // While the editor holds unsaved edits, its content is mirrored into a
-    // <style id="qs-source-live-styles"> appended to the iframe's <head>. The iframe is hidden while
-    // Source is shown, so this isn't "visible while typing" — but the moment the user exits Source (tab
-    // click, mode switch), the iframe shows the unsaved edits already applied. With no unsaved edits
-    // there is no injection, so the preview shows the file itself, including what the other tabs write.
+    // ── Live injection into the page ──
+    // While the editor holds unsaved edits, its content is mirrored into the page as EditorBridge's
+    // `source` preview. The page is hidden while Source is shown, so this isn't "visible while typing" —
+    // but the moment the user exits Source (tab click, mode switch), it shows the unsaved edits already
+    // applied. With no unsaved edits there is no injection, so the page shows the file itself, including
+    // what the other tabs write.
     //
-    // Lifecycle: synced on every edit (debounced), on re-entry (the iframe may have reloaded) and on
-    // restore; gone once the edits are saved, reloaded or cancelled, which then make the iframe's
-    // <link rel="stylesheet"> re-fetch the file.
-
-    var LIVE_INJECT_ID = 'qs-source-live-styles';
-
-    function getIframeDoc() {
-        var iframe = document.getElementById('preview-iframe');
-        if (!iframe) return null;
-        try {
-            return iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
-        } catch (e) {
-            // Cross-origin or mid-navigation — silent caller-side check.
-            return null;
-        }
-    }
-
-    function injectLiveStyles(content) {
-        try {
-            var doc = getIframeDoc();
-            if (!doc || !doc.head) return;
-            var tag = doc.getElementById(LIVE_INJECT_ID);
-            if (!tag) {
-                tag = doc.createElement('style');
-                tag.id = LIVE_INJECT_ID;
-                doc.head.appendChild(tag);
-            }
-            tag.textContent = (content == null) ? '' : String(content);
-        } catch (e) {
-            // Silent — iframe may be navigating or unattached.
-        }
-    }
-
-    function removeLiveStyles() {
-        try {
-            var doc = getIframeDoc();
-            if (!doc) return;
-            var tag = doc.getElementById(LIVE_INJECT_ID);
-            if (tag && tag.parentNode) tag.parentNode.removeChild(tag);
-        } catch (e) { /* silent */ }
-    }
+    // Lifecycle: synced on every edit (debounced) and on restore, and given by the bridge to every page
+    // that starts; gone once the edits are saved, reloaded or cancelled, which then make the page fetch
+    // its stylesheet again.
 
     // The preview carries Source's content only while it holds unsaved edits.
     function syncLiveStyles() {
-        if (hasUnsavedEdits()) injectLiveStyles(_editor.getValue());
-        else removeLiveStyles();
+        EditorBridge.live('source', hasUnsavedEdits() ? _editor.getValue() : '');
     }
 
     function scheduleInjectLiveStyles() {

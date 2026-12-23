@@ -5,6 +5,7 @@
  * Part of the Visual Editor refactoring.
  * 
  * Dependencies:
+ * - EditorBridge (the page the frame shows: the rule's preview, what a variable is worth there)
  * - PreviewState global (from preview-state.js)
  * - QSPanelWords (the panel's words)
  * - QSPropertySelector class
@@ -46,6 +47,9 @@
         'box-shadow', 'text-shadow', 'fill', 'stroke', 'caret-color', 'accent-color',
         'text-decoration-color', 'column-rule-color'
     ];
+
+    // A custom property's name the page can be asked about: EditorBridge's own shape of one
+    const VARIABLE_NAME = /^--[^\s\p{Cc}"'`<>{}\\;&(),]{1,100}$/u;
     
     // ==================== State ====================
     
@@ -69,7 +73,6 @@
     
     // Callbacks
     let showToastFn = null;
-    let getIframeFn = null;
     let getThemeVariablesFn = null;
     let getPropertyTypesFn = null;
     
@@ -81,11 +84,6 @@
         } else {
             console.log(`[StyleEditor Toast] ${type}: ${message}`);
         }
-    }
-    
-    function getIframe() {
-        if (getIframeFn) return getIframeFn();
-        return document.getElementById('preview-iframe');
     }
     
     function getThemeVariables() {
@@ -206,8 +204,7 @@
         editingSelector = null;
         editingMediaQuery = null;
         
-        // Remove live preview styles
-        removeLivePreviewStyles();
+        EditorBridge.live('rule', '');
         
         // Hide style editor
         if (styleEditor) styleEditor.style.display = 'none';
@@ -346,24 +343,40 @@
     function renderStyleProperties() {
         if (!styleEditorProperties) return;
         styleEditorProperties.replaceChildren();
+        const onVariables = [];
         
         // Render existing properties
         for (const [property, value] of Object.entries(currentStyles)) {
             const isModified = originalStyles[property] !== value;
-            renderPropertyRow(property, value, isModified, false);
+            onVariables.push(renderPropertyRow(property, value, isModified, false));
         }
         
         // Render new properties
         for (const prop of newProperties) {
-            renderPropertyRow(prop.property, prop.value, false, true);
+            onVariables.push(renderPropertyRow(prop.property, prop.value, false, true));
         }
+
+        correctVariableRows(onVariables.filter(Boolean));
     }
     
     /**
-     * Render a single property row
+     * The rows drawn on a variable's stored value, corrected by what the page computes it to now: the mode shown, the
+     * unsaved previews and a variable set outside the theme count there. No answer leaves them as drawn.
+     */
+    function correctVariableRows(rows) {
+        if (rows.length === 0) return;
+        const names = Array.from(new Set(rows.map(row => row.variable)));
+        EditorBridge.ask('variableValues', { names: names }).then(
+            ({ values }) => rows.forEach(row => row.correct(values[row.variable])),
+            () => {}
+        );
+    }
+
+    /**
+     * Render a single property row. For one whose value holds a variable: { variable, correct(worth) }, its name and what
+     * draws the row again on what the page says it is worth ('' for a variable the page has not); else null.
      */
     function renderPropertyRow(property, value, isModified, isNew) {
-        const iframe = getIframe();
         const row = document.createElement('div');
         row.className = 'preview-style-property';
         if (isModified) row.classList.add('preview-style-property--modified');
@@ -377,21 +390,9 @@
         // Check if current value uses var()
         const varMatch = value.match(/var\(([^)]+)\)/);
         const usesVar = !!varMatch;
-        let resolvedValue = value;
-        
-        if (usesVar && iframe?.contentDocument) {
-            const varName = varMatch[1].split(',')[0].trim();
-            try {
-                resolvedValue = getComputedStyle(iframe.contentDocument.documentElement)
-                    .getPropertyValue(varName).trim() || value;
-            } catch (e) {
-                resolvedValue = value;
-            }
-        }
-        
-        // Detect if this is a color property
-        const isColorProperty = colorProperties.some(p => property.includes(p)) || 
-                                 isColorValue(resolvedValue);
+        const varName = usesVar ? varMatch[1].split(',')[0].trim() : '';
+        const variable = VARIABLE_NAME.test(varName) ? varName : null;
+        let resolvedValue = (variable && getThemeVariables()[variable]) || value;
         
         // Property name (editable for new properties, static for existing)
         if (isNew) {
@@ -413,20 +414,23 @@
         const valueContainer = document.createElement('div');
         valueContainer.className = 'preview-style-property__value';
         
-        // Color swatch (if color property)
-        if (isColorProperty) {
+        // Color swatch, for a property that takes a color or a value that is one: the color it shows, or null for none
+        const swatchColor = () => {
+            if (!colorProperties.some(p => property.includes(p)) && !isColorValue(resolvedValue)) return null;
             const extracted = extractColorFromValue(resolvedValue);
-            const swatchColor = extracted ? extracted.color : resolvedValue;
-            
-            const colorSwatch = document.createElement('button');
-            colorSwatch.type = 'button';
-            colorSwatch.className = 'preview-style-property__color';
-            colorSwatch.style.background = swatchColor;
-            colorSwatch.title = QSPanelWords.t('preview.clickToPickColor');
-            colorSwatch.addEventListener('click', () => {
-                const currentProp = row.dataset.property;
-                openColorPickerForProperty(currentProp, resolvedValue, colorSwatch);
-            });
+            return extracted ? extracted.color : resolvedValue;
+        };
+        const colorSwatch = document.createElement('button');
+        colorSwatch.type = 'button';
+        colorSwatch.className = 'preview-style-property__color';
+        colorSwatch.title = QSPanelWords.t('preview.clickToPickColor');
+        colorSwatch.addEventListener('click', () => {
+            const currentProp = row.dataset.property;
+            openColorPickerForProperty(currentProp, resolvedValue, colorSwatch);
+        });
+        const drawnColor = swatchColor();
+        if (drawnColor !== null) {
+            colorSwatch.style.background = drawnColor;
             valueContainer.appendChild(colorSwatch);
         }
         
@@ -479,6 +483,24 @@
         }, { className: 'preview-style-property__delete' }));
 
         styleEditorProperties.appendChild(row);
+
+        return variable === null ? null : {
+            variable: variable,
+            correct: (worth) => {
+                // The row has gone, or holds another value by now
+                if (!input.isConnected || input.value !== value || resolvedValue === (worth || value)) return;
+                resolvedValue = worth || value;
+                const color = swatchColor();
+                if (color === null) {
+                    colorSwatch.remove();
+                    return;
+                }
+                // The page's word is taken as a color alone: `background` would take an address to load as well
+                colorSwatch.style.background = '';
+                colorSwatch.style.backgroundColor = color;
+                if (!colorSwatch.isConnected) valueContainer.prepend(colorSwatch);
+            }
+        };
     }
     
     /**
@@ -882,63 +904,29 @@
     }
     
     /**
-     * Apply live preview styles to the iframe
+     * Preview the rule in the page as the form holds it, until it is saved or the editor closes
      */
     function applyLivePreview() {
-        const iframe = getIframe();
-        if (!iframe?.contentDocument || !editingSelector) return;
+        if (!editingSelector) return;
         
-        try {
-            const doc = iframe.contentDocument;
-            
-            const allStyles = { ...currentStyles };
-            for (const prop of newProperties) {
-                if (prop.property && prop.value) {
-                    allStyles[prop.property] = prop.value;
-                }
+        const allStyles = { ...currentStyles };
+        for (const prop of newProperties) {
+            if (prop.property && prop.value) {
+                allStyles[prop.property] = prop.value;
             }
-            
-            const cssRules = Object.entries(allStyles)
-                .map(([prop, val]) => `${prop}: ${val} !important`);
-            
-            for (const deletedProp of deletedProperties) {
-                cssRules.push(`${deletedProp}: unset !important`);
-            }
-            
-            const cssText = cssRules.join('; ');
-            
-            let styleEl = doc.getElementById('qs-live-preview-style');
-            if (!styleEl) {
-                styleEl = doc.createElement('style');
-                styleEl.id = 'qs-live-preview-style';
-                doc.head.appendChild(styleEl);
-            }
-            
-            // A rule inside @media is previewed inside it: the page shows the change only where
-            // the saved rule will apply
-            const rule = `${editingSelector} { ${cssText} }`;
-            styleEl.textContent = editingMediaQuery ? `@media ${editingMediaQuery} { ${rule} }` : rule;
-            
-        } catch (e) {
-            console.error('Failed to apply live preview:', e);
         }
-    }
-    
-    /**
-     * Remove live preview styles from iframe
-     */
-    function removeLivePreviewStyles() {
-        const iframe = getIframe();
-        if (!iframe?.contentDocument) return;
-        
-        try {
-            const styleEl = iframe.contentDocument.getElementById('qs-live-preview-style');
-            if (styleEl) {
-                styleEl.remove();
-            }
-        } catch (e) {
-            console.error('Failed to remove live preview:', e);
+            
+        const cssRules = Object.entries(allStyles)
+            .map(([prop, val]) => `${prop}: ${val} !important`);
+            
+        for (const deletedProp of deletedProperties) {
+            cssRules.push(`${deletedProp}: unset !important`);
         }
+            
+        // A rule inside @media is previewed inside it: the page shows the change only where
+        // the saved rule will apply
+        const rule = `${editingSelector} { ${cssRules.join('; ')} }`;
+        EditorBridge.live('rule', editingMediaQuery ? `@media ${editingMediaQuery} { ${rule} }` : rule);
     }
     
     /**
@@ -1000,17 +988,10 @@
                 deletedProperties = [];
                 
                 renderStyleProperties();
-                removeLivePreviewStyles();
                 
-                // Hot-reload CSS without full page reload
-                if (window.PreviewState?.hotReloadCss) {
-                    PreviewState.hotReloadCss();
-                } else {
-                    const iframe = getIframe();
-                    if (iframe?.contentWindow) {
-                        iframe.contentWindow.location.reload();
-                    }
-                }
+                // The preview goes, then the page fetches its stylesheet again, without a full page reload
+                EditorBridge.live('rule', '');
+                PreviewState.hotReloadCss();
                 
                 showToast(QSPanelWords.t('preview.stylesSaved'), 'success');
             } else {
@@ -1075,7 +1056,6 @@
         
         // Callbacks for integration
         setShowToast: (fn) => { showToastFn = fn; },
-        setGetIframe: (fn) => { getIframeFn = fn; },
         setGetThemeVariables: (fn) => { getThemeVariablesFn = fn; },
         setGetPropertyTypes: (fn) => { getPropertyTypesFn = fn; },
         setCurrentSelectedSelector: (selector) => { currentSelectedSelector = selector; }

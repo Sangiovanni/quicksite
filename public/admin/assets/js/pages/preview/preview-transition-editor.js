@@ -19,6 +19,7 @@
  * and managing base/trigger state styles with animations.
  *
  * Dependencies:
+ * - EditorBridge (the page the frame shows: a state previewed on it)
  * - QSPanelWords (the panel's words)
  * - QSPropertySelector, QSValueInput (property selection components)
  * - QSColorPicker (color picker)
@@ -1370,73 +1371,55 @@ window.PreviewTransitionEditor = (function() {
     }
 
     /**
-     * Preview hover effect in iframe
+     * Preview hover effect in the page: it shows the trigger state's styles on every element the selector matches, says
+     * how many there are, and puts them back by itself. No answer, and the dialog stays where it is.
      */
-    function previewTransitionHover() {
-        const iframe = document.getElementById('preview-iframe');
-        if (!iframe?.contentDocument || !transitionEditorSelector) return;
+    async function previewTransitionHover() {
+        if (!transitionEditorSelector) return;
 
+        // Two separate waits, and they are not the same thing. The first is
+        // how long the trigger styles stay applied; the second is a beat of
+        // unobstructed page AFTER they come off, so the author can see what
+        // changed back. Restoring the modal the instant the effect ends
+        // reads as a flicker and gives no time to take it in.
+        const HOVER_HOLD_MS = 1500;
+        const HOVER_SETTLE_MS = 1500;
+
+        let count;
         try {
-            const elements = iframe.contentDocument.querySelectorAll(transitionEditorSelector);
-            if (elements.length === 0) {
-                showToast(QSPanelWords.t('preview.noElementsFound'), 'warning');
-                return;
-            }
-
-            // Step out of the way. This dialog sits over the middle of the page
-            // behind a dimming backdrop, so previewing a hover state underneath
-            // it showed the author nothing. Its layer is hidden for the duration;
-            // the toast below says what is happening while it is gone.
-            stepAside(true);
-
-            // Two separate waits, and they are not the same thing. The first is
-            // how long the trigger styles stay applied; the second is a beat of
-            // unobstructed page AFTER they come off, so the author can see what
-            // changed back. Restoring the modal the instant the effect ends
-            // reads as a flicker and gives no time to take it in.
-            const HOVER_HOLD_MS = 1500;
-            const HOVER_SETTLE_MS = 1500;
-
-            elements.forEach(el => {
-                el.dataset.originalStyle = el.getAttribute('style') || '';
-
-                Object.entries(transitionEditorHoverProperties).forEach(([prop, value]) => {
-                    el.style.setProperty(prop, value);
-                });
-            });
-
-            setTimeout(() => {
-                elements.forEach(el => {
-                    const original = el.dataset.originalStyle;
-                    if (original) {
-                        el.setAttribute('style', original);
-                    } else {
-                        el.removeAttribute('style');
-                    }
-                    delete el.dataset.originalStyle;
-                });
-
-                // Only come back if the editor is still open. close() nulls the
-                // selector, so this will not resurrect a modal the author shut
-                // while the preview was running — and it is re-checked after
-                // the settle wait, not before it, because they can close during
-                // the gap too.
-                setTimeout(() => {
-                    if (transitionEditorSelector) {
-                        stepAside(false);
-                    }
-                }, HOVER_SETTLE_MS);
-            }, HOVER_HOLD_MS);
-
-            showToast(QSPanelWords.t('preview.previewingHover'), 'info');
-
+            ({ count } = await EditorBridge.ask('previewState', {
+                selector: transitionEditorSelector,
+                declarations: Object.entries(transitionEditorHoverProperties),
+                ms: HOVER_HOLD_MS
+            }));
         } catch (error) {
             console.error('Failed to preview hover:', error);
-            // Never leave the author staring at a modal that vanished.
+            return;
+        }
+        // Closed before the page answered
+        if (!transitionEditorSelector) return;
+
+        if (count === 0) {
+            showToast(QSPanelWords.t('preview.noElementsFound'), 'warning');
+            return;
+        }
+
+        // Step out of the way. This dialog sits over the middle of the page
+        // behind a dimming backdrop, so previewing a hover state underneath
+        // it showed the author nothing. Its layer is hidden for the duration;
+        // the toast below says what is happening while it is gone.
+        stepAside(true);
+
+        // Only come back if the editor is still open. close() nulls the
+        // selector, so this will not resurrect a modal the author shut
+        // while the preview was running.
+        setTimeout(() => {
             if (transitionEditorSelector) {
                 stepAside(false);
             }
-        }
+        }, HOVER_HOLD_MS + HOVER_SETTLE_MS);
+
+        showToast(QSPanelWords.t('preview.previewingHover'), 'info');
     }
 
     /**

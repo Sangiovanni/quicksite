@@ -1,10 +1,10 @@
 /**
  * Preview Iframe Overlay Styles
  * 
- * These styles are injected into the preview iframe to provide
- * visual feedback for different editing modes (select, drag, text, style, js).
+ * What the editor draws over the page its frame shows: the outlines of each tool
+ * (select, drag, text, style, js), the repeats' badges.
  * 
- * This file is loaded dynamically by preview.js when the iframe loads.
+ * The editor's version of a page loads this file itself (qs_surface_b_editor_tags(), surfaceB.php).
  */
 
 /* ===== EMBED ELEMENTS: Disable pointer capture in editor ===== */
@@ -237,7 +237,7 @@ link.qs-has-interaction {
     box-shadow: 0 0 6px #f59e0b80 !important;
 }
 
-/* Repeat badges are editor chrome, outside the authored content. preview.js names the element that holds one: the
+/* Repeat badges are editor chrome, outside the authored content. The page's script names the element that holds one: the
    repeated element, or a cell of a repeated table row. An element the author positioned keeps its position. */
 [data-qs-repeat-label] {
     outline: 1px dashed #2563eb;

@@ -16,8 +16,8 @@
  *                                     and a marker-shaped text typed as text written with its backslash. A sentence
  *                                     read in the editor and not changed is written back byte for byte.
  *
- * Loaded by the editor page (preview-config.php) and, by preview.js, into the editor's frame. Nothing here writes
- * markup from a string.
+ * Loaded by the editor page (preview-config.php) and by the page the editor's frame shows (qs_surface_b_editor_tags(),
+ * surfaceB.php). Nothing here writes markup from a string.
  */
 (function (root) {
     'use strict';

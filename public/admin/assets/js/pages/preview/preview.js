@@ -83,8 +83,7 @@
     const translateCsvStatus      = document.getElementById('translate-csv-status');
     const translateCsvStructIdEl  = document.getElementById('translate-csv-structure-id');
     // Per-open context for the modal: which table is being translated +
-    // its expected dimensions (measured from the iframe DOM at button-click
-    // time so we don't carry stale data around).
+    // its expected dimensions (the selection's own, as the page measured them).
     let translateCsvContext = null;
     let translateCsvDialog = null;   // its handle while open (QuickSiteUtils.openModal)  // { structureId, route, dims: {hasHead, headerCols, bodyRows, cols} }
 
@@ -382,7 +381,6 @@
     // Initialize PreviewState module with DOM references
     if (window.PreviewState) {
         PreviewState.init({
-            iframe: iframe,
             container: container,
             wrapper: wrapper,
             loading: loading,
@@ -407,14 +405,12 @@
     let currentMode = 'select';
     let currentEditType = 'page';     // 'page', 'component', or 'layout'
     let currentEditName = '';         // route name for pages, component name for components, 'menu'/'footer' for layout
-    let overlayInjected = false;
-    let layoutToReveal = null; // 'menu' or 'footer': scrolled into view once the iframe has loaded
+    let leftTool = null;              // the tool in use before this one, and when it was left
+    let leftToolAt = 0;
+    let layoutToReveal = null; // 'menu' or 'footer': scrolled into view in each page that starts, until the frame is sent elsewhere
     
     // Which Style-tool tab is showing: 'theme' or 'selectors'.
     let activeStyleTab = 'theme';
-
-    // Page structure classes (for JS mode picker)
-    let pageStructureClasses = [];    // Classes from actual DOM (not just CSS)
 
     // Theme-variable, selector-browser, style-editor, animations and
     // keyframe-editor state lives in those panels' own modules
@@ -1314,11 +1310,7 @@
         if (window.PreviewTransitionEditor) {
             PreviewTransitionEditor.setShowToast(showToast);
             PreviewTransitionEditor.setParseStylesString(parseStylesString);
-            PreviewTransitionEditor.setRefreshPreviewFrame(() => {
-                if (iframe?.contentWindow) {
-                    iframe.contentWindow.location.reload();
-                }
-            });
+            PreviewTransitionEditor.setRefreshPreviewFrame(refreshPage);
             PreviewTransitionEditor.setOpenAnimationPreviewModal(
                 window.PreviewStyleMotion?.openAnimationPreviewModal || function() {}
             );
@@ -1530,43 +1522,45 @@
     function reloadPreview() {
         showLoading();
         startLoadingTimeout();
-        overlayInjected = false;
+        layoutToReveal = null;
         // Rebuild the address without adding a history entry. Page and
         // component previews use the current emulation values.
-        iframe.contentWindow.location.replace(buildUrl(currentEditType, currentEditName));
+        EditorBridge.go(buildUrl(currentEditType, currentEditName));
+    }
+
+    /** The page loaded again where it stands, its scroll kept: a save changed what it shows, not its address. */
+    function refreshPage() {
+        layoutToReveal = null;
+        EditorBridge.reload();
     }
     
     /**
-     * Hot-reload CSS in the iframe without a full page reload.
-     * Finds the project's style.css <link> and cache-busts its href,
-     * causing the browser to re-fetch the stylesheet while preserving
-     * scroll position, focus, and DOM state.
+     * A saved change the page did not say it shows: it is loaded again. A page that has gone meanwhile needs nothing: the one
+     * after it comes from the server, the change in it.
+     */
+    function reloadUnlessGone(error) {
+        if (!error.gone) reloadPreview();
+    }
+
+    /**
+     * Hot-reload CSS in the page without a full reload: the page fetches the project's style.css again, its scroll, focus
+     * and DOM kept. A page that links none, or does not say, is loaded again.
      */
     function hotReloadCss() {
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-            if (!iframeDoc) {
-                console.warn('[Preview] hotReloadCss: no iframe document, falling back to full reload');
-                reloadPreview();
-                return;
-            }
-            const links = iframeDoc.querySelectorAll('link[rel="stylesheet"]');
-            let found = false;
-            links.forEach(function(link) {
-                if (link.href && link.href.indexOf('style/style.css') !== -1) {
-                    const base = link.href.split('?')[0];
-                    link.href = base + '?v=' + Date.now();
-                    found = true;
-                }
-            });
-            if (!found) {
-                console.warn('[Preview] hotReloadCss: style.css link not found, falling back to full reload');
-                reloadPreview();
-            }
-        } catch (e) {
-            console.error('[Preview] hotReloadCss error, falling back to full reload:', e);
-            reloadPreview();
-        }
+        EditorBridge.ask('reloadStylesheet').then(answer => {
+            if (!answer.found) reloadPreview();
+        }, reloadUnlessGone);
+    }
+
+    /**
+     * A change of the structure, saved already, shown in the page as it stands: insertNode, updateNode, duplicateNode or
+     * removeNode with the markup the server rendered. A page that cannot show it, does not say, or has lost its last element
+     * (only the server draws an empty structure's placeholder) is loaded again.
+     */
+    function showInPage(type, data) {
+        EditorBridge.ask(type, data).then(answer => {
+            if (!answer.shown || answer.emptied) reloadPreview();
+        }, reloadUnlessGone);
     }
 
     // Register reloadPreview and hotReloadCss as callbacks for modules to use
@@ -1575,16 +1569,15 @@
         PreviewState.setCallback('hotReloadCss', hotReloadCss);
     }
 
-    /** The frame on one structure: the loading veil, and the overlay injected again once it loads. */
+    /** The frame on one structure, under the loading veil. */
     function loadFrame(editType, editName) {
         showLoading();
         startLoadingTimeout();
-        overlayInjected = false;
         currentEditType = editType;
         currentEditName = editName;
         // Reveal a layout once the frame has loaded, since it can be below the fold.
         layoutToReveal = editType === 'layout' ? editName : null;
-        iframe.contentWindow.location.replace(buildUrl(editType, editName));
+        EditorBridge.go(buildUrl(editType, editName));
     }
 
     /**
@@ -2111,13 +2104,7 @@
      */
     function syncPageTitlePlaceholder() {
         if (!pageTitleInput || currentEditType !== 'page') return;
-        let shown = '';
-        try {
-            shown = (iframe.contentDocument && iframe.contentDocument.title) || '';
-        } catch (e) {
-            shown = '';
-        }
-        pageTitleInput.placeholder = shown;
+        pageTitleInput.placeholder = EditorBridge.facts().title;
     }
 
     /**
@@ -2377,57 +2364,38 @@
         
         layoutTogglesContainer.style.display = '';
         
-        // Layout state will be read from iframe DOM after it loads (in overlayReady handler)
+        // The page says what it holds once it has started (syncLayoutTogglesFromPage())
         // For now, default to checked (shown)
         if (toggleMenuCheckbox) toggleMenuCheckbox.checked = true;
         if (toggleFooterCheckbox) toggleFooterCheckbox.checked = true;
     }
     
     /**
-     * Read actual menu/footer visibility from the iframe DOM.
-     * Called after overlay is ready (iframe fully loaded).
+     * The toggles follow the page shown: whether it holds a menu and a footer, as it said when it started.
      */
-    function syncLayoutTogglesFromIframe() {
+    function syncLayoutTogglesFromPage() {
         if (!layoutTogglesContainer || currentEditType !== 'page') return;
-        
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            if (!iframeDoc) return;
-            
-            const menuEl = iframeDoc.querySelector('[data-qs-struct="menu"]');
-            const footerEl = iframeDoc.querySelector('[data-qs-struct="footer"]');
-            
-            if (toggleMenuCheckbox) toggleMenuCheckbox.checked = !!menuEl;
-            if (toggleFooterCheckbox) toggleFooterCheckbox.checked = !!footerEl;
+        const facts = EditorBridge.facts();
+        if (toggleMenuCheckbox) toggleMenuCheckbox.checked = facts.menu;
+        if (toggleFooterCheckbox) toggleFooterCheckbox.checked = facts.footer;
 
-            // Consent layer: reveal the toggles only when the layer is present
-            // in the iframe. They reflect the element's current hidden state and
-            // are preview-only (no persistence).
-            const bannerEl = iframeDoc.getElementById('qs-consent-banner');
-            const popupEl = iframeDoc.getElementById('qs-consent-popup');
-            if (toggleConsentBannerLabel) toggleConsentBannerLabel.style.display = bannerEl ? '' : 'none';
-            if (toggleConsentPopupLabel) toggleConsentPopupLabel.style.display = popupEl ? '' : 'none';
-            if (toggleConsentBannerCheckbox && bannerEl) toggleConsentBannerCheckbox.checked = !bannerEl.hidden;
-            if (toggleConsentPopupCheckbox && popupEl) toggleConsentPopupCheckbox.checked = !popupEl.hidden;
-        } catch (e) {
-            console.warn('[Preview] Could not read layout state from iframe:', e);
-        }
+        // Consent layer: reveal the toggles only when the layer is present in the page. They reflect
+        // whether each part shows and are preview-only (no persistence).
+        const syncConsent = (label, checkbox, shown) => {
+            if (label) label.style.display = shown !== null ? '' : 'none';
+            if (checkbox && shown !== null) checkbox.checked = shown;
+        };
+        syncConsent(toggleConsentBannerLabel, toggleConsentBannerCheckbox, facts.consentBanner);
+        syncConsent(toggleConsentPopupLabel, toggleConsentPopupCheckbox, facts.consentPopup);
     }
 
-    /** Show/hide a consent-layer element in the preview iframe (preview-only). */
+    /** Show/hide a consent-layer element in the preview (preview-only). */
     function handleConsentToggle(which, show) {
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            if (!iframeDoc) return;
-            const el = iframeDoc.getElementById(which === 'banner' ? 'qs-consent-banner' : 'qs-consent-popup');
-            if (el) el.hidden = !show;
-        } catch (e) {
-            console.warn('[Preview] Consent toggle failed:', e);
-        }
+        EditorBridge.send('showConsent', { which: which, show: show });
     }
     
     /**
-     * Handle layout toggle change — update route layout and refresh iframe
+     * Handle layout toggle change — update route layout and the page shown
      */
     async function handleLayoutToggleChange(section) {
         if (currentEditType !== 'page' || !currentEditName) return;
@@ -2447,25 +2415,14 @@
                 const show = section === 'menu' ? toggleMenuCheckbox.checked : toggleFooterCheckbox.checked;
                 
                 if (show) {
-                    // Re-enabling: check if struct elements exist in iframe DOM
-                    let structExists = false;
-                    try {
-                        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                        structExists = !!iframeDoc.querySelector('[data-qs-struct="' + struct + '"]');
-                    } catch (e) {
-                        // Cross-origin or unavailable
-                    }
-                    
-                    if (structExists) {
-                        // Elements exist (were just hidden) — show them live
-                        sendToIframe('showStruct', { struct: struct });
-                    } else {
-                        // Elements not in DOM (page was reloaded without them) — need full reload
-                        reloadPreview();
-                    }
+                    // The page shows its elements again when it holds them (they were just hidden); a page
+                    // loaded without them needs a full reload.
+                    EditorBridge.ask('showStruct', { struct: struct }).then(answer => {
+                        if (!answer.found) reloadPreview();
+                    }, reloadUnlessGone);
                 } else {
                     // Hiding: elements are in DOM, just hide them
-                    sendToIframe('hideStruct', { struct: struct });
+                    EditorBridge.send('hideStruct', { struct: struct });
                 }
                 
                 const msg = section === 'menu'
@@ -2799,6 +2756,10 @@
         // target. Select acts on what it holds, so it does not start from one.
         if (mode === 'select' && switchFor(selectedStruct)) hideNodePanel();
         isSwitchingMode = true;
+        if (mode !== currentMode) {
+            leftTool = currentMode;
+            leftToolAt = Date.now();
+        }
         currentMode = mode;
         
         modeBtns.forEach(btn => {
@@ -2817,12 +2778,8 @@
         // Update container class for mode-specific styling
         container.dataset.mode = mode;
         
-        // Send mode change to iframe. AI tools mode reuses select-mode
-        // behavior in the iframe (hover highlight + click to select) so
-        // the user can pick elements directly while seeing Suggested
-        // tools in the panel — without round-tripping through select mode.
-        sendToIframe('setMode', frameModeMessage(mode === 'ai-tools' ? 'select' : mode));
-        if (mode === 'text') sendStoredWords();
+        EditorBridge.send('setMode', { mode: pageMode(mode) });
+        if (mode === 'text') readSiteWords();
         
         // Store preselection for style mode (for the selector browser)
         if (mode === 'style' && preselect) {
@@ -2848,7 +2805,7 @@
         
         // Clear style mode state when switching away
         if (mode !== 'style') {
-            sendToIframe('clearStyleSelection', {});
+            EditorBridge.send('clearStyleSelection');
             if (window.PreviewSelectorBrowser) {
                 PreviewSelectorBrowser.clearElementFilter();
             }
@@ -2903,7 +2860,7 @@
         // The page just got shorter under whatever is selected in it: the frame has its new height
         // once the box is read, so what is selected comes back into view.
         if (open && !wasOpen && panelFolds() && previewContainer && previewContainer.offsetHeight) {
-            sendToIframe('revealSelection', {});
+            EditorBridge.send('revealSelection');
         }
     }
 
@@ -3321,7 +3278,6 @@
         if (window.PreviewStyleEditor) {
             // Set up callbacks for module integration
             PreviewStyleEditor.setShowToast(showToast);
-            PreviewStyleEditor.setGetIframe(() => iframe);
             PreviewStyleEditor.setGetThemeVariables(() => {
                 if (window.PreviewStyleTheme && PreviewStyleTheme.isLoaded()) {
                     return PreviewStyleTheme.getCurrent();
@@ -3341,11 +3297,12 @@
     let selectedStruct = null;
     let selectedNode = null;
     let selectedComponent = null;
-    let selectedElementClasses = null;  // For style mode preselection
-    let selectedElementTag = null;      // For style mode preselection
-    let selectedHoldsChildren = true;   // Whether the Add panel may offer "Inside" (the iframe's answer)
+    let selectedElementClasses = [];    // Its classes a tool may use (a workflow's selection)
+    let selectedElementTag = null;      // Its tag: the Add form's suggestions, a workflow's selection
+    let selectedHoldsChildren = true;   // Whether the Add panel may offer "Inside" (the page's answer)
     let selectedIsInline = false;       // Whether text beside it continues its line: the Text tab's Before / After
     let selectedFrameNode = null;       // The selection's own node in the frame: a component's inner node is not one
+    let selectedInPage = null;          // All the page said of it (the bridge's ELEMENT): the repeat round it, a form…
 
     /**
      * The switch a struct calls for, when it is outside what the Edit list names: the frame shows a
@@ -3376,15 +3333,28 @@
                 if (targetSelect) showEditTarget(target.type + ':' + target.name);
                 navigateTo(target.type, target.name);
             } else if (selectedStruct != null && selectedFrameNode != null) {
-                sendToIframe('selectNode', { struct: selectedStruct, node: selectedFrameNode });
+                EditorBridge.send('selectNode', { struct: selectedStruct, node: selectedFrameNode });
             } else {
-                sendToIframe('clearSelection', {});
+                EditorBridge.send('clearSelection');
             }
         });
     }
 
+    /** What the page said of the element selected, kept: every tool reads the selection here. */
+    function holdSelection(data) {
+        selectedStruct = data.struct;
+        selectedNode = data.isComponent ? data.componentNode : data.node;
+        selectedFrameNode = data.node;
+        selectedInPage = data;
+        selectedComponent = data.component;
+        selectedElementClasses = data.classList;
+        selectedElementTag = data.tag;
+        selectedHoldsChildren = data.holdsChildren;
+        selectedIsInline = data.inline;
+    }
+
     function showNodePanel(data) {
-        // AI tools mode forwards click handling as select-mode in the iframe
+        // AI tools mode forwards click handling as select-mode in the page
         // but doesn't care which structure is being edited — selection is
         // purely informational (no edit-context switch). Skip the
         // structure-mismatch prompts entirely when in ai-tools mode.
@@ -3398,14 +3368,7 @@
         setPanelOpen(true);
 
         // Store selection info for edit/copy actions
-        selectedStruct = data.struct || null;
-        selectedNode = data.isComponent ? data.componentNode : data.node;
-        selectedFrameNode = data.node;
-        selectedComponent = data.component || null;
-        selectedElementClasses = data.classes || null;  // Store classes for style mode
-        selectedElementTag = data.tag || null;          // Store tag for style mode
-        selectedHoldsChildren = data.holdsChildren !== false;
-        selectedIsInline = data.inline === true;
+        holdSelection(data);
         // An Add form left open follows the new selection's positions.
         if (contextualAddMode === 'add' && contextualAddForm && contextualAddForm.style.display !== 'none') {
             _syncAddPositionOptions();
@@ -3452,8 +3415,7 @@
         showContextualInfo(data);
 
         // Toggle the Translate-from-CSV button (visible only for tables
-        // stamped with data-qs-complex='table'). Queries the iframe DOM
-        // for the selected node to read its data attrs + measure dims.
+        // stamped with data-qs-complex='table').
         _updateTranslateCsvButton(data);
     }
 
@@ -3470,58 +3432,22 @@
     // multiple files because the entire flow is small and tightly
     // coupled to selection state.
 
-    function _measureTableDimsFromDom(tableEl) {
-        if (!tableEl || tableEl.tagName !== 'TABLE') return null;
-        const thead = tableEl.querySelector(':scope > thead');
-        const tbody = tableEl.querySelector(':scope > tbody');
-        const hasHead = !!thead;
-        let headerCols = 0;
-        if (thead) {
-            const headTr = thead.querySelector(':scope > tr');
-            if (headTr) headerCols = headTr.querySelectorAll(':scope > th, :scope > td').length;
-        }
-        const bodyRowEls = tbody ? tbody.querySelectorAll(':scope > tr') : [];
-        const bodyRows = bodyRowEls.length;
-        let bodyCols = 0;
-        if (bodyRows > 0) {
-            bodyCols = bodyRowEls[0].querySelectorAll(':scope > td, :scope > th').length;
-        }
-        return {
-            hasHead: hasHead,
-            headerCols: headerCols,
-            bodyRows: bodyRows,
-            cols: Math.max(headerCols, bodyCols),
-        };
-    }
-
     function _updateTranslateCsvButton(data) {
         if (!ctxNodeTranslateCsv) return;
         // Default: hide. Recompute every selection so stale state can't linger.
         ctxNodeTranslateCsv.style.display = 'none';
         translateCsvContext = null;
 
-        const page = parseStruct(data?.struct);
-        if (page?.type !== 'page' || data?.node == null) return;
-        const iframeDoc = iframe && (iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document));
-        if (!iframeDoc) return;
-
-        const el = iframeDoc.querySelector(`[data-qs-struct="${CSS.escape(data.struct)}"][data-qs-node="${CSS.escape(data.node)}"]`);
-        if (!el || el.hasAttribute('data-qs-in-component')) return;
-
-        const kind = el.getAttribute('data-qs-complex');
-        const sid = el.getAttribute('data-qs-complex-id');
-        if (kind !== 'table' || !sid) return;
-
-        const dims = _measureTableDimsFromDom(el);
-        if (!dims) return;
-
-        const route = page.name;
+        // A page's own table, made by the wizard: never one inside a component, whose words are the component's
+        const page = parseStruct(data.struct);
+        if (page?.type !== 'page' || data.inComponent) return;
+        if (data.complex !== 'table' || !data.complexId || !data.table) return;
 
         translateCsvContext = {
-            structureId: sid,
-            kind: kind,
-            route: route,
-            dims: dims,
+            structureId: data.complexId,
+            kind: data.complex,
+            route: page.name,
+            dims: data.table,
         };
         ctxNodeTranslateCsv.style.display = '';
     }
@@ -3814,12 +3740,10 @@
             // Close after a short pause so the user sees the success.
             setTimeout(function () {
                 closeTranslateCsvModal();
-                // Reload the iframe so the rendered table shows the new
+                // Load the page again so the rendered table shows the new
                 // translations immediately (if the editor language matches
                 // the just-translated language).
-                if (iframe && iframe.contentWindow) {
-                    try { iframe.contentWindow.location.reload(); } catch (e) {}
-                }
+                refreshPage();
             }, 800);
 
         } catch (err) {
@@ -3850,10 +3774,12 @@
         selectedStruct = null;
         selectedNode = null;
         selectedComponent = null;
-        selectedElementClasses = null;
+        selectedElementClasses = [];
         selectedElementTag = null;
         selectedHoldsChildren = true;
         selectedIsInline = false;
+        selectedFrameNode = null;
+        selectedInPage = null;
         
         // Clear navigation states
         if (window.PreviewState) {
@@ -3873,295 +3799,148 @@
         // Hide contextual info
         hideContextualInfo();
         
-        sendToIframe('clearSelection', {});
+        EditorBridge.send('clearSelection');
     }
     
-    // ==================== Iframe Communication ====================
+    // ==================== The Page Shown ====================
     
     /**
-     * The frame's mode, with what its inline edit reads a translated text by: the markers a word may carry and
-     * the elements that show no formatting (TagRegistry, through PreviewConfig.tagInfo: TAG_INFO is declared
-     * further down, and a mode is sent before it is).
+     * The page's mode for a tool. AI tools reuses select's (hover highlight + click to select), so the
+     * user can pick elements directly while seeing Suggested tools in the panel.
      */
-    function frameModeMessage(mode) {
-        const tagInfo = PreviewConfig.tagInfo || {};
-        return { mode: mode, textMarkers: tagInfo.TEXT_MARKERS || null, plainTextTags: tagInfo.PLAIN_TEXT_TAGS || [] };
+    function pageMode(tool) {
+        return tool === 'ai-tools' ? 'select' : tool;
     }
 
     /**
-     * The words of the language shown, by key, as they are stored (placeholders unfilled, markers written), from the
-     * one list of the site's words (QSSiteWords): inline edit starts a text from its stored word, so a sentence holding
-     * {{__lang}} or a parameter is edited and saved as written, never as the page filled it. Sent to the frame with
-     * text mode, after each reload in it, and when the site's words change; the frame keeps the last it was sent.
+     * The structure the frame was sent to (buildUrl()), as the page's nodes name it: the Edit list's page or component; for the
+     * menu or the footer, the page they are shown in: the one at the site's own address, home, or the 404 page of a site
+     * that has no home.
      */
-    function sendStoredWords() {
-        if (!window.QSSiteWords) return;
-        QSSiteWords.read().then(function (list) {
-            if (currentMode !== 'text' || !list) return;
-            const lang = QSSiteWords.shownLanguage(list, getCurrentLang());
-            const words = {};
-            QSSiteWords.leafKeys(list.words[lang] || {}).forEach(function (key) {
-                const word = QSSiteWords.word(list, lang, key);
-                if (word !== null) words[key] = word;
-            });
-            sendToIframe('storedWords', { words: words });
+    function shownStruct() {
+        if (currentEditType === 'layout') return knowsStructure('page-home') ? 'page-home' : 'page-404';
+        return currentEditType + '-' + currentEditName;
+    }
+
+    /** The structures the editor knows: the menu, the footer, the consent layer's two, and the Edit list's own entries. */
+    function knowsStructure(struct) {
+        if (['menu', 'footer', 'consent-banner', 'consent-popup'].includes(struct)) return true;
+        const parsed = parseStruct(struct);
+        return !!parsed && !!targetSelect.querySelector('option[value="' + CSS.escape(parsed.type + ':' + parsed.name) + '"]');
+    }
+
+    /**
+     * The site's words read ahead, in Text: a text edited in place starts from its stored word, and the page asks for that
+     * one alone when the edit starts (wordFor).
+     */
+    function readSiteWords() {
+        return window.QSSiteWords ? QSSiteWords.read() : Promise.resolve(null);
+    }
+
+    /**
+     * What a page starts with (EditorBridge's hello): the tool in use, what its inline edit reads a translated text by (the
+     * markers a word may carry and the elements that show no formatting: TagRegistry, through PreviewConfig.tagInfo), and the
+     * mode of the Theme preview switch, on a site that has one. page.theme: the mode the page's own script chose.
+     */
+    function pageHello(page) {
+        const tagInfo = PreviewConfig.tagInfo || {};
+        return {
+            mode: pageMode(currentMode),
+            textMarkers: tagInfo.TEXT_MARKERS || null,
+            plainTextTags: tagInfo.PLAIN_TEXT_TAGS || [],
+            theme: window.PreviewStyleTheme ? PreviewStyleTheme.pageStarts(page.theme) : null
+        };
+    }
+
+    /** A page has started: what the editor shows of it, and what it shows for the editor. */
+    function pageStarted() {
+        EditorBridge.send('markRepeats', { words: {
+            repeated: QSPanelWords.t('preview.repeated'),
+            repeatedCount: QSPanelWords.t('preview.repeatedCount'),
+            nearLimit: QSPanelWords.t('preview.repeatNearLimit'),
+            lang: QSPanelWords.lang
+        } });
+        if (currentMode === 'text') readSiteWords();
+
+        if (currentMode === 'js') {
+            hideJsPanel(); // the element it was about is no longer selected
+            // Refresh page events for the new page
+            if (window.PreviewJsInteractions) {
+                if (currentEditType === 'page') {
+                    PreviewJsInteractions.setCurrentPage(currentEditName);
+                    PreviewJsInteractions.loadPageEvents();
+                    PreviewJsInteractions.loadStateStores();
+                } else {
+                    PreviewJsInteractions.setCurrentPage(null);
+                }
+            }
+        }
+
+        // Bring the layout target (menu/footer) into view after navigation
+        if (layoutToReveal) EditorBridge.send('revealNode', { struct: layoutToReveal, node: '0' });
+
+        // The toggles and the title field's placeholder (what the preview's tab shows) follow the page
+        updateLayoutToggles(currentEditType, currentEditName);
+        syncLayoutTogglesFromPage();
+        syncPageTitlePlaceholder();
+
+        // A selection held through the load stands in another page now: what the page says of it is asked again
+        const held = selectedInPage;
+        if (held) {
+            EditorBridge.ask('describeNode', { struct: held.struct, node: held.node }).then(answer => {
+                if (selectedInPage === held && answer.element) selectedInPage = answer.element;
+            }, () => {});
+        }
+    }
+
+    /** The page has taken its start: the loading veil lifts on what it shows. */
+    function pageShown() {
+        clearTimeout(loadingTimeout);
+        hideLoading();
+    }
+
+    function initPageMessages() {
+        EditorBridge.on('elementSelected', showNodePanel);
+
+        EditorBridge.on('styleSelected', ({ element }) => {
+            setPanelOpen(true);
+            updateGlobalElementInfo(element);
+            // Filter the selector browser to show only this element's selectors
+            if (window.PreviewSelectorBrowser) {
+                PreviewSelectorBrowser.filterByElement({ tag: element.tag, classList: element.classList, id: element.id });
+            }
         });
+
+        EditorBridge.on('interactionSelected', ({ element }) => {
+            setPanelOpen(true);
+            showJsPanel({ element: element });
+            updateGlobalElementInfo(element);
+            // The shared selection and PreviewState's navigation flags, so arrow-key navigation
+            // (PreviewNavigation.handleArrowKey) works in JS mode the same way it does in select mode.
+            holdSelection(element);
+            if (window.PreviewState) {
+                PreviewState.set('selectedStruct', selectedStruct);
+                PreviewState.set('selectedNode', selectedNode);
+                PreviewState.set('navHasParent', element.hasParent);
+                PreviewState.set('navHasPrevSibling', element.hasPrevSibling);
+                PreviewState.set('navHasNextSibling', element.hasNextSibling);
+                PreviewState.set('navHasChildren', element.hasChildren);
+            }
+            if (window.PreviewNavigation) PreviewNavigation.updateButtons();
+        });
+
+        EditorBridge.on('textElementInfo', ({ element }) => {
+            updateGlobalElementInfo(element);
+            updateTextModeInfo(element);
+        });
+        EditorBridge.on('repeatTextEditBlocked', () => {
+            showToast(QSPanelWords.t('preview.repeatTextEditBlocked'), 'warning');
+        });
+        EditorBridge.on('wordFor', ({ key }) => storedWord(key));
+        EditorBridge.on('textEdited', handleTextEdited);
     }
 
-    /**
-     * Show a translation's word in a text of the frame, as the renderer draws it there: its markers elements
-     * (QSTextMarkers, core/text-markers.js), or, inside an element that shows no formatting, its words alone.
-     */
-    function showFrameWord(textEl, word) {
-        const tagInfo = PreviewConfig.tagInfo || {};
-        const plain = (tagInfo.PLAIN_TEXT_TAGS || []).join(',');
-        if (!window.QSTextMarkers || !tagInfo.TEXT_MARKERS) {
-            textEl.textContent = word;
-        } else if (plain && textEl.closest(plain)) {
-            textEl.textContent = window.QSTextMarkers.remove(word, tagInfo.TEXT_MARKERS);
-        } else {
-            textEl.replaceChildren(window.QSTextMarkers.read(textEl.ownerDocument, word, tagInfo.TEXT_MARKERS, { editor: true }));
-        }
-    }
-
-    function sendToIframe(action, data) {
-        try {
-            const iframeWindow = iframe.contentWindow;
-            if (iframeWindow) {
-                // Same-origin: target the iframe's specific origin instead of '*'.
-                iframeWindow.postMessage({ source: 'quicksite-admin', action, ...data }, window.location.origin);
-            }
-        } catch (e) {
-            console.warn('Could not send message to iframe:', e);
-        }
-    }
-    
-    function injectOverlay() {
-        if (overlayInjected) {
-            console.log('[Preview] Overlay already injected, skipping');
-            return;
-        }
-        
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            if (!iframeDoc) {
-                console.warn('[Preview] Could not access iframe document');
-                return;
-            }
-            
-            if (!iframeDoc.body) {
-                console.warn('[Preview] Iframe body not ready yet');
-                return;
-            }
-            
-            // Check if script is already alive (has event listeners)
-            if (iframeDoc.getElementById('quicksite-overlay-script') && iframeDoc.getElementById('quicksite-overlay-styles')) {
-                console.log('[Preview] Overlay already present in DOM, marking as injected');
-                overlayInjected = true;
-                return;
-            }
-            
-            console.log('[Preview] Injecting overlay into iframe...');
-            
-            // Inject external CSS file instead of inline styles
-            const cssLink = iframeDoc.createElement('link');
-            cssLink.id = 'quicksite-overlay-styles';
-            cssLink.rel = 'stylesheet';
-            cssLink.href = baseUrl + '/admin/assets/css/preview-iframe-overlay.css';
-            iframeDoc.head.appendChild(cssLink);
-            
-            // The grammar of a translation's markers, which the inline edit writes a sentence back with
-            const markersScript = iframeDoc.createElement('script');
-            markersScript.id = 'quicksite-text-markers-script';
-            markersScript.async = false;
-            markersScript.src = baseUrl + '/admin/assets/js/core/text-markers.js?v=' + Date.now();
-            iframeDoc.body.appendChild(markersScript);
-
-            iframeDoc.querySelectorAll('[data-qs-repeat]').forEach(el => {
-                const count = el.getAttribute('data-qs-repeat-count');
-                const label = count === null ? QSPanelWords.t('preview.repeated')
-                    : QSPanelWords.t('preview.repeatedCount', { count: QSPanelWords.number(Number(count)) });
-                const near = el.hasAttribute('data-qs-repeat-limit');
-                const text = near ? label + ' · ' + QSPanelWords.t('preview.repeatNearLimit') : label;
-                el.setAttribute('data-qs-repeat-label', text);
-                // The mark is drawn inside an element. A table, its parts and its rows lay out anything in them that is
-                // no cell as one more cell, so the last cell of the (first) row holds it, beside the row when there is room.
-                const inTable = el.matches('table, thead, tbody, tfoot, tr');
-                const cells = inTable ? el.cells || el.rows[0]?.cells || [] : [];
-                const holder = inTable ? cells[cells.length - 1] : el;
-                if (!holder) return;
-                const held = holder.getAttribute('data-qs-repeat-mark');
-                holder.setAttribute('data-qs-repeat-mark', held ? held + ' · ' + text : text);
-                holder.toggleAttribute('data-qs-repeat-mark-beside', inTable
-                    && holder.getBoundingClientRect().right + 200 < holder.closest('table').parentElement.getBoundingClientRect().right);
-                if (near) holder.setAttribute('data-qs-repeat-mark-limit', '');
-            });
-
-            // Inject script - uses data-qs-* attributes for node info
-            const script = iframeDoc.createElement('script');
-            script.id = 'quicksite-overlay-script';
-            script.src = baseUrl + '/admin/assets/js/pages/preview/preview-iframe-inject.js?v=' + Date.now();
-            iframeDoc.body.appendChild(script);
-            
-            overlayInjected = true;
-            console.log('[Preview] Overlay injection successful!');
-        } catch (e) {
-            console.warn('[Preview] Could not inject overlay (cross-origin?):', e);
-        }
-    }
-    
-    // Listen for messages from iframe
-    window.addEventListener('message', function(e) {
-        // Security: reject messages from any other origin (preview iframe is same-origin)
-        if (e.origin !== window.location.origin) return;
-        if (e.data && e.data.source === 'quicksite-preview') {
-            console.log('[Preview] Message from iframe:', e.data);
-            if (e.data.action === 'elementSelected') {
-                showNodePanel(e.data);
-            }
-            if (e.data.action === 'overlayReady') {
-                console.log('[Preview] Iframe overlay is ready, restoring mode:', currentMode);
-                // Re-send current mode to iframe (preserves drag mode after reload)
-                // Use setTimeout to ensure iframe's message listener is fully ready
-                setTimeout(() => {
-                    console.log('[Preview] Sending setMode to iframe:', currentMode);
-                    // Use sendToIframe to ensure source is included (required by iframe handler)
-                    // AI tools mode reuses select-mode iframe behavior (see setMode comment).
-                    sendToIframe('setMode', frameModeMessage(currentMode === 'ai-tools' ? 'select' : currentMode));
-                    if (currentMode === 'text') sendStoredWords();
-                    if (currentMode !== 'select') {
-                        sendToIframe('clearSelection', {});
-                    }
-                    
-                    // If in JS mode, refresh page classes for the new page
-                    if (currentMode === 'js') {
-                        pageStructureClasses = []; // Clear old page data
-                        sendToIframe('getPageClasses', {}); // Request fresh data
-                        hideJsPanel(); // Reset panel since element selection was cleared
-                        
-                        // Refresh page events for the new page
-                        if (window.PreviewJsInteractions) {
-                            if (currentEditType === 'page') {
-                                PreviewJsInteractions.setCurrentPage(currentEditName);
-                                PreviewJsInteractions.loadPageEvents();
-                                PreviewJsInteractions.loadStateStores();
-                            } else {
-                                PreviewJsInteractions.setCurrentPage(null);
-                            }
-                        }
-                    }
-                    
-                    // Bring the layout target (menu/footer) into view after navigation
-                    if (layoutToReveal) {
-                        const struct = layoutToReveal; // 'menu' or 'footer'
-                        layoutToReveal = null;
-                        // Small extra delay to ensure DOM is rendered
-                        setTimeout(() => {
-                            sendToIframe('revealNode', { struct: struct, node: '0' });
-                        }, 100);
-                    }
-                    
-                    // Ensure layout toggles match current edit type
-                    updateLayoutToggles(currentEditType, currentEditName);
-                    // Sync layout toggles from iframe DOM (read actual menu/footer presence)
-                    syncLayoutTogglesFromIframe();
-                    // The title field's placeholder: what the preview's tab shows
-                    syncPageTitlePlaceholder();
-                }, 50); // Small delay to ensure iframe is ready to receive messages
-            }
-            if (e.data.action === 'elementMoved' || e.data.action.startsWith('drag')) {
-                if (window.PreviewDrag) PreviewDrag.handleMessage(e.data);
-            }
-            if (e.data.action === 'textEdited') {
-                handleTextEdited(e.data);
-            }
-            if (e.data.action === 'repeatTextEditBlocked') {
-                showToast(QSPanelWords.t('preview.repeatTextEditBlocked'), 'warning');
-            }
-            if (e.data.action === 'styleSelected') {
-                setPanelOpen(true);
-                updateGlobalElementInfo(e.data.element);
-                
-                // Filter the selector browser to show only this element's selectors
-                if (window.PreviewSelectorBrowser && e.data.style) {
-                    PreviewSelectorBrowser.filterByElement({
-                        tag: e.data.style.tag,
-                        classList: e.data.style.classList,
-                        id: e.data.style.id
-                    });
-                }
-            }
-            if (e.data.action === 'interactionSelected') {
-                setPanelOpen(true);
-                showJsPanel(e.data);
-                updateGlobalElementInfo(e.data.element);
-                // Mirror the selection into the shared selectedStruct/Node
-                // and PreviewState navigation flags so arrow-key navigation
-                // (PreviewNavigation.handleArrowKey) works in JS mode the
-                // same way it does in select mode.
-                const elInfo = e.data.element || {};
-                selectedStruct = elInfo.struct || null;
-                selectedNode = elInfo.isComponent ? elInfo.componentNode : elInfo.node;
-                if (window.PreviewState) {
-                    PreviewState.set('selectedStruct', selectedStruct);
-                    PreviewState.set('selectedNode', selectedNode);
-                    PreviewState.set('navHasParent', elInfo.hasParent || false);
-                    PreviewState.set('navHasPrevSibling', elInfo.hasPrevSibling || false);
-                    PreviewState.set('navHasNextSibling', elInfo.hasNextSibling || false);
-                    PreviewState.set('navHasChildren', elInfo.hasChildren || false);
-                }
-                if (window.PreviewNavigation) {
-                    PreviewNavigation.updateButtons();
-                }
-            }
-            if (e.data.action === 'textElementInfo') {
-                updateGlobalElementInfo(e.data.element);
-                updateTextModeInfo(e.data.element);
-            }
-            if (e.data.action === 'pageClassesResult') {
-                pageStructureClasses = e.data.classes || [];
-                console.log('[Preview] Received page classes:', pageStructureClasses.length);
-            }
-            if (e.data.action === 'structureEmptied') {
-                // The last element of a structure was deleted: reload, so the server
-                // renders the placeholder that lets the author select its root again.
-                reloadPreview();
-            }
-            if (e.data.action === 'insertNodeFailed') {
-                // The node is saved, but the page could not show it in place: a reload does.
-                reloadPreview();
-            }
-        }
-    });
-    
-    // ==================== Scroll To Node ====================
-    
-    /**
-     * Scroll the iframe to a specific node
-     */
-    function scrollToNode(struct, nodeId) {
-        try {
-            const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-            const selector = `[data-qs-struct="${struct}"][data-qs-node="${nodeId}"]`;
-            const element = iframeDoc.querySelector(selector);
-            
-            if (element) {
-                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                // Flash highlight effect
-                element.style.outline = '3px solid var(--primary, #3b82f6)';
-                element.style.outlineOffset = '2px';
-                setTimeout(() => {
-                    element.style.outline = '';
-                    element.style.outlineOffset = '';
-                }, 1500);
-                console.log('[Preview] Scrolled to node:', struct, nodeId);
-            } else {
-                console.log('[Preview] Node not found for scroll:', selector);
-            }
-        } catch (err) {
-            console.error('[Preview] Scroll to node failed:', err);
-        }
-    }
+    initPageMessages();
     
     // ==================== Drag & Drop Handler ====================
     
@@ -4189,147 +3968,127 @@
         return PreviewState.utils.cloneWithoutNodeIds(obj);
     }
     
-    // handleElementMoved — extracted to preview-drag.js (PreviewDrag.handleMessage)
-    
     // ==================== Text Edit Handler ====================
     
-    async function handleTextEdited(data) {
-        console.log('[Preview] Text edited:', data);
-        
-        const textKey = data.textKey;
-        const newValue = data.newValue;
-        const oldValue = data.oldValue;
-        
-        if (!textKey || newValue === undefined) {
-            console.error('[Preview] Invalid text edit data:', data);
-            showToast(QSPanelWords.t('preview.errorDetail', { error: QSPanelWords.t('preview.textEditInvalidData') }), 'error');
-            return;
-        }
-        
+    /**
+     * A translation key's word in the language shown, as it is stored (placeholders unfilled, markers written), or null when
+     * the site holds none: the page asks for the one it is about to edit, so a sentence holding {{__lang}} or a parameter is
+     * edited and saved as written, never as the page filled it.
+     */
+    async function storedWord(key) {
+        const list = await readSiteWords();
+        return { word: list ? QSSiteWords.word(list, QSSiteWords.shownLanguage(list, getCurrentLang()), key) : null };
+    }
+
+    /**
+     * Whether a key is one of the site's, by the server's word and never by the page's: a language holds a word at it, or
+     * the site names it with no word yet.
+     */
+    async function isSiteKey(key) {
+        const list = await readSiteWords();
+        if (!list) return false;
+        if (list.languages.some(language => QSSiteWords.word(list, language, key) !== null)) return true;
+        await QSSiteWords.read({ states: true });
+        const states = QSSiteWords.currentStates();
+        return !!states && states.siteKeys.includes(key);
+    }
+
+    /**
+     * A text edited in place, saved at once: a translation's word in the language shown, or a raw text in its structure (no
+     * key). Either way what it replaces is looked at on the server first, never taken from the page. The answer goes to the
+     * page, which puts the text back as it was when it is not saved.
+     */
+    async function handleTextEdited({ struct, node, key, word }) {
+        if (key === null) return { saved: await saveRawTextEdit(struct, node, word) };
+
         // Reject unresolved component variable placeholders (e.g., {{$icon}})
-        if (textKey.includes('{{')) {
-            console.warn('[Preview] Ignoring edit on unresolved variable placeholder:', textKey);
+        if (key.includes('{{')) {
             showToast(QSPanelWords.t('preview.textEditUnresolvedVariable'), 'warning');
-            return;
+            return { saved: false };
         }
-
-        // A RAW text is NOT a translation key — update the node's textKey
-        // in the structure directly instead of writing a (bogus) translation.
-        if (textKey.startsWith('__RAW__')) {
-            return saveRawTextEdit(data);
-        }
-
-        // Get current language from the preview selector
-        const lang = getCurrentLang();
 
         try {
+            if (!(await isSiteKey(key))) throw new Error(QSPanelWords.t('preview.textEditUnknownKey'));
             // The word as written, in the language shown, through the one list of the site's words
             // (QSSiteWords.write(): the answer checked, a refusal's words shown and nothing changed).
             const words = {};
-            words[textKey] = newValue;
-            const done = await QSSiteWords.write(lang, words);
+            words[key] = word;
+            const done = await QSSiteWords.write(getCurrentLang(), words);
             if (!done.ok) {
                 throw new Error(done.message);
             }
 
             showToast(QSPanelWords.t('preview.textSaved'), 'success');
-            // A word holding a placeholder ({{__lang}}, a parameter) shows filled once the page draws it again.
-            if (newValue.indexOf('{{') !== -1) {
+            if (word.indexOf('{{') !== -1) {
+                // A word holding a placeholder ({{__lang}}, a parameter) shows filled once the page draws it again.
                 reloadPreview();
-                return;
+            } else {
+                // The text edited shows its new word already; the page's other texts of the same key take it too.
+                EditorBridge.send('showWord', { key: key, word: word });
             }
-
-            // Update the span the user just edited — the frame already
-            // shows the new word there, no action needed.
-            // BUT: sweep the iframe for OTHER spans referencing the same
-            // textKey + show the new word in each, with its formatting, as
-            // the renderer draws it (showFrameWord()). Without this
-            // sweep, the editor shows the new text only on the edited
-            // span while siblings stay stale (looks like inconsistent
-            // state until the iframe reloads). The rendered page is
-            // always correct — this is purely an editor-view sync.
-            try {
-                const iframeDoc = iframe && (iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document));
-                if (iframeDoc) {
-                    const safeKey = String(textKey).replace(/"/g, '\\"');
-                    iframeDoc.querySelectorAll('[data-qs-textkey="' + safeKey + '"]').forEach(function (span) {
-                        // Skip the actively-editing element so we don't
-                        // clobber an in-progress contenteditable cursor
-                        // — the user can see their edits already.
-                        if (span.getAttribute('contenteditable') === 'true') return;
-                        showFrameWord(span, newValue);
-                    });
-                }
-            } catch (sweepErr) {
-                // Iframe access can throw cross-origin in pathological
-                // setups; don't fail the save just because we couldn't
-                // sync the sibling spans. The next iframe reload will
-                // refresh everything.
-                console.warn('[Preview] textKey sibling sweep failed:', sweepErr);
-            }
-            
+            return { saved: true };
         } catch (error) {
             console.error('[Preview] Text save error:', error);
             showToast(QSPanelWords.t('preview.errorDetail', { error: error.message }), 'error');
-            
-            // Restore original text in iframe on error
-            try {
-                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                const textEl = iframeDoc.querySelector(`[data-qs-textkey="${textKey}"]`);
-                if (textEl) {
-                    showFrameWord(textEl, oldValue);
-                }
-            } catch (e) {
-                console.error('[Preview] Could not restore text:', e);
-            }
+            return { saved: false };
         }
+    }
+
+    /** A structure as the server holds it, whole; info: parseStruct()'s. Null when it could not be read. */
+    async function readStructure(info) {
+        const segments = info.name ? [info.type, info.name] : [info.type];
+        const response = await QuickSiteAdmin.apiRequest('getStructure', 'GET', null, segments);
+        return (response.ok && response.data?.data?.structure) || null;
+    }
+
+    /** Whether a node is a raw text the Text tool edits: the page edits none drawn from a row (`{{row:…}}`). */
+    function isEditableRawText(node) {
+        const key = node && !node.component ? node.textKey : null;
+        return typeof key === 'string' && key.startsWith('__RAW__') && !key.includes('{{row:');
     }
 
     /**
      * Save a RAW/LIT literal text edit. Literals have no translation entry, so we
      * update the node's textKey in the structure (editStructure) to
-     * "__RAW__" + newValue instead of writing a translation.
+     * "__RAW__" + the new text instead of writing a translation. Answers whether it was saved.
+     *
+     * The command replaces the node it names, whatever that node holds, and the page alone says which one: so the
+     * structure is read first, and only a node that is a raw text already takes another.
      */
-    async function saveRawTextEdit(data) {
-        const struct = data.structure;
-        const node = data.node;
-        if (!struct || !node) {
-            console.error('[Preview] Raw text edit missing struct/node:', data);
+    async function saveRawTextEdit(struct, node, word) {
+        if (node === '') {
             showToast(QSPanelWords.t('preview.errorDetail', { error: QSPanelWords.t('preview.textEditMissingNode') }), 'error');
-            return;
+            return false;
         }
         const info = parseStruct(struct);
         if (!info || !info.type) {
             showToast(QSPanelWords.t('preview.errorDetail', { error: QSPanelWords.t('preview.textEditInvalidStructure') }), 'error');
-            return;
+            return false;
         }
 
         const params = {
             type: info.type,
             nodeId: node,
             action: 'update',
-            structure: { textKey: '__RAW__' + data.newValue }
+            structure: { textKey: '__RAW__' + word }
         };
         if (info.name) params.name = info.name;
 
         try {
+            const structure = await readStructure(info);
+            if (!structure) throw new Error(QSPanelWords.t('preview.structureReadFailed'));
+            if (!isEditableRawText(getNodeByPath(structure, node))) throw new Error(QSPanelWords.t('preview.textEditNotThere'));
+
             const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', params);
             if (!result.ok) {
                 throw new Error(result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.textSaveFailed'));
             }
             showToast(QSPanelWords.t('preview.textSaved'), 'success');
-            // The inline contenteditable already shows the new text; the stale
-            // data-qs-textkey on the span refreshes on the next reload.
+            return true;
         } catch (error) {
             console.error('[Preview] Raw text save error:', error);
             showToast(QSPanelWords.t('preview.errorDetail', { error: error.message }), 'error');
-            try {
-                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-                const textEl = iframeDoc.querySelector(`[data-qs-textkey="${data.textKey}"]`);
-                if (textEl) textEl.textContent = data.oldValue;
-            } catch (e) {
-                console.error('[Preview] Could not restore text:', e);
-            }
+            return false;
         }
     }
 
@@ -4450,12 +4209,10 @@
         return row;
     }
 
+    /** The name the entry of the repeat round the selection goes by, in a page; null outside one. */
     function selectedRepeatAlias() {
-        if (parseStruct(selectedStruct)?.type !== 'page' || selectedFrameNode == null) return null;
-        const element = iframe.contentDocument?.querySelector(
-            '[data-qs-struct="' + CSS.escape(selectedStruct) + '"][data-qs-node="' + CSS.escape(String(selectedFrameNode)) + '"]'
-        );
-        return element?.closest('[data-qs-repeat]')?.getAttribute('data-qs-repeat') || null;
+        if (!selectedInPage || parseStruct(selectedStruct)?.type !== 'page') return null;
+        return selectedInPage.repeatAlias;
     }
 
     /** The count of a component's variables, in the Add form's list. */
@@ -4515,13 +4272,18 @@
         }
     }
 
+    /** Every class of the page shown, those of its <html> and its <body> with the rest. */
+    function pageStructureClasses() {
+        const facts = EditorBridge.facts();
+        return Array.from(new Set(facts.rootClasses.concat(facts.classes))).sort();
+    }
+
     /**
      * Initialize JS Interactions module with callbacks
      */
     function initJsInteractions() {
         if (window.PreviewJsInteractions) {
             PreviewJsInteractions.setShowToast(showToast);
-            PreviewJsInteractions.setSendToIframe(sendToIframe);
             PreviewJsInteractions.setReloadPreview(reloadPreview);
             // Always false. The real flag lives in PreviewSelectorBrowser, and
             // the consumer only uses this to decide whether to call
@@ -4537,7 +4299,7 @@
                 }
                 return { tags: [], classes: [], ids: [], attributes: [], media: {} };
             });
-            PreviewJsInteractions.setGetPageStructureClasses(() => pageStructureClasses);
+            PreviewJsInteractions.setGetPageStructureClasses(pageStructureClasses);
         }
     }
     
@@ -4552,44 +4314,7 @@
     
     // ==================== Event Handlers ====================
     
-    function initIframeAndControls() {
-        function handleIframeLoad() {
-            clearTimeout(loadingTimeout);
-            // The Theme preview switch's mode on the new document, under the loading veil (PreviewStyleTheme)
-            if (window.PreviewStyleTheme && typeof PreviewStyleTheme.frameLoaded === 'function') {
-                PreviewStyleTheme.frameLoaded();
-            }
-            hideLoading();
-            // A new document loaded — previous overlay is gone regardless of flag
-            overlayInjected = false;
-            injectOverlay();
-            // Retry injection in case document wasn't fully ready
-            setTimeout(function() { if (!overlayInjected) injectOverlay(); }, 50);
-            setTimeout(function() { if (!overlayInjected) injectOverlay(); }, 200);
-        }
-        iframe.addEventListener('load', handleIframeLoad);
-        // First (uncached) page load: this big script parses slower than the iframe's
-        // page, so the iframe's 'load' event may have ALREADY fired before the listener
-        // above was attached — leaving hideLoading()/injectOverlay() un-run and the
-        // loading overlay stuck over a "blank" iframe until a manual refresh. If the
-        // iframe document is already complete, run the handler now. (Same-origin; a
-        // cross-origin access throws and we fall back to waiting for the event.)
-        // ⚠ about:blank reports readyState 'complete' straight away, so
-        // readyState alone is not evidence the real page is there. Injecting
-        // into about:blank makes the overlay script run in a document whose
-        // location.origin is the string "null", and its opening
-        // postMessage(..., ALLOWED_ORIGIN) then throws
-        // "An invalid or illegal string was specified" — which also skips the
-        // rest of that script, including scanEmptyElements(). Same guard as the
-        // sibling injection attempt at the end of this file.
-        try {
-            var _idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
-            var _iloc = (iframe.contentWindow && iframe.contentWindow.location && iframe.contentWindow.location.href) || '';
-            if (_idoc && _idoc.readyState === 'complete' && _iloc && _iloc !== 'about:blank') {
-                handleIframeLoad();
-            }
-        } catch (e) { /* cross-origin or not ready — the load event will handle it */ }
-        
+    function initControls() {
         targetSelect.addEventListener('change', function() {
             // Parse unified dropdown value: "type:name" (e.g., "page:home" or "component:feature-item")
             const value = this.value;
@@ -4684,7 +4409,7 @@
         // Drag tool button events are handled by PreviewDrag module (preview-drag.js)
     }
     
-    initIframeAndControls();
+    initControls();
     
     // ==================== Keyboard Shortcuts ====================
     
@@ -4715,9 +4440,6 @@
                 // Clear selection if we have one
                 if (selectedStruct && selectedNode != null) {
                     hideNodePanel();
-                    if (iframe.contentWindow) {
-                        iframe.contentWindow.postMessage({ action: 'clearSelection' }, window.location.origin);
-                    }
                 }
                 return;
             }
@@ -4761,9 +4483,8 @@
     /**
      * Fire after every successful structure mutation. The selector
      * cache in preview-style-selectors.js listens and marks itself
-     * stale so the next picker open re-scans the iframe DOM for
-     * newly-added ids and classes (lazy — avoids re-fetching on
-     * every rapid mutation).
+     * stale so the next picker open takes the ids and classes the page
+     * holds now (lazy — once for several rapid mutations).
      */
     function broadcastStructureChanged() {
         window.dispatchEvent(new CustomEvent('qs:editor:structure-changed'));
@@ -4811,9 +4532,9 @@
             
             showToast(QSPanelWords.t('preview.textNodeDeleted'), 'success');
 
-            // Live DOM update — remove the node from iframe
+            // Live DOM update — the page takes the node out
             if (result.data?.data?.reloadPreview) reloadPreview();
-            else sendToIframe('removeNode', { struct, nodeId: node });
+            else showInPage('removeNode', { struct, nodeId: node });
 
             resetTextModeInfo();
             broadcastStructureChanged();
@@ -4921,7 +4642,7 @@
             if (result.data?.data?.reloadPreview) {
                 reloadPreview();
             } else {
-                sendToIframe('removeNode', { struct: structToDelete, nodeId: nodeToDelete });
+                showInPage('removeNode', { struct: structToDelete, nodeId: nodeToDelete });
             }
             broadcastStructureChanged();
 
@@ -4942,10 +4663,13 @@
             showToast(QSPanelWords.t('preview.cannotDuplicateRoot'), 'warning');
             return;
         }
+        // The element as selected now: another may be by the time the server answers
+        const struct = selectedStruct;
+        const node = selectedNode;
         
         try {
             // Get the structure type and name
-            const structInfo = parseStruct(selectedStruct);
+            const structInfo = parseStruct(struct);
             if (!structInfo || !structInfo.type) {
                 throw new Error(QSPanelWords.t('preview.invalidStructureType'));
             }
@@ -4959,7 +4683,7 @@
             // - Inserts after the original
             const params = {
                 type: structInfo.type,
-                nodeId: selectedNode === '' ? 'root' : selectedNode,
+                nodeId: node === '' ? 'root' : node,
                 copyTranslations: true
             };
             if (structInfo.name) params.name = structInfo.name;
@@ -4980,10 +4704,10 @@
             
             // Live DOM update - use server-rendered HTML to show correct translations
             const renderedHtml = result.data?.data?.html;
-            if (!result.data?.data?.reloadPreview && newNodeId && selectedNode !== '' && renderedHtml) {
-                sendToIframe('duplicateNode', {
-                    struct: selectedStruct,
-                    sourceNodeId: selectedNode,
+            if (!result.data?.data?.reloadPreview && newNodeId && node !== '' && renderedHtml) {
+                showInPage('duplicateNode', {
+                    struct: struct,
+                    sourceNodeId: node,
                     newNodeId: newNodeId,
                     html: renderedHtml
                 });
@@ -5814,7 +5538,7 @@
         // Live DOM update if the server returned the re-rendered HTML;
         // otherwise full reload as fallback. Mirrors addTagNode's pattern.
         if (!data.reloadPreview && data.html) {
-            sendToIframe('updateNode', {
+            showInPage('updateNode', {
                 struct: targetStruct,
                 nodeId: targetNode,
                 html: data.html
@@ -7806,7 +7530,7 @@
         function renderSuggestions() {
             if (!suggestedGroup || !suggestedItems) return;
             
-            // Get the parent tag of current selection from iframe data
+            // The tag of the current selection, as the page said it
             let parentTag = selectedElementTag || null;
             
             const suggestions = parentTag ? (TAG_SUGGESTIONS[parentTag] || []) : [];
@@ -8096,9 +7820,7 @@
             const classes = new Set();
             
             // Source 1: page DOM classes
-            if (typeof pageStructureClasses !== 'undefined' && Array.isArray(pageStructureClasses)) {
-                pageStructureClasses.forEach(c => classes.add(c));
-            }
+            pageStructureClasses().forEach(c => classes.add(c));
             
             // Source 2: CSS-defined class selectors
             try {
@@ -8108,7 +7830,7 @@
                 }
                 if (categorized?.classes) {
                     categorized.classes.forEach(item => {
-                        const name = (typeof item === 'string' ? item : item.selector || '').replace(/^\./, '');
+                        const name = PreviewState.utils.readableSelector(typeof item === 'string' ? item : item.selector || '').replace(/^\./, '');
                         if (name && !name.startsWith('qs-')) classes.add(name);
                     });
                 }
@@ -8608,9 +8330,9 @@
             if (!keptOpen) {
                 // Live DOM update if HTML returned (auto-selects the new node). An add
                 // inside an element holding text moves that text into the new element
-                // (movedTextKeyChildren): the iframe takes it out of the target as it inserts.
+                // (movedTextKeyChildren): the page takes it out of the target as it inserts.
                 if (!data.reloadPreview && data.html && targetNode) {
-                    sendToIframe('insertNode', {
+                    showInPage('insertNode', {
                         struct: targetStruct,
                         targetNode: targetNode,
                         position: position,
@@ -8690,7 +8412,7 @@
             hideSidebarAddForm();
 
             if (!data.reloadPreview && data.html && targetNode) {
-                sendToIframe('insertNode', {
+                showInPage('insertNode', {
                     struct: targetStruct,
                     targetNode: targetNode,
                     position: position,
@@ -8775,7 +8497,7 @@
             if (!keptOpen) {
                 // Live DOM update if HTML returned.
                 if (!data.reloadPreview && data.html && targetNode) {
-                    sendToIframe('insertNode', {
+                    showInPage('insertNode', {
                         struct: targetStruct,
                         targetNode: targetNode,
                         position: position,
@@ -8856,7 +8578,7 @@
                 reloadPreview();
             } else if (!data.reloadPreview && data.html && targetNode && !severalRoots) {
                 console.log('[Preview] Live DOM insert snippet:', { struct: targetStruct, targetNode, position, newNodeId: data.newNodeId });
-                sendToIframe('insertNode', {
+                showInPage('insertNode', {
                     struct: targetStruct,
                     targetNode: targetNode,
                     position: position,
@@ -8909,17 +8631,11 @@
             throw new Error(QSPanelWords.t('preview.invalidStructureType'));
         }
 
-        // Fetch full structure
-        const urlParams = [structInfo.type];
-        if (structInfo.name) {
-            urlParams.push(structInfo.name);
-        }
-        const response = await QuickSiteAdmin.apiRequest('getStructure', 'GET', null, urlParams);
-        if (!response.ok || !response.data?.data?.structure) {
+        const structure = await readStructure(structInfo);
+        if (!structure) {
             throw new Error(QSPanelWords.t('preview.structureReadFailed'));
         }
 
-        const structure = response.data.data.structure;
         const nodeData = node === '' ? structure : navigateToNode(structure, node);
         if (!nodeData) {
             throw new Error(QSPanelWords.t('preview.nodeNotFoundInStructure'));
@@ -9568,7 +9284,7 @@
                 hideVariablesPanel();
                 // Select this node in the frame, by the struct the panel read
                 if (item.nodeId) {
-                    sendToIframe('selectNode', { struct: variablesPanelStruct, node: item.nodeId });
+                    EditorBridge.send('selectNode', { struct: variablesPanelStruct, node: item.nodeId });
                 }
             });
             card.appendChild(pathEl);
@@ -11167,7 +10883,7 @@
             // Create empty CSS stubs for each class
             const created = [];
             for (const cls of classNames) {
-                const selector = '.' + cls;
+                const selector = PreviewState.utils.classSelector(cls);
                 try {
                     const result = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                         selector: selector,
@@ -11474,7 +11190,7 @@
         hideSidebarAddForm();
         const t = r.target || {};
         if (r.command === 'addNode' && r.data && r.data.html && t.node) {
-            sendToIframe('insertNode', {
+            showInPage('insertNode', {
                 struct: t.struct,
                 targetNode: t.node,
                 position: r.position,
@@ -11515,17 +11231,15 @@
     window.addEventListener('quicksite:translations-changed', function (e) {
         const detail = (e && e.detail) || {};
         if (detail.remote && detail.languagesChanged) refreshEditList();
-        if (currentMode === 'text') sendStoredWords();
+        if (currentMode === 'text') readSiteWords();
     });
 
     if (window.PreviewSimpleAdd) {
         PreviewSimpleAdd.init({
-            target: () => ({ struct: selectedStruct, node: selectedNode, frameNode: selectedFrameNode }),
+            target: () => ({ struct: selectedStruct, node: selectedNode }),
             position: getAddPosition,
             structInfo: () => parseStruct(selectedStruct),
-            frameDocument: () => {
-                try { return iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document) || null; } catch (e) { return null; }
-            },
+            element: () => selectedInPage,
             editedLanguage: () => (langSelect && langSelect.value) || defaultLang,
             openAssetPicker: openAssetPicker,
             holdsChildren: () => selectedHoldsChildren,
@@ -11612,20 +11326,35 @@
         embedOutsidePolicy: embedOutsidePolicy,
         getCurrentDevice: () => currentDevice,
         getCurrentMode: () => currentMode,
-        highlightNode: (struct, node) => sendToIframe('highlightNode', { struct, node }),
         getSelectedNode: () => ({
             struct: selectedStruct,
             node: selectedNode,
             component: selectedComponent,
-            tag: selectedElementTag || null,
-            classes: selectedElementClasses
-                ? String(selectedElementClasses).split(/\s+/).filter(Boolean)
-                : []
+            tag: selectedElementTag,
+            classes: selectedElementClasses.slice()
         }),
     };
     
     // Initial state
     startLoadingTimeout();
+    EditorBridge.start({
+        frame: iframe,
+        address: previewBase + '/',
+        tags: (PreviewConfig.tagInfo || {}).ALLOWED_TAGS || [],
+        context: () => ({ tool: currentMode, shown: shownStruct(), leftTool: leftTool, leftAt: leftToolAt }),
+        knowsStructure: knowsStructure,
+        hello: pageHello,
+        started: pageStarted,
+        shown: pageShown,
+        silent: () => {
+            pageShown();
+            showToast(QSPanelWords.t('preview.pageNotShown'), 'warning');
+        },
+        tooManySaves: (limit) => {
+            showToast(QSPanelWords.t('preview.tooManyPageSaves', { count: limit }), 'warning');
+            reloadPreview();
+        }
+    });
     
     // Check for deep-link target from URL parameter (e.g., ?target=page-home)
     const urlTarget = new URLSearchParams(window.location.search).get('target');
@@ -11679,10 +11408,10 @@
             currentEditName = value;
         }
         writeEditTarget(currentEditType, currentEditName);
-        // A deep link (the Sitemap's edit link) set the list, or the remembered language is not the default: the
-        // frame moves to it, as the list's own change moves it. Without either, the frame's first address already
-        // shows the list's first page in the default language.
-        if (deepLinked || languageRemembered) {
+        // A deep link (the Sitemap's edit link) set the list, the remembered language is not the default, or the list's
+        // first page is not the one the site's own address shows (home): the frame moves to it, as the list's own change
+        // moves it. Otherwise the frame's first address already shows the list's first page in the default language.
+        if (deepLinked || languageRemembered || currentEditType !== 'page' || currentEditName !== 'home') {
             loadFrame(currentEditType, currentEditName);
         }
         
@@ -11712,17 +11441,6 @@
     // Ensure mode is reset to 'select' on page load (browser may cache button states)
     setMode('select');
     
-    // Try to inject overlay immediately if iframe is already loaded
-    // (handles case where script runs after iframe load event)
-    // Guard: skip about:blank / empty documents — the load event will handle the real page
-    if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
-        const loc = iframe.contentWindow?.location?.href || '';
-        if (loc && loc !== 'about:blank' && loc !== '') {
-            console.log('[Preview] Iframe already loaded, injecting overlay');
-            injectOverlay();
-        }
-    }
-
     // Export shared classes for cross-module use (preview-style-editor.js)
     window.QSPropertySelector = QSPropertySelector;
     window.QSValueInput = QSValueInput;
