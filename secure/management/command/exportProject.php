@@ -392,15 +392,20 @@ function exportPathLeadsElsewhere(string $root, string $rel): bool {
 }
 
 /**
- * Add only JSON files from a directory (no PHP). A link — to a file or a folder,
+ * Add only JSON files from a directory (no PHP). $excludeNames: the names left
+ * out at this folder's own level, not below it. A link — to a file or a folder,
  * a Windows junction included — is left out.
  */
-function addJsonFilesOnly(ZipArchive $zip, string $dir, string $zipBase, array &$stats): void {
+function addJsonFilesOnly(ZipArchive $zip, string $dir, string $zipBase, array &$stats, array $excludeNames = []): void {
     $items = scandir($dir);
     $realDir = realpath($dir);
 
     foreach ($items as $item) {
         if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        if (in_array($item, $excludeNames, true)) {
             continue;
         }
 
