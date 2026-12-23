@@ -87,7 +87,7 @@ function __command_listComponents(array $params = [], array $urlParams = []): Ap
     usort($components, fn($a, $b) => strcasecmp($a['name'], $b['name']));
 
     // The order they can be deleted in, one by one: each after every component that uses it
-    // (editStructure refuses one another component uses). A file that does not parse uses nothing.
+    // (deleteComponent refuses one another component uses). A file that does not parse uses nothing.
     $usesByName = [];
     foreach ($components as $component) {
         $usesByName[$component['name']] = $component['uses_components'] ?? [];

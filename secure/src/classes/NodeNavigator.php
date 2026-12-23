@@ -193,18 +193,26 @@ class NodeNavigator {
      * A node root that cannot hold children (a component call, a text node, a void
      * element such as an img) is refused, as an insert inside one is.
      *
+     * A COMPONENT always has one root node (a list root is drawn by no surface), so an empty one
+     * takes the node as the first child of a plain `<div>`; emptiedComponent() takes that `<div>`
+     * back with its last element.
+     *
      * @param mixed $structure The whole structure, as read from its file
      * @param array $newNode   The node to insert
      * @param int[] $adopt     Indices of root entries to move into the new node first,
      *                         keeping their order: addNode's rule for an insert inside
      *                         a node that holds text. Used only when the new node has
      *                         children.
+     * @param bool  $component Whether the structure is a component's
      * @return array ['success' => true, 'structure' => array, 'newNodeId' => '0'],
      *               or ['success' => false, 'error' => string]
      */
-    public static function insertAtRoot($structure, array $newNode, array $adopt = []): array {
+    public static function insertAtRoot($structure, array $newNode, array $adopt = [], bool $component = false): array {
         if (!is_array($structure)) {
             return ['success' => false, 'error' => 'The structure is neither a list of nodes nor a node'];
+        }
+        if ($component && $structure === []) {
+            $structure = ['tag' => 'div', 'children' => []];
         }
         $isList = !self::isAssociativeArray($structure);
         if (!$isList && (!isset($structure['tag']) || isset($structure['component']))) {
@@ -224,6 +232,20 @@ class NodeNavigator {
             $structure['children'] = $entries;
         }
         return ['success' => true, 'structure' => $structure, 'newNodeId' => '0'];
+    }
+
+    /**
+     * Whether a component's root is the plain `<div>` insertAtRoot() gives an empty one: nothing of the
+     * author's on it (a class, an option, a repeat). Its elements stand in it as a page's stand in the page.
+     */
+    public static function isPlainRoot($structure): bool {
+        return is_array($structure) && ($structure['tag'] ?? null) === 'div'
+            && array_diff_key($structure, ['tag' => true, 'children' => true]) === [];
+    }
+
+    /** A component's structure once a node was removed from it: empty again ([]) when its plain root holds nothing. */
+    public static function emptiedComponent(array $structure): array {
+        return self::isPlainRoot($structure) && ($structure['children'] ?? []) === [] ? [] : $structure;
     }
 
     /**

@@ -577,7 +577,7 @@ if (!function_exists('qs_component_placements')) {
      * take), in the order of the page.
      *
      * Every reader of "where is a component placed" reads it: findComponentUsages and
-     * editStructure's refusal to delete a component in use (through
+     * deleteComponent's refusal to delete a component in use (through
      * qs_component_usages()), and the order components can be deleted in
      * (qs_components_called(), listComponents' `removal_order`). So what counts as a use
      * is one answer.
@@ -781,7 +781,7 @@ if (!function_exists('qs_components_called')) {
 if (!function_exists('qs_component_removal_order')) {
     /**
      * The order in which a project's components can be deleted one by one: each
-     * component after every component that uses it. `editStructure` refuses to delete
+     * component after every component that uses it. `deleteComponent` refuses to delete
      * a component another component uses, so a list read in this order deletes them
      * all in one pass (Fresh Start reads it from `listComponents`' `removal_order`).
      *

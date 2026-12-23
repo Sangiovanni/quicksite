@@ -1084,6 +1084,11 @@ class JsonToPhpCompiler {
 
         $componentStructure = json_decode($componentJson, true);
 
+        // An empty component draws nothing, as served
+        if ($componentStructure === []) {
+            return '';
+        }
+
         if (!$componentStructure) {
             error_log("Compiler: invalid component JSON: {$componentName}");
             return "// Invalid component JSON (name in the error log)\n";

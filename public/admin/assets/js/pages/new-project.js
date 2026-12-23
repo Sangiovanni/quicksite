@@ -37,7 +37,7 @@ window.QSNewProject = (function () {
         'setup-theme-switch': 'themeSwitch', 'start-from-template': 'site'
     };
     const DOES = {
-        addRoute: 'pages', deleteRoute: 'pages', editStructure: 'pages',
+        addRoute: 'pages', deleteRoute: 'pages', editStructure: 'pages', deleteComponent: 'pages',
         uploadAsset: 'pictures', deleteAsset: 'pictures', editFavicon: 'pictures',
         setTranslationKeys: 'words', cleanOrphanTranslations: 'words',
         editStyles: 'look', setRootVariables: 'look', setThemeMode: 'look',

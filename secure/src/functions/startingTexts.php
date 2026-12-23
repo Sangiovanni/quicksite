@@ -18,9 +18,8 @@
  *
  * The same files hold the words QuickSite itself shows a site's visitor (the `visitor` tree: a
  * call's toasts, the theme switch's labels, a build's 404 and fatal pages), read per page by the
- * runtime handoff (qs_visitor_words(), runtimeHandoff.php), the words Fresh Start writes into a
- * site (`freshStart`, through a workflow step's {{startingWord:<key>}}, WorkflowManager) and a new
- * component's starter text (`component.starter`, the visual editor).
+ * runtime handoff (qs_visitor_words(), runtimeHandoff.php), and the words Fresh Start writes into a
+ * site (`freshStart`, through a workflow step's {{startingWord:<key>}}, WorkflowManager).
  *
  * Authoring only: this file never travels into a build. A build carries the visitor words it
  * answers, resolved for each of its site's languages (qs-site.php).
@@ -132,28 +131,6 @@ function qs_starting_words_tree(string $lang, string $tree): array
         $word = qs_starting_word($lang, $key);
         if ($word !== null) {
             qs_starting_text_set($out, substr($key, strlen($tree) + 1), $word);
-        }
-    }
-    return $out;
-}
-
-/**
- * The word $key in each of $langs and in English, keyed by language: what a page hands a script
- * that writes the word in a language it chooses. English is the word of any language the list does
- * not name (qs_starting_word()'s last file): one the site gains after the page was written.
- *
- * @param list<string> $langs
- * @return array<string, string>
- */
-function qs_starting_word_by_language(string $key, array $langs): array
-{
-    $out = [];
-    foreach (array_merge($langs, ['en']) as $lang) {
-        if (is_string($lang) && $lang !== '' && !isset($out[$lang])) {
-            $word = qs_starting_word($lang, $key);
-            if ($word !== null) {
-                $out[$lang] = $word;
-            }
         }
     }
     return $out;

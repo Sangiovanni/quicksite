@@ -282,9 +282,11 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     // Check if we'll be moving existing textKey children (for "inside" position).
     // Only applies to tag/container inserts — irrelevant when inserting a bare
     // text node (the new node has no children to move into).
+    // A component's plain root takes its elements as a page does, side by side: its text stays where it is.
     $movedTextKeys = [];
     $willMoveTextKeys = false;
-    if ($nodeKind !== 'text' && $position === 'inside' && isset($targetNode['children']) && is_array($targetNode['children'])) {
+    $besideText = $isRootTarget && $type === 'component' && NodeNavigator::isPlainRoot($structure);
+    if ($nodeKind !== 'text' && $position === 'inside' && !$besideText && isset($targetNode['children']) && is_array($targetNode['children'])) {
         $movedTextKeys = findDirectTextKeyChildren($targetNode['children']);
         $willMoveTextKeys = !empty($movedTextKeys);
     }
@@ -327,7 +329,7 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     if ($isRootTarget) {
         // A list root takes the node as its first entry, a node root as its first
         // child (NodeNavigator::insertAtRoot, the rule every root insert shares).
-        $insertResult = NodeNavigator::insertAtRoot($structure, $newNode, $movedTextKeys);
+        $insertResult = NodeNavigator::insertAtRoot($structure, $newNode, $movedTextKeys, $type === 'component');
     } else {
         // Before / after / inside the target (NodeNavigator::insertAt, the rule every
         // positional insert shares); inside, the target's text children move into the

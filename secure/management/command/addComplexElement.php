@@ -326,7 +326,7 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
     if ($isRootTarget) {
         // A list root takes the subtree as its first entry, a node root as its
         // first child (NodeNavigator::insertAtRoot, the rule every root insert shares).
-        $insertResult = NodeNavigator::insertAtRoot($structure, $newNode);
+        $insertResult = NodeNavigator::insertAtRoot($structure, $newNode, [], $structType === 'component');
     } else {
         // The one positional insert addNode uses: before / after / inside, the
         // subtree carried whole.

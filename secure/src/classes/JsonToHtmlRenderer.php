@@ -216,6 +216,11 @@ class JsonToHtmlRenderer {
             return '<!-- Component not found: '
                  . htmlspecialchars($componentName, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' -->';
         }
+
+        // An empty component: the area its first element is added in, as an empty page's
+        if ($componentTemplate === []) {
+            return $this->editorMode ? $this->renderEmptyStructurePlaceholder() : '';
+        }
         
         // Extract __enums__ metadata and strip it from template before processing
         $enums = $componentTemplate['__enums__'] ?? null;
@@ -433,6 +438,15 @@ class JsonToHtmlRenderer {
     }
 
     /**
+     * The editor-only mark standing where a page places a component that is empty: the call's own node, so it is
+     * selected, moved and deleted as any placed component. A `<span>`, which fits where a component may be placed.
+     */
+    private function renderEmptyComponentMark(string $componentName): string {
+        return '<span class="qs-empty-component"' . $this->renderEditorAttributes(true) . '>The component '
+            . htmlspecialchars($componentName, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' is empty.</span>';
+    }
+
+    /**
      * Render an array of nodes
      * 
      * @param array $nodes Array of node objects
@@ -499,6 +513,16 @@ class JsonToHtmlRenderer {
                 // it is what tells the author WHICH component is missing.
                 return '<!-- Component not found: '
                      . htmlspecialchars((string) $componentName, ENT_QUOTES | ENT_HTML5, 'UTF-8') . ' -->';
+            }
+
+            // An empty component draws nothing. In the editor its place is marked, or the call could be neither
+            // selected nor taken out of the page.
+            if ($componentTemplate === []) {
+                $html = $this->editorMode ? $this->renderEmptyComponentMark((string) $componentName) : '';
+                $this->inComponent = $prevInComponent;
+                $this->currentComponentName = $prevComponentName;
+                $this->currentComponentNode = $prevComponentNode;
+                return $html;
             }
             
             // Extract __enums__ metadata and strip it from template before processing

@@ -308,11 +308,6 @@ if (!file_exists($json_file) && $type !== 'component') {
         ->send();
 }
 
-// For components with empty structure, delete the component file.
-if ($type === 'component' && is_array($structure) && empty($structure)) {
-    qs_delete_component(PROJECT_PATH, $name)->send();
-}
-
 // For components, ensure directory exists
 if ($type === 'component') {
     $componentDir = dirname($json_file);
@@ -392,6 +387,9 @@ if ($nodeId !== null) {
     
     // Use the modified structure
     $structure = $result['structure'];
+    if ($type === 'component' && $result['action'] === 'deleted') {
+        $structure = NodeNavigator::emptiedComponent($structure);
+    }
     
     // A structure the operation emptied is saved empty: the editor shows its placeholder,
     // and nothing the author removed is put back.
@@ -455,8 +453,8 @@ function editStructureRepeatWarnings(array $structure, string $route): array {
 
 // ===== Full structure replacement mode =====
 
-// An empty structure is saved as sent: the editor shows its placeholder, and nothing is
-// added that the author did not send.
+// An empty structure is saved as sent, a component's included: the editor shows its placeholder,
+// and nothing is added that the author did not send. Deleting a component is deleteComponent's.
 
 // Normalize "text" -> "textKey" in structure (AI models sometimes output wrong key)
 if (is_array($structure)) {

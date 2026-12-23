@@ -225,6 +225,11 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
             ->withMessage("Failed to delete node: " . $removeResult['error']);
     }
     $structure = $removeResult['structure'];
+    if ($type === 'component') {
+        // A component whose last element goes is empty again: the editor reads it again, for the area only the server draws
+        $structure = NodeNavigator::emptiedComponent($structure);
+        $reloadPreview = $structure === [];
+    }
     
     // The whole structure about to be written. Checked on the RESULT, so
     // deleting the one node that fails is always accepted — that is how an

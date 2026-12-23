@@ -1280,9 +1280,8 @@ class WorkflowManager {
      * write rate never counts) or adds something new (a name beginning add, create, upload, insert or
      * duplicate); else ['effect' => 'delete'|'change', 'what' => its group, 'target' => what it names,
      * 'command' => its command]. A delete: a name beginning delete, remove, clear, reset or purge (the
-     * console's convention), a command whose help says it is destructive, editStructure with action delete
-     * (a node), or editStructure of a component with an empty structure (the component itself). A change:
-     * any other write of a content category (CONTENT_CATEGORIES). A write of another category that does
+     * console's convention), a command whose help says it is destructive, or editStructure with action delete
+     * (a node). A change: any other write of a content category (CONTENT_CATEGORIES). A write of another category that does
      * not delete is not warned.
      */
     public function stepEffect(array $step): ?array {
@@ -1299,7 +1298,6 @@ class WorkflowManager {
         $category = $this->categoryCache[$command] ??= (string) getCommandCategory($command);
         $deletes = preg_match(self::DELETE_NAME, $command) === 1
             || ($command === 'editStructure' && ($params['action'] ?? null) === 'delete')
-            || ($command === 'editStructure' && ($params['type'] ?? null) === 'component' && ($params['structure'] ?? null) === [])
             || !empty($this->resolveHelpForCommand($command)['destructive']);
         if (!$deletes && (preg_match(self::CREATE_NAME, $command) === 1 || !in_array($category, self::CONTENT_CATEGORIES, true))) {
             return null;
@@ -1315,6 +1313,7 @@ class WorkflowManager {
         };
         if ($category === 'content.write') {
             if ($command === 'renameComponent') return ['components', $text($params['oldName'] ?? '')];
+            if ($command === 'deleteComponent') return ['components', $text($params['name'] ?? '')];
             if ($command === 'deleteSnippet') return ['snippets', $text($params['id'] ?? '')];
             if ($command === 'editTitle') return ['pages', $text($params['route'] ?? '')];
             $type = $text($params['type'] ?? '');

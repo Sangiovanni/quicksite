@@ -93,13 +93,11 @@
         },
 
         {
-            "comment": "=== 3. DELETE ALL COMPONENTS (an empty structure deletes a component), each after every component that uses it: listComponents' removal_order, as editStructure refuses one another component uses ===",
+            "comment": "=== 3. DELETE ALL COMPONENTS, each after every component that uses it: listComponents' removal_order, as deleteComponent refuses one another component uses ===",
             "forEach": "componentsData.removal_order",
-            "command": "editStructure",
+            "command": "deleteComponent",
             "params": {
-                "type": "component",
-                "name": "{{$value}}",
-                "structure": []
+                "name": "{{$value}}"
             }
         },
         {

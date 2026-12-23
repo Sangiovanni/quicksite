@@ -304,7 +304,7 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
     // Before / after / inside a node, NodeNavigator::insertAt (the rule every
     // positional insert shares).
     if ($isRootTarget) {
-        $result = NodeNavigator::insertAtRoot($structure, $newNode);
+        $result = NodeNavigator::insertAtRoot($structure, $newNode, [], $type === 'component');
     } else {
         $result = NodeNavigator::insertAt($structure, (string) $targetNodeId, $newNode, $position);
     }

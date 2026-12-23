@@ -4,9 +4,6 @@
             "label": "Sign in with {{provider}}"
         }
     },
-    "component": {
-        "starter": "{{name}} component"
-    },
     "consent": {
         "banner": {
             "message": "We use cookies to improve your experience. You can accept, refuse, or customize your choices.",

@@ -17878,6 +17878,20 @@ The accounts' file is read by every request, and a list of two hundred people th
 
 ---
 
+### A new component starts empty, and `deleteComponent` alone deletes one (locked 2026-12-23)
+
+**Supersedes** (in part), each keeping its title because the rest of it stands: *QuickSite's own words on an author's site are in the page's language* (locked 2026-11-23), for a new component's starter text, which is gone; and *Component deletion is a command and a structure operation* (locked 2026-12-15), for the structure operation: its rule on references is `deleteComponent`'s.
+
+**Decision**: A component made in the visual editor starts empty, as a page does, and shows the same area to add its first element in. `editStructure` writes an empty structure to a component as to any other, the first time and after, and never deletes one. A component keeps one root node: its first element is put inside a plain `<div>`, the others stand beside it there, a text among them never moved into the next one, and when that `<div>`, with nothing of the author's on it, loses its last element, the component is empty again. An empty component draws nothing on the site and in a build; where a page places one, the editor marks its place with its name.
+
+**Reasoning**: The starter text had to be deleted or written over, and an element added next surrounded it. An empty structure that deletes a file is a surprise for whoever empties a component to begin again, and the same request naming one node took the whole component away with it. A component whose root is a list is drawn by no surface, holds no class given where it is placed, and has nowhere to keep its options, so its elements stand in one `<div>`, as they did in the starter's. Without a mark in the editor, a placed component that draws nothing could be neither selected nor taken out of the page.
+
+**Alternatives considered**: the first element as the root itself (cleaner markup, but the root is an element nobody can edit, delete or give a click in the editor, and nothing can stand beside it). A list of elements as a component's root (every reader of a component, and the options kept on its root, would change). An empty structure that still deletes, with a flag to keep the file (two meanings for one request).
+
+**Source**: Sangio, 2026-12-22 (*yes, a small fix*), in the 1.0.0 line. Code: `secure/management/command/editStructure.php`, `secure/src/classes/NodeNavigator.php` (`insertAtRoot()`, `emptiedComponent()`), `secure/src/classes/JsonToHtmlRenderer.php`, `secure/src/classes/JsonToPhpCompiler.php`, `secure/admin/workflows/core/fresh-start.json`, `public/admin/assets/js/pages/preview/preview.js`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §8, [COMMAND_API.md](COMMAND_API.md).
+
+---
+
 ### My total space lists the starred projects first (locked 2026-12-23)
 
 **Supersedes** (in part), keeping its title because the rest of it stands: *A star orders an account's own project lists, and is kept in its account entry* (locked 2026-10-30), which left *My total space* in its order by size.

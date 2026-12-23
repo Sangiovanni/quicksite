@@ -375,7 +375,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     // shares); before, after or inside a node, NodeNavigator::insertAt.
     for ($i = count($processedRoots) - 1; $i >= 0; $i--) {
         $insertResult = $isRootTarget
-            ? NodeNavigator::insertAtRoot($structure, $processedRoots[$i])
+            ? NodeNavigator::insertAtRoot($structure, $processedRoots[$i], [], $type === 'component')
             : NodeNavigator::insertAt($structure, (string) $targetNodeId, $processedRoots[$i], $position);
         if (!$insertResult['success']) {
             return ApiResponse::create(400, 'operation.failed')

@@ -29,7 +29,6 @@ require_once SECURE_FOLDER_PATH . '/src/classes/TagRegistry.php';
 // qs_inline_script_json(), the encoder for a value in an inline script.
 require_once SECURE_FOLDER_PATH . '/src/functions/runtimeHandoff.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php'; // qs_project_default_language
-require_once SECURE_FOLDER_PATH . '/src/functions/startingTexts.php'; // qs_starting_word_by_language
 if (!isset($editConfig)) {
     $editConfig = defined('CONFIG') ? CONFIG : [];
 }
@@ -193,8 +192,6 @@ window.PreviewConfig = {
     themeModeEnabled: <?= qs_inline_script_json($editConfig['THEME_MODE_ENABLED'] ?? false) ?>,
     themeDefault: <?= qs_inline_script_json($editConfig['THEME_DEFAULT'] ?? 'light') ?>,
     themeUserToggle: <?= qs_inline_script_json($editConfig['THEME_USER_TOGGLE_ENABLED'] ?? false) ?>,
-    // A new component's starter text, QuickSite's word in each of the site's languages and English ({{name}}: its name)
-    componentStarter: <?= qs_inline_script_json(qs_starting_word_by_language('component.starter', qs_project_language_codes($editConfig))) ?>,
 };
 </script>
 

@@ -2023,12 +2023,7 @@
             if (!asked) return;
             
             try {
-                // Send empty structure to delete
-                const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
-                    type: 'component',
-                    name: name,
-                    structure: []
-                });
+                const result = await QuickSiteAdmin.apiRequest('deleteComponent', 'DELETE', { name: name });
                 
                 if (result.ok) {
                     // Remove option from dropdown
@@ -2481,13 +2476,11 @@
             }
             
             try {
-                // Create component via editStructure API with starter template
+                // It starts empty, as a page does: its view shows the area its first element is added in
                 const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', {
                     type: 'component',
                     name: trimmed,
-                    structure: { tag: 'div', children: [
-                        { textKey: '__RAW__' + (PreviewConfig.componentStarter[getCurrentLang()] || PreviewConfig.componentStarter.en).replace(/\{\{name\}\}/g, () => trimmed) }
-                    ] }
+                    structure: []
                 });
                 
                 if (result.ok) {
@@ -4973,11 +4966,12 @@
      * form opens, when its tab changes, and again when the selection changes while it is open.
      */
     function _syncAddPositionOptions() {
-        const isAtRoot = selectedNode === '' && currentEditType !== 'component';
+        // The root of what is edited, a component's too: an element added there goes inside it, never beside it
+        const isAtRoot = selectedNode === '';
         const isText = sidebarAddNodeType === 'text';
-        const insideOffered = isAtRoot || selectedHoldsChildren;
+        const insideOffered = selectedHoldsChildren || (isAtRoot && currentEditType !== 'component');
         const besideOffered = !isAtRoot && (!isText || selectedIsInline);
-        if (isAtRoot) {
+        if (isAtRoot && insideOffered) {
             setAddPosition('inside');
         } else if (!insideOffered && getAddPosition() === 'inside') {
             setAddPosition('after');
@@ -9153,6 +9147,13 @@
             const resp = await QuickSiteAdmin.apiRequest('getStructure', 'GET', null, urlParams);
             if (!resp.ok || !resp.data?.data?.structure) throw new Error(QSPanelWords.t('preview.structureReadFailed'));
             variablesPanelStructure = JSON.parse(JSON.stringify(resp.data.data.structure));
+
+            // An empty component has no element yet, so no variable either
+            if (Array.isArray(variablesPanelStructure) && variablesPanelStructure.length === 0) {
+                if (variablesPanelLoading) variablesPanelLoading.style.display = 'none';
+                if (variablesPanelEmpty) variablesPanelEmpty.style.display = '';
+                return;
+            }
             
             // Extract available enum variable names from __enums__
             variablesPanelEnumVarNames = [];
@@ -9731,6 +9732,9 @@
             if (!resp.ok || !resp.data?.data?.structure) throw new Error(QSPanelWords.t('preview.structureReadFailed'));
 
             enumsPanelStructure = JSON.parse(JSON.stringify(resp.data.data.structure));
+            // An option is kept on the component's root: one that is empty has none yet, and gets the plain <div> its
+            // first element would give it
+            if (Array.isArray(enumsPanelStructure) && enumsPanelStructure.length === 0) enumsPanelStructure = { tag: 'div', children: [] };
 
             // The site's keys, every language's, from the one list of the site's words
             enumsPanelTranslationKeys = words ? QSSiteWords.keys(words) : [];

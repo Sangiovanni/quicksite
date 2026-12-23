@@ -18,7 +18,7 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 
 // Where the component is placed: the one walk of a structure's placements (qs_component_usages(),
-// componentPolicy.php), which editStructure's refusal reads too.
+// componentPolicy.php), which deleteComponent's refusal reads too.
 
 /**
  * Command function for internal execution via CommandRunner

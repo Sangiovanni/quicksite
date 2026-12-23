@@ -237,6 +237,12 @@
         + ' padding: 24px; margin: 8px; text-align: center;'
         + ' border: 2px dashed rgba(128,128,128,0.6); border-radius: 8px;'
         + ' color: rgba(96,96,96,0.95); font: 14px/1.5 system-ui, sans-serif;'
+        + ' cursor: pointer; }'
+        // Where a page places a component that is empty (JsonToHtmlRenderer::renderEmptyComponentMark)
+        + '.qs-empty-component {'
+        + ' display: inline-block; padding: 6px 12px;'
+        + ' border: 1px dashed rgba(128,128,128,0.6); border-radius: 6px;'
+        + ' color: rgba(96,96,96,0.95); background: rgba(255,255,255,0.85); font: 13px/1.5 system-ui, sans-serif;'
         + ' cursor: pointer; }';
     document.head.appendChild(emptyHintStyle);
     
