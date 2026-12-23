@@ -397,7 +397,7 @@ When using a component, the `data` object maps variable names to their values:
     "params": {
       "language": "en",
       "translations": {
-        "404": { "pageNotFound": "Page Not Found", "message": "The page you are looking for does not exist." },
+        "404": { "pageNotFound": "Page Not Found", "message": "The page you are looking for does not exist.", "backHome": "Back to Home" },
         "page": { "titles": { "404": "Page Not Found | My Website", "home": "Home | My Website", "about": "About | My Website", "services": "Services | My Website", "contact": "Contact | My Website" } },
         "menu": { "logo": "MyBrand", "home": "Home", "about": "About", "services": "Services", "contact": "Contact" },
         "home": { "hero": { "title": "Welcome to Our Company", "subtitle": "We deliver excellence", "cta": "Get in Touch" } },

@@ -17851,3 +17851,15 @@ The accounts' file is read by every request, and a list of two hundred people th
 **Alternatives considered**: giving the accounts there a new username (nobody could tell their owner). Letters of any kind (a draw may spell a word). A longer number (harder to copy than two letters more).
 
 **Source**: Sangio, 2026-12-11, in the 1.0.0 line. Code: `secure/user-examples/classes/Logins.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3.
+
+---
+
+### Each site template writes its own 404 page, drawn by its stylesheet (locked 2026-12-23)
+
+**Decision**: Twelve site templates each write their 404 page, as one more page of theirs, and dress it in their own stylesheet: the same three texts everywhere (what happened, a sentence, the link to the home page), the template's own type, colours and buttons, and one drawing of its subject made of CSS alone. The number 404 is part of that drawing, never a text of the page. The page fills the room between the menu and the footer through a rule on the body that names the page's own element, `body:has(> .not-found)`. *Fresh Start*'s bare page stays without a style, and gains the link to the home page.
+
+**Reasoning**: A run began from Fresh Start's bare page and never wrote it again, so a site finished in every other page answered a wrong address with two unstyled lines and no way back, and the words of the link waited in every template unused. The height belongs to one page, and the shell puts nothing around a page: a rule on the body for every page would have changed the others' layout, and a height computed from the menu's and the footer's would be wrong as soon as either wraps. Where `:has()` is not known the page keeps its own height, which loses nothing a visitor needs.
+
+**Alternatives considered**: one dressed page in Fresh Start for every template (it would look like none of them, and a site begun without a template has no look to follow). A photo for each page (one more file to ship and for an author to replace, where the drawing follows the palette and the dark mode by itself). The number 404 as a text with a key (a number to translate, read aloud before the sentence that explains it).
+
+**Source**: Sangio, 2026-12-23, from a test of the 1.0.0 line ("make them better looking corresponding to the design of the template"), and his look at the first three pages the same day. Code: `secure/admin/workflows/templates/`, `secure/admin/workflows/core/fresh-start.json`. Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) (*Site templates*).

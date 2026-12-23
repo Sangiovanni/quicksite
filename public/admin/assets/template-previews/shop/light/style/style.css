@@ -89,6 +89,18 @@ ul, ol { list-style: none; }
 .terms-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 0.25rem 2.5rem; margin-bottom: 2rem; }
 .terms-list li { padding: 0.7rem 0; border-bottom: 1px solid var(--color-border); }
 
+/* THE 404 PAGE: the words beside two drawn shelves, one place empty and its price tag marked 404; it fills the room between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; width: 100%; }
+.not-found .hero-lead { margin-bottom: 1.75rem; }
+.stand { flex: 1.2 1 20rem; }
+.board { display: flex; align-items: flex-end; justify-content: space-evenly; gap: 1rem; height: 11rem; border-bottom: 0.75rem solid var(--color-primary); }
+.jar { width: 4.5rem; height: 5.5rem; border-radius: 0.9rem 0.9rem 0.35rem 0.35rem; background: linear-gradient(var(--color-surface-alt), var(--color-surface-alt)) 0 1rem / 100% 0.35rem no-repeat, var(--color-accent); }
+.jar-tall { width: 3.5rem; height: 8rem; background-color: var(--color-footer-muted); }
+.bowl { width: 8rem; height: 4rem; border-radius: 0.35rem 0.35rem 4rem 4rem; background: repeating-linear-gradient(-45deg, var(--color-switch-border) 0 0.5rem, var(--color-surface-alt) 0.5rem 1rem); }
+.gone { display: flex; align-items: center; justify-content: center; width: 9rem; height: 7.5rem; border: 2px dashed var(--color-text-muted); border-bottom: 0; border-radius: 0.35rem 0.35rem 0 0; }
+.gone::before { content: '404'; padding: 0.15rem 1rem; border-radius: 0.35rem; background: var(--color-tag-bg); color: var(--color-tag-text); font-size: 1.75rem; font-weight: 700; transform: rotate(-6deg); }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 72rem; margin: 0 auto; }
@@ -173,4 +185,8 @@ ul, ol { list-style: none; }
     .page-head { padding: 2.5rem 1rem 0.5rem; }
     .shelf h2 { scroll-margin-top: 1rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .stand { flex-basis: 100%; }
+    .board { gap: 0.5rem; height: 9.5rem; }
+    .gone { width: 7rem; }
+    .bowl { width: 6rem; }
 }

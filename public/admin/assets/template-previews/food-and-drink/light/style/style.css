@@ -72,6 +72,12 @@ ul { list-style: none; }
 .hero-photo .photo { aspect-ratio: 16 / 9; border-radius: 1rem; }
 .fav-photo { aspect-ratio: 4 / 3; margin-bottom: 0.6rem; }
 
+/* THE 404 PAGE: under the awning, a dish cover on its tray, drawn over the words; the page fills the room between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; align-items: center; justify-content: center; }
+.cloche { width: 17rem; max-width: 100%; height: 9.5rem; margin: 0 auto 2rem; padding: 1.4rem 1.75rem 0.7rem; background: radial-gradient(circle closest-side, var(--color-primary-strong) 96%, transparent) top / 1.75rem 1.75rem no-repeat, linear-gradient(var(--color-primary-strong), var(--color-primary-strong)) bottom / 100% 0.7rem no-repeat; }
+.cloche::before { content: '404'; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%; padding-top: 1.25rem; border-radius: 7rem 7rem 0 0; background: var(--color-primary); color: var(--color-on-primary); font-size: 3.5rem; font-weight: 800; line-height: 1; letter-spacing: 0.02em; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 66rem; margin: 0 auto; }

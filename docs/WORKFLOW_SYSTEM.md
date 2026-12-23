@@ -473,6 +473,28 @@ two templates, each photo keeps its own words. No text is laid on a photo: words
 puts in its place. The previews' tool keeps a template's photos once for both themes, and a photo that changes makes its
 template's preview stale.
 
+**A template's 404 page.** A run starts from the bare page *Fresh Start* leaves: what happened, a sentence and a link to
+the home page, with no style. A template writes its own with one more `editStructure` step, beside its other pages; one that
+does not keeps the bare one.
+
+```json
+{ "command": "editStructure", "params": { "type": "page", "name": "404", "structure": [
+    { "tag": "main", "params": { "class": "not-found" }, "children": [
+        { "tag": "h1", "children": [{ "textKey": "404.pageNotFound" }] },
+        { "tag": "p", "children": [{ "textKey": "404.message" }] },
+        { "tag": "a", "params": { "class": "btn btn-primary", "href": "/" }, "children": [{ "textKey": "404.backHome" }] }
+    ] }
+] } }
+```
+
+Twelve of the thirteen shipped templates write that page the same way, each in its own look: the same three texts, in the template's words under `404`, the
+template's own classes, and one drawing of its subject (a barrier, a mirror, a signpost) that its stylesheet makes. No picture and no script is added. What is drawn,
+the number 404 included, sits in elements marked `aria-hidden`, so a screen reader reads the three texts alone.
+The page fills the room between the menu and the footer by one rule, `body:has(> .not-found)`, which
+touches no other page of the site; a browser that does not know `:has()` shows the page at its own height. *QuickSite* writes
+its own, with its robot. A preview leaves the 404 page out: to see it, open an address that does not exist on a site
+the template made.
+
 **Adding a language to a template:** add its code to `languages` and its texts under `data.texts`. The
 shipped templates send each chosen language's texts with one step, `{{texts.{{$value}}}}`, so nothing else
 changes.

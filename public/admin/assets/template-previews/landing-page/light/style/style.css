@@ -47,6 +47,15 @@ a { transition: all 0.3s ease; }
 .cta-section p { color: var(--color-text-muted); margin-bottom: 2.5rem; font-size: 1.2rem; }
 .btn-lg { padding: 1.35rem 3.5rem; font-size: 1.15rem; }
 
+/* THE 404 PAGE: the hero's lights, with 404 in the colours of its title; it fills the room between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; min-height: 0; padding: 4rem 2rem; }
+.not-found-code { padding: 0 0.06em; background: linear-gradient(135deg, var(--color-text) 0%, var(--color-primary) 50%, var(--color-secondary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; font-size: clamp(8rem, 26vw, 15rem); font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
+.not-found-code::before { content: '404'; }
+.not-found h1 { font-size: clamp(1.9rem, 3vw + 1rem, 2.8rem); font-weight: 700; letter-spacing: -1px; line-height: 1.2; margin-bottom: 0.75rem; }
+.not-found .hero-subtitle { color: var(--color-text); margin-bottom: 2.25rem; }
+.not-found .btn-primary { color: var(--color-bg); }
+
 /* FOOTER */
 .landing-footer { background: linear-gradient(180deg, var(--color-bg-footer) 0%, var(--color-bg-footer-dark) 100%); color: var(--color-text-white); padding: 2.5rem 2rem; position: relative; }
 .landing-footer::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--color-primary), var(--color-secondary), var(--color-primary-light)); }
@@ -121,4 +130,5 @@ a { transition: all 0.3s ease; }
     .features, .cta-section { padding: 4rem 1rem; }
     .feature-card { padding: 2rem 1.5rem; }
     .landing-footer { padding: 2rem 1rem; }
+    .not-found { padding: 2.5rem 1rem 3.5rem; }
 }

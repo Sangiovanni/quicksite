@@ -54,6 +54,16 @@ ul { list-style: none; }
 .about-mail { display: flex; flex-wrap: wrap; gap: 0 0.4rem; color: var(--color-text-muted); }
 .about-mail a { font-weight: 700; }
 
+/* THE 404 PAGE: the card of a person who is not there: a cover of drawn flowers, 404 in place of the portrait, one large button */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+body:has(> .not-found) > .site-nav { width: 100%; }
+.not-found { flex: 1; display: flex; align-items: center; justify-content: center; padding: 1.5rem 2rem 4rem; }
+.not-found .profile { width: min(34rem, 100%); padding-bottom: 2rem; }
+.not-found .cover { height: 12rem; background: radial-gradient(circle, var(--color-surface) 0.35rem, transparent 0.4rem), radial-gradient(circle at 50% 37%, var(--color-primary) 0.6rem, transparent 0.65rem), radial-gradient(circle at 50% 63%, var(--color-primary) 0.6rem, transparent 0.65rem), radial-gradient(circle at 37% 50%, var(--color-primary) 0.6rem, transparent 0.65rem), radial-gradient(circle at 63% 50%, var(--color-primary) 0.6rem, transparent 0.65rem), radial-gradient(circle at 0 0, var(--color-accent) 0.45rem, transparent 0.5rem), radial-gradient(circle at 100% 0, var(--color-accent) 0.45rem, transparent 0.5rem), radial-gradient(circle at 0 100%, var(--color-accent) 0.45rem, transparent 0.5rem), radial-gradient(circle at 100% 100%, var(--color-accent) 0.45rem, transparent 0.5rem), var(--color-surface-alt); background-size: 6rem 6rem; background-position: center; }
+.not-found .portrait { display: flex; align-items: center; justify-content: center; height: 8.5rem; border-radius: 50%; border: 4px solid var(--color-surface); background: var(--color-accent); color: var(--color-surface); font-size: 2.75rem; font-weight: 800; }
+.not-found .portrait::before { content: '404'; }
+.not-found .pill { margin: 1.5rem 1.75rem 0; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 64rem; margin: 0 auto; }
@@ -129,4 +139,7 @@ ul { list-style: none; }
     .page { padding: 1rem 1rem 2.5rem; gap: 1.25rem; }
     .lately { margin-top: 1.75rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .not-found { padding: 1rem 1rem 2.5rem; }
+    .not-found .cover { height: 9rem; }
+    .not-found .pill { margin: 1.5rem 1.25rem 0; }
 }

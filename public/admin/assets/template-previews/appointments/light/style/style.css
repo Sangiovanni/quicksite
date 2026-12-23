@@ -71,6 +71,17 @@ ul { list-style: none; }
 .hero-art .photo { height: 100%; }
 .visit-photo .photo { aspect-ratio: 4 / 3; border-radius: 1rem; }
 
+/* THE 404 PAGE: the words in a mirror with the arch of the hero's photo, above a shelf; it fills the room between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3.5rem 2rem; }
+.not-found::after { content: ''; width: min(34rem, 100%); height: 0.9rem; border-radius: 0.45rem; background: var(--color-accent-soft); }
+.mirror { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: min(26rem, 90%); min-height: 31rem; padding: 7rem 2.5rem 3.5rem; border: 0.75rem solid var(--color-accent-soft); border-bottom-width: 0; border-radius: 13rem 13rem 0 0; background: var(--color-surface); text-align: center; }
+.mirror::after { content: ''; position: absolute; top: 4rem; right: 5.5rem; width: 0.5rem; height: 5.5rem; border-radius: 0.25rem; background: var(--color-surface-alt); box-shadow: 1.1rem 0 0 var(--color-surface-alt); transform: rotate(35deg); }
+.mirror-number::before { content: '404'; }
+.mirror-number { color: var(--color-accent); font-family: Georgia, 'Times New Roman', serif; font-size: 4.5rem; line-height: 1; margin-bottom: 1.5rem; }
+.mirror h1 { font-size: clamp(1.7rem, 3vw + 0.8rem, 2.25rem); margin-bottom: 0.75rem; }
+.mirror p { color: var(--color-text-muted); margin-bottom: 1.75rem; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 70rem; margin: 0 auto; }
@@ -146,4 +157,7 @@ ul { list-style: none; }
     .price-group { padding: 1.25rem 1rem; }
     .book-band { padding: 2.5rem 1rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .not-found { padding: 2rem 1rem; }
+    .mirror { min-height: 26rem; padding: 5rem 1.25rem 2.5rem; }
+    .mirror::after { top: 2.5rem; right: 4.5rem; height: 4rem; }
 }

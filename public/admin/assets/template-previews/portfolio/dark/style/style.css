@@ -65,6 +65,15 @@ ul, ol { list-style: none; }
 .reach-note { color: var(--color-text-muted); font-size: 0.95rem; }
 .reach .actions { margin-top: 1.5rem; }
 
+/* THE 404 PAGE: shown as a piece of the work is, above its caption: 404, its zero a plate seen from above. The piece takes the room left between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 76rem; margin: 0 auto; padding: 2rem 2rem 3.5rem; }
+.not-found-piece { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.06em; min-height: 1.6em; background: var(--color-surface-alt); font-size: clamp(7rem, 20vw, 15rem); font-weight: 200; line-height: 1; }
+.not-found-piece::before, .not-found-piece::after { content: '4'; }
+.plate { width: 0.74em; height: 0.74em; border-radius: 50%; background: radial-gradient(closest-side, var(--color-accent) 58%, var(--color-surface-alt) 59% 61%, var(--color-accent) 62%); }
+.not-found-caption { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.25rem 2rem; }
+.not-found-caption h1 { font-size: clamp(1.35rem, 1.5vw + 1rem, 2rem); margin-bottom: 0.35rem; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); border-top: 1px solid var(--color-border); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 76rem; margin: 0 auto; }
@@ -132,4 +141,6 @@ ul, ol { list-style: none; }
     .section { padding: 2.5rem 1rem; }
     .about-head { padding: 2.5rem 1rem 0; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .not-found { padding: 1rem 1rem 2rem; }
+    .not-found-caption .btn { flex: 1 1 100%; }
 }

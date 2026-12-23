@@ -99,6 +99,15 @@ ul, ol { list-style: none; }
 .faq h3 { font-size: 1.1rem; margin-bottom: 0.3rem; }
 .faq p { color: var(--color-text-muted); }
 
+/* THE 404 PAGE: the words over a drawn hill, a signpost of the club's two colours on it; the hills take the room left above the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; flex-direction: column; }
+.not-found .hero { width: 100%; padding-bottom: 0; }
+.hills { position: relative; flex: 1; min-height: 23rem; background: radial-gradient(ellipse 62rem 6rem at 88% 100%, var(--color-band-bg) 99.8%, transparent), radial-gradient(ellipse 46rem 9rem at 30% 100%, var(--color-border) 99.8%, transparent), radial-gradient(ellipse 30rem 11rem at 96% 100%, var(--color-surface-alt) 99.8%, transparent); }
+.signpost { position: absolute; bottom: 5.5rem; left: 72%; width: 1rem; height: 17rem; border-radius: 0.5rem 0.5rem 0 0; background: var(--color-text); }
+.signpost::before { content: '404'; position: absolute; top: 1.5rem; left: -3.75rem; display: flex; align-items: center; justify-content: center; width: 15rem; height: 5rem; background: var(--color-marker); color: var(--color-on-marker); clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%); font-size: 2.75rem; font-weight: 800; letter-spacing: 0.04em; }
+.signpost::after { content: ''; position: absolute; top: 7.75rem; right: -2.5rem; width: 11rem; height: 3rem; background: var(--color-primary); clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 72rem; margin: 0 auto; }
@@ -182,4 +191,6 @@ ul, ol { list-style: none; }
     .join-band { padding: 2.5rem 1rem; }
     .page-head { padding: 2.5rem 1rem 0.5rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .hills { min-height: 18rem; }
+    .signpost { left: 50%; bottom: 4.5rem; transform: scale(0.72); transform-origin: bottom; }
 }

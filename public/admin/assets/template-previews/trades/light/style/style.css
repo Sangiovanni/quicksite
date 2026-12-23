@@ -96,6 +96,14 @@ ul, ol { list-style: none; }
 .find-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 2rem 3rem; align-items: center; }
 .find-photo .photo { aspect-ratio: 4 / 3; border-radius: 0.4rem; }
 
+/* THE 404 PAGE: the hero's band, filling the room between the menu and the footer; beside the words, a drawn barrier across a closed road */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: grid; align-items: center; }
+.not-found .hero-inner { width: 100%; }
+.barrier { position: relative; width: min(24rem, 100%); height: 17rem; margin: 0 auto; border-bottom: 0.3rem solid var(--color-footer-muted); background: linear-gradient(var(--color-footer-muted), var(--color-footer-muted)) 12% 0 / 1rem 100% no-repeat, linear-gradient(var(--color-footer-muted), var(--color-footer-muted)) 88% 0 / 1rem 100% no-repeat; }
+.barrier::before { content: '404'; position: absolute; inset: 1rem 0 auto; display: flex; align-items: center; justify-content: center; height: 7rem; border-radius: 0.4rem; background: var(--color-accent); color: var(--color-on-accent); font-size: 5rem; font-weight: 800; line-height: 1; letter-spacing: 0.04em; }
+.barrier::after { content: ''; position: absolute; inset: 9.75rem 0 auto; height: 3rem; border-radius: 0.4rem; background: repeating-linear-gradient(-45deg, var(--color-accent) 0 1.5rem, var(--color-stripe) 1.5rem 3rem); }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 68rem; margin: 0 auto; }
@@ -176,4 +184,7 @@ ul, ol { list-style: none; }
     .page-head { padding: 2.5rem 1rem; }
     .way { padding: 1.25rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .barrier { height: 13rem; }
+    .barrier::before { height: 5.5rem; font-size: 4rem; }
+    .barrier::after { inset: 7.75rem 0 auto; height: 2.25rem; }
 }

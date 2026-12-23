@@ -94,6 +94,15 @@ ul, ol { list-style: none; }
 .detail-list li::before { content: ''; position: absolute; left: 0; top: 1.15rem; width: 0.45rem; height: 0.45rem; background: var(--color-primary); }
 .fees p { max-width: 44rem; margin-bottom: 0.75rem; }
 
+/* THE 404 PAGE: the words in a folder, its tab marked 404, a sheet showing above it; the page fills the room between the menu and the footer */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; align-items: center; justify-content: center; isolation: isolate; padding: 6.5rem 2rem 4rem; }
+.folder { position: relative; width: min(44rem, 100%); padding: 3.5rem; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--color-rule); border-radius: 0 0.2rem 0.2rem 0.2rem; }
+.folder-tab::before { content: '404'; }
+.folder-tab { position: absolute; left: -1px; bottom: calc(100% + 3px); padding: 0.4rem 2rem; border-radius: 0.2rem 0.2rem 0 0; background: var(--color-primary); color: var(--color-on-primary); font-family: Georgia, 'Times New Roman', serif; font-size: 1.75rem; line-height: 1.4; }
+.folder::after { content: ''; position: absolute; z-index: -1; right: 2.5rem; bottom: 100%; left: 10rem; height: 4.5rem; border: 1px solid var(--color-border); border-bottom: 0; background: repeating-linear-gradient(transparent 0 1.1rem, var(--color-border) 1.1rem calc(1.1rem + 1px)) var(--color-surface); }
+.folder h1 { font-size: clamp(2rem, 3.5vw + 1rem, 3rem); margin-bottom: 0.75rem; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 70rem; margin: 0 auto; }
@@ -167,4 +176,7 @@ ul, ol { list-style: none; }
     .meet-band { padding: 2.5rem 1rem; }
     .page-head-inner { padding: 2.5rem 1rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .not-found { padding: 5.5rem 1rem 2.5rem; }
+    .folder { padding: 2rem 1.25rem; }
+    .folder::after { right: 1rem; left: 8.5rem; height: 3.5rem; }
 }

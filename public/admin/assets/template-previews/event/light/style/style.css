@@ -96,6 +96,15 @@ ul, ol { list-style: none; }
 .last-band p { max-width: 34rem; margin: 0 auto 1.75rem; font-weight: 500; }
 .last-band .actions { justify-content: center; }
 
+/* THE 404 PAGE: the poster's bright block, filling the room between the menu and the footer, with a ticket for a page that is not there */
+body:has(> .not-found) { display: flex; flex-direction: column; min-height: 100vh; }
+.not-found { flex: 1; display: flex; align-items: center; overflow: hidden; }
+.not-found .hero-inner { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1.5rem 3rem; align-items: center; }
+.not-found h1 { grid-column: 1 / -1; margin-bottom: 0; }
+.pass { display: flex; justify-self: center; width: min(29rem, 94%); height: 13rem; margin: 1.5rem 0; background: radial-gradient(circle at calc(100% - 6rem) 0, var(--color-primary) 0.9rem, transparent 0.95rem), radial-gradient(circle at calc(100% - 6rem) 100%, var(--color-primary) 0.9rem, transparent 0.95rem), var(--color-on-primary); color: var(--color-primary); transform: rotate(-5deg); }
+.pass::before { content: '404'; flex: 1; display: flex; align-items: center; justify-content: center; font-size: clamp(4.5rem, 6vw + 3rem, 7rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.pass::after { content: ''; width: 6rem; border-left: 4px dashed var(--color-primary); background: repeating-linear-gradient(var(--color-primary) 0 0.35rem, transparent 0.35rem 0.6rem, var(--color-primary) 0.6rem 0.75rem, transparent 0.75rem 1.2rem) center / 2.75rem 8.4rem no-repeat; }
+
 /* FOOTER */
 .site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); padding: 2.5rem 2rem 1.25rem; }
 .footer-content { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1.5rem 2rem; max-width: 72rem; margin: 0 auto; }
@@ -177,4 +186,6 @@ ul, ol { list-style: none; }
     .ticket { padding: 1.25rem 1rem; }
     .last-band { padding: 2.5rem 1rem; }
     .site-footer { padding: 2rem 1rem 1rem; }
+    .pass { height: 9rem; }
+    .pass::after { background-size: 2.5rem 6rem; }
 }
