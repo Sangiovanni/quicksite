@@ -1,23 +1,18 @@
 <?php
 /**
- * Shared boot for the admin panel's JSON endpoints.
+ * The boot of the admin panel's JSON endpoint, public/admin/api/index.php: its
+ * read-only helper arms (form options, installation-wide lookups, the caller's
+ * storage total) and the workflows' run.
  *
  * THE PANEL IS A TOOL THAT USES THE CLI; IT IS NOT PART OF IT. Anything about
- * the installation or the account is not a command (by design). Those surfaces
- * live here instead — but they still have to authenticate exactly as
- * `/management` does, because they run engine code on the caller's behalf.
+ * the installation or the account is not a command (by design). That surface
+ * lives here instead — but it still has to authenticate exactly as
+ * `/management` does, because it runs engine code on the caller's behalf.
  *
- * There are two of them today:
- *   - public/admin/api/index.php    read-only helper arms (form options and
- *                                   installation-wide lookups)
- *   - public/admin/self/index.php   the account's storage total and contacts,
- *                                   and the lookup of a person
- *
- * ONE implementation of the gate, not two. A second hand-rolled copy of a
- * bearer-token check is the kind of thing that stays right for one release and
- * then drifts, and a drift between two admin auth gates is a security defect
- * rather than an inconsistency. Each endpoint still requires whatever else IT
- * needs; only the gate is shared.
+ * ⚠ A SECOND ENDPOINT CALLS THIS ONE GATE. A hand-rolled copy of a bearer-token
+ * check is the kind of thing that stays right for one release and then drifts,
+ * and a drift between two admin auth gates is a security defect rather than an
+ * inconsistency. An endpoint requires whatever else IT needs; the gate is here.
  *
  * Must be required AFTER init.php — it depends on SECURE_FOLDER_PATH.
  */
@@ -27,14 +22,14 @@ if (!function_exists('qs_admin_json_boot')) {
      * Register fatal handling, set the JSON headers, and resolve the caller.
      *
      * Asks who calls exactly as /management does: the user interface's answer,
-     * on the API's surface (qs_user_boot()). These endpoints run engine code
-     * in-process, so they must not be reachable on a weaker proof than the
+     * on the API's surface (qs_user_boot()). The endpoint runs engine code
+     * in-process, so it must not be reachable on a weaker proof than the
      * commands themselves. An implementation that cannot be used answers this
      * surface's crash answer.
      *
      * Exits 403 for a request a page of another site sent, whatever its method,
-     * before anything of the user interface is loaded: these endpoints are the
-     * panel's own, so no origin but the installation's calls them, the ones the
+     * before anything of the user interface is loaded: the endpoint is the
+     * panel's own, so no origin but the installation's calls it, the ones the
      * CORS settings allow included. Exits 401 when nobody is recognized — a
      * caller that gets a return value is always recognized. The 401 carries the
      * challenge HTTP asks of one, the scheme alone (Bearer), as a command's and
@@ -55,7 +50,7 @@ if (!function_exists('qs_admin_json_boot')) {
         header('Cache-Control: no-store');
 
         // The panel's own answers are in the panel's language, which the panel's request names (api.js sends it as
-        // Accept-Language): read from that header alone, so no word ever opens the session these endpoints read
+        // Accept-Language): read from that header alone, so no word ever opens the session the endpoint reads
         // through a closed snapshot. A command's own message, passed through, stays as it comes.
         require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
         AdminTranslation::takeLanguageFromHeader();

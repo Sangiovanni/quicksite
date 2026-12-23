@@ -17817,3 +17817,37 @@ A project's name is answered only for a project the person does not belong to, a
 **Alternatives considered**: The project's address kept for the panel's pictures (it works on one host alone). A route of the reader's own with nginx's priority prefix (one more block for every operator with two server blocks, and a new shape of line for the script that root runs). The kinds read from the import policy (an installation's wider list would put a kind a browser runs on the panel's origin). The path in a query parameter (a stylesheet's relative addresses would resolve to nothing). One policy for every kind (a video opened in a tab of its own would show nothing in Chrome, where it plays at the project's address).
 
 **Source**: the 1.0.0 line. Code: `secure/admin/functions/projectFiles.php`, `public/admin/index.php`, `secure/src/functions/surfaceB.php` (`qs_sb_send_file()`), `secure/admin/AdminRouter.php` (`projectFileBase()`), `public/admin/assets/js/core/project-file.js`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.15, [ARCHITECTURE.md](ARCHITECTURE.md) §6.1 and §8.
+
+---
+
+### Finding somebody and keeping the people one works with are the user interface's, at the account door, and a search has a limit (locked 2026-12-23)
+
+**Supersedes** (in part), each keeping its title because the rest of it stands: *Account and membership self-service get ONE door, and no audit trail* (locked 2026-09-03), whose door, `/admin/self`, is gone, each thing it served having its place elsewhere; and *A deleted account leaves every contact list, and the list is one searchable dropdown* (locked 2026-11-14), for where the lists are and when a deleted account leaves them; *The shipped implementation keeps the accounts and the sessions; the engine holds no username and no password hash* (locked 2026-12-10), for what the engine reached of an account through `engineAccess.php` and for `extra`, both gone; and *Deleting an account asks the password and the typed username, and the answer never says which was wrong* (locked 2026-12-10), for the write that takes the account out of the lists of contacts.
+
+**Decision**: `findPeople`, `listContacts`, `addContact` and `removeContact` are operations of the user interface, answered at the account door by the shipped implementation. The search is offered while the setting `find_people` is on, and one person may make 30 of them in an hour, two settings more: each counts, one that finds nobody included, against whoever asks, and past them the door's `429 account.throttled` says the wait. The panel says a refused search for what it is, never as nobody found. Where the user interface offers no search, the invitation and the proposal take the person's account id instead; where it offers no contacts, there is no list and nothing is asked.
+
+Each person's list is a file of its own, named by the SHA-256 of their user id, out of the accounts' file. Nothing is looked up when a list is written or read: the class that keeps them is never handed the accounts, and an id of any shape the contract takes is kept as it was given. A deleted account leaves the lists by one pass over them, right after the accounts' file is written; a list that cannot be written then is named in PHP's error log, and the account is deleted all the same. The panel still forgets a contact whose invitation answers that no account has that id.
+
+An account's storage total is an arm of `/admin/api`, the one endpoint the panel has of its own.
+
+**Reasoning**: The engine read and wrote the accounts of the shipped implementation for these alone, so that an installation that keeps its people elsewhere had a search that found nobody and a list that could not be written. A search by a whole name answers an account id to anybody signed in, and nothing kept somebody from asking thousands of names: a handful of searches invites a team, so thirty an hour is hardly ever met by whoever invites and stops whoever collects. A limit said as *nobody bears this name* would have sent a person to correct a name that was right.
+
+The accounts' file is read by every request, and a list of two hundred people there was read by every one too. A pass over small files at a deletion, which is rare, costs less than that, and a list that cannot be written is no reason to keep somebody's account. A lookup when somebody is added would tell whoever asks whether an id is an account's, which the lists were built not to tell.
+
+**Alternatives considered**: the search as a global command (it concerns no project, and no grant could be asked about it). A limit per address (a team behind one address would share it). A shorter window or ten searches (a large team invited in one sitting would meet it). A contact refused when no account has its id (the oracle above). The lists left beside the accounts (a file every request reads, changed at each invitation). Asking for the account id everywhere, with no search (nobody knows theirs by heart).
+
+**Source**: Sangio, 2026-12-23 ("Yes, 30 an hour"), and his ruling of 2026-12-20 that everything about a person lands behind the interface, in the 1.0.0 line. Code: `secure/user-examples/classes/Contacts.php`, `LookupLimit.php`, `AccountsAndSessions.php` and `AccountAnswers.php`, `secure/src/functions/spaceUsage.php` (`qs_owner_space_report()`), `secure/admin/templates/partials/member-finder.php`, `public/admin/assets/js/pages/members.js`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3, [COMMAND_API.md](COMMAND_API.md), [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.12.
+
+---
+
+### A username is four consonants, an underscore and six digits (locked 2026-12-23)
+
+**Supersedes** (in part) *Every username is assigned, the first account's too, and the browser keeps it until the first sign-in there* (locked 2026-12-10), for the shape alone: the rest of it stands.
+
+**Decision**: The shipped implementation draws a username of four letters among the twenty consonants, an underscore and six digits, kept in lower case and typed in any. An account that holds one of the former shape keeps it and signs in with it.
+
+**Reasoning**: Two letters and six digits left 676 million to draw; four consonants leave 160 billion, and with no vowel no draw spells a word. It is the shape of the platform that may embed QuickSite, so a person reads one kind of username in both.
+
+**Alternatives considered**: giving the accounts there a new username (nobody could tell their owner). Letters of any kind (a draw may spell a word). A longer number (harder to copy than two letters more).
+
+**Source**: Sangio, 2026-12-11, in the 1.0.0 line. Code: `secure/user-examples/classes/Logins.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3.

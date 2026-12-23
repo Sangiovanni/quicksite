@@ -102,7 +102,7 @@ require_once __DIR__ . '/userInterface.php';
  * What can still age is a SHRINK in another project — deleting an export, a
  * build or a whole project. That leaves the total stale-HIGH, i.e. the quota is
  * briefly stricter than reality, never looser. The dashboard's refresh control
- * calls GET /admin/self/space-usage?refresh=1, which re-measures AND rewrites the
+ * calls GET /admin/api/space-usage?refresh=1, which re-measures AND rewrites the
  * cache entries, so a user who frees space and is refused can make the number
  * move immediately. The upload refusal says so.
  */
@@ -279,7 +279,7 @@ function qs_quota_storage_limited(): bool
  * Total bytes the given user's owned projects occupy right now.
  *
  * Consumes `spaceUsage.php` directly rather than running the account report in
- * process: that command's job is to SHAPE the answer for the dashboard (sorted
+ * process: that report's job is to SHAPE the answer for the dashboard (sorted
  * rows, formatted sizes, per-category splits) and all this needs is the sum.
  * The measurement underneath is the same one, so the two can never disagree.
  *

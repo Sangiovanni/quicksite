@@ -225,9 +225,8 @@
             }, { focusKey: 'project-edit:' + p.project }));
         }
         // Per-project route to the builds page, for the projects whose builds the
-        // caller may read: the page's list says it of each of theirs, where
-        // QuickSiteAdmin.canRun() answers for the EDITED project only.
-        if ((window.QUICKSITE_CONFIG.access.projects[p.project] || []).indexOf('getBuild') !== -1) {
+        // caller may read.
+        if (window.QuickSiteAdmin.canRunIn(p.project, 'getBuild')) {
             actions.push(_renderActionBtn(QSPanelWords.t('memberships.myProjects.buildsBtn'), ICON_BUILD, 'ghost', function () {
                 onOpenBuilds(p.project, isEditing, this);
             }));

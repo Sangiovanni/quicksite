@@ -5,8 +5,9 @@
  * Offers somebody a place in the project. They belong to it once they accept
  * (acceptInvitation): an invitation that waits gives access to nothing.
  *
- * The person is named by their user id alone, which the panel's lookup finds
- * from their display name. The role offered is strictly below the caller's own,
+ * The person is named by their user id alone, found from their display name at
+ * the account door (findPeople) where the installation offers it, or given by
+ * them. The role offered is strictly below the caller's own,
  * as they hold it when the invitation is written; the owner's moves by
  * transferOwnership.
  *

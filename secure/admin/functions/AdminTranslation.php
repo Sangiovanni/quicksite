@@ -8,7 +8,7 @@
 
 class AdminTranslation {
     private static ?AdminTranslation $instance = null;
-    /** Whether this request's language is its Accept-Language header alone (the panel's JSON endpoints, a command). */
+    /** Whether this request's language is its Accept-Language header alone (the panel's JSON endpoint, a command). */
     private static bool $fromHeaderOnly = false;
     /** The language a command's own parameter names, before the header's. */
     private static ?string $namedLanguage = null;
@@ -41,7 +41,7 @@ class AdminTranslation {
     }
 
     /**
-     * The panel's JSON endpoints (/admin/api, /admin/self) answer in the language the panel's own request
+     * The panel's JSON endpoint (/admin/api) answers in the language the panel's own request
      * names: api.js sends the panel's language as Accept-Language. Called by qs_admin_json_boot() before any word is read.
      * So does a command that answers the panel's words, with the language its own parameter names ($named), which comes first
      * when the panel has it. Nothing is kept: no cookie is read or set.

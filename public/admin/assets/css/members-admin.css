@@ -210,7 +210,7 @@
     color: var(--admin-text-light);
 }
 
-/* ---- user-lookup picker ---- */
+/* ---- naming somebody: the search, or the account id ---- */
 .members-find-row {
     display: flex;
     align-items: flex-end;
@@ -241,7 +241,7 @@
     background: var(--admin-success-bg);
 }
 
-/* ---- Contacts shortcut, above the lookup on both forms ----
+/* ---- Contacts shortcut, above the search on both forms ----
    Set apart from the search results below it so the two are never read as one
    list: these are people already known, those are the answer to a query. */
 .members-contacts {

@@ -14,13 +14,13 @@ quicksite/
 │   │   └── .htaccess             # Routes all /p/* to this index.php
 │   ├── admin/                    # Admin panel UI (HTML/JS/CSS)
 │   │   ├── index.php             # Panel router — pages, auth, rendering
-│   │   ├── api/                  # Read-only helper arms (form options, upload limits)
-│   │   ├── assets/               # The panel's own stylesheets, scripts and images
-│   │   │   ├── images/templates/ #   each site template's picture, shown in its picker
-│   │   │   └── template-previews/ #  each site template's built preview: static pages the
-│   │   │                         #   panel shows in a frame with no access to it; written
-│   │   │                         #   by secure/tools/template-previews.php
-│   │   └── self/                 # The signed-in account's storage total and contacts
+│   │   ├── api/                  # The panel's own JSON endpoint: form options, upload
+│   │   │                         #   limits, the signed-in account's storage total
+│   │   └── assets/               # The panel's own stylesheets, scripts and images
+│   │       ├── images/templates/ #   each site template's picture, shown in its picker
+│   │       └── template-previews/ #  each site template's built preview: static pages the
+│   │                             #   panel shows in a frame with no access to it; written
+│   │                             #   by secure/tools/template-previews.php
 │   └── management/               # API entry point
 │       ├── index.php             # API router — the account door (/management/account/<name>),
 │       │                         #   auth, dispatch, logging
@@ -79,15 +79,18 @@ quicksite/
 │   │   │                         #   runs as shipped: who calls, and what they may run; the
 │   │   │                         #   accounts, their sessions, signing in and registering;
 │   │   │                         #   who belongs to each project; what each person selected,
-│   │   │                         #   starred and chose of the panel
+│   │   │                         #   starred and chose of the panel, and the people they
+│   │   │                         #   work with
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
-│   │   ├── engineAccess.php      #   What the panel's own routes and the storage total read
-│   │   │                         #     and change of its data: an account's name and contacts,
-│   │   │                         #     never a username or a password's hash; and which
-│   │   │                         #     projects a person owns
+│   │   ├── engineAccess.php      #   What the storage total and the storage quota read of its
+│   │   │                         #     data: which projects a person owns, and whom a project's
+│   │   │                         #     bytes are charged to; and, for `help`, what each role
+│   │   │                         #     grants as shipped. They change nothing of it, and
+│   │   │                         #     read nothing of an account
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
-│   │                             #     limits, registration, sign-in limits), read as defaults;
+│   │                             #     limits, registration, sign-in limits, the search for
+│   │                             #     people), read as defaults;
 │   │                             #     roles.php.example: what each role grants, by category,
 │   │                             #     read as the lists that apply
 │   ├── user/                     # A deployer's own implementation, when there is one: its
@@ -97,10 +100,12 @@ quicksite/
 │   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
 │   │   └── user-examples/        #   the shipped one's: accounts.json, sessions/ (one file per
 │   │                             #   session), memberships/ (who belongs to each project:
-│   │                             #   see below), sign-in-limits.json,
-│   │                             #   registration-limits.json, setup-key.txt (while no
-│   │                             #   account exists), trail-key.txt, each changed under its
-│   │                             #   .lock
+│   │                             #   see below), contacts/ (each person's own list of the
+│   │                             #   people they work with, one file each, named by the
+│   │                             #   SHA-256 of their user id), sign-in-limits.json,
+│   │                             #   registration-limits.json, lookup-limits.json,
+│   │                             #   setup-key.txt (while no account exists), trail-key.txt,
+│   │                             #   each changed under a .lock
 │   ├── projects/                 # Project data: one folder per project, named by its id
 │   │   └── quicksite/            # The one the download ships: QuickSite's own website, the
 │   │       │                     #   QuickSite template's output. It has no roster, so it
@@ -199,7 +204,7 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, who belongs to each project (*Who belongs to a project*, below) and what each role grants — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, who belongs to each project (*Who belongs to a project*, below) and what each role grants — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
 - **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. `cors.php` is auto-created from its `.example` template on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".

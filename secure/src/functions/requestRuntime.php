@@ -117,7 +117,7 @@ if (!function_exists('qs_request_cross_site')) {
      * compared without regard to case. An `Origin` that is no origin is never the installation's own.
      *
      * Which requests it refuses is each caller's: the account door, a POST; the commands and the
-     * panel's JSON endpoints, any method.
+     * panel's JSON endpoint, any method.
      */
     function qs_request_cross_site(): bool
     {

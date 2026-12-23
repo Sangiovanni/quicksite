@@ -627,7 +627,7 @@
     }
     /* My total space: a project's name whole, with its size and its bin, and its bar under them */
     .owner-space__project {
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) auto minmax(28px, auto);
     }
     .owner-space__project-name {
         white-space: normal;

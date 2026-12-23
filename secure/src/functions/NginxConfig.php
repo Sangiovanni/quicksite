@@ -19,30 +19,29 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
 /**
  * Generate nginx location block content for QuickSite routing
  *
- * Creates 6 location blocks in order of specificity:
+ * Creates 5 location blocks in order of specificity:
  *   1. /prefix/admin/api/    — Admin panel AJAX helper
- *   2. /prefix/admin/self/   — The caller's storage total and contacts
- *   3. /prefix/management/   — Management API
- *   4. /prefix/admin/        — Admin panel
- *   5. /prefix/p/            — Project renderer (surface B, /p/<id>/)
- *   6. /prefix/              — Public root: always FREE
+ *   2. /prefix/management/   — Management API
+ *   3. /prefix/admin/        — Admin panel
+ *   4. /prefix/p/            — Project renderer (surface B, /p/<id>/)
+ *   5. /prefix/              — Public root: always FREE
  *
- * ── WHY TWO BLOCKS UNDER /admin/ AND NOT ONE ─────────────────────────────────
+ * ── WHY /admin/api/ HAS A BLOCK OF ITS OWN ───────────────────────────────────
  *
- * public/admin/ holds two self-contained front controllers — api/ and self/ —
- * each with its own index.php and its own .htaccess, and each one answers JSON.
- * nginx takes the LONGEST MATCHING PREFIX, so without a block of its own a
- * request for /admin/self/contacts matches `location /admin/`, whose
- * try_files deliberately omits `$uri/` and therefore falls through to the PANEL
- * front controller. AdminRouter has no page called `self`, so it answers its
- * HTML 404 page to a client parsing JSON.
+ * public/admin/ holds a self-contained front controller, api/, with its own
+ * index.php and its own .htaccess, which answers JSON. nginx takes the LONGEST
+ * MATCHING PREFIX, so without a block of its own a request for
+ * /admin/api/space-usage matches `location /admin/`, whose try_files
+ * deliberately omits `$uri/` and therefore falls through to the PANEL front
+ * controller. AdminRouter has no page called `api`, so it answers its HTML 404
+ * page to a client parsing JSON.
  *
- * Without such a block, the dashboard's storage total and the lookup of a person
- * to invite are unreachable on nginx, and Apache does not show it: each
- * directory's own .htaccess is picked up there automatically, so no central list
- * has to be kept in step with the folders, and this one must be by hand.
+ * Without such a block, the forms' options and the dashboard's storage total are
+ * unreachable on nginx, and Apache does not show it: each directory's own
+ * .htaccess is picked up there automatically, so no central list has to be kept
+ * in step with the folders, and this one must be by hand.
  *
- * ⚠ ADDING A THIRD FRONT CONTROLLER UNDER public/admin/ MEANS ADDING A BLOCK
+ * ⚠ ADDING ANOTHER FRONT CONTROLLER UNDER public/admin/ MEANS ADDING A BLOCK
  * HERE. Check both directions off the filesystem — that no directory
  * shadows a panel page, and that every front-controller directory has a
  * location block — so the omission is caught here rather than on
@@ -167,23 +166,17 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
     $config .= "# After a change to the server block: nginx -t && nginx -s reload\n";
     $config .= "# ==========================================================\n\n";
 
-    // The three JSON front controllers under public/admin/ — see the function
-    // docblock for why each needs its own location. They come FIRST because they
-    // are the most specific paths; ordering is for the reader, since nginx picks
-    // the longest matching prefix regardless of the order they appear in.
-    $config .= "# Admin panel API (AJAX helper for dynamic form fields)\n";
+    // The JSON front controller under public/admin/ — see the function docblock
+    // for why it needs its own location. It comes FIRST because it is the most
+    // specific path; ordering is for the reader, since nginx picks the longest
+    // matching prefix regardless of the order they appear in.
+    $config .= "# Admin panel API (forms' options, the account's storage total). Needs its\n";
+    $config .= "# OWN location: nginx picks the longest matching prefix, so without this block\n";
+    $config .= "# a request for /admin/api/… falls into the {$prefix}/admin/ block below and is\n";
+    $config .= "# answered by the panel's HTML front controller, which has no page by that\n";
+    $config .= "# name and returns its 404 PAGE to a caller that is parsing JSON.\n";
     $config .= "location {$prefix}/admin/api/ {\n";
     $config .= "    try_files \$uri \$uri/ {$prefix}/admin/api/index.php\$is_args\$args;\n";
-    $config .= "}\n\n";
-
-    $config .= "# Admin panel account endpoint — the caller's storage total and their\n";
-    $config .= "# contacts. Needs its OWN location for the same reason /admin/api/ does:\n";
-    $config .= "# nginx picks the longest matching prefix, so without this block a request\n";
-    $config .= "# for /admin/self/… falls into the {$prefix}/admin/ block below and is answered\n";
-    $config .= "# by the panel's HTML front controller, which has no page by that name and\n";
-    $config .= "# returns its 404 PAGE to a caller that is parsing JSON.\n";
-    $config .= "location {$prefix}/admin/self/ {\n";
-    $config .= "    try_files \$uri \$uri/ {$prefix}/admin/self/index.php\$is_args\$args;\n";
     $config .= "}\n\n";
 
     // Management API. This is the ONLY namespace that receives file uploads
@@ -311,7 +304,7 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
  */
 function qs_nginx_namespaces(): array
 {
-    return ['/management/', '/admin/', '/admin/api/', '/admin/self/', '/p/'];
+    return ['/management/', '/admin/', '/admin/api/', '/p/'];
 }
 
 /**

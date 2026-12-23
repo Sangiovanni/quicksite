@@ -62,6 +62,19 @@ return [
     // The window those failures are counted in, in minutes, opened by an
     // address's first attempt; 0 for no limit.
     'sign_in_window_minutes' => 15,
+    // Whether a person signed in may search the accounts by a display name,
+    // typed whole, to invite somebody. Off, whoever invites types the
+    // person's user id instead, which each person reads on their own
+    // account's page.
+    'find_people' => true,
+    // How many searches one person may make in one window, whatever each
+    // finds; past them the search is refused until the window ends. Inviting
+    // a team takes a handful, collecting who has an account thousands. 0 for
+    // no limit.
+    'find_people_limit' => 30,
+    // The window those searches are counted in, in minutes, opened by a
+    // person's first search; 0 for no limit.
+    'find_people_window_minutes' => 60,
     // How long a session lasts without a request, in minutes, from 5 to
     // 43200: past it, the person signs in again. A figure past the lifetime
     // below leaves the lifetime alone to end a session.

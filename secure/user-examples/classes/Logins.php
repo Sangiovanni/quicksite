@@ -12,16 +12,20 @@ use Closure;
 use RuntimeException;
 
 /**
- * Draws the username of a new account: two lowercase letters, an underscore and six digits, drawn with random_int, and drawn again while another account has it or it is the display name in any case, DRAWS times at most.
+ * Draws the username of a new account: four consonants, an underscore and six digits, drawn with random_int, and drawn again while another account has it or it is the display name in any case, DRAWS times at most.
  *
  * It is the account's login: what its owner signs in with, and nothing else.
  * Nobody chooses one, so nobody can guess one from a display name; it is
  * never shown to anyone but its owner, never used to invite, and never
- * stands for a user id. About 676 million can be drawn: not a secret, the
- * password is, only not guessable.
+ * stands for a user id. It holds no vowel, so that no draw spells a word.
+ * 160 billion can be drawn: not a secret, the password is, only not
+ * guessable. It is kept in lower case and typed in any.
  */
 final class Logins
 {
+    /** The letters a username is drawn from: the twenty consonants, y left out. */
+    private const LETTERS = 'bcdfghjklmnpqrstvwxz';
+
     /** How many usernames are drawn at most for one account: past them, every one refused, the call stops. */
     public const DRAWS = 5;
 
@@ -53,11 +57,15 @@ final class Logins
     }
 
     /**
-     * Draws one username: two lowercase letters, an underscore and six digits, each from random_int.
+     * Draws one username: four of LETTERS, an underscore and six digits, each from random_int.
      */
     public static function random(): string
     {
-        return chr(random_int(ord('a'), ord('z'))) . chr(random_int(ord('a'), ord('z'))) . '_' . sprintf('%06d', random_int(0, 999_999));
+        $letters = '';
+        for ($letter = 0; $letter < 4; $letter++) {
+            $letters .= self::LETTERS[random_int(0, strlen(self::LETTERS) - 1)];
+        }
+        return $letters . '_' . sprintf('%06d', random_int(0, 999_999));
     }
 
     /**

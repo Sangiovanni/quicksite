@@ -611,7 +611,11 @@
         size.className = 'owner-space__project-size';
         size.textContent = QuickSiteUtils.formatSize(project.total);
         row.appendChild(size);
-        row.appendChild(_renderDeleteProjectButton(project));
+        // Whether they may delete this one is the user interface's to say: owning it does not settle it. The page was drawn
+        // with no answer about one made since: whoever just made it is offered the bin, and the command checks its caller.
+        if (madeSince.has(project.project) || QuickSiteAdmin.canRunIn(project.project, 'deleteProject')) {
+            row.appendChild(_renderDeleteProjectButton(project));
+        }
 
         // Backup/export counts only when there is something to say.
         const extras = [];
@@ -635,6 +639,8 @@
     // first), every one after "Show all", or every match of its search; the total,
     // the bar and the legend always count every project owned.
     const OWNER_SPACE_TOP = 5;
+    /** The projects this person made on this page since it was drawn, by their ids. */
+    const madeSince = new Set();
     let ownerSpaceRows = [];
     let ownerSpaceGrandTotal = 0;
     let ownerSpaceExpanded = false;
@@ -697,12 +703,7 @@
         if (!section) return;
 
         try {
-            // Your own quota is a fact about your ACCOUNT, not about a project
-            // being developed, so it comes from /admin/self.
-            const result = await QuickSiteAdmin.accountRequest(
-                refresh ? 'space-usage?refresh=1' : 'space-usage', 'GET'
-            );
-            const data = result.ok ? result.data?.data : null;
+            const data = await QuickSiteAPI.fetchSpaceUsage(refresh);
 
             // Owning nothing is a normal state, not an error: the card shows only
             // Manage Space, or nothing.
@@ -1681,7 +1682,8 @@
 
         // New Project is a script of its own (new-project.js), which may be open before this page has loaded its data. When it
         // has made a project and this page stays: the list and the figures read again, the edited project unmoved.
-        window.addEventListener('quicksite:project-made', function () {
+        window.addEventListener('quicksite:project-made', function (e) {
+            madeSince.add(e.detail.project);
             if (hp('listProjects')) loadProjectManager();
             refreshSpaceFigures();
         });

@@ -560,25 +560,16 @@
             el('span', { text: QSPanelWords.t('common.loading') }),
         ]));
 
-        var res;
+        var data;
         try {
-            // Not a command — your own quota is an account fact.
-            res = await window.QuickSiteAdmin.accountRequest(
-                refresh ? 'space-usage?refresh=1' : 'space-usage', 'GET'
-            );
+            data = await window.QuickSiteAPI.fetchSpaceUsage(refresh);
         } catch (e) {
             clearNode(panel);
             panel.appendChild(_renderAlert('error', QSPanelWords.t('common.error'), String(e && e.message ? e.message : e)));
             return;
         }
 
-        var data = (res && res.ok) ? (res.data && res.data.data) : null;
         clearNode(panel);
-        if (!data) {
-            panel.appendChild(_renderAlert('error', QSPanelWords.t('common.error'), serverMessage(res, QSPanelWords.t('common.error'))));
-            return;
-        }
-
         var row = null;
         (data.projects || []).forEach(function (p) {
             if (p.project === CFG.project) row = p;

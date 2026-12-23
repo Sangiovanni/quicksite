@@ -599,7 +599,14 @@
             "send": "Send invitation",
             "sentMsg": "Invitation sent",
             "nameRequired": "Type the exact public name first.",
-            "pickRequired": "Search and select a person first."
+            "pickRequired": "Search and select a person first.",
+            "hintId": "Type the person's account id, pick a role below yours, and send. They join only when they accept.",
+            "idLabel": "Their account id",
+            "idHint": "Each person finds theirs on their own account's page, and gives it to you.",
+            "idRequired": "Type the person's account id first.",
+            "idInvalid": "This is not an account id.",
+            "nameInvalid": "This cannot be a public name: one holds 1 to 100 characters.",
+            "searchFailed": "The search could not be made."
         },
         "contacts": {
             "title": "People you have worked with",
@@ -613,7 +620,9 @@
             "full": "Your list is full, so this person was not added to it.",
             "forgetOne": "Forget this contact",
             "forgetTitle": "Forget {name}?",
-            "forgetText": "They leave your contacts list. Their account and their memberships are not touched."
+            "forgetText": "They leave your contacts list. Their account and their memberships are not touched.",
+            "hintId": "Everyone you have already invited or proposed: choose them in the list, which you can search, instead of typing their account id again.",
+            "loadFailed": "Your list could not be read."
         },
         "propose": {
             "title": "Propose a member",
@@ -1510,7 +1519,8 @@
             "sole_owner": "This account still owns projects. Transfer or delete them first.",
             "managed_elsewhere": "This account has no password here.",
             "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects.",
-            "project_not_yours": "This project is not among yours."
+            "project_not_yours": "This project is not among yours.",
+            "contacts_full": "Your list is full. Forget somebody first."
         },
         "access": {
             "not_recognized": "You are no longer signed in. Sign in again."
@@ -1518,6 +1528,12 @@
         "request": {
             "invalid_parameters": "A field is not valid.",
             "cross_site": "This request did not come from this installation's own pages, and was refused."
+        },
+        "server": {
+            "internal_error": "The server could not do this. Its error log says why."
+        },
+        "client": {
+            "network_error": "The server did not answer. Check your connection and try again."
         }
     },
     "membershipAnswers": {
@@ -5711,29 +5727,7 @@
         "unauthorized": "Unauthorized",
         "crossSite": "This request came from a page of another site, and is refused.",
         "common": {
-            "authRequired": "Authentication required",
-            "requiredField": "Required field",
-            "invalidProject": "Invalid project identifier",
-            "nameRequired": "name is required"
-        },
-        "account": {
-            "spaceUsageRetrieved": "Owner space usage retrieved successfully"
-        },
-        "contacts": {
-            "listed": "Contacts listed successfully",
-            "userIdRequired": "user_id is required",
-            "userIdMalformed": "user_id is not a user identifier",
-            "malformedIdentifier": "Malformed identifier",
-            "notOwnContact": "You are not one of your own contacts",
-            "refersToCaller": "Refers to the caller",
-            "listFull": "Your contact list is full",
-            "saveFailed": "Failed to save the contact",
-            "saved": "Contact saved",
-            "updateFailed": "Failed to update your contacts",
-            "removed": "Contact removed"
-        },
-        "directory": {
-            "lookupDone": "Lookup complete"
+            "invalidProject": "Invalid project identifier"
         },
         "api": {
             "projectScoped": "This action is project-scoped. Target a project with /admin/api/p/<projectId>/{action}",
@@ -5759,10 +5753,6 @@
             "commandNotFound": "Command not found: {command}",
             "commandFileNotFound": "Command file not found: {command}",
             "commandFunctionNotFound": "Command function not found: {function}"
-        },
-        "self": {
-            "unknownRoute": "Unknown account route",
-            "methodOnly": "This route only accepts {method}"
         }
     },
     "roles": {

@@ -80,7 +80,7 @@ if (!function_exists('qs_user_request')) {
      * is read from the Cookie header as it was sent, nothing decoded: of two
      * cookies of one name, the first.
      *
-     * @param string $surface api for a command and the panel's JSON endpoints, page for a panel page and a project's preview
+     * @param string $surface api for a command and the panel's JSON endpoint, page for a panel page and a project's preview
      */
     function qs_user_request(string $surface): \QuickSite\UserRequest
     {
@@ -133,7 +133,7 @@ if (!function_exists('qs_user_boot')) {
      * request with the crash answer of the entry's own shape, a public command
      * included. Called again in the same request, it does nothing.
      *
-     * @param string $surface api for a command and the panel's JSON endpoints, page for a panel page and a project's preview
+     * @param string $surface api for a command and the panel's JSON endpoint, page for a panel page and a project's preview
      * @param string $crashShape the shape of the entry's crash answer, one of the QS_FATAL_SHAPE_* constants
      */
     function qs_user_boot(string $surface, string $crashShape): void

@@ -157,7 +157,7 @@ $langNames = [
     <link rel="stylesheet" href="<?= $versionedAsset('/css/responsive.css') ?>">
     <!-- The panel's words (QSPanelWords): the one way a script reads a panel word, first of every script. The sections
          the scripts of every page read are handed here (the header's, admin.js's, api.js's, the mode's, the roles'
-         names, and the account door's, which the account menu's sign-out says a refusal in); a page hands its own in
+         names, and the account door's, which every page says a refusal of the door in); a page hands its own in
          its template, before its scripts (__adminWords). -->
     <script src="<?= $versionedAsset('/js/core/panel-words.js') ?>"></script>
     <?= __adminWords(['common', 'nav', 'writeRate', 'shortcuts', 'panelMode', 'commands', 'roles', 'door']) ?>
@@ -506,7 +506,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         'token' => (string)$router->getToken(),
         // What the person may do, the ONE list the page was drawn by (AdminRouter::access(), which says what each key holds).
         // Scripts read it and ask the server for none of it: QuickSiteAdmin.canRun() for a command in the edited project,
-        // access.projects for another project of theirs, on the page that speaks of those. It shows or hides; the server
+        // QuickSiteAdmin.canRunIn() for another project of theirs, on the page that speaks of those. It shows or hides; the server
         // re-authorizes each call.
         'access' => ['projects' => (object) $panelAccess['projects']] + $panelAccess,
         // Project transport. currentProject = the EDITED project (the one the person selected), the same one preview + the

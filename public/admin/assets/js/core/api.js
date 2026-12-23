@@ -762,6 +762,18 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
+     * What the projects this person OWNS take on the disk, one by one and all together, and what is left of their
+     * quota: the dashboard's My total space and the Builds page read it. A fact about an account, so no command: the
+     * panel's own endpoint answers it, whatever project is edited. Throws as fetchHelper() does.
+     *
+     * @param {boolean} [refresh] - measure the projects again instead of taking figures a few minutes old
+     * @returns {Promise<Object>} total, by_category, quota, projects, project_count, cache
+     */
+    async function fetchSpaceUsage(refresh) {
+        return fetchHelper(refresh ? 'space-usage?refresh=1' : 'space-usage');
+    }
+
+    /**
      * POST a JSON body to an /admin/api helper action (the workflow arm, workflow-generate-steps), for every page
      * that asks it: the editor's Workflows tool and the Translations page. The answer is never thrown on a refusal:
      * {ok, status, data, body, message}, data the answer's data when it succeeded, body the parsed answer (null when
@@ -853,78 +865,6 @@ window.QuickSiteAPI = (function() {
         return accountDoor('setPreference', { name: MENU_MODE_PREFERENCE, value: mode });
     }
 
-    /**
-     * Call the panel's ACCOUNT endpoint (/admin/self).
-     *
-     * NOT commands: the space an account's projects take, its contacts, and
-     * looking a person up in order to invite them are about a PERSON, so they
-     * are served here instead. (Signing in and out and an account's own
-     * operations are the account door's: see accountDoor(). Joining a project
-     * or leaving one is a command.)
-     *
-     * Resolves with the same {ok, status, data} shape request() uses, so a
-     * caller branches on `res.ok` and reads `res.data.data` / `res.data.message`
-     * exactly as it did when these were management commands.
-     *
-     * Reads are GET and writes are POST — the server enforces the method per
-     * route and answers 405 on a mismatch, so the verb passed here is not a
-     * suggestion. `route` may carry a literal query string ('space-usage?refresh=1').
-     *
-     * @param {string} route - e.g. 'contacts', 'add-contact'
-     * @param {string} method - 'GET' or 'POST'
-     * @param {Object} [body] - JSON body, POST routes only
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
-     */
-    async function accountRequest(route, method, body) {
-        const token = getToken();
-        if (!token) {
-            return clientError('client.no_token', QSPanelWords.t('common.request.noToken'), 401);
-        }
-
-        const options = {
-            method: method,
-            credentials: 'same-origin',   // the session cookie is the credential
-            headers: { 'Authorization': `Bearer ${token}`, 'Accept-Language': QSPanelWords.lang }
-        };
-        if (method === 'POST') {
-            options.headers['Content-Type'] = 'application/json';
-            options.body = JSON.stringify(body || {});
-        }
-
-        try {
-            // '/self', NOT '/account': /admin/account is the My Account PAGE, and a
-            // directory of that name under public/admin/ shadows it (Apache resolves
-            // a real directory before the panel's FallbackResource).
-            const response = await watchedFetch(`${config.adminBase}/self/${route}`, options);
-            const body = await readResponseBody(response);
-
-            // A 2xx is NOT enough to call this a success. Every route here answers
-            // an ApiResponse envelope ({status, code, …}); anything else on a 2xx
-            // did not come from this endpoint, and the most likely sender is the
-            // panel's own FallbackResource handing back a PAGE. That is not
-            // hypothetical — it is what happened when this function briefly pointed
-            // at the wrong directory: /admin/<page>/<route> renders the page with
-            // HTTP 200 and an HTML body, readResponseBody passes a 200 through
-            // untouched, and the caller read "deleted" from a request that deleted
-            // nothing. On a destructive route a false success is the worst possible
-            // failure mode, so the shape is checked rather than assumed.
-            const fromEndpoint = body && typeof body === 'object'
-                && typeof body.status === 'number' && typeof body.code === 'string';
-            if (response.ok && !fromEndpoint) {
-                return clientError('client.unexpected_response', QSPanelWords.t('common.request.notAccount'), response.status);
-            }
-
-            return {
-                ok: response.ok,
-                status: response.status,
-                data: body
-            };
-        } catch (error) {
-            logRequestError('Account request error:', error);
-            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
-        }
-    }
-
     // ============================================
     // The account door
     // ============================================
@@ -932,8 +872,9 @@ window.QuickSiteAPI = (function() {
     /**
      * Ask the account door (/management/account/<name>): what is about a person
      * alone is answered there by the installation's user interface, and is no
-     * command. Signing in and out, registering, the first run and an account's
-     * own operations go through here. The answer is JSON alone, and a session's
+     * command. Signing in and out, registering, the first run, an account's own
+     * operations, the search for a person and the people one works with go
+     * through here. The answer is JSON alone, and a session's
      * cookie is set or cleared by the answer itself.
      *
      * Resolves with the {ok, status, data} shape request() uses, `data` being
@@ -1280,12 +1221,12 @@ window.QuickSiteAPI = (function() {
         setProjectStar,
         setPanelMode,
 
-        // An account's footprint, its contacts and the lookup of a person
-        // (/admin/self) — not commands either. See accountRequest.
-        accountRequest,
+        // What the caller's own projects take on the disk — not a command either.
+        fetchSpaceUsage,
 
         // The account door (/management/account/<name>): signing in and out,
-        // registering, the first run, an account's own operations.
+        // registering, the first run, an account's own operations, the search
+        // for a person and the people one works with.
         accountDoor,
         doorSays,
         membershipSays,

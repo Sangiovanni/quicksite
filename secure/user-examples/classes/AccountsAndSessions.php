@@ -22,7 +22,8 @@ use RuntimeException;
  * It keeps everything about an account behind the user interface: the
  * username and the password's hash never leave this folder. Signing in,
  * signing out, registering, the first run, changing a password, deleting an
- * account and listing an account's sessions are operations at the account
+ * account, listing an account's sessions, finding somebody by their display
+ * name and keeping the people one works with are operations at the account
  * door (AccountAnswers says what each answers); each does its work in the
  * method of its name below, which answers its result or a refusal,
  * `{"refused": "<code>"}` with a `detail` when the code has one, never an
@@ -58,6 +59,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     private readonly Sessions $sessions;
 
     private readonly SetupKey $setupKey;
+
+    private readonly Contacts $contacts;
 
     private readonly Closure $clock;
 
@@ -111,6 +114,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->sessions = new Sessions($this->folder);
         $this->setupKey = new SetupKey($this->folder);
         $this->clock = $clock ?? time(...);
+        $this->contacts = new Contacts($this->folder, $this->clock);
         $this->die = $die ?? static fn (int $sides): int => random_int(1, $sides);
         $this->pause = $pause ?? static function (int $seconds): void {
             sleep($seconds);
@@ -139,13 +143,13 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             // A session opened while signing in was offered lives until one of its limits: ending it stays offered.
             array_push($operations, 'signOut', 'signOutEverywhere');
         }
-        foreach (['register' => 'register', 'change_password' => 'changePassword', 'delete_account' => 'deleteAccount'] as $setting => $operation) {
+        foreach (['register' => 'register', 'change_password' => 'changePassword', 'delete_account' => 'deleteAccount', 'find_people' => 'findPeople'] as $setting => $operation) {
             if ($any && $settings[$setting]) {
                 $operations[] = $operation;
             }
         }
         if ($any) {
-            $operations[] = 'listSessions';
+            array_push($operations, 'listSessions', 'listContacts', 'addContact', 'removeContact');
         }
         return [
             'operations' => $operations,
@@ -521,10 +525,12 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * who alone owns a project is refused, with those projects: deleting its
      * only owner would leave a project nobody can own or delete. Then the
      * person is taken out of every project, and only once that is done is
-     * the account removed, with its line in every other account's contacts;
-     * then once more, for what was written about them between the two, or is
-     * being written by a change that found the account just before it went:
-     * from the account's end on, a change finds nobody under its id.
+     * the account removed; then once more, for what was written about them
+     * between the two, or is being written by a change that found the
+     * account just before it went: from the account's end on, a change finds
+     * nobody under its id. Then their own list of contacts goes, and their
+     * line in everybody else's; a file that can't be written then is said in
+     * PHP's error log, and the account is deleted all the same.
      *
      * @return array<string, mixed>
      */
@@ -570,9 +576,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
                     $found = true;
                     continue;
                 }
-                if (is_array($held['extra']['contacts'] ?? null)) {
-                    unset($held['extra']['contacts'][$userId]);
-                }
                 $kept[] = $held;
             }
             return $found ? [$kept, true] : [null, false];
@@ -586,6 +589,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             // Said in PHP's error log by the memberships: the account is deleted all the same.
             $late = ['memberships' => 0, 'invitations' => 0];
         }
+        $this->contacts->forget($userId);
         ($this->trail)('account.deleted', [
             'memberships_removed' => $forgotten['memberships'] + $late['memberships'],
             'invitations_removed' => $forgotten['invitations'] + $late['invitations'],
@@ -596,6 +600,83 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             // The account is deleted: a session file that could not be removed names nobody any more.
             return ['cookies' => [Sessions::cleared(Sessions::cookieName($request->https))]];
         }
+    }
+
+    /**
+     * Finds the people whose display name is the one given, whole and in any case: each account's user id and name, none being an answer like any other; or a refusal, `name_invalid`, or `throttled` with the seconds to wait.
+     *
+     * It is how somebody is found to be invited: whoever invites types the
+     * name they were given, and tells the accounts that bear it apart by the
+     * user id, the one public thing that names an account alone. A username
+     * is never searched, and never answered; no part of a name finds anybody.
+     * The search is counted before the accounts are searched, a name that
+     * can't be one refused before it counts.
+     *
+     * @return array<string, mixed>
+     */
+    public function findPeople(string $userId, string $displayName): array
+    {
+        $name = self::displayName($displayName);
+        if ($name === null) {
+            return ['refused' => 'name_invalid'];
+        }
+        $settings = $this->settings();
+        $wait = (new LookupLimit($this->folder, $settings['find_people_limit'], $settings['find_people_window_minutes'] * 60, $this->clock, $this->limitBroken(...)))->admit($userId);
+        if ($wait > 0) {
+            return ['refused' => 'throttled', 'detail' => ['retry_after' => $wait]];
+        }
+        $typed = mb_strtolower($name, 'UTF-8');
+        $matches = [];
+        foreach ($this->accounts->all() as $account) {
+            if (mb_strtolower($account['display_name'], 'UTF-8') === $typed) {
+                $matches[] = ['user_id' => $account['user_id'], 'name' => $account['display_name']];
+            }
+        }
+        return ['matches' => $matches];
+    }
+
+    /**
+     * Returns the people a person keeps on their own list, the most recently added first, as they were written there: nothing is looked up.
+     *
+     * @return list<array{user_id: string, name: string, added: string}>
+     */
+    public function contacts(string $userId): array
+    {
+        return $this->contacts->of($userId);
+    }
+
+    /**
+     * Puts somebody on a person's own list, or refreshes their name there, and returns the list then; or a refusal: `name_invalid`, `contact_self` for the person themselves, `contacts_full`, and `gone` when the person's own account was deleted meanwhile.
+     *
+     * Whether the id is an account's is never asked, and never told: see Contacts.
+     *
+     * @return array<string, mixed>
+     */
+    public function addContact(string $userId, string $contactId, string $displayName): array
+    {
+        $name = self::displayName($displayName);
+        if ($name === null) {
+            return ['refused' => 'name_invalid'];
+        }
+        if ($contactId === $userId) {
+            return ['refused' => 'contact_self'];
+        }
+        $contacts = $this->contacts->add($userId, $contactId, $name, fn (): bool => $this->holds($userId, true));
+        return match ($contacts) {
+            null => ['refused' => 'contacts_full', 'detail' => ['max' => Contacts::MOST]],
+            false => ['refused' => 'gone'],
+            default => ['contacts' => $contacts],
+        };
+    }
+
+    /**
+     * Takes somebody off a person's own list, and returns the list then: whether they were on it is not said.
+     *
+     * @return list<array{user_id: string, name: string, added: string}>
+     */
+    public function removeContact(string $userId, string $contactId): array
+    {
+        return $this->contacts->remove($userId, $contactId);
     }
 
     /**
@@ -665,7 +746,6 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
                 'password_hash' => $hash,
                 'generation' => 0,
                 'status' => 'active',
-                'extra' => [],
             ];
             return [$accounts, ['user_id' => $userId, 'login' => $login]];
         });
@@ -758,7 +838,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      */
     private function limitBroken(string $which): void
     {
-        ($this->trail)('auth.throttle_unavailable', ['store' => $which === 'registration' ? 'registration' : 'login'], null);
+        ($this->trail)('auth.throttle_unavailable', ['store' => in_array($which, ['registration', 'lookup'], true) ? $which : 'login'], null);
         ($this->pause)(SignInLimit::BROKEN_WAIT);
     }
 

@@ -16,10 +16,10 @@
 require_once __DIR__ . '/opcacheHygiene.php';
 require_once __DIR__ . '/commandCategories.php';
 // The user interface's contract, which the implementation's classes are written against: loaded here so that a
-// script that requires this file alone (a command-line tool) can still read an account's record.
+// script that requires this file alone (a command-line tool) has it before the example's classes.
 require_once __DIR__ . '/userInterface.php';
-// What the panel's own routes still read and change of the example's data: an account's contacts and display name, a
-// project's roster, a person's notices, and the rules of the roles a roster holds.
+// What the engine itself still reads of the example's data: a project's roster and the projects a person owns, which
+// say whose a project's bytes are, and the shipped roles, for `help`.
 require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
 // The one shape of a project's id (is_valid_project_name()), and a project's name (qs_project_display_name(),
 // qs_project_label()), read from the project's own name file whenever it is shown.

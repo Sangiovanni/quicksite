@@ -3,7 +3,8 @@
  * The account door: /management/account/<name>, how a browser reaches the
  * user interface. What is about a person alone answers there, and is no
  * command: signing in and out, registering, the first run, a person's own
- * account. `help` does not list it.
+ * account, the search for somebody by their name, the people one works with.
+ * `help` does not list it.
  *
  * The door is only how the request gets there. It makes the request's own
  * checks, asks the user interface who calls, and hands the operation on:

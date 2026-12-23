@@ -45,6 +45,13 @@ foreach (['grant', 'propose'] as $__list) {
 // whatever their commands, so no form would ever send one.
 $__mayInvite = adminMayRun('inviteMember') && $__roles['grant'] !== [];
 $__maySetPolicy = adminMayRun('setJoinPolicy') && isset($__answered['join_policy']);
+
+// How somebody is named in an invitation or a proposal is about people, no project, and
+// the account door's: what the user interface offers there decides whether they are
+// searched by name or named by their user id, and whether this person keeps a list of
+// those they work with.
+$__findsPeople = qs_user_offered('findPeople');
+$__keepsContacts = qs_user_offered('listContacts') && qs_user_offered('addContact') && qs_user_offered('removeContact');
 ?>
 
 <script>
@@ -55,6 +62,8 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     // The command the lists are read with, and its answer as it was when the page was drawn.
     'command' => $__members['command'],
     'answer' => $__members['answer'],
+    // Whether the account door offers the people this person keeps: without, nothing asks for them.
+    'keepsContacts' => $__keepsContacts,
 ]) ?>;
 </script>
 <?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', 'members.trust', 'membershipAnswers', 'memberships.requests', 'memberships.proposals']) ?>
@@ -121,29 +130,8 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.invite.title')) ?></h2>
     <div class="admin-card">
         <div class="admin-card__body">
-            <p class="admin-hint"><?= adminEscape(__admin('members.invite.hint')) ?></p>
-            <!-- Contacts shortcut. Stays hidden until members.js has a list to
-                 put in it — a new account has nobody, and an empty panel above
-                 the search box helps no one. -->
-            <div class="members-contacts" id="invite-contacts" hidden>
-                <h3 class="members-contacts__title" id="invite-contacts-title"><?= adminEscape(__admin('members.contacts.title')) ?></h3>
-                <p class="admin-hint"><?= adminEscape(__admin('members.contacts.hint')) ?></p>
-                <div class="members-find-row">
-                    <div class="admin-form-group members-find-row__name">
-                        <select id="invite-contacts-select" class="admin-input" aria-labelledby="invite-contacts-title"></select>
-                    </div>
-                    <button type="button" id="btn-invite-contact-forget" class="admin-btn admin-btn--ghost admin-action admin-action--delete" data-qs-icon="trash"
-                            aria-label="<?= adminAttr(__admin('members.contacts.forgetOne')) ?>" title="<?= adminAttr(__admin('members.contacts.forgetOne')) ?>" disabled></button>
-                </div>
-            </div>
-            <div class="members-find-row">
-                <div class="admin-form-group members-find-row__name">
-                    <label class="admin-label" for="invite-find-name"><?= adminEscape(__admin('members.invite.nameLabel')) ?> <span>*</span></label>
-                    <input type="text" id="invite-find-name" class="admin-input" autocomplete="off">
-                </div>
-                <button type="button" id="btn-invite-find" class="admin-btn admin-btn--ghost"><?= adminEscape(__admin('members.invite.search')) ?></button>
-            </div>
-            <div class="members-find-results" id="invite-find-results"></div>
+            <p class="admin-hint"><?= adminEscape(__admin($__findsPeople ? 'members.invite.hint' : 'members.invite.hintId')) ?></p>
+            <?php $__finder = 'invite'; require __DIR__ . '/../partials/member-finder.php'; ?>
             <div class="members-form-row">
                 <div class="admin-form-group">
                     <label class="admin-label" for="invite-role"><?= adminEscape(__admin('members.invite.roleLabel')) ?></label>
@@ -173,25 +161,7 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     <div class="admin-card">
         <div class="admin-card__body">
             <p class="admin-hint"><?= adminEscape(__admin($__mayInvite ? 'members.propose.hintInvite' : 'members.propose.hint')) ?></p>
-            <div class="members-contacts" id="propose-contacts" hidden>
-                <h3 class="members-contacts__title" id="propose-contacts-title"><?= adminEscape(__admin('members.contacts.title')) ?></h3>
-                <p class="admin-hint"><?= adminEscape(__admin('members.contacts.hint')) ?></p>
-                <div class="members-find-row">
-                    <div class="admin-form-group members-find-row__name">
-                        <select id="propose-contacts-select" class="admin-input" aria-labelledby="propose-contacts-title"></select>
-                    </div>
-                    <button type="button" id="btn-propose-contact-forget" class="admin-btn admin-btn--ghost admin-action admin-action--delete" data-qs-icon="trash"
-                            aria-label="<?= adminAttr(__admin('members.contacts.forgetOne')) ?>" title="<?= adminAttr(__admin('members.contacts.forgetOne')) ?>" disabled></button>
-                </div>
-            </div>
-            <div class="members-find-row">
-                <div class="admin-form-group members-find-row__name">
-                    <label class="admin-label" for="propose-find-name"><?= adminEscape(__admin('members.invite.nameLabel')) ?> <span>*</span></label>
-                    <input type="text" id="propose-find-name" class="admin-input" autocomplete="off">
-                </div>
-                <button type="button" id="btn-propose-find" class="admin-btn admin-btn--ghost"><?= adminEscape(__admin('members.invite.search')) ?></button>
-            </div>
-            <div class="members-find-results" id="propose-find-results"></div>
+            <?php $__finder = 'propose'; require __DIR__ . '/../partials/member-finder.php'; ?>
             <div class="members-form-row">
                 <div class="admin-form-group">
                     <label class="admin-label" for="propose-role"><?= adminEscape(__admin('members.propose.roleLabel')) ?></label>

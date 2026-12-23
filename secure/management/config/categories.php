@@ -227,10 +227,10 @@ return [
 
     // NOTE — what is about a person's account is no command. Signing in and out
     // and an account's own operations are answered at the account door
-    // (/management/account/<name>) by the user interface; the lookup of a
-    // person, the contacts and an account's footprint by /admin/self
-    // (<secure>/admin/functions/{accountSelf,directory,contacts}.php). No category
-    // gates either: each recognizes its caller itself.
+    // (/management/account/<name>) by the user interface, and so are the search
+    // for a person and the contacts; an account's footprint is an arm of
+    // /admin/api (space-usage). No category gates either: each recognizes its
+    // caller itself.
 
     // "My projects" surface: the OUTPUT is filtered to the caller's own, so
     // anyone signed in may ask.

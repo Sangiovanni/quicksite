@@ -110,13 +110,14 @@ keeps its own sessions: the sweep reads and touches nothing of them, and says so
 
 ### When you need it
 
-Usually never. One sign-in in ten (`sweep_one_in` in the example's settings) also
-sweeps the panel's sessions, once that sign-in has its answer, where the server
-lets PHP answer first (PHP-FPM). Run it yourself when:
+**On a server that is not PHP-FPM (Apache's `mod_php`, for one), schedule it** (*On a
+schedule*, below): a sign-in there cannot sweep without delaying its answer, so it
+does not, and nothing else removes the files of the sessions the example already refuses.
+
+Under PHP-FPM, usually never. One sign-in in ten (`sweep_one_in` in the example's settings) also
+sweeps the panel's sessions, once that sign-in has its answer. Run it yourself when:
 
 - nobody signs in on the installation for a long while;
-- the server is not PHP-FPM (Apache's mod_php, for one): a sign-in there cannot
-  sweep without delaying its answer, so it does not;
 - you want it done now, or want to see what it would remove.
 
 ### How to run it
@@ -158,9 +159,9 @@ one removes fewer, so one run clears the store. A dry run counts one pass, and s
 *or more* when it reached that number. A session a request renews while the sweep
 runs is judged again before its file goes, and stays.
 
-### On a schedule (optional)
+### On a schedule
 
-With cron, once an hour:
+Needed where the server is not PHP-FPM, optional under it. With cron, once an hour:
 
 ```bash
 0 * * * * php /path/to/secure/tools/session-sweep.php --quiet

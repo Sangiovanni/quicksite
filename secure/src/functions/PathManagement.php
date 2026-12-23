@@ -79,8 +79,8 @@ function is_valid_relative_path(string $path, int $max_length = 255, int $max_de
  * when concatenated into a path.
  *
  * Use this for every request-supplied project id before it is used to build a
- * filesystem path — the management and admin-API markers, the `/p/` surface, the
- * panel's own endpoints and every command that takes one. It is the single shape
+ * filesystem path — the management and admin-API markers, the `/p/` surface and
+ * every command that takes one. It is the single shape
  * gate for all of them. It holds no deployment state, so it runs before init.
  */
 function is_valid_project_name(string $name): bool

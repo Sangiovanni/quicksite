@@ -2,8 +2,8 @@
 /**
  * Admin Panel API Helper
  * 
- * Provides data for dynamic form fields.
- * This is called via AJAX from the admin panel.
+ * The panel's own JSON endpoint: the forms' options, the caller's storage total,
+ * the workflows' run. This is called via AJAX from the admin panel.
  */
 
 // ============================================================================
@@ -35,8 +35,8 @@ $__qsApiProject = null;
 
 require_once __DIR__ . '/../../init.php';
 
-// Fatal handling, the JSON headers, and the auth gate — shared with the panel's
-// other JSON endpoint (/admin/self) so the two cannot drift apart. Without the
+// Fatal handling, the JSON headers, and the auth gate, in one place for any JSON
+// endpoint the panel has, so that no two of them can drift apart. Without the
 // fatal handling, a fatal anywhere below (a malformed project config.php is
 // enough) would leave the status at 200 with PHP's own error, absolute
 // filesystem path included, as the body.
@@ -76,7 +76,7 @@ $params = $parts;
 // ============================================================================
 // Authorize the arm, then bind its project
 // ============================================================================
-// Every arm that reads project data is authorized as the command(s) it runs —
+// Every arm that reads the project of its address is authorized as the command(s) it runs —
 // there is no parallel permission model here: exactly as the same commands would
 // be through /management/p/<id>/<cmd>.
 //
@@ -111,7 +111,7 @@ const QS_API_ARM_COMMANDS = [
 // (asset categories + extensions from config, alias types, edit actions,
 // structure types). They leak nothing project-specific and need no project
 // binding — authenticated access is the gate, matching the global/'any'
-// categories. Listed explicitly: an arm in neither list is refused below.
+// categories. Listed explicitly: an arm in no list here is refused below.
 // ('upload-limits' reports the SERVER's own ini ceilings plus QuickSite's
 // per-category caps — installation-wide configuration, identical for every
 // project and every caller, so it belongs here rather than with the
@@ -119,6 +119,13 @@ const QS_API_ARM_COMMANDS = [
 const QS_API_STATIC_ARMS = [
     'structure-types', 'asset-categories', 'asset-extensions', 'favicon-extensions',
     'alias-types', 'edit-actions', 'upload-limits',
+];
+
+// Arms about the CALLER alone, across their projects: recognizing them is the
+// gate, as nothing but what is theirs is ever answered. No command is asked
+// about, and no project is bound: a marker in the address changes nothing.
+const QS_API_PERSON_ARMS = [
+    'space-usage',
 ];
 
 if (isset(QS_API_ARM_COMMANDS[$action])) {
@@ -143,12 +150,12 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
         exit;
     }
     qs_load_project_context($__qsApiProject, true);
-} elseif (in_array($action, QS_API_STATIC_ARMS, true)) {
-    // Static arm: it concerns no project, and is given none. Its context is the
+} elseif (in_array($action, QS_API_STATIC_ARMS, true) || in_array($action, QS_API_PERSON_ARMS, true)) {
+    // It concerns no project of the address, and is given none. Its context is the
     // empty one, defined so that nothing it loads meets a missing constant.
     qs_load_project_context('', false);
 } else {
-    // In neither list: an arm nobody wrote, or one whose commands nobody declared.
+    // In no list: an arm nobody wrote, or one whose commands nobody declared.
     http_response_code(404);
     echo json_encode(['error' => __admin('answers.api.unknownAction', ['action' => $action])]);
     exit;
@@ -371,6 +378,22 @@ switch ($action) {
             'post_max_size'       => $__qsLimits['post_max_size'],
             'upload_max_filesize' => $__qsLimits['upload_max_filesize'],
         ]]);
+        break;
+
+    case 'space-usage':
+        // What the caller's own projects take on the disk, and what is left of
+        // their quota; ?refresh=1 measures them again. A reading: GET alone.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+            http_response_code(405);
+            header('Allow: GET');
+            echo json_encode(['error' => __admin('answers.api.methodNotAllowed')]);
+            break;
+        }
+        require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
+        echo json_encode(['success' => true, 'data' => qs_owner_space_report(
+            $callerId,
+            filter_var($_GET['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN)
+        )]);
         break;
 
     case 'aliases':

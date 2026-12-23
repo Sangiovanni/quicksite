@@ -90,6 +90,20 @@ const QuickSiteAdmin = {
     },
 
     /**
+     * Does this account hold `command` in a project of theirs that is not necessarily the edited one? Answered on the
+     * page that asked about it (AdminRouter::COMMANDS_PER_PROJECT), false on any other and for a project the page was
+     * drawn without. As canRun(), it shows or hides and decides nothing else.
+     *
+     * @param {string} project - the project's id
+     * @param {string} command
+     * @returns {boolean}
+     */
+    canRunIn(project, command) {
+        const projects = window.QUICKSITE_CONFIG?.access?.projects || {};
+        return Object.hasOwn(projects, project) && projects[project].includes(command);
+    },
+
+    /**
      * Hides an element the person may not use: the one hidden state of the panel (admin.css, [data-not-allowed]), the same a
      * page arrives with (adminNotAllowed(), AdminHelper.php). A script that asks whether something is offered reads it.
      */
@@ -557,20 +571,6 @@ const QuickSiteAdmin = {
      */
     async setSelectedProject(projectId) {
         return window.QuickSiteAPI.setSelectedProject(projectId);
-    },
-
-    /**
-     * Call the account endpoint - delegates to QuickSiteAPI.
-     *
-     * NOT commands: an account's storage total, its contacts and the lookup of
-     * a person go to /admin/self, and resolve with the same
-     * {ok, status, data} shape apiRequest uses, so every caller branches on
-     * res.ok exactly as before.
-     *
-     * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
-     */
-    async accountRequest(route, method, body) {
-        return window.QuickSiteAPI.accountRequest(route, method, body);
     },
 
     /**

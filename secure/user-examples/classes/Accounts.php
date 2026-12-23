@@ -19,11 +19,11 @@ use RuntimeException;
  * private to its owner, or null for an account that signs in nowhere here;
  * its password's hash, or null for an account with no password; its
  * generation, raised each time its owner signs out everywhere or changes the
- * password, a session signed in with another being refused; its status,
+ * password, a session signed in with another being refused; and its status,
  * active or disabled, a disabled account signing in nowhere and its sessions
- * being refused; and `extra`, what the engine's own people functions keep
- * beside an account (its contacts): the example carries it and reads none of
- * it.
+ * being refused. Nothing else: what a person keeps beside their account, the
+ * people they work with for one (Contacts), is in files of its own, which not
+ * every request reads.
  *
  * The file is read once per request and kept; a change reads it again under
  * the lock, so that what it changes is what the file holds then.
@@ -45,7 +45,7 @@ final class Accounts
                 'type' => 'array',
                 'items' => [
                     'type' => 'object',
-                    'required' => ['user_id', 'display_name', 'login', 'password_hash', 'generation', 'status', 'extra'],
+                    'required' => ['user_id', 'display_name', 'login', 'password_hash', 'generation', 'status'],
                     'properties' => [
                         'user_id' => UserRecognition::USER_ID,
                         'display_name' => UserRecognition::DISPLAY_NAME,
@@ -53,7 +53,6 @@ final class Accounts
                         'password_hash' => ['type' => ['string', 'null'], 'minLength' => 20, 'maxLength' => 255],
                         'generation' => ['type' => 'integer', 'minimum' => 0],
                         'status' => ['type' => 'string', 'pattern' => '^(active|disabled)\z'],
-                        'extra' => ['type' => ['object', 'array']],
                     ],
                     'additionalProperties' => false,
                 ],
@@ -96,7 +95,7 @@ final class Accounts
     /**
      * Returns every account, in the order they were made: none while the file isn't there.
      *
-     * @return list<array{user_id: string, display_name: string, login: string|null, password_hash: string|null, generation: int, status: string, extra: array<array-key, mixed>}>
+     * @return list<array{user_id: string, display_name: string, login: string|null, password_hash: string|null, generation: int, status: string}>
      * @throws RuntimeException when the file can't be read, or isn't an accounts file
      */
     public function all(): array
@@ -172,7 +171,7 @@ final class Accounts
                 if ($errors !== []) {
                     Files::stop('the accounts to write do not fit ' . $this->shape()->name . ': ' . $errors[0]['code'] . ' at ' . $errors[0]['field'] . '.');
                 }
-                Files::write($this->folder . '/' . self::FILE, ['accounts' => array_map(self::stored(...), $written)]);
+                Files::write($this->folder . '/' . self::FILE, ['accounts' => $written]);
                 $accounts = $written;
             }
             $this->kept = $accounts;
@@ -205,20 +204,6 @@ final class Accounts
             $seen[$account['user_id']] = true;
         }
         return $accounts;
-    }
-
-    /**
-     * Returns an account as the file holds it: its `extra` an object even when empty, which PHP would otherwise write as a list.
-     *
-     * @param array<string, mixed> $account
-     * @return array<string, mixed>
-     */
-    private static function stored(array $account): array
-    {
-        if ($account['extra'] === []) {
-            $account['extra'] = new \stdClass();
-        }
-        return $account;
     }
 
     private function shape(): Schema

@@ -392,9 +392,10 @@ class AdminRouter {
     /**
      * The commands a page asks about in each of the caller's projects, by page, for one that
      * speaks of projects other than the edited one: My memberships offers the Builds page of
-     * each project whose build they may read.
+     * each project whose build they may read, and the Dashboard's My total space the deletion
+     * of each project they may delete.
      */
-    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild']];
+    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild'], 'dashboard' => ['deleteProject']];
 
     /** The ONE list of what the page may say and offer, once asked (access()). */
     private ?array $access = null;

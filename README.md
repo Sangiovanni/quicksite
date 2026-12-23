@@ -265,6 +265,8 @@ This is the standard setup. Point your document root to `public/`, never to the 
 
 Add `127.0.0.1 quicksite.local` to your hosts file, restart Apache, and open `http://quicksite.local/admin/`.
 
+If Apache runs PHP as its own module (`mod_php`), a sign-in never removes the files of the sessions that have run out, which it does only under PHP-FPM: schedule `php secure/tools/session-sweep.php --quiet`, once an hour for one ([`secure/tools/README.md`](secure/tools/README.md), *On a schedule*).
+
 No file changes needed — the repo defaults work out of the box with a virtual host.
 
 </details>
@@ -325,8 +327,8 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
 
    There is no `index index.php;` — QuickSite has no front controller at the web
    root, on purpose: the root stays free for your own site. The routes carry the
-   routing for all five of QuickSite's namespaces (`/admin/api/`, `/admin/self/`,
-   `/management/`, `/admin/`, `/p/`).
+   routing for all four of QuickSite's namespaces (`/admin/api/`, `/management/`,
+   `/admin/`, `/p/`).
 
    > **⚠ Uploads: nginx allows a 1 MB request body by default**, which is
    > *smaller* than what a normal PHP configuration accepts — and it refuses the
@@ -516,7 +518,7 @@ page.
 
 The account files are **not** created then, because they have no subject yet:
 
-- `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in, and who belongs to each project, from the first project on), so no credential ever ships in the repository.
+- `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in, who belongs to each project, from the first project on, and the people each account works with), so no credential ever ships in the repository.
 
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you
@@ -525,7 +527,7 @@ choose, and you can edit or delete it by hand at any time.
 Nor are the two files that settle accounts and roles: with none, the shipped
 settings apply. Write one to change something, with only the keys you change:
 
-- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits; setup items 5 and 10 write it too.
+- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits, the search for somebody by their name; setup items 5 and 10 write it too.
 - `secure/user/settings/roles.php` — what a role may run, by category of commands: each role you name there, with its whole list. `secure/user-examples/settings/roles.php.example` lists what each role grants as shipped, and says how to change it.
 
 ## Keeping QuickSite up to date
@@ -561,7 +563,8 @@ has nothing to overwrite them with: everything under
 `secure/admin/config/`, `secure/user/` (your settings of the shipped
 implementation of the user interface, `accounts.php` and `roles.php`, and your
 own implementation when you have one), the accounts, the
-sessions and who belongs to each project in `secure/data/`, your logs, and every
+sessions, who belongs to each project and the people each account works with in
+`secure/data/`, your logs, and every
 project you make under `secure/projects/`. Git only knows tracked files, so it cannot reach any
 of them. What it *does* replace is the `.example` template beside each of those,
 which is the shipped documentation of the defaults and is meant to move. The two

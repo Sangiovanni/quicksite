@@ -599,7 +599,14 @@
             "send": "Envoyer l'invitation",
             "sentMsg": "Invitation envoyée",
             "nameRequired": "Tapez d'abord le nom public exact.",
-            "pickRequired": "Recherchez et choisissez d'abord une personne."
+            "pickRequired": "Recherchez et choisissez d'abord une personne.",
+            "hintId": "Tapez l'identifiant du compte de la personne, choisissez un rôle inférieur au vôtre, puis envoyez. Elle ne rejoint le projet que si elle accepte.",
+            "idLabel": "Son identifiant de compte",
+            "idHint": "Chaque personne trouve le sien sur la page de son compte, et vous le donne.",
+            "idRequired": "Tapez d'abord l'identifiant du compte de la personne.",
+            "idInvalid": "Ce n'est pas un identifiant de compte.",
+            "nameInvalid": "Cela ne peut pas être un nom public\u00a0: il compte de 1 à 100 caractères.",
+            "searchFailed": "La recherche n'a pas pu être faite."
         },
         "contacts": {
             "title": "Personnes avec qui vous avez travaillé",
@@ -613,7 +620,9 @@
             "full": "Votre liste est pleine\u00a0: cette personne n'y a pas été ajoutée.",
             "forgetOne": "Oublier ce contact",
             "forgetTitle": "Oublier {name}\u00a0?",
-            "forgetText": "Cette personne quitte votre liste de contacts. Son compte et ses adhésions restent intacts."
+            "forgetText": "Cette personne quitte votre liste de contacts. Son compte et ses adhésions restent intacts.",
+            "hintId": "Toutes les personnes que vous avez déjà invitées ou proposées\u00a0: choisissez-les dans la liste, où vous pouvez rechercher, au lieu de retaper l'identifiant de leur compte.",
+            "loadFailed": "Votre liste n'a pas pu être lue."
         },
         "propose": {
             "title": "Proposer un membre",
@@ -1510,7 +1519,8 @@
             "sole_owner": "Ce compte possède encore des projets. Transférez-les ou supprimez-les d'abord.",
             "managed_elsewhere": "Ce compte n'a pas de mot de passe ici.",
             "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets.",
-            "project_not_yours": "Ce projet ne fait pas partie des vôtres."
+            "project_not_yours": "Ce projet ne fait pas partie des vôtres.",
+            "contacts_full": "Votre liste est pleine. Oubliez d'abord quelqu'un."
         },
         "access": {
             "not_recognized": "Vous n'êtes plus connecté. Connectez-vous à nouveau."
@@ -1518,6 +1528,12 @@
         "request": {
             "invalid_parameters": "Un champ n'est pas valide.",
             "cross_site": "Cette requête ne venait pas des pages de cette installation et a été refusée."
+        },
+        "server": {
+            "internal_error": "Le serveur n'a pas pu le faire. Son journal d'erreurs dit pourquoi."
+        },
+        "client": {
+            "network_error": "Le serveur n'a pas répondu. Vérifiez votre connexion et réessayez."
         }
     },
     "membershipAnswers": {
@@ -5711,29 +5727,7 @@
         "unauthorized": "Non autorisé",
         "crossSite": "Cette requête vient d'une page d'un autre site et est refusée.",
         "common": {
-            "authRequired": "Authentification requise",
-            "requiredField": "Champ requis",
-            "invalidProject": "Identifiant de projet invalide",
-            "nameRequired": "Le paramètre name est requis"
-        },
-        "account": {
-            "spaceUsageRetrieved": "Espace utilisé par le propriétaire récupéré avec succès"
-        },
-        "contacts": {
-            "listed": "Contacts listés avec succès",
-            "userIdRequired": "Le paramètre user_id est requis",
-            "userIdMalformed": "Le paramètre user_id n'est pas un identifiant d'utilisateur",
-            "malformedIdentifier": "Identifiant mal formé",
-            "notOwnContact": "Vous ne pouvez pas être votre propre contact",
-            "refersToCaller": "Désigne l'appelant",
-            "listFull": "Votre liste de contacts est pleine",
-            "saveFailed": "Impossible d'enregistrer le contact",
-            "saved": "Contact enregistré",
-            "updateFailed": "Impossible de mettre à jour vos contacts",
-            "removed": "Contact retiré"
-        },
-        "directory": {
-            "lookupDone": "Recherche terminée"
+            "invalidProject": "Identifiant de projet invalide"
         },
         "api": {
             "projectScoped": "Cette action porte sur un projet. Ciblez un projet avec /admin/api/p/<projectId>/{action}",
@@ -5759,10 +5753,6 @@
             "commandNotFound": "Commande introuvable\u00a0: {command}",
             "commandFileNotFound": "Fichier de commande introuvable\u00a0: {command}",
             "commandFunctionNotFound": "Fonction de commande introuvable\u00a0: {function}"
-        },
-        "self": {
-            "unknownRoute": "Route de compte inconnue",
-            "methodOnly": "Cette route n'accepte que {method}"
         }
     },
     "roles": {

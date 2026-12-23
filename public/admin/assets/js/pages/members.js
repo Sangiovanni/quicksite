@@ -9,6 +9,9 @@
  * approveJoinRequest / denyJoinRequest / proposeMember / setJoinPolicy /
  * transferOwnership, and withdrawRequest for a proposal of one's own, via
  * QuickSiteAdmin.apiRequest (project-marker transport where the command takes one).
+ * Finding somebody and keeping the people one works with are no commands: the
+ * account door answers them (findPeople; listContacts, addContact, removeContact),
+ * where the installation offers them.
  * What is offered follows the commands this person may run and, in the answer,
  * the roles they may choose among (`roles`) and what they may do to each row
  * (`may`): no role is compared here, and each command checks every rule again.
@@ -32,7 +35,8 @@
         roster: [],
         queue: [],
         roles: { grant: [], propose: [], keep: [], former: '' },    // what this person may give, propose and keep
-        contacts: [],                           // this account's own, /admin/self/contacts
+        contacts: [],                           // this account's own, the account door's listContacts
+        contactsRefusal: '',                    // why they could not be read, '' when they were
         joinPolicy: null,
     };
 
@@ -72,11 +76,6 @@
      */
     function refusal(res, own) {
         return window.QuickSiteAPI.membershipSays(res, own);
-    }
-
-    /** The server's own words for a refusal of the contacts, else `word` (a panel word the caller names), else the panel's Error. */
-    function serverMessage(res, word) {
-        return (res && res.data && (res.data.message || res.data.error)) || word || QSPanelWords.t('common.error');
     }
 
     function notifyMembershipChange() {
@@ -461,7 +460,7 @@
     }
 
     // ============================================================
-    // User-lookup picker (shared by invite + propose forms)
+    // Who is found or chosen (shared by invite + propose forms)
     // ============================================================
 
     function _renderMatchRow(match, onPick) {
@@ -475,49 +474,57 @@
     // ============================================================
     // Contacts — people this account has already looked up
     //
-    // A shortcut past the typing, never a replacement for the lookup: somebody
-    // who is not already here is still found by their exact public name, the
-    // same way as before.
+    // A shortcut past the typing, never a replacement for the search: somebody
+    // who is not already here is still named by one, or by their user id where
+    // the installation offers none.
     //
     // ⚠ The list only ever contains people the account holder has already found
     // and then actually named to a project. Nothing here searches, browses or
     // resolves an account — the name shown is the one that was stored at the
-    // time, replayed verbatim. See secure/admin/functions/contacts.php for why
-    // that construction, and not a permission check, is what keeps this from
-    // being a directory.
+    // time, replayed verbatim. That construction, and not a permission check, is
+    // what keeps this from being a directory: whoever keeps the lists looks
+    // nothing up (the shipped implementation's Contacts says why).
+    //
+    // Where the installation keeps no contacts (QS_MEMBERS_CONFIG.keepsContacts),
+    // there is no list and nothing here is asked.
     // ============================================================
 
-    function selfRequest(route, method, body) {
-        var admin = window.QuickSiteAdmin;
-        if (!admin || typeof admin.accountRequest !== 'function') {
-            return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
+    /** Takes what the account door answered about this person's contacts, each of its three operations answering the whole list, and redraws them. */
+    function takeContacts(res) {
+        var listed = res.ok && res.data.data ? res.data.data.contacts : null;
+        if (Array.isArray(listed)) {
+            state.contacts = listed;
+            state.contactsRefusal = '';
         }
-        return admin.accountRequest(route, method, body);
+        contactRenderers.forEach(function (redraw) { redraw(); });
     }
 
+    /** Reads the list, for a form that shows it. A list that can't be read says why in its place: it is not an empty one. */
     function loadContacts() {
-        return selfRequest('contacts', 'GET').then(function (res) {
-            state.contacts = (res && res.ok && res.data && res.data.data && res.data.data.contacts) || [];
-            contactRenderers.forEach(function (redraw) { redraw(); });
+        if (!CFG.keepsContacts || !contactRenderers.length) return;
+        window.QuickSiteAPI.accountDoor('listContacts').then(function (res) {
+            if (!res.ok) state.contactsRefusal = window.QuickSiteAPI.doorSays(res, null, QSPanelWords.t('members.contacts.loadFailed'));
+            takeContacts(res);
         });
     }
 
     /**
      * Record one person on the caller's list, after they were successfully
-     * named to a project. Re-adding refreshes the stored display name from the
-     * lookup that just succeeded — the only way a name here is brought up to
-     * date.
+     * named to a project. Re-adding refreshes the stored display name — the
+     * only way a name here is brought up to date: from what the command
+     * answered (`res`), else the name they were found or listed under. Somebody
+     * with no name to keep is not recorded.
      */
-    function rememberContact(person) {
-        if (!person || !person.user_id) return;
-        selfRequest('add-contact', 'POST', { user_id: person.user_id, name: person.name })
-            .then(function (res) {
-                if (res && res.ok) { loadContacts(); return; }
-                // The membership change already succeeded — this is the list not
-                // being updated, which is worth a word but is not a failure of
-                // what the operator asked for.
-                toast(QSPanelWords.t(res && res.status === 409 ? 'members.contacts.full' : 'members.contacts.saveFailed'), 'warning');
-            });
+    function rememberContact(person, res) {
+        var name = (res.data && res.data.data && res.data.data.name) || person.name;
+        if (!CFG.keepsContacts || !name) return;
+        window.QuickSiteAPI.accountDoor('addContact', { user_id: person.user_id, display_name: name }).then(function (kept) {
+            if (kept.ok) { takeContacts(kept); return; }
+            // The membership change already succeeded — this is the list not
+            // being updated, which is worth a word but is not a failure of
+            // what the operator asked for.
+            toast(QSPanelWords.t(kept.data && kept.data.code === 'account.contacts_full' ? 'members.contacts.full' : 'members.contacts.saveFailed'), 'warning');
+        });
     }
 
     /** Forget a contact, asked first: a refusal stays in the question. Answers whether it was forgotten. */
@@ -526,10 +533,10 @@
             [el('p', { text: QSPanelWords.t('members.contacts.forgetText') })],
             QSPanelWords.t('members.contacts.forget'), true,
             async function () {
-                var res = await selfRequest('remove-contact', 'POST', { user_id: contact.user_id });
-                if (!res || !res.ok) return { ok: false, message: serverMessage(res, QSPanelWords.t('members.contacts.forgetFailed')) };
+                var res = await window.QuickSiteAPI.accountDoor('removeContact', { user_id: contact.user_id });
+                if (!res.ok) return { ok: false, message: window.QuickSiteAPI.doorSays(res, null, QSPanelWords.t('members.contacts.forgetFailed')) };
                 toast(QSPanelWords.t('members.contacts.forgotten'), 'success');
-                loadContacts();
+                takeContacts(res);
                 return true;
             });
     }
@@ -543,15 +550,15 @@
     }
 
     /**
-     * An invitation or a proposal answered that no account has this id: a contact who deleted their account
-     * before a deletion took accounts off every list, or one written by hand. The panel forgets them, and says
-     * so in place of the server's message. Somebody found by a search, not on the list, is only refused.
+     * An invitation or a proposal answered that no account has this id: a contact who deleted their account and
+     * whom that deletion could not take off this list, or one written by hand. The panel forgets them, and says
+     * so in place of the server's message. Somebody who is not on the list is only refused.
      */
     function forgetGoneContact(res, picked) {
         if (!res || res.status !== 404 || !res.data || res.data.code !== 'user.not_found' || !picked || !contactOf(picked.user_id)) {
             return false;
         }
-        selfRequest('remove-contact', 'POST', { user_id: picked.user_id }).then(function () { loadContacts(); });
+        window.QuickSiteAPI.accountDoor('removeContact', { user_id: picked.user_id }).then(takeContacts);
         toast(QSPanelWords.t('members.contacts.gone'), 'warning');
         return true;
     }
@@ -571,21 +578,28 @@
         ]);
     }
 
+    /** A search or a list that was refused, and why: never drawn as one that found nobody. */
+    function _renderRefused(text) {
+        return el('div', { class: 'admin-alert admin-alert--warning members-refused', role: 'alert', text: text });
+    }
+
     /**
-     * Wire one user-lookup flow. Returns { getPicked, reset }.
+     * Wire how one form names somebody (partials/member-finder.php). Returns { byId, getPicked, reset }.
+     * Its name field searches by a whole public name; where the installation offers no search, its field takes the
+     * person's user id instead, as it is typed. Either way somebody of the list of contacts can be chosen there.
      * prefix: 'invite' | 'propose' (matches the template element ids).
      */
     function setupFindUser(prefix, sendBtn) {
         var nameInput = document.getElementById(prefix + '-find-name');
         var findBtn = document.getElementById('btn-' + prefix + '-find');
+        var idInput = document.getElementById(prefix + '-user-id');
         var results = document.getElementById(prefix + '-find-results');
         var contactsBlock = document.getElementById(prefix + '-contacts');
         var contactsSelect = document.getElementById(prefix + '-contacts-select');
+        var contactsRow = contactsBlock && contactsBlock.querySelector('.members-find-row');
         var forgetBtn = document.getElementById('btn-' + prefix + '-contact-forget');
         var contactsPicker = null;
         var picked = null;
-
-        if (!nameInput || !findBtn || !results) return { getPicked: function () { return null; }, reset: function () {} };
 
         /** The dropdown shows the picked person when they are on the list, else nobody; Forget acts on that one. */
         function showPickedInContacts() {
@@ -596,11 +610,12 @@
             if (forgetBtn) forgetBtn.disabled = !contact;
         }
 
+        /** Somebody is chosen, or nobody (null): drawn with their name when it is known, and the form can be sent or not. */
         function pick(match) {
             picked = match;
             clearNode(results);
-            results.appendChild(_renderPickedRow(match));
-            if (sendBtn) sendBtn.disabled = false;
+            if (match && match.name) results.appendChild(_renderPickedRow(match));
+            sendBtn.disabled = !match;
             showPickedInContacts();
         }
 
@@ -609,13 +624,13 @@
         // is empty: a new account has nobody on it, and an empty panel above the
         // search box is noise on the one page where the search box is the whole point.
         function renderContacts() {
-            if (!contactsBlock || !contactsSelect) return;
             clearNode(contactsSelect);
-            if (!state.contacts.length) {
-                contactsBlock.hidden = true;
-                return;
-            }
-            contactsBlock.hidden = false;
+            var refused = contactsBlock.querySelector('.members-refused');
+            if (refused) refused.remove();
+            contactsRow.hidden = !!state.contactsRefusal;
+            contactsBlock.hidden = !state.contacts.length && !state.contactsRefusal;
+            if (state.contactsRefusal) contactsBlock.appendChild(_renderRefused(state.contactsRefusal));
+            if (contactsBlock.hidden || state.contactsRefusal) return;
             contactsSelect.appendChild(el('option', { value: '' }));
             state.contacts.forEach(function (c) { contactsSelect.appendChild(_renderContactOption(c)); });
             if (!contactsPicker && window.QSSearchableSelect) {
@@ -623,43 +638,46 @@
             }
             showPickedInContacts();
         }
-        if (contactsSelect) {
+        if (contactsBlock) {
             contactsSelect.addEventListener('change', function () {
                 var contact = contactOf(contactsSelect.value);
-                if (contact) pick(contact);
+                if (!contact) return;
+                if (idInput) idInput.value = contact.user_id;
+                pick(contact);
             });
-        }
-        if (forgetBtn && contactsSelect) {
             forgetBtn.addEventListener('click', async function () {
                 var contact = contactOf(contactsSelect.value);
                 if (!contact) return;
                 if (!(await forgetContact(contact))) return;
                 if (picked && picked.user_id === contact.user_id) {
-                    picked = null;
-                    clearNode(results);
-                    if (sendBtn) sendBtn.disabled = true;
+                    if (idInput) idInput.value = '';
+                    pick(null);
                 }
             });
+            contactRenderers.push(renderContacts);
+            renderContacts();
         }
-        contactRenderers.push(renderContacts);
-        renderContacts();
 
         function search() {
+            // One at a time: each search counts in the person's hour, and Enter still answers while one is out.
+            if (findBtn.disabled) return;
             var name = nameInput.value.trim();
-            picked = null;
-            if (sendBtn) sendBtn.disabled = true;
+            pick(null);
             if (!name) {
                 toast(QSPanelWords.t('members.invite.nameRequired'), 'warning');
                 nameInput.focus();
                 return;
             }
             findBtn.disabled = true;
-            // The directory lookup is NOT a command — it identifies a
-            // person, it does not develop a project. Same response shape.
-            window.QuickSiteAdmin.accountRequest('find-user', 'POST', { name: name }).then(function (res) {
+            window.QuickSiteAPI.accountDoor('findPeople', { display_name: name }).then(function (res) {
                 findBtn.disabled = false;
                 clearNode(results);
-                var matches = (res && res.ok && res.data && res.data.data && res.data.data.matches) || [];
+                var matches = res.ok && res.data.data ? res.data.data.matches : null;
+                if (!Array.isArray(matches)) {
+                    results.appendChild(_renderRefused(window.QuickSiteAPI.doorSays(res,
+                        { 'request.invalid_parameters': 'members.invite.nameInvalid' }, QSPanelWords.t('members.invite.searchFailed'))));
+                    return;
+                }
                 if (!matches.length) {
                     results.appendChild(_renderEmpty(QSPanelWords.t('members.invite.noMatches')));
                     return;
@@ -672,19 +690,24 @@
             });
         }
 
-        findBtn.addEventListener('click', search);
-        nameInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); search(); }
-        });
+        if (idInput) {
+            idInput.addEventListener('input', function () {
+                var typed = idInput.value.trim();
+                pick(typed ? contactOf(typed) || { user_id: typed, name: null } : null);
+            });
+        } else {
+            findBtn.addEventListener('click', search);
+            nameInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); search(); }
+            });
+        }
 
         return {
+            byId: !!idInput,
             getPicked: function () { return picked; },
             reset: function () {
-                picked = null;
-                nameInput.value = '';
-                clearNode(results);
-                if (sendBtn) sendBtn.disabled = true;
-                showPickedInContacts();
+                (idInput || nameInput).value = '';
+                pick(null);
             },
         };
     }
@@ -692,6 +715,9 @@
     // ============================================================
     // Invite + propose submits
     // ============================================================
+
+    /** The page's word for a field the command refused as misshapen: the user id is the one a person types here. */
+    var MALFORMED_ID = { 'validation.invalid_format': 'members.invite.idInvalid' };
 
     function setupInviteForm() {
         var sendBtn = document.getElementById('btn-send-invite');
@@ -701,7 +727,7 @@
 
         sendBtn.addEventListener('click', function () {
             var picked = finder.getPicked();
-            if (!picked) { toast(QSPanelWords.t('members.invite.pickRequired'), 'warning'); return; }
+            if (!picked) { toast(QSPanelWords.t(finder.byId ? 'members.invite.idRequired' : 'members.invite.pickRequired'), 'warning'); return; }
             var role = document.getElementById('invite-role').value;
             var note = document.getElementById('invite-note').value.trim();
             var body = { user_id: picked.user_id, role: role };
@@ -714,7 +740,7 @@
                     // a contact is somebody you actually brought onto a project,
                     // which is the person you will want again on the next one. A
                     // search that went nowhere is a search, not a relationship.
-                    rememberContact(picked);
+                    rememberContact(picked, res);
                     finder.reset();
                     document.getElementById('invite-note').value = '';
                     refreshLists();
@@ -723,7 +749,7 @@
                     finder.reset();
                 } else {
                     sendBtn.disabled = false;
-                    toast(refusal(res), res && res.status === 409 ? 'warning' : 'error');
+                    toast(refusal(res, MALFORMED_ID), res && res.status === 409 ? 'warning' : 'error');
                 }
             });
         });
@@ -737,7 +763,7 @@
 
         sendBtn.addEventListener('click', function () {
             var picked = finder.getPicked();
-            if (!picked) { toast(QSPanelWords.t('members.invite.pickRequired'), 'warning'); return; }
+            if (!picked) { toast(QSPanelWords.t(finder.byId ? 'members.invite.idRequired' : 'members.invite.pickRequired'), 'warning'); return; }
             var note = document.getElementById('propose-note').value.trim();
             if (!note) {
                 toast(QSPanelWords.t('members.propose.vouchRequired'), 'warning');
@@ -751,7 +777,7 @@
                     toast(QSPanelWords.t('members.propose.sentMsg'), 'success');
                     // Same rule as invite above, and it has to be: somebody who
                     // can only propose would otherwise never build a list.
-                    rememberContact(picked);
+                    rememberContact(picked, res);
                     finder.reset();
                     document.getElementById('propose-note').value = '';
                     refreshLists();
@@ -760,7 +786,7 @@
                     finder.reset();
                 } else {
                     sendBtn.disabled = false;
-                    toast(refusal(res, { 'authz.insufficient_rank': 'members.propose.roleAbove' }), res && res.status === 409 ? 'warning' : 'error');
+                    toast(refusal(res, Object.assign({ 'authz.insufficient_rank': 'members.propose.roleAbove' }, MALFORMED_ID)), res && res.status === 409 ? 'warning' : 'error');
                 }
             });
         });
@@ -985,8 +1011,8 @@
         setupProposeForm();
         setupPolicyToggle();
         setupTransfer();
-        // After the two forms have registered their redraws, so one fetch fills
-        // both. Harmless when neither form rendered — the list stays unused.
+        // After the two forms have registered their redraws, so one request
+        // fills both; none is sent when neither shows the contacts.
         loadContacts();
         // members-badge.js has run by now (a script at the end of the body); it recomputes,
         // and says so, after every change to a membership.

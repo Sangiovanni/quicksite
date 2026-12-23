@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 namespace QuickSite\UserExamples;
 
+use QuickSite\Schema;
+use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 
 /**
- * Turns a call at the account door into the example's answer: the nine names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions; then the answer the door sends, a refusal's bound or wait as its data.
+ * Turns a call at the account door into the example's answer: the thirteen names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions; then the answer the door sends, a refusal's bound or wait as its data.
  *
  * In one order: a name it doesn't know, 404; nobody, where someone is
  * needed, 401; fields that don't fit, 400, its errors naming each field and
@@ -19,14 +21,15 @@ use QuickSite\UserRequest;
  * offers() doesn't list, 403, and for the first run's two, once the first
  * run is over, 409; then the operation.
  *
- * No answer quotes a value the client sent. The username is in one answer
+ * No refusal quotes a value the client sent; a person's own list of
+ * contacts is answered as they wrote it. The username is in one answer
  * only, the 201 that creates its account; the token in signIn's 200 alone;
  * a cookie's value in no answer's data.
  */
 final class AccountAnswers
 {
     /**
-     * Each operation: the fields it takes, each with its fewest and most characters and whether it is free text (a password) or a line (no control character); and whether it answers only someone signed in.
+     * Each operation: the fields it takes, each with its fewest and most characters and whether it is free text (a password), a line (no control character) or a person (a user id as the contract shapes one, the white space typed around it dropped); and whether it answers only someone signed in.
      *
      * A password takes any text up to 4096 characters here: the rules of a
      * password to make are the operation's own, with their own refusals, and
@@ -42,6 +45,10 @@ final class AccountAnswers
         'listSessions' => ['fields' => [], 'someone' => true],
         'changePassword' => ['fields' => ['current_password' => [1, 4096, 'text'], 'new_password' => [1, 4096, 'text']], 'someone' => true],
         'deleteAccount' => ['fields' => ['password' => [1, 4096, 'text'], 'login' => [1, 255, 'line']], 'someone' => true],
+        'findPeople' => ['fields' => ['display_name' => [1, 400, 'line']], 'someone' => true],
+        'listContacts' => ['fields' => [], 'someone' => true],
+        'addContact' => ['fields' => ['user_id' => [1, 400, 'person'], 'display_name' => [1, 400, 'line']], 'someone' => true],
+        'removeContact' => ['fields' => ['user_id' => [1, 400, 'person']], 'someone' => true],
     ];
 
     /** The first run's two names: offered by first_run, listed nowhere. */
@@ -85,11 +92,15 @@ final class AccountAnswers
             'listSessions' => self::said(200, 'account.sessions', 'The sessions of this account.', ['sessions' => $part->sessions((string) $userId, $request)]),
             'changePassword' => self::passwordChanged($part->changePassword((string) $userId, $taken['current_password'], $taken['new_password'], $request)),
             'deleteAccount' => self::deleted($part->deleteAccount((string) $userId, $taken['password'], $taken['login'], $request)),
+            'findPeople' => self::found($part->findPeople((string) $userId, $taken['display_name'])),
+            'listContacts' => self::contacts($part->contacts((string) $userId), 'account.contacts', 'The people this account keeps.'),
+            'addContact' => self::contactAdded($part->addContact((string) $userId, $taken['user_id'], $taken['display_name'])),
+            'removeContact' => self::contacts($part->removeContact((string) $userId, $taken['user_id']), 'account.contact_removed', 'This person is not among the people this account keeps.'),
         };
     }
 
     /**
-     * Returns the fields an operation takes, as text, with the errors of those that don't fit: one missing, one that is no text, one too short or too long, a line holding a control character, and a field the operation doesn't take.
+     * Returns the fields an operation takes, as text, with the errors of those that don't fit: one missing, one that is no text, one too short or too long, a line holding a control character, a person's that is no user id, and a field the operation doesn't take.
      *
      * @param array<string, array{0: int, 1: int, 2: string}> $takes
      * @param array<array-key, mixed> $fields
@@ -117,6 +128,14 @@ final class AccountAnswers
             if ($kind === 'line' && preg_match('/\p{Cc}/u', $value) === 1) {
                 $errors[] = self::error($field, 'validation.characters', 'This field holds a character it cannot hold.');
                 continue;
+            }
+            if ($kind === 'person') {
+                // An id's own shape is all that is checked: whether it is an account's is never said.
+                $value = trim($value);
+                if ((new Schema(UserRecognition::USER_ID, 'a user id'))->check($value) !== []) {
+                    $errors[] = self::error($field, $value === '' ? 'validation.required' : 'validation.format', $value === '' ? 'This field is required.' : 'This field is a user id.');
+                    continue;
+                }
             }
             $taken[$field] = $value;
         }
@@ -195,6 +214,43 @@ final class AccountAnswers
     }
 
     /**
+     * Returns findPeople's answer: each account that bears the name, its user id and its name, none being an answer too; or its refusal.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private static function found(array $result): array
+    {
+        return isset($result['refused'])
+            ? self::refused($result, 'The search could not be made.')
+            : self::said(200, 'account.people', 'The accounts that bear this name.', ['matches' => $result['matches'], 'count' => count($result['matches'])]);
+    }
+
+    /**
+     * Returns a person's own list of contacts as listContacts, addContact and removeContact answer it: the list as it is then, how many it holds, and how many it may.
+     *
+     * @param list<array{user_id: string, name: string, added: string}> $contacts
+     * @return array<string, mixed>
+     */
+    private static function contacts(array $contacts, string $code, string $message): array
+    {
+        return self::said(200, $code, $message, ['contacts' => $contacts, 'count' => count($contacts), 'max' => Contacts::MOST]);
+    }
+
+    /**
+     * Returns addContact's answer, or its refusal.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private static function contactAdded(array $result): array
+    {
+        return isset($result['refused'])
+            ? self::refused($result, 'This person could not be kept.')
+            : self::contacts($result['contacts'], 'account.contact_added', 'This person is among the people this account keeps.');
+    }
+
+    /**
      * Returns the answer to a refusal of an operation: each code with its status and its sentence, the refusal's detail as the answer's data, and a wait as retry_after too.
      *
      * @param array{refused: string, detail?: array<string, mixed>} $result
@@ -209,7 +265,9 @@ final class AccountAnswers
             'password_too_short' => [400, 'account.password_too_short', 'The password is too short.'],
             'password_too_long' => [400, 'account.password_too_long', 'The password is too long.'],
             'password_invalid' => [400, 'account.password_invalid', 'The password holds a character it cannot hold.'],
-            'name_invalid' => [400, 'request.invalid_parameters', 'The fields are not valid.'],
+            'name_invalid', 'contact_self' => [400, 'request.invalid_parameters', 'The fields are not valid.'],
+            'contacts_full' => [409, 'account.contacts_full', 'This account keeps as many people as it may: take one off first.'],
+            'gone' => [401, 'access.not_recognized', 'This operation answers only someone signed in.'],
             'full' => [403, 'account.registration_full', 'No more accounts can be created here.'],
             'not_offered' => [403, 'account.not_offered', 'This operation is not offered here.'],
             'setup_key_wrong' => [403, 'account.setup_key_wrong', 'The setup key is wrong.'],
@@ -219,7 +277,11 @@ final class AccountAnswers
             'sole_owner' => [409, 'account.sole_owner', 'This account still owns projects: transfer or delete them first.'],
             'detach_failed' => [500, 'account.detach_failed', 'The account could not be taken out of a project, and is not deleted. It may already have left other projects.'],
         };
-        $errors = $result['refused'] === 'name_invalid' ? [self::error('display_name', 'validation.characters', 'A name holds 1 to 100 characters, and no control character.')] : [];
+        $errors = match ($result['refused']) {
+            'name_invalid' => [self::error('display_name', 'validation.characters', 'A name holds 1 to 100 characters, and no control character.')],
+            'contact_self' => [self::error('user_id', 'validation.self', 'Nobody is their own contact.')],
+            default => [],
+        };
         return self::said($status, $code, $message, $detail, $errors, retryAfter: isset($detail['retry_after']) ? (int) $detail['retry_after'] : null);
     }
 

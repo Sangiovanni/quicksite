@@ -19,7 +19,7 @@ use InvalidArgumentException;
  */
 final class UserRequest
 {
-    /** The surfaces a request comes from: api for a command and the panel's JSON endpoints, page for a panel page and a project's preview. */
+    /** The surfaces a request comes from: api for a command and the panel's JSON endpoint, page for a panel page and a project's preview. */
     public const SURFACES = ['api', 'page'];
 
     /**
