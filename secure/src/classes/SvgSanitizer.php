@@ -9,6 +9,9 @@
  */
 class SvgSanitizer
 {
+    /** Why sanitize() answers false, for whoever refuses the file to say. */
+    public const WHY_REFUSED = 'it does not read as XML, it uses entities its own DTD defines, or nothing of it may be kept';
+
     /** Elements that can execute code or load external content */
     private const DANGEROUS_ELEMENTS = [
         'script',
@@ -16,6 +19,14 @@ class SvgSanitizer
         'handler',     // SVG animation event handler
         'set',         // Can modify attributes to inject scripts
     ];
+
+    /**
+     * The language of web pages. A browser gives an element of it a web page's
+     * behaviour wherever it stands, in a drawing too, so none is kept, whatever
+     * its name. The elements of any other language (a drawing program's own, the
+     * licence and the author in <metadata>) do nothing in a browser and stay.
+     */
+    private const WEB_PAGE_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
     /** Attributes that can execute JavaScript */
     private const DANGEROUS_ATTR_PREFIXES = [
@@ -40,11 +51,7 @@ class SvgSanitizer
 
     /**
      * SMIL animation elements. <set> is removed wholesale (DANGEROUS_ELEMENTS);
-     * these are removed only when they animate a URL/event attribute
-     * (attributeName href/xlink:href or on*) — which would inject a
-     * javascript: navigation or an event handler at render time, after the
-     * static attribute sweep. Legit animations (opacity, transform, colour…)
-     * are kept.
+     * these are removed by the attribute they name (removeAnimationInjectors()).
      */
     private const ANIMATION_ELEMENTS = [
         'animate',
@@ -86,7 +93,9 @@ class SvgSanitizer
      * Sanitize SVG content string.
      * 
      * @param string $svgContent Raw SVG markup
-     * @return string|false Sanitized SVG or false on parse failure
+     * @return string|false Sanitized SVG, or false when it does not parse, its
+     *                      root is an element that is removed, or it uses an
+     *                      entity its own DTD defines
      */
     public static function sanitize(string $svgContent): string|false
     {
@@ -97,6 +106,11 @@ class SvgSanitizer
 
         // Remove dangerous elements
         self::removeDangerousElements($dom);
+
+        // The root was one of them: no drawing is left.
+        if ($dom->documentElement === null) {
+            return false;
+        }
 
         // Remove dangerous attributes from all remaining elements
         self::removeDangerousAttributes($dom);
@@ -117,7 +131,12 @@ class SvgSanitizer
         }
 
         // Prepend XML declaration for well-formed SVG
-        return '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $result;
+        $sanitized = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $result;
+
+        // The tree was judged, and the text is what a browser reads. One that
+        // does not read by itself is no drawing: it names an entity, whose
+        // definition is not kept.
+        return self::parseXml($sanitized) !== null ? $sanitized : false;
     }
 
     /**
@@ -151,14 +170,18 @@ class SvgSanitizer
     }
 
     /**
-     * Remove all dangerous elements and their children.
+     * Remove all dangerous elements and their children: the ones named above,
+     * and every element of the web page's language.
      */
     private static function removeDangerousElements(DOMDocument $dom): void
     {
+        $lists = [$dom->getElementsByTagNameNS(self::WEB_PAGE_NAMESPACE, '*')];
         foreach (self::DANGEROUS_ELEMENTS as $tagName) {
+            $lists[] = $dom->getElementsByTagName($tagName);
+        }
+        foreach ($lists as $list) {
             // Collect nodes first (modifying during iteration breaks it)
             $nodes = [];
-            $list = $dom->getElementsByTagName($tagName);
             for ($i = $list->length - 1; $i >= 0; $i--) {
                 $nodes[] = $list->item($i);
             }
@@ -227,11 +250,12 @@ class SvgSanitizer
     }
 
     /**
-     * Remove SMIL animation elements that animate a URL or event attribute.
-     * A `<animate attributeName="href" to="javascript:…">` (or an on* target)
-     * injects the dangerous value at render time, after the static attribute
-     * sweep has run — so it must be dropped here. Animations of safe
-     * attributes (opacity, transform, colour, …) are preserved.
+     * Remove SMIL animation elements that animate a URL or event attribute:
+     * they write its value when the drawing is shown, after the attribute sweep
+     * has run. An animation is kept when the attribute it names is a plain word
+     * (letters, digits, hyphens) and neither a URL attribute nor an on* one:
+     * opacity, transform, a colour. One that names no attribute (<animateMotion>
+     * needs none) is kept. Any other goes.
      */
     private static function removeAnimationInjectors(DOMDocument $dom): void
     {
@@ -242,10 +266,14 @@ class SvgSanitizer
                 $nodes[] = $list->item($i);
             }
             foreach ($nodes as $node) {
+                if (!$node->hasAttribute('attributeName')) {
+                    continue;
+                }
                 $target = strtolower($node->getAttribute('attributeName'));
+                $isPlainWord = preg_match('/^[a-z0-9-]+$/D', $target) === 1;
                 $isUrlAttr = in_array($target, self::URI_ATTRIBUTES, true);
                 $isEventAttr = str_starts_with($target, 'on') && strlen($target) > 2;
-                if ($isUrlAttr || $isEventAttr) {
+                if (!$isPlainWord || $isUrlAttr || $isEventAttr) {
                     $node->parentNode->removeChild($node);
                 }
             }

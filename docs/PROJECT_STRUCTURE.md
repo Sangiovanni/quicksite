@@ -187,6 +187,7 @@ quicksite/
 ├── VERSION                       # Current version
 ├── LICENSE                       # AGPL-3.0
 ├── PHILOSOPHY.md                 # Design principles
+├── SECURITY.md                   # Which versions get security fixes, how to report a problem in private
 ├── CLAUDE.md                     # Engineering standards — for somebody CHANGING QuickSite
 ├── MAINTAINING.md                # Maintenance procedures: doc triggers, commands, releases
 └── README.md

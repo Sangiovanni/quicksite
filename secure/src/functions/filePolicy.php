@@ -620,7 +620,7 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
         require_once SECURE_FOLDER_PATH . '/src/classes/SvgSanitizer.php';
         $clean = SvgSanitizer::sanitize($content);
         if ($clean === false) {
-            return $deny('SVG could not be sanitised (malformed XML)');
+            return $deny('this SVG cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED);
         }
         return ['ok' => true, 'reason' => '', 'content' => $clean];
     }
@@ -631,6 +631,10 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
 /**
  * Recursively copy a directory into a web-served location, skipping anything
  * the publish allowlist does not permit.
+ *
+ * A drawing (.svg) is written as SvgSanitizer leaves it, never copied, however
+ * it came into the project. One the class has cleaned already comes out with the
+ * same bytes. One it cannot clean is left out and reported.
  *
  * Separate from FileSystem.php's generic copy (`qs_copy_tree()`) on purpose.
  * That function means "copy a directory" and should keep meaning exactly that;
@@ -645,7 +649,7 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
  *
  * @param string      $source   Directory to copy from
  * @param string      $dest     Directory to copy into
- * @param string[]    $skipped  Collects the relative paths that were refused
+ * @param string[]    $skipped  Collects the relative paths that were left out
  * @param string      $prefix   Relative path prefix, for reporting (recursion)
  * @param string|null $jailRoot Canonical copy root, carried through the
  *                              recursion so the jail stays the ORIGINAL root and
@@ -702,6 +706,23 @@ function qs_copy_publishable_directory(
 
         if (!qs_publish_allows_extension($item)) {
             $skipped[] = $relative;
+            continue;
+        }
+
+        if (qs_policy_extension($item) === 'svg') {
+            require_once __DIR__ . '/../classes/SvgSanitizer.php';
+            $drawing = file_get_contents($sourcePath);
+            if ($drawing === false) {
+                return false;
+            }
+            $clean = SvgSanitizer::sanitize($drawing);
+            if ($clean === false) {
+                $skipped[] = $relative . ' (this SVG cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . ')';
+                continue;
+            }
+            if (file_put_contents($destPath, $clean) !== strlen($clean)) {
+                return false;
+            }
             continue;
         }
 

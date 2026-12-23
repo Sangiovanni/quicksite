@@ -537,6 +537,7 @@ if (file_put_contents($buildFullPath . '/' . $buildSecureName . '/.htaccess', qs
 // and copies with no filter at all — so an executable or server-config file
 // planted in a project by any means rode an ordinary build into a deploy root.
 // Refusals are reported, not fatal: a stray file must not fail a build.
+// Every drawing (.svg) is cleaned on its way, however it came into the project.
 $skippedUnpublishable = [];
 
 if (!qs_copy_publishable_directory(PUBLIC_CONTENT_PATH . '/style', $publicContentPath . '/style', $skippedUnpublishable)) {
@@ -1632,7 +1633,8 @@ ApiResponse::create(201, 'operation.success')
         'skipped_count' => count($skippedPages),
         ...($repeatWarnings === [] ? [] : ['warnings' => $repeatWarnings]),
         // Files present in the project's public/ but refused by the publish
-        // allowlist, so they never reach a web-served directory.
+        // allowlist, and drawings that could not be cleaned: none of them
+        // reaches a web-served directory.
         'skipped_unpublishable' => $skippedUnpublishable,
         'skipped_unpublishable_count' => count($skippedUnpublishable),
         'page_events_compiled' => $pageEventsCount,

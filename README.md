@@ -662,6 +662,7 @@ Contributions are welcome under the AGPL-3.0 License — and not just code.
 
 **Ways to contribute:**
 - **Bug reports & feature requests** — open an [issue](https://github.com/Sangiovanni/quicksite/issues). Every report helps.
+- **Security problems** — never in an issue: report them in private, as [SECURITY.md](SECURITY.md) says.
 - **Translations** — improve existing translations or add new languages.
 - **Workflow specs & templates** — create or improve the structured specs that power AI workflows.
 - **Documentation** — if something is unclear, help us make it better.

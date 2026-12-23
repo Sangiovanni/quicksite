@@ -626,6 +626,26 @@ if (!in_array($mimeType, $allowedMimes[$category], true)) {
         ->send();
 }
 
+// ============================================================
+// SVG Sanitization (remove scripts, event handlers, etc.)
+// ============================================================
+// Before the file enters the public folder: one that is refused never stands
+// there, nor one whose cleaning a time or memory limit stops.
+// The name decides: what is stored under .svg is served as a drawing. A drawing
+// sent under another picture's name is cleaned as well.
+if ($extension === 'svg' || $mimeType === 'image/svg+xml') {
+    if (!SvgSanitizer::sanitizeFile($file['tmp_name'])) {
+        if ($cleanupTmpFile) @unlink($cleanupTmpFile);
+        ApiResponse::create(400, 'validation.invalid_file')
+            ->withMessage('This SVG was not kept, because it cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . '. Save it again as plain SVG from a drawing program, and upload that file.')
+            ->send();
+    }
+    // The cleaned file is the one that is moved, and its size the one compared after the move.
+    clearstatcache(true, $file['tmp_name']);
+    $file['size'] = filesize($file['tmp_name']);
+    $mimeType = 'image/svg+xml';
+}
+
 // Validate filename is not empty
 if (empty($filenameOnly)) {
     if ($cleanupTmpFile) @unlink($cleanupTmpFile);
@@ -751,20 +771,6 @@ if ($sourceType === 'upload' && $actualSize !== $file['size']) {
             'actual_size' => $actualSize
         ])
         ->send();
-}
-
-// ============================================================
-// SVG Sanitization (remove scripts, event handlers, etc.)
-// ============================================================
-if ($mimeType === 'image/svg+xml') {
-    if (!SvgSanitizer::sanitizeFile($targetFile)) {
-        @unlink($targetFile);
-        ApiResponse::create(400, 'validation.invalid_file')
-            ->withMessage('SVG file could not be sanitized — it may contain malformed XML')
-            ->send();
-    }
-    // Update actual size after sanitization (content may have changed)
-    $actualSize = filesize($targetFile);
 }
 
 // ============================================================
