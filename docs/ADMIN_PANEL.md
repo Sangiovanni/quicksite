@@ -3140,7 +3140,7 @@ on the control that held it.
 
 | Action | Effect |
 |---|---|
-| A row's pencil | Opens the per-config modal (`sitemap-resolver.php`) scoped to that index. Save patches that slot via `setRouteResolver { route, resolver, index: N }`. Its focus starts on the endpoint picker; Cancel, the × at its top right, Escape or the backdrop return to the list view. |
+| A row's pencil | Opens the per-config modal (`sitemap-resolver.php`) scoped to that index. Save patches that slot via `setRouteResolver { route, resolver, index: N }`. Why a save was refused stands above its buttons, in view whatever part of the form is. Its focus starts on the endpoint picker; Cancel, the × at its top right, Escape or the backdrop return to the list view. |
 | A row's bin | Asks first, naming the resolver and the route (*Remove the resolver r0 of /blog?*), and says so when it is the route's only one: the route then renders without server-side data. Its red **Remove** POSTs `setRouteResolver { route, index: N }` (no `resolver` body = remove-at-index). |
 | Drag handle ⋮⋮ | Drag-and-drop reorder. Applies immediately via `setRouteResolver { route, resolver: [reorderedArray] }` — no separate "Save order" button. |
 | + Add resolver | Opens the per-config modal in append mode (`editIndex = current length`). Save inserts at end. |
@@ -4724,7 +4724,7 @@ Each field is built from the parameter's `help` entry:
 
 A parameter `help` types as `object`, `array` or a choice of the two (`object|array`) is a JSON box: what it holds is sent as JSON. A field starts empty, JSON boxes included, and a field left empty is not sent: an optional parameter the form was not given is absent from the request, so the command applies its own default.
 
-The fields come in up to three groups, by what `help` says of each parameter: **Required Parameters**, which the form will not send without; **Required in Some Cases** — `help` marks the parameter `conditional`, and its description says when it is needed (`addNode`'s `tag` for an element, `textKey` or `textValue` for a text) — which the form never requires, since a request of the other kind must leave it out; and **Optional Parameters**.
+The fields come in up to three groups, by what `help` says of each parameter: **Required Parameters**, which the form will not send without; **Required in Some Cases** — `help` marks the parameter `conditional`, and its description says when it is needed (`addNode`'s `tag` for an element, `textKey` for a translated text) — which the form never requires, since a request of the other kind must leave it out; and **Optional Parameters**.
 
 `deleteStorageItem`'s and `editStorageItem`'s `id` is a searchable list of the project's storage items (`listStorageItems`); `deleteCollectedDatum`'s `id` one of its collected data (`getPrivacyStatus`); `setCollectedDatum`, which creates or edits, offers the existing ids with a way to type a new one. Each list comes from a read every role that may run the command holds, so it shows nothing its reader cannot read, and it is read again after the command succeeds. `setRouteResolver`'s form has one line under the route field linking to the Sitemap, where each route's resolver has an editor of its own (§9.7).
 
@@ -4746,7 +4746,7 @@ A parameter `help` names in braces (`{lang}`, `{name}`) travels in the command's
 
 #### What the documentation beside the form shows
 
-**View Documentation** is the command's `help` entry, read as a card: its notes; **every example the entry holds**, each in a block of its own, under whichever verb it names (`example_get`, `example_delete`, `example_batch`…); its success response; its error responses. An entry holding several shows them in the order `help` writes them.
+**View Documentation** is the command's `help` entry, read as a card: its notes; **every example the entry holds**, each in a block of its own, under whichever verb it names (`example_get`, `example_delete`, `example_batch`…); its **Success Response** and **Error Responses**. Each example alternative gives the expected HTTP status and either its response code or its media type. Alternate successes appear in the success response note.
 
 #### A command that asks first
 

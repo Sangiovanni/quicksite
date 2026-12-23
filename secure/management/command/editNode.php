@@ -14,7 +14,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php'; // qs
  * editNode - Edits an existing node in a structure
  * 
  * @method POST
- * @url /management/editNode
+ * @url /management/p/<projectId>/editNode
  * @auth required
  * @permission content.write
  * 

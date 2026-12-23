@@ -626,6 +626,9 @@ class WorkflowManager {
                     $response = CommandRunner::execute($command, $params, $urlParams);
                     $data[$id] = $response->getData();
                 }
+                if ($command === 'help') {
+                    $data[$id] = $this->withoutExpectedAnswers($data[$id]);
+                }
             } catch (Exception $e) {
                 // Store error info for debugging
                 $data[$id] = [
@@ -2255,7 +2258,7 @@ class WorkflowManager {
                 try {
                     $helpData = CommandRunner::extractData('help', [], [$cmdName], 'data');
                     if ($helpData) {
-                        $commands[$cmdName] = $helpData;
+                        $commands[$cmdName] = $this->withoutExpectedAnswers($helpData);
                     }
                 } catch (\Throwable $e) {
                     // Skip this command
@@ -2541,7 +2544,9 @@ class WorkflowManager {
             $out[] = '**Parameters:**';
             foreach ($helpData['parameters'] as $pname => $pdef) {
                 if (!is_array($pdef)) { $pdef = ['description' => (string)$pdef]; }
-                $required = !empty($pdef['required']) ? ' *(required)*' : '';
+                // 'conditional': only some requests need it, and its description says which.
+                $required = ($pdef['required'] ?? null) === 'conditional' ? ' *(required in some cases)*'
+                    : (!empty($pdef['required']) ? ' *(required)*' : '');
                 $type = isset($pdef['type']) ? " `" . (string)$pdef['type'] . "`" : '';
                 $desc = (string)($pdef['description'] ?? '');
                 $out[] = "- **{$pname}**{$type}{$required} — {$desc}";
@@ -2594,7 +2599,7 @@ class WorkflowManager {
      */
     private function helpExamples(string $command, array $helpData): array {
         $examples = [];
-        foreach ($helpData as $key => $value) {
+        foreach ($this->withoutExpectedAnswers($helpData) as $key => $value) {
             if (strncmp((string) $key, 'example', 7) !== 0) continue;
             if (is_array($value)) {
                 $examples[] = $value;
@@ -2607,6 +2612,25 @@ class WorkflowManager {
                 : $line;
         }
         return $examples;
+    }
+
+    /**
+     * Help data as a prompt takes it: each example without the answer help says it gets (`[HTTP 200 operation.success]`),
+     * which a model asked to write a command has no use for and could copy into it.
+     *
+     * @param mixed $help One entry, several, or what a dataRequirement extracts of them
+     * @return mixed
+     */
+    private function withoutExpectedAnswers($help) {
+        if (!is_array($help)) return $help;
+        foreach ($help as $key => $value) {
+            if (is_array($value)) {
+                $help[$key] = $this->withoutExpectedAnswers($value);
+            } elseif (is_string($value) && strncmp((string) $key, 'example', 7) === 0) {
+                $help[$key] = preg_replace('/ \[HTTP \d{3} [\w.\/+-]+\]/', '', $value);
+            }
+        }
+        return $help;
     }
 
     /** The first whole JSON object of a text from an offset, decoded; null when there is none. */

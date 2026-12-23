@@ -1005,7 +1005,7 @@ Then wire styles:
 {{> command.editStyles}}
 ```
 
-The partial form routes to `formatCommandFull()`, which writes the description, the method, the parameters with their types and one fenced example: the first `example_*` of the command's help, as `{"command": …, "params": …}` when its line shows a request's body, the shape an answer uses, and as the line itself when it shows none.
+The partial form routes to `formatCommandFull()`, which writes the description, the method, the parameters with their types and whether each is required, always or in some cases, and one fenced example: the first `example_*` of the command's help, as `{"command": …, "params": …}` when its line shows a request's body, the shape an answer uses, and as the line itself when it shows none. The answer `help` expects of each example (`[HTTP 200 operation.success]`) is left out of a prompt, here as in a `help` entry written by `{{json}}`.
 
 ### Pass 3: JSON Export — `{{json}}`
 

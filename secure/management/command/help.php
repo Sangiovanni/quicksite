@@ -43,7 +43,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => true
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addRoute with body: {"route": "documentation/commands"} or {"route": "commands", "parent": "documentation"} or {"route": "products/:slug"}',
+        'example_post' => 'POST /management/p/<projectId>/addRoute with body: {"route": "documentation/commands"} [HTTP 201 route.created] or {"route": "commands", "parent": "documentation"} [HTTP 201 route.created] or {"route": "products/:slug"} [HTTP 201 route.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'route.created',
@@ -56,15 +56,14 @@ $GLOBALS['__help_commands'] = [
                 'json_file' => 'templates/model/json/pages/products/__slug/__slug.json',
                 'cascade_created' => ['products'],
                 'warnings' => '(optional) Array of structured conflict warnings — see notes'
-            ]
+            ],
+            'note' => '200 route.skipped: Route already exists and skipExisting was enabled. data contains route and skipped=true. 200 route.special_page: The first segment names a special-page template (404, 500, 403 or 401), which already exists — nothing was created and no route entry is needed.'
         ],
         'error_responses' => [
             '400.validation.required' => 'Missing route parameter (or its other name, "name")',
             '400.route.invalid_segment' => 'Invalid segment. Literal: lowercase / numbers / hyphens. Param: ":name" with a lowercase identifier.',
             '400.route.already_exists' => 'Route already exists and skipExisting was not enabled',
-            '200.route.skipped' => 'Route already exists and skipExisting was enabled. data contains route and skipped=true.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
-            '200.route.special_page' => 'The first segment names a special-page template (404, 500, 403 or 401), which already exists — nothing was created and no route entry is needed. A 200, not an error.',
             '400.route.too_deep' => 'Route path exceeds maximum depth of 5 levels.',
             '400.validation.invalid_length' => 'Route path must be between 1 and 200 characters. Segment exceeds maximum length of 50.',
             '400.validation.invalid_type' => 'The route parameter is neither a string nor a number - an array, object, boolean or null. An integer or float is accepted and used as its string form.',
@@ -94,7 +93,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteRoute with body: {"route": "about-us"} or {"route": "guides", "force": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteRoute with body: {"route": "about-us"} [HTTP 200 route.deleted] or {"route": "guides", "force": true} [HTTP 200 route.deleted]',
         'success_response' => [
             'status' => 200,
             'code' => 'route.deleted',
@@ -136,14 +135,14 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be an existing route'
             ],
             'menu' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'boolean',
                 'description' => 'Whether to show menu (header). At least one of menu/footer required.',
                 'example' => 'false',
                 'validation' => 'Boolean (true/false)'
             ],
             'footer' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'boolean',
                 'description' => 'Whether to show footer. At least one of menu/footer required.',
                 'example' => 'false',
@@ -157,7 +156,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setRouteLayout with body: {"route": "landing", "menu": false, "footer": false}',
+        'example_post' => 'POST /management/p/<projectId>/setRouteLayout with body: {"route": "landing", "menu": false, "footer": false} [HTTP 200 route.layout_updated]',
         'success_response' => [
             'status' => 200,
             'code' => 'route.layout_updated',
@@ -205,13 +204,13 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be a JSON integer. A string, a float or a negative number is refused — 1.5 and "0" are both rejected, not coerced. Patch or append accepts 0 through the current length; remove accepts 0 through length-1.'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}}',
-        'example_installation_help' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "command-reference", "resolver": {"endpoint": "installation:help", "expose": {"commands": "data.commands"}, "delivery": "server", "cacheTTL": 300}}. Omit inputs.command for all commands or supply a command name to read its data. Inside the installation this reads the public help response in process and uses the resolver cache.',
-        'example_array' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": [{"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}, {"endpoint": "@books-api/get-chapters", "inputs": {"id": "param:id"}, "expose": {"chapters": "data.chapters"}, "cacheTTL": 60}]} (replaces the whole entry with several resolvers, which run in parallel)',
-        'example_patch_slot' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "expose": {"book": "data"}}, "index": 0} (patches the first resolver and leaves the others alone)',
-        'example_append' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-chapters", "expose": {"chapters": "data"}}, "index": 2} (appends a resolver: index must equal the current length)',
-        'example_remove' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "index": 1} (removes one resolver, shrinking the array)',
-        'example_clear' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id"} (clears every resolver on the route)',
+        'example_post' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}} [HTTP 200 resolver.saved]',
+        'example_installation_help' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "command-reference", "resolver": {"endpoint": "installation:help", "expose": {"commands": "data.commands"}, "delivery": "server", "cacheTTL": 300}}. Omit inputs.command for all commands or supply a command name to read its data. Inside the installation this reads the public help response in process and uses the resolver cache. [HTTP 200 resolver.saved]',
+        'example_array' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": [{"endpoint": "@books-api/get-book", "inputs": {"id": "param:id"}, "expose": {"book": "data"}, "cacheTTL": 3600}, {"endpoint": "@books-api/get-chapters", "inputs": {"id": "param:id"}, "expose": {"chapters": "data.chapters"}, "cacheTTL": 60}]} (replaces the whole entry with several resolvers, which run in parallel) [HTTP 200 resolver.saved]',
+        'example_patch_slot' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-book", "expose": {"book": "data"}}, "index": 0} (patches the first resolver and leaves the others alone) [HTTP 200 resolver.saved]',
+        'example_append' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "resolver": {"endpoint": "@books-api/get-chapters", "expose": {"chapters": "data"}}, "index": 2} (appends a resolver: index must equal the current length) [HTTP 200 resolver.saved]',
+        'example_remove' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id", "index": 1} (removes one resolver, shrinking the array) [HTTP 200 resolver.removed]',
+        'example_clear' => 'POST /management/p/<projectId>/setRouteResolver with body: {"route": "book/:id"} (clears every resolver on the route) [HTTP 200 resolver.cleared]',
         'success_response' => [
             'status' => 200,
             'code' => 'resolver.saved',
@@ -228,7 +227,8 @@ $GLOBALS['__help_commands'] = [
                 ],
                 'mode' => 'replace_all_scalar | replace_all_array | patch | append',
                 'index' => 'the index that was targeted, or null when the whole entry was replaced'
-            ]
+            ],
+            'note' => '200 resolver.cleared: Every resolver was removed from the route. 200 resolver.unchanged: A clear was requested but the route had no resolver attached — the idempotent no-op. 200 resolver.removed: The resolver at index was removed and the array shrank. data.removedIndex echoes the slot.'
         ],
         'error_responses' => [
             '400.validation.required' => 'The route parameter is missing, empty, or neither a string nor a number.',
@@ -237,9 +237,6 @@ $GLOBALS['__help_commands'] = [
             '400.validation.conflict' => 'An array resolver was combined with index. Pass a single resolver object with index to patch one slot, or an array with no index to replace the whole entry.',
             '400.resolver.index_out_of_range' => 'index targets a slot that does not exist: past the end when patching or appending (append must equal the current length), or at/past the end when removing. data.currentLength reports the length the caller should have used.',
             '400.validation.invalid' => 'Top-level resolver fields (kind, endpoint, buildEndpoint, inputs, expose, delivery, cacheTTL, onMiss, provider, callback_url) are refused even when resolver is present. Each misplaced_field error names a field to put inside resolver. For errors inside resolver, errors[] carries a field path re-pathed to resolver[N].x.y plus a resolverIndex, so each error maps back to one slot. Reasons include a missing or unregistered endpoint, an endpoint marked callableFrom="client", a kind outside the allowed set, a field that does not apply to the kind, a malformed inputs or expose name, a negative cacheTTL, an onMiss or delivery outside the allowed set, two resolvers exposing the same flat template variable (reason "collision"), and an array that mixes data with side-effect kinds (reason "mixed_kinds").',
-            '200.resolver.cleared' => 'Every resolver was removed from the route. A 200, not an error.',
-            '200.resolver.unchanged' => 'A clear was requested but the route had no resolver attached — the idempotent no-op. A 200, not an error.',
-            '200.resolver.removed' => 'The resolver at index was removed and the array shrank. data.removedIndex echoes the slot. A 200, not an error.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.operation_failed' => 'The resolver sidecar could not be written.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
@@ -280,7 +277,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Cast to an integer, which must be positive. A numeric string is accepted; 0, a negative number and a non-numeric string are refused.'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/cleanResolverCache with body: {} (housekeeping: expired entries past 30 days) or {"endpoint": "@books-api/get-book"} or {"apiId": "books-api"} or {"before": 1717900000} or {"all": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/cleanResolverCache with body: {} (housekeeping: expired entries past 30 days) [HTTP 200 cache.cleared] or {"endpoint": "@books-api/get-book"} [HTTP 200 cache.cleared] or {"apiId": "books-api"} [HTTP 200 cache.cleared] or {"before": 1717900000} [HTTP 200 cache.cleared] or {"all": true} [HTTP 200 cache.cleared]',
         'success_response' => [
             'status' => 200,
             'code' => 'cache.cleared',
@@ -340,7 +337,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Read with a boolean filter, so true/false, 1/0 and the strings "true"/"false"/"on"/"yes" are all accepted; anything else reads as false.'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/build with body: {"public": "www/public", "secure": "app", "space": "web"} or {"include_oauth_secrets": true}',
+        'example_post' => 'POST /management/p/<projectId>/build with body: {"public": "www/public", "secure": "app", "space": "web"} [HTTP 201 operation.success] or {"include_oauth_secrets": true} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -379,6 +376,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '400.validation.unsafe_param' => 'A structure contains an attribute the structure policy refuses.',
             '400.validation.invalid_type' => 'Parameter must be a string',
             '400.validation.invalid_format' => 'Invalid path format (check max depth and allowed characters)',
             '400.validation.shared_parent_folder' => 'The public and secure folders would overlap: one contains the other, they are the same folder, or they share a root directory. data.conflict names which (identical, secure_inside_public, public_inside_secure, shared_root).',
@@ -401,7 +399,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Returns the build of this project - manifest data, size, file count and completeness. Takes no parameters: there is one build or none.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getBuild',
+        'example_get' => 'GET /management/p/<projectId>/getBuild [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -457,7 +455,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Deletes the build of this project. Takes no parameters: there is one build or none.',
         'method' => 'DELETE',
         'parameters' => [],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteBuild with an empty body',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteBuild with an empty body [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -481,7 +479,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Streams the build of this project as a ZIP archive. Takes no parameters: there is one build or none.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/downloadBuild',
+        'example_get' => 'GET /management/p/<projectId>/downloadBuild [HTTP 200 application/zip]',
         'success_response' => [
             'status' => 200,
             'code' => 'binary',
@@ -505,8 +503,7 @@ $GLOBALS['__help_commands'] = [
             'start_date' => [
                 'type' => 'string',
                 'required' => false,
-                'description' => 'Filter from date (inclusive)',
-                'default' => '7 days ago',
+                'description' => 'Filter from date (inclusive). If omitted, starts seven days before today.',
                 'format' => 'YYYY-MM-DD',
                 'example' => '2025-12-01',
                 'ui_type' => 'date' // Renders date picker in admin UI
@@ -514,8 +511,7 @@ $GLOBALS['__help_commands'] = [
             'end_date' => [
                 'type' => 'string',
                 'required' => false,
-                'description' => 'Filter to date (inclusive)',
-                'default' => 'today',
+                'description' => 'Filter to date (inclusive). If omitted, ends today.',
                 'format' => 'YYYY-MM-DD',
                 'example' => '2025-12-14',
                 'ui_type' => 'date' // Renders date picker in admin UI
@@ -559,7 +555,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'true'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getCommandHistory?command=editStructure&status=success&limit=50',
+        'example_get' => 'GET /management/p/<projectId>/getCommandHistory?command=editStructure&status=success&limit=50 [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -622,12 +618,12 @@ $GLOBALS['__help_commands'] = [
             ],
             'confirm' => [
                 'type' => 'boolean',
-                'required' => true,
+                'required' => false,
                 'description' => 'Must be true to execute deletion. Without it, shows preview of what would be deleted.',
                 'example' => true
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/clearCommandHistory with body: {"before": "2025-12-01", "confirm": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/clearCommandHistory with body: {"before": "2025-12-01", "confirm": true} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -641,7 +637,8 @@ $GLOBALS['__help_commands'] = [
                     'space_freed_kb' => 156.4
                 ],
                 'before_date' => '2025-12-01'
-            ]
+            ],
+            'note' => '200 operation.preview: Preview: Add "confirm": true to execute deletion.'
         ],
         'preview_response' => [
             'status' => 200,
@@ -663,7 +660,6 @@ $GLOBALS['__help_commands'] = [
         'error_responses' => [
             '400.validation.missing_parameter' => 'Missing required parameter: before',
             '400.validation.invalid_date' => 'Invalid date format or future date',
-            '200.operation.preview' => 'Preview: Add "confirm": true to execute deletion.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
         'notes' => 'PROJECT-SCOPED: deletes only inside <secure>/logs/p/<projectId>/ for the project named by the URL marker, so clearing one project\'s history can never affect another\'s. Without confirm=true, returns a preview showing what would be deleted, plus stored_days listing every day the project holds. DELETION IS DAY-GRANULAR: history is stored one file per day and a whole day is removed at a time, and the day comes from the FILE NAME rather than from any record\'s own timestamp — editing a timestamp inside a file does not move that record to another day. A future "before" date is refused, and days are deleted strictly BEFORE the date given, so the day in progress cannot be cleared. Asks for the history category ON THAT PROJECT.'
@@ -681,7 +677,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must exist in assets/images/ and be a favicon-capable format: ico, png, svg, gif, jpg, jpeg, webp, avif'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/editFavicon with body: {"imageName": "logo.svg"}',
+        'example_post' => 'POST /management/p/<projectId>/editFavicon with body: {"imageName": "logo.svg"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -732,7 +728,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Max 200 chars, no null bytes'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/editTitle with body: {"route": "home", "lang": "en", "title": "Home - My Site"}',
+        'example_patch' => 'PATCH /management/p/<projectId>/editTitle with body: {"route": "home", "lang": "en", "title": "Home - My Site"} [HTTP 200 success.title_updated]',
         'success_response' => [
             'status' => 200,
             'code' => 'success.title_updated',
@@ -766,7 +762,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Returns all routes as both a nested structure and a flat list',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getRoutes',
+        'example_get' => 'GET /management/p/<projectId>/getRoutes [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -808,7 +804,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must parse as an absolute URL'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getSiteMap or GET /management/p/<projectId>/getSiteMap/text',
+        'example_get' => 'GET /management/p/<projectId>/getSiteMap [HTTP 200 operation.success] or GET /management/p/<projectId>/getSiteMap/text [HTTP 200 text/plain]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -912,7 +908,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'https://example.com'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setSiteMapConfig with body: {"excludedRoutes":["legal"],"customUrls":["https://example.com/landing"],"save":true}',
+        'example_post' => 'POST /management/p/<projectId>/setSiteMapConfig with body: {"excludedRoutes":["legal"],"customUrls":["https://example.com/landing"],"save":true} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -953,7 +949,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'The rule every page command shares: each segment letters, digits, hyphens and underscores, or ":" and a parameter name; an existing route; at most 200 bytes; no "..", backslash or NUL byte. A special page (404, 500, 403, 401) carries no social tags and is refused.'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getSocialPreview?route=about-us or GET /management/p/<projectId>/getSocialPreview',
+        'example_get' => 'GET /management/p/<projectId>/getSocialPreview?route=about-us [HTTP 200 operation.success] or GET /management/p/<projectId>/getSocialPreview [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1049,21 +1045,21 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Each key one of the project\'s languages; each territory one of that language\'s territories in Unicode CLDR (written in capitals), the list getSocialPreview answers as territories.<lang>.codes: French takes FR, BE or CA, never AR; a language CLDR gives none (Esperanto) takes none'
             ],
             'description' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
-                'description' => 'Page only, with lang: the page\'s description in that language (the key page.descriptions.<route>), for <meta name="description"> and og:description. It takes the title\'s placeholders ({{param:NAME}}, {{resolved:NAME}}). Empty removes it.',
+                'description' => 'Page only. Required with lang. This is the page\'s description in that language (the key page.descriptions.<route>), for <meta name="description"> and og:description. It takes the title\'s placeholders ({{param:NAME}}, {{resolved:NAME}}). Empty removes it.',
                 'example' => 'Who we are and what we make.',
                 'validation' => 'At most 500 characters'
             ],
             'lang' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'The language of description; required with it, refused without it.',
                 'example' => 'en',
                 'validation' => 'One of the project\'s languages (getLangList returns them)'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setSocialPreview with body: {"picture": "images/banner.png", "xAccount": "@example", "themeColor": "#336699", "locales": {"en": "GB", "fr": "FR"}} (the site) or {"route": "about-us", "cardType": "large", "description": "Who we are and what we make.", "lang": "en"} (a page)',
+        'example_post' => 'POST /management/p/<projectId>/setSocialPreview with body: {"picture": "images/banner.png", "xAccount": "@example", "themeColor": "#336699", "locales": {"en": "GB", "fr": "FR"}} (the site) [HTTP 200 operation.success] or {"route": "about-us", "cardType": "large", "description": "Who we are and what we make.", "lang": "en"} (a page) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1081,6 +1077,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.project.required' => 'called without the /p/<projectId>/ marker',
             '400.validation.missing_field' => 'no value to write was sent',
             '400.validation.invalid_value' => 'a value the command refuses, named by errors[0].field: a picture not in Media, not an image or in SVG, a card type that is neither large nor small, an X account, a colour or a territory not shaped as one (reason invalid_value); a field this target does not hold, such as xAccount with a route or description without one, or lang without description (reason unknown_field)',
@@ -1103,7 +1100,7 @@ $GLOBALS['__help_commands'] = [
         'method' => 'GET',
         'url_structure' => '/management/p/<projectId>/analyzeReachability',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/analyzeReachability',
+        'example_get' => 'GET /management/p/<projectId>/analyzeReachability [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1141,7 +1138,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be one of: page, menu, footer, component'
             ],
             '{name}' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Name (required for page/component, optional for menu/footer). A page is named by its route path, nested and parameter routes included: guides/installation, products/:slug.',
                 'example' => 'home',
@@ -1155,7 +1152,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Either "showIds", "summary", or dot-notation number (0, 0.1, 0.1.2, etc.)'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getStructure/page/home or GET /management/p/<projectId>/getStructure/page/home/showIds or GET /management/p/<projectId>/getStructure/page/home/summary or GET /management/p/<projectId>/getStructure/page/home/0.2.1',
+        'example_get' => 'GET /management/p/<projectId>/getStructure/page/home [HTTP 200 operation.success] or GET /management/p/<projectId>/getStructure/page/home/showIds [HTTP 200 operation.success] or GET /management/p/<projectId>/getStructure/page/home/summary [HTTP 200 operation.success] or GET /management/p/<projectId>/getStructure/page/home/0.2.1 [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1195,21 +1192,21 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be one of: page, menu, footer, component'
             ],
             'name' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Name (required for page/component). A page is named by its route path, nested and parameter routes included: guides/installation, products/:slug.',
                 'example' => 'home',
                 'validation' => 'A page: each segment letters, digits, hyphens and underscores, or ":" and a parameter name (products/:slug); an existing route or a special page (404, 500, 403, 401); at most 200 bytes; no "..", backslash or NUL byte (the rule every page command shares). A component: a letter, then letters, digits, hyphens and underscores, up to 64 characters, never a path (the rule every component command shares, and the one a page places a component by).'
             ],
             'structure' => [
-                'required' => true,
+                'required' => 'conditional',
                 'type' => 'array/object',
-                'description' => 'JSON structure. Full replacement if no nodeId, single node if nodeId provided. A page tag can declare a repeat over a resolver collection. Not required for action=delete.',
+                'description' => 'JSON structure. Full replacement if no nodeId, single node if nodeId provided. A page tag can declare a repeat over a resolver collection. A component node names the component in its component field. When rendered, its data object supplies matching keys for the referenced component\'s {{name}} slots. Not required for action=delete.',
                 'example' => '{"tag": "h2", "children": [{"textKey": "title"}]}',
                 'validation' => 'Must be valid JSON, max 10,000 nodes, max 50 levels deep. A page tag takes repeat with from, as and an optional literal string key. The source starts with resolved:NAME or row:ALIAS.value and can take slash-separated names. Use ~1 for a slash and ~0 for a tilde. The alias starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. Do not reuse an enclosing alias. At most four nested repeats. Row placeholders can appear in raw text, title, alt, aria-label, link href and image src. An address takes a row value as the whole address, or as a whole path segment, query value or fragment after a fixed site-relative path or fixed HTTPS host. A fragment may also stand alone. A repeat can contain a component placement with a literal name. Its data must be valid at every place it reaches in the bound component tree. A component definition cannot declare a repeat. Generated policy blocks, data-state-list and a fixed id that would occur more than once are refused.'
             ],
             'nodeId' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Target node identifier for surgical edits (e.g., "0.2.1"). When provided, only that node is affected. Required with action delete, insertBefore or insertAfter.',
                 'example' => '0.2.1',
@@ -1225,7 +1222,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'notes' => 'A row provides value, key and position. A list key starts at 0 and position starts at 1. A referenced name that the route does not expose appears in data.warnings with route, node, from and message. A malformed repeat or an out-of-scope placeholder refuses the write. A missing selected key draws nothing. Use editStructure to author the repeat. The visual editor shows a single template.',
-        'example_patch' => 'PATCH /management/p/<projectId>/editStructure with body: {"type": "page", "name": "home", "structure": [{"tag": "h1", "children": [{"textKey": "home.title"}]}]} (the whole page) or {"type": "page", "name": "home", "nodeId": "0.2", "structure": {"tag": "p", "children": [{"textKey": "home.a"}]}} (one node) or {"type": "page", "name": "home", "nodeId": "0.2", "action": "delete"} (removes that node)',
+        'example_patch' => 'PATCH /management/p/<projectId>/editStructure with body: {"type": "page", "name": "home", "structure": [{"tag": "h1", "children": [{"textKey": "home.title"}]}]} (the whole page) [HTTP 200 operation.success] or {"type": "page", "name": "home", "nodeId": "0.2", "structure": {"tag": "p", "children": [{"textKey": "home.a"}]}} (one node) [HTTP 200 operation.success] or {"type": "page", "name": "home", "nodeId": "0.2", "action": "delete"} (removes that node) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1246,7 +1243,7 @@ $GLOBALS['__help_commands'] = [
             '400.operation.failed' => 'Node operation failed (e.g., node not found)',
             '404.route.not_found' => 'Page does not exist',
             '404.file.not_found' => 'Structure file not found',
-            '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
+            '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). For a page, the cap counts the JSON as stored, including indentation. data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'Failed to write structure file',
             '500.server.internal_error' => 'Failed to encode structure to JSON',
             '400.operation.denied' => 'Cannot delete component: used by other components. data.used_by_components names them.',
@@ -1276,7 +1273,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them), or the literal "default" — the mono-language translation file'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getTranslation/en',
+        'example_get' => 'GET /management/p/<projectId>/getTranslation/en [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1304,7 +1301,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Retrieves translations for all languages (mode-aware)',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getTranslations',
+        'example_get' => 'GET /management/p/<projectId>/getTranslations [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1362,8 +1359,8 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A list of dotted group names; refused without replace: true'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/setTranslationKeys with body: {"language": "en", "translations": {"home": {"title": "New Title"}}}',
-        'example_replace' => 'PATCH /management/p/<projectId>/setTranslationKeys with body: {"language": "en", "replace": true, "translations": {"site": {"name": "My Site"}}}',
+        'example_patch' => 'PATCH /management/p/<projectId>/setTranslationKeys with body: {"language": "en", "translations": {"home": {"title": "New Title"}}} [HTTP 200 operation.success]',
+        'example_replace' => 'PATCH /management/p/<projectId>/setTranslationKeys with body: {"language": "en", "replace": true, "translations": {"site": {"name": "My Site"}}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1410,7 +1407,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Each key must be a non-empty string'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteTranslationKeys with body: {"language": "en", "keys": ["home.old_key", "deprecated_section"]}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteTranslationKeys with body: {"language": "en", "keys": ["home.old_key", "deprecated_section"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1442,7 +1439,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Returns the project\'s languages, its default language, and whether it is multilingual',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getLangList',
+        'example_get' => 'GET /management/p/<projectId>/getLangList [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1468,7 +1465,7 @@ $GLOBALS['__help_commands'] = [
         'method' => 'GET',
         'url_structure' => '/management/getLanguageList',
         'parameters' => [],
-        'example_get' => 'GET /management/getLanguageList',
+        'example_get' => 'GET /management/getLanguageList [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1499,7 +1496,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'fr',
             ],
         ],
-        'example_get' => 'GET /management/listSiteTemplates?lang=fr',
+        'example_get' => 'GET /management/listSiteTemplates?lang=fr [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1521,7 +1518,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Scans all structures (pages, menu, footer, components) for lang-specific content. Use before removing a site\'s languages down to one with deleteLang.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/checkStructureMulti',
+        'example_get' => 'GET /management/p/<projectId>/checkStructureMulti [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1559,15 +1556,16 @@ $GLOBALS['__help_commands'] = [
         'method' => 'POST',
         'parameters' => [
             'code' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'The language to add. "lang" and "language" are accepted as other spellings; the first present wins, in the order code, lang, language. One of the three is required.',
                 'example' => 'es',
                 'validation' => 'A code in the installation\'s language list (getLanguageList returns it), and not already one of the project\'s languages',
                 'alias' => 'lang'
-            ]
+            ],
+            'language' => ['required' => 'conditional', 'type' => 'string', 'description' => 'An alternative spelling of code, required when code and lang are absent.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/addLang with body: {"code": "es"}',
+        'example_post' => 'POST /management/p/<projectId>/addLang with body: {"code": "es"} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -1612,7 +1610,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them); not the default language, and not the last one'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteLang with body: {"code": "es"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteLang with body: {"code": "es"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1648,8 +1646,8 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/cleanOrphanTranslations with body: {}',
-        'example_dry_run' => 'DELETE /management/p/<projectId>/cleanOrphanTranslations with body: {"dry_run": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/cleanOrphanTranslations with body: {} [HTTP 200 operation.success]',
+        'example_dry_run' => 'DELETE /management/p/<projectId>/cleanOrphanTranslations with body: {"dry_run": true} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1660,10 +1658,10 @@ $GLOBALS['__help_commands'] = [
                 'orphans_found' => 1,
                 'dry_run' => false,
                 'project' => 'test'
-            ]
+            ],
+            'note' => '200 operation.partial_success: Some files could not be deleted (errors array lists the failures); the rest succeeded.'
         ],
         'error_responses' => [
-            '200.operation.partial_success' => 'Some files could not be deleted (errors array lists the failures); the rest succeeded',
             '500.server.internal_error' => 'PROJECT_PATH or CONFIG not loaded, or glob failure'
         ],
         'notes' => 'Orphan = a `<lang>.json` file present on disk whose base name is NOT in CONFIG[LANGUAGES_SUPPORTED] (excluding default.json, which is always preserved). Safe to run on any project; idempotent (running twice is a no-op).'
@@ -1681,7 +1679,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'On a multilingual site, one of the project\'s languages (getLangList returns them); on a one-language site, a code in the installation\'s language list (getLanguageList returns it). Upper case is lowered first'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/setDefaultLang with body: {"lang": "fr"}',
+        'example_patch' => 'PATCH /management/p/<projectId>/setDefaultLang with body: {"lang": "fr"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1692,10 +1690,10 @@ $GLOBALS['__help_commands'] = [
                 'config_updated' => true,
                 'multilingual_enabled' => true,
                 'languages' => ['en', 'fr']
-            ]
+            ],
+            'note' => '200 operation.no_change: Language is already the default.'
         ],
         'error_responses' => [
-            '200.operation.no_change' => 'Language is already the default',
             '400.validation.required' => 'Missing lang parameter',
             '400.validation.invalid_format' => 'lang is not a string',
             '400.validation.unsupported_language' => 'On a one-language site: the code is not in the installation\'s language list (getLanguageList returns it)',
@@ -1723,7 +1721,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them), or the literal "default" — the mono-language translation file'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getTranslationKeys (keys only) or GET /management/p/<projectId>/getTranslationKeys/fr (with translation status)',
+        'example_get' => 'GET /management/p/<projectId>/getTranslationKeys (keys only) [HTTP 200 operation.success] or GET /management/p/<projectId>/getTranslationKeys/fr (with translation status) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1771,7 +1769,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them), or the literal "default" — the mono-language translation file'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/validateTranslations (all languages) or GET /management/p/<projectId>/validateTranslations/fr (specific)',
+        'example_get' => 'GET /management/p/<projectId>/validateTranslations (all languages) [HTTP 200 operation.success] or GET /management/p/<projectId>/validateTranslations/fr (specific) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1820,7 +1818,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them), or the literal "default" — the mono-language translation file'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getUnusedTranslationKeys or GET /management/p/<projectId>/getUnusedTranslationKeys/en',
+        'example_get' => 'GET /management/p/<projectId>/getUnusedTranslationKeys [HTTP 200 operation.success] or GET /management/p/<projectId>/getUnusedTranslationKeys/en [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1864,7 +1862,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'One of the project\'s languages (getLangList returns them); not the literal "default"'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/analyzeTranslations or GET /management/p/<projectId>/analyzeTranslations/fr',
+        'example_get' => 'GET /management/p/<projectId>/analyzeTranslations [HTTP 200 operation.success] or GET /management/p/<projectId>/analyzeTranslations/fr [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -1903,25 +1901,25 @@ $GLOBALS['__help_commands'] = [
     ],
     
     'uploadAsset' => [
-        'description' => 'Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category\'s folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders.',
+        'description' => 'Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Send a multipart file, an HTTPS URL, or the name of a photo QuickSite ships for its site templates. A category\'s folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders.',
         'method' => 'POST',
         'content_type' => 'multipart/form-data or application/json',
         'parameters' => [
             'file' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'file',
                 'description' => 'File to upload (in multipart form data). Takes priority over url.',
                 'validation' => 'See size and type limits below'
             ],
             'url' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
-                'description' => 'HTTPS URL to download the file from. Used if no file is uploaded. The address\'s certificate is always checked: against the list php.ini names (curl.cainfo, else openssl.cafile), else the system\'s own.',
+                'description' => 'HTTPS URL to download the file from. Used if no file is uploaded. Each HTTPS transfer has a 30-second limit, including each redirect hop. The address\'s certificate is always checked: against the list php.ini names (curl.cainfo, else openssl.cafile), else the system\'s own.',
                 'example' => 'https://example.com/image.png',
                 'validation' => 'Must be HTTPS. Max 2048 characters.'
             ],
             'templatePhoto' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'The file name of a photo QuickSite ships for its site templates, in <secure>/admin/workflows/templates/photos/. It is copied from that folder, with no network, then checked as any upload. A site template\'s run sends it. Not with file or url. When the project\'s images already hold the same photo under that name, nothing is added (200, reused: true). For SVG, the stored file is compared with the sanitized shipped SVG.',
                 'example' => 'trades-job.webp',
@@ -1958,7 +1956,7 @@ $GLOBALS['__help_commands'] = [
             'videos' => 'mp4, webm, ogv',
             'note' => 'The shipped extensions. An operator can replace a category\'s list in <secure>/management/config/import-policy.php.'
         ],
-        'example_post' => 'POST /management/p/<projectId>/uploadAsset (multipart/form-data, the file in the field "file") or POST /management/p/<projectId>/uploadAsset with body: {"url": "https://example.com/photo.jpg"} or {"templatePhoto": "trades-job.webp"}',
+        'example_post' => 'POST /management/p/<projectId>/uploadAsset (multipart/form-data, the file in the field "file") [HTTP 201 operation.success] or POST /management/p/<projectId>/uploadAsset with body: {"url": "https://example.com/photo.jpg"} [HTTP 201 operation.success] or {"templatePhoto": "trades-job.webp"} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -2007,22 +2005,22 @@ $GLOBALS['__help_commands'] = [
         'method' => 'DELETE',
         'parameters' => [
             'filename' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
-                'description' => 'Single filename to delete (use filename OR filenames, not both)',
+                'description' => 'Required in single-file mode. When filenames is also sent, the batch takes precedence.',
                 'example' => 'logo.png',
                 'validation' => 'Must exist in auto-detected category folder'
             ],
             'filenames' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'array',
-                'description' => 'Array of filenames to delete in batch (max 50)',
+                'description' => 'Required in batch mode. Send a nonempty array of at most 50 filenames.',
                 'example' => '["logo.png", "banner.jpg", "icon.svg"]',
                 'validation' => 'Each filename validated individually'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteAsset with body: {"filename": "logo.png"}',
-        'example_batch' => 'DELETE /management/p/<projectId>/deleteAsset with body: {"filenames": ["logo.png", "banner.png"]}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteAsset with body: {"filename": "logo.png"} [HTTP 200 operation.success]',
+        'example_batch' => 'DELETE /management/p/<projectId>/deleteAsset with body: {"filenames": ["logo.png", "banner.png"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2030,7 +2028,8 @@ $GLOBALS['__help_commands'] = [
             'data' => [
                 'filename' => 'logo.png',
                 'category' => 'images'
-            ]
+            ],
+            'note' => '207 operation.partial_success: Batch mode: some files were deleted and some not. data.failed names those that stayed, each with its error, and errors lists them; the deletions that did happen stay.'
         ],
         'error_responses' => [
             '400.validation.invalid_params' => 'Both filename and filenames provided',
@@ -2042,8 +2041,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_value' => 'The filenames array must not be empty.',
             '400.validation.missing_field' => 'Neither filename nor filenames was supplied (single delete needs filename; bulk delete needs filenames).',
             '500.server.file_write_failed' => 'The file was deleted (batch: every file in data.deleted), but the asset list or the project\'s favicon setting could not be saved, so it still names it. data is the success answer\'s, filename and category (batch: deleted, failed, total_deleted, total_failed), and not_saved: asset_list, favicon or both.',
-            '400.validation.invalid_format' => 'The filename fails the check (path characters, or a name the asset rules refuse), or its extension is not one this install recognises. The message says which; data names the filename.',
-            '207.operation.partial_success' => 'Batch mode: some files were deleted and some not. data.failed names those that stayed, each with its error, and errors lists them; the deletions that did happen stay.'
+            '400.validation.invalid_format' => 'The filename fails the check (path characters, or a name the asset rules refuse), or its extension is not one this install recognises. The message says which; data names the filename.'
         ],
         'notes' => 'Category is auto-detected from file extension. Supports batch deletion with filenames array (max 50). In batch mode data holds deleted, failed, total_deleted and total_failed. A batch that deleted every file answers 200, one that deleted only some answers 207 operation.partial_success, and one that deleted none answers 500 server.file_delete_failed if every file failed at deletion or 400 otherwise, with data.failed in either case. The asset list (a file\'s description, alt text and star) is saved only when it has an entry for a deleted file, and the favicon setting is cleared when it names a deleted image; when either write fails, the files stay deleted and the answer is 500 server.file_write_failed, its not_saved naming which.'
     ],
@@ -2061,7 +2059,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'If provided, must be one of: images, font, audio, videos'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/listAssets (all) or GET /management/p/<projectId>/listAssets/images (filtered)',
+        'example_get' => 'GET /management/p/<projectId>/listAssets (all) [HTTP 200 operation.success] or GET /management/p/<projectId>/listAssets/images (filtered) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2143,7 +2141,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => true
             ]
         ],
-        'example_request' => 'POST /management/p/<projectId>/editAsset with body: {"filename": "old-logo.png", "newFilename": "company-logo", "description": "Main company logo", "alt": "Company logo"}',
+        'example_request' => 'POST /management/p/<projectId>/editAsset with body: {"filename": "old-logo.png", "newFilename": "company-logo", "description": "Main company logo", "alt": "Company logo"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2188,7 +2186,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Retrieves the content of the main SCSS/CSS file',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getStyles',
+        'example_get' => 'GET /management/p/<projectId>/getStyles [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2227,7 +2225,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => false
             ]
         ],
-        'example_put' => 'PUT /management/p/<projectId>/editStyles with body: {"content": "body { margin: 0; }"} or {"css": "body { margin: 0; }"}',
+        'example_put' => 'PUT /management/p/<projectId>/editStyles with body: {"content": "body { margin: 0; }"} [HTTP 200 operation.success] or {"css": "body { margin: 0; }"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2252,7 +2250,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_type' => 'The content parameter must be a string.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'A nonempty stylesheet without variables in :root or [data-theme="dark"] keeps the current palette by default. Variables in either scope make the submitted palette authoritative. Set preservePalette to false for an exact replacement. Empty or whitespace-only content empties the stylesheet. The response includes palette_preserved and backup_content, and the size and scan apply to the stored CSS. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses.'
+        'notes' => 'A nonempty stylesheet without variables in :root or [data-theme="dark"] keeps the current palette, including variables written by setRootVariables, by default. Variables in either scope make the submitted palette authoritative. Set preservePalette to false for an exact replacement. Empty or whitespace-only content empties the stylesheet. The response includes palette_preserved and backup_content, and the size and scan apply to the stored CSS. Max size: 512 KB. File locking prevents concurrent writes. THE STYLESHEET SCAN — run by every command that writes CSS into a stylesheet (editStyles, setStyleRule, setKeyframes, setRootVariables, injectSnippetCss) and by importProject on every .css entry: with comments removed and CSS escapes decoded, the text may not hold a javascript: or vbscript: URL, expression(, behavior: (scroll-behavior is fine), -moz-binding:, a data:text/html URI, an @import of another host or of a scheme (a relative @import is fine), or an HTML script or style tag; and its raw bytes may not open a PHP block (<?php, <?=, or <? followed by whitespace or the end of the text), which an import refuses.'
     ],
     
     // ==========================================================================
@@ -2272,7 +2270,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => 'light'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getRootVariables',
+        'example_get' => 'GET /management/p/<projectId>/getRootVariables [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2315,7 +2313,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => 'light'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/setRootVariables with body: {"variables": {"--color-primary": "#ff6600"}}',
+        'example_patch' => 'PATCH /management/p/<projectId>/setRootVariables with body: {"variables": {"--color-primary": "#ff6600"}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2376,7 +2374,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A JSON boolean, or the strings "true" / "false". Any other value — including 1 and 0 — is refused.'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setThemeMode with body: {"enabled": true, "default": "dark", "userToggle": true} or {"default": "system"} to change one setting only',
+        'example_post' => 'POST /management/p/<projectId>/setThemeMode with body: {"enabled": true, "default": "dark", "userToggle": true} [HTTP 200 operation.success] or {"default": "system"} to change one setting only [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2410,7 +2408,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists all CSS selectors in the stylesheet, organized by global and media query scopes',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listStyleRules',
+        'example_get' => 'GET /management/p/<projectId>/listStyleRules [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2463,7 +2461,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '(max-width: 768px)'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getStyleRule/.btn-primary or GET /management/p/<projectId>/getStyleRule/.hero/(max-width%3A%20768px)',
+        'example_get' => 'GET /management/p/<projectId>/getStyleRule/.btn-primary [HTTP 200 operation.success] or GET /management/p/<projectId>/getStyleRule/.hero/(max-width%3A%20768px) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2497,14 +2495,14 @@ $GLOBALS['__help_commands'] = [
                 'required' => 'conditional',
                 'type' => 'string|object',
                 'ui_type' => 'textarea',
-                'description' => 'CSS declarations, as a string or as an object of property => value. They are merged into the rule: a property sent replaces that property, and the rule\'s other properties stay. Property names compare without case (COLOR replaces color); a custom property (--name) keeps its case. To delete one, list it in removeProperties. Always sent; it may be an empty string when removeProperties is provided.',
+                'description' => 'CSS declarations, as a string or as an object of property => value. They are merged into the rule: a property sent replaces that property, and the rule\'s other properties stay. Property names compare without case (COLOR replaces color); a custom property (--name) keeps its case. To delete one, list it in removeProperties. Required unless removeProperties lists at least one property.',
                 'example' => 'background: #fff; padding: 10px;',
                 'validation' => 'Each declaration is property: value, and every quote, comment and bracket it opens is closed. An object\'s values are strings or numbers. The declarations pass the stylesheet scan (see editStyles).'
             ],
             'removeProperties' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'array',
-                'description' => 'Array of property names to remove from the rule, compared as styles compares them (without case, a custom property with it). If all properties are removed, the entire rule is deleted.',
+                'description' => 'Required when styles is omitted or empty. The array lists property names compared as styles compares them (without case, a custom property with it). If all properties are removed, the entire rule is deleted.',
                 'example' => '["margin", "padding", "border"]',
                 'validation' => 'An array of strings'
             ],
@@ -2516,8 +2514,8 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Letters, digits and - _ ( ) : , . / < > = + *, with whitespace only between words, and never < directly followed by /. Range syntax and ratios are fine: (width >= 600px), (min-aspect-ratio: 16/9)'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/setStyleRule with body: {"selector": ".btn-custom", "styles": {"background": "#007bff", "color": "white"}}',
-        'example_remove' => 'PATCH /management/p/<projectId>/setStyleRule with body: {"selector": ".btn-custom", "styles": "", "removeProperties": ["margin", "padding"]}',
+        'example_patch' => 'PATCH /management/p/<projectId>/setStyleRule with body: {"selector": ".btn-custom", "styles": {"background": "#007bff", "color": "white"}} [HTTP 200 operation.success]',
+        'example_remove' => 'PATCH /management/p/<projectId>/setStyleRule with body: {"selector": ".btn-custom", "removeProperties": ["color"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2530,7 +2528,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
-            '400.validation.required' => 'Missing selector (a selector that is not a string reads as missing), or no styles parameter',
+            '400.validation.required' => 'Missing selector (a selector that is not a string reads as missing), or no styles without a valid nonempty removeProperties list',
             '400.validation.invalid_format' => 'The selector is empty; the styles are empty and removeProperties is not provided; or the styles are not CSS declarations — errors[0].reason is unclosed_quote, unclosed_comment, unclosed_bracket or not_a_declaration',
             '400.validation.invalid_type' => 'styles is neither a string nor an object whose values are strings or numbers, mediaQuery is not a string, or removeProperties is not an array of strings; errors[0].field names it',
             '400.validation.security' => 'The selector, the styles, the media query or the rule as it will be written fails the stylesheet scan (see editStyles) — errors[0].field and errors[0].pattern say where and what — or one of the three holds { or }',
@@ -2561,7 +2559,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '(max-width: 768px)'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteStyleRule with body: {"selector": ".unused-class"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteStyleRule with body: {"selector": ".unused-class"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2587,7 +2585,7 @@ $GLOBALS['__help_commands'] = [
         'method' => 'GET',
         'url_structure' => '/management/p/<projectId>/listKeyframes',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listKeyframes',
+        'example_get' => 'GET /management/p/<projectId>/listKeyframes [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2620,7 +2618,7 @@ $GLOBALS['__help_commands'] = [
         'method' => 'GET',
         'url_structure' => '/management/p/<projectId>/getAnimatedSelectors',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getAnimatedSelectors',
+        'example_get' => 'GET /management/p/<projectId>/getAnimatedSelectors [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2690,7 +2688,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'fadeIn'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getKeyframes (all) or GET /management/p/<projectId>/getKeyframes/fadeIn (specific)',
+        'example_get' => 'GET /management/p/<projectId>/getKeyframes (all) [HTTP 200 operation.success] or GET /management/p/<projectId>/getKeyframes/fadeIn (specific) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2738,8 +2736,8 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/setKeyframes with body: {"name": "bounce", "frames": {"0%, 100%": "transform: translateY(0);", "50%": "transform: translateY(-20px);"}}',
-        'example_no_overwrite' => 'PATCH /management/p/<projectId>/setKeyframes with body: {"name": "newAnim", "frames": {"from": "opacity: 0;", "to": "opacity: 1;"}, "allowOverwrite": false}',
+        'example_patch' => 'PATCH /management/p/<projectId>/setKeyframes with body: {"name": "bounce", "frames": {"0%, 100%": "transform: translateY(0);", "50%": "transform: translateY(-20px);"}} [HTTP 200 operation.success]',
+        'example_no_overwrite' => 'PATCH /management/p/<projectId>/setKeyframes with body: {"name": "newAnim", "frames": {"from": "opacity: 0;", "to": "opacity: 1;"}, "allowOverwrite": false} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2776,7 +2774,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'fadeIn'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteKeyframes with body: {"name": "fadeIn"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteKeyframes with body: {"name": "fadeIn"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2808,7 +2806,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'addRoute'
             ]
         ],
-        'example_get' => 'GET /management/help (all commands) or GET /management/help/addRoute (specific)',
+        'example_get' => 'GET /management/help (all commands) [HTTP 200 operation.success] or GET /management/help/addRoute (specific) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2840,7 +2838,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists all reusable JSON components with metadata. Shows available slots (placeholders), typed variables, and component dependencies.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listComponents',
+        'example_get' => 'GET /management/p/<projectId>/listComponents [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -2906,7 +2904,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Component name (filename without .json extension)'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getComponent?name=footer-link',
+        'example_get' => 'GET /management/p/<projectId>/getComponent?name=footer-link [HTTP 200 components.get_success]',
         'success_response' => [
             'status' => 200,
             'code' => 'components.get_success',
@@ -2963,19 +2961,19 @@ $GLOBALS['__help_commands'] = [
         'method' => 'GET',
         'parameters' => [
             '{component}' => [
-                'required' => true,
+                'required' => 'conditional',
                 'type' => 'string',
-                'description' => 'Component name to search for (URL segment)',
+                'description' => 'Component name to search for (URL segment). Required unless the component query parameter is supplied.',
                 'example' => 'menu-card'
             ],
             'component' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
-                'description' => 'Component name to search for, as a parameter instead of a URL segment. The URL segment wins when both are present.',
+                'description' => 'Component name to search for, as a parameter instead of a URL segment. Required when the URL segment is absent. The URL segment wins when both are present.',
                 'example' => 'menu-card'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/findComponentUsages/menu-card',
+        'example_get' => 'GET /management/p/<projectId>/findComponentUsages/menu-card [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3041,7 +3039,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A component: a letter, then letters, digits, hyphens and underscores, up to 64 characters, never a path (the rule every component command shares, and the one a page places a component by).'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/renameComponent with body: {"oldName": "menu-card", "newName": "nav-card"}',
+        'example_post' => 'POST /management/p/<projectId>/renameComponent with body: {"oldName": "menu-card", "newName": "nav-card"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3088,7 +3086,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A letter, then letters, digits, hyphens and underscores, up to 64 characters, never a path'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteComponent with body: {"name": "menu-card"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteComponent with body: {"name": "menu-card"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3134,7 +3132,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A component: a letter, then letters, digits, hyphens and underscores, up to 64 characters, never a path (the rule every component command shares, and the one a page places a component by).'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/duplicateComponent with body: {"source": "menu-card", "name": "menu-card-v2"}',
+        'example_post' => 'POST /management/p/<projectId>/duplicateComponent with body: {"source": "menu-card", "name": "menu-card-v2"} [HTTP 201 operation.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.created',
@@ -3166,7 +3164,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists all JSON page structures with metadata. Shows route status and components used.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listPages',
+        'example_get' => 'GET /management/p/<projectId>/listPages [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3235,7 +3233,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'before'
             ]
         ],
-        'example_patch' => 'PATCH /management/p/<projectId>/moveNode with body: {"type": "page", "name": "home", "sourceNodeId": "0.2.1", "targetNodeId": "0.3", "position": "after"}',
+        'example_patch' => 'PATCH /management/p/<projectId>/moveNode with body: {"type": "page", "name": "home", "sourceNodeId": "0.2.1", "targetNodeId": "0.3", "position": "after"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3301,7 +3299,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteNode with body: {"type": "page", "name": "home", "nodeId": "0.2.1"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteNode with body: {"type": "page", "name": "home", "nodeId": "0.2.1"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3396,9 +3394,9 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'home.greeting'
             ],
             'textValue' => [
-                'required' => 'conditional',
+                'required' => false,
                 'type' => 'string',
-                'description' => 'For nodeKind=text + textRaw=true: the literal text. Stored as the new node\'s textKey = "__RAW__"+textValue (rendered verbatim, no translation lookup).',
+                'description' => 'For nodeKind=text + textRaw=true: the literal text, empty when omitted. Stored as the new node\'s textKey = "__RAW__"+textValue (rendered verbatim, no translation lookup).',
                 'example' => 'Hello world'
             ],
             'textRaw' => [
@@ -3409,7 +3407,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addNode with body: {"type":"page","name":"home","targetNodeId":"0.2","position":"after","tag":"a","params":{"href":"/contact","class":"btn"}} (a tag) or {"type":"page","name":"home","targetNodeId":"0.2","position":"inside-end","nodeKind":"text","textRaw":true,"textValue":" — "} (raw text) or {"type":"page","name":"home","targetNodeId":"0.2","position":"inside","nodeKind":"text","textKey":"home.greeting"} (a translation key)',
+        'example_post' => 'POST /management/p/<projectId>/addNode with body: {"type":"page","name":"home","targetNodeId":"0.2","position":"after","tag":"a","params":{"href":"/contact","class":"btn"}} (a tag) [HTTP 200 operation.success] or {"type":"page","name":"home","targetNodeId":"0.2","position":"inside-end","nodeKind":"text","textRaw":true,"textValue":" — "} (raw text) [HTTP 200 operation.success] or {"type":"page","name":"home","targetNodeId":"0.2","position":"inside","nodeKind":"text","textKey":"home.greeting"} (a translation key) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3496,7 +3494,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'inside'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addComplexElement with body: {"kind": "list", "config": {"tag": "ul", "items": [{"labelKey": "menu.home"}, {"labelKey": "menu.about"}]}, "structType": "page", "pageName": "home", "targetNodeId": "0", "position": "inside"}',
+        'example_post' => 'POST /management/p/<projectId>/addComplexElement with body: {"kind": "list", "config": {"tag": "ul", "items": [{"labelKey": "menu.home"}, {"labelKey": "menu.about"}]}, "structType": "page", "pageName": "home", "targetNodeId": "0", "position": "inside"} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -3568,7 +3566,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'true'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/duplicateNode with body: {"type": "page", "name": "home", "nodeId": "0.2.1"}',
+        'example_post' => 'POST /management/p/<projectId>/duplicateNode with body: {"type": "page", "name": "home", "nodeId": "0.2.1"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3655,7 +3653,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'home.newKey'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/editNode with body: {"type": "page", "name": "home", "nodeId": "0.2", "addParams": {"class": "highlight"}, "removeParams": ["data-temp"]}',
+        'example_post' => 'POST /management/p/<projectId>/editNode with body: {"type": "page", "name": "home", "nodeId": "0.2", "addParams": {"class": "highlight"}, "removeParams": ["data-temp"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3719,9 +3717,9 @@ $GLOBALS['__help_commands'] = [
                 'example' => '0.2'
             ],
             'position' => [
-                'required' => true,
+                'required' => false,
                 'type' => 'string',
-                'description' => 'Where to insert: before, after, or inside (the component becomes the target\'s first child); forced to inside when targetNodeId is "root". Inside a target that cannot hold children (a component call, a text node, or a void element such as img, input or br) is refused with 400 operation.failed.',
+                'description' => 'Where to insert: before, after (the default), or inside (the component becomes the target\'s first child); forced to inside when targetNodeId is "root". Inside a target that cannot hold children (a component call, a text node, or a void element such as img, input or br) is refused with 400 operation.failed.',
                 'example' => 'after'
             ],
             'component' => [
@@ -3743,7 +3741,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '{"class": "featured", "aria-label": "Primary navigation"}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addComponentToNode with body: {"type": "page", "name": "home", "targetNodeId": "0.2", "position": "after", "component": "menu-card", "data": {"href": "/about"}}',
+        'example_post' => 'POST /management/p/<projectId>/addComponentToNode with body: {"type": "page", "name": "home", "targetNodeId": "0.2", "position": "after", "component": "menu-card", "data": {"href": "/about"}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3778,6 +3776,8 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.file_write_failed' => 'The translation file could not be written.',
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.required' => 'Missing required parameter',
             '400.validation.invalid_value' => 'Invalid type or position.',
             '400.operation.failed' => 'Inside (or at "root") a target that cannot hold children — a component call, a text node, or a void element such as img, input or br: "The target node is an img element, which cannot hold children" (at "root": "The structure root is …").',
@@ -3820,13 +3820,13 @@ $GLOBALS['__help_commands'] = [
                 'example' => '0.2'
             ],
             'data' => [
-                'required' => true,
+                'required' => false,
                 'type' => 'object',
-                'description' => 'Updated parameters, or row bindings to text, addresses and enum choices in a page repeat',
+                'description' => 'Updated parameters, or row bindings to text, addresses and enum choices in a page repeat. Omit data to leave all bindings unchanged.',
                 'example' => '{"href": "/new-target", "style": "primary"}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/editComponentToNode with body: {"type": "page", "name": "home", "nodeId": "0.2", "data": {"href": "/contact"}}',
+        'example_post' => 'POST /management/p/<projectId>/editComponentToNode with body: {"type": "page", "name": "home", "nodeId": "0.2", "data": {"href": "/contact"}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3904,7 +3904,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be "redirect" or "internal"'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/createAlias with body: {"alias": "/old-home", "target": "/home", "type": "redirect"}',
+        'example_post' => 'POST /management/p/<projectId>/createAlias with body: {"alias": "/old-home", "target": "/home", "type": "redirect"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3939,7 +3939,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '/old-page'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteAlias with body: {"alias": "/old-home"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteAlias with body: {"alias": "/old-home"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -3966,7 +3966,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists all URL redirect aliases with their targets and types.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listAliases',
+        'example_get' => 'GET /management/p/<projectId>/listAliases [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4002,7 +4002,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists the CALLER\'s projects with metadata (id, name, routes, languages, size). The projects are those the user interface answers for the caller, whatever their role in each - there is no all-projects view.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/listProjects',
+        'example_get' => 'GET /management/listProjects [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4055,8 +4055,7 @@ $GLOBALS['__help_commands'] = [
             'language' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'The project\'s first language, which becomes its default',
-                'default' => 'The installation\'s default language (getLanguageList returns it)',
+                'description' => 'The project\'s first language, which becomes its default. If omitted, uses the installation\'s default language (getLanguageList returns it).',
                 'validation' => 'A code in the installation\'s language list (getLanguageList returns it)'
             ],
             'switch_to' => [
@@ -4066,7 +4065,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_post' => 'POST /management/createProject with body: {"name": "My Website", "language": "en", "switch_to": true}',
+        'example_post' => 'POST /management/createProject with body: {"name": "My Website", "language": "en", "switch_to": true} [HTTP 201 resource.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'resource.created',
@@ -4104,9 +4103,8 @@ $GLOBALS['__help_commands'] = [
             'name' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'The clone\'s name. Two projects may share a name.',
+                'description' => 'The clone\'s name. Two projects may share a name. If omitted, uses the source\'s name or its id when it has no name.',
                 'example' => 'My Website (copy)',
-                'default' => 'The source\'s name (its id when it has none)',
                 'validation' => '1 to 60 characters once trimmed: free text, accents and spaces welcome, no control character'
             ],
             'source' => [
@@ -4124,7 +4122,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Read with a boolean filter, so true/false, 1/0 and the strings "true"/"false"/"on"/"yes" are all accepted; anything else reads as false.'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/cloneProject with body: {"name": "My Website (copy)"} or {"name": "My Website (copy)", "switch_to": true}',
+        'example_post' => 'POST /management/p/<projectId>/cloneProject with body: {"name": "My Website (copy)"} [HTTP 201 resource.created] or {"name": "My Website (copy)", "switch_to": true} [HTTP 201 resource.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'resource.created',
@@ -4142,6 +4140,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '413.validation.size_limit_exceeded' => 'The copied cookie policy or its settings would exceed the file size cap.',
             '400.project.required' => 'No project targeted — use /management/p/<projectId>/cloneProject.',
             '403.auth.forbidden' => 'The caller is not granted project.data in the source project, or not granted projects.create: a clone is a new project',
             '400.project.mismatch' => 'A source in the request disagreed with the project in the URL.',
@@ -4172,7 +4171,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => '1 to 60 characters once trimmed: free text, accents and spaces welcome, no control character'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/renameProject with body: {"name": "My Website"}',
+        'example_post' => 'POST /management/p/<projectId>/renameProject with body: {"name": "My Website"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4216,7 +4215,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be true to proceed'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteProject with body: {"name": "<projectId>", "confirm": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteProject with body: {"name": "<projectId>", "confirm": true} [HTTP 200 resource.deleted]',
         'success_response' => [
             'status' => 200,
             'code' => 'resource.deleted',
@@ -4247,7 +4246,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Roster of the TARGET project: active members (rank-descending) plus the pending-invitations block. Users are referenced as {user_id, name} - the public display name and the opaque public id. The PRIVATE username never appears in membership output.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listMembers',
+        'example_get' => 'GET /management/p/<projectId>/listMembers [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4296,7 +4295,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Optional message shown to the invitee (control characters stripped, 500 chars max)'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/inviteMember with body: {"user_id": "usr_...", "role": "editor", "note": "Come help with the docs"}',
+        'example_post' => 'POST /management/p/<projectId>/inviteMember with body: {"user_id": "usr_...", "role": "editor", "note": "Come help with the docs"} [HTTP 201 resource.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'resource.created',
@@ -4336,7 +4335,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Invitee\'s user id'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/cancelInvitation with body: {"user_id": "usr_..."}',
+        'example_delete' => 'DELETE /management/p/<projectId>/cancelInvitation with body: {"user_id": "usr_..."} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4372,7 +4371,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'designer'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/changeMemberRole with body: {"user_id": "usr_...", "role": "designer"}',
+        'example_post' => 'POST /management/p/<projectId>/changeMemberRole with body: {"user_id": "usr_...", "role": "designer"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4417,7 +4416,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Optional reason shown to the removed user (control characters stripped, 500 chars max)'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/removeMember with body: {"user_id": "usr_...", "note": "project wrapped up"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/removeMember with body: {"user_id": "usr_...", "note": "project wrapped up"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4462,7 +4461,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => 'admin'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/transferOwnership with body: {"user_id": "usr_...", "confirm": true, "old_owner_role": "developer"}',
+        'example_post' => 'POST /management/p/<projectId>/transferOwnership with body: {"user_id": "usr_...", "confirm": true, "old_owner_role": "developer"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4523,7 +4522,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'The vouch - why this person (control characters stripped, 500 chars max)'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/proposeMember with body: {"user_id": "usr_...", "role": "editor", "note": "My colleague, who runs our content"}',
+        'example_post' => 'POST /management/p/<projectId>/proposeMember with body: {"user_id": "usr_...", "role": "editor", "note": "My colleague, who runs our content"} [HTTP 201 resource.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'resource.created',
@@ -4564,7 +4563,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'editor'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/approveJoinRequest with body: {"user_id": "usr_...", "role": "editor"}',
+        'example_post' => 'POST /management/p/<projectId>/approveJoinRequest with body: {"user_id": "usr_...", "role": "editor"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4610,7 +4609,7 @@ $GLOBALS['__help_commands'] = [
                 'description' => 'Why the request is refused (control characters stripped, 500 chars max)'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/denyJoinRequest with body: {"user_id": "usr_...", "note": "Team is full this quarter"}',
+        'example_post' => 'POST /management/p/<projectId>/denyJoinRequest with body: {"user_id": "usr_...", "note": "Team is full this quarter"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4641,7 +4640,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'open'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setJoinPolicy with body: {"policy": "open"}',
+        'example_post' => 'POST /management/p/<projectId>/setJoinPolicy with body: {"policy": "open"} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4672,7 +4671,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Reduced roster of the TARGET project for EVERY member rank: active members only, rank-descending - {user_id, name, role, rank, is_owner}. The pending invitations/requests block is deliberately absent (adjudication data stays admin/owner via listMembers). Exists so any member - viewer included - can see who is on the project with them.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getProjectRoster',
+        'example_get' => 'GET /management/p/<projectId>/getProjectRoster [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -4701,7 +4700,8 @@ $GLOBALS['__help_commands'] = [
             'name' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'Optional echo of the project in the URL marker. It does NOT select what gets exported - the marker does. A value that disagrees with the marker is refused with 400 project.mismatch. Accepts `project` as an alias.'
+                'description' => 'Optional echo of the project in the URL marker. It does NOT select what gets exported - the marker does. A value that disagrees with the marker is refused with 400 project.mismatch. Accepts `project` as an alias.',
+                'alias' => 'project'
             ],
             'include_public' => [
                 'required' => false,
@@ -4722,7 +4722,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/exportProject (streams the ZIP) or POST /management/p/<projectId>/exportProject with body: {"save": true, "include_public": false} (stores it, returns JSON)',
+        'example_post' => 'POST /management/p/<projectId>/exportProject (streams the ZIP) [HTTP 200 application/zip] or POST /management/p/<projectId>/exportProject with body: {"save": true, "include_public": false} (stores it, returns JSON) [HTTP 200 resource.exported]',
         'success_response' => [
             'status' => 200,
             'code' => 'resource.exported',
@@ -4772,8 +4772,7 @@ $GLOBALS['__help_commands'] = [
             'name' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'The new project\'s name. Two projects may share a name.',
-                'default' => 'The archive\'s name: the name in its config/project.json, else its project folder\'s name - each only when it follows the rule',
+                'description' => 'The new project\'s name. Two projects may share a name. If omitted, uses the name in the archive\'s config/project.json or the project folder\'s name, whichever first follows the naming rule.',
                 'validation' => '1 to 60 characters once trimmed: free text, accents and spaces welcome, no control character'
             ],
             'switch_to' => [
@@ -4783,7 +4782,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ]
         ],
-        'example_post' => 'POST /management/importProject (multipart/form-data with file)',
+        'example_post' => 'POST /management/importProject (multipart/form-data with file) [HTTP 201 resource.imported]',
         'success_response' => [
             'status' => 201,
             'code' => 'resource.imported',
@@ -4853,9 +4852,10 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => 'Export filename to download',
                 'example' => 'h4w8tn3ra_export_20250120_143022.zip'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
-        'example_get' => 'GET /management/p/<projectId>/downloadExport?file=<projectId>_export_20250120_143022.zip',
+        'example_get' => 'GET /management/p/<projectId>/downloadExport?file=<projectId>_export_20250120_143022.zip [HTTP 200 application/zip]',
         'success_response' => [
             'status' => 200,
             'code' => 'binary',
@@ -4895,8 +4895,8 @@ $GLOBALS['__help_commands'] = [
                 'example' => 5
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/backupProject',
-        'example_post_with_params' => 'POST /management/p/<projectId>/backupProject with body: {"max_backups": 3}',
+        'example_post' => 'POST /management/p/<projectId>/backupProject [HTTP 200 backup.created]',
+        'example_post_with_params' => 'POST /management/p/<projectId>/backupProject with body: {"max_backups": 3} [HTTP 200 backup.created]',
         'success_response' => [
             'status' => 200,
             'code' => 'backup.created',
@@ -4944,7 +4944,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'h4w8tn3ra'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/listBackups',
+        'example_get' => 'GET /management/p/<projectId>/listBackups [HTTP 200 backup.list_success]',
         'success_response' => [
             'status' => 200,
             'code' => 'backup.list_success',
@@ -4967,13 +4967,13 @@ $GLOBALS['__help_commands'] = [
                 'count' => 3,
                 'total_size' => 3703701,
                 'total_size_formatted' => '3.53 MB'
-            ]
+            ],
+            'note' => '200 backup.list_empty: No backups folder exists yet.'
         ],
         'error_responses' => [
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/listBackups',
             '400.project.mismatch' => 'A name in the request disagreed with the project in the URL',
             '404.project.not_found' => 'Project not found',
-            '200.backup.list_empty' => 'No backups folder exists yet.',
             '400.validation.invalid_format' => 'Invalid project name.'
         ],
         'notes' => 'Backup types, read from the folder name: "pre-restore" (the snapshot restoreBackup takes when create_backup is asked) and "manual" (every other, backupProject\'s). contents lists the items the backup holds (see backupProject).'
@@ -5009,7 +5009,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => false
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/restoreBackup with body: {"backup": "2026-01-03_14-30-00", "create_backup": true}',
+        'example_post' => 'POST /management/p/<projectId>/restoreBackup with body: {"backup": "2026-01-03_14-30-00", "create_backup": true} [HTTP 200 restore.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'restore.success',
@@ -5025,6 +5025,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The route or project configuration lock could not be taken.',
             '400.backup.name_required' => 'Backup name required',
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/restoreBackup',
             '400.project.mismatch' => 'The name in the body does not match the project in the URL marker',
@@ -5057,7 +5058,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'h4w8tn3ra'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteBackup?backup=2026-01-03_14-30-00',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteBackup?backup=2026-01-03_14-30-00 [HTTP 200 backup.deleted]',
         'success_response' => [
             'status' => 200,
             'code' => 'backup.deleted',
@@ -5098,7 +5099,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'h4w8tn3ra'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/clearExports with body: {"confirm": true}',
+        'example_delete' => 'DELETE /management/p/<projectId>/clearExports with body: {"confirm": true} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5109,12 +5110,12 @@ $GLOBALS['__help_commands'] = [
                 'failed_count' => 0,
                 'failed_files' => [],
                 'freed_space' => '15.5 MB'
-            ]
+            ],
+            'note' => '207 operation.partial_success: Some archives were deleted and some could not be removed. data.failed_files names the survivors and errors lists them; the deletions that DID happen are real.'
         ],
         'error_responses' => [
             '400.validation.confirmation_required' => 'confirm was not true; nothing was deleted',
             '400.validation.invalid_format' => 'The project filter is not a valid project name',
-            '207.operation.partial_success' => 'Some archives were deleted and some could not be removed. data.failed_files names the survivors and errors lists them; the deletions that DID happen are real.',
             '500.server.delete_failed' => 'Every archive that was found failed to delete (deleted_count is 0)',
             '400.project.mismatch' => 'The project named in the body does not match the project in the URL marker. The marker decides; a disagreeing echo is refused rather than ignored.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
@@ -5129,7 +5130,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists all available QS.* JavaScript functions that can be used in {{call:...}} syntax for page interactions. Returns core built-in functions from qs.js.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listJsFunctions',
+        'example_get' => 'GET /management/p/<projectId>/listJsFunctions [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5189,8 +5190,8 @@ $GLOBALS['__help_commands'] = [
         'url_segments' => [
             'all' => '(optional) Pass /all as the first URL segment to include editor-chrome entries (`internal: true`) like data-qs-textkey, data-qs-node, data-qs-struct — normally hidden from the user-facing picker.'
         ],
-        'example_get' => 'GET /management/p/<projectId>/listDataBindings',
-        'example_get_all' => 'GET /management/p/<projectId>/listDataBindings/all',
+        'example_get' => 'GET /management/p/<projectId>/listDataBindings [HTTP 200 operation.success]',
+        'example_get_all' => 'GET /management/p/<projectId>/listDataBindings/all [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5216,9 +5217,7 @@ $GLOBALS['__help_commands'] = [
                 'categories' => ['state', 'auth', 'storage', 'consent', 'template', 'form', 'complex'],
             ]
         ],
-        'error_responses' => [
-            '500.server.internal_error' => 'Catalog file missing or malformed'
-        ],
+        'error_responses' => [],
         'notes' => 'Returns the user-facing data-* entries by default (state / auth / storage / consent / template / form / complex categories). Pass /all to also include the editor-chrome entries (data-qs-textkey, -raw, -textonly, -node, -struct and the like). Each entry carries `valueShape` to drive smart widget UI, optional `companion` for paired attrs (e.g. data-auth-show ↔ data-auth-source), and `docAnchor` linking to the deep-dive section in ADMIN_PANEL.md or ARCHITECTURE.md.'
     ],
     
@@ -5238,7 +5237,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'page'
             ],
             'pageName' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Page name, or component name (required when structType is "page" or "component")',
                 'example' => 'home',
@@ -5251,7 +5250,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '0.1'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/listInteractions/page/home/0.1',
+        'example_get' => 'GET /management/p/<projectId>/listInteractions/page/home/0.1 [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5317,7 +5316,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'page'
             ],
             'pageName' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Page name, or component name (required when structType is "page" or "component")',
                 'example' => 'home',
@@ -5348,7 +5347,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '["#contact-modal"]'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "function": "show", "params": ["#contact-modal"]}',
+        'example_post' => 'POST /management/p/<projectId>/addInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "function": "show", "params": ["#contact-modal"]} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -5396,7 +5395,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'page'
             ],
             'pageName' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Page name, or component name (required when structType is "page" or "component")',
                 'example' => 'home',
@@ -5439,7 +5438,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'oninput'
             ]
         ],
-        'example_put' => 'PUT /management/p/<projectId>/editInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "index": 0, "function": "toggleHide", "params": ["#modal"]}',
+        'example_put' => 'PUT /management/p/<projectId>/editInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "index": 0, "function": "toggleHide", "params": ["#modal"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5488,7 +5487,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'page'
             ],
             'pageName' => [
-                'required' => false,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Page name, or component name (required when structType is "page" or "component")',
                 'example' => 'home',
@@ -5513,7 +5512,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 0
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "index": 0}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteInteraction with body: {"structType": "page", "pageName": "home", "nodeId": "0.1", "event": "onclick", "index": 0} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5557,7 +5556,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'A page is named by its route path: each segment letters, digits, hyphens and underscores, or ":" and a parameter name (products/:slug); an existing route or a special page (404, 500, 403, 401); at most 200 bytes; no "..", backslash or NUL byte (the rule every page command shares).'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getPageEvents/home or GET /management/p/<projectId>/getPageEvents/docs/commands',
+        'example_get' => 'GET /management/p/<projectId>/getPageEvents/home [HTTP 200 operation.success] or GET /management/p/<projectId>/getPageEvents/docs/commands [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5622,7 +5621,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '["scrollingStore", "200", "100"]'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addPageEvent with body: {"pageName": "home", "event": "onload", "function": "onScrollFetchState", "params": ["scrollingStore", "200", "100"]}',
+        'example_post' => 'POST /management/p/<projectId>/addPageEvent with body: {"pageName": "home", "event": "onload", "function": "onScrollFetchState", "params": ["scrollingStore", "200", "100"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5691,7 +5690,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'onscroll'
             ]
         ],
-        'example_put' => 'PUT /management/p/<projectId>/editPageEvent with body: {"pageName": "test/scrolling", "event": "onload", "index": 0, "function": "onScrollFetchState", "params": ["scrollingStore", "200", "100"]}',
+        'example_put' => 'PUT /management/p/<projectId>/editPageEvent with body: {"pageName": "test/scrolling", "event": "onload", "index": 0, "function": "onScrollFetchState", "params": ["scrollingStore", "200", "100"]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5752,7 +5751,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Cast to an integer, so a numeric string is accepted. Must be at least 0 and less than the number of interactions on that event.'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deletePageEvent with body: {"pageName": "home", "event": "onload", "index": 0}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deletePageEvent with body: {"pageName": "home", "event": "onload", "index": 0} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5816,7 +5815,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '[["Q1", "100", "..."], ["Q2", "150", "..."]]'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/importStructureTranslations with body: {"route": "test/complex-element", "kind": "table", "structureId": "q1Sales", "language": "fr", "header": ["Trimestre","Ventes","Notes"], "rows": [["Q1","100","..."]]}',
+        'example_post' => 'POST /management/p/<projectId>/importStructureTranslations with body: {"route": "test/complex-element", "kind": "table", "structureId": "q1Sales", "language": "fr", "header": ["Trimestre","Ventes","Notes"], "rows": [["Q1","100","..."]]} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5864,7 +5863,7 @@ $GLOBALS['__help_commands'] = [
                 'alias' => 'pageName'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getStateStores?route=home (single route) or GET /management/p/<projectId>/getStateStores (all routes)',
+        'example_get' => 'GET /management/p/<projectId>/getStateStores?route=home (single route) [HTTP 200 operation.success] or GET /management/p/<projectId>/getStateStores (all routes) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5914,7 +5913,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '{"commandsList": {"endpoint": "@help-api/list", "fetchOnLoad": true, "fields": {"page": {"dir": "request", "init": "query:page", "default": 1}, "items": {"dir": "response", "from": "data", "append": false}}}}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/setStateStores with body: {"route": "home", "stores": {"results": {"endpoint": "@search-api/query", "fields": {"q": {"dir": "request", "init": "query:q", "default": ""}, "items": {"dir": "response", "from": "data.results"}}}}}',
+        'example_post' => 'POST /management/p/<projectId>/setStateStores with body: {"route": "home", "stores": {"results": {"endpoint": "@search-api/query", "fields": {"q": {"dir": "request", "init": "query:q", "default": ""}, "items": {"dir": "response", "from": "data.results"}}}}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -5961,7 +5960,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'main-backend'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/listApiEndpoints or GET /management/p/<projectId>/listApiEndpoints/main-backend',
+        'example_get' => 'GET /management/p/<projectId>/listApiEndpoints [HTTP 200 operation.success] or GET /management/p/<projectId>/listApiEndpoints/main-backend [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6026,7 +6025,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Lists the OAuth providers the installation offers, with this project\'s keys for each (the client id and whether a secret is stored, never the secret), the callback addresses each provider\'s console must know, and whether the routes the oauth-button wizard creates already exist. Drives the OAuth providers page and the oauth-button wizard\'s provider picker.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listOAuthProviders',
+        'example_get' => 'GET /management/p/<projectId>/listOAuthProviders [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6074,16 +6073,17 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'provider' => ['required' => true, 'type' => 'string', 'description' => 'The id of a provider the installation offers (listOAuthProviders lists them).', 'example' => 'github'],
             'set' => ['required' => true, 'type' => 'string', 'enum' => ['preview', 'build'], 'description' => '"preview": the keys the sign-in uses on this installation. "build": the keys a build carries to the deployed site.', 'example' => 'preview'],
-            'client_id' => ['required' => false, 'type' => 'string', 'description' => 'The client id from the provider\'s console. Required unless clear is true. At most 512 printable ASCII characters, no space.', 'example' => 'Ov23liExample'],
-            'client_secret' => ['required' => false, 'type' => 'string', 'description' => 'The client secret from the provider\'s console. Required the first time a set is saved; left out later, the stored secret is kept. At most 1024 printable ASCII characters, no space. Send it in the request body, never in the address.'],
+            'client_id' => ['required' => 'conditional', 'type' => 'string', 'description' => 'The client id from the provider\'s console. Required unless clear is true. At most 512 printable ASCII characters, no space.', 'example' => 'Ov23liExample'],
+            'client_secret' => ['required' => 'conditional', 'type' => 'string', 'description' => 'The client secret from the provider\'s console. Required the first time a set is saved; left out later, the stored secret is kept. At most 1024 printable ASCII characters, no space. Send it in the request body, never in the address.'],
             'clear' => ['required' => false, 'type' => 'boolean', 'description' => 'true removes this set (client id and secret).', 'example' => 'false']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setOAuthCredentials with body: {"provider":"github","set":"preview","client_id":"Ov23liExample","client_secret":"<the secret>"}',
+        'example_post' => 'POST /management/p/<projectId>/setOAuthCredentials with body: {"provider":"github","set":"preview","client_id":"Ov23liExample","client_secret":"fictional-example-client-secret"} (fictional credentials) [HTTP 200 oauth.credentials.saved]',
         'success_response' => [
             'status' => 200,
             'code' => 'oauth.credentials.saved',
             'message' => 'The preview keys for \'github\' were saved',
-            'data' => ['provider' => 'github', 'set' => 'preview', 'client_id' => 'Ov23liExample', 'secret_set' => true]
+            'data' => ['provider' => 'github', 'set' => 'preview', 'client_id' => 'Ov23liExample', 'secret_set' => true],
+            'note' => '200 oauth.credentials.cleared: clear was true and the set is removed: data.client_id is null and data.secret_set false.'
         ],
         'error_responses' => [
             '400.validation.failed' => 'provider or set missing or invalid; client_id missing or malformed; client_secret malformed, or missing while no secret is stored for this set; or client_secret sent in the address — see errors[]',
@@ -6091,8 +6091,7 @@ $GLOBALS['__help_commands'] = [
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.invalid_json' => 'The project\'s data/oauth-secrets.json is not a JSON object, so it is not written over',
             '500.server.file_write_failed' => 'The project\'s data/oauth-secrets.json could not be written',
-            '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.',
-            '200.oauth.credentials.cleared' => 'clear was true and the set is removed: data.client_id is null and data.secret_set false. A 200, not an error.'
+            '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
         'notes' => 'Answers oauth.credentials.cleared when clear is true. On this installation the sign-in reads the preview set only. A build carries the build set only, never the preview set; on the deployed server QS_OAUTH_<PROVIDER>_CLIENT_ID and QS_OAUTH_<PROVIDER>_CLIENT_SECRET come first (the provider id upper-cased, every other character folded to "_"). The installation itself never reads those variables. Each provider\'s console must know the callback address listOAuthProviders answers for the set.'
     ],
@@ -6103,7 +6102,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language each description, and each builtIn entry\'s retention and description, is answered in, as that language\'s pages show it. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_get' => 'GET /management/p/<projectId>/listStorageItems?lang=fr',
+        'example_get' => 'GET /management/p/<projectId>/listStorageItems?lang=fr [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6132,7 +6131,7 @@ $GLOBALS['__help_commands'] = [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'Storage key name: no whitespace, and never __proto__ (a page\'s consent map would lose it, so it could be neither read under its category nor removed when the category is refused). With scope cookie it is the cookie\'s own name: never holding ;, , or =, and never starting with qs_ or qsp_ (in any letter case, behind __Host- or __Secure- too), the names of QuickSite\'s own cookies.', 'example' => 'cartSession'],
             'scope' => ['required' => true, 'type' => 'string', 'enum' => ['localStorage', 'sessionStorage', 'cookie'], 'description' => 'Where the browser keeps the key: localStorage, sessionStorage or cookie.'],
             'category' => ['required' => true, 'type' => 'string', 'enum' => ['essential', 'functional', 'analytics', 'marketing'], 'description' => 'What the key is for, which decides the consent it needs: essential (none), functional, analytics or marketing.'],
-            'description' => ['required' => false, 'type' => 'object', 'description' => 'What the key is for, as {lang: text} (each language its own word), or as plain text, the default language\'s word. An empty text is no word.', 'validation' => 'Every language one of the project\'s (getLangList returns them)'],
+            'description' => ['required' => false, 'type' => 'string|object', 'description' => 'What the key is for, as {lang: text} (each language its own word), or as plain text, the default language\'s word. An empty text is no word.', 'validation' => 'Every language one of the project\'s (getLangList returns them)'],
             'retention' => ['required' => false, 'type' => 'string', 'description' => 'How long the key is kept, as text: a preset (session, 1d, 7d, 30d, 90d, 1y, persistent, signout), a duration written as a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years), such as 13mo, or any other text. A preset or a duration is shown as a word in each reader\'s language (the panel\'s, the cookie policy page\'s); any other text is kept and shown as written (the panel offers none, the presets and the durations, and keeps a key\'s other text when it saves). It is shown, never enforced.'],
             'setBy' => ['required' => false, 'type' => 'string', 'description' => 'Cookie only. Use site for this site, or the name or an address of a declared outside server. Empty or omitted clears the disclosure. On edit an existing outside setter may be kept even if its declaration is gone.'],
             'domain' => ['required' => false, 'type' => 'string', 'description' => 'Cookie scope only.'],
@@ -6140,7 +6139,7 @@ $GLOBALS['__help_commands'] = [
             'secure' => ['required' => false, 'type' => 'boolean', 'description' => 'Cookie scope only.'],
             'sameSite' => ['required' => false, 'type' => 'string', 'enum' => ['Strict', 'Lax', 'None'], 'description' => 'Cookie scope only.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/addStorageItem with body: {"id":"cartSession","scope":"localStorage","category":"functional","description":{"en":"Saved cart"},"retention":"30d"}',
+        'example_post' => 'POST /management/p/<projectId>/addStorageItem with body: {"id":"cartSession","scope":"localStorage","category":"functional","description":{"en":"Saved cart"},"retention":"30d"} [HTTP 201 storage.created]',
         'success_response' => [
             'status' => 201,
             'code' => 'storage.created',
@@ -6158,6 +6157,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.required' => 'id is missing.',
             '400.validation.invalid' => 'A field is refused; errors[] names each with its reason, and what it expects where that applies: the id (whitespace, or the reserved name; for a cookie, a ;, , or = in it, or a name starting with qs_ or qsp_, reason reserved), scope, category, description (a language that is not one of the project\'s: reason not_a_project_language, allowed listing them), retention, setBy or sameSite. Nothing was written.',
             '409.storage.duplicate' => 'An item with this id already exists; use editStorageItem. data.id names it.',
@@ -6177,11 +6177,15 @@ $GLOBALS['__help_commands'] = [
             'newId' => ['required' => false, 'type' => 'string', 'description' => 'New key name (rename). The same rule as addStorageItem\'s id: no whitespace, never __proto__, and for a cookie the rule of its name.'],
             'scope' => ['required' => true, 'type' => 'string', 'enum' => ['localStorage', 'sessionStorage', 'cookie'], 'description' => 'Where the browser keeps the key: localStorage, sessionStorage or cookie.'],
             'category' => ['required' => true, 'type' => 'string', 'enum' => ['essential', 'functional', 'analytics', 'marketing'], 'description' => 'What the key is for, which decides the consent it needs: essential (none), functional, analytics or marketing.'],
-            'description' => ['required' => false, 'type' => 'object', 'description' => 'What the key is for, as {lang: text}: each language named gets its word, and an empty text removes that language\'s word alone. Plain text is the default language\'s word (empty: that word removed). Left out, every language keeps its word, a rename included.', 'validation' => 'Every language one of the project\'s (getLangList returns them)'],
+            'description' => ['required' => false, 'type' => 'string|object', 'description' => 'What the key is for, as {lang: text}: each language named gets its word, and an empty text removes that language\'s word alone. Plain text is the default language\'s word (empty: that word removed). Left out, every language keeps its word, a rename included.', 'validation' => 'Every language one of the project\'s (getLangList returns them)'],
             'setBy' => ['required' => false, 'type' => 'string', 'description' => 'Cookie only. Use site for this site, or the name or an address of a declared outside server. Empty or omitted clears the disclosure. On edit an existing outside setter may be kept even if its declaration is gone.'],
-            'retention' => ['required' => false, 'type' => 'string', 'description' => 'How long the key is kept, as text: a preset (session, 1d, 7d, 30d, 90d, 1y, persistent, signout), a duration written as a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years), such as 13mo, or any other text. A preset or a duration is shown as a word in each reader\'s language (the panel\'s, the cookie policy page\'s); any other text is kept and shown as written (the panel offers none, the presets and the durations, and keeps a key\'s other text when it saves). It is shown, never enforced. Left out, it is cleared.']
+            'retention' => ['required' => false, 'type' => 'string', 'description' => 'How long the key is kept, as text: a preset (session, 1d, 7d, 30d, 90d, 1y, persistent, signout), a duration written as a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years), such as 13mo, or any other text. A preset or a duration is shown as a word in each reader\'s language (the panel\'s, the cookie policy page\'s); any other text is kept and shown as written (the panel offers none, the presets and the durations, and keeps a key\'s other text when it saves). It is shown, never enforced. Left out, it is cleared.'],
+            'domain' => ['required' => false, 'type' => 'string', 'description' => 'Cookie scope only.'],
+            'path' => ['required' => false, 'type' => 'string', 'description' => 'Cookie scope only.'],
+            'secure' => ['required' => false, 'type' => 'boolean', 'description' => 'Cookie scope only.'],
+            'sameSite' => ['required' => false, 'type' => 'string', 'enum' => ['Strict', 'Lax', 'None'], 'description' => 'Cookie scope only.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/editStorageItem with body: {"id":"cartSession","scope":"localStorage","category":"functional","retention":"90d"}',
+        'example_post' => 'POST /management/p/<projectId>/editStorageItem with body: {"id":"cartSession","scope":"localStorage","category":"functional","retention":"90d"} [HTTP 200 storage.updated]',
         'success_response' => [
             'status' => 200,
             'code' => 'storage.updated',
@@ -6197,6 +6201,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '404.storage.not_found' => 'No item with this id. data.id names it.',
             '409.storage.duplicate' => 'newId is already taken. data.id names it.',
             '400.validation.invalid' => 'A field is refused; errors[] names each with its reason, and what it expects where that applies (a description language that is not one of the project\'s: reason not_a_project_language, allowed listing them). A newId, or the id kept, is held to the rule of addStorageItem\'s id, the rule of a cookie\'s name included. Nothing was written.',
@@ -6215,7 +6220,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The key name of the item to remove (listStorageItems gives them).']
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteStorageItem with body: {"id":"cartSession"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteStorageItem with body: {"id":"cartSession"} [HTTP 200 storage.deleted]',
         'success_response' => [
             'status' => 200,
             'code' => 'storage.deleted',
@@ -6232,7 +6237,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Scan the build for storage-key references and reconcile against the declared registry. Triggered, warn-style check (not blocking). Walks structures (data-storage-* attrs + saveToken/store/clearToken chains), api-endpoints auth sources, page-events handler chains, and state-store init. Buckets keys into ok / incomplete (used but undeclared) / dangling_read (read but never written) / orphan (declared but unreferenced).',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/scanStorageUsage',
+        'example_get' => 'GET /management/p/<projectId>/scanStorageUsage [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6257,18 +6262,19 @@ $GLOBALS['__help_commands'] = [
             'essentialBanner' => [
                 'required' => false,
                 'type' => 'boolean',
-                'description' => 'Show a banner on a site that declares only essential keys, which otherwise shows none as it has nothing to ask. It is not mandatory. True and false are both stored in data/consent.json, and leaving it out keeps what is stored. It governs that case alone: it has no effect while a non-essential key is declared, and a banner shows then whatever the answer.',
-                'example' => 'true',
-                'default' => 'what is stored, false until set'
+                'description' => 'Show a banner on a site that declares only essential keys, which otherwise shows none as it has nothing to ask. It is not mandatory. True and false are both stored in data/consent.json, and leaving it out keeps what is stored. It governs that case alone: it has no effect while a non-essential key is declared, and a banner shows then whatever the answer. The stored value is false until set.',
+                'example' => 'true'
             ],
         ],
-        'example_post' => 'POST /management/p/<projectId>/generateConsentLayer or POST /management/p/<projectId>/generateConsentLayer with body: {"askAgain": true}',
+        'example_post' => 'POST /management/p/<projectId>/generateConsentLayer [HTTP 200 success] or POST /management/p/<projectId>/generateConsentLayer with body: {"askAgain": true} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
             'data' => ['translationsRemoved' => [], 'categories' => '[declared non-essential categories]', 'languagesSeeded' => '{lang: keysAdded}', 'languagesFailed' => '["fr"] (present only when a translation file could not be written; the layer is written)', 'policyRoute' => 'string|null', 'enabled' => true, 'version' => 'int (the consent version now)', 'askedAgain' => 'bool', 'asks' => 'bool (whether the site asks its visitors anything: false means no banner shows)', 'essentialBanner' => 'bool (the answer stored)', 'policyRefreshed' => 'bool (the cookie page\'s blocks were written again)', 'policyBlocks' => '{id: written|replaced|removed|absent} (present only when policyRefreshed is true: what happened to each of the cookie page\'s blocks, as generateCookiePolicy answers blocks)']
         ],
         'error_responses' => [
+            '500.server.file_write_failed' => 'The translation file could not be written.',
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid_type' => 'askAgain or essentialBanner is not a boolean (for essentialBanner, null and an empty string are not one). errors[0] names the field. Nothing was written.',
             '400.validation.invalid_format' => 'Writing the cookie page again: an item description still kept in the registry itself (an older registry) clashes with the shape of a words file, as generateCookiePolicy answers it. Nothing was written.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
@@ -6304,7 +6310,7 @@ $GLOBALS['__help_commands'] = [
                 'default' => false
             ],
         ],
-        'example_post' => 'POST /management/p/<projectId>/generateCookiePolicy with body: {"route":"cookies"} or {"route":"cookies","overwrite":true,"rebuild":true}',
+        'example_post' => 'POST /management/p/<projectId>/generateCookiePolicy with body: {"route":"cookies"} [HTTP 200 success] or {"route":"cookies","overwrite":true,"rebuild":true} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6324,6 +6330,8 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.file_write_failed' => 'The translation file could not be written.',
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.required' => 'A route is required for the cookie-policy page.',
             '400.route.invalid' => 'Route must have 1-5 segments.',
             '400.route.invalid_segment' => 'A route segment is not a lowercase literal.',
@@ -6341,7 +6349,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Current consent-layer state for the project in the URL marker: whether it is enabled, whether the banner/popup structures are generated, the recorded cookie-policy route, whether that route still exists, whether the cookie page no longer matches the settings, whether it holds anything of the author\'s beside its blocks, whether the site asks its visitors anything, and the author\'s answer for a site with only essential keys. Read-only; drives the /admin/storage consent layer dialog and its cookie page section (Generate, Update, Delete, and the line saying the page no longer matches the settings).',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getConsentStatus',
+        'example_get' => 'GET /management/p/<projectId>/getConsentStatus [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6355,7 +6363,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Delete the generated cookie page (the route recorded in consent.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way, and the banner\'s link to it taken away (its link node alone: the rest of the banner stays). No body — the route is read from consent.json so an unrelated route can not be deleted by accident.',
         'method' => 'DELETE',
         'parameters' => [],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteCookiePolicy',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteCookiePolicy [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6374,7 +6382,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language the collected data\'s label and purpose, the authorities\' countries, names, addresses and notes, and the classic logs sentences are answered in, as that language\'s pages show them. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_get' => 'GET /management/p/<projectId>/getPrivacyStatus?lang=fr',
+        'example_get' => 'GET /management/p/<projectId>/getPrivacyStatus?lang=fr [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6414,7 +6422,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'struct' => ['required' => false, 'type' => 'string', 'description' => 'One structure alone, named as the visual editor names it: page-<route>, menu, footer, consent-banner, consent-popup, stylesheet, head; or component-<name>, a component\'s own file as it stands (its slots unfilled). Left out, the whole site.', 'example' => 'menu']
         ],
-        'example_get' => 'GET /management/p/<projectId>/listSiteSources (the whole site) or GET /management/p/<projectId>/listSiteSources?struct=menu (one structure)',
+        'example_get' => 'GET /management/p/<projectId>/listSiteSources (the whole site) [HTTP 200 operation.success] or GET /management/p/<projectId>/listSiteSources?struct=menu (one structure) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6443,13 +6451,15 @@ $GLOBALS['__help_commands'] = [
             'purpose' => ['required' => false, 'type' => 'string', 'description' => 'What you do with it, in lang (empty removes that language\'s purpose).'],
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language the label and purpose are written in. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setCollectedDatum with body: {"id":"email","label":"Adresse e-mail","purpose":"Pour envoyer les liens de connexion","lang":"fr"}',
+        'example_post' => 'POST /management/p/<projectId>/setCollectedDatum with body: {"id":"email","label":"Adresse e-mail","purpose":"Pour envoyer les liens de connexion","lang":"fr"} [HTTP 201 created]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
-            'data' => ['datum' => ['id' => 'email', 'label' => 'Adresse e-mail', 'purpose' => 'Pour envoyer les liens de connexion', 'lang' => 'fr']]
+            'data' => ['datum' => ['id' => 'email', 'label' => 'Adresse e-mail', 'purpose' => 'Pour envoyer les liens de connexion', 'lang' => 'fr']],
+            'note' => '201 created: The id was new: the same data as the 200.'
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid' => 'The id is not a slug: letters, numbers, hyphens and underscores only.',
             '400.validation.required' => 'id or label is missing.',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
@@ -6457,8 +6467,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_write_failed' => 'A words file could not be written (500 server.internal_error when the words could not be encoded). What the command had written is put back.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.operation_failed' => 'Failed to write the privacy registry.',
-            '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.',
-            '201.created' => 'The id was new: the same data as the 200. A 201, not an error.'
+            '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
         'notes' => 'Answers 201 created when the id is new, and 200 success on an update. Drives the /admin/privacy collected-data editor.'
     ],
@@ -6468,7 +6477,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The id of the collected datum to remove (getPrivacyStatus gives them).']
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteCollectedDatum with body: {"id":"email"}',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteCollectedDatum with body: {"id":"email"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6489,7 +6498,7 @@ $GLOBALS['__help_commands'] = [
             'field' => ['required' => true, 'type' => 'string', 'description' => 'Field name sent by that endpoint.'],
             'datum' => ['required' => false, 'type' => 'string', 'description' => 'Collected-data id; empty / "__unset__" clears the mapping.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyMapping with body: {"endpoint":"test-api-auth/login","field":"login","datum":"email"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyMapping with body: {"endpoint":"test-api-auth/login","field":"login","datum":"email"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6515,13 +6524,14 @@ $GLOBALS['__help_commands'] = [
             'privacyUrl' => ['required' => false, 'type' => 'string', 'description' => 'A third party\'s privacy-policy URL: the privacy page links it, in a new tab when it leaves the site. Ignored for another kind.', 'example' => 'https://x.com/privacy'],
             'retention' => ['required' => false, 'type' => 'string', 'description' => 'A server you operate only (kind self): how long it keeps its logs, when not as long as the site\'s (setPrivacyLogs); the privacy page\'s classic sentences then give it its own length. Left out or empty, its logs are kept as long as the site\'s. Ignored for another kind.', 'validation' => 'A duration: a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years)', 'example' => '6mo']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyHost with body: {"host":"hooks.x.com","kind":"third-party","name":"X","privacyUrl":"https://x.com/privacy"} or {"host":"media.example.com","kind":"self","retention":"6mo"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyHost with body: {"host":"hooks.x.com","kind":"third-party","name":"X","privacyUrl":"https://x.com/privacy"} [HTTP 200 success] or {"host":"media.example.com","kind":"self","retention":"6mo"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
             'data' => ['host' => ['host' => 'hooks.x.com', 'kind' => 'third-party', 'name' => 'X', 'privacyUrl' => 'https://x.com/privacy']]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid' => 'kind must be site, self, third-party or none; or host names no server (a relative address is the site\'s own and takes no declaration); or retention is not a duration. errors[0] names the field. Nothing was written.',
             '400.validation.required' => 'Missing host',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
@@ -6544,13 +6554,14 @@ $GLOBALS['__help_commands'] = [
             'noticeLabel' => ['required' => false, 'type' => 'string', 'description' => 'The notice link\'s words, a word of the site. A text is written in lang or, without lang, in every language, and the page then reads the author\'s words: a language with none of its own is given the default text when the page is generated. Empty with lang, while the author\'s words are in use: that language is written the default text at once. Empty without lang: the author\'s words are given up in every language; the page keeps them until it is generated again, and then reads the default; no word is deleted. The default is "<name>\'s website" in each language, <name> being the name the notice\'s server is declared under as a third party (setPrivacyHost), else the server itself; "this site" for a notice inside the site or on a server declared site.', 'validation' => 'One line, no control character, at most 200 characters', 'example' => 'Example Studio'],
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language noticeLabel is written in. Left out, every language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyOperator with body: {"name":"Example Studio","kind":"legal","contact":"contact@example.com"} or {"noticeUrl":"https://example.com/notice","noticeLabel":"Example Studio","lang":"en"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyOperator with body: {"name":"Example Studio","kind":"legal","contact":"contact@example.com"} [HTTP 200 success] or {"noticeUrl":"https://example.com/notice","noticeLabel":"Example Studio","lang":"en"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
             'data' => ['operator' => ['name' => 'Example Studio', 'contact' => 'contact@example.com', 'noticeUrl' => '', 'kind' => 'legal', 'ownNoticeWords' => false]]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.required' => 'None of name, kind, contact, noticeUrl and noticeLabel is given. Nothing was written.',
             '400.validation.invalid' => 'A field is refused: a text over one line, with a control character or over 200 characters; a contact that is not an e-mail address; a noticeUrl that is neither an http(s) address nor an address of the site; a kind other than natural, legal or null (errors[0].expected lists them). errors[0] names the field. Nothing was written.',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
@@ -6567,17 +6578,18 @@ $GLOBALS['__help_commands'] = [
         'method' => 'POST',
         'parameters' => [
             'mode' => ['required' => true, 'type' => 'string', 'enum' => ['classic', 'custom', 'none'], 'description' => 'classic: the classic sentences. Like any web server, the site\'s keep technical access logs, with the visitor\'s IP address, for retention; they cover the servers declared self (setPrivacyHost) that the pages load from, each with its own retention when it has one; the logs are kept only to keep the site secure and working (the site\'s legitimate interest) and shared with no one. The sentences state those things for the author: a site on a hosting company\'s server, whose logs that company keeps, writes its own text instead. Each sentence is a word of the site the author may reword. custom: the author\'s own text (text). none: no section.', 'example' => 'classic'],
-            'retention' => ['required' => false, 'type' => 'string', 'description' => 'With classic, and needed by it: how long the logs are kept. Ignored with another mode.', 'validation' => 'A duration: a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years)', 'example' => '30d'],
-            'text' => ['required' => false, 'type' => 'string', 'description' => 'With custom: the author\'s own text, a word of the site written in lang or, without lang, in every language. Needed until a language holds one; left out, the text each language holds stays. Ignored with another mode.', 'validation' => 'At most 2000 characters', 'example' => 'Our hosting company keeps access logs, with your IP address, for 30 days.'],
+            'retention' => ['required' => 'conditional', 'type' => 'string', 'description' => 'With classic, and needed by it: how long the logs are kept. Ignored with another mode.', 'validation' => 'A duration: a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years)', 'example' => '30d'],
+            'text' => ['required' => 'conditional', 'type' => 'string', 'description' => 'With custom: the author\'s own text, a word of the site written in lang or, without lang, in every language. Needed until a language holds one; left out, the text each language holds stays. Ignored with another mode.', 'validation' => 'At most 2000 characters', 'example' => 'Our hosting company keeps access logs, with your IP address, for 30 days.'],
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language text is written in. Left out, every language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyLogs with body: {"mode":"classic","retention":"30d"} or {"mode":"custom","text":"Our hosting company keeps access logs, with your IP address, for 30 days.","lang":"en"} or {"mode":"none"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyLogs with body: {"mode":"classic","retention":"30d"} [HTTP 200 success] or {"mode":"custom","text":"Our hosting company keeps access logs, with your IP address, for 30 days.","lang":"en"} [HTTP 200 success] or {"mode":"none"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
             'data' => ['logs' => ['mode' => 'classic', 'retention' => '30d']]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid' => 'mode is not classic, custom or none (errors[0].expected lists them); classic with no retention (reason missing) or with one that is not a duration; or text is not a text, or is over 2000 characters. errors[0] names the field. Nothing was written.',
             '400.validation.required' => 'custom with no text while no language holds one yet. Nothing was written.',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
@@ -6595,7 +6607,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'authority' => ['required' => true, 'type' => 'string', 'description' => 'An id of the list (getPrivacyStatus\'s authorities gives them; a shipped entry\'s id is its country\'s two-letter code in lower case), or "none" (a JSON null or an empty text alike) for no authority.', 'example' => 'be']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyAuthority with body: {"authority":"be"} or {"authority":"none"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyAuthority with body: {"authority":"be"} [HTTP 200 success] or {"authority":"none"} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6627,7 +6639,7 @@ $GLOBALS['__help_commands'] = [
             'overwrite' => ['required' => false, 'type' => 'boolean', 'description' => 'Accept that the page at a route that exists changes: needed when it holds none of this page\'s blocks yet (they are added to it; an empty page is written whole), and with rebuild. Without it the command refuses rather than touch the page, so the caller can re-send with overwrite:true once it knows.', 'example' => 'true', 'default' => false],
             'rebuild' => ['required' => false, 'type' => 'boolean', 'description' => 'Write the whole page anew, as on a new route: one main element holding the blocks, every node of the author\'s on the page dropped. On a route that exists it needs overwrite. For a page an older generation wrote whole (olderPage), or to start again.', 'example' => 'true', 'default' => false]
         ],
-        'example_post' => 'POST /management/p/<projectId>/generatePrivacyPolicy with body: {"route":"privacy"} or {"route":"privacy","overwrite":true}',
+        'example_post' => 'POST /management/p/<projectId>/generatePrivacyPolicy with body: {"route":"privacy"} [HTTP 200 success] or {"route":"privacy","overwrite":true} [HTTP 200 success]',
         'success_response' => [
             'status' => 200,
             'code' => 'success',
@@ -6661,7 +6673,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Delete the generated privacy-policy page (the route recorded in data/privacy.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way. No body — the route is read from privacy.json so an unrelated route cannot be deleted by accident. Parent routes stay.',
         'method' => 'DELETE',
         'parameters' => [],
-        'example_delete' => 'DELETE /management/p/<projectId>/deletePrivacyPolicy',
+        'example_delete' => 'DELETE /management/p/<projectId>/deletePrivacyPolicy [HTTP 200 success]',
         'success_response' => ['status' => 200, 'code' => 'success', 'data' => ['translationsRemoved' => [], 'route' => '/privacy', 'routeDeleted' => true, 'pageKept' => false]],
         'error_responses' => ['400.privacy.no_policy_route' => 'No privacy-policy route is configured for this project.',
             '500.server.operation_failed' => 'The page kept could not be written without the blocks.'],
@@ -6673,7 +6685,7 @@ $GLOBALS['__help_commands'] = [
         'parameters' => [
             'cookieSection' => ['required' => true, 'type' => 'string', 'enum' => ['auto', 'omit'], 'description' => 'auto writes the section when the site keeps something in the browser (the storage registry\'s keys, or what QuickSite itself keeps: listStorageItems\' builtIn); omit leaves it out.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/setPrivacyCookieSection with body: {"cookieSection":"omit"}',
+        'example_post' => 'POST /management/p/<projectId>/setPrivacyCookieSection with body: {"cookieSection":"omit"} [HTTP 200 success]',
         'success_response' => ['status' => 200, 'code' => 'success', 'data' => ['cookieSection' => 'omit']],
         'error_responses' => ['400.validation.invalid' => 'cookieSection must be auto or omit',
             '413.validation.size_limit_exceeded' => 'The privacy registry would pass the size cap for project settings files (max_file_bytes.settings in <secure>/management/config/quota.php). Nothing was written.',
@@ -6700,7 +6712,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'main-backend'
             ]
         ],
-        'example_get' => 'GET /management/p/<projectId>/getApiEndpoint/contact-submit or GET /management/p/<projectId>/getApiEndpoint/main-backend/contact-submit',
+        'example_get' => 'GET /management/p/<projectId>/getApiEndpoint/contact-submit [HTTP 200 operation.success] or GET /management/p/<projectId>/getApiEndpoint/main-backend/contact-submit [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6779,7 +6791,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '{"type": "bearer", "tokenSource": "localStorage:apiToken"}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/addApi with body: {"apiId": "main-backend", "name": "Main Backend", "baseUrl": "https://api.example.com", "auth": {"type": "bearer", "tokenSource": "localStorage:apiToken"}}',
+        'example_post' => 'POST /management/p/<projectId>/addApi with body: {"apiId": "main-backend", "name": "Main Backend", "baseUrl": "https://api.example.com", "auth": {"type": "bearer", "tokenSource": "localStorage:apiToken"}} [HTTP 201 operation.success]',
         'success_response' => [
             'status' => 201,
             'code' => 'operation.success',
@@ -6874,7 +6886,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '{"from": "contact", "to": "contact-submit"}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/editApi with body: {"apiId": "main-backend", "addEndpoint": {"id": "users-list", "name": "List Users", "path": "/users", "method": "GET"}}',
+        'example_post' => 'POST /management/p/<projectId>/editApi with body: {"apiId": "main-backend", "addEndpoint": {"id": "users-list", "name": "List Users", "path": "/users", "method": "GET"}} [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -6923,7 +6935,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'old-api'
             ]
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteApi/old-api',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteApi/old-api [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -7000,7 +7012,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => '{"id": "42"}'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/testApiEndpoint with body: {"endpointId": "contact-submit", "testData": {"name": "Test", "email": "test@test.com"}}',
+        'example_post' => 'POST /management/p/<projectId>/testApiEndpoint with body: {"endpointId": "example-contact-submit", "testData": {"name": "Test", "email": "test@example.com"}} (before registering example-contact-submit) [HTTP 404 api.error.not_found]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -7041,7 +7053,8 @@ $GLOBALS['__help_commands'] = [
                     'duration_ms' => 245
                 ],
                 'success' => true
-            ]
+            ],
+            'note' => '200 operation.warning: The endpoint answered outside 2xx: the same data, with success false. The test ran.'
         ],
         'error_responses' => [
             '400.api.error.missing_parameter' => 'endpointId is missing.',
@@ -7050,8 +7063,7 @@ $GLOBALS['__help_commands'] = [
             '404.api.error.not_found' => 'Endpoint not found',
             '400.api.error.blocked_url' => 'Endpoint URL blocked by SSRF policy. data.url names it, and nothing is sent.',
             '500.api.error.internal_error' => 'Error testing endpoint. PHP\'s own text is in the message on a development installation only, and in the error log.',
-            '502.api.error.external_request_failed' => 'The outbound request to the endpoint under test did not complete (DNS, TLS, connection or timeout). The transport error is in the message and in data.error, a certificate refused or not checkable said in the words uploadAsset uses; data holds the endpoint and duration_ms.',
-            '200.operation.warning' => 'The endpoint answered outside 2xx: the same data, with success false. A 200, not an error: the test ran.'
+            '502.api.error.external_request_failed' => 'The outbound request to the endpoint under test did not complete (DNS, TLS, connection or timeout). The transport error is in the message and in data.error, a certificate refused or not checkable said in the words uploadAsset uses; data holds the endpoint and duration_ms.'
         ],
         'notes' => 'This makes a server-side (PHP) request to the external API. Useful for testing auth configuration and endpoint availability without client-side CORS issues. The credential authToken adds is masked in data.request.headers (Bearer ***, Basic ***, or *** for an API key), while the request itself carries the real value. Every header the headers parameter adds is shown *** as well; the headers registered with the endpoint are shown as they are. authToken, headers and testData are secret parameters: read from the body alone, and never logged. data.response is as the API answered: what it sends back is not masked. PATH PARAMETERS: a value supplied in pathParams is substituted; an OPTIONAL one that is omitted has its path segment removed (along with the preceding segment when that segment is a literal equal to the parameter name — the key/value path-pair convention), so the request stays valid. A REQUIRED one that is omitted is deliberately left as the literal :name in the URL this command reports, because seeing it is how the omission surfaces in a test panel. Same rule as QS.fetch and the server-side resolver — qs_api_substitute_path() in src/functions/apiRegistry.php.'
     ],
@@ -7063,8 +7075,10 @@ $GLOBALS['__help_commands'] = [
     'listSnippets' => [
         'description' => 'Lists all available snippets (core + project). Returns snippets organized by category with metadata for display in the Visual Editor.',
         'method' => 'GET',
-        'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/listSnippets',
+        'parameters' => [
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
+        ],
+        'example_get' => 'GET /management/p/<projectId>/listSnippets [HTTP 200 snippets.list_success]',
         'success_response' => [
             'status' => 200,
             'code' => 'snippets.list_success',
@@ -7152,9 +7166,10 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => 'Snippet ID (e.g., navbar-basic)',
                 'example' => 'navbar-basic'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
-        'example_get' => 'GET /management/p/<projectId>/getSnippet?id=navbar-basic',
+        'example_get' => 'GET /management/p/<projectId>/getSnippet?id=navbar-basic [HTTP 200 snippets.get_success]',
         'success_response' => [
             'status' => 200,
             'code' => 'snippets.get_success',
@@ -7249,10 +7264,11 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => "Where the snippet is stored. 'project' (default) puts it in the marker project's own snippets folder, visible to every member of that project. 'personal' puts it in the CALLER'S OWN library (<secure>/snippets/custom/<folder>/, the folder named by the SHA-256 of their user id), which they can reuse in any project they are a member of and which no other user can list, read, insert or delete. Any other value is refused with 400 validation.invalid_value.",
                 'example' => 'personal'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
         'notes' => 'A structure carrying a tag the renderer would refuse (a blocked tag, or one that is not on the allowlist) is rejected with 400 validation.blocked_tag — the same TagRegistry policy the renderer and the compiler enforce. The project written to is bound to the URL marker; a body \'project\' that disagrees is refused with 400 project.mismatch. The snippet keeps a selectors list of the classes and ids it uses, and a css field holding the rules they have in the project\'s stylesheet at that moment; either is left out when there is nothing to keep. Category folder is created if it does not exist. data.path is relative to the project for scope project, and <secure>/snippets/custom/<folder>/… for scope personal.',
-        'example_post' => 'POST /management/p/<projectId>/createSnippet with body: {"id": "my-nav", "name": "My Nav", "category": "nav", "structure": {"tag": "nav"}, "scope": "personal"}',
+        'example_post' => 'POST /management/p/<projectId>/createSnippet with body: {"id": "my-nav", "name": "My Nav", "category": "nav", "structure": {"tag": "nav"}, "scope": "personal"} [HTTP 201 snippets.create_success]',
         'success_response' => [
             'status' => 201,
             'code' => 'snippets.create_success',
@@ -7292,9 +7308,10 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => 'Snippet ID to delete',
                 'example' => 'my-custom-nav'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
-        'example_delete' => 'DELETE /management/p/<projectId>/deleteSnippet?id=my-custom-nav',
+        'example_delete' => 'DELETE /management/p/<projectId>/deleteSnippet?id=my-custom-nav [HTTP 200 snippets.delete_success]',
         'success_response' => [
             'status' => 200,
             'code' => 'snippets.delete_success',
@@ -7335,9 +7352,10 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => 'Display name for the duplicate (defaults to "Copy of <source name>")',
                 'example' => 'My Navbar'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/duplicateSnippet with body: {"id": "navbar-basic", "newId": "my-navbar"}',
+        'example_post' => 'POST /management/p/<projectId>/duplicateSnippet with body: {"id": "navbar-basic", "newId": "my-navbar"} [HTTP 201 snippets.duplicate_success]',
         'success_response' => [
             'status' => 201,
             'code' => 'snippets.duplicate_success',
@@ -7384,7 +7402,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'page'
             ],
             'name' => [
-                'required' => true,
+                'required' => 'conditional',
                 'type' => 'string',
                 'description' => 'Target name (page name or component name). Required for type page and component; ignored for menu and footer.',
                 'example' => 'home',
@@ -7401,9 +7419,10 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'string',
                 'description' => 'Insertion position: inside (the snippet becomes the target\'s first children), before, after. Default: after. Forced to inside when targetNodeId is the literal "root". Inside a target that cannot hold children (a component call, a text node, or a void element such as img, input or br) is refused with 400 operation.failed.',
                 'example' => 'inside'
-            ]
+            ],
+            'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
-        'example_post' => 'POST /management/p/<projectId>/insertSnippet with body: {"snippetId": "navbar-basic", "type": "page", "name": "home", "targetNodeId": "0", "position": "inside"}',
+        'example_post' => 'POST /management/p/<projectId>/insertSnippet with body: {"snippetId": "navbar-basic", "type": "page", "name": "home", "targetNodeId": "0", "position": "inside"} [HTTP 200 snippets.inserted]',
         'success_response' => [
             'status' => 200,
             'code' => 'snippets.inserted',
@@ -7421,6 +7440,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.operation.failed' => 'Failed to insert snippet: inside (or at "root") a target that cannot hold children — a component call, a text node, or a void element such as img, input or br: "The target node is an img element, which cannot hold children" (at "root": "The structure root is …").',
             '400.project.mismatch' => 'The project named in the body does not match the project in the URL marker. The marker decides; a disagreeing echo is refused rather than ignored.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.',
@@ -7467,7 +7487,7 @@ $GLOBALS['__help_commands'] = [
                 'example' => 'my-project'
             ]
         ],
-        'example_post' => 'POST /management/p/<projectId>/injectSnippetCss with body: {"id": "hero-centered", "mode": "missing"}',
+        'example_post' => 'POST /management/p/<projectId>/injectSnippetCss with body: {"id": "hero-centered", "mode": "missing"} [HTTP 200 snippets.css_injected]',
         'success_response' => [
             'status' => 200,
             'code' => 'snippets.css_injected',
@@ -7477,16 +7497,16 @@ $GLOBALS['__help_commands'] = [
                 'mode' => 'missing',
                 'snippetId' => 'hero-centered',
                 'project' => 'my-project'
-            ]
+            ],
+            'note' => '200 snippets.css_already_present: All CSS selectors already exist in the project stylesheet. 200 snippets.css_nothing_to_inject: No CSS rules to inject.'
         ],
         'error_responses' => [
+            '500.server.lock_failed' => 'The stylesheet lock could not be taken.',
             '400.snippets.id_required' => 'Snippet ID is required',
             '400.snippets.invalid_mode' => 'Mode must be "missing" or "replace"',
             '400.snippets.no_css' => 'This snippet has no saved CSS to inject',
             '400.project.required' => 'No project targeted - use /management/p/<projectId>/injectSnippetCss',
             '404.snippets.not_found' => 'Snippet not found',
-            '200.snippets.css_already_present' => 'All CSS selectors already exist in the project stylesheet.',
-            '200.snippets.css_nothing_to_inject' => 'No CSS rules to inject.',
             '400.project.mismatch' => 'The project named in the body does not match the project in the URL marker. The marker decides; a disagreeing echo is refused rather than ignored.',
             '413.validation.size_limit_exceeded' => 'Injecting this snippet would take the project stylesheet past 512 KB, the ceiling every CSS writer enforces.',
             '400.validation.security' => 'The snippet\'s CSS, or the block as it will be written (its comment names the snippet id), fails the stylesheet scan (see editStyles); errors[0].field and errors[0].pattern say where and what. Nothing is written.',
@@ -7500,7 +7520,7 @@ $GLOBALS['__help_commands'] = [
         'description' => 'Read the INSTALL-WIDE embed sandbox policy that governs every project\'s <iframe> elements. Returns the allowlisted hosts with the sandbox tokens each is granted, the default policy applied to unlisted hosts, and the tokens that are always allowed or never allowed.',
         'method' => 'GET',
         'parameters' => [],
-        'example_get' => 'GET /management/p/<projectId>/getIframeSandbox',
+        'example_get' => 'GET /management/p/<projectId>/getIframeSandbox [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
             'code' => 'operation.success',
@@ -7639,8 +7659,12 @@ function __help_role_system(): array {
  * `endpoint` is the URL shape rather than a URL: no host, no resolved path, and
  * `<projectId>` left as a placeholder. `help` answers before authentication and
  * must read identically on every installation.
+ *
+ * $forJson is the answer sent over HTTP, where an empty `parameters` is an object like
+ * any other: JSON would write the empty PHP array as a list. A PHP reader of an entry
+ * (a workflow's steps, a prompt, a page reading installation:help) always gets an array.
  */
-function __help_with_scope(string $command, array $entry, array $scopes): array {
+function __help_with_scope(string $command, array $entry, array $scopes, bool $forJson = false): array {
     $scope  = $scopes[$command]['scope']  ?? null;
     $access = $scopes[$command]['access'] ?? null;
 
@@ -7662,6 +7686,9 @@ function __help_with_scope(string $command, array $entry, array $scopes): array 
         ? '/management/' . $command
         : ($scope === 'project' ? '/management/p/<projectId>/' . $command : null);
 
+    if ($forJson && $entry['parameters'] === []) {
+        $entry['parameters'] = new stdClass();
+    }
     return $entry;
 }
 
@@ -7670,9 +7697,10 @@ function __help_with_scope(string $command, array $entry, array $scopes): array 
  *
  * @param array $params Body parameters (unused for this command)
  * @param array $urlParams URL segments - [0] = command name (optional)
+ * @param bool $forJson The answer is sent over HTTP (see __help_with_scope())
  * @return ApiResponse
  */
-function __command_help(array $params = [], array $urlParams = []): ApiResponse {
+function __command_help(array $params = [], array $urlParams = [], bool $forJson = false): ApiResponse {
     // Access the commands defined in global scope
     $commands = $GLOBALS['__help_commands'];
     
@@ -7683,7 +7711,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
         if (isset($commands[$cmd])) {
             return ApiResponse::create(200, 'operation.success')
                 ->withMessage('Command documentation retrieved')
-                ->withData(__help_with_scope($cmd, $commands[$cmd], __help_command_scopes()));
+                ->withData(__help_with_scope($cmd, $commands[$cmd], __help_command_scopes(), $forJson));
         } else {
             return ApiResponse::create(404, 'route.not_found')
                 ->withMessage("Command documentation not found")
@@ -7705,7 +7733,7 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
     // category map the access check reads — see __help_command_scopes().
     $scopes = __help_command_scopes();
     foreach ($commands as $cmdName => $cmdDef) {
-        $commands[$cmdName] = __help_with_scope($cmdName, $cmdDef, $scopes);
+        $commands[$cmdName] = __help_with_scope($cmdName, $cmdDef, $scopes, $forJson);
     }
 
     $commandsList = [];
@@ -7783,24 +7811,25 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
                 'refusal' => 'An origin these settings refuse is answered 403 cors.origin_not_allowed in the usual envelope, its preflight alike: the message Origin not allowed by CORS policy, and data.hint naming the file above. Nothing of the Origin header is repeated.'
             ],
             'limits' => [
-                'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php; its shipped .example documents each default. This response names the settings, never their values, which vary per installation.',
+                'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php; its shipped .example documents each default. The defaults below are built into the engine.',
                 'write_rate' => [
-                    'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
+                    'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. The default is 1,000 commands per 3,600 seconds. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
                     'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList and listSiteTemplates. The public command, help, is answered before authentication and never counts.',
                     'headers' => 'A counted command\'s answer carries RateLimit-Policy ("<period>";q=<max_commands>;w=<period_seconds>, one item per window) and RateLimit ("<period>";r=<remaining>;t=<seconds until that window frees>): the two fields of the IETF RateLimit header draft. A window is named by its period.',
                     'refusal' => '429 quota.rate_limited, from any command but a read: a window is used up. Retry-After gives the seconds until the window it names frees; data carries retry_after, resets_at (UTC, ISO 8601), window {max_commands, period_seconds} and every window as it stands.'
                 ],
                 'file_caps' => [
-                    'setting' => 'max_file_bytes.<kind>, one cap per kind of small file: page, structure (menu, footer, components, consent layer), stylesheet, translation, routes, snippet, settings (every other project file a command writes: config.php, the registries, aliases, events, layouts...). 0 turns a cap off. The stylesheet\'s cap never exceeds what the CSS parser reads back.',
+                    'setting' => 'max_file_bytes.<kind>, one cap per kind of small file: page, structure (menu, footer, components, consent layer), stylesheet, translation, routes, snippet, settings (every other project file a command writes: config.php, the registries, aliases, events, layouts...). 0 turns a cap off. The stylesheet\'s cap never exceeds what the CSS parser reads back. Default caps are 2 MiB each for page and translation, 256 KiB for structure, 512 KiB each for stylesheet and snippet, 128 KiB for routes, and 1 MiB for settings.',
                     'refusal' => '413 validation.size_limit_exceeded: a file the command writes would pass its kind\'s cap and grow. Nothing is written; a file already over a lowered cap may still shrink. Files the engine derives from another (page wrappers, generated scripts, the sitemap) and uploaded assets have no cap.'
                 ],
                 'removals' => 'A command that only removes content is refused by neither the file caps nor the storage quota, even when its re-save makes a file larger (a file stored compact, as an import keeps it, is saved indented): deleteAlias, deleteApi, deleteAsset, deleteCollectedDatum, deleteCookiePolicy, deleteInteraction, deleteKeyframes, deleteLang, deleteNode, deletePageEvent, deletePrivacyPolicy, deleteRoute, deleteStorageItem, deleteStyleRule, deleteTranslationKeys. A file a removal takes over its cap may then shrink or keep its size until it is back under. No setting changes this.',
                 'storage' => [
-                    'setting' => 'max_total_bytes: the storage quota per account (0 = off), measured over the projects it owns and its personal snippets.',
+                    'setting' => 'max_total_bytes: the storage quota per account (0 by default, which turns it off), measured over the projects it owns and its personal snippets.',
                     'small_writes' => '507 quota.storage_exceeded: while the owner is already over the quota, a change that makes files larger is refused; one that keeps their size or shrinks them is accepted, so an owner can always clean up. The figure is cached, so a change can take an owner a few bytes over.'
                 ]
             ],
-            'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the verb to send, its endpoint the address, and its category what it is granted by.',
+            'refusals' => 'A refused command answers with status, code, message and errors: a list, empty when there is nothing to add to the message. Each of its entries is an object. field names the parameter it is about; an entry about a file, a language or a translation key can name it in file, language or path instead. reason says why; where it is absent, the entry\'s other members do (value with expected or allowed, a length with its limit, a suggestion). A command that did only part of its work lists what failed the same way. A refusal at the account door gives each entry field, code and message. The optional data object carries command-specific information.',
+            'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the HTTP method to send, even where the server accepts another method. Its endpoint names the address and its category what it is granted by.',
             'paths' => 'A server path in an answer is written the same way on every installation, whatever its folders are named and however it is reached: a file of the project relative to the project (translate/en.json), a file elsewhere in the secure folder as <secure>/…, in the public folder as <public>/…, another file of the installation relative to its top folder; a folder itself is ., <secure> or <public>.',
             'note' => 'For a command with URL parameters, use URL segments (e.g., /getStructure/menu, /validateTranslations/en, /getStyleRule/.btn-primary, /getSiteMap/text); an entry\'s example shows which form it takes. Otherwise send parameters as JSON in the request body. For file uploads, use multipart/form-data encoding. A parameter marked secret is read from the request body alone: sent in the address it is refused, 400 validation.failed (reason in_query_string).',
             'workflows' => [
@@ -7826,5 +7855,5 @@ function __command_help(array $params = [], array $urlParams = []): ApiResponse 
 // Execute via HTTP (only when not called internally)
 if (!defined('COMMAND_INTERNAL_CALL') && empty($qsHelpResolverLoad)) {
     $urlSegments = $trimParametersManagement->additionalParams();
-    __command_help([], $urlSegments)->send();
+    __command_help([], $urlSegments, true)->send();
 }

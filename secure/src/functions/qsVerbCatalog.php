@@ -72,7 +72,7 @@ function qsVerbCatalog(): array {
                 ['name' => 'target', 'type' => 'string', 'required' => true, 'description' => 'Which element(s) to show, as a CSS selector: #modal, or .card for every element with that class.', 'inputType' => 'selector'],
                 ['name' => 'hideClass', 'type' => 'string', 'required' => false, 'default' => 'hidden', 'description' => 'The class that hides them, removed to show them. Leave it empty unless your site hides with another class.', 'inputType' => 'class']
             ],
-            'description' => 'Show something that is hidden, such as a modal. It removes the hidden class from the element(s).',
+            'description' => 'Show something that is hidden, such as a modal. It removes the class named in hideClass, which defaults to hidden.',
             'example' => '{{call:show:#modal}}',
             'events' => ['onclick', 'ondblclick', 'oncontextmenu', 'onkeydown', 'onkeyup', 'onchange']
         ],
@@ -166,7 +166,7 @@ function qsVerbCatalog(): array {
             'args' => [
                 ['name' => 'event', 'type' => 'Event', 'required' => true, 'default' => 'event', 'description' => 'Keep the word event: the renderer forwards the click, and its default action is stopped.', 'inputType' => 'eventArg']
             ],
-            'description' => 'Keep a link from going to its address, so the rest of the chain runs on this page: a link that opens a menu, for example. It runs first, before anything is awaited, as it must. A form needs none: the page stays when a form\'s submit chain sends something itself, or when the form has no action of its own.',
+            'description' => 'Keep a link from going to its address, so the rest of the chain runs on this page: a link that opens a menu, for example. It runs first, before anything is awaited, as it must. A form needs none: the page stays when its submit chain includes a function marked sends or the form has no action of its own.',
             'example' => '{{call:prevent:event}};{{call:toggleHide:#menu}}',
             'events' => ['onclick']
         ],
@@ -255,7 +255,7 @@ function qsVerbCatalog(): array {
                 ['name' => 'body', 'type' => 'string', 'required' => false, 'description' => 'Send a form: body=#contact-form sends every named input inside that form or container as a JSON payload. A GET or HEAD has no body, so its fields go in the address instead, and one whose form or container holds a password field is not sent at all: the console says why.', 'inputType' => 'selector'],
                 ['name' => 'silent', 'type' => 'string', 'required' => false, 'description' => 'silent=1 keeps the default success and error toast from showing.']
             ],
-            'description' => 'Call an API: send a form to it, or load data for the page. For an endpoint of this project\'s API registry pass @apiId/endpointId; for a direct call pass METHOD, URL, then options. Use body=#form-id to send every named input inside that form or container as a JSON body: the way to submit a form after QS.validate. On a form\'s submit the page stays while it is sent, and the answer is kept.',
+            'description' => 'Call an API: send a form to it, or load data for the page. For an endpoint of this project\'s API registry pass @apiId/endpointId; for a direct call pass METHOD, URL, then options. Use body=#form-id to send every named input inside that form or container as a JSON body: the way to submit a form after QS.validate. On a form\'s submit the page stays while it is sent, and the answer is kept. For GET or HEAD, the fields go in the address, and a form or container with a password field is refused.',
             'example' => '{{call:fetch:POST,/api/contact,body=#contact-form}}',
             'events' => ['onclick', 'ondblclick', 'oncontextmenu', 'onkeydown', 'onkeyup', 'onsubmit', 'onload'],
             'sends' => true

@@ -27,7 +27,9 @@ if ($selectorParam === null) {
         ->withMessage('Missing required parameter: selector')
         ->send();
 }
-if (!isset($params['styles'])) {
+$removeInput = $params['removeProperties'] ?? [];
+$invalidRemoval = !is_array($removeInput) || array_filter($removeInput, static fn($p) => !is_string($p));
+if (!isset($params['styles']) && (array_key_exists('styles', $params) || $invalidRemoval || $removeInput === [])) {
     ApiResponse::create(400, 'validation.required')
         ->withMessage('Missing required parameter: styles')
         ->send();
@@ -35,22 +37,22 @@ if (!isset($params['styles'])) {
 
 // A parameter of the wrong type answers 400. Falling back to a default would hide the
 // mistake: a mediaQuery array would write the rule at the global scope.
+$styles = $params['styles'] ?? '';
 $typeError = null;
-if (is_array($params['styles'])) {
-    foreach ($params['styles'] as $value) {
+if (is_array($styles)) {
+    foreach ($styles as $value) {
         if (!is_string($value) && !is_int($value) && !is_float($value)) {
             $typeError = ['styles', 'a string, or an object whose values are strings or numbers'];
             break;
         }
     }
-} elseif (!is_string($params['styles'])) {
+} elseif (!is_string($styles)) {
     $typeError = ['styles', 'a string, or an object whose values are strings or numbers'];
 }
 if ($typeError === null && isset($params['mediaQuery']) && !is_string($params['mediaQuery'])) {
     $typeError = ['mediaQuery', 'a string'];
 }
-if ($typeError === null && isset($params['removeProperties'])
-    && (!is_array($params['removeProperties']) || array_filter($params['removeProperties'], static fn($p) => !is_string($p)))) {
+if ($typeError === null && $invalidRemoval) {
     $typeError = ['removeProperties', 'an array of property names'];
 }
 if ($typeError !== null) {
@@ -61,9 +63,8 @@ if ($typeError !== null) {
 }
 
 $selector = trim($selectorParam);
-$styles = $params['styles'];
 $mediaQuery = isset($params['mediaQuery']) ? trim($params['mediaQuery']) : null;
-$removeProperties = isset($params['removeProperties']) ? array_map('trim', $params['removeProperties']) : [];
+$removeProperties = array_map('trim', $removeInput);
 
 // Convert styles array/object to string if necessary
 if (is_array($styles)) {

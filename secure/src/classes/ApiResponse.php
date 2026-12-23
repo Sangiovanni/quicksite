@@ -44,7 +44,7 @@ class ApiResponse {
      */
     private $message = null;
     private $data;
-    private $errors;
+    private $errors = [];
 
     // Logging callback - called before send
     private static $beforeSendCallback = null;
@@ -150,7 +150,7 @@ class ApiResponse {
         if (!empty($this->data)) {
             $response['data'] = $this->data;
         }
-        if (!empty($this->errors)) {
+        if ($status >= 400 || !empty($this->errors)) {
             $response['errors'] = $this->errors;
         }
         return $response;
@@ -169,10 +169,21 @@ class ApiResponse {
     }
 
     /**
-     * Set validation errors
+     * Set the details of a refusal, or what a command could not do: sent as a list of entries.
+     *
+     * A map of parameter to explanation is written as entries {field, reason}; a null
+     * explanation is a parameter with nothing wrong, and gives none. A list goes out as given.
      */
     public function withErrors(array $errors): self {
-        $this->errors = qs_scrub_paths($errors);
+        $entries = [];
+        foreach ($errors as $field => $detail) {
+            if (!is_string($field)) {
+                $entries[] = $detail;
+            } elseif ($detail !== null) {
+                $entries[] = ['field' => $field, 'reason' => $detail];
+            }
+        }
+        $this->errors = qs_scrub_paths($entries);
         return $this;
     }
 
@@ -277,7 +288,7 @@ class ApiResponse {
             http_response_code(500);
             header('Content-Type: application/json');
             echo '{"status":500,"code":"server.internal_error",'
-               . '"message":"Response could not be serialised"}';
+               . '"message":"Response could not be serialised","errors":[]}';
             exit;
         }
 

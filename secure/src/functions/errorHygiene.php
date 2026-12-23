@@ -48,7 +48,7 @@
 require_once __DIR__ . '/environment.php';
 
 /** Response shapes the three dispatchers use. */
-const QS_FATAL_SHAPE_ENVELOPE = 'envelope';   // /management — ApiResponse's {status,code,message,data}
+const QS_FATAL_SHAPE_ENVELOPE = 'envelope';   // /management — ApiResponse's {status,code,message,errors}
 const QS_FATAL_SHAPE_ERROR    = 'error';      // /admin/api  — its own {error: …}
 const QS_FATAL_SHAPE_HTML     = 'html';       // /admin      — the panel's page surface
 const QS_FATAL_SHAPE_SITE     = 'site';       // a BUILT site — the author's public website
@@ -159,7 +159,7 @@ function qs_fatal_respond(string $shape, string $type, string $message, string $
             'status'  => 500,
             'code'    => 'server.internal_error',
             'message' => 'A fatal error occurred while processing the request',
-            'data'    => null,
+            'errors'  => [],
         ];
     if ($debug !== null) {
         $body['debug'] = $debug;

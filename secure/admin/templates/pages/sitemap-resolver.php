@@ -62,9 +62,10 @@
         </div>
         <div class="sitemap-resolver-section" id="sitemap-resolver-cache-section"></div>
         <div class="sitemap-resolver-section" id="sitemap-resolver-onmiss-section"></div>
-
-        <p class="admin-hint" id="sitemap-resolver-status" style="margin: var(--space-sm) 0 0; min-height: 1.2em;"></p>
     </div>
+
+    <!-- Outside the part that scrolls: why a save was refused stays in view, whatever part of the form is. -->
+    <p class="admin-hint sitemap-resolver-modal__status" id="sitemap-resolver-status" role="status"></p>
 
     <div class="sitemap-resolver-modal__footer">
         <button type="button" class="admin-btn admin-btn--ghost" id="sitemap-resolver-cancel">

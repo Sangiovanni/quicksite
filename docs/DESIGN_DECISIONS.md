@@ -17711,3 +17711,15 @@ build's `qs-site.php` would leave with every download, naming the installation's
 a hash of the path can be guessed offline.
 
 **Source**: the 1.0.0 line.
+
+---
+
+### Help entries and refusal details have fixed shapes (locked 2026-12-22)
+
+**Decision**: The `parameters` member of a help entry is always an object, including when empty, in every answer sent; a PHP reader of an entry gets an array. A parameter's `default` holds a literal value of its declared type. Descriptions explain defaults that depend on the request or the installation. Alternate successes appear in the success response note and `error_responses` lists refusals. Every command refusal carries an `errors` list, empty if there are no details. A field-map entry becomes a detail with `field` and `reason`, and one with no explanation gives none. A fatal response omits `data`. Each example of a command says the answer it gets, which a prompt written from `help` leaves out.
+
+**Reasoning**: A client can read parameters as an object, use a literal default directly and enumerate error outcomes as refusals. Existing panel readers already consume the detail list, including cases with several details for one field. A model asked to write a command has no answer to give, and could copy one into it.
+
+**Alternatives considered**: A field-keyed map would require edits to the panel's list readers and another representation for details without fields. A new success schema would add a second contract for consumers to parse.
+
+**Source**: the 1.0.0 line. Code: `secure/management/command/help.php`, `secure/src/classes/ApiResponse.php`, `secure/src/functions/errorHygiene.php` and `secure/src/classes/WorkflowManager.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md).
