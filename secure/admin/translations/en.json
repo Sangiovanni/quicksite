@@ -617,7 +617,8 @@
             "send": "Propose",
             "sentMsg": "Proposal recorded — somebody who manages the members must validate it",
             "vouchRequired": "The vouch note is required.",
-            "hintInvite": "Above, you can invite anyone directly in a role below yours. Use a proposal only for a role as high as your own: someone above you must validate it. Your note IS the vouch."
+            "hintInvite": "Above, you can invite anyone directly in a role below yours. Use a proposal only for a role as high as your own: someone above you must validate it. Your note IS the vouch.",
+            "roleAbove": "You cannot propose a role above your own."
         },
         "policy": {
             "title": "Who can ask to join",
@@ -631,8 +632,10 @@
             "advisory": "Privacy note: this project has an OPEN join policy — any authenticated account that knows or guesses its id can send a request and thereby learn the project exists.",
             "confirmOpenPrivate": "Opening the join policy makes this project knockable by id: anyone authenticated who knows or guesses the id can send a request and learn the project exists. Open anyway?",
             "confirmOpenTitle": "Open the join policy?",
-            "confirmOpenSubmit": "Open"
+            "confirmOpenSubmit": "Open",
+            "notMember": "You are not a member of this project any more."
         },
+        "trust": "Share a project only with people you trust: whoever can change its pages could act in your name when you open them.",
         "transfer": {
             "title": "Transfer ownership",
             "warn": "Hands the project to another MEMBER. You keep the role chosen below. There is no undo from your side — only the new owner could transfer it back.",
@@ -644,7 +647,8 @@
             "modalBody": "The project is handed to {name}. Your role becomes {role}. This cannot be undone from your side.",
             "doneMsg": "Ownership transferred",
             "confirmRequired": "Tick the confirmation checkbox first.",
-            "memberRequired": "Pick the member who becomes the new owner."
+            "memberRequired": "Pick the member who becomes the new owner.",
+            "ownerOnly": "Only the project's owner can transfer it."
         }
     },
     "dashboard": {
@@ -1295,6 +1299,8 @@
         "docsInEnglish": "Commands are advanced elements: their documentation (descriptions, parameters, validation rules, examples) stays in English, to avoid any ambiguity.",
         "notPermitted": {
             "title": "Your role cannot run this command",
+            "titleHere": "You cannot run this command here",
+            "project": "You may not run this command in this project, so there are no fields and no button here. Its documentation is beside this.",
             "role": "Your role in this project, {role}, does not allow this command, so there are no fields and no button here. Its documentation is beside this.",
             "noProject": "You have no role in an open project, so there are no fields and no button here. Open a project you belong to, or read this command's documentation beside this."
         },
@@ -1506,6 +1512,47 @@
         "request": {
             "invalid_parameters": "A field is not valid.",
             "cross_site": "This request did not come from this installation's own pages, and was refused."
+        }
+    },
+    "membershipAnswers": {
+        "memberships": {
+            "not_kept": "This installation does not manage who belongs to a project.",
+            "unknown": "This installation does not know this operation."
+        },
+        "auth": {
+            "forbidden": "You may not do this in this project.",
+            "required": "You are no longer signed in. Sign in again."
+        },
+        "authz": {
+            "insufficient_rank": "Your role does not allow this: you can only act on roles below your own."
+        },
+        "member": {
+            "role_not_assignable": "The owner's role cannot be given this way. Transfer the ownership instead.",
+            "cannot_target_self": "You cannot do this to yourself.",
+            "owner_immutable": "The owner cannot be removed or given another role. Transfer the ownership first.",
+            "not_a_member": "The new owner must already be a member of the project. Invite them first.",
+            "not_found": "This person is not a member of the project any more.",
+            "already_exists": "This person is already a member of the project."
+        },
+        "user": {
+            "not_found": "No account has this id. It may have been deleted."
+        },
+        "invitation": {
+            "not_found": "This invitation is not waiting any more. It was answered or cancelled.",
+            "already_pending": "An invitation, a request or a proposal already waits for this person in this project."
+        },
+        "request": {
+            "not_found": "This request is not waiting any more. It was answered or withdrawn.",
+            "void": "This request no longer holds: the account is gone, or whoever proposed it left the project. It was removed."
+        },
+        "validation": {
+            "missing_field": "A required field is empty.",
+            "invalid_format": "A field is not valid.",
+            "confirmation_required": "Confirm the transfer first."
+        },
+        "server": {
+            "file_write_failed": "The change could not be saved, and nothing was changed. Try again in a moment.",
+            "internal_error": "The server could not do this. Its error log says why."
         }
     },
     "builds": {
@@ -5672,7 +5719,7 @@
             "joinUnavailable": "This project does not accept join requests",
             "invitationWaiting": "You already have a pending invitation for this project — accept or decline it instead",
             "requestWaiting": "You already have a pending join request for this project — withdraw it to re-ask",
-            "requestSent": "Join request sent — a project admin or the owner will answer it",
+            "requestSent": "Join request sent — somebody who manages the project's members will answer it",
             "noRequest": "No join request of yours on this project",
             "requestWithdrawn": "Join request withdrawn",
             "proposalsListed": "Proposals listed successfully",

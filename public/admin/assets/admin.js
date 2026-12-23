@@ -64,10 +64,10 @@ const QuickSiteAdmin = {
     },
 
     /**
-     * Check if user has all commands in a list
+     * Check if user has all commands in a list, one written a|b being either of the two (as adminMayRun(), AdminHelper.php)
      */
     hasAllPermissions(commands) {
-        return commands.every(cmd => this.permissions.commands.includes(cmd));
+        return commands.every(cmd => cmd.split('|').some(one => this.permissions.commands.includes(one)));
     },
 
     /**

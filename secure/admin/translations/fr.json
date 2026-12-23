@@ -617,7 +617,8 @@
             "send": "Proposer",
             "sentMsg": "Proposition enregistrée — quelqu'un qui gère les membres doit la valider",
             "vouchRequired": "La note de recommandation est obligatoire.",
-            "hintInvite": "Ci-dessus, vous pouvez inviter directement toute personne à un rôle inférieur au vôtre. N'utilisez une proposition que pour un rôle égal au vôtre\u00a0: quelqu'un au-dessus de vous doit la valider. Votre note EST la recommandation."
+            "hintInvite": "Ci-dessus, vous pouvez inviter directement toute personne à un rôle inférieur au vôtre. N'utilisez une proposition que pour un rôle égal au vôtre\u00a0: quelqu'un au-dessus de vous doit la valider. Votre note EST la recommandation.",
+            "roleAbove": "Vous ne pouvez pas proposer un rôle supérieur au vôtre."
         },
         "policy": {
             "title": "Qui peut demander à rejoindre le projet",
@@ -631,8 +632,10 @@
             "advisory": "Note de confidentialité\u00a0: ce projet a une politique d'adhésion OUVERTE — tout compte authentifié qui connaît ou devine son identifiant peut envoyer une demande et apprendre ainsi que le projet existe.",
             "confirmOpenPrivate": "Ouvrir la politique d'adhésion rend ce projet repérable par son identifiant\u00a0: toute personne authentifiée qui connaît ou devine l'identifiant peut envoyer une demande et apprendre que le projet existe. Ouvrir quand même\u00a0?",
             "confirmOpenTitle": "Ouvrir la politique d'adhésion\u00a0?",
-            "confirmOpenSubmit": "Ouvrir"
+            "confirmOpenSubmit": "Ouvrir",
+            "notMember": "Vous n'êtes plus membre de ce projet."
         },
+        "trust": "Ne partagez un projet qu'avec des personnes de confiance\u00a0: quiconque peut modifier ses pages pourrait agir en votre nom quand vous les ouvrez.",
         "transfer": {
             "title": "Transférer la propriété",
             "warn": "Confie le projet à un autre MEMBRE. Vous gardez le rôle choisi ci-dessous. Aucun retour en arrière de votre côté — seul le nouveau propriétaire pourrait vous le retransférer.",
@@ -644,7 +647,8 @@
             "modalBody": "Le projet est confié à {name}. Votre rôle devient {role}. Irréversible de votre côté.",
             "doneMsg": "Propriété transférée",
             "confirmRequired": "Cochez d'abord la case de confirmation.",
-            "memberRequired": "Choisissez le membre qui devient propriétaire."
+            "memberRequired": "Choisissez le membre qui devient propriétaire.",
+            "ownerOnly": "Seul le propriétaire du projet peut le transférer."
         }
     },
     "dashboard": {
@@ -1295,6 +1299,8 @@
         "docsInEnglish": "Les commandes sont des éléments avancés\u00a0: leur documentation (descriptions, paramètres, règles de validation, exemples) reste en anglais, pour éviter toute ambiguïté.",
         "notPermitted": {
             "title": "Votre rôle ne permet pas d'exécuter cette commande",
+            "titleHere": "Vous ne pouvez pas exécuter cette commande ici",
+            "project": "Vous n'êtes pas autorisé à exécuter cette commande dans ce projet\u00a0: il n'y a donc ici ni champ ni bouton. Sa documentation se trouve à côté.",
             "role": "Votre rôle dans ce projet, {role}, ne permet pas cette commande\u00a0: il n'y a donc ici ni champ ni bouton. Sa documentation se trouve à côté.",
             "noProject": "Vous n'avez de rôle dans aucun projet ouvert\u00a0: il n'y a donc ici ni champ ni bouton. Ouvrez un projet dont vous êtes membre, ou lisez la documentation de cette commande, à côté."
         },
@@ -1506,6 +1512,47 @@
         "request": {
             "invalid_parameters": "Un champ n'est pas valide.",
             "cross_site": "Cette requête ne venait pas des pages de cette installation et a été refusée."
+        }
+    },
+    "membershipAnswers": {
+        "memberships": {
+            "not_kept": "Cette installation ne gère pas les membres des projets.",
+            "unknown": "Cette installation ne connaît pas cette opération."
+        },
+        "auth": {
+            "forbidden": "Vous n'êtes pas autorisé à faire cela dans ce projet.",
+            "required": "Vous n'êtes plus connecté. Connectez-vous à nouveau."
+        },
+        "authz": {
+            "insufficient_rank": "Votre rôle ne le permet pas\u00a0: vous ne pouvez agir que sur les rôles inférieurs au vôtre."
+        },
+        "member": {
+            "role_not_assignable": "Le rôle de propriétaire ne peut pas être donné ainsi. Transférez plutôt la propriété.",
+            "cannot_target_self": "Vous ne pouvez pas faire cela pour vous-même.",
+            "owner_immutable": "Le propriétaire ne peut être ni retiré ni changé de rôle. Transférez d'abord la propriété.",
+            "not_a_member": "Le nouveau propriétaire doit déjà être membre du projet. Invitez d'abord cette personne.",
+            "not_found": "Cette personne n'est plus membre du projet.",
+            "already_exists": "Cette personne est déjà membre du projet."
+        },
+        "user": {
+            "not_found": "Aucun compte ne porte cet identifiant. Il a peut-être été supprimé."
+        },
+        "invitation": {
+            "not_found": "Cette invitation n'est plus en attente. Elle a reçu une réponse ou a été annulée.",
+            "already_pending": "Une invitation, une demande ou une proposition est déjà en attente pour cette personne dans ce projet."
+        },
+        "request": {
+            "not_found": "Cette demande n'est plus en attente. Elle a reçu une réponse ou a été retirée.",
+            "void": "Cette demande n'est plus valable\u00a0: le compte n'existe plus, ou la personne qui l'a proposée a quitté le projet. Elle a été retirée."
+        },
+        "validation": {
+            "missing_field": "Un champ obligatoire est vide.",
+            "invalid_format": "Un champ n'est pas valide.",
+            "confirmation_required": "Confirmez d'abord le transfert."
+        },
+        "server": {
+            "file_write_failed": "La modification n'a pas pu être enregistrée, et rien n'a changé. Réessayez dans un instant.",
+            "internal_error": "Le serveur n'a pas pu le faire. Son journal d'erreurs dit pourquoi."
         }
     },
     "builds": {
@@ -5672,7 +5719,7 @@
             "joinUnavailable": "Ce projet n'accepte pas les demandes d'adhésion",
             "invitationWaiting": "Vous avez déjà une invitation en attente pour ce projet — acceptez-la ou refusez-la plutôt",
             "requestWaiting": "Vous avez déjà une demande d'adhésion en attente pour ce projet — retirez-la pour redemander",
-            "requestSent": "Demande d'adhésion envoyée — un admin du projet ou le propriétaire y répondra",
+            "requestSent": "Demande d'adhésion envoyée — quelqu'un qui gère les membres du projet y répondra",
             "noRequest": "Vous n'avez aucune demande d'adhésion sur ce projet",
             "requestWithdrawn": "Demande d'adhésion retirée",
             "proposalsListed": "Propositions listées avec succès",

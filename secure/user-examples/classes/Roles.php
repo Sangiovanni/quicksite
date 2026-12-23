@@ -138,6 +138,30 @@ final class Roles
     }
 
     /**
+     * Returns the roles a person of one role may choose among, each list with the highest first; for what is no role, null included, nothing to grant and nothing to propose.
+     *
+     *   grant    those they may give: to a member, with an invitation, by
+     *            approving a request. Below their own
+     *   propose  those they may propose somebody for: at most their own, and
+     *            never the owner's
+     *   keep     those an owner may keep once the project is another's: every
+     *            one but the owner's, whoever asks
+     *   former   the one of `keep` they keep when they name none
+     *
+     * @return array{grant: list<string>, propose: list<string>, keep: list<string>, former: string}
+     */
+    public static function choices(?string $role): array
+    {
+        $below = array_reverse(array_slice(self::NAMES, 0, self::rank(self::OWNER) - 1));
+        return [
+            'grant' => array_values(array_filter($below, static fn (string $other): bool => self::outranks((string) $role, $other))),
+            'propose' => array_values(array_filter($below, static fn (string $other): bool => self::rank($other) <= self::rank($role))),
+            'keep' => $below,
+            'former' => self::belowOwner(),
+        ];
+    }
+
+    /**
      * Returns what a file gives, each key known and each value what the key takes.
      *
      * @return array<string, list<string>|string>

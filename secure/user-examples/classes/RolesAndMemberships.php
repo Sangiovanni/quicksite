@@ -1,8 +1,8 @@
 <?php
 /**
  * The example's second part: which commands a person may run, their
- * projects, the one they selected, the ones they starred, and what they chose
- * of the panel.
+ * projects, who belongs to each, the one they selected, the ones they starred,
+ * and what they chose of the panel.
  */
 
 declare(strict_types=1);
@@ -11,12 +11,13 @@ namespace QuickSite\UserExamples;
 
 use Closure;
 use QuickSite\UserAccess;
+use QuickSite\UserMemberships;
 use QuickSite\UserPreferences;
 use QuickSite\UserStars;
 use RuntimeException;
 
 /**
- * Answers which commands a person may run from the role they hold in a project and the categories that role grants, and which projects they belong to; keeps the project they selected, their stars and their preferences.
+ * Answers which commands a person may run from the role they hold in a project and the categories that role grants, and which projects they belong to; answers the member commands (MembershipAnswers); keeps the project they selected, their stars and their preferences.
  *
  * What each role grants is read from the roles' files (Roles), once per
  * request. Who belongs to a project, with which role, is read from that
@@ -27,15 +28,20 @@ use RuntimeException;
  * A command that concerns no project is asked of no role: the files say what
  * everyone signed in may run.
  *
- * It is built with the memberships, a function that tells whether a user id is
- * an account's, and one that says a project's name, which is the engine's to
- * know. Building it reads no file.
+ * It is built with the memberships; two functions that tell whether a user id is
+ * an account's, one from what the request read already and one read again; one
+ * that says the accounts' display names; and one that says a project's name,
+ * which is the engine's to know. Building it reads no file.
  */
-final class RolesAndMemberships implements UserAccess, UserStars, UserPreferences
+final class RolesAndMemberships implements UserAccess, UserStars, UserPreferences, UserMemberships
 {
     private readonly Memberships $memberships;
 
     private readonly Closure $isAccount;
+
+    private readonly Closure $isAccountNow;
+
+    private readonly Closure $names;
 
     private readonly Closure $projectName;
 
@@ -49,6 +55,8 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     /**
      * @param Memberships|null $memberships who belongs to each project: the example's data folder's by default
      * @param (Closure(string): bool)|null $isAccount tells whether a user id is an account's: the example's own accounts by default
+     * @param (Closure(string): bool)|null $isAccountNow tells the same, the accounts read again: the example's own by default
+     * @param (Closure(list<string>): array<array-key, string>)|null $names the display names of the accounts among user ids, by id: the example's own by default
      * @param (Closure(string): string)|null $projectName a project's name, by its id: the id itself by default
      * @param string|null $secure the secure folder: the installation's by default
      * @param string|null $shippedRoles the shipped roles file: the example's own by default
@@ -57,6 +65,8 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     public function __construct(
         ?Memberships $memberships = null,
         ?Closure $isAccount = null,
+        ?Closure $isAccountNow = null,
+        ?Closure $names = null,
         ?Closure $projectName = null,
         ?string $secure = null,
         ?string $shippedRoles = null,
@@ -65,7 +75,10 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
         $this->memberships = $memberships ?? Memberships::at($secure . '/data/user-examples');
-        $this->isAccount = $isAccount ?? static fn (string $userId): bool => Accounts::at($secure . '/data/user-examples')->find($userId) !== null;
+        $accounts = static fn (): Accounts => Accounts::at($secure . '/data/user-examples');
+        $this->isAccount = $isAccount ?? static fn (string $userId): bool => $accounts()->find($userId) !== null;
+        $this->isAccountNow = $isAccountNow ?? static fn (string $userId): bool => in_array($userId, array_column($accounts()->fresh(), 'user_id'), true);
+        $this->names = $names ?? static fn (array $userIds): array => array_intersect_key(array_column($accounts()->all(), 'display_name', 'user_id'), array_flip($userIds));
         $this->projectName = $projectName ?? static fn (string $project): string => $project;
         $this->shippedRoles = $shippedRoles ?? dirname(__DIR__) . '/' . Roles::SHIPPED;
         $this->deployerRoles = $deployerRoles ?? $secure . '/user/' . Roles::DEPLOYER;
@@ -108,7 +121,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
             return $allowed;
         }
         try {
-            $role = $this->memberships->role($userId, $project);
+            $role = $this->counted($userId, $project, $this->memberships->role($userId, $project));
         } catch (MembershipsFault) {
             $role = null;
         }
@@ -120,6 +133,31 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
             }
         }
         return $allowed;
+    }
+
+    /**
+     * Answers a member command: who belongs to a project, and what changes it (MembershipAnswers).
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     * @throws RuntimeException when the project's roster is wrong, or a file can't be read
+     */
+    public function membership(string $name, array $fields, string $userId, ?string $project): array
+    {
+        return (new MembershipAnswers($this->memberships, $this->counted(...), $this->isAccountNow, $this->names))->answer($name, $fields, $userId, $project);
+    }
+
+    /**
+     * Returns the role a person's request counts with in a project, from the one they hold there, or null when it counts with none.
+     *
+     * It is the role they hold: a request is the person's own, whichever of
+     * their sessions sent it. Every answer about what somebody may do in a
+     * project, and which projects are theirs, goes through here, so that a
+     * request that should count for less than the person has one place to.
+     */
+    private function counted(string $userId, string $project, ?string $role): ?string
+    {
+        return $role;
     }
 
     /**
@@ -159,9 +197,12 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
      */
     public function projects(string $userId): array
     {
-        $ids = $this->memberships->belongsTo($userId);
-        $selected = $this->memberships->person($userId)['selected'];
-        return ['projects' => $ids, 'selected' => in_array($selected, $ids, true) ? $selected : null];
+        $person = $this->memberships->person($userId);
+        $ids = array_values(array_filter(
+            $this->memberships->belongsTo($userId),
+            fn (string $project): bool => $this->counted($userId, $project, $person['projects'][$project]['role'] ?? null) !== null
+        ));
+        return ['projects' => $ids, 'selected' => in_array($person['selected'], $ids, true) ? $person['selected'] : null];
     }
 
     /**
@@ -263,30 +304,49 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
-     * Takes a person out of every project's roster, before their account goes: their membership, an invitation addressed to them, their own request to join, a proposal about them; then forgets their own file. Returns how many of each went, and why the first roster that could not be changed was not, or null.
+     * Takes a person out of every project's roster: their membership, an invitation addressed to them, their own request to join, a proposal about them; then forgets their own file. Returns how many of each went, and why the first roster that could not be changed was not, or null.
      *
      * Every roster is read: a proposal about a person is in no file of theirs.
      * What names them inside an entry about someone else, as the one who
      * invited or proposed, is left: removing it would destroy a third
-     * person's pending invitation. A roster of theirs that can't be changed
-     * stops the pass there: an account half taken out is worse than a deletion
-     * refused and tried again. One that is wrong and is not theirs doesn't.
+     * person's pending invitation. Everything is read again, whatever the
+     * request read before. It runs on both sides of an account's end.
      *
+     * Before it, a roster of theirs that can't be changed stops the pass
+     * there: an account half taken out is worse than a deletion refused and
+     * tried again. One that is wrong and is not theirs doesn't.
+     *
+     * Once the account is gone, each roster is looked at under its lock: a
+     * change that found the account just before it went is waited for, and
+     * what it wrote goes too; a later one finds no account. Nothing stops
+     * that pass. PHP's error log names a project whose roster could not be
+     * changed, and one handed to the person in that same moment, which keeps
+     * an owner who is nobody: a roster has one owner, and who else it should
+     * be is not this function's to say.
+     *
+     * @param bool $gone whether their account is gone already
      * @return array{failure: string|null, memberships: int, invitations: int}
      * @throws RuntimeException when their own file is wrong, or can't be removed
      */
-    public function forget(string $userId): array
+    public function forget(string $userId, bool $gone = false): array
     {
+        $failure = null;
         $memberships = 0;
         $invitations = 0;
+        $this->memberships->reset();
         $theirs = $this->memberships->person($userId)['projects'];
         foreach ($this->memberships->projects() as $project) {
             try {
-                $roster = $this->memberships->roster($project);
-                if (!isset($roster['members'][$userId]) && !isset($roster['invitations'][$userId])) {
-                    continue;
+                if (!$gone) {
+                    $roster = $this->memberships->roster($project);
+                    if (!isset($roster['members'][$userId]) && !isset($roster['invitations'][$userId])) {
+                        continue;
+                    }
                 }
-                $went = $this->memberships->change($project, static function (array $roster) use ($userId): array {
+                $went = $this->memberships->change($project, static function (array $roster) use ($userId, $gone): array {
+                    if ($gone && $roster['owner'] === $userId) {
+                        return [null, [], null];
+                    }
                     $went = [isset($roster['members'][$userId]) ? 1 : 0, isset($roster['invitations'][$userId]) ? 1 : 0];
                     unset($roster['members'][$userId], $roster['invitations'][$userId]);
                     return [$went === [0, 0] ? null : $roster, [], $went];
@@ -295,13 +355,22 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
                 if ($fault->kind === MembershipsFault::MISSING || ($fault->kind === MembershipsFault::WRONG && !isset($theirs[$project]))) {
                     continue;
                 }
+                $failure ??= $fault->kind;
+                if ($gone) {
+                    Files::say('the project ' . $project . ' may still name a person whose account was just deleted: its roster could not be changed (' . $fault->kind . ').');
+                    continue;
+                }
                 Files::say('a person could not be taken out of the project ' . $project . ' (' . $fault->kind . '): their account is not deleted.');
-                return ['failure' => $fault->kind, 'memberships' => $memberships, 'invitations' => $invitations];
+                return ['failure' => $failure, 'memberships' => $memberships, 'invitations' => $invitations];
+            }
+            if ($went === null) {
+                Files::say('the project ' . $project . ' was handed to a person as their account was deleted: its owner is nobody now. Name another of its members the owner, by hand, in its roster.');
+                continue;
             }
             $memberships += $went[0];
             $invitations += $went[1];
         }
         $this->memberships->forgetPerson($userId);
-        return ['failure' => null, 'memberships' => $memberships, 'invitations' => $invitations];
+        return ['failure' => $failure, 'memberships' => $memberships, 'invitations' => $invitations];
     }
 }

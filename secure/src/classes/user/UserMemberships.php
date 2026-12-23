@@ -1,0 +1,67 @@
+<?php
+/**
+ * The user interface, its optional part about memberships: membership(),
+ * which answers what the member commands hand on.
+ */
+
+declare(strict_types=1);
+
+namespace QuickSite;
+
+/**
+ * What an implementation of the user interface may answer of who belongs to a project: membership(), handed each member command somebody was allowed to run, and answering it whole.
+ *
+ * Optional: an implementation that keeps no members doesn't implement it. Each
+ * member command then answers one refusal of the engine's own, and the panel's
+ * Members page says so. The roles, their order, who may give which, what a
+ * person must agree to and what they are told are the implementation's; so are
+ * its refusals. The engine reads none of them, and keeps nothing of an answer.
+ */
+interface UserMemberships
+{
+    /**
+     * The schema of membership()'s answer: status, code and message always; data, errors and retry_after when it has any.
+     *
+     * They are what UserAccounts::OPERATION says of an operation's, but for
+     * the cookies: a command's answer sets none. A status of 204, 205 or from
+     * 300 to 399, and data that is a list, are wrong answers too, which a
+     * schema can't say.
+     */
+    public const MEMBERSHIP = [
+        'type' => 'object',
+        'required' => UserAccounts::OPERATION['required'],
+        'properties' => [
+            'status' => UserAccounts::OPERATION['properties']['status'],
+            'code' => UserAccounts::OPERATION['properties']['code'],
+            'message' => UserAccounts::OPERATION['properties']['message'],
+            'data' => UserAccounts::OPERATION['properties']['data'],
+            'errors' => UserAccounts::OPERATION['properties']['errors'],
+            'retry_after' => UserAccounts::OPERATION['properties']['retry_after'],
+        ],
+        'additionalProperties' => false,
+    ];
+
+    /**
+     * Answers a member command, whole, as MEMBERSHIP says; the engine sends the answer as the command's own.
+     *
+     * The name is the command's. fields are the ones the command declares
+     * (memberVerbs.php), each of its kind and there when it is required; a
+     * word left empty is handed on empty. Nothing more is checked: whether a
+     * role exists, how long a note may be, whether the person named is
+     * anybody's account are the implementation's to refuse. userId is who
+     * identify() answered: always somebody. project is the project the command
+     * runs in, which exists, allowed() having named the command for that person
+     * there; its name, as the engine holds it then, is in fields as
+     * project_name, for what the implementation keeps to show somebody who
+     * can't read it from the project.
+     *
+     * deleteProject is handed on too, before the project goes, with
+     * project_name alone: it is how the implementation learns a name to tell
+     * the project's people, and who deletes it. Its answer changes nothing;
+     * projectDeleted() follows.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    public function membership(string $name, array $fields, string $userId, ?string $project): array;
+}

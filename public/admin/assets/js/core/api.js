@@ -979,13 +979,9 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * The sentence to show for an answer of the account door: the page's own
-     * word for the code when it names one, else the panel's word for the code
-     * (the `door` section: door.account.sign_in_refused, …), else the
-     * answer's own message, else the page's own sentence when it gives one,
-     * else the panel's Error. A password's minimum length and its byte limit
-     * are filled in from the answer; an answer that carries a wait says it
-     * after its sentence (door.wait), whatever its code.
+     * The sentence to show for an answer of the account door, in the panel's
+     * words for its code (the `door` section: door.account.sign_in_refused, …).
+     * See answerSays().
      *
      * @param {{status: number, data: Object}} result - what accountDoor() resolved with
      * @param {Object<string, string>} [own] - a page's own words, by code: {'account.password_refused': 'account.delete.wrongCredentials'}
@@ -993,6 +989,42 @@ window.QuickSiteAPI = (function() {
      * @returns {string}
      */
     function doorSays(result, own, otherwise) {
+        return answerSays('door', result, own, otherwise);
+    }
+
+    /**
+     * The sentence to show for a member command's refusal, in the panel's words
+     * for its code (the `membershipAnswers` section, which a page that shows one
+     * hands its scripts). The answer is the installation's user interface's: a
+     * code of its own that the panel has no word for shows its own message.
+     * See answerSays().
+     *
+     * @param {{status: number, data: Object}} result - what request() resolved with
+     * @param {Object<string, string>} [own] - a page's own words, by code
+     * @param {string} [otherwise] - the page's own sentence, said when the answer names nothing the panel knows and carries no message
+     * @returns {string}
+     */
+    function membershipSays(result, own, otherwise) {
+        return answerSays('membershipAnswers', result, own, otherwise);
+    }
+
+    /**
+     * The sentence to show for an answer whose code the panel has words for:
+     * the page's own word for the code when it names one, else the panel's word
+     * for the code, in the section named, else the answer's own message, else
+     * the page's own sentence when it gives one, else the panel's Error. A
+     * password's minimum length and its byte limit are filled in from the
+     * answer; an answer that carries a wait says it after its sentence
+     * (door.wait), whatever its code, but for the write rate's refusal, whose
+     * message says it already (localizeRateRefusal()).
+     *
+     * @param {string} words - the section that holds a word for each code: 'door', 'membershipAnswers'
+     * @param {{status: number, data: Object}} result
+     * @param {Object<string, string>} [own]
+     * @param {string} [otherwise]
+     * @returns {string}
+     */
+    function answerSays(words, result, own, otherwise) {
         const answer = (result && result.data) || {};
         const code = typeof answer.code === 'string' ? answer.code : '';
         const detail = (answer.data && typeof answer.data === 'object') ? answer.data : {};
@@ -1003,7 +1035,7 @@ window.QuickSiteAPI = (function() {
             max_bytes: detail.max_bytes !== undefined ? QSPanelWords.number(Number(detail.max_bytes)) : ''
         };
         let text = '';
-        for (const path of [own && own[code], code && 'door.' + code]) {
+        for (const path of [own && own[code], code && words + '.' + code]) {
             if (path && QSPanelWords.has(path)) {
                 text = QSPanelWords.t(path, params);
                 break;
@@ -1013,7 +1045,7 @@ window.QuickSiteAPI = (function() {
             text = answer.message || answer.error || otherwise || QSPanelWords.t('common.error');
         }
         // No word for a code names a wait: an answer that carries one says it after its sentence.
-        if (wait > 0 && QSPanelWords.has('door.wait')) {
+        if (wait > 0 && code !== 'quota.rate_limited' && QSPanelWords.has('door.wait')) {
             text += ' ' + QSPanelWords.t('door.wait', params);
         }
         return text;
@@ -1254,6 +1286,7 @@ window.QuickSiteAPI = (function() {
         // registering, the first run, an account's own operations.
         accountDoor,
         doorSays,
+        membershipSays,
         assignedLogin,
 
         // For a caller that hand-rolls its own fetch (the dashboard's Export,

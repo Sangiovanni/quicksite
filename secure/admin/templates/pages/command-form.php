@@ -14,6 +14,18 @@
 // whoever sends it.
 $mayRunCommand = adminMayRun($selectedCommand);
 $roleHere = adminAccess()['role'];
+// Why: the installation keeps no members, whoever asks; their role, when it is known; no project open; or the
+// project they edit, when nobody told their role in it.
+require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php'; // QS_MEMBER_VERBS
+if (isset(QS_MEMBER_VERBS[$selectedCommand]) && !$router->keepsMembers()) {
+    $whyNot = ['commandForm.notPermitted.titleHere', __admin('membershipAnswers.memberships.not_kept')];
+} elseif ($roleHere !== null) {
+    $whyNot = ['commandForm.notPermitted.title', __admin('commandForm.notPermitted.role', ['role' => __adminRole($roleHere)])];
+} elseif ($router->getCurrentProject() === null) {
+    $whyNot = ['commandForm.notPermitted.title', __admin('commandForm.notPermitted.noProject')];
+} else {
+    $whyNot = ['commandForm.notPermitted.titleHere', __admin('commandForm.notPermitted.project')];
+}
 ?>
 
 <div class="admin-command-form-page"
@@ -57,10 +69,8 @@ $roleHere = adminAccess()['role'];
         <div class="admin-card__body">
             <?php if (!$mayRunCommand): ?>
             <div class="admin-alert admin-alert--warning" id="command-not-permitted">
-                <strong><?= adminEscape(__admin('commandForm.notPermitted.title')) ?></strong>
-                <p class="admin-hint"><?= adminEscape($roleHere === null
-                    ? __admin('commandForm.notPermitted.noProject')
-                    : __admin('commandForm.notPermitted.role', ['role' => __adminRole($roleHere)])) ?></p>
+                <strong><?= adminEscape(__admin($whyNot[0])) ?></strong>
+                <p class="admin-hint"><?= adminEscape($whyNot[1]) ?></p>
             </div>
             <?php else: ?>
             <form id="command-form" class="admin-command-form" data-command="<?= adminAttr($selectedCommand) ?>">

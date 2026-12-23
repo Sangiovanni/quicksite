@@ -88,9 +88,8 @@ function qs_membership_absent(?string $failure): bool {
 /**
  * The refusal of a roster write that failed (qs_members_mutate()'s $failure): the
  * status and the code qs_members_failure_http() maps it to, said in the panel's
- * words for that code. The commands that call that function answer its own
- * English message; these routes are the panel's, so they answer in its language.
- * The match names every code the function returns.
+ * words for that code: these routes are the panel's, so they answer in its
+ * language. The match names every code the function returns.
  *
  * @param string|null $failure
  * @return ApiResponse

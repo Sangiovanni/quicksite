@@ -15,6 +15,13 @@
 
 $baseUrl = rtrim(BASE_URL, '/');
 
+// Where the user interface keeps no members, the page says so and holds nothing else.
+if (!$router->keepsMembers()) {
+    $__title = 'memberships.title';
+    require __DIR__ . '/../partials/no-members.php';
+    return;
+}
+
 // The caller's own opaque public id — the "you" marker + self-row logic need
 // it and no API response carries it (deliberate; it is page-render data).
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';

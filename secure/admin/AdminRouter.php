@@ -286,7 +286,53 @@ class AdminRouter {
      */
     public function allowedCommands(): array {
         require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-        return $this->allowedCommands ??= qs_caller_allowed(getAllCommands(), $this->getCurrentProject());
+        return $this->allowedCommands ??= $this->offeredHere(qs_caller_allowed(getAllCommands(), $this->getCurrentProject()));
+    }
+
+    /**
+     * Whether the user interface keeps who belongs to a project (qs_keeps_members()). Where it
+     * keeps none, each member command answers that it doesn't, so the panel offers none of them:
+     * no menu entry, no count, no block on the Dashboard; the Members and My memberships pages,
+     * opened from their address, say it.
+     */
+    public function keepsMembers(): bool {
+        require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php';
+        return qs_keeps_members();
+    }
+
+    /**
+     * Commands without those this installation refuses to everybody: the member commands, where
+     * the user interface keeps no members.
+     *
+     * @param string[] $commands
+     * @return string[]
+     */
+    private function offeredHere(array $commands): array {
+        return $this->keepsMembers() ? $commands : array_values(array_diff($commands, array_keys(QS_MEMBER_VERBS)));
+    }
+
+    /** What the Members page draws, once asked (members()). */
+    private ?array $members = null;
+
+    /**
+     * Who belongs to the edited project, for the Members page: the one command it reads, and that
+     * command's whole answer. listMembers for somebody who may run it, since it also says who
+     * waits; getProjectRoster for anybody else; neither, and no answer, for who may run neither.
+     *
+     * Asked once, before the page's first byte (render()): the page draws its sections from the
+     * answer and hands it to its script, which asks again only once something changed.
+     *
+     * @return array{command: string|null, answer: array<string, mixed>|null}
+     */
+    public function members(): array {
+        if ($this->members !== null) {
+            return $this->members;
+        }
+        $command = array_values(array_intersect(['listMembers', 'getProjectRoster'], $this->allowedCommands()))[0] ?? null;
+        return $this->members = [
+            'command' => $command,
+            'answer'  => $command === null ? null : qs_member_verb($command, [], $this->getCurrentProject())->toArray(),
+        ];
     }
 
     /**
@@ -307,8 +353,7 @@ class AdminRouter {
      * byte (render()).
      *
      *   commands   the commands they may run, sorted by name: allowedCommands()
-     *   role       their role in the project they edit, or null: what a page shows of them, and what the
-     *              role pickers of the Members page go by (roleChoices()); it allows nothing
+     *   role       their role in the project they edit, or null: what a page shows of them; it allows nothing
      *   name       their display name, or null when the user interface knows none
      *   projects   for each of their projects, which of COMMANDS_PER_PROJECT they may run there
      *
@@ -325,7 +370,7 @@ class AdminRouter {
         sort($commands);
         $projects = [];
         foreach (qs_caller_projects()['projects'] as $id) {
-            $projects[$id] = qs_caller_allowed(self::COMMANDS_PER_PROJECT, $id);
+            $projects[$id] = $this->offeredHere(qs_caller_allowed(self::COMMANDS_PER_PROJECT, $id));
         }
         return $this->access = [
             'commands' => $commands,
@@ -500,12 +545,13 @@ class AdminRouter {
         'storage'        => ['listStorageItems'],
         'privacy'        => ['getPrivacyStatus'],
         'embed-security' => ['getIframeSandbox'],
-        // Project Members page: whoever sees the roster or may propose somebody
-        // passes; non-members of the edited project (an account that is a member
-        // of nothing included) bounce to dashboard.
+        // Project Members page: whoever may read who is on the project passes, since
+        // all the page offers comes with that answer (members()); non-members of the
+        // edited project (an account that is a member of nothing included) bounce to
+        // dashboard.
         // 'memberships' is deliberately ABSENT: the self-service inbox must work
         // for every authenticated account, 0-membership included.
-        'members'        => ['listMembers', 'getProjectRoster', 'proposeMember'],
+        'members'        => ['listMembers', 'getProjectRoster'],
         // 'workflows' is no longer gated by callAi: AI calls now happen in
         // the browser via QSAiCall (no PHP proxy). Any admin user can open
         // the workflows UI.
@@ -513,10 +559,12 @@ class AdminRouter {
 
     /**
      * Whether the caller may open a page: one that lists no command, or one of whose
-     * commands they may run.
+     * commands they may run. The Members page opens to anybody where the user interface
+     * keeps no members: it says so, and nothing else.
      */
     public function canAccessPage(string $page): bool {
         return !isset(self::PAGE_PERMISSIONS[$page])
+            || ($page === 'members' && !$this->keepsMembers())
             || array_intersect(self::PAGE_PERMISSIONS[$page], $this->allowedCommands()) !== [];
     }
 
@@ -736,6 +784,9 @@ class AdminRouter {
         // user interface still gets its crash page whole.
         adminAccess($this->access());
         $this->panelChoices();
+        if ($this->page === 'members') {
+            $this->members();
+        }
 
         // Initialize translation helper
         $lang = AdminTranslation::getInstance();

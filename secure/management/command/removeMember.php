@@ -2,127 +2,36 @@
 /**
  * removeMember Command
  *
- * Removes a member from the project. The removed person is left a 'removed'
- * notice, which they can dismiss (the principle: an exit somebody else decided
- * leaves one, an exit of one's own does not). The optional note travels with the
- * notice (control-stripped, capped).
+ * Takes a member whose role is strictly below the caller's own out of the
+ * project, at once. They are left a notice with the project's name and the
+ * reason, when one is given. The owner can't be removed, and nobody removes
+ * themselves: a person leaves a project from My memberships.
  *
- * Rank rule (in-lock): canManageRole(actor, target's current role). The owner
- * is un-removable (transferOwnership first); self-removal is refused —
- * Leaving voluntarily is the self-service door, and it is an account
- * operation rather than a command.
+ * The rules above are the shipped user interface's: a deployer's own may have
+ * others.
  *
  * @method DELETE
  * @route /management/p/<projectId>/removeMember
  * @auth required (project.members)
  *
- * @param string $user_id Target member's user id (required)
- * @param string $note    Optional reason shown to the removed user
+ * @param string $user_id The member's user id (required)
+ * @param string $note    The reason, shown to them (optional, 500 characters kept)
  *
- * @return ApiResponse Removal result
+ * @return ApiResponse the person's id
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php';
 
 /**
  * Command function for internal execution or direct PHP call
  *
- * @param array $params Body parameters
+ * @param array $params What the request sent
  * @param array $urlParams URL segments (unused)
  * @return ApiResponse
  */
 function __command_removeMember(array $params = [], array $urlParams = []): ApiResponse {
-    // Project containment: marker-only targeting.
-    if (!defined('PROJECT_NAME') || PROJECT_NAME === '') {
-        return ApiResponse::create(400, 'project.required')
-            ->withMessage('This command is project-scoped. Target a project with /management/p/<projectId>/removeMember');
-    }
-    $project = PROJECT_NAME;
-
-    $actorId = qs_caller_id();
-    if ($actorId === null) {
-        return ApiResponse::create(401, 'auth.required')
-            ->withMessage('Authentication required');
-    }
-
-    $targetId = trim((string)($params['user_id'] ?? ''));
-    // The note-encoding guard, shared with every roster writer.
-    // Optional note here: this reason lands in the notice the removed person
-    // is left, kept as JSON, which refuses a text that is not UTF-8.
-    if (qs_note_encoding_invalid($params['note'] ?? null)) {
-        return ApiResponse::create(400, 'validation.unencodable')
-            ->withMessage('The note is not valid UTF-8 text')
-            ->withErrors(['note' => 'Must be valid UTF-8 text']);
-    }
-    $note     = qs_clean_note($params['note'] ?? null);
-
-    if ($targetId === '') {
-        return ApiResponse::create(400, 'validation.missing_field')
-            ->withMessage('user_id is required')
-            ->withErrors(['user_id' => 'Required field']);
-    }
-    if ($targetId === $actorId) {
-        return ApiResponse::create(400, 'member.cannot_target_self')
-            ->withMessage('You cannot remove yourself — leaving a project is an account operation, done from your memberships page');
-    }
-
-    $error = null;
-    $failure = null;
-    $written = qs_members_mutate($project, function (array &$m) use ($actorId, $targetId, &$error) {
-        $entry = $m['members'][$targetId] ?? null;
-        if (!is_array($entry)) {
-            $error = 'member.not_found';
-            return false;
-        }
-        $targetRole = (string)($entry['role'] ?? '');
-        if (isOwnerRole($targetRole)) {
-            $error = 'member.owner_immutable';
-            return false;
-        }
-        $actorRole = $m['members'][$actorId]['role'] ?? null;
-        if ($actorRole === null || !canManageRole($actorRole, $targetRole)) {
-            $error = 'authz.insufficient_rank';
-            return false;
-        }
-        unset($m['members'][$targetId]);
-        return true;
-    }, $failure);
-
-    if ($error === 'member.not_found') {
-        return ApiResponse::create(404, 'member.not_found')
-            ->withMessage('This user is not a member of the project');
-    }
-    if ($error === 'member.owner_immutable') {
-        return ApiResponse::create(400, 'member.owner_immutable')
-            ->withMessage('The owner cannot be removed — transfer ownership first');
-    }
-    if ($error === 'authz.insufficient_rank') {
-        return ApiResponse::create(403, 'authz.insufficient_rank')
-            ->withMessage('You can only remove members of strictly lower rank than your own');
-    }
-    if ($written !== true) {
-        [$status, $code, $message] = qs_members_failure_http($failure);
-        return ApiResponse::create($status, $code)->withMessage($message);
-    }
-
-    // The removed person is told. The notice keeps the project's name as it is now:
-    // the name was theirs to see, and once removed they can no longer read it from
-    // the project.
-    $notice = ['name' => qs_project_display_name($project), 'at' => date('Y-m-d')];
-    if ($note !== null) {
-        $notice['note'] = $note;
-    }
-    qs_membership_notice($targetId, $project, 'removed', $notice);
-
-    return ApiResponse::create(200, 'operation.success')
-        ->withMessage('Member removed')
-        ->withData([
-            'project' => $project,
-            'user_id' => $targetId,
-            'removed' => true,
-        ]);
+    return qs_member_verb('removeMember', $params, defined('PROJECT_NAME') ? PROJECT_NAME : null);
 }
 
 // Execute command if called directly via API (not internal call)

@@ -28,7 +28,8 @@
 
     function compute() {
         var API = window.QuickSiteAPI;
-        if (!API || !API.isAuthenticated()) {
+        // Nothing to count where the user interface keeps no members: the menu and the Dashboard then draw no place for it.
+        if (!API || !API.isAuthenticated() || !window.QUICKSITE_CONFIG.keepsMembers) {
             return Promise.resolve(null);
         }
 

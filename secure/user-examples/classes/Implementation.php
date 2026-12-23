@@ -10,28 +10,30 @@ namespace QuickSite\UserExamples;
 use QuickSite\UserAccess;
 use QuickSite\UserAccounts;
 use QuickSite\UserCapabilities;
+use QuickSite\UserMemberships;
 use QuickSite\UserPreferences;
 use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 use QuickSite\UserStars;
 
 /**
- * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the stars and the preferences by handing each question to the part that answers it, and decides nothing itself.
+ * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the memberships, the stars and the preferences by handing each question to the part that answers it, and decides nothing itself.
  *
  * Two parts, each a class a deployer's entry can build alone:
  * AccountsAndSessions (what is offered, who calls, the display names, the
  * operations at the account door) and RolesAndMemberships (which commands a
- * person may run, their projects, the one they selected, their stars and
- * their preferences).
+ * person may run, their projects, who belongs to each, the one they selected,
+ * their stars and their preferences).
  *
  * Where a part needs another, or the installation, it is given a function
  * for it here and nothing else crosses: accounts and sessions writes its
  * events in the installation's journal, asks roles and memberships what
  * blocks an account's deletion and has it take the person out of every
  * project; roles and memberships asks accounts and sessions whether a user id
- * is an account's, and the engine a project's name.
+ * is an account's and what the accounts' names are, and the engine a project's
+ * name.
  */
-final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences
+final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences, UserMemberships
 {
     private readonly AccountsAndSessions $accounts;
 
@@ -41,6 +43,8 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     {
         $this->roles = new RolesAndMemberships(
             isAccount: fn (string $userId): bool => $this->accounts->holds($userId),
+            isAccountNow: fn (string $userId): bool => $this->accounts->holds($userId, true),
+            names: fn (array $userIds): array => array_column($this->accounts->describe($userIds), 'display_name', 'user_id'),
             projectName: static function (string $project): string {
                 require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
                 return \qs_project_display_name($project);
@@ -106,6 +110,11 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     public function selectProject(string $userId, string $project): void
     {
         $this->roles->selectProject($userId, $project);
+    }
+
+    public function membership(string $name, array $fields, string $userId, ?string $project): array
+    {
+        return $this->roles->membership($name, $fields, $userId, $project);
     }
 
     public function stars(string $userId): array

@@ -179,8 +179,8 @@ return [
     ],
 
     // Membership management — consent model: invitations +
-    // join-request adjudication, never direct adds. Rank rules (canManageRole
-    // strictly-below) enforced in-command, in-lock. Targeting is by user_id
+    // join-request adjudication, never direct adds. Who may do what to whom is
+    // the user interface's to say (UserMemberships). Targeting is by user_id
     // only.
     'project.members' => [
         'scope' => 'project',

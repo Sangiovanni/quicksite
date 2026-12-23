@@ -33,11 +33,17 @@ function adminAccess(?array $given = null): array {
 }
 
 /**
- * Whether that person may run every one of these commands, a project's in the project they edit. It decides what a page draws and
- * nothing else: each command checks its caller. The scripts' QuickSiteAdmin.canRun() reads the same list.
+ * Whether that person may run every one of these commands, a project's in the project they edit; one written `a|b` is held by who
+ * may run either. It decides what a page draws and nothing else: each command checks its caller. The scripts' QuickSiteAdmin.canRun()
+ * reads the same list.
  */
 function adminMayRun(string ...$commands): bool {
-    return array_diff($commands, adminAccess()['commands']) === [];
+    foreach ($commands as $command) {
+        if (array_intersect(explode('|', $command), adminAccess()['commands']) === []) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -51,7 +57,8 @@ function adminNotAllowed(bool $allowed): string {
 
 /**
  * The mark of an element that needs commands, to write inside its tag, its leading space included: `data-requires-command` names
- * them, and the hidden state joins it for somebody who may not run them all (adminNotAllowed()).
+ * them, and the hidden state joins it for somebody who may not run them all (adminNotAllowed()). One of them may be `a|b`, either
+ * of two (adminMayRun()).
  */
 function adminRequires(string ...$commands): string {
     return ' data-requires-command="' . adminAttr(implode(',', $commands)) . '"' . adminNotAllowed(adminMayRun(...$commands));

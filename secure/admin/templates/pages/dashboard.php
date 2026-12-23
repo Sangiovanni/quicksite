@@ -301,13 +301,15 @@ if (isset($_GET['denied'])): ?>
 
 <!-- Memberships summary — numbers filled by dashboard-memberships.js
      from the shared QSMembershipCounts promise (members-badge.js). Visible to
-     every authenticated user; a 0-membership account sees zeros + the links. -->
+     every authenticated user; a 0-membership account sees zeros + the links.
+     Not drawn where the user interface keeps no members. -->
+<?php if ($router->keepsMembers()): ?>
 <section class="admin-section" id="dashboard-memberships">
     <div class="admin-section__header">
         <h2 class="admin-section__title"><?= adminEscape(__admin('dashboard.memberships.title')) ?></h2>
         <div class="dashboard-memberships__links">
             <a href="<?= $router->url('memberships') ?>" class="admin-btn admin-btn--ghost"><?= adminEscape(__admin('nav.memberships')) ?></a>
-            <a href="<?= $router->url('members') ?>" class="admin-btn admin-btn--ghost"<?= adminRequires('proposeMember') ?>><?= adminEscape(__admin('nav.projectMembers')) ?></a>
+            <a href="<?= $router->url('members') ?>" class="admin-btn admin-btn--ghost"<?= adminRequires('listMembers|getProjectRoster') ?>><?= adminEscape(__admin('nav.projectMembers')) ?></a>
         </div>
     </div>
     <div class="admin-figures">
@@ -337,6 +339,7 @@ if (isset($_GET['denied'])): ?>
         </div>
     </div>
 </section>
+<?php endif; ?>
 
 <!-- Hidden file input for import -->
 <input type="file" id="import-file-input" accept=".zip" style="display: none;">

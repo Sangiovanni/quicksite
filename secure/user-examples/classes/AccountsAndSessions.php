@@ -86,7 +86,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(int): void)|null $pause waits a number of seconds
      * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, and the account's user id when known
      * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person alone owns, which block their account's deletion
-     * @param (Closure(string): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes
+     * @param (Closure(string, bool=): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes, and with true once it is gone
      * @param (Closure(Closure): void)|null $afterAnswer runs a piece of work once the request's answer is out, or never when the server can't
      */
     public function __construct(
@@ -118,7 +118,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId): void {
         };
         $this->owned = $owned ?? static fn (string $userId): array => [];
-        $this->forget = $forget ?? static fn (string $userId): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
+        $this->forget = $forget ?? static fn (string $userId, bool $gone = false): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
         $this->afterAnswer = $afterAnswer ?? self::onceAnswered(...);
     }
 
@@ -215,11 +215,13 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     }
 
     /**
-     * Tells whether a user id is an account's.
+     * Tells whether a user id is an account's, from what the request read already, or with $now true from the accounts read again: for a decision written down, which an account deleted meanwhile must not outlive.
+     *
+     * @throws RuntimeException when the accounts can't be read
      */
-    public function holds(string $userId): bool
+    public function holds(string $userId, bool $now = false): bool
     {
-        return $this->accounts->find($userId) !== null;
+        return $now ? in_array($userId, array_column($this->accounts->fresh(), 'user_id'), true) : $this->accounts->find($userId) !== null;
     }
 
     /**
@@ -519,7 +521,10 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * who alone owns a project is refused, with those projects: deleting its
      * only owner would leave a project nobody can own or delete. Then the
      * person is taken out of every project, and only once that is done is
-     * the account removed, with its line in every other account's contacts.
+     * the account removed, with its line in every other account's contacts;
+     * then once more, for what was written about them between the two, or is
+     * being written by a change that found the account just before it went:
+     * from the account's end on, a change finds nobody under its id.
      *
      * @return array<string, mixed>
      */
@@ -575,7 +580,16 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         if ($removed !== true) {
             return ['refused' => 'refused'];
         }
-        ($this->trail)('account.deleted', ['memberships_removed' => $forgotten['memberships'], 'invitations_removed' => $forgotten['invitations']], $userId);
+        try {
+            $late = ($this->forget)($userId, true);
+        } catch (RuntimeException) {
+            // Said in PHP's error log by the memberships: the account is deleted all the same.
+            $late = ['memberships' => 0, 'invitations' => 0];
+        }
+        ($this->trail)('account.deleted', [
+            'memberships_removed' => $forgotten['memberships'] + $late['memberships'],
+            'invitations_removed' => $forgotten['invitations'] + $late['invitations'],
+        ], $userId);
         try {
             return ['cookies' => $this->endSession($request)];
         } catch (RuntimeException) {

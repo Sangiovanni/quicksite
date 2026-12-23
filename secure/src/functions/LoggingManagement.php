@@ -11,6 +11,7 @@ require_once __DIR__ . '/utilsManagement.php';
 
 require_once __DIR__ . '/PathManagement.php'; // is_valid_project_name (the project-name gate)
 require_once __DIR__ . '/projectIdentity.php';
+require_once __DIR__ . '/memberVerbs.php'; // qs_member_verb_logged (a note somebody wrote is never recorded)
 
 if (!defined('LOGS_PATH')) {
     define('LOGS_PATH', SECURE_FOLDER_PATH . '/logs');
@@ -345,8 +346,9 @@ function qs_log_reduce_address_parameters(string $command, array $values): array
  * carrying a credential the moment it shipped, with no edit here and no
  * warning. The per-command cases below only RESHAPE bulky bodies; the command's
  * addresses are then cut to what the log keeps of one, its own secret
- * parameters replaced whole, and the universal redaction runs last, so no case
- * can bypass it — including any case added later.
+ * parameters replaced whole, a member command's note with them, and the
+ * universal redaction runs last, so no case can bypass it — including any case
+ * added later.
  */
 function sanitizeLogBody(string $command, array $body): ?array {
     if (in_array($command, QS_LOG_SKIP_BODY_COMMANDS, true)) {
@@ -374,7 +376,16 @@ function sanitizeLogBody(string $command, array $body): ?array {
     }
 
     // The gate every body passes through, whatever the command.
-    return qs_log_redact_secrets(qs_log_drop_secret_parameters($command, qs_log_reduce_address_parameters($command, $body)));
+    return qs_log_redact_secrets(qs_log_reduce_parameters($command, $body));
+}
+
+/**
+ * A command's parameters as the log keeps them, in a body or in a query string: each address cut to what the log keeps of one, each
+ * secret parameter replaced whole, and a member command's note, what a person wrote to another, recorded as sent and never as what
+ * it held (qs_member_verb_logged()).
+ */
+function qs_log_reduce_parameters(string $command, array $values): array {
+    return qs_member_verb_logged($command, qs_log_drop_secret_parameters($command, qs_log_reduce_address_parameters($command, $values)));
 }
 
 /**
@@ -412,10 +423,11 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
     if ($urlParams !== []) {
         // Positional and unkeyed: re-indexed so the JSON is an array, never an
         // object with numeric-looking keys.
-        $out['url'] = array_values($urlParams);
+        // A member command takes nothing there: what was typed may be a note.
+        $out['url'] = array_values(isset(QS_MEMBER_VERBS[$command]) ? array_fill(0, count($urlParams), '[redacted]') : $urlParams);
     }
     if ($query !== []) {
-        $out['query'] = qs_log_redact_secrets(qs_log_drop_secret_parameters($command, qs_log_reduce_address_parameters($command, $query)));
+        $out['query'] = qs_log_redact_secrets(qs_log_reduce_parameters($command, $query));
     }
     return $out === [] ? null : $out;
 }

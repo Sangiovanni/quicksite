@@ -67,7 +67,8 @@ quicksite/
 │   │   │   └── user/             #   The user interface: the contract an implementation
 │   │   │                         #     keeps, and the engine's one caller of it
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
-│   │   │                         #   accountDoor.php answers the account door
+│   │   │                         #   accountDoor.php answers the account door,
+│   │   │                         #   memberVerbs.php the member commands
 │   │   ├── translations/         # The words QuickSite writes into a site as starting texts,
 │   │   │                         #   read by key: one file per language (en.json, fr.json)
 │   │   └── runtime/              # What ships to a SITE rather than running the engine
@@ -80,11 +81,11 @@ quicksite/
 │   │   │                         #   starred and chose of the panel
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
-│   │   ├── engineAccess.php      #   What the member commands and the panel's own routes read
-│   │   │                         #     and change of its data: an account's name and contacts,
-│   │   │                         #     never a username or a password's hash; a project's
-│   │   │                         #     roster; a person's notices; and the
-│   │   │                         #     roles' order, which the member commands apply
+│   │   ├── engineAccess.php      #   What the panel's own routes, listProjects and the storage
+│   │   │                         #     total read and change of its data: an account's name
+│   │   │                         #     and contacts, never a username or a password's hash; a
+│   │   │                         #     project's roster; a person's notices; and the roles'
+│   │   │                         #     order, which accepting an invitation applies
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
 │   │                             #     limits, registration, sign-in limits), read as defaults;
 │   │                             #     roles.php.example: what each role grants, by category,
@@ -223,7 +224,7 @@ secure/data/user-examples/memberships/
 |---|---|
 | `owner` | the owner's user id |
 | `members` | each member by their user id: their `role`, and `since`, the day they joined. The owner is one of them, and the only one whose role is `owner` |
-| `invitations` | who waits, by user id: the `role`, `direction` (`invite`; `request` for somebody who asked to join, or whom a member proposed), `by` (who invited, asked or proposed), `at` (the day), the `note`, and `sponsor` when a proposal became the invitation |
+| `invitations` | who waits, by user id: the `role`, `direction` (`invite`; `request` for somebody who asked to join, or whom a member proposed), `by` (who invited, asked or proposed), `at` (the day), the `note`, `sponsor` when a proposal became the invitation, and, in an invitation, `project_name`, the project's name when it was sent |
 | `join_policy` | `open` when anybody may ask to join; `closed` otherwise, as without the field |
 | `version` | how many times the file has been written |
 

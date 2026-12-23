@@ -17723,3 +17723,43 @@ a hash of the path can be guessed offline.
 **Alternatives considered**: A field-keyed map would require edits to the panel's list readers and another representation for details without fields. A new success schema would add a second contract for consumers to parse.
 
 **Source**: the 1.0.0 line. Code: `secure/management/command/help.php`, `secure/src/classes/ApiResponse.php`, `secure/src/functions/errorHygiene.php` and `secure/src/classes/WorkflowManager.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md).
+
+---
+
+### A member command is answered whole by the user interface; the engine checks its fields and hands them on (locked 2026-12-23)
+
+**Supersedes** (in part), each keeping its title because the rest of it stands: *What a person may run is the user interface's answer, asked by one function* (locked 2026-12-17), whose `setJoinPolicy` asked a second time under the roster's lock; and *The panel reads one list of what the person may do, asked before the page is drawn and put in it* (locked 2026-12-18), whose lists of roles came to the Members page from a function of the implementation the template called.
+
+**Decision**: The contract gains an optional part, `UserMemberships`, with one method, `membership(name, fields, userId, project)`, which answers a member command whole: a status, a code, a sentence, and data, errors or a wait when it has any. The eleven member commands are a name, the fields each takes (`QS_MEMBER_VERBS`) and one call. The engine checks that a required field is there and that each is of its kind, adds the project's name, hands them on and sends the answer as the command's own, reading nothing of it but its general shape. The rules of rank, consent and notices, the refusals and what an answer holds are the implementation's; the shipped one keeps those the commands had. `deleteProject` hands its name on too, before the project goes, so that the project's people can be told its name. Whether the caller may run a command stays `allowed()`'s answer, asked by the dispatcher before, and once. An installation whose user interface leaves the part out answers `404 memberships.not_kept` to each of the eleven, whatever is sent, and its panel draws no menu entry, count or block about members; the Members and My memberships pages say so at their addresses.
+
+`errors` keeps two vocabularies, each at its place: `{field, reason}` where the engine refuses a field, as every command's refusal does, and `{field, code, message}` in the user interface's own answers, as at the account door.
+
+**Reasoning**: A deployer who keeps people elsewhere had replaced who may run what and still had the shipped roles decide who may give which. One method asks an implementation for no list of verbs it must know, as `operation()` does at the door, and a verb the engine adds is a row of a table. The engine reads nothing of an answer, so a role, a rule or a code of the implementation's own needs no change of the engine. The fields are checked before, since their kinds are the command's promise and the same whatever answers. A second question about the caller's right under the lock cannot be asked of a lock the engine does not hold, and the roster's own rules are read under it: somebody taken out while their request waited changes nothing.
+
+**Alternatives considered**: one method for each command (eleven, and nine more for a person's own, each a change of the contract). The rules of rank kept in the engine and read from the implementation (the engine would hold what a role is). A refusal of an installation without the part left to each implementation (each would word it, and the panel could not know it before it draws). The request handed on with the fields, so that an implementation answers in the reader's language (a promise more in the contract, for sentences the panel says by their code).
+
+**Source**: the 1.0.0 line, on the design of 2026-12-18 and Sangio's ruling of 2026-12-20 that everything about a person lands behind the interface. Code: `secure/src/classes/user/UserMemberships.php`, `secure/src/classes/user/People.php` (`membership()`), `secure/src/functions/memberVerbs.php`, `secure/user-examples/classes/MembershipAnswers.php`, `secure/management/command/deleteProject.php`, `secure/admin/AdminRouter.php` (`keepsMembers()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3 and §7, [COMMAND_API.md](COMMAND_API.md).
+
+---
+
+### A page says what may be done to each person from the answer, and compares no role (locked 2026-12-23)
+
+**Decision**: `listMembers` and `getProjectRoster` answer, on each row, `may`: the member commands whose rule of rank the caller passes for that person; and beside the lists `roles`, the roles the caller may give, propose and keep, and `join_policy`. A member's `rank` is gone from both. The router asks one of the two once, before the Members page's first byte, `listMembers` for whoever may run it and `getProjectRoster` for anybody else; the page draws its sections from that answer and hands it to its script, which asks again only after a change. A button is there when the caller may run its command and the row's `may` names it. A refusal is said in the panel's own words by its code, in the reader's language (`membershipAnswers`); a code the panel has no word for shows the server's sentence.
+
+**Reasoning**: The template read the roster, the join policy and the lists of roles from the shipped implementation's own functions, and the script compared a row's role with a list. With another implementation the page had nothing to read, and with roles of another order the comparison was wrong. What may be done to somebody is one answer of whoever decides it. It is what a page offers and never a permission: each command is asked about and checks its rules again. A code is what an answer promises; a sentence is for a reader, whose language only the panel knows.
+
+**Alternatives considered**: the caller's rank and each role's in the answer (the page would still hold the rule). `may` naming only what `allowed()` also grants (the implementation would have to know which category each command is in, which is the engine's). Two requests once the page is drawn, as before (the page showed its lists late, and asked what the router had just been told).
+
+**Source**: Sangio's ruling of 2026-12-22 ("Yes, both languages") on refusals, and the design of 2026-12-18, in the 1.0.0 line. Code: `secure/user-examples/classes/MembershipAnswers.php`, `secure/admin/AdminRouter.php` (`members()`), `secure/admin/templates/pages/members.php`, `public/admin/assets/js/pages/members.js`, `public/admin/assets/js/core/api.js` (`membershipSays()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.12, [COMMAND_API.md](COMMAND_API.md).
+
+---
+
+### The command log says that a note was sent, and never what it held (locked 2026-12-23)
+
+**Decision**: What a person writes to another with a member command (an invitation's note, the reason of a refusal or of a removal, why somebody is proposed) is recorded in the project's command log as `[redacted]`, in a body and in an address alike. So is anything sent under a name the command does not take, and anything typed in its path, where a note may have been put by mistake. The ids and the roles a member command names are recorded as before. Lines written earlier keep what they hold.
+
+**Reasoning**: A note is said to one person. The history is read by everybody its category is granted to, for as long as the operator keeps logs. The audit needs who did what to whom, which the ids say. The table that declares each field's kind already says which are notes, so the log keeps no list of its own.
+
+**Alternatives considered**: the note's length kept (it says nothing an audit needs). Every body of a member command dropped (the ids are the audit). The secret filter's patterns given the word *note* (other commands have a `note` that is a site's content).
+
+**Source**: ruled by Sangio on 2026-12-05 (the log keeps ids, never a note), in the 1.0.0 line. Code: `secure/src/functions/memberVerbs.php` (`qs_member_verb_logged()`), `secure/src/functions/LoggingManagement.php` (`qs_log_reduce_parameters()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*What is recorded, and what is stripped*).

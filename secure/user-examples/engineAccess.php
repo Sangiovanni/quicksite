@@ -3,9 +3,10 @@
  * What the engine's own people functions still read and change of the example's
  * data, and the rules of the roles they still apply.
  *
- * The member commands and the panel's membership routes decide and write by
- * themselves what happens to a project's roster; the panel keeps a person's
- * contacts. They reach the example's data through the functions here, and
+ * The panel's membership routes decide and write by themselves what a person
+ * does about their own memberships; listProjects and the panel say somebody's
+ * role; the panel keeps a person's contacts; a project's bytes are charged to
+ * its owner. They reach the example's data through the functions here, and
  * reach nothing else of it:
  *
  *   the accounts     loadUsersConfig(), qs_user_record(), qs_users_mutate(): a
@@ -17,10 +18,13 @@
  *   the memberships  loadProjectMembers() to qs_quota_storage_owner(): a
  *                    project's roster, read and changed through its one writer;
  *                    what waits for a person and their notices.
- *   the roles        isValidRole() to roleChoices(): who may give which role,
- *                    and who manages whom. They read no roles' file: the six
+ *   the roles        isValidRole() to joinRequestRole(): which names are roles,
+ *                    and who may give which. They read no roles' file: the six
  *                    roles and their order are fixed. What somebody may run is
  *                    never asked here: that is allowed()'s answer.
+ *
+ * The member commands go nowhere near them: what they do is answered by the
+ * user interface itself (UserMemberships).
  *
  * The data is the example's: when a deployer's own implementation is in place,
  * these functions read the example's files all the same, which then hold
@@ -245,11 +249,10 @@ if (!function_exists('qs_members_failure_http')) {
     /**
      * The answer to a change of a roster that was not made (qs_members_mutate()'s $failure): its status, its code and its message.
      *
-     * A command answers it as it is: the dispatcher proved its project exists,
-     * so a roster missing there is a fault of the installation. A route about
-     * the caller's own memberships answers a missing one as it answers "nothing
-     * here for you", before it asks this, and a wrong one too: a project that
-     * doesn't exist is not told from one that holds nothing of theirs.
+     * A route about the caller's own memberships answers a missing roster as it
+     * answers "nothing here for you", before it asks this, and a wrong one too:
+     * a project that doesn't exist is not told from one that holds nothing of
+     * theirs.
      *
      * @return array{0: int, 1: string, 2: string}
      */
@@ -267,7 +270,7 @@ if (!function_exists('qs_members_failure_http')) {
 
 if (!function_exists('qs_note_encoding_invalid')) {
     /**
-     * Whether a note is a text that could not be stored, being no UTF-8: asked by each command that takes one, so that the refusal names the field.
+     * Whether a note is a text that could not be stored, being no UTF-8: asked by whatever takes one, so that the refusal names the field.
      *
      * A value that is no text is not one: it counts as no note, which
      * qs_clean_note() answers. The two are told apart so that nobody is told
@@ -293,44 +296,6 @@ if (!function_exists('qs_clean_note')) {
         }
         $note = preg_replace('/[\x00-\x1F\x7F]/', '', mb_substr(trim($note), 0, 500));
         return ($note === '' || $note === null) ? null : $note;
-    }
-}
-
-if (!function_exists('qs_membership_notice')) {
-    /**
-     * Leaves a person a notice about a project, after the change it tells of: `refused`, `removed` or `approved`. The change is made whatever becomes of the notice: one that can't be kept has its line in PHP's error log and is answered by nobody.
-     *
-     * @param array<string, mixed> $fields the project's name as it is then, the day, a note, the role given: what the notice says
-     */
-    function qs_membership_notice(string $userId, string $project, string $kind, array $fields): void
-    {
-        try {
-            qs_example_memberships()->notice($userId, $project, $kind, $fields);
-        } catch (\RuntimeException) {
-            error_log('QuickSite: a notice (' . $kind . ') about the project ' . $project . ' could not be left to somebody it concerns.');
-        }
-    }
-}
-
-if (!function_exists('qs_membership_note_role_change')) {
-    /**
-     * Tells a member that somebody else changed their role, after the change; a change the person made themselves ($by null: the owner who transfers a project) tells them nothing, and takes away a notice of that kind still waiting, since they chose the role they hold.
-     *
-     * A second change before they were told is told with the first: from the
-     * role they knew to the one they hold, or not at all when it is the same.
-     */
-    function qs_membership_note_role_change(string $userId, string $project, string $from, string $to, ?string $by): void
-    {
-        $kind = \QuickSite\UserExamples\Memberships::ROLE_CHANGED;
-        if ($by !== null) {
-            qs_membership_notice($userId, $project, $kind, ['from' => $from, 'to' => $to, 'by' => $by, 'at' => date('Y-m-d')]);
-            return;
-        }
-        try {
-            qs_membership_dismiss($userId, $project, $kind);
-        } catch (\RuntimeException) {
-            error_log('QuickSite: a notice (' . $kind . ') about the project ' . $project . ' could not be taken away from somebody who changed their own role.');
-        }
     }
 }
 
@@ -390,16 +355,6 @@ if (!function_exists('qs_membership_dismiss')) {
     }
 }
 
-if (!function_exists('qs_membership_closing')) {
-    /**
-     * Says the name of a project about to be deleted, and who deletes it: the user interface is told of a deletion by the id alone, and the notice each person is left says the name.
-     */
-    function qs_membership_closing(string $project, string $name, ?string $userId): void
-    {
-        qs_example_memberships()->closing($project, $name, $userId);
-    }
-}
-
 if (!function_exists('qs_owned_projects')) {
     /**
      * The projects a person owns, sorted: whom a project's bytes are charged to is its owner.
@@ -443,22 +398,11 @@ if (!function_exists('isValidRole')) {
     }
 }
 
-if (!function_exists('roleRank')) {
-    /**
-     * A role's rank: 1 for the lowest, one more for each role above it; 0 for what is no role, null included.
-     */
-    function roleRank(?string $roleName): int
-    {
-        return \QuickSite\UserExamples\Roles::rank($roleName);
-    }
-}
-
 if (!function_exists('canManageRole')) {
     /**
      * Whether a person of one role may give another, and manage who holds it: only a role strictly below their own, never their own nor one above.
      *
-     * The rule of rank alone: a member command that applies it runs only for
-     * someone allowed to run that command.
+     * The rule of rank alone: it says nothing of what somebody may run.
      */
     function canManageRole(string $actorRole, string $targetRole): bool
     {
@@ -476,16 +420,6 @@ if (!function_exists('isOwnerRole')) {
     }
 }
 
-if (!function_exists('ownerRole')) {
-    /**
-     * The role a project's creator gets, and a person it is transferred to.
-     */
-    function ownerRole(): string
-    {
-        return \QuickSite\UserExamples\Roles::OWNER;
-    }
-}
-
 if (!function_exists('joinRequestRole')) {
     /**
      * The role a request to join a project asks for: the lowest.
@@ -493,42 +427,6 @@ if (!function_exists('joinRequestRole')) {
     function joinRequestRole(): string
     {
         return \QuickSite\UserExamples\Roles::lowest();
-    }
-}
-
-if (!function_exists('formerOwnerRole')) {
-    /**
-     * The role a former owner keeps after a transfer that names none: the highest below the owner's.
-     */
-    function formerOwnerRole(): string
-    {
-        return \QuickSite\UserExamples\Roles::belowOwner();
-    }
-}
-
-if (!function_exists('roleChoices')) {
-    /**
-     * The roles a person of one role may choose among for others, each list with the highest first: what the Members page offers.
-     *
-     *   grant    those they may give a member, invite with, or approve a request with: below their own
-     *   propose  those they may propose somebody for: at most their own, and never the owner's
-     *   keep     those a former owner may keep after a transfer: every one but the owner's, whoever asks
-     *
-     * For what is no role, null included, nothing to grant and nothing to propose.
-     *
-     * @return array{grant: list<string>, propose: list<string>, keep: list<string>}
-     */
-    function roleChoices(?string $roleName): array
-    {
-        $below = array_values(array_filter(
-            array_reverse(\QuickSite\UserExamples\Roles::NAMES),
-            static fn (string $role): bool => !isOwnerRole($role)
-        ));
-        return [
-            'grant' => array_values(array_filter($below, static fn (string $role): bool => canManageRole((string) $roleName, $role))),
-            'propose' => array_values(array_filter($below, static fn (string $role): bool => roleRank($role) <= roleRank($roleName))),
-            'keep' => $below,
-        ];
     }
 }
 

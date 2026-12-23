@@ -74,10 +74,11 @@ window.QUICKSITE_CONFIG.quicksiteVersion = <?= qs_inline_script_json(qs_local_ve
         </div>
         <div class="admin-card__body">
             <dl class="admin-definition-list">
+                <?php if ($__mine['role'] === null && $router->getCurrentProject() === null): /* a member of nothing has no role, so nothing to say of its access */ ?>
                 <dt><?= adminEscape(__admin('settings.permissions.yourRole')) ?></dt>
-                <?php if ($__mine['role'] === null): /* a member of nothing has no role, so nothing to say of its access */ ?>
                 <dd><span class="admin-badge admin-badge--muted"><?= adminEscape(__admin('nav.noProject')) ?></span></dd>
-                <?php else: ?>
+                <?php elseif ($__mine['role'] !== null): /* nothing is said of a role nobody told */ ?>
+                <dt><?= adminEscape(__admin('settings.permissions.yourRole')) ?></dt>
                 <dd><span class="admin-badge admin-badge--muted" data-role="<?= adminAttr($__mine['role']) ?>"><?= adminEscape(__adminRole($__mine['role'])) ?></span></dd>
                 <dt><?= adminEscape(__admin('settings.permissions.accessLevel')) ?></dt>
                 <dd><?= adminEscape(__admin(AdminTranslation::getInstance()->has($__roleWord) ? $__roleWord : 'settings.permissions.customRole')) ?></dd>

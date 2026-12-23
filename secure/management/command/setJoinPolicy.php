@@ -2,117 +2,38 @@
 /**
  * setJoinPolicy Command
  *
- * Flips the project's `join_policy` — the knob that opens or
- * closes the SELF-SERVICE request lane — the knock an outsider makes from the
- * admin panel, an account operation rather than a command. Default (and absent
- * value) is 'closed'. It gates ONLY the front door: member-vouched proposals
- * (proposeMember) always reach the request queue, and flipping to 'closed'
- * never purges requests already pending — they stay adjudicable.
+ * Opens the project to requests to join, or closes it; a project is closed until
+ * it is opened. Closing it leaves the requests that already wait, and never
+ * stops an invitation or a proposal.
  *
- * Category: project.settings, apart from project.members, which adjudicates the
- * request queue (approve/deny — which can materialize membership): opening or
- * closing that queue is the strictly weaker authority.
+ * Open, anybody signed in who knows the project's id may ask to join, and learns
+ * by it that the project exists; closed, it answers them as a project that does
+ * not exist.
  *
- * Posture note: 'open' means any authenticated account that knows the project
- * id can send a request — and thereby confirm the project exists. That is an
- * explicit choice (the "knockable team" trade); the response
- * carries an advisory note whenever the policy it sets is open. A 'closed'
- * project stays indistinguishable from a nonexistent one on the request lane.
+ * The rules above are the shipped user interface's: a deployer's own may have
+ * others.
  *
  * @method POST
  * @route /management/p/<projectId>/setJoinPolicy
  * @auth required (project.settings)
  *
- * @param string $policy 'open' | 'closed' (required)
+ * @param string $policy open or closed (required)
  *
- * @return ApiResponse Policy state
+ * @return ApiResponse the policy, the one before, whether it changed
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php';
 
 /**
  * Command function for internal execution or direct PHP call
  *
- * @param array $params Body parameters
+ * @param array $params What the request sent
  * @param array $urlParams URL segments (unused)
  * @return ApiResponse
  */
 function __command_setJoinPolicy(array $params = [], array $urlParams = []): ApiResponse {
-    // Project containment: marker-only targeting.
-    if (!defined('PROJECT_NAME') || PROJECT_NAME === '') {
-        return ApiResponse::create(400, 'project.required')
-            ->withMessage('This command is project-scoped. Target a project with /management/p/<projectId>/setJoinPolicy');
-    }
-    $project = PROJECT_NAME;
-
-    if (qs_caller_id() === null) {
-        return ApiResponse::create(401, 'auth.required')
-            ->withMessage('Authentication required');
-    }
-
-    $policy = trim((string)($params['policy'] ?? ''));
-    if ($policy === '') {
-        return ApiResponse::create(400, 'validation.missing_field')
-            ->withMessage('policy is required')
-            ->withErrors(['policy' => "Required field: 'open' or 'closed'"]);
-    }
-    if (!in_array($policy, ['open', 'closed'], true)) {
-        return ApiResponse::create(400, 'validation.invalid_format')
-            ->withMessage("policy must be 'open' or 'closed'")
-            ->withErrors(['policy' => "Must be 'open' or 'closed'"]);
-    }
-
-    $error = null;
-    $failure = null;
-    $previous = 'closed';
-    $written = qs_members_mutate($project, function (array &$m) use ($project, $policy, &$error, &$previous) {
-        $previous = $m['join_policy'] ?? 'closed';
-        // This command writes the trust file — re-verify the caller's authority
-        // under its lock (the membership-command discipline): whether they may
-        // run this command is asked again, since what the dispatcher was
-        // answered before the lock was taken may no longer be true.
-        if (qs_caller_allowed(['setJoinPolicy'], $project, true) === []) {
-            $error = 'authz.insufficient_rank';
-            return false;
-        }
-        if ($previous === $policy) {
-            $error = 'no_change';
-            return false; // nothing to write
-        }
-        $m['join_policy'] = $policy;
-        return true;
-    }, $failure);
-
-    if ($error === 'authz.insufficient_rank') {
-        return ApiResponse::create(403, 'authz.insufficient_rank')
-            ->withMessage('Only a project admin or the owner may change the join policy');
-    }
-
-    $data = [
-        'project'     => $project,
-        'join_policy' => $policy,
-        'previous'    => $previous,
-        'changed'     => ($error !== 'no_change'),
-    ];
-    if ($policy === 'open') {
-        $data['note'] = 'An open join policy lets any authenticated account that knows the project id send a request — and thereby learn the project exists.';
-    }
-
-    if ($error === 'no_change') {
-        return ApiResponse::create(200, 'operation.success')
-            ->withMessage("Join policy already '{$policy}'")
-            ->withData($data);
-    }
-    if ($written !== true) {
-        [$status, $code, $message] = qs_members_failure_http($failure);
-        return ApiResponse::create($status, $code)->withMessage($message);
-    }
-
-    return ApiResponse::create(200, 'operation.success')
-        ->withMessage("Join policy set to '{$policy}'")
-        ->withData($data);
+    return qs_member_verb('setJoinPolicy', $params, defined('PROJECT_NAME') ? PROJECT_NAME : null);
 }
 
 // Execute command if called directly via API (not internal call)

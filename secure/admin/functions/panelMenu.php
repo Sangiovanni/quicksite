@@ -4,8 +4,9 @@
  * which mode it wants (templates/partials/mode-chooser.php).
  *
  * Each entry names its page, its words, its icon, the commands a role must hold for the menu to show it
- * (`requires`, drawn as the panel's mark, adminRequires(), hidden from the first frame for a role without them),
- * a deployer's switch that can take it off this installation (`offered`), and whether the simple menu
+ * (`requires`, all those named, `a|b` being either of two, drawn as the panel's mark, adminRequires(), hidden from the first frame for a role without them),
+ * what can take it off this installation (`offered`: a deployer's switch, or a part the user interface
+ * leaves out), and whether the simple menu
  * shows it (`simple`). An entry without `simple` is advanced: a page added to the menu later stays out of
  * the simple menu until this definition names it.
  *
@@ -103,13 +104,14 @@ if (!function_exists('qs_admin_menu')) {
 
             // Members: My Memberships works for every account, a member of nothing included (its inbox), so the
             // toggle opens it; Project members needs a member rank of the edited project. Each carries its count.
+            // Neither is drawn where the user interface keeps no members.
             ['group' => 'members', 'page' => 'memberships', 'label' => 'nav.members', 'badge' => 'members-nav-badge',
              'active' => ['memberships', 'members'],
              'icon' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
              'entries' => [
-                ['page' => 'memberships', 'label' => 'nav.memberships', 'badge' => 'members-nav-badge-mine', 'simple' => true,
+                ['page' => 'memberships', 'label' => 'nav.memberships', 'badge' => 'members-nav-badge-mine', 'offered' => 'members', 'simple' => true,
                  'icon' => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'],
-                ['page' => 'members', 'label' => 'nav.projectMembers', 'badge' => 'members-nav-badge-queue', 'requires' => 'proposeMember', 'simple' => true,
+                ['page' => 'members', 'label' => 'nav.projectMembers', 'badge' => 'members-nav-badge-queue', 'requires' => 'listMembers|getProjectRoster', 'offered' => 'members', 'simple' => true,
                  'icon' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
              ]],
 
@@ -147,7 +149,8 @@ if (!function_exists('qs_admin_menu')) {
 
 if (!function_exists('qs_admin_menu_offered')) {
     /**
-     * Does this installation offer the page a deployer's switch governs? An entry with no switch is offered.
+     * Does this installation offer the page: is the deployer's switch that governs it on, or does the user
+     * interface keep what the page is about? An entry that names neither is offered.
      * ⚠ Reach, not access: see consolePolicy.php.
      */
     function qs_admin_menu_offered(array $entry): bool {
@@ -160,6 +163,10 @@ if (!function_exists('qs_admin_menu_offered')) {
         if ($switch === 'embed-security') {
             require_once SECURE_FOLDER_PATH . '/src/functions/embedSecurityPolicy.php';
             return qs_embed_security_shown();
+        }
+        if ($switch === 'members') {
+            require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php';
+            return qs_keeps_members();
         }
         return false;
     }

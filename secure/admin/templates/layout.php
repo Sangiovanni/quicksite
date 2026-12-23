@@ -234,8 +234,10 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
                     . '<polyline points="6 9 12 15 18 9"/></svg></button>';
             };
 
-            // The person's role, beside their name and in the account menu; a member of nothing has none.
-            $navUserRole = '<span class="admin-user-badge__role"' . ($panelUserRole === null ? '' : ' data-role="' . adminAttr($panelUserRole) . '"') . '>'
+            // The person's role, beside their name and in the account menu; a member of nothing is said to have no project,
+            // and nothing is said of somebody who edits one and whose role nobody told.
+            $navUserRole = $panelUserRole === null && $currentProject !== null ? ''
+                : '<span class="admin-user-badge__role"' . ($panelUserRole === null ? '' : ' data-role="' . adminAttr($panelUserRole) . '"') . '>'
                 . adminEscape($panelUserRole === null ? __admin('nav.noProject') : __adminRole($panelUserRole)) . '</span>';
         ?>
         <!-- The actions, on band one, and on a phone's row: there the write rate shows only what is left,
@@ -503,6 +505,8 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         // The account's starred projects, kept for them by the user interface: first in each project list; null where
         // it keeps no stars, and no star is drawn.
         'starredProjects' => $starredProjects,
+        // Whether the user interface keeps who belongs to a project: without, the panel counts nobody who waits.
+        'keepsMembers' => !$isLoginPage && $router->keepsMembers(),
         // The write rate on load (null on the auth pages); api.js keeps it current.
         'writeRate' => $writeRatePanel,
         // The account's mode, kept for them by the user interface: 'simple', 'advanced', or null until its first pick,

@@ -46,8 +46,8 @@ require_once __DIR__ . '/errorHygiene.php';
 // The one shape of a project's id (is_valid_project_name()), which holds no state of the installation.
 require_once __DIR__ . '/PathManagement.php';
 
-foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserPreferences', 'UserRequest',
-          'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
+foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserPreferences', 'UserMemberships',
+          'UserRequest', 'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
     require_once __DIR__ . '/../classes/user/' . $__qsUserClass . '.php';
 }
 unset($__qsUserClass);

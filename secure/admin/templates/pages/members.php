@@ -8,6 +8,11 @@
  * the page's one list (adminMayRun(), AdminHelper.php); the management API
  * re-authorizes every call regardless.
  *
+ * What the sections offer, who is there, who waits, the roles this person may
+ * choose among and what they may do to each, is the user interface's answer,
+ * asked once by the router (AdminRouter::members()) and handed to members.js:
+ * no role is compared here, and no roster is read.
+ *
  * Lean PHP shell: banner + section shells + form skeletons live here; all
  * dynamic rows and confirm modals are rendered by members.js (createElement +
  * _render* helpers per the CLAUDE.md HTML-in-JS hygiene rule).
@@ -15,37 +20,43 @@
 
 $baseUrl = rtrim(BASE_URL, '/');
 
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+// Where the user interface keeps no members, the page says so and holds nothing else.
+if (!$router->keepsMembers()) {
+    $__title = 'members.title';
+    require __DIR__ . '/../partials/no-members.php';
+    return;
+}
+
 $__project = (string)($router->getCurrentProject() ?? '');
 $__myRole  = adminAccess()['role'];             // role on the EDITED project
 
-// The roles this person may give, those they may propose somebody for, and those a
-// former owner may keep after a transfer: what the pickers offer, and which rows
-// get their buttons. The server re-checks every rule in-lock anyway.
-$__roles = roleChoices($__myRole);
+// The user interface's answer, and what of it decides which sections there are: the
+// roles this person may give (`grant`) and those they may propose somebody for
+// (`propose`), and whether anybody may ask to join. Every rule is checked again by
+// the command itself.
+$__members = $router->members();
+$__answered = is_array($__members['answer']['data'] ?? null) ? $__members['answer']['data'] : [];
+$__roles = [];
+foreach (['grant', 'propose'] as $__list) {
+    $__roles[$__list] = is_array($__answered['roles'][$__list] ?? null) ? $__answered['roles'][$__list] : [];
+}
 
 // Inviting offers a role below one's own: somebody in the lowest has none to offer,
 // whatever their commands, so no form would ever send one.
 $__mayInvite = adminMayRun('inviteMember') && $__roles['grant'] !== [];
-
-// join_policy for its own section — read server-side from the roster (no API
-// read surface for join_policy exists, deliberately: the page renders on the same
-// engine), and ONLY for somebody who may run setJoinPolicy.
-$__joinPolicy = adminMayRun('setJoinPolicy')
-    ? (loadProjectMembers($__project)['join_policy'] ?? 'closed')
-    : null;
+$__maySetPolicy = adminMayRun('setJoinPolicy') && isset($__answered['join_policy']);
 ?>
 
 <script>
 window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     'project' => $__project,
     'myUserId' => (string) qs_caller_id(),
-    'joinPolicy' => $__joinPolicy,
-    // grant, propose and keep; `former` is the one of `keep` the transfer selects first.
-    'roles' => $__roles + ['former' => formerOwnerRole()],
+    // The command the lists are read with, and its answer as it was when the page was drawn.
+    'command' => $__members['command'],
+    'answer' => $__members['answer'],
 ]) ?>;
 </script>
-<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer']) ?>
+<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', 'members.trust', 'membershipAnswers']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/members.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/members.js') ?>"></script>
 
 <div class="admin-page-header">
@@ -142,6 +153,7 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
                     <input type="text" id="invite-note" class="admin-input" maxlength="500">
                 </div>
             </div>
+            <p class="admin-hint"><?= adminEscape(__admin('members.trust')) ?></p>
             <button type="button" id="btn-send-invite" class="admin-btn admin-btn--primary" disabled><?= adminEscape(__admin('members.invite.send')) ?></button>
         </div>
     </div>
@@ -195,7 +207,7 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
 </section>
 <?php endif; ?>
 
-<?php if (adminMayRun('setJoinPolicy')): ?>
+<?php if ($__maySetPolicy): ?>
 <!-- Join policy -->
 <section class="admin-section" id="members-policy-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('members.policy.title')) ?></h2>

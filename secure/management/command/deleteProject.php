@@ -26,7 +26,6 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_membership_closing
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
@@ -107,11 +106,19 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
     }
 
     // 2. The user interface is told: it forgets who belonged to the project, and lets
-    // each of them know. Should that fault, the folder is put back under its name,
-    // whole, and the request ends on the crash answer.
-    qs_membership_closing($projectName, qs_project_name_in($hiddenPath) ?? $projectName, qs_caller_id());
+    // each of them know. One that keeps members is handed the project's name first,
+    // and who deletes it: projectDeleted() says the id alone, and the name is gone with
+    // the folder. What it answers to that decides nothing. Should either fault, the
+    // folder is put back under its name, whole, and the request ends on the crash answer.
+    $callerId = qs_caller_id();
+    $displayName = qs_project_name_in($hiddenPath) ?? $projectName;
     qs_user_tell(
-        static fn (\QuickSite\People $people) => $people->projectDeleted($projectName),
+        static function (\QuickSite\People $people) use ($projectName, $displayName, $callerId): void {
+            if ($callerId !== null) {
+                $people->membership('deleteProject', ['project_name' => $displayName], $callerId, $projectName);
+            }
+            $people->projectDeleted($projectName);
+        },
         static function () use ($projectPath, $hiddenPath, $projectName): void {
             if (!@rename($hiddenPath, $projectPath)) {
                 error_log("deleteProject: '{$projectName}' is whole, and could not be put back from {$hiddenPath}: rename it by hand.");

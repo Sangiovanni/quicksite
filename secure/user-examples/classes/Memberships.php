@@ -69,7 +69,7 @@ final class Memberships
     public const ROLE_CHANGED = 'role_changed';
 
     /** Whether anybody may ask to join: the two answers. A roster that says nothing is closed. */
-    private const JOIN_POLICIES = ['closed', 'open'];
+    public const JOIN_POLICIES = ['closed', 'open'];
 
     /** What every file holds at least: an object. Its members are checked by the function that reads it. */
     private const ANY_OBJECT = ['type' => ['object', 'array']];
@@ -205,12 +205,12 @@ final class Memberships
      *
      * The rules receive the roster as it is then and return three things: the
      * roster to write, or null to write nothing; the notices the change leaves,
-     * each person's by their user id and by kind; and their own answer, which
-     * is returned. Whom the change concerns is found by comparing the two
+     * each person's by their user id and by kind, null in place of one to take
+     * it away; and their own answer, which is returned. Whom the change concerns is found by comparing the two
      * rosters: the rules don't say. A member the rules add joins today.
      *
      * @template T
-     * @param Closure(array<string, mixed>): array{0: ?array<string, mixed>, 1: array<string, array<string, array<string, mixed>>>, 2: T} $rules
+     * @param Closure(array<string, mixed>): array{0: ?array<string, mixed>, 1: array<array-key, array<string, array<string, mixed>|null>>, 2: T} $rules
      * @return T
      * @throws MembershipsFault when the change was not made: no roster, a wrong one, one the rules would leave unsound, a lock or a file
      */
@@ -345,20 +345,6 @@ final class Memberships
     }
 
     /**
-     * Leaves a person a notice about a project, by the rules every notice follows (noted()).
-     *
-     * @param array<string, mixed> $fields the notice's own: the project's name, the day, a note, a role…
-     * @throws RuntimeException when their file is wrong, or could not be written
-     */
-    public function notice(string $userId, string $project, string $kind, array $fields): void
-    {
-        self::expect(self::isProject($project));
-        $this->mine($userId, static function (array $person) use ($project, $kind, $fields): array {
-            return [self::noted($person, $project, $kind, $fields), null];
-        });
-    }
-
-    /**
      * Forgets a person whose account goes: their own side. Their memberships are taken out of each roster before, by change().
      *
      * @throws RuntimeException when their file could not be removed
@@ -387,7 +373,7 @@ final class Memberships
      *
      * @param array<string, mixed>|null $before the roster as it is, null for a project created
      * @param array<string, mixed>|null $after the roster to write, null for a project deleted
-     * @param array<string, array<string, array<string, mixed>>> $notices each person's, by kind
+     * @param array<array-key, array<string, array<string, mixed>|null>> $notices each person's, by kind
      * @param array<array-key, array<string, mixed>> $left whom an earlier change could not reach (finish()): they are announced again with this one
      * @throws MembershipsFault when the change was not made
      */
@@ -487,13 +473,18 @@ final class Memberships
             }
             try {
                 $this->personChanged($userId, function (array $person) use ($userId, $project, $roster, $happened, $owed): array {
+                    // The role their file gives them: a person's entry and their notices are written together, so a file that
+                    // holds the role a notice tells of holds that notice too, or they dismissed it since.
+                    $known = $person['projects'][$project]['role'] ?? null;
                     $person = self::inLine($person, $project, self::standing($roster, $userId));
                     if ($roster === null) {
                         $person['stars'] = array_values(array_diff($person['stars'], [$project]));
                         $person['selected'] = $person['selected'] === $project ? null : $person['selected'];
                     }
                     foreach ($happened && is_array($owed['notices'] ?? null) ? $owed['notices'] : [] as $kind => $fields) {
-                        $person = self::noted($person, $project, (string) $kind, is_array($fields) ? $fields : []);
+                        if ($kind !== self::ROLE_CHANGED || $fields === null || $known !== ($fields['to'] ?? null)) {
+                            $person = self::noted($person, $project, (string) $kind, is_array($fields) ? $fields : null);
+                        }
                     }
                     return [$person, null];
                 });
@@ -636,18 +627,21 @@ final class Memberships
     }
 
     /**
-     * Returns a person's side with a notice added about a project, where one of its kind has a place: about a project they are outside of, only while they are, and then in the place of any other; to a member, only while they are one.
+     * Returns a person's side with a notice added about a project, where one of its kind has a place: about a project they are outside of, only while they are, and then in the place of any other; to a member, only while they are one. With null in its place, the notice of that kind is taken away.
      *
      * A change of role they were not told of yet is told once, from the role
      * they last knew to the one they hold; a change back to that role leaves
      * nothing to tell.
      *
      * @param array<string, mixed> $person
-     * @param array<string, mixed> $fields
+     * @param array<string, mixed>|null $fields
      * @return array<string, mixed>
      */
-    private static function noted(array $person, string $project, string $kind, array $fields): array
+    private static function noted(array $person, string $project, string $kind, ?array $fields): array
     {
+        if ($fields === null) {
+            return self::unnoted($person, $project, $kind);
+        }
         $status = $person['projects'][$project]['status'] ?? null;
         $outside = in_array($kind, self::OUTSIDE, true);
         if ($outside ? $status !== null : $status !== 'member') {
@@ -660,14 +654,25 @@ final class Memberships
         if ($kind === self::ROLE_CHANGED) {
             $fields['from'] = $person['notices'][$project][$kind]['from'] ?? $fields['from'] ?? null;
             if ($fields['from'] === ($fields['to'] ?? null)) {
-                unset($person['notices'][$project][$kind]);
-                if (($person['notices'][$project] ?? null) === []) {
-                    unset($person['notices'][$project]);
-                }
-                return $person;
+                return self::unnoted($person, $project, $kind);
             }
         }
         $person['notices'][$project][$kind] = $fields;
+        return $person;
+    }
+
+    /**
+     * Returns a person's side without the notice of one kind about a project.
+     *
+     * @param array<string, mixed> $person
+     * @return array<string, mixed>
+     */
+    private static function unnoted(array $person, string $project, string $kind): array
+    {
+        unset($person['notices'][$project][$kind]);
+        if (($person['notices'][$project] ?? null) === []) {
+            unset($person['notices'][$project]);
+        }
         return $person;
     }
 
@@ -1000,7 +1005,10 @@ final class Memberships
         return $this->folder . '/people/' . hash('sha256', $userId) . '.lock';
     }
 
-    private function today(): string
+    /**
+     * Returns today's day, as every file here writes one.
+     */
+    public function today(): string
     {
         return date('Y-m-d', ($this->clock)());
     }

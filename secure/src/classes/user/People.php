@@ -37,9 +37,9 @@ use WeakMap;
  * the only thing an implementation sends with the request's answer, and
  * the engine alone writes them (cookieLine()).
  *
- * operation()'s answer alone is checked only in its general shape: the engine
- * hands that answer on and reads none of it but its status and its wait, so a
- * wrong one breaks the operation it answers, every other request answering.
+ * operation()'s answer and membership()'s are checked only in their general
+ * shape: the engine hands them on and reads none of them but the status and the
+ * wait, so a wrong one breaks the request it answers, every other answering.
  */
 final class People
 {
@@ -64,7 +64,7 @@ final class People
     /** The scopes a command has: global, or a project's. */
     private const SCOPES = ['global', 'project'];
 
-    /** The interfaces every implementation implements; UserAccounts, UserStars and UserPreferences are optional. */
+    /** The interfaces every implementation implements; UserAccounts, UserStars, UserPreferences and UserMemberships are optional. */
     private const REQUIRED = [UserCapabilities::class, UserRecognition::class, UserAccess::class];
 
     /** The most errors the message of a wrong answer names; the exception holds them all. */
@@ -497,9 +497,8 @@ final class People
     /**
      * Hands an operation at the account door to the implementation, and returns its answer once checked in its general shape, keeping its cookies for the request's answer; null when the implementation has no operation at all, which is no wrong answer.
      *
-     * Beyond its schema, UserAccounts::OPERATION: a status of 204, 205 or from
-     * 300 to 399, data that is a list, and a cookie cookieErrors() refuses are
-     * wrong. Its data is any JSON values: the engine reads none of them.
+     * Beyond its schema, UserAccounts::OPERATION: what handedErrors() refuses,
+     * and a cookie cookieErrors() does.
      *
      * @param array<array-key, mixed> $fields what the request sent, as it holds them
      * @return array{status: int, code: string, message: string, data?: array<string, mixed>, errors?: list<array{field: string, code: string, message: string}>, cookies?: list<array{name: string, value: string, max_age: int}>, retry_after?: int}|null
@@ -515,18 +514,46 @@ final class People
             return null;
         }
         $answer = self::ask('operation', static fn (): array => $implementation->operation($name, $fields, $userId, $request));
-        $errors = self::shapeErrors('operation', UserAccounts::OPERATION, $answer, array_diff_key($answer, ['data' => true]));
-        if ($errors === []) {
-            if (($answer['status'] >= 300 && $answer['status'] < 400) || $answer['status'] === 204 || $answer['status'] === 205) {
-                $errors[] = self::error('/status', 'contract.status');
-            }
-            if (($answer['data'] ?? []) !== [] && array_is_list($answer['data'])) {
-                $errors[] = self::error('/data', 'validation.type');
-            }
+        [$errors, $shaped] = self::handedErrors('operation', UserAccounts::OPERATION, $answer);
+        if ($shaped) {
             $errors = [...$errors, ...self::cookieErrors($answer['cookies'] ?? [], $request->https)];
         }
         self::refuse('operation', $errors);
         $this->keepCookies($request, $answer['cookies'] ?? []);
+        return $answer;
+    }
+
+    /**
+     * Tells whether the implementation keeps who belongs to a project: whether it implements UserMemberships.
+     *
+     * @throws UserContractException when the implementation can't be used
+     */
+    public function keepsMemberships(): bool
+    {
+        return $this->implementation() instanceof UserMemberships;
+    }
+
+    /**
+     * Hands a member command to the implementation, and returns its answer once checked in its general shape; null when the implementation keeps no members, which is no wrong answer.
+     *
+     * Beyond its schema, UserMemberships::MEMBERSHIP: what handedErrors() refuses.
+     *
+     * @param array<string, mixed> $fields the command's fields, checked against what it declares
+     * @return array{status: int, code: string, message: string, data?: array<string, mixed>, errors?: list<array{field: string, code: string, message: string}>, retry_after?: int}|null
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the name is no command's, the user id is not one, or the project's id is not one
+     */
+    public function membership(string $name, array $fields, string $userId, ?string $project): ?array
+    {
+        self::expect(self::matches(self::COMMAND_NAME, $name), 'membership() is handed a command\'s name');
+        self::expect(self::isUserId($userId), 'membership() is handed a user id');
+        self::expect($project === null || self::isProject($project), 'membership() is handed a project\'s id, or none');
+        $implementation = $this->implementation();
+        if (!$implementation instanceof UserMemberships) {
+            return null;
+        }
+        $answer = self::ask('membership', static fn (): array => $implementation->membership($name, $fields, $userId, $project));
+        self::refuse('membership', self::handedErrors('membership', UserMemberships::MEMBERSHIP, $answer)[0]);
         return $answer;
     }
 
@@ -696,6 +723,30 @@ final class People
     }
 
     /**
+     * Returns the errors of an answer the engine hands on without reading its data, and whether its shape is right: those of its schema, then a status of 204, 205 or from 300 to 399, which a body can't follow, and data that is a list.
+     *
+     * Its data is any JSON values: a number of it may be no integer.
+     *
+     * @param array<string, mixed> $schema
+     * @param array<array-key, mixed> $answer
+     * @return array{0: list<array{field: string, code: string}>, 1: bool}
+     */
+    private static function handedErrors(string $method, array $schema, #[\SensitiveParameter] array $answer): array
+    {
+        $errors = self::shapeErrors($method, $schema, $answer, array_diff_key($answer, ['data' => true]));
+        if ($errors !== []) {
+            return [$errors, false];
+        }
+        if (($answer['status'] >= 300 && $answer['status'] < 400) || $answer['status'] === 204 || $answer['status'] === 205) {
+            $errors[] = self::error('/status', 'contract.status');
+        }
+        if (($answer['data'] ?? []) !== [] && array_is_list($answer['data'])) {
+            $errors[] = self::error('/data', 'validation.type');
+        }
+        return [$errors, true];
+    }
+
+    /**
      * Returns the errors of a list of cookies whose shape is checked, for a request over HTTPS or not: each cookie that names a cookie named before it, whose name a browser takes only over HTTPS on a request that isn't, or whose Set-Cookie line is longer than every browser keeps.
      *
      * A browser drops such a cookie without a word, so it is a wrong answer:
@@ -783,7 +834,7 @@ final class People
     {
         static $names = null;
         if ($names === null) {
-            $names = self::declared(UserAccounts::OPERATION);
+            $names = self::declared(UserAccounts::OPERATION) + self::declared(UserMemberships::MEMBERSHIP);
             foreach (self::ANSWERS as $schema) {
                 $names += self::declared($schema);
             }
@@ -916,7 +967,7 @@ final class People
     }
 
     /**
-     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, a project's id, the ids describe() is asked about, the commands allowed() is asked about, the projects stars() is answered among, a star asked of an implementation that keeps none.
+     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, a project's id, the ids describe() is asked about, the commands allowed() is asked about, the projects stars() is answered among, a member command's name, a star asked of an implementation that keeps none.
      *
      * @throws LogicException when the condition is false
      */
