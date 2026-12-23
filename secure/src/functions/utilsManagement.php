@@ -1174,6 +1174,9 @@ function qs_asset_write_failed(string $message, array $data): ApiResponse
         ->withData($data);
 }
 
+/** Where QuickSite's own documents are read, on the released branch: a file's name and its section follow. */
+const QS_DOCS_URL = 'https://github.com/Sangiovanni/quicksite/blob/main/docs/';
+
 /**
  * The QuickSite version this installation is running, read from the VERSION
  * file at the installation root.

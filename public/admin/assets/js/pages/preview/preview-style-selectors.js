@@ -145,8 +145,9 @@
             return;
         }
         
-        // Show loading state
-        selectorsLoading.style.display = '';
+        // Show loading state, unless a rule is open in the list's place: it stays, and closing it shows the list
+        const ruleOpen = () => !!window.PreviewStyleEditor && PreviewStyleEditor.isVisible();
+        selectorsLoading.style.display = ruleOpen() ? 'none' : '';
         selectorsGroups.style.display = 'none';
         
         const success = await loadSelectorsData();
@@ -157,7 +158,7 @@
             
             // Show content, hide loading
             selectorsLoading.style.display = 'none';
-            selectorsGroups.style.display = '';
+            selectorsGroups.style.display = ruleOpen() ? 'none' : '';
             selectorsShown = true;
         } else {
             selectorsLoading.replaceChildren(

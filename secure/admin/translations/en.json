@@ -616,7 +616,8 @@
             "gone": "This account no longer exists: it was removed from the people you have worked with.",
             "forgotten": "Removed from your list",
             "forgetFailed": "Could not remove that person from your list.",
-            "saveFailed": "They were added to the project, but could not be saved to your list.",
+            "notKeptInvited": "The invitation went, but they could not be saved to your list.",
+            "notKeptProposed": "The proposal went, but they could not be saved to your list.",
             "full": "Your list is full, so this person was not added to it.",
             "forgetOne": "Forget this contact",
             "forgetTitle": "Forget {name}?",
@@ -797,6 +798,9 @@
             "noProjects": "You are not a member of any project yet.",
             "noProjectYet": "You have no project yet.",
             "noProjectsHint": "Create your first one: start blank, or from a template.",
+            "listFailed": "Your projects could not be read.",
+            "listFailedHint": "Nothing is lost: the server did not answer as expected.",
+            "listRetry": "Try again",
             "noProjectsAskHint": "Ask a project's owner to invite you, or ask to join a project from My memberships.",
             "creating": "Creating...",
             "exporting": "Exporting...",
@@ -928,7 +932,7 @@
             "searchProjects": "Search your projects…",
             "searchProjectsLabel": "Search your projects",
             "showAll": "Show all ({n})",
-            "showTop": "Show the {n} largest",
+            "showTop": "Show only {n}",
             "noMatch": "No project matches “{query}”.",
             "deleteBuild": "Delete the build “{name}”",
             "deleteBuildTitle": "Delete the build “{name}”?",
@@ -2099,7 +2103,10 @@
         "keyInvalid": "A key is names joined by dots, with no space and no braces.",
         "wordRequired": "Type the word first: a key is never created without one.",
         "keyExists": "{key} already has a word in {languages}: it is shown below, to edit there.",
-        "keyClash": "{key} cannot hold a word: {languages} hold a group of words there, or a word where it would need a group.",
+        "keyClash": {
+            "one": "{key} cannot hold a word: {languages} holds a group of words there, or a word where it would need a group.",
+            "other": "{key} cannot hold a word: {languages} hold a group of words there, or a word where it would need a group."
+        },
         "unread": "The site's words could not be read, so nothing was created.",
         "created": "{key} created in {language}.",
         "createFailed": "Not created: {reason}",
@@ -4557,6 +4564,7 @@
         "cannotDuplicateRoot": "Cannot duplicate the root element. Select a child element.",
         "cannotSaveRoot": "Cannot save the root. Select a child element.",
         "classComboboxAdd": "Press Enter to add \"{name}\"",
+        "classHoldsSpace": "A class holds no space: add them one at a time.",
         "classComboboxMore": {
             "one": "+{count} more…",
             "other": "+{count} more…"
@@ -4680,6 +4688,10 @@
         "textNodeDeleteFailed": "Failed to delete text node",
         "textSaveFailed": "Failed to save text",
         "translateCsvAdjust": "{message} — Adjust your CSV and try again.",
+        "translateCsvSharedKey": "The text {key} is shown in {cells}, and the grid gives them different words.",
+        "translateCsvCell": "row {row}, column {column}",
+        "translateCsvCellHeader": "the header, column {column}",
+        "translateCsvNothingWritten": "Nothing was written: give these cells the same words, or a text of their own.",
         "translateCsvBodyMismatch": "body rows: expected {expected}, got {got}",
         "translateCsvDimsBody": "body {rows}×{cols}",
         "translateCsvDimsHeader": "header {cells}",
@@ -5331,7 +5343,10 @@
             "exists": "\"{key}\" already has a word in {languages}: picked as it is.",
             "wordRequired": "Type its word first: a key is never created without one.",
             "keyInvalid": "A key is names joined by dots, with no space and no braces.",
-            "clash": "\"{key}\" cannot hold a word: {languages} hold a group of words there, or a word where it would need a group.",
+            "clash": {
+                "one": "\"{key}\" cannot hold a word: {languages} holds a group of words there, or a word where it would need a group.",
+                "other": "\"{key}\" cannot hold a word: {languages} hold a group of words there, or a word where it would need a group."
+            },
             "unread": "The site's words could not be read, so nothing was created.",
             "readFailed": "The site's words could not be read: the keys shown are the last read."
         },

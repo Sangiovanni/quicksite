@@ -426,9 +426,9 @@
         themeSaveBtn.replaceChildren(renderSavingSpinner(), document.createTextNode(' ' + QSPanelWords.t('common.saving')));
 
         try {
-            const changedVariables = Object.fromEntries(
-                Object.entries(currentThemeVariables).filter(([name, value]) => value !== originalThemeVariables[name])
-            );
+            const changedVariables = Object.fromEntries(modifiedVariables());
+            // The saved values this save adds to: another list by its answer when the other scope was opened meanwhile
+            const savedVariables = originalThemeVariables;
 
             if (Object.keys(changedVariables).length === 0) {
                 showToast(QSPanelWords.t('preview.noChanges'), 'info');
@@ -445,11 +445,8 @@
             const data = result.data;
 
             if (data.status === 200 || data.status === 201) {
-                // Update baseline only for the values we persisted.
-                for (const [name, value] of Object.entries(changedVariables)) {
-                    originalThemeVariables[name] = value;
-                }
-                currentThemeVariables = { ...originalThemeVariables };
+                // Only what was sent is saved: a variable edited while the save was on its way stays a change to save.
+                Object.assign(savedVariables, changedVariables);
                 
                 // Show success toast
                 showToast(QSPanelWords.t('preview.themeSaved'), 'success');

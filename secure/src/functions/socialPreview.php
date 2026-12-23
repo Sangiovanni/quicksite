@@ -574,14 +574,17 @@ if (!function_exists('qs_social_picture_alt')) {
 
 if (!function_exists('qs_social_site_path')) {
     /**
-     * A site path from its segments, each written encoded (a segment arriving encoded is decoded first, so it is
-     * never encoded twice): no byte of an address reaches a tag as it came. A path that ends with `/` keeps it
-     * (a language's home is `fr/`).
+     * A site path from its segments, each written encoded: no byte of an address reaches a tag as it came. A path
+     * that ends with `/` keeps it (a language's home is `fr/`).
+     *
+     * @param bool $asRequested true for an address a visitor's request came at, whose segments arrive encoded as the
+     *                          visitor's program chose: each is decoded first, so it is never encoded twice. False for
+     *                          names as they are stored (a file of Media, `50%20off.png`), where a `%` is a `%`.
      */
-    function qs_social_site_path(string $path): string
+    function qs_social_site_path(string $path, bool $asRequested): string
     {
         $segments = array_values(array_filter(explode('/', $path), static fn($s) => $s !== ''));
-        $encoded = implode('/', array_map(static fn($s) => rawurlencode(rawurldecode($s)), $segments));
+        $encoded = implode('/', array_map(static fn($s) => rawurlencode($asRequested ? rawurldecode($s) : $s), $segments));
         return ($encoded !== '' && substr($path, -1) === '/') ? $encoded . '/' : $encoded;
     }
 }
@@ -644,7 +647,7 @@ if (!function_exists('qs_social_tag_list')) {
             $pictureKey = $page['picture'] ?? $site['picture'] ?? null;
             $picture = $pictureKey !== null ? qs_social_picture((string) $in['projectPath'], $pictureKey) : null;
             if ($picture !== null) {
-                $add('property', 'og:image', qs_full_address('assets/' . qs_social_site_path($pictureKey), $derivedBase));
+                $add('property', 'og:image', qs_full_address('assets/' . qs_social_site_path($pictureKey, false), $derivedBase));
                 if (is_int($picture['width'] ?? null) && is_int($picture['height'] ?? null)
                     && $picture['width'] > 0 && $picture['height'] > 0) {
                     $add('property', 'og:image:width', (string) $picture['width']);
@@ -701,7 +704,7 @@ if (!function_exists('qs_social_head_tags')) {
                     ? qs_apply_runtime_placeholders(qs_text_markers_remove($description), (array) $route->routeParams()) : null,
                 'siteName'    => $siteName !== null ? qs_text_markers_remove($siteName) : null,
                 'languages'   => qs_project_is_multilingual() ? qs_project_languages() : [],
-                'sitePath'    => qs_social_site_path($sitePath),
+                'sitePath'    => qs_social_site_path($sitePath, true),
             ];
             $in['routePath'] = $routePath;
         }

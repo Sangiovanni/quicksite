@@ -477,9 +477,10 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
     $tags = [];
 
     foreach ($structure as $node) {
-        // A nested call can add an enum class to the root of the component it calls.
-        // Its params still use the caller's slots.
-        if (isset($node['tag']) || ($rowEnums !== [] && isset($node['component']))) {
+        // An element's own classes, and those a call adds to the root of the component it
+        // places (`params.class`, qs_component_call_params()): in a repeat or out of one, the
+        // page carries them. A call's params use the caller's slots.
+        if (isset($node['tag']) || isset($node['component'])) {
             foreach ((array) ($node['params'] ?? []) as $name => $value) {
                 if (($rowEnums === [] ? $name : strtolower((string) $name)) !== 'class' || !is_string($value)) {
                     continue;
@@ -572,6 +573,10 @@ function extractCssSelectorsFromStructure(array $structure, string $componentsDi
             }
             if (isset($nodeData['id']) && is_string($nodeData['id'])) {
                 $ids[] = $nodeData['id'];
+            }
+            // An id the call gives is the root's on the page, as its class is.
+            if (is_string($node['params']['id'] ?? null)) {
+                $ids[] = qs_resolve_component_placeholders($node['params']['id'], $data);
             }
 
             continue;

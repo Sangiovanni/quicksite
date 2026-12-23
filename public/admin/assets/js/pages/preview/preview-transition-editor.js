@@ -517,23 +517,30 @@ window.PreviewTransitionEditor = (function() {
         return `cubic-bezier(${field('x1', 0.4)}, ${field('y1', 0)}, ${field('x2', 0.2)}, ${field('y2', 1)})`;
     }
 
+    /** A set of controls, by name. One the page lacks is an error in the console: what it should say would be a default, written over the rule's own. */
+    function _controls(where, set) {
+        Object.keys(set).filter(name => !set[name]).forEach(name =>
+            console.error(`[TransitionEditor] ${where} has no control for its ${name}: a default stands in for what the rule says`));
+        return set;
+    }
+
     /** All Properties' one set of controls. */
     function _allControls() {
-        return {
+        return _controls('All Properties', {
             duration: transitionDuration, durationUnit: transitionDurationUnit,
             delay: transitionDelay, delayUnit: transitionDelayUnit,
             timing: transitionTimingSelect, bezier: transitionCubicBezier
-        };
+        });
     }
 
     /** A Specific Properties row's own controls. */
     function _rowControls(row) {
         const field = (name) => row.querySelector('.transition-editor__row-' + name);
-        return {
+        return _controls('A property\'s row', {
             duration: field('duration'), durationUnit: field('duration-unit'),
             delay: field('delay'), delayUnit: field('delay-unit'),
             timing: field('timing'), bezier: field('bezier')
-        };
+        });
     }
 
     /** What a set of controls holds: {duration, delay, timing}, each as CSS writes it ("0.3s", "100ms", "ease"). */

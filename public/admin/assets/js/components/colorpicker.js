@@ -16,11 +16,16 @@
  * Its popup is drawn where a popup goes (QuickSiteUtils.popupHost()): in a dialog's layer when its
  * field sits in a dialog, there Escape closing the popup alone, before the dialog hears it; on the
  * page's body anywhere else.
- * 
+ *
+ * One popup is open at a time on a page: opening one closes the one before it, and the focus going
+ * anywhere but its field and itself closes it.
  */
 
 (function(global) {
     'use strict';
+
+    /** The picker whose popup is open on this page, or null. */
+    let openPicker = null;
 
     // ==================== Color Utilities ====================
     
@@ -205,6 +210,8 @@
             this._onInputChange = this._onInputChange.bind(this);
             this._onDocumentClick = this._onDocumentClick.bind(this);
             this._onDocumentKeydown = this._onDocumentKeydown.bind(this);
+            this._onFocusMoved = this._onFocusMoved.bind(this);
+            this._onWindowBlur = this._onWindowBlur.bind(this);
             
             this._init();
         }
@@ -952,6 +959,16 @@
             }
         }
         
+        /** The focus landed on an element of the page: outside the field and the popup, the popup closes. */
+        _onFocusMoved(e) {
+            if (!this.popup.contains(e.target) && e.target !== this.input) this.close();
+        }
+
+        /** The focus went into a frame of the page, which its document says by no focus event of its own. */
+        _onWindowBlur() {
+            if (document.activeElement && document.activeElement.tagName === 'IFRAME') this.close();
+        }
+        
         _onDocumentKeydown(e) {
             if (e.key === 'Escape') {
                 // In a dialog's layer the popup hears the key first (capture): it closes alone, the dialog stays.
@@ -965,6 +982,8 @@
         
         open() {
             if (this.isOpen) return;
+            if (openPicker) openPicker.close();
+            openPicker = this;
             
             this._parseInputColor();
             this._updateUI();
@@ -1010,7 +1029,11 @@
             
             // Add event listeners
             setTimeout(() => {
+                // Closed before its turn came (another picker opened): nothing to listen for
+                if (!this.isOpen) return;
                 document.addEventListener('click', this._onDocumentClick);
+                document.addEventListener('focusin', this._onFocusMoved);
+                global.addEventListener('blur', this._onWindowBlur);
                 this._keyHost.addEventListener('keydown', this._onDocumentKeydown, this._keyCapture);
             }, 0);
         }
@@ -1023,8 +1046,11 @@
             
             this.popup.style.display = 'none';
             this.isOpen = false;
+            if (openPicker === this) openPicker = null;
             
             document.removeEventListener('click', this._onDocumentClick);
+            document.removeEventListener('focusin', this._onFocusMoved);
+            global.removeEventListener('blur', this._onWindowBlur);
             if (this._keyHost) this._keyHost.removeEventListener('keydown', this._onDocumentKeydown, this._keyCapture);
         }
         

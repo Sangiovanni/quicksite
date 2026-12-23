@@ -419,10 +419,19 @@
             console.error('Failed to load project manager:', error);
             listResult = { ok: false };
         }
-        allProjects = (listResult.ok && listResult.data?.data?.projects) ? listResult.data.data.projects : [];
+        // A list that could not be read is not an empty one: nothing is said of what the person has.
+        const read = listResult.ok && Array.isArray(listResult.data?.data?.projects);
+        allProjects = read ? listResult.data.data.projects : [];
         const myMemberships = await window.QSMyMemberships;
 
         QSDom.clear(infoContainer);
+
+        if (!read) {
+            infoContainer.appendChild(_renderProjectManagerFailed(infoContainer));
+            _setProjectActionsEnabled(false);
+            _syncRenameButton();
+            return;
+        }
 
         // 0-membership empty state — no doomed project-scoped calls (they'd 400/403).
         if (allProjects.length === 0) {
@@ -484,6 +493,25 @@
         return QSDom.el('div', {}, [
             QSDom.el('div', { class: 'dashboard-current__line', text: QSPanelWords.t(creates ? 'dashboard.projects.noProjectYet' : 'dashboard.projects.noProjects') }),
             QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t(creates ? 'dashboard.projects.noProjectsHint' : 'dashboard.projects.noProjectsAskHint') }),
+        ]);
+    }
+
+    /** The same line when the list could not be read: that it could not, and a button that reads it again. @returns {HTMLElement} */
+    function _renderProjectManagerFailed(container) {
+        const retry = QSDom.el('button', {
+            type: 'button',
+            class: 'admin-btn admin-btn--outline',
+            text: QSPanelWords.t('dashboard.projects.listRetry'),
+            onClick: async function () {
+                this.disabled = true;
+                await loadProjectManager();
+                // The button went with the line it stood in: the focus goes to what took its place.
+                container.querySelector('button')?.focus();
+            },
+        });
+        return QSDom.el('div', { role: 'alert' }, [
+            QSDom.el('div', { class: 'dashboard-current__line' }, [QSDom.el('span', { text: QSPanelWords.t('dashboard.projects.listFailed') }), retry]),
+            QSDom.el('div', { class: 'dashboard-current__hint', text: QSPanelWords.t('dashboard.projects.listFailedHint') }),
         ]);
     }
 
@@ -550,20 +578,21 @@
     }
 
     /**
-     * A row's name: another project's switches to it, after one question; the edited project's
-     * is only its name. The same write as the header's list: the account door's selectProject, not a command.
+     * A row's name, its star before it when the person starred it: another project's switches to it, after one
+     * question; the edited project's is only its name. The same write as the header's list: the account door's selectProject, not a command.
      *
      * @returns {HTMLElement}
      */
     function _renderProjectRowName(project) {
         const label = QuickSiteAdmin.projectLabel(project.project, project.name);
+        const shown = QuickSiteAdmin.starredLabel(project.project, label);
         if (project.project === editedProjectId()) {
-            return QSDom.el('span', { class: 'owner-space__project-name', text: label, title: label });
+            return QSDom.el('span', { class: 'owner-space__project-name', text: shown, title: label });
         }
         const name = QSDom.el('button', {
             type: 'button',
             class: 'owner-space__project-name owner-space__project-switch',
-            text: label,
+            text: shown,
             title: QSPanelWords.t('dashboard.projects.switchNamed', { name: label }),
         });
         name.addEventListener('click', async function () {
@@ -635,9 +664,10 @@
         return row;
     }
 
-    // My total space lists its five largest projects (the answer comes largest
-    // first), every one after "Show all", or every match of its search; the total,
-    // the bar and the legend always count every project owned.
+    // My total space lists the starred projects first, then the others, each group
+    // largest first (the answer's order): five of them, every one after "Show all",
+    // or every match of its search; the total, the bar and the legend always count
+    // every project owned.
     const OWNER_SPACE_TOP = 5;
     /** The projects this person made on this page since it was drawn, by their ids. */
     const madeSince = new Set();
@@ -653,16 +683,17 @@
         const search = document.getElementById('owner-space-search');
         const more = document.getElementById('owner-space-more');
         const noMatch = document.getElementById('owner-space-no-match');
-        const many = ownerSpaceRows.length > OWNER_SPACE_TOP;
+        const rows = QuickSiteAdmin.starredFirst(ownerSpaceRows, p => p.project);
+        const many = rows.length > OWNER_SPACE_TOP;
         const typed = many && search ? search.value.trim() : '';
         // a project id may be typed as it is shown, after a #
         const query = typed.replace(/^#/, '').toLowerCase();
         let shown;
         if (query !== '') {
-            shown = ownerSpaceRows.filter(p => String(p.project || '').toLowerCase().includes(query)
+            shown = rows.filter(p => String(p.project || '').toLowerCase().includes(query)
                 || String(p.name || '').toLowerCase().includes(query));
         } else {
-            shown = (ownerSpaceExpanded || !many) ? ownerSpaceRows : ownerSpaceRows.slice(0, OWNER_SPACE_TOP);
+            shown = (ownerSpaceExpanded || !many) ? rows : rows.slice(0, OWNER_SPACE_TOP);
         }
         list.replaceChildren(...shown.map(p => _renderOwnerSpaceRow(p, ownerSpaceGrandTotal)));
         if (searchWrap) searchWrap.hidden = !many;
@@ -675,13 +706,14 @@
             more.hidden = !many || query !== '';
             more.textContent = ownerSpaceExpanded
                 ? QSPanelWords.t('dashboard.storage.showTop', { n: QSPanelWords.number(OWNER_SPACE_TOP) })
-                : QSPanelWords.t('dashboard.storage.showAll', { n: QSPanelWords.number(ownerSpaceRows.length) });
+                : QSPanelWords.t('dashboard.storage.showAll', { n: QSPanelWords.number(rows.length) });
             more.setAttribute('aria-expanded', ownerSpaceExpanded ? 'true' : 'false');
         }
     }
 
-    /** My total space's search and its Show all / Show the 5 largest button. */
+    /** My total space's search, its Show all / Show only 5 button, and its order when a star changes on the page. */
     function setupOwnerSpaceList() {
+        document.addEventListener('quicksite:stars-changed', renderOwnerSpaceRows);
         const search = document.getElementById('owner-space-search');
         if (search) search.addEventListener('input', renderOwnerSpaceRows);
         const more = document.getElementById('owner-space-more');

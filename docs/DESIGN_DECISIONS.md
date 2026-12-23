@@ -17875,3 +17875,17 @@ The accounts' file is read by every request, and a list of two hundred people th
 **Alternatives considered**: keeping SVG's own elements alone, from a list (a list to keep up with SVG, and it would take away the licence, the author and the drawing program's own data, which do nothing in a browser). A list of the attributes an animation may name (a hundred and fifty today, to keep up with SVG as well). One pass over the files projects already hold (a backup restored or a file put there the next day would miss it). Refusing a drawing that holds any of these instead of cleaning it (the drawing is what the author wants, and a file found elsewhere often carries such leftovers). Expanding the entities a drawing defines for itself (a short file can then stand for a very long one).
 
 **Source**: the 1.0.0 line, on 2026-12-23. Code: `secure/src/classes/SvgSanitizer.php`, `secure/src/functions/filePolicy.php` (`qs_copy_publishable_directory()`), `secure/management/command/uploadAsset.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §8 and §11.3.
+
+---
+
+### My total space lists the starred projects first (locked 2026-12-23)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *A star orders an account's own project lists, and is kept in its account entry* (locked 2026-10-30), which left *My total space* in its order by size.
+
+**Decision**: *My total space* lists the projects its reader starred first, their ★ before their name, then the others, each group largest first. It shows five of them, all with **Show all**; its search keeps the same order.
+
+**Reasoning**: The five largest left out the projects a person works on most when they are small, and every other list of projects already begins with the starred ones. The bar and the figure on each row still say which is large.
+
+**Alternatives considered**: the starred ones beside the five largest, however many (a list whose length nobody expects). A choice of order above the list (one more control for a list of five).
+
+**Source**: Sangio, 2026-12-22, from a test of the 1.0.0 line. Code: `public/admin/assets/js/pages/dashboard.js` (`renderOwnerSpaceRows()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.

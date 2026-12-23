@@ -500,7 +500,7 @@
             docLink.className = 'admin-link';   // the panel's link colour, readable on the box
             docLink.style.display = 'inline-block';
             docLink.style.marginTop = '6px';
-            docLink.href = 'https://github.com/Sangiovanni/quicksite/blob/main/docs/' + entry.docAnchor;
+            docLink.href = window.QUICKSITE_CONFIG.docsBase + entry.docAnchor;
             // In a tab of its own, as the panel's other links out: this one would leave the editor.
             docLink.target = '_blank';
             docLink.rel = 'noopener noreferrer';

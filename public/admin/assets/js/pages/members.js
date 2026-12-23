@@ -513,17 +513,18 @@
      * named to a project. Re-adding refreshes the stored display name — the
      * only way a name here is brought up to date: from what the command
      * answered (`res`), else the name they were found or listed under. Somebody
-     * with no name to keep is not recorded.
+     * with no name to keep is not recorded. `notKept`: the words that say what
+     * went and that the list did not take them.
      */
-    function rememberContact(person, res) {
+    function rememberContact(person, res, notKept) {
         var name = (res.data && res.data.data && res.data.data.name) || person.name;
         if (!CFG.keepsContacts || !name) return;
         window.QuickSiteAPI.accountDoor('addContact', { user_id: person.user_id, display_name: name }).then(function (kept) {
             if (kept.ok) { takeContacts(kept); return; }
-            // The membership change already succeeded — this is the list not
+            // The invitation or the proposal went — this is the list not
             // being updated, which is worth a word but is not a failure of
             // what the operator asked for.
-            toast(QSPanelWords.t(kept.data && kept.data.code === 'account.contacts_full' ? 'members.contacts.full' : 'members.contacts.saveFailed'), 'warning');
+            toast(QSPanelWords.t(kept.data && kept.data.code === 'account.contacts_full' ? 'members.contacts.full' : notKept), 'warning');
         });
     }
 
@@ -740,7 +741,7 @@
                     // a contact is somebody you actually brought onto a project,
                     // which is the person you will want again on the next one. A
                     // search that went nowhere is a search, not a relationship.
-                    rememberContact(picked, res);
+                    rememberContact(picked, res, 'members.contacts.notKeptInvited');
                     finder.reset();
                     document.getElementById('invite-note').value = '';
                     refreshLists();
@@ -777,7 +778,7 @@
                     toast(QSPanelWords.t('members.propose.sentMsg'), 'success');
                     // Same rule as invite above, and it has to be: somebody who
                     // can only propose would otherwise never build a list.
-                    rememberContact(picked, res);
+                    rememberContact(picked, res, 'members.contacts.notKeptProposed');
                     finder.reset();
                     document.getElementById('propose-note').value = '';
                     refreshLists();

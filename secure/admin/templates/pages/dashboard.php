@@ -219,9 +219,10 @@ if (isset($_GET['denied'])): ?>
             </div>
         </div>
 
-        <!-- Per-owned-project rows (built in JS: dynamic structure): the five largest, all of
-             them after "Show all", or every match of the search. The search and the button
-             show only when there are more than five. -->
+        <!-- Per-owned-project rows (built in JS: dynamic structure): the starred ones first,
+             then the others, each group largest first; five, all of them after "Show all", or
+             every match of the search. The search and the button show only when there are more
+             than five. -->
         <div class="owner-space__search" id="owner-space-search-wrap" hidden>
             <input type="search" id="owner-space-search" class="admin-input" autocomplete="off"
                    placeholder="<?= adminAttr(__admin('dashboard.storage.searchProjects')) ?>"

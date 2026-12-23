@@ -491,6 +491,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     // the script). A page's template runs first and may set keys of its own on window.QUICKSITE_CONFIG (History's
     // commandUrl, Settings' aiSettingsUrl): the layout writes its keys into that object rather than replacing it,
     // and its own keys win a clash.
+    require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // QS_DOCS_URL
     $qsPanelConfig = [
         'apiBase' => $router->getApiUrl(),
         'adminBase' => $router->getBaseUrl(),
@@ -499,6 +500,8 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         // panel's own reader. Read by js/core/project-file.js alone, which every script asks for a file's address.
         'projectFileBase' => $router->projectFileBase(),
         'publicSpace' => defined('PUBLIC_FOLDER_SPACE') ? PUBLIC_FOLDER_SPACE : '',
+        // Where the panel's links to QuickSite's own documents lead: a file's name and its section follow.
+        'docsBase' => QS_DOCS_URL,
         // The PER-SESSION TOKEN. Not a credential on its own: it grants nothing without the session cookie it belongs
         // to; sending it back as `Authorization: Bearer` is how a management-API call proves it came from something
         // that could READ this page, which is what stops a foreign site driving the API through the visitor's browser.

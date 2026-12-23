@@ -356,13 +356,15 @@ class JsonToHtmlRenderer {
         if (str_starts_with($relativePath, '/templates/model/json/pages/') && qs_structure_has_repeat($data)) {
             require_once __DIR__ . '/../functions/repeatRuntime.php';
             require_once __DIR__ . '/../functions/nodeParamPolicy.php';
+            // The page as its route names it, the name a build writes in its own log lines
+            $page = substr($this->currentStructure, strlen('page-'));
             $failure = qs_first_unsafe_structure_param($data, true, true);
             if ($failure !== null) {
-                error_log("[repeat] {$this->currentStructure} node {$failure['node']}: {$failure['attribute']}");
+                error_log("[repeat] {$page} node {$failure['node']}: {$failure['attribute']}");
                 throw new QsRepeatRenderError();
             }
             $this->repeatContext = new QsRepeatContext($this->context['resolved'] ?? qs_get_resolved_vars(),
-                $this->currentStructure, $this->editorMode, $GLOBALS['__qs_repeat_unavailable'] ?? [],
+                $page, $this->editorMode, $GLOBALS['__qs_repeat_unavailable'] ?? [],
                 $this->editorMode && ($_GET['_live'] ?? null) === '1');
             try {
                 $html = array_is_list($data) ? $this->renderNodes($data) : $this->renderNode($data);

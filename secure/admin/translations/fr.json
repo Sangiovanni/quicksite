@@ -616,7 +616,8 @@
             "gone": "Ce compte n'existe plus\u00a0: il a été retiré des personnes avec qui vous avez travaillé.",
             "forgotten": "Contact retiré de votre liste",
             "forgetFailed": "Impossible de retirer cette personne de votre liste.",
-            "saveFailed": "Cette personne a été ajoutée au projet, mais n'a pas pu être enregistrée dans votre liste.",
+            "notKeptInvited": "L'invitation est partie, mais cette personne n'a pas pu être enregistrée dans votre liste.",
+            "notKeptProposed": "La proposition est partie, mais cette personne n'a pas pu être enregistrée dans votre liste.",
             "full": "Votre liste est pleine\u00a0: cette personne n'y a pas été ajoutée.",
             "forgetOne": "Oublier ce contact",
             "forgetTitle": "Oublier {name}\u00a0?",
@@ -797,6 +798,9 @@
             "noProjects": "Vous n'êtes encore membre d'aucun projet.",
             "noProjectYet": "Vous n'avez pas encore de projet.",
             "noProjectsHint": "Créez le premier\u00a0: partez d'une page blanche ou d'un modèle.",
+            "listFailed": "Vos projets n'ont pas pu être lus.",
+            "listFailedHint": "Rien n'est perdu\u00a0: le serveur n'a pas répondu comme prévu.",
+            "listRetry": "Réessayer",
             "noProjectsAskHint": "Demandez au propriétaire d'un projet de vous inviter, ou demandez à rejoindre un projet depuis Mes adhésions.",
             "creating": "Création…",
             "exporting": "Export…",
@@ -928,7 +932,7 @@
             "searchProjects": "Rechercher dans vos projets…",
             "searchProjectsLabel": "Rechercher dans vos projets",
             "showAll": "Tout afficher ({n})",
-            "showTop": "Afficher les {n} plus gros",
+            "showTop": "N'en afficher que {n}",
             "noMatch": "Aucun projet ne correspond à «\u00a0{query}\u00a0».",
             "deleteBuild": "Supprimer la compilation «\u00a0{name}\u00a0»",
             "deleteBuildTitle": "Supprimer la compilation «\u00a0{name}\u00a0»\u00a0?",
@@ -2099,7 +2103,10 @@
         "keyInvalid": "Une clé est faite de noms reliés par des points, sans espace ni accolades.",
         "wordRequired": "Saisissez d'abord le texte\u00a0: une clé n'est jamais créée sans.",
         "keyExists": "{key} a déjà un texte en {languages}\u00a0: elle est affichée ci-dessous, à modifier là.",
-        "keyClash": "{key} ne peut pas contenir de texte\u00a0: {languages} y ont un groupe de textes, ou un texte là où il faudrait un groupe.",
+        "keyClash": {
+            "one": "{key} ne peut pas contenir de texte\u00a0: {languages} y a un groupe de textes, ou un texte là où il faudrait un groupe.",
+            "other": "{key} ne peut pas contenir de texte\u00a0: {languages} y ont un groupe de textes, ou un texte là où il faudrait un groupe."
+        },
         "unread": "Les textes du site n'ont pas pu être lus\u00a0: rien n'a été créé.",
         "created": "{key} créée en {language}.",
         "createFailed": "Non créée\u00a0: {reason}",
@@ -4557,6 +4564,7 @@
         "cannotDuplicateRoot": "Impossible de dupliquer l'élément racine. Sélectionnez un élément enfant.",
         "cannotSaveRoot": "Impossible d'enregistrer la racine. Sélectionnez un élément enfant.",
         "classComboboxAdd": "Appuyez sur Entrée pour ajouter «\u00a0{name}\u00a0»",
+        "classHoldsSpace": "Une classe ne contient pas d'espace\u00a0: ajoutez-les une à une.",
         "classComboboxMore": {
             "one": "+{count} autre…",
             "other": "+{count} autres…"
@@ -4680,6 +4688,10 @@
         "textNodeDeleteFailed": "Échec de la suppression du nœud texte",
         "textSaveFailed": "Échec de l'enregistrement du texte",
         "translateCsvAdjust": "{message} — Ajustez votre CSV et réessayez.",
+        "translateCsvSharedKey": "Le texte {key} est affiché dans {cells}, et la grille leur donne des mots différents.",
+        "translateCsvCell": "la ligne {row}, colonne {column}",
+        "translateCsvCellHeader": "l'en-tête, colonne {column}",
+        "translateCsvNothingWritten": "Rien n'a été écrit\u00a0: donnez à ces cellules les mêmes mots, ou un texte à chacune.",
         "translateCsvBodyMismatch": "lignes du corps\u00a0: {expected} attendues, {got} reçues",
         "translateCsvDimsBody": "corps {rows}×{cols}",
         "translateCsvDimsHeader": "en-tête {cells}",
@@ -5331,7 +5343,10 @@
             "exists": "La clé «\u00a0{key}\u00a0» a déjà un texte en {languages}\u00a0: elle est choisie telle quelle.",
             "wordRequired": "Saisissez d'abord son texte\u00a0: aucune clé n'est créée sans texte.",
             "keyInvalid": "Une clé est faite de noms reliés par des points, sans espace ni accolades.",
-            "clash": "«\u00a0{key}\u00a0» ne peut pas contenir de texte\u00a0: {languages} y ont un groupe de textes, ou un texte là où il faudrait un groupe.",
+            "clash": {
+                "one": "«\u00a0{key}\u00a0» ne peut pas contenir de texte\u00a0: {languages} y a un groupe de textes, ou un texte là où il faudrait un groupe.",
+                "other": "«\u00a0{key}\u00a0» ne peut pas contenir de texte\u00a0: {languages} y ont un groupe de textes, ou un texte là où il faudrait un groupe."
+            },
             "unread": "Les textes du site n'ont pas pu être lus\u00a0: rien n'a été créé.",
             "readFailed": "Les textes du site n'ont pas pu être lus\u00a0: les clés affichées sont celles de la dernière lecture."
         },

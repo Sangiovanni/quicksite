@@ -234,7 +234,7 @@
             switch (done.reason) {
                 case 'keyInvalid': return t('keyInvalid');
                 case 'wordRequired': return t('wordRequired');
-                case 'clash': return t('clash', { key: key, languages: names() });
+                case 'clash': return QSPanelWords.count('complexWizard.textKeyPicker.clash', done.languages.length, { key: key, languages: names() });
                 case 'unread': return t('unread');
                 default: return t('createFailed', { reason: done.message || '' });
             }

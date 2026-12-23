@@ -3110,15 +3110,21 @@
     // panel that hides the three regular tabs. The code editor itself
     // mounts in the source canvas (#preview-source-canvas-mount).
 
+    /** The one panel of CSS shown: 'theme', 'selectors' (its open rule with it), 'animations' or 'source'. */
+    function showStylePanel(name) {
+        const panels = { theme: themePanel, selectors: selectorsPanel, animations: animationsPanel, source: sourcePanel };
+        Object.keys(panels).forEach(key => {
+            if (panels[key]) panels[key].style.display = key === name ? '' : 'none';
+        });
+        if (window.PreviewStyleEditor) PreviewStyleEditor.setTabShown(name === 'selectors');
+    }
+
     function activateSource() {
         if (!sourcePanel || !window.PreviewStyleSource) return;
         if (PreviewStyleSource.isActive()) return;
         if (sourceBtn) sourceBtn.classList.add('preview-contextual-style-source-btn--active');
         if (styleTabs) styleTabs.style.display = 'none';
-        if (themePanel) themePanel.style.display = 'none';
-        if (selectorsPanel) selectorsPanel.style.display = 'none';
-        if (animationsPanel) animationsPanel.style.display = 'none';
-        sourcePanel.style.display = '';
+        showStylePanel('source');
         // Swap the main canvas — hide the iframe container,
         // show the source canvas where the code editor mounts.
         if (previewContainer) previewContainer.style.display = 'none';
@@ -3131,7 +3137,6 @@
         if (!PreviewStyleSource.isActive()) return;
         PreviewStyleSource.leave();
         if (sourceBtn) sourceBtn.classList.remove('preview-contextual-style-source-btn--active');
-        sourcePanel.style.display = 'none';
         // Restore the iframe canvas.
         if (sourceCanvas) sourceCanvas.style.display = 'none';
         if (previewContainer) previewContainer.style.display = '';
@@ -3141,9 +3146,7 @@
         // hidden styleTabs and the panel toggles are no-ops in practice
         // since the contextual section itself is hidden.
         if (styleTabs) styleTabs.style.display = '';
-        if (themePanel) themePanel.style.display = activeStyleTab === 'theme' ? '' : 'none';
-        if (selectorsPanel) selectorsPanel.style.display = activeStyleTab === 'selectors' ? '' : 'none';
-        if (animationsPanel) animationsPanel.style.display = activeStyleTab === 'animations' ? '' : 'none';
+        showStylePanel(activeStyleTab);
 
         // When the Source button is used to toggle off,
         // we don't go through the tab-click handler — so the reload-on-
@@ -3240,9 +3243,7 @@
 
             // Show/hide panels
             activeStyleTab = tabName;
-            if (themePanel) themePanel.style.display = tabName === 'theme' ? '' : 'none';
-            if (selectorsPanel) selectorsPanel.style.display = tabName === 'selectors' ? '' : 'none';
-            if (animationsPanel) animationsPanel.style.display = tabName === 'animations' ? '' : 'none';
+            showStylePanel(tabName);
         }
     }
     
@@ -3674,6 +3675,16 @@
         }
     }
 
+    /** The cells that show one key and were given different words, named as the paste's own checks name a row. */
+    function _sharedKeyWords(conflicts) {
+        const place = cell => QSPanelWords.t(cell.section === 'header' ? 'preview.translateCsvCellHeader' : 'preview.translateCsvCell', {
+            row: QSPanelWords.number(cell.row), column: QSPanelWords.number(cell.column)
+        });
+        return conflicts.map(conflict => QSPanelWords.t('preview.translateCsvSharedKey', {
+            key: conflict.key, cells: QSPanelWords.list(conflict.cells.map(place))
+        })).concat(QSPanelWords.t('preview.translateCsvNothingWritten')).join(' ');
+    }
+
     async function submitTranslateCsv() {
         if (!translateCsvContext) return;
         const ctx = translateCsvContext;
@@ -3723,11 +3734,14 @@
             const ok = res && res.ok;
 
             if (!ok) {
+                translateCsvStatus.style.color = 'var(--admin-error)';
                 // 422 dimension mismatch — show the diff if present.
                 const code = envelope && envelope.code;
                 const msg = (envelope && envelope.message) || QSPanelWords.t('preview.translateCsvRequestFailed', { status: res && res.status });
                 if (code === 'validation.dimension_mismatch' && payload.diffs) {
                     translateCsvStatus.textContent = QSPanelWords.t('preview.translateCsvAdjust', { message: msg });
+                } else if (code === 'validation.shared_key' && Array.isArray(payload.conflicts)) {
+                    translateCsvStatus.textContent = _sharedKeyWords(payload.conflicts);
                 } else {
                     translateCsvStatus.textContent = msg;
                 }
@@ -5306,7 +5320,7 @@
 
     /**
      * Walk the saved params dict and route each entry to its widget:
-     *  - 'class' tokens -> classCombobox.addClass() each
+     *  - 'class' -> classCombobox.setValue(), each class as it is
      *  - tag's mandatory params -> the matching #add-mandatory-<name> input
      *  - tag's translation-key params -> the matching key picker
      *  - everything else -> a custom row (with picker auto-attached)
@@ -5336,10 +5350,7 @@
                 transKeyPickers[key].setValue(String(value));
             } else if (key === 'class') {
                 if (classCombobox && typeof value === 'string') {
-                    value.split(/\s+/).forEach(cls => {
-                        const trimmed = cls.trim();
-                        if (trimmed) classCombobox.addClass(trimmed);
-                    });
+                    classCombobox.setValue(value);
                 } else if (addClassInput) {
                     addClassInput.value = String(value || '');
                 }
@@ -5838,6 +5849,8 @@
     function _paramFieldProblem() {
         const open = _oneOfProblem();
         if (open) return open;
+        const classProblem = classCombobox?.problem();
+        if (classProblem) return classProblem;
         for (const k of Object.keys(paramFields)) {
             if (!_paramFieldOn(paramFields[k])) continue;
             const problem = paramFields[k].problem();
@@ -7812,6 +7825,10 @@
         let selectedClasses = [];
         let allClasses = [];
         let classesLoaded = false;
+
+        // What separates two classes, as a browser reads the attribute (a no-break space is part of a name)
+        const CLASS_SPACE = /[ \t\n\f\r]/;
+        const trimSpaces = (text) => text.replace(/^[ \t\n\f\r]+|[ \t\n\f\r]+$/g, '');
         
         function loadClasses() {
             if (classesLoaded) return;
@@ -7855,14 +7872,32 @@
             });
         }
         
+        /** One class, kept as it is written: `md:flex`, `w-1/2` or a component's `{{variant}}` are classes too. */
         function addClass(name) {
-            name = name.trim().replace(/[^a-zA-Z0-9_-]/g, '');
             if (!name || selectedClasses.includes(name)) return;
             selectedClasses.push(name);
             syncHiddenInput();
             renderChips();
             input.value = '';
             closeDropdown();
+        }
+
+        /**
+         * What is wrong with the text not added yet, in the panel's words, or null. A space is the one thing a class
+         * cannot hold: it separates two. Any other refusal is the server's, said when the form is saved.
+         */
+        function problem() {
+            return CLASS_SPACE.test(trimSpaces(input.value)) ? QSPanelWords.t('preview.classHoldsSpace') : null;
+        }
+
+        /** The text typed, added; one that holds a space stays in the field, and the panel says why. */
+        function addTyped() {
+            const refused = problem();
+            if (refused) {
+                showToast(refused, 'warning');
+                return;
+            }
+            addClass(trimSpaces(input.value));
         }
         
         function removeClass(name) {
@@ -7930,8 +7965,7 @@
         input.addEventListener('keydown', function(e) {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                const val = this.value.trim();
-                if (val) addClass(val);
+                addTyped();
             }
             if (e.key === 'Backspace' && !this.value && selectedClasses.length > 0) {
                 removeClass(selectedClasses[selectedClasses.length - 1]);
@@ -7954,7 +7988,11 @@
         });
         
         return {
-            addClass,
+            /** An element's own classes, each as it is, whatever the value separates them by. */
+            setValue(value) {
+                String(value).split(CLASS_SPACE).forEach(addClass);
+            },
+            problem,
             reset() {
                 selectedClasses = [];
                 syncHiddenInput();
@@ -7964,9 +8002,9 @@
                 classesLoaded = false;
             },
             flush() {
-                // Commit any text still in the visible input (user typed but didn't press Enter)
-                const val = input.value.trim();
-                if (val) addClass(val);
+                // Commit any text still in the visible input (user typed but didn't press Enter); one that is
+                // refused stays there, and problem() says so to whoever saves
+                if (!problem()) addClass(trimSpaces(input.value));
             },
             getValue() {
                 return hiddenInput.value;

@@ -54,6 +54,8 @@
     // ==================== State ====================
     
     let styleEditorVisible = false;
+    // The editor stands in the Selectors tab's place: another tab hides it, open as it is
+    let selectorsTabShown = true;
     let editingSelector = null;
     // The media query of the rule being edited, when it sits inside @media (null: outside any)
     let editingMediaQuery = null;
@@ -144,8 +146,8 @@
             selectorsGroups?.style.setProperty('display', 'none');
             selectorSelected?.style.setProperty('display', 'none');
         }
-        styleEditor.style.display = 'flex';
         styleEditorVisible = true;
+        showWithTab();
         
         // Load styles from API.
         // Skip the GET if caller already told us this selector has no rule
@@ -196,6 +198,11 @@
         }
     }
     
+    /** The editor drawn while it is open and its tab, Selectors, is the one shown. Hidden, it keeps what is not saved. */
+    function showWithTab() {
+        if (styleEditor) styleEditor.style.display = styleEditorVisible && selectorsTabShown ? 'flex' : 'none';
+    }
+
     /**
      * Close the Style Editor and return to selector browser
      */
@@ -207,7 +214,7 @@
         EditorBridge.live('rule', '');
         
         // Hide style editor
-        if (styleEditor) styleEditor.style.display = 'none';
+        showWithTab();
         
         // Show selector browser content
         if (selectorsPanel) {
@@ -1031,9 +1038,9 @@
             styleEditorSave.addEventListener('click', saveStyleEditor);
         }
         
-        // Escape key to close style editor
+        // Escape key to close style editor, while it is on screen: under another tab or tool the key is not for it
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && styleEditorVisible) {
+            if (e.key === 'Escape' && styleEditorVisible && styleEditor?.getClientRects().length) {
                 const activeEl = document.activeElement;
                 const isInInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
                 if (!isInInput) {
@@ -1053,6 +1060,8 @@
         open: openStyleEditor,
         close: closeStyleEditor,
         isVisible: () => styleEditorVisible,
+        /** Whether the Selectors tab is the one shown: the editor is drawn with it alone. */
+        setTabShown: (shown) => { selectorsTabShown = shown; showWithTab(); },
         
         // Callbacks for integration
         setShowToast: (fn) => { showToastFn = fn; },

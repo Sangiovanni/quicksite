@@ -17,6 +17,9 @@
  * refuse the whole write (no partials) and return a 422 with a clear
  * expected-vs-got diff so the UI can show it.
  *
+ * Two cells may show one translation key. Given different words, they are
+ * refused the same way, the cells named: one key holds one word.
+ *
  * Currently only `kind: 'table'` is supported. Future complex elements
  * (lists, accordions) can extend the kind switch in _scanForStructure
  * and the key-generation block.
@@ -118,8 +121,13 @@ function _measureTableDimensions(array $tableNode): ?array {
 /**
  * Match pasted values to the cells' own keys. A cell with no single text key
  * has no translation destination for a whole pasted value.
+ *
+ * @param array  $flat    key => the word the grid gives it, filled here (the last cell's, where several share a key)
+ * @param array  $cellsOf key => each cell that shows it: {section, row, column, value}, rows and columns counted from 1
+ * @param string $section 'header' or 'body'
+ * @param int    $rowNumber the row's place in its section, from 1
  */
-function _mapTableRowTranslations($cells, array $values, array &$flat): void {
+function _mapTableRowTranslations($cells, array $values, array &$flat, array &$cellsOf, string $section, int $rowNumber): void {
     if (!is_array($cells)) return;
     foreach ($cells as $column => $cell) {
         if (!is_array($cell) || !in_array($cell['tag'] ?? null, ['th', 'td'], true)) continue;
@@ -130,8 +138,25 @@ function _mapTableRowTranslations($cells, array $values, array &$flat): void {
         if (isValidTranslationKey($key) && !str_starts_with($key, '__RAW__')
             && !qs_component_is_lone_slot($key)) {
             $flat[$key] = (string)($values[$column] ?? '');
+            $cellsOf[$key][] = ['section' => $section, 'row' => $rowNumber, 'column' => (int)$column + 1, 'value' => $flat[$key]];
         }
     }
+}
+
+/**
+ * The keys several cells show and the grid gives different words: one key holds one word, so writing any of
+ * them would lose the others without a word. Cells of one key given the same word are no conflict.
+ *
+ * @return list<array{key: string, cells: list<array>}>
+ */
+function _sharedKeyConflicts(array $cellsOf): array {
+    $conflicts = [];
+    foreach ($cellsOf as $key => $cells) {
+        if (count(array_unique(array_column($cells, 'value'))) > 1) {
+            $conflicts[] = ['key' => (string)$key, 'cells' => $cells];
+        }
+    }
+    return $conflicts;
 }
 
 /**
@@ -300,14 +325,26 @@ function __command_importStructureTranslations(array $params = [], array $urlPar
 
     // ---- build the flat translation map ----------------------------------
     $flat = [];
+    $cellsOf = [];
     foreach ($tableNode['children'] as $section) {
         if (($section['tag'] ?? '') === 'thead') {
-            _mapTableRowTranslations($section['children'][0]['children'] ?? [], $header, $flat);
+            _mapTableRowTranslations($section['children'][0]['children'] ?? [], $header, $flat, $cellsOf, 'header', 1);
         } elseif (($section['tag'] ?? '') === 'tbody' && is_array($section['children'] ?? null)) {
             foreach ($section['children'] as $r => $row) {
-                _mapTableRowTranslations($row['children'] ?? [], $rows[$r] ?? [], $flat);
+                _mapTableRowTranslations($row['children'] ?? [], $rows[$r] ?? [], $flat, $cellsOf, 'body', (int)$r + 1);
             }
         }
+    }
+
+    $conflicts = _sharedKeyConflicts($cellsOf);
+    if ($conflicts !== []) {
+        $said = array_map(static fn(array $conflict): string => "'{$conflict['key']}' (" . implode(', ', array_map(
+            static fn(array $cell): string => ($cell['section'] === 'header' ? 'header' : "row {$cell['row']}") . " column {$cell['column']}",
+            $conflict['cells'])) . ')', $conflicts);
+        return ApiResponse::create(422, 'validation.shared_key')
+            ->withMessage('Cells that show the same translation key hold different words in the pasted grid: ' . implode('; ', $said)
+                . '. A key holds one word: nothing was written.')
+            ->withData(['conflicts' => $conflicts]);
     }
 
     if ($flat !== []) {

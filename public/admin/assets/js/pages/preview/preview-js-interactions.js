@@ -582,28 +582,23 @@
     // ==================== Load Interactions ====================
     
     /**
+     * The structure of the element selected, as the interaction commands name it: its type, and in `pageName` a page's
+     * or a component's name (null for the menu and the footer).
+     */
+    function _structureShown() {
+        const { struct } = currentJsContext;
+        const parsed = PreviewState.utils.parseStruct(struct);
+        return parsed ? { structType: parsed.type, pageName: parsed.name } : { structType: struct, pageName: null };
+    }
+
+    /**
      * Load interactions from API for current context
      */
     async function loadInteractions() {
         if (!currentJsContext) return;
         
-        const { struct, nodeId } = currentJsContext;
-        
-        // Determine structType
-        let structType = struct;
-        if (struct.startsWith('page-')) {
-            structType = 'page';
-        } else if (struct === 'menu') {
-            structType = 'menu';
-        } else if (struct === 'footer') {
-            structType = 'footer';
-        }
-        
-        // Extract pageName if struct is a page
-        let pageName = null;
-        if (struct.startsWith('page-')) {
-            pageName = struct.substring(5);
-        }
+        const { nodeId } = currentJsContext;
+        const { structType, pageName } = _structureShown();
         
         try {
             // Through the panel's API client: it carries the URL space and the
@@ -731,14 +726,8 @@
     async function deleteInteraction(eventName, index, call) {
         if (!currentJsContext) return;
 
-        const { struct, nodeId } = currentJsContext;
-        
-        let structType = struct;
-        let pageName = null;
-        if (struct.startsWith('page-')) {
-            structType = 'page';
-            pageName = struct.substring(5);
-        }
+        const { nodeId } = currentJsContext;
+        const { structType, pageName } = _structureShown();
         
         const body = {
             structType,
@@ -3919,17 +3908,18 @@
         }
         
         const isEdit = editingInteraction !== null;
+        const { structType, pageName } = _structureShown();
         
         const body = {
-            structType: currentJsContext.struct.startsWith('page-') ? 'page' : currentJsContext.struct,
+            structType: structType,
             nodeId: currentJsContext.nodeId,
             event: eventName,
             function: fnName,
             params: params
         };
         
-        if (currentJsContext.struct.startsWith('page-')) {
-            body.pageName = currentJsContext.struct.substring(5);
+        if (pageName) {
+            body.pageName = pageName;
         }
         
         if (isEdit) {

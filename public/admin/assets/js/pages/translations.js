@@ -347,7 +347,7 @@
             case 'keyInvalid': return t('keyInvalid');
             case 'wordRequired': return t('wordRequired');
             case 'exists': return t('keyExists', { key: key, languages: QSPanelWords.list(done.languages.map(languageName), 'unit') });
-            case 'clash': return t('keyClash', { key: key, languages: QSPanelWords.list(done.languages.map(languageName), 'unit') });
+            case 'clash': return QSPanelWords.count('translations.keyClash', done.languages.length, { key: key, languages: QSPanelWords.list(done.languages.map(languageName), 'unit') });
             case 'unread': return t('unread');
             default: return t('createFailed', { reason: done.message || '' });
         }

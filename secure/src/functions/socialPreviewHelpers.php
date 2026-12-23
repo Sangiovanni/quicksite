@@ -618,7 +618,7 @@ function qs_social_report(string $projectPath, ?string $onlyRoute): array
                 'key'     => $pictureKey,
                 'from'    => isset($own['picture']) ? 'page' : 'site',
                 'inMedia' => $entry !== null,
-                'path'    => 'assets/' . qs_social_site_path($pictureKey),
+                'path'    => 'assets/' . qs_social_site_path($pictureKey, false),
                 'width'   => is_int($entry['width'] ?? null) ? $entry['width'] : null,
                 'height'  => is_int($entry['height'] ?? null) ? $entry['height'] : null,
                 'type'    => is_string($entry['mime_type'] ?? null) ? $entry['mime_type'] : null,

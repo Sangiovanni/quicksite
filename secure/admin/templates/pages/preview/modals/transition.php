@@ -177,14 +177,8 @@
                     </div>
                 </div>
 
-                <!-- Specific Properties: a row per property, each with its own duration, delay and timing -->
+                <!-- Specific Properties: a row per property, each with its own duration, delay and timing, each field under its name -->
                 <div class="transition-editor__setting transition-editor__setting--wide" id="transition-specific-props" style="display: none;">
-                    <div class="transition-editor__rows-head">
-                        <span><?= adminEscape(__admin('preview.transitionProperty')) ?></span>
-                        <span><?= adminEscape(__admin('preview.transitionDuration')) ?></span>
-                        <span><?= adminEscape(__admin('preview.transitionDelay')) ?></span>
-                        <span><?= adminEscape(__admin('preview.timingFunction')) ?></span>
-                    </div>
                     <div class="transition-editor__rows" id="transition-rows"></div>
                     <button type="button" class="transition-editor__add-property-toggle" id="transition-add-row">
                         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
@@ -195,45 +189,59 @@
                 </div>
             </div>
 
-            <!-- One Specific Properties row: the script clones it for each property and mounts the
-                 property picker in its first cell -->
+            <!-- One Specific Properties row: the script clones it for each property, mounts the
+                 property picker in its first cell, and finds each control by its transition-editor__row- class -->
             <template id="transition-row-template">
                 <div class="transition-editor__row">
-                    <div class="transition-editor__row-property"></div>
-                    <div class="transition-editor__input-group">
-                        <input type="number" class="admin-input" value="0.3" min="0" max="60" step="0.1" title="<?= adminAttr(__admin('preview.transitionDuration')) ?>">
-                        <select class="transition-editor__unit-select" title="<?= adminAttr(__admin('preview.transitionDuration')) ?>">
-                            <option value="s">s</option>
-                            <option value="ms">ms</option>
-                        </select>
+                    <div class="transition-editor__row-fields">
+                        <div class="transition-editor__row-field transition-editor__row-field--property">
+                            <span class="transition-editor__row-label"><?= adminEscape(__admin('preview.addTransitionProperty')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
+                            <div class="transition-editor__row-property"></div>
+                        </div>
+                        <div class="transition-editor__row-field">
+                            <span class="transition-editor__row-label"><?= adminEscape(__admin('preview.transitionDuration')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
+                            <div class="transition-editor__input-group">
+                                <input type="number" class="admin-input transition-editor__row-duration" value="0.3" min="0" max="60" step="0.1" title="<?= adminAttr(__admin('preview.transitionDuration')) ?>">
+                                <select class="transition-editor__unit-select transition-editor__row-duration-unit" title="<?= adminAttr(__admin('preview.transitionDuration')) ?>">
+                                    <option value="s">s</option>
+                                    <option value="ms">ms</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="transition-editor__row-field">
+                            <span class="transition-editor__row-label"><?= adminEscape(__admin('preview.transitionDelay')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
+                            <div class="transition-editor__input-group">
+                                <input type="number" class="admin-input transition-editor__row-delay" value="0" min="0" max="60" step="0.1" title="<?= adminAttr(__admin('preview.transitionDelay')) ?>">
+                                <select class="transition-editor__unit-select transition-editor__row-delay-unit" title="<?= adminAttr(__admin('preview.transitionDelay')) ?>">
+                                    <option value="s">s</option>
+                                    <option value="ms">ms</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="transition-editor__row-field transition-editor__row-field--timing">
+                            <span class="transition-editor__row-label"><?= adminEscape(__admin('preview.timingFunction')) ?><?= adminEscape(__admin('common.join.colon')) ?></span>
+                            <select class="transition-editor__timing-select transition-editor__row-timing" title="<?= adminAttr(__admin('preview.timingFunction')) ?>">
+                                <option value="ease">ease</option>
+                                <option value="linear">linear</option>
+                                <option value="ease-in">ease-in</option>
+                                <option value="ease-out">ease-out</option>
+                                <option value="ease-in-out">ease-in-out</option>
+                                <option value="cubic-bezier"><?= adminEscape(__admin('preview.customCubicBezier')) ?></option>
+                            </select>
+                        </div>
+                        <div class="transition-editor__cubic-bezier transition-editor__row-bezier" style="display: none;">
+                            <span>cubic-bezier(</span>
+                            <input type="number" class="admin-input admin-input--mini" data-bezier="x1" value="0.4" min="0" max="1" step="0.1">
+                            <span>,</span>
+                            <input type="number" class="admin-input admin-input--mini" data-bezier="y1" value="0" step="0.1">
+                            <span>,</span>
+                            <input type="number" class="admin-input admin-input--mini" data-bezier="x2" value="0.2" min="0" max="1" step="0.1">
+                            <span>,</span>
+                            <input type="number" class="admin-input admin-input--mini" data-bezier="y2" value="1" step="0.1">
+                            <span>)</span>
+                        </div>
                     </div>
-                    <div class="transition-editor__input-group">
-                        <input type="number" class="admin-input" value="0" min="0" max="60" step="0.1" title="<?= adminAttr(__admin('preview.transitionDelay')) ?>">
-                        <select class="transition-editor__unit-select" title="<?= adminAttr(__admin('preview.transitionDelay')) ?>">
-                            <option value="s">s</option>
-                            <option value="ms">ms</option>
-                        </select>
-                    </div>
-                    <select class="transition-editor__timing-select" title="<?= adminAttr(__admin('preview.timingFunction')) ?>">
-                        <option value="ease">ease</option>
-                        <option value="linear">linear</option>
-                        <option value="ease-in">ease-in</option>
-                        <option value="ease-out">ease-out</option>
-                        <option value="ease-in-out">ease-in-out</option>
-                        <option value="cubic-bezier"><?= adminEscape(__admin('preview.customCubicBezier')) ?></option>
-                    </select>
                     <button type="button" class="admin-row-remove transition-editor__row-remove" data-qs-icon="row" aria-label="<?= adminAttr(__admin('common.remove')) ?>" title="<?= adminAttr(__admin('common.remove')) ?>"></button>
-                    <div class="transition-editor__cubic-bezier transition-editor__row-bezier" style="display: none;">
-                        <span>cubic-bezier(</span>
-                        <input type="number" class="admin-input admin-input--mini" data-bezier="x1" value="0.4" min="0" max="1" step="0.1">
-                        <span>,</span>
-                        <input type="number" class="admin-input admin-input--mini" data-bezier="y1" value="0" step="0.1">
-                        <span>,</span>
-                        <input type="number" class="admin-input admin-input--mini" data-bezier="x2" value="0.2" min="0" max="1" step="0.1">
-                        <span>,</span>
-                        <input type="number" class="admin-input admin-input--mini" data-bezier="y2" value="1" step="0.1">
-                        <span>)</span>
-                    </div>
                 </div>
             </template>
             
