@@ -50,13 +50,14 @@ $__maySetPolicy = adminMayRun('setJoinPolicy') && isset($__answered['join_policy
 <script>
 window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     'project' => $__project,
+    'projectLabel' => qs_project_label($__project),
     'myUserId' => (string) qs_caller_id(),
     // The command the lists are read with, and its answer as it was when the page was drawn.
     'command' => $__members['command'],
     'answer' => $__members['answer'],
 ]) ?>;
 </script>
-<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', 'members.trust', 'membershipAnswers']) ?>
+<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', 'members.trust', 'membershipAnswers', 'memberships.requests', 'memberships.proposals']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/members.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/members.js') ?>"></script>
 
 <div class="admin-page-header">

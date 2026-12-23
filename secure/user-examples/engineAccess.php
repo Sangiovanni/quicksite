@@ -1,13 +1,11 @@
 <?php
 /**
  * What the engine's own people functions still read and change of the example's
- * data, and the rules of the roles they still apply.
+ * data.
  *
- * The panel's membership routes decide and write by themselves what a person
- * does about their own memberships; listProjects and the panel say somebody's
- * role; the panel keeps a person's contacts; a project's bytes are charged to
- * its owner. They reach the example's data through the functions here, and
- * reach nothing else of it:
+ * The panel keeps a person's contacts; a project's bytes are charged to its
+ * owner. They reach the example's data through the functions here, and reach
+ * nothing else of it:
  *
  *   the accounts     loadUsersConfig(), qs_user_record(), qs_users_mutate(): a
  *                    record holds the account's display name and status, to
@@ -16,12 +14,10 @@
  *                    generation, and a change made through here can neither
  *                    make nor remove an account, nor touch its name or status.
  *   the memberships  loadProjectMembers() to qs_quota_storage_owner(): a
- *                    project's roster, read and changed through its one writer;
- *                    what waits for a person and their notices.
- *   the roles        isValidRole() to joinRequestRole(): which names are roles,
- *                    and who may give which. They read no roles' file: the six
- *                    roles and their order are fixed. What somebody may run is
- *                    never asked here: that is allowed()'s answer.
+ *                    project's roster and the projects a person owns, to read
+ *                    alone.
+ *   the roles        isOwnerRole(): which role is the owner's. What somebody
+ *                    may run is never asked here: that is allowed()'s answer.
  *
  * The member commands go nowhere near them: what they do is answered by the
  * user interface itself (UserMemberships).
@@ -180,7 +176,7 @@ if (!function_exists('qs_example_asked')) {
 
 if (!function_exists('loadProjectMembers')) {
     /**
-     * A project's roster: `owner`, `members` with each one's role, `invitations`, `join_policy`; no member for a project that has none, and for one whose roster is wrong, which PHP's error log names: it is shown as nobody's, and never written over (qs_members_mutate()).
+     * A project's roster: `owner`, `members` with each one's role, `invitations`, `join_policy`; no member for a project that has none, and for one whose roster is wrong, which PHP's error log names: it is shown as nobody's.
      *
      * @return array<string, mixed>
      */
@@ -191,167 +187,6 @@ if (!function_exists('loadProjectMembers')) {
         } catch (\QuickSite\UserExamples\MembershipsFault) {
             return ['members' => []];
         }
-    }
-}
-
-if (!function_exists('getUserRoleForProject')) {
-    /**
-     * The role a person holds in a project, from its roster, or null when they don't belong to it, or when the roster is wrong.
-     */
-    function getUserRoleForProject(string $userId, string $project): ?string
-    {
-        return loadProjectMembers($project)['members'][$userId]['role'] ?? null;
-    }
-}
-
-if (!function_exists('qs_members_mutate')) {
-    /**
-     * Changes a project's roster, under its lock: the function given receives it by reference, as it is then.
-     *
-     * Returning false writes nothing. Otherwise the roster is written if it is
-     * sound, and every person the change concerns is brought in line with it:
-     * the function says nobody's name for that.
-     *
-     * @param callable $fn function(array &$roster): mixed
-     * @param string|null $failure why nothing was written, when it was not the function's own choice: invalid_project, missing, corrupt, invariant, encode, lock or write
-     * @return mixed what the function returned, or false when nothing was written
-     */
-    function qs_members_mutate(string $project, callable $fn, ?string &$failure = null)
-    {
-        $failure = null;
-        if (!is_valid_project_name($project)) {
-            $failure = 'invalid_project';
-            return false;
-        }
-        try {
-            return qs_example_memberships()->change($project, static function (array $roster) use ($fn): array {
-                $result = $fn($roster);
-                return [$result === false ? null : $roster, [], $result];
-            });
-        } catch (\QuickSite\UserExamples\MembershipsFault $fault) {
-            $failure = match ($fault->kind) {
-                \QuickSite\UserExamples\MembershipsFault::MISSING => 'missing',
-                \QuickSite\UserExamples\MembershipsFault::WRONG => 'corrupt',
-                \QuickSite\UserExamples\MembershipsFault::REFUSED => 'invariant',
-                \QuickSite\UserExamples\MembershipsFault::ENCODING => 'encode',
-                \QuickSite\UserExamples\MembershipsFault::LOCK => 'lock',
-                default => 'write',
-            };
-        } catch (\RuntimeException) {
-            // Said in PHP's error log by the example, naming the file.
-            $failure = 'write';
-        }
-        return false;
-    }
-}
-
-if (!function_exists('qs_members_failure_http')) {
-    /**
-     * The answer to a change of a roster that was not made (qs_members_mutate()'s $failure): its status, its code and its message.
-     *
-     * A route about the caller's own memberships answers a missing roster as it
-     * answers "nothing here for you", before it asks this, and a wrong one too:
-     * a project that doesn't exist is not told from one that holds nothing of
-     * theirs.
-     *
-     * @return array{0: int, 1: string, 2: string}
-     */
-    function qs_members_failure_http(?string $failure): array
-    {
-        return match ($failure) {
-            'invalid_project' => [400, 'project.invalid', 'Invalid project identifier'],
-            'missing', 'corrupt', 'invariant' => [500, 'members.integrity', 'The project membership file is missing or unsound; refusing to operate on it'],
-            // What was sent holds something JSON can't: the roster is as it was.
-            'encode' => [400, 'validation.unencodable', 'A submitted value could not be stored; check the text encoding'],
-            default => [500, 'server.file_write_failed', 'Failed to persist the membership change'],
-        };
-    }
-}
-
-if (!function_exists('qs_note_encoding_invalid')) {
-    /**
-     * Whether a note is a text that could not be stored, being no UTF-8: asked by whatever takes one, so that the refusal names the field.
-     *
-     * A value that is no text is not one: it counts as no note, which
-     * qs_clean_note() answers. The two are told apart so that nobody is told
-     * "required field" for a field they sent.
-     */
-    function qs_note_encoding_invalid($note): bool
-    {
-        return is_string($note) && $note !== '' && !mb_check_encoding($note, 'UTF-8');
-    }
-}
-
-if (!function_exists('qs_clean_note')) {
-    /**
-     * A membership note as it is kept: trimmed, at most 500 characters, without control characters; null for an empty one, for what is no text, and for a text that is no UTF-8.
-     */
-    function qs_clean_note($note): ?string
-    {
-        if (!is_string($note)) {
-            return null;
-        }
-        if ($note !== '' && !mb_check_encoding($note, 'UTF-8')) {
-            return null;
-        }
-        $note = preg_replace('/[\x00-\x1F\x7F]/', '', mb_substr(trim($note), 0, 500));
-        return ($note === '' || $note === null) ? null : $note;
-    }
-}
-
-if (!function_exists('qs_membership_standing')) {
-    /**
-     * What waits for a person, by project: `projects`, where they stand in each, `member`, `invited` or `asked` (their own request to join), with the day; `notices`, those that wait in each, by kind, in the order they are shown.
-     *
-     * A notice edited by hand into something that can't be shown is left out.
-     *
-     * @return array{projects: array<string, array<string, string|null>>, notices: array<string, array<string, array<string, mixed>>>}
-     */
-    function qs_membership_standing(string $userId): array
-    {
-        $person = qs_example_asked(static fn (\QuickSite\UserExamples\Memberships $memberships): array => $memberships->person($userId));
-        $sound = [
-            \QuickSite\UserExamples\Memberships::APPROVED => static fn (array $notice): bool => true,
-            \QuickSite\UserExamples\Memberships::ROLE_CHANGED => static fn (array $notice): bool => is_string($notice['from'] ?? null) && is_string($notice['to'] ?? null)
-                && isValidRole($notice['from']) && isValidRole($notice['to']) && is_string($notice['by'] ?? null) && is_string($notice['at'] ?? null),
-        ];
-        $notices = [];
-        foreach ($person['notices'] as $project => $held) {
-            foreach ([...\QuickSite\UserExamples\Memberships::OUTSIDE, ...array_keys($sound)] as $kind) {
-                $notice = is_array($held) ? $held[$kind] ?? null : null;
-                if (is_array($notice) && (!isset($sound[$kind]) || $sound[$kind]($notice))) {
-                    $notices[(string) $project][$kind] = $notice;
-                }
-            }
-        }
-        return ['projects' => $person['projects'], 'notices' => $notices];
-    }
-}
-
-if (!function_exists('qs_membership_dismiss')) {
-    /**
-     * Takes a person's notices about a project away, the one named or, with none named, all of them, and returns their kinds; none when there is none to take away. Where they stand in the project never moves.
-     *
-     * @return list<string>
-     * @throws \RuntimeException when it could not be written
-     */
-    function qs_membership_dismiss(string $userId, string $project, ?string $kind): array
-    {
-        return qs_example_memberships()->mine($userId, static function (array $person) use ($project, $kind): array {
-            $held = is_array($person['notices'][$project] ?? null) ? $person['notices'][$project] : [];
-            $gone = array_values(array_intersect(
-                [...\QuickSite\UserExamples\Memberships::OUTSIDE, \QuickSite\UserExamples\Memberships::APPROVED, \QuickSite\UserExamples\Memberships::ROLE_CHANGED],
-                $kind === null ? array_keys($held) : array_intersect([$kind], array_keys($held))
-            ));
-            if ($gone === []) {
-                return [null, []];
-            }
-            $person['notices'][$project] = array_diff_key($held, array_flip($gone));
-            if ($person['notices'][$project] === []) {
-                unset($person['notices'][$project]);
-            }
-            return [$person, $gone];
-        });
     }
 }
 
@@ -388,28 +223,6 @@ if (!function_exists('qs_quota_storage_owner')) {
     }
 }
 
-if (!function_exists('isValidRole')) {
-    /**
-     * Whether a name is one of the roles a person may hold in a project.
-     */
-    function isValidRole(string $roleName): bool
-    {
-        return \QuickSite\UserExamples\Roles::rank($roleName) > 0;
-    }
-}
-
-if (!function_exists('canManageRole')) {
-    /**
-     * Whether a person of one role may give another, and manage who holds it: only a role strictly below their own, never their own nor one above.
-     *
-     * The rule of rank alone: it says nothing of what somebody may run.
-     */
-    function canManageRole(string $actorRole, string $targetRole): bool
-    {
-        return \QuickSite\UserExamples\Roles::outranks($actorRole, $targetRole);
-    }
-}
-
 if (!function_exists('isOwnerRole')) {
     /**
      * Whether a role, as a roster or a request names it, is the one a project's owner holds.
@@ -417,16 +230,6 @@ if (!function_exists('isOwnerRole')) {
     function isOwnerRole(mixed $role): bool
     {
         return $role === \QuickSite\UserExamples\Roles::OWNER;
-    }
-}
-
-if (!function_exists('joinRequestRole')) {
-    /**
-     * The role a request to join a project asks for: the lowest.
-     */
-    function joinRequestRole(): string
-    {
-        return \QuickSite\UserExamples\Roles::lowest();
     }
 }
 

@@ -409,7 +409,7 @@
         const infoContainer = document.getElementById('current-project-info');
 
         // The dashboard reflects the project you are EDITING (the one you selected).
-        // listProjects is membership-filtered (my_role) and lists no privileged project.
+        // listProjects lists the person's projects alone; their role in each is their memberships' to say (members-badge.js).
         currentProject = (window.QUICKSITE_CONFIG && window.QUICKSITE_CONFIG.currentProject) || null;
 
         let listResult;
@@ -420,6 +420,7 @@
             listResult = { ok: false };
         }
         allProjects = (listResult.ok && listResult.data?.data?.projects) ? listResult.data.data.projects : [];
+        const myMemberships = await window.QSMyMemberships;
 
         QSDom.clear(infoContainer);
 
@@ -436,14 +437,14 @@
             currentProject = allProjects[0].project;
         }
         const edited = projectById(currentProject) || allProjects[0];
-        infoContainer.appendChild(_renderProjectChip(edited));
+        infoContainer.appendChild(_renderProjectChip(edited, myMemberships[edited.project]?.role));
 
         _setProjectActionsEnabled(true);
         _syncRenameButton();
     }
 
-    /** The page's first line: the edited project's star (where stars are kept), its name, that you edit it, and your role on it. @returns {HTMLElement} */
-    function _renderProjectChip(edited) {
+    /** The page's first line: the edited project's star (where stars are kept), its name, that you edit it, and your role on it when somebody told it. @returns {HTMLElement} */
+    function _renderProjectChip(edited, role) {
         let star = null;
         if (QuickSiteAdmin.keepsStars()) {
             star = QSDom.el('button', { type: 'button', class: 'admin-btn admin-btn--ghost admin-project-star', id: 'btn-star-project' });
@@ -455,7 +456,7 @@
             QSDom.el('span', { class: 'dashboard-current__name', text: QuickSiteAdmin.projectLabel(edited.project, edited.name) }),
             _renderCopyIdButton(edited.project),
             QSDom.el('span', { class: 'badge', text: QSPanelWords.t('dashboard.projects.editing') }),
-            edited.my_role ? QuickSiteUtils.roleChip(edited.my_role) : null,
+            role ? QuickSiteUtils.roleChip(role) : null,
         ]);
     }
 

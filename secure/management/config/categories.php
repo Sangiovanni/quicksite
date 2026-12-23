@@ -225,14 +225,12 @@ return [
         'commands' => ['help', 'getLanguageList', 'listSiteTemplates'],
     ],
 
-    // NOTE — what is about a person is no command. The command surface is a CLI
-    // for DEVELOPING A PROJECT; signing in and out, an account's own operations,
-    // getting into or out of a project, and looking a person up in order to
-    // invite them are none of that. The account's operations are answered at the
-    // account door (/management/account/<name>) by the user interface;
-    // membership self-service, the two lookups and an account's footprint by
-    // /admin/self (<secure>/admin/functions/{accountSelf,membershipSelf,directory}.php).
-    // No category gates either: each recognizes its caller itself.
+    // NOTE — what is about a person's account is no command. Signing in and out
+    // and an account's own operations are answered at the account door
+    // (/management/account/<name>) by the user interface; the lookup of a
+    // person, the contacts and an account's footprint by /admin/self
+    // (<secure>/admin/functions/{accountSelf,directory,contacts}.php). No category
+    // gates either: each recognizes its caller itself.
 
     // "My projects" surface: the OUTPUT is filtered to the caller's own, so
     // anyone signed in may ask.
@@ -240,6 +238,19 @@ return [
         'scope' => 'global',
         'access' => 'any',
         'commands' => ['listProjects'],
+    ],
+
+    // What a person does about their own memberships: they read what waits for
+    // them, answer an invitation, ask to join, take back what they asked, leave,
+    // dismiss a notice. Whoever is invited or asks belongs to no project yet, so
+    // none is named in the address and no grant is asked for: the project is a
+    // field, and the user interface acts on what is the caller's own alone
+    // (UserMemberships).
+    'memberships.own' => [
+        'scope' => 'global',
+        'access' => 'any',
+        'commands' => ['listMyMemberships', 'listMyInvitations', 'listMyProposals',
+            'acceptInvitation', 'declineInvitation', 'leaveProject', 'requestToJoin', 'withdrawRequest', 'dismissNotice'],
     ],
 
     // Creating a project, whose creator becomes its sole owner: asked of the user
@@ -261,7 +272,7 @@ return [
     // the whole installation (updating the engine, deciding what a domain serves) is
     // done on the server, by whoever has a shell there, and is no command.
     //
-    // The project a person edits is their own, not a command: the command surface is
-    // a CLI for DEVELOPING a project. The user interface keeps it for them, and the
-    // panel writes it at the account door (selectProject).
+    // The project a person edits is their own, not a command: choosing it changes
+    // nothing of the project. The user interface keeps it for them, and the panel
+    // writes it at the account door (selectProject).
 ];

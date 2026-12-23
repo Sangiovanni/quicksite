@@ -2,10 +2,9 @@
 /**
  * listProjects Command
  *
- * Lists the CALLER's projects, as the user interface answers them, each
- * annotated with the caller's role (my_role) and whether it is the owner's
- * (is_owner). There is no all-projects API view (by design):
- * a project you are not a member of simply isn't listed.
+ * Lists the CALLER's projects, as the user interface answers them. There is no
+ * all-projects API view (by design): a project you are not a member of simply
+ * isn't listed. The caller's role in each is listMyMemberships' to say.
  *
  * @method GET
  * @route /management/listProjects
@@ -16,7 +15,6 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
@@ -69,19 +67,9 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
     
     // The caller's projects and no other: no folder is looked at to find them. Nobody
     // recognized (an in-process run with no request) has none.
-    $userId = qs_caller_id();
     $projects = [];
-
     foreach (qs_caller_projects()['projects'] as $projectName) {
-        $dir = $projectsDir . '/' . $projectName;
-        $role = getUserRoleForProject($userId, $projectName);
-        if ($role === null) {
-            continue; // its roster is wrong: nobody can do anything there until it is corrected
-        }
-        $projectInfo = getProjectInfo($dir, $projectName);
-        $projectInfo['my_role'] = $role;
-        $projectInfo['is_owner'] = isOwnerRole($role);
-        $projects[] = $projectInfo;
+        $projects[] = getProjectInfo($projectsDir . '/' . $projectName, $projectName);
     }
     
     // No project is privileged, so there is no "active first" ordering

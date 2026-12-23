@@ -601,7 +601,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_date' => 'Invalid date format (expected YYYY-MM-DD)',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
-        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). publisher says who ran each command: user_id, which the log keeps, and name, the one that person has as the history is read, null once their account is gone; a log line never holds a name. The getCommandHistory command itself is not logged to prevent recursion. Project lifecycle actions, which belong to no project (project creation, import and deletion), are recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs, account changes and membership changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. What a person writes to another with a member command (its note) is recorded as [redacted], in a body and in an address alike, and so is anything sent to one under a name it does not take. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the secret parameters of a command (setOAuthCredentials client_secret; testApiEndpoint authToken, headers and testData) are recorded [redacted] whole, whatever they hold, in the body and in the query string; an address a person types (uploadAsset url, addApi and editApi baseUrl, getSiteMap baseUrl, setSiteMapConfig baseUrl and customUrls, setPrivacyHost host and privacyUrl, setPrivacyOperator noticeUrl) is recorded as its scheme, its server with its port and its path, followed by [left out: …] naming what was left out (credentials, query, fragment), in the body and in the query string, read with the whitespace around it removed; an address naming a scheme and no server, a text with no server that holds an @, or one that cannot be read, is recorded [address left out]; uploadAsset logs url, templatePhoto, description and alt from the body without file content. editStyles logs the length and a 500-byte preview of stylesheets over 5,000 bytes sent as content or css.'
+        'notes' => 'PROJECT-SCOPED: returns the history of the project named by the URL marker (/management/p/<projectId>/getCommandHistory) and nothing else - there is no installation-wide view. Logs are stored in daily files under <secure>/logs/p/<projectId>/, one entry per line. By default returns last 7 days. A command whose answer is a file (a download: downloadExport, downloadBuild, exportProject without save, getSiteMap as text) is recorded with result.code operation.streamed. filters_applied.page and filters_applied.limit are the numbers applied, the same as in pagination (a limit over the maximum is held at it). publisher says who ran each command: user_id, which the log keeps, and name, the one that person has as the history is read, null once their account is gone; a log line never holds a name. The getCommandHistory command itself is not logged to prevent recursion. What belongs to no project (its creation, its import and its deletion, and what a person changes of their own memberships) is recorded separately in <secure>/logs/_global/, which no command reads. Sign-ins, sign-outs and account changes are not commands and are not here at all: they go to the security trail in <secure>/logs/_security/, which no command reads either. An invitation accepted or declined and a project left are written in _global and in the security trail. What a person writes to another with a member command (its note) is recorded as [redacted], in a body and in an address alike, and so is anything sent to one under a name it does not take. Request bodies are sanitized DENY-BY-DEFAULT: any key that looks like a credential (password/secret/token/credential/key/auth/authorization/signature/salt) has its value replaced with [redacted] at every depth, for every command including ones added later; the secret parameters of a command (setOAuthCredentials client_secret; testApiEndpoint authToken, headers and testData) are recorded [redacted] whole, whatever they hold, in the body and in the query string; an address a person types (uploadAsset url, addApi and editApi baseUrl, getSiteMap baseUrl, setSiteMapConfig baseUrl and customUrls, setPrivacyHost host and privacyUrl, setPrivacyOperator noticeUrl) is recorded as its scheme, its server with its port and its path, followed by [left out: …] naming what was left out (credentials, query, fragment), in the body and in the query string, read with the whitespace around it removed; an address naming a scheme and no server, a text with no server that holds an @, or one that cannot be read, is recorded [address left out]; uploadAsset logs url, templatePhoto, description and alt from the body without file content. editStyles logs the length and a 500-byte preview of stylesheets over 5,000 bytes sent as content or css.'
     ],
 
     'clearCommandHistory' => [
@@ -4027,9 +4027,7 @@ $GLOBALS['__help_commands'] = [
                         'translation_files' => ['default', 'en', 'fr'],
                         'size_bytes' => 2621440,
                         'size_human' => '2.5 MB',
-                        'modified' => '2025-12-03 10:30:15',
-                        'my_role' => 'owner',
-                        'is_owner' => true
+                        'modified' => '2025-12-03 10:30:15'
                     ]
                 ],
                 'count' => 1,
@@ -4037,7 +4035,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [],
-        'notes' => 'project is the project\'s id - its folder, its /p/<projectId>/ address and the marker every project-scoped command takes; name is the name its owner gave it (renameProject), or the id when the project has none. Two projects may share a name: the id tells them apart. Projects you are not a member of are simply absent from the list. my_role is your role on that project, and is_owner says whether it is the owner\'s, whatever the role is called. A user with no memberships gets an empty list. No project is privileged, so the list is sorted by name (case ignored), then by id. pages_count counts every page, nested ones included.'
+        'notes' => 'project is the project\'s id - its folder, its /p/<projectId>/ address and the marker every project-scoped command takes; name is the name its owner gave it (renameProject), or the id when the project has none. Two projects may share a name: the id tells them apart. Projects you are not a member of are simply absent from the list. Your role in each is listMyMemberships\' to say. A user with no memberships gets an empty list. No project is privileged, so the list is sorted by name (case ignored), then by id. pages_count counts every page, nested ones included.'
     ],
     
 
@@ -4297,7 +4295,7 @@ $GLOBALS['__help_commands'] = [
     ],
 
     'inviteMember' => [
-        'description' => 'Offers an existing account a place in the project. The person belongs to it once they accept, from their memberships page in the admin panel, and the offer is checked again then: one whose author may no longer make it is void. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'description' => 'Offers an existing account a place in the project. The person belongs to it once they accept (acceptInvitation), and the offer is checked again then: one whose author may no longer make it is void. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
         'method' => 'POST',
         'parameters' => [
             'user_id' => [
@@ -4345,7 +4343,7 @@ $GLOBALS['__help_commands'] = [
             '409.invitation.already_pending' => 'The person already has an invitation (cancel it first to change the offer), a request to join or a proposal waiting (approve or deny it)',
             '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
         ],
-        'notes' => 'An invitation gives access to nothing until it is accepted. Accepting and declining are not commands: the person answers in the admin panel. The note is shown to them and recorded in no history: the command history says that one was sent.'
+        'notes' => 'An invitation gives access to nothing until it is accepted. The person answers it themselves, with acceptInvitation or declineInvitation, or on their memberships page in the admin panel. The note is shown to them and recorded in no history: the command history says that one was sent.'
     ],
 
     'cancelInvitation' => [
@@ -4453,7 +4451,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.missing_field' => 'user_id is missing',
             '400.validation.invalid_format' => 'user_id is no user id, or note is no text',
             '400.member.owner_immutable' => 'The owner is not removed: the project is transferred first',
-            '400.member.cannot_target_self' => 'Nobody removes themselves: a person leaves a project from their memberships page in the admin panel',
+            '400.member.cannot_target_self' => 'Nobody removes themselves: a person leaves a project with leaveProject',
             '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
             '403.auth.forbidden' => 'The caller is not granted project.members in this project',
             '403.authz.insufficient_rank' => 'The member\'s role is not strictly below the caller\'s own',
@@ -4568,7 +4566,7 @@ $GLOBALS['__help_commands'] = [
             '409.invitation.already_pending' => 'An invitation, a request to join or a proposal already waits for this person in the project',
             '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
         ],
-        'notes' => 'The join policy does not stop a proposal: it closes the door somebody outside knocks at. Approved, a proposal becomes an invitation from whoever approved it, which names the caller as sponsored_by and which the person then accepts or declines. Whoever made a proposal withdraws it from their memberships page in the admin panel. The note is shown to whoever may answer the proposal and recorded in no history.'
+        'notes' => 'The join policy does not stop a proposal: it closes the door somebody outside knocks at. Approved, a proposal becomes an invitation from whoever approved it, which names the caller as sponsored_by and which the person then accepts or declines. Refused, whoever made it is left a notice with the reason. Whoever made a proposal follows it with listMyProposals and takes it back with withdrawRequest. The note is shown to whoever may answer the proposal and recorded in no history.'
     ],
 
     'approveJoinRequest' => [
@@ -4651,11 +4649,11 @@ $GLOBALS['__help_commands'] = [
             '404.request.not_found' => 'No request to join and no proposal waits for this person',
             '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
         ],
-        'notes' => 'A person who asked is left a notice with the reason, by the project\'s id, whose name they were never shown; they may ask again once they dismissed it. A person who was proposed was told of nothing, and still isn\'t; whoever proposed them is told nothing either. The reason is in no answer and in no history: the command history says that one was sent.'
+        'notes' => 'A person who asked is left a notice with the reason, by the project\'s id, whose name they were never shown; they may ask again once they dismissed it. A person who was proposed was told of nothing, and still isn\'t: whoever proposed them is left the notice, with the person and the reason, unless they refuse it themselves or belong to the project no more. The notice is part of the refusal, both or neither. The reason is in no history: the command history says that one was sent.'
     ],
 
     'setJoinPolicy' => [
-        'description' => 'Opens the project to requests to join, or closes it. Asking to join is not a command: somebody outside asks from the admin panel, by the project\'s id. A project is closed until it is opened. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'description' => 'Opens the project to requests to join, or closes it. Somebody outside asks by the project\'s id, with requestToJoin or in the admin panel. A project is closed until it is opened. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
         'method' => 'POST',
         'parameters' => [
             'policy' => [
@@ -4740,6 +4738,339 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'A row has the shape of listMembers\'. may names, for each row, the member commands whose rule of rank the caller passes for that person: it is what a page may offer, never a permission, since each command also asks for its own category and checks again. roles are the roles the caller may choose among, the highest first: grant, to give (below their own); propose, to propose somebody for (at most their own); keep, what an owner may keep once the project is another\'s; former, the one of keep they keep when they name none. join_policy says whether anybody signed in may ask to join. start and limit cut each list the same way; the counts are always of the whole lists. Names are read as they are now, null for an account that no longer exists.'
     ],
 
+
+    'listMyMemberships' => [
+        'description' => 'What the caller belongs to: each of their projects with their role in it, how much waits for them, and the projects where somebody waits and they may read who. listProjects says what the projects are. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'GET',
+        'parameters' => [
+            'start' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'How many rows of each list to skip. None are skipped when it is not sent.',
+                'example' => 10
+            ],
+            'limit' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'The most rows of each list to answer, at least 1. The whole lists are answered when it is not sent.',
+                'example' => 50
+            ]
+        ],
+        'example_get' => 'GET /management/listMyMemberships [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Memberships listed successfully',
+            'data' => [
+                'memberships' => [
+                    ['project' => 'h4w8tn3ra', 'role' => 'owner', 'is_owner' => true, 'since' => '2026-07-01'],
+                    ['project' => 'k7m2p9xq4', 'role' => 'editor', 'is_owner' => false, 'since' => '2026-07-16']
+                ],
+                'to_decide' => [
+                    ['project' => 'h4w8tn3ra', 'requests' => 2]
+                ],
+                'counts' => ['memberships' => 2, 'invitations' => 1, 'requests' => 0, 'notices' => 1, 'to_decide' => 2]
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.invalid_format' => 'start or limit is not a whole number, or limit is 0',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent'
+        ],
+        'notes' => 'since is the day they joined, null when it was not kept. to_decide holds the projects whose role grants the caller who waits (project.members, as shipped) and where somebody does: requests counts the requests to join and the proposals there. counts are always of the whole lists, whatever start and limit are: memberships, those of listMyInvitations, and in to_decide everybody who waits, in all the projects together. A role is shown, never a permission: each command asks for its own category.'
+    ],
+
+    'listMyInvitations' => [
+        'description' => 'What waits for the caller: the invitations they may accept or decline, their own requests to join that nobody answered yet, and their notices, which say what others decided about them. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'GET',
+        'parameters' => [
+            'start' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'How many rows of each list to skip. None are skipped when it is not sent.',
+                'example' => 10
+            ],
+            'limit' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'The most rows of each list to answer, at least 1. The whole lists are answered when it is not sent.',
+                'example' => 50
+            ]
+        ],
+        'example_get' => 'GET /management/listMyInvitations [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Invitations listed successfully',
+            'data' => [
+                'invitations' => [
+                    ['project' => 'h4w8tn3ra', 'project_name' => 'My Website', 'role' => 'editor', 'at' => '2026-07-16', 'note' => 'welcome', 'invited_by' => ['user_id' => 'usr_...', 'name' => 'Dana']]
+                ],
+                'requests' => [
+                    ['project' => 'k7m2p9xq4', 'project_name' => 'k7m2p9xq4', 'role' => 'viewer', 'at' => '2026-07-17', 'note' => 'I write the articles']
+                ],
+                'notices' => [
+                    ['project' => 'r3v6c2zd8', 'project_name' => 'Old Shop', 'status' => 'removed', 'at' => '2026-07-12', 'note' => 'project wrapped up'],
+                    ['project' => 'b5n9s2wf7', 'status' => 'proposal_refused', 'user' => ['user_id' => 'usr_...', 'name' => 'Carol'], 'at' => '2026-07-18', 'note' => 'Team is full this quarter']
+                ],
+                'invitation_count' => 1,
+                'request_count' => 1,
+                'notice_count' => 2
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.invalid_format' => 'start or limit is not a whole number, or limit is 0',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent'
+        ],
+        'notes' => 'An invitation that was a proposal also carries sponsored_by, who proposed the caller. note is there when one was written. A notice\'s status is refused (a request to join, with the reason), removed (from the project), deleted (the project), approved (a request to join, with the role given), role_changed (from, to, and by, who changed it) or proposal_refused (somebody the caller had proposed, user, with the reason: one notice for each person). It waits until dismissNotice takes it away; a member\'s notices go with the membership. project_name is there for a project the caller does not belong to: the name it had when the invitation or the notice was written, or its id where they were never shown the name. A proposal about the caller that nobody validated yet is not listed: they are told nothing of it. The counts are always of the whole lists.'
+    ],
+
+    'listMyProposals' => [
+        'description' => 'The proposals the caller made (proposeMember) that still wait, in the projects they belong to. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'GET',
+        'parameters' => [
+            'start' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'How many rows of each list to skip. None are skipped when it is not sent.',
+                'example' => 10
+            ],
+            'limit' => [
+                'required' => false,
+                'type' => 'integer',
+                'description' => 'The most rows of each list to answer, at least 1. The whole lists are answered when it is not sent.',
+                'example' => 50
+            ]
+        ],
+        'example_get' => 'GET /management/listMyProposals [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Proposals listed successfully',
+            'data' => [
+                'proposals' => [
+                    ['project' => 'h4w8tn3ra', 'user' => ['user_id' => 'usr_...', 'name' => 'Carol'], 'role' => 'editor', 'status' => 'pending_validation', 'at' => '2026-07-17', 'note' => 'My colleague, who runs our content']
+                ],
+                'proposal_count' => 1
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.invalid_format' => 'start or limit is not a whole number, or limit is 0',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent'
+        ],
+        'notes' => 'status is pending_validation while nobody answered the proposal, awaiting_answer once it became an invitation the person has not answered. One that is listed no more was answered, by the person or by the project, or taken back; a refusal alone leaves a notice, with the reason (listMyInvitations, proposal_refused). proposal_count is always of the whole list.'
+    ],
+
+    'acceptInvitation' => [
+        'description' => 'Accepts an invitation: the caller belongs to the project from then on, with the role it offered. The offer is checked again at that moment. Share a project only with people you trust: whoever can change its pages could act in your name when you open them. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'POST',
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ]
+        ],
+        'example_post' => 'POST /management/acceptInvitation with body: {"project": "h4w8tn3ra"} [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Invitation accepted — welcome aboard',
+            'data' => ['project' => 'h4w8tn3ra', 'role' => 'editor', 'joined' => true],
+            'note' => '200 operation.success: The caller belongs to the project already. already_member is there, true, and nothing is written.'
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project is missing',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.invitation.not_found' => 'No invitation waits for the caller in this project; a project that does not exist answers this too',
+            '409.invitation.void' => 'Whoever sent the invitation left the project, or their role is no longer above the one offered: the invitation was taken away and nothing was given',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'The project\'s own commands then answer the caller as the role grants. A line is written in the security trail.'
+    ],
+
+    'declineInvitation' => [
+        'description' => 'Declines an invitation: it is taken away, and only another invitation brings it back. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'POST',
+        'destructive' => true,
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ]
+        ],
+        'example_post' => 'POST /management/declineInvitation with body: {"project": "h4w8tn3ra"} [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Invitation declined',
+            'data' => ['project' => 'h4w8tn3ra', 'declined' => true]
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project is missing',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.invitation.not_found' => 'No invitation waits for the caller in this project; a project that does not exist answers this too',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'Nobody is left a notice: whoever sent the invitation no longer sees it wait. A line is written in the security trail.'
+    ],
+
+    'leaveProject' => [
+        'description' => 'Takes the caller out of a project they belong to, at once. They come back by an invitation or by a request somebody approves. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'DELETE',
+        'destructive' => true,
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ]
+        ],
+        'example_delete' => 'DELETE /management/leaveProject with body: {"project": "h4w8tn3ra"} [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'You left the project',
+            'data' => ['project' => 'h4w8tn3ra', 'left' => true]
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project is missing',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id',
+            '400.member.owner_immutable' => 'The project\'s owner cannot leave it: transferOwnership or deleteProject first',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.member.not_found' => 'The caller does not belong to this project; a project that does not exist answers this too',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'Nobody is left a notice, and the notices the caller had as a member go. A line is written in the security trail.'
+    ],
+
+    'requestToJoin' => [
+        'description' => 'Asks to join a project that is open to requests (setJoinPolicy), for the lowest role. Whoever manages its members answers with approveJoinRequest, which may give another role, or denyJoinRequest. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'POST',
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ],
+            'note' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'Why the caller asks (control characters stripped, the first 500 characters kept)',
+                'example' => 'I write the articles'
+            ]
+        ],
+        'example_post' => 'POST /management/requestToJoin with body: {"project": "h4w8tn3ra", "note": "I write the articles"} [HTTP 201 resource.created]',
+        'success_response' => [
+            'status' => 201,
+            'code' => 'resource.created',
+            'message' => 'Join request sent — somebody who manages the project\'s members will answer it',
+            'data' => ['project' => 'h4w8tn3ra', 'role' => 'viewer', 'requested' => true, 'at' => '2026-07-17']
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project or note is missing',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id, or note is no text',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.join.unavailable' => 'The project takes no request to join; a project that does not exist answers this too',
+            '404.user.not_found' => 'The caller\'s account was deleted while the request ran',
+            '409.member.already_exists' => 'The caller already belongs to the project',
+            '409.invitation.already_pending' => 'An invitation already waits for the caller there: accept it or decline it',
+            '409.request.already_pending' => 'A request of theirs already waits there: withdrawRequest takes it back',
+            '409.request.notice_pending' => 'A notice that they were refused or removed there still waits: dismissNotice first',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'The answer to a request is a notice, listed by listMyInvitations. The note is shown to whoever may answer and recorded in no history. Somebody a member had proposed there and who asks for themselves takes the proposal\'s place.'
+    ],
+
+    'withdrawRequest' => [
+        'description' => 'Takes back what the caller asked for and nobody answered yet: their own request to join or, with user_id, their proposal of that person. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'DELETE',
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ],
+            'user_id' => [
+                'required' => false,
+                'type' => 'string',
+                'description' => 'The person the caller had proposed (listMyProposals). The caller\'s own request to join when it is not sent.',
+                'example' => 'usr_a1b2c3d4e5f6...'
+            ]
+        ],
+        'example_delete' => 'DELETE /management/withdrawRequest with body: {"project": "h4w8tn3ra"} [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Join request withdrawn',
+            'data' => ['project' => 'h4w8tn3ra', 'user_id' => 'usr_...', 'withdrawn' => true]
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project is missing',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id, or user_id is no user id',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.request.not_found' => 'No such request or proposal of the caller\'s waits there; another member\'s proposal, one that became an invitation and a project that does not exist answer this too',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'user_id in the answer is whose request it was: the caller\'s own id, or the person proposed. Nobody is left a notice.'
+    ],
+
+    'dismissNotice' => [
+        'description' => 'Takes away the caller\'s notices about a project: the one named or, with none named, every one. Where they stand in the project never moves. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
+        'method' => 'DELETE',
+        'parameters' => [
+            'project' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The project\'s id, with or without the # it is shown with',
+                'example' => 'h4w8tn3ra'
+            ],
+            'notice' => [
+                'required' => false,
+                'type' => 'string',
+                'description' => 'The kind of the notice, as its status says (listMyInvitations): refused, removed, deleted, approved, role_changed or proposal_refused. Every notice about the project when it is not sent.',
+                'example' => 'approved'
+            ],
+            'user_id' => [
+                'required' => 'conditional',
+                'type' => 'string',
+                'description' => 'With notice proposal_refused, and then required: the person who had been proposed. Taken with no other.',
+                'example' => 'usr_a1b2c3d4e5f6...'
+            ]
+        ],
+        'example_delete' => 'DELETE /management/dismissNotice with body: {"project": "h4w8tn3ra", "notice": "proposal_refused", "user_id": "usr_..."} [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Notice dismissed',
+            'data' => ['project' => 'h4w8tn3ra', 'dismissed' => true, 'notices' => ['proposal_refused']]
+        ],
+        'error_responses' => [
+            '400.validation.missing_field' => 'project is missing, or user_id with the notice proposal_refused',
+            '400.validation.invalid_format' => 'project has not the shape of a project\'s id, notice is none of the kinds, or user_id is no user id or was sent without the notice proposal_refused',
+            '400.notice.not_dismissable' => 'No notice waits there and the caller belongs to the project, is invited or asked to join: data.status says which. Leaving, declining or withdrawing ends that, never a dismissal.',
+            '401.auth.required' => 'The command could not resolve the caller to a user. Over HTTP the dispatcher refuses a request from nobody first with 401 auth.unauthorized, and the command reads the answer the dispatcher read, so this is reached only when the command is executed in-process with no caller.',
+            '404.memberships.not_kept' => 'This installation\'s user interface keeps no members: every member command answers this, whatever was sent',
+            '404.notice.not_found' => 'No such notice waits for the caller about this project',
+            '500.server.file_write_failed' => 'The change could not be saved. Nothing was changed; the same request may pass a moment later.'
+        ],
+        'notes' => 'A refused or a removed notice is dismissed before the caller asks to join that project again. notices in the answer are the kinds that went, each once.'
+    ],
 
     'exportProject' => [
         'description' => 'Exports the targeted project as a ZIP. Streams the archive by default; set save=true to store it in the project\'s exports folder and get a download URL instead.',
@@ -7849,7 +8180,7 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 'registration' => 'With the shipped implementation: POST /management/account/register with {display_name, password} creates an account while its register setting is on (off as shipped); flood-controlled; the answer gives the username assigned to the account (data.login), once; sign in afterwards',
                 'cross_site' => 'A command a page of another origin sent is refused 403 request.cross_site, whatever its method and whoever is signed in: an Origin header that is not this installation\'s own, or a Sec-Fetch-Site of cross-site or same-site. A request whose Origin the CORS settings allow passes, and help never answers it. A script, another server and curl send neither header and pass',
                 'role_system' => __help_role_system(),
-                'introspection' => 'Each entry\'s category is what the command is granted by, and role_system says which role grants it as shipped. Your role on each of your projects is my_role in listProjects. This response documents every command, whoever asks: one you may not run in a project answers 403 auth.forbidden, as one sent for a project that is not yours or does not exist does.',
+                'introspection' => 'Each entry\'s category is what the command is granted by, and role_system says which role grants it as shipped. listMyMemberships says your role on each of your projects. This response documents every command, whoever asks: one you may not run in a project answers 403 auth.forbidden, as one sent for a project that is not yours or does not exist does.',
                 'settings_file' => '<secure>/user/settings/accounts.php: the settings of the shipped implementation a deployer changes (a session\'s two limits, registration, an account\'s deletion, the sign-in limits); each key left out keeps the shipped value of <secure>/user-examples/settings/accounts.php.example'
             ],
             'cors' => [
@@ -7862,7 +8193,7 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php; its shipped .example documents each default. The defaults below are built into the engine.',
                 'write_rate' => [
                     'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. The default is 1,000 commands per 3,600 seconds. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
-                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList and listSiteTemplates. The public command, help, is answered before authentication and never counts.',
+                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList, listSiteTemplates, listMyMemberships, listMyInvitations and listMyProposals. The public command, help, is answered before authentication and never counts.',
                     'headers' => 'A counted command\'s answer carries RateLimit-Policy ("<period>";q=<max_commands>;w=<period_seconds>, one item per window) and RateLimit ("<period>";r=<remaining>;t=<seconds until that window frees>): the two fields of the IETF RateLimit header draft. A window is named by its period.',
                     'refusal' => '429 quota.rate_limited, from any command but a read: a window is used up. Retry-After gives the seconds until the window it names frees; data carries retry_after, resets_at (UTC, ISO 8601), window {max_commands, period_seconds} and every window as it stands.'
                 ],
@@ -7887,13 +8218,13 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 'css_granular_workflow' => '1) getRootVariables to see all CSS variables, 2) setRootVariables to update colors/spacing/etc, 3) listStyleRules to see all selectors, 4) getStyleRule to inspect specific rules, 5) setStyleRule to add/update rules, 6) deleteStyleRule to remove rules.',
                 'animation_workflow' => '1) getKeyframes to list all animations, 2) setKeyframes to add/update animations, 3) deleteKeyframes to remove animations.',
                 'session_workflow' => '1) sign in at the account door, which is no command: POST /management/account/signIn with {login, password} - the response sets the session cookie and returns the session token, 2) send BOTH on every later call: the cookie, and the token as Authorization: Bearer, 3) POST /management/account/signOut to end the session, or POST /management/account/signOutEverywhere to end every session of the account.',
-                'role_workflow' => 'There is no role-management workflow: the shipped implementation\'s roles are FIXED, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project as my_role in listProjects, and read what each grants in authentication.role_system.',
+                'role_workflow' => 'There is no role-management workflow: the shipped implementation\'s roles are FIXED, so no command creates, edits or deletes one. Roles are per project - assign one when you invite somebody, change it with changeMemberRole, read your own on each project in listMyMemberships, and read what each grants in authentication.role_system.',
                 'alias_workflow' => '1) listAliases to see existing redirects, 2) createAlias to add URL redirects, 3) deleteAlias to remove redirects.',
                 'component_workflow' => '1) listComponents to see available reusable components, 2) getComponent?name=... to view full details with preview, 3) editStructure with type="component" to create or update, 4) findComponentUsages before deletion, 5) deleteComponent to delete a definition.',
                 'sitemap_workflow' => '1) getSiteMap for JSON data with route details and coverage, 2) getSiteMap/text to generate plain text sitemap.txt for SEO crawlers.',
                 'project_workflow' => '1) listProjects to see the projects you are a member of, 2) createProject to start a new one, 3) deleteProject to remove (requires confirm=true). There is no current project to set: every other project command names its target in the URL marker (/management/p/<projectId>/<command>), and every project is edited, previewed and served at /p/<projectId>/. No project is privileged - which project a production domain serves is a web-server mapping, not a command.',
-                'membership_workflow' => '1) confirm the {user_id, name} pair by public display name (a panel lookup, not a command - user_id is what inviteMember takes), 2) inviteMember (admin/owner, by user_id) to offer a role, 3) the invitee answers from their membership inbox in the admin panel; nothing is granted until they accept, 4) manage the roster with listMembers / changeMemberRole / removeMember (cancelInvitation to withdraw an offer), 5) transferOwnership (owner-only, member target, confirm=true) to rotate the top role. Leaving a project yourself and clearing a refused/removed/deleted notice are account operations rather than commands - both live on your memberships page.',
-                'join_request_workflow' => 'Front door (setJoinPolicy open): an outsider knocks from the admin panel with a mandatory note and a fixed viewer ask, and tracks it on their own memberships page - knocking, tracking and retracting are account operations, not commands. Admins/owner see the ask in listMembers (direction "request") and answer with approveJoinRequest (member immediately) or denyJoinRequest {note} (dismissable refused notice; re-request blocked until dismissed). Sponsor lane (any member, policy-independent): proposeMember {user_id, role, note} - the person learns NOTHING until approveJoinRequest converts it into a real invitation (by = approver, sponsored_by = you), which they answer themselves; denyJoinRequest removes it silently on their side.',
+                'membership_workflow' => 'With the shipped implementation: 1) confirm the {user_id, name} pair by public display name (a panel lookup, not a command - user_id is what inviteMember takes), 2) inviteMember (admin/owner, by user_id) to offer a role, 3) the invitee reads it in listMyInvitations and answers with acceptInvitation or declineInvitation; nothing is granted until they accept, 4) manage the roster with listMembers / changeMemberRole / removeMember (cancelInvitation to withdraw an offer), 5) transferOwnership (owner-only, member target, confirm=true) to rotate the top role. leaveProject takes you out of a project yourself, and dismissNotice clears a notice.',
+                'join_request_workflow' => 'With the shipped implementation. Front door (setJoinPolicy open): an outsider knocks with requestToJoin (a mandatory note, a fixed viewer ask), follows it in listMyInvitations and takes it back with withdrawRequest. Admins/owner see the ask in listMembers (direction "request") and answer with approveJoinRequest (member immediately) or denyJoinRequest {note} (a refused notice; re-request blocked until dismissNotice). Sponsor lane (any member, policy-independent): proposeMember {user_id, role, note} - the person learns NOTHING until approveJoinRequest converts it into a real invitation (by = approver, sponsored_by = you), which they answer themselves; denyJoinRequest removes it silently on their side, and leaves you a proposal_refused notice with the reason.',
                 'backup_workflow' => '1) backupProject to create instant backup, 2) listBackups to see available backups with size/age info, 3) restoreBackup to restore from backup (optional pre-restore backup), 4) deleteBackup to free disk space.',
                 'export_workflow' => '1) exportProject to create a shareable ZIP, which holds no PHP file: it streams, or with save=true it is stored, 2) downloadExport to download a stored ZIP, 3) importProject to import from ZIP (rebuilds PHP from JSON), 4) clearExports to clean up stored exports.'
             ]

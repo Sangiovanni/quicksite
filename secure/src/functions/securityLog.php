@@ -5,16 +5,16 @@
  * WHAT THIS IS FOR, AND WHY IT IS NOT THE COMMAND LOG.
  *
  * Signing in, failing to sign in, signing out, creating an account, changing a
- * password, deleting an account and joining or leaving a project are events the
- * command log does not record, because none of them is a command:
+ * password and deleting an account are events the command log does not record,
+ * because none of them is a command: each is an operation of the user interface,
+ * answered at the account door (/management/account/<name>). Accepting or
+ * declining an invitation and leaving a project are commands, whose lines a
+ * project's people never see, and they say who can reach a project: they are
+ * recorded here too.
  *
- *   1. What is about an account alone is an operation of the user interface,
- *      answered at the account door (/management/account/<name>). The
- *      implementation that answers it writes its line here: the shipped example
- *      does, through qs_security_log(). A deployer's own implementation writes
- *      what it chooses, here or in a record of its own.
- *   2. Membership self-service is served from /admin/self, which never touches
- *      the command dispatcher.
+ * The implementation that answers writes the line: the shipped example does,
+ * through qs_security_log(). A deployer's own implementation writes what it
+ * chooses, here or in a record of its own.
  *
  * They belong to
  * an ACCOUNT and an INSTALLATION, not to a project, so the per-project trail has

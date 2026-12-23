@@ -11,11 +11,15 @@ namespace QuickSite;
 /**
  * What an implementation of the user interface may answer of who belongs to a project: membership(), handed each member command somebody was allowed to run, and answering it whole.
  *
+ * Most act on a project's people. The others are a person's own, about the
+ * projects they belong to, are invited to or ask to join: anybody signed in may
+ * run them, and the implementation is the one that looks at whose they are.
+ *
  * Optional: an implementation that keeps no members doesn't implement it. Each
  * member command then answers one refusal of the engine's own, and the panel's
  * Members page says so. The roles, their order, who may give which, what a
  * person must agree to and what they are told are the implementation's; so are
- * its refusals. The engine reads none of them, and keeps nothing of an answer.
+ * its refusals. The engine applies none of them, and keeps nothing of an answer.
  */
 interface UserMemberships
 {
@@ -54,6 +58,22 @@ interface UserMemberships
      * there; its name, as the engine holds it then, is in fields as
      * project_name, for what the implementation keeps to show somebody who
      * can't read it from the project.
+     *
+     * project is null for a person's own command: allowed() was asked nothing,
+     * since it is open to everybody signed in. The project it is about, when it
+     * is about one, is in fields as project: an id of a project's shape, which
+     * may be no project's. An answer that differs between an id no project has
+     * and a project the person has nothing to do with tells them which ids exist.
+     *
+     * listMyMemberships is asked once for each page of the panel, which shows
+     * the person's role and what waits for them from it: its data holds
+     * memberships, a list whose rows say project and role, and counts, whole
+     * numbers: invitations and notices, which wait for them, and to_decide, the
+     * people who wait in the projects where they may read who does. A role or a
+     * number that is not there is not shown. Of listMembers and getProjectRoster
+     * the Members page reads roles and join_policy, to draw its sections. The
+     * engine reads nothing else of any answer: the panel's scripts read the rest,
+     * by the names help gives.
      *
      * deleteProject is handed on too, before the project goes, with
      * project_name alone: it is how the implementation learns a name to tell

@@ -7,7 +7,8 @@
  * its answer comes with the page, and is asked again only after a change.
  * Writes: inviteMember / cancelInvitation / changeMemberRole / removeMember /
  * approveJoinRequest / denyJoinRequest / proposeMember / setJoinPolicy /
- * transferOwnership via QuickSiteAdmin.apiRequest (project-marker transport).
+ * transferOwnership, and withdrawRequest for a proposal of one's own, via
+ * QuickSiteAdmin.apiRequest (project-marker transport where the command takes one).
  * What is offered follows the commands this person may run and, in the answer,
  * the roles they may choose among (`roles`) and what they may do to each row
  * (`may`): no role is compared here, and each command checks every rule again.
@@ -278,9 +279,19 @@
     // Pending queue (listMembers)
     // ============================================================
 
+    /** Whether somebody waits because a member proposed them, rather than for having asked or been invited. */
+    function isProposal(q) {
+        return q.direction !== 'invite' && !(q.invited_by && q.invited_by.user_id === q.user_id);
+    }
+
+    /** The user id of the member who made a proposal; '' when the answer names nobody. */
+    function sponsorOf(q) {
+        return (q.invited_by && q.invited_by.user_id) || '';
+    }
+
     function _renderQueueRow(q) {
         var isInvite = q.direction === 'invite';
-        var isSelfRequest = !isInvite && q.invited_by && q.invited_by.user_id === q.user_id;
+        var isSelfRequest = !isInvite && !isProposal(q);
         var kindChip = isInvite
             ? el('span', { class: 'members-chip members-chip--invite', text: QSPanelWords.t('members.queue.chipInvite') })
             : (isSelfRequest
@@ -316,7 +327,10 @@
             if (rowOffers('approveJoinRequest', q)) {
                 actions.push(_renderActionBtn(QSPanelWords.t('members.queue.approve'), ICON_CHECK, 'primary', function () { openApproveModal(q); }));
             }
-            if (rowOffers('denyJoinRequest', q)) {
+            // One's own proposal is taken back, not denied: a refusal asks for a reason, and nobody would read it.
+            if (isProposal(q) && sponsorOf(q) === CFG.myUserId) {
+                actions.push(_renderActionBtn(QSPanelWords.t('memberships.requests.withdraw'), null, 'danger', function () { openWithdrawModal(q); }));
+            } else if (rowOffers('denyJoinRequest', q)) {
                 actions.push(_renderActionBtn(QSPanelWords.t('members.queue.deny'), null, 'danger', function () { openDenyModal(q); }));
             }
         }
@@ -375,13 +389,23 @@
         );
     }
 
+    /**
+     * The words of a refusal's reason, which say who reads it: whoever asked to join; for a proposal, the member who made it,
+     * and never the person proposed; nobody, once that member has left the project.
+     */
+    function denyNoteWords(q) {
+        if (!isProposal(q)) return QSPanelWords.t('members.queue.denyNoteLabel');
+        if (!state.roster.some(function (m) { return m.user_id === sponsorOf(q); })) return QSPanelWords.t('members.queue.denyProposalNoteNobody');
+        return QSPanelWords.t('members.queue.denyProposalNoteLabel', { sponsor: q.invited_by.name || q.invited_by.user_id, name: q.name || q.user_id });
+    }
+
     function openDenyModal(q) {
         var noteInput = el('textarea', { class: 'admin-input', id: 'deny-note-input', rows: '3', maxlength: '500' });
         ask(
-            QSPanelWords.t('members.queue.denyTitle', { name: q.name || q.user_id }),
+            QSPanelWords.t(isProposal(q) ? 'members.queue.denyProposalTitle' : 'members.queue.denyTitle', { name: q.name || q.user_id }),
             [
                 el('div', { class: 'admin-form-group' }, [
-                    el('label', { class: 'admin-label', for: 'deny-note-input', text: QSPanelWords.t('members.queue.denyNoteLabel') }),
+                    el('label', { class: 'admin-label', for: 'deny-note-input', text: denyNoteWords(q) }),
                     noteInput,
                 ]),
             ],
@@ -396,10 +420,27 @@
                 await refreshLists();
                 notifyMembershipChange();
                 if (!res || !res.ok) return answered(res);
-                toast(QSPanelWords.t('members.queue.deniedMsg'), 'success');
+                toast(QSPanelWords.t(isProposal(q) ? 'members.queue.deniedProposalMsg' : 'members.queue.deniedMsg'), 'success');
                 return true;
             },
             noteInput
+        );
+    }
+
+    /** Take back a proposal of one's own, asked first, in the words My memberships has for it. */
+    function openWithdrawModal(q) {
+        ask(
+            QSPanelWords.t('memberships.proposals.withdrawTitle', { name: q.name || q.user_id, project: CFG.projectLabel }),
+            [el('p', { text: QSPanelWords.t('memberships.requests.withdrawText') })],
+            QSPanelWords.t('memberships.requests.withdraw'), true,
+            async function () {
+                var res = await api('withdrawRequest', 'DELETE', { project: CFG.project, user_id: q.user_id });
+                await refreshLists();
+                notifyMembershipChange();
+                if (!res || !res.ok) return answered(res);
+                toast(QSPanelWords.t('memberships.proposals.withdrawnMsg'), 'success');
+                return true;
+            }
         );
     }
 
@@ -825,11 +866,10 @@
                     toast(QSPanelWords.t('members.transfer.doneMsg'), 'success');
                     // Roles changed radically (owner → old_owner_role):
                     // reload so the server re-renders the page for the
-                    // new reality (sections, banner, pickers). The reload
-                    // recomputes the nav badge on its own — do NOT fire
-                    // notifyMembershipChange() here, or its in-flight
-                    // count fetches get cancelled by the navigation and
-                    // log a spurious NetworkError.
+                    // new reality (sections, banner, pickers). The page
+                    // comes back with the menu's count drawn: do NOT fire
+                    // notifyMembershipChange() here, whose request the
+                    // navigation would cut, with a spurious NetworkError.
                     window.location.href = window.location.pathname + '?t=' + Date.now();
                     return true;
                 }
@@ -863,9 +903,6 @@
 
     /** One project of the notice: its number, its name and the way to it. @returns {HTMLElement} */
     function _renderElsewhereRow(p) {
-        var label = window.QuickSiteAdmin && typeof window.QuickSiteAdmin.projectLabel === 'function'
-            ? window.QuickSiteAdmin.projectLabel(p.project, p.name)
-            : p.project;
         var go = el('button', {
             class: 'admin-btn admin-btn--primary',
             type: 'button',
@@ -873,22 +910,36 @@
         }, [QSPanelWords.t('members.queue.elsewhereSwitch')]);
         return el('div', { class: 'members-elsewhere__row' }, [
             el('span', { class: 'badge badge--warning', text: String(p.count) }),
-            el('span', { class: 'members-elsewhere__name', text: label }),
+            el('span', { class: 'members-elsewhere__name', text: p.label }),
             go,
         ]);
     }
 
     /**
+     * This person's projects as the header's list has them, which is drawn for whoever has more than one:
+     * their ids in its order, each with its label ("Name #id"), without the star.
+     */
+    function headerProjects() {
+        var picker = document.getElementById('admin-project-picker');
+        return Array.from(picker ? picker.options : []).map(function (o) {
+            return { project: o.value, label: o.dataset.label || o.textContent };
+        });
+    }
+
+    /**
      * A notice for each project, other than the edited one, where a join request waits for this
      * account: the menu's count covers every project it runs, the page one. Nothing when none
-     * waits. The numbers are members-badge.js's, read once per change.
+     * waits. The numbers are members-badge.js's, read once per change; the names and the order
+     * are the header's list's.
      */
     function renderElsewhere(counts) {
         var box = document.getElementById('members-elsewhere');
         if (!box) return;
-        var others = ((counts && counts.adjudicationByProject) || []).filter(function (p) {
-            return p.project !== CFG.project;
-        });
+        var waiting = {};
+        ((counts && counts.adjudicationByProject) || []).forEach(function (p) { waiting[p.project] = p.count; });
+        var others = headerProjects().filter(function (p) {
+            return p.project !== CFG.project && waiting[p.project];
+        }).map(function (p) { return { project: p.project, label: p.label, count: waiting[p.project] }; });
         clearNode(box);
         box.hidden = !others.length;
         if (!others.length) return;

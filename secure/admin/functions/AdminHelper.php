@@ -146,12 +146,14 @@ function getCommandCategories(): array {
             'icon' => 'users',
             'commands' => ['listMembers', 'getProjectRoster', 'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'transferOwnership', 'approveJoinRequest', 'denyJoinRequest', 'proposeMember', 'setJoinPolicy']
         ],
-        // The caller's OWN memberships are not here: joining a project, leaving
-        // one, and looking somebody up in order to invite them are operations on
-        // an ACCOUNT, not steps in developing a project. They are served by
-        // /admin/self and reached from the My Memberships page. A category with
-        // no command is left out, never kept empty: an empty one renders as a
-        // category with nothing in it.
+        // The caller's own memberships, whatever project they edit: the My
+        // Memberships page's commands. A category with no command is left out,
+        // never kept empty: an empty one renders as a category with nothing in it.
+        'own_memberships' => [
+            'label' => __admin('memberships.title'),
+            'icon' => 'users',
+            'commands' => ['listMyMemberships', 'listMyInvitations', 'listMyProposals', 'acceptInvitation', 'declineInvitation', 'leaveProject', 'requestToJoin', 'withdrawRequest', 'dismissNotice']
+        ],
         'command_history' => [
             'label' => __admin('history.title'),
             'icon' => 'history',

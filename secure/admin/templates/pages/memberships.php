@@ -4,8 +4,8 @@
  *
  * The caller's OWN membership surface — works for EVERY authenticated account,
  * 0-membership included (the freshly-registered flow lands here to accept its
- * first invitation). Fires only GLOBAL self-service commands, so it produces
- * zero 403 noise for non-members.
+ * first invitation). Its script runs only GLOBAL commands, open to anybody signed
+ * in, so it produces zero 403 noise for non-members.
  *
  * Lean PHP shell: static section shells + the request-to-join form live here;
  * all dynamic rows (projects / inbox / requests / proposals / notices) are
@@ -21,16 +21,10 @@ if (!$router->keepsMembers()) {
     require __DIR__ . '/../partials/no-members.php';
     return;
 }
-
-// The caller's own opaque public id — the "you" marker + self-row logic need
-// it and no API response carries it (deliberate; it is page-render data).
-require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-$__myUserId = (string) qs_caller_id();
 ?>
 
 <script>
 window.QS_MEMBERSHIPS_CONFIG = {
-    myUserId: <?= qs_inline_script_json($__myUserId) ?>,
     editedProject: <?= qs_inline_script_json($router->getCurrentProject()) ?>,
     buildsUrl: <?= qs_inline_script_json($router->url('builds')) ?>,
     // Project creation lives on the dashboard; the zero-membership empty state
@@ -39,7 +33,7 @@ window.QS_MEMBERSHIPS_CONFIG = {
     createUrl: <?= qs_inline_script_json(adminMayRun('createProject') ? $router->url('dashboard') . '?create=project' : null) ?>
 };
 </script>
-<?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request']) ?>
+<?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request', 'members.trust', 'membershipAnswers']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/memberships.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/memberships.js') ?>"></script>
 
 <div class="admin-page-header">

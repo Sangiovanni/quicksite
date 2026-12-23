@@ -166,7 +166,9 @@ window.QuickSiteAPI = (function() {
     // refused client-side when no project is selected.
     const FALLBACK_GLOBAL_COMMANDS = [
         'help',
-        'listProjects', 'createProject', 'importProject', 'getLanguageList', 'listSiteTemplates'
+        'listProjects', 'createProject', 'importProject', 'getLanguageList', 'listSiteTemplates',
+        'listMyMemberships', 'listMyInvitations', 'listMyProposals', 'acceptInvitation',
+        'declineInvitation', 'leaveProject', 'requestToJoin', 'withdrawRequest', 'dismissNotice'
     ];
 
     function globalCommandSet() {
@@ -854,11 +856,11 @@ window.QuickSiteAPI = (function() {
     /**
      * Call the panel's ACCOUNT endpoint (/admin/self).
      *
-     * NOT commands. The command surface is a CLI for developing a project;
-     * an account's footprint and permissions, getting into or out of a project,
-     * and looking a person up in order to invite them are about a PERSON, so
-     * they are served here instead. (Signing in and out and an account's own
-     * operations are the account door's: see accountDoor().)
+     * NOT commands: the space an account's projects take, its contacts, and
+     * looking a person up in order to invite them are about a PERSON, so they
+     * are served here instead. (Signing in and out and an account's own
+     * operations are the account door's: see accountDoor(). Joining a project
+     * or leaving one is a command.)
      *
      * Resolves with the same {ok, status, data} shape request() uses, so a
      * caller branches on `res.ok` and reads `res.data.data` / `res.data.message`
@@ -868,7 +870,7 @@ window.QuickSiteAPI = (function() {
      * route and answers 405 on a mismatch, so the verb passed here is not a
      * suggestion. `route` may carry a literal query string ('space-usage?refresh=1').
      *
-     * @param {string} route - e.g. 'invitations', 'accept-invitation'
+     * @param {string} route - e.g. 'contacts', 'add-contact'
      * @param {string} method - 'GET' or 'POST'
      * @param {Object} [body] - JSON body, POST routes only
      * @returns {Promise<{ok: boolean, status: number, data: Object|null}>}
@@ -1278,7 +1280,7 @@ window.QuickSiteAPI = (function() {
         setProjectStar,
         setPanelMode,
 
-        // An account's footprint, membership self-service and directory lookups
+        // An account's footprint, its contacts and the lookup of a person
         // (/admin/self) — not commands either. See accountRequest.
         accountRequest,
 

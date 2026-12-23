@@ -1,14 +1,14 @@
 /**
  * My Memberships page — the caller's own membership surface.
  *
- * Calls the listProjects command, plus the account endpoint for the inbox, the
- * proposals list and the self-service verbs (accept/decline/leave/withdraw/
- * dismiss/request-to-join). Only the first is a command: the
- * command surface is a CLI for DEVELOPING a project, and getting into or out of
- * one is an operation on your account's access, served by /admin/self. Both
- * doors answer any authenticated caller, so a 0-membership account gets a clean
- * page, never 403 noise. Switching which project you EDIT is a third thing
- * again (the account door's selectProject — QuickSiteAdmin.setSelectedProject).
+ * Reads listProjects (the projects' names), listMyInvitations (the inbox, the
+ * requests, the notices) and listMyProposals; the person's role in each project
+ * comes with the page and after each change from members-badge.js
+ * (QSMyMemberships). Writes acceptInvitation / declineInvitation / leaveProject /
+ * requestToJoin / withdrawRequest / dismissNotice. Each is a global command open to
+ * anybody signed in, so an account in no project gets a clean page, never 403
+ * noise. Switching which project you EDIT is no command (the account door's
+ * selectProject — QuickSiteAdmin.setSelectedProject).
  *
  * Built with QSDom.el + named _render* helpers (one Element each) per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing.
@@ -35,18 +35,6 @@
         return admin.apiRequest(cmd, method, body);
     }
 
-    // Membership self-service is NOT a command surface: joining a
-    // project, leaving one, and answering an invitation are operations on your
-    // ACCOUNT's access, so they go to /admin/self. Same {ok, status, data}
-    // shape as api(), so every caller below is unchanged apart from the door.
-    function account(route, method, body) {
-        var admin = window.QuickSiteAdmin;
-        if (!admin || typeof admin.accountRequest !== 'function') {
-            return Promise.reject(new Error(QSPanelWords.t('common.adminUnavailable')));
-        }
-        return admin.accountRequest(route, method, body);
-    }
-
     // The account door's selectProject, not a command — same {ok, status, data} shape as api(); its refusal is said
     // by doorSays().
     function selectProject(project) {
@@ -63,13 +51,18 @@
         }
     }
 
-    /** The server's own words for a refusal, else `word` (a panel word the caller names), else the panel's Error. */
-    function serverMessage(res, word) {
-        return (res && res.data && (res.data.message || res.data.error)) || word || QSPanelWords.t('common.error');
+    /**
+     * A command's refusal in the panel's words, by its code (QuickSiteAPI.membershipSays()). `own` names the page's own
+     * word for a code that says more here than the panel's one sentence for it.
+     */
+    function refusal(res, own) {
+        return window.QuickSiteAPI.membershipSays(res, own);
     }
 
-    function notifyMembershipChange() {
+    /** Something about the person's memberships changed: members-badge.js asks for them again, and every list is read again and drawn with its answer. */
+    function changed() {
         window.dispatchEvent(new CustomEvent('quicksite:memberships-changed'));
+        return refreshAll();
     }
 
     // ============================================================
@@ -172,9 +165,9 @@
         });
     }
 
-    /** A command's answer as a question's action wants it: true, or the server's words kept in the question. */
-    function answered(res) {
-        return res && res.ok ? true : { ok: false, message: serverMessage(res) };
+    /** A command's answer as a question's action wants it: true, or its refusal kept in the question (refusal()). */
+    function answered(res, own) {
+        return res && res.ok ? true : { ok: false, message: refusal(res, own) };
     }
 
     function setCount(chipId, n) {
@@ -188,13 +181,17 @@
     // My projects
     // ============================================================
 
+    // The names of the person's own projects, by id, as listProjects answered them last.
+    var myNames = {};
+
     /**
-     * "Name #id" (QuickSiteAdmin.projectLabel). The server sends a row's name
-     * only when it is the caller's to see: a private project they only asked to
-     * join comes with its id as its name, and shows as its id alone.
+     * "Name #id" (QuickSiteAdmin.projectLabel). A row says the name of a project
+     * the person does not belong to, as they may know it: one they only asked to
+     * join comes with its id as its name, and shows as its id alone. Of their own
+     * projects a row says the id, and the list of projects its name.
      */
     function projectLabel(id, name) {
-        return window.QuickSiteAdmin.projectLabel(id, name);
+        return window.QuickSiteAdmin.projectLabel(id, name || myNames[id]);
     }
 
     /** A row's star toggle: the panel's (QuickSiteAdmin.syncStarToggle / bindStarToggle); none where no stars are kept. */
@@ -206,8 +203,9 @@
         return star;
     }
 
-    function _renderProjectRow(p) {
-        var isOwned = p.is_owner === true;
+    /** One of the person's projects. `mine`: what their memberships say of it, or undefined when nobody told; then no role is shown, and no way to leave. */
+    function _renderProjectRow(p, mine) {
+        var isOwned = !!mine && mine.is_owner === true;
         var isEditing = p.project === CFG.editedProject;
 
         var title = el('span', { class: 'members-row__title' }, [
@@ -215,7 +213,7 @@
             el('strong', { text: projectLabel(p.project, p.name) }),
         ]);
         var chips = el('span', { class: 'members-row__chips' }, [
-            QuickSiteUtils.roleChip(p.my_role),
+            mine ? QuickSiteUtils.roleChip(mine.role) : null,
             isOwned ? el('span', { class: 'members-chip members-chip--owned', text: QSPanelWords.t('memberships.myProjects.ownedChip') }) : null,
             isEditing ? el('span', { class: 'members-chip members-chip--editing', text: QSPanelWords.t('memberships.myProjects.editingChip') }) : null,
         ]);
@@ -234,7 +232,7 @@
                 onOpenBuilds(p.project, isEditing, this);
             }));
         }
-        if (!isOwned) {
+        if (mine && !isOwned) {
             actions.push(_renderActionBtn(QSPanelWords.t('memberships.myProjects.leaveBtn'), ICON_OUT, 'danger', function () {
                 onLeaveProject(p.project, p.name);
             }));
@@ -244,10 +242,12 @@
 
     // The last list drawn, so a star set anywhere on the page re-orders the rows.
     var shownProjects = [];
+    var shownMine = {};
 
-    /** My projects, starred ones first (listProjects answers them by name). */
-    function renderProjects(projects) {
+    /** My projects, starred ones first (listProjects answers them by name), each with what my memberships say of it (`mine`, by id). */
+    function renderProjects(projects, mine) {
         shownProjects = projects;
+        shownMine = mine;
         var root = document.getElementById('memberships-projects');
         clearNode(root);
         if (!projects.length) {
@@ -255,10 +255,10 @@
             return;
         }
         window.QuickSiteAdmin.starredFirst(projects, function (p) { return p.project; })
-            .forEach(function (p) { root.appendChild(_renderProjectRow(p)); });
+            .forEach(function (p) { root.appendChild(_renderProjectRow(p, mine[p.project])); });
     }
     document.addEventListener('quicksite:stars-changed', function () {
-        if (shownProjects.length) renderProjects(shownProjects);
+        if (shownProjects.length) renderProjects(shownProjects, shownMine);
     });
 
     function onEditProject(project, btn) {
@@ -307,13 +307,20 @@
             [el('p', { text: QSPanelWords.t('memberships.myProjects.leaveConfirm', { project: projectLabel(project, name) }) })],
             QSPanelWords.t('memberships.myProjects.leaveBtn'), true,
             async function () {
-                var res = await account('leave-project', 'POST', { project: project });
-                if (!res || !res.ok) return answered(res);
-                toast(QSPanelWords.t('memberships.myProjects.leftMsg'), 'success');
+                var res = await api('leaveProject', 'DELETE', { project: project });
+                if (!res || !res.ok) {
+                    // The list said something else than the project does: it is read again.
+                    await changed();
+                    return answered(res, {
+                        'member.owner_immutable': 'memberships.myProjects.ownerCannotLeave',
+                        'member.not_found': 'memberships.myProjects.notMember',
+                    });
+                }
+                window.QuickSiteAdmin.setPendingMessage(QSPanelWords.t('memberships.myProjects.leftMsg'), 'success');
                 // Leaving changes the caller's SERVER-computed permission set
-                // (nav links, PAGE_PERMISSIONS, the project picker) — a soft
-                // refreshAll() leaves stale tabs that only correct themselves on
-                // the next click. Reload instead; no notifyMembershipChange first
+                // (nav links, PAGE_PERMISSIONS, the project picker) — reading the
+                // lists again leaves stale tabs that only correct themselves on
+                // the next click. Reload instead; no changed() first
                 // (its fetches would be cancelled by the reload).
                 window.location.href = window.location.pathname + '?t=' + Date.now();
                 return true;
@@ -353,19 +360,19 @@
             root.appendChild(_renderEmpty(QSPanelWords.t('memberships.inbox.empty')));
             return;
         }
+        // What whoever accepts is told, where they do it: the one sentence, members.trust.
+        root.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('members.trust') }));
         invitations.forEach(function (inv) { root.appendChild(_renderInviteRow(inv)); });
     }
 
     function onAccept(inv) {
-        account('accept-invitation', 'POST', { project: inv.project }).then(function (res) {
+        api('acceptInvitation', 'POST', { project: inv.project }).then(function (res) {
             if (res && res.ok) {
                 openAcceptedProject(inv);
                 return;
             }
-            // 409 invitation.void and friends: surface the server's own words.
-            toast(serverMessage(res), res && res.status === 409 ? 'warning' : 'error');
-            refreshAll();
-            notifyMembershipChange();
+            toast(refusal(res), res && res.status === 409 ? 'warning' : 'error');
+            changed();
         });
     }
 
@@ -380,8 +387,7 @@
     function openAcceptedProject(inv) {
         function stayHere() {
             toast(QSPanelWords.t('memberships.inbox.acceptedMsg'), 'success');
-            refreshAll();
-            notifyMembershipChange();
+            changed();
         }
         selectProject(inv.project).then(function (res) {
             if (!res || !res.ok) {
@@ -400,9 +406,8 @@
             [el('p', { text: projectLabel(inv.project, inv.project_name) + ' — ' + (inv.role ? QuickSiteUtils.roleName(inv.role) : '') })],
             QSPanelWords.t('memberships.inbox.decline'), true,
             async function () {
-                var res = await account('decline-invitation', 'POST', { project: inv.project });
-                await refreshAll();
-                notifyMembershipChange();
+                var res = await api('declineInvitation', 'POST', { project: inv.project });
+                await changed();
                 if (!res || !res.ok) return answered(res);
                 toast(QSPanelWords.t('memberships.inbox.declinedMsg'), 'success');
                 return true;
@@ -446,9 +451,8 @@
         if (userId) body.user_id = userId;
         return ask(question, [el('p', { text: QSPanelWords.t('memberships.requests.withdrawText') })],
             QSPanelWords.t('memberships.requests.withdraw'), true, async function () {
-            var res = await account('withdraw-request', 'POST', body);
-            await refreshAll();
-            notifyMembershipChange();
+            var res = await api('withdrawRequest', 'DELETE', body);
+            await changed();
             if (!res || !res.ok) return answered(res);
             toast(doneMsg, 'success');
             return true;
@@ -503,13 +507,15 @@
 
     // A notice's chip: its words by status. `approved` (your own join request, accepted) is
     // the one that is good news; dismissing it, or `role_changed` (someone else changed your
-    // role), leaves the membership as it is. A project can hold both at once: one row each.
+    // role), leaves the membership as it is. `proposal_refused`: somebody the person proposed was
+    // refused. A project can hold several at once: one row each, one for each person proposed.
     var NOTICE_LABEL_KEYS = {
         refused: 'memberships.notices.statusRefused',
         removed: 'memberships.notices.statusRemoved',
         deleted: 'memberships.notices.statusDeleted',
         approved: 'memberships.notices.statusApproved',
         role_changed: 'memberships.notices.statusRoleChanged',
+        proposal_refused: 'memberships.notices.statusProposalRefused',
     };
 
     /** A role notice's two roles: "from <old> to <new>", one word with the two chips in it. @returns {HTMLElement} */
@@ -536,6 +542,9 @@
         ];
         if (n.status === 'role_changed') main.push(_renderRoleChange(n));
         if (n.status === 'approved' && n.role) main.push(_renderApprovedRole(n));
+        if (n.status === 'proposal_refused' && n.user) {
+            main.push(el('span', { class: 'members-row__subtle', text: QSPanelWords.t('memberships.notices.proposed', { name: n.user.name || n.user.user_id }) }));
+        }
         main.push(_renderMeta([
             n.by ? QSPanelWords.t('memberships.notices.changedBy', { name: n.by.name || n.by.user_id }) : null,
             n.at || null,
@@ -545,7 +554,7 @@
             main.push(_renderNote(n.note));
         }
         return _renderRow(main, [
-            _renderActionBtn(QSPanelWords.t('memberships.notices.dismiss'), ICON_CHECK, 'ghost', function () { onDismiss(n.project, n.status); }),
+            _renderActionBtn(QSPanelWords.t('memberships.notices.dismiss'), ICON_CHECK, 'ghost', function () { onDismiss(n); }),
         ]);
     }
 
@@ -560,16 +569,17 @@
         notices.forEach(function (n) { root.appendChild(_renderNoticeRow(n)); });
     }
 
-    // The notice named: a project can hold two at once (a member entry's two marks).
-    function onDismiss(project, notice) {
-        account('dismiss-notice', 'POST', { project: project, notice: notice }).then(function (res) {
+    /** Dismiss one notice, named by its kind and, for a refused proposal, by the person proposed: a project can hold several at once. */
+    function onDismiss(n) {
+        var body = { project: n.project, notice: n.status };
+        if (n.status === 'proposal_refused' && n.user) body.user_id = n.user.user_id;
+        api('dismissNotice', 'DELETE', body).then(function (res) {
             if (res && res.ok) {
                 toast(QSPanelWords.t('memberships.notices.dismissedMsg'), 'success');
             } else {
-                toast(serverMessage(res), 'error');
+                toast(refusal(res), 'error');
             }
-            refreshAll();
-            notifyMembershipChange();
+            changed();
         });
     }
 
@@ -577,13 +587,11 @@
     // Request to join
     // ============================================================
 
-    // A refusal the page says in its own words, by the code the server answers.
-    var REQUEST_ERROR_KEYS = {
-        'join.unavailable': 'memberships.request.errUnavailable',
+    // The refusals that say something else to whoever asks than to whoever invites somebody.
+    var REQUEST_REFUSALS = {
         'member.already_exists': 'memberships.request.errAlreadyMember',
         'invitation.already_pending': 'memberships.request.errAlreadyInvited',
-        'request.already_pending': 'memberships.request.errAlreadyRequested',
-        'request.notice_pending': 'memberships.request.errNoticePending',
+        'validation.invalid_format': 'memberships.request.errNoId',
     };
 
     function onSendJoinRequest() {
@@ -598,19 +606,18 @@
         if (!note) { toast(QSPanelWords.t('memberships.request.noteRequired'), 'warning'); noteInput.focus(); return; }
 
         btn.disabled = true;
-        account('request-to-join', 'POST', { project: project, note: note }).then(function (res) {
+        api('requestToJoin', 'POST', { project: project, note: note }).then(function (res) {
             btn.disabled = false;
             if (res && res.ok) {
                 toast(QSPanelWords.t('memberships.request.sentMsg'), 'success');
                 projectInput.value = '';
                 noteInput.value = '';
-                refreshAll();
-                notifyMembershipChange();
+                changed();
                 return;
             }
-            var code = res && res.data && res.data.code;
-            var key = code && REQUEST_ERROR_KEYS[code];
-            toast(key ? QSPanelWords.t(key) : serverMessage(res), 'warning');
+            toast(refusal(res, REQUEST_REFUSALS), 'warning');
+            // What it names (an invitation, a notice, a request) may have come since the page was drawn.
+            changed();
         });
     }
 
@@ -618,24 +625,43 @@
     // Load + init
     // ============================================================
 
-    /** Read every list again and draw it: a promise of all drawn. The focus, when it was in the page, goes to the control that took its place. */
+    /** Draw one list from the answer it is in: its rows by `render`, or why it could not be read, where they would be. */
+    function drawFrom(res, listId, render) {
+        if (res && res.ok && res.data && res.data.data) {
+            render(res.data.data);
+            return;
+        }
+        var root = document.getElementById(listId);
+        clearNode(root);
+        setCount(listId + '-count', 0);
+        root.appendChild(_renderEmpty(refusal(res)));
+    }
+
+    /**
+     * Read every list again and draw it: a promise of all drawn. They are drawn together, since a notice and a proposal
+     * take their project's name from the list of projects. The focus, when it was in the page, goes to the control that
+     * took its place.
+     */
     function refreshAll() {
         var main = document.querySelector('.admin-main');
         var focusBack = main && main.contains(document.activeElement) ? window.QSDom.rememberFocus() : null;
         return Promise.all([
-            api('listProjects', 'GET').then(function (res) {
-                renderProjects((res && res.ok && res.data && res.data.data && res.data.data.projects) || []);
-            }),
-            account('invitations', 'GET').then(function (res) {
-                var d = (res && res.ok && res.data && res.data.data) || {};
-                renderInbox(d.invitations || []);
-                renderRequests(d.requests || []);
-                renderNotices(d.notices || []);
-            }),
-            account('proposals', 'GET').then(function (res) {
-                renderProposals((res && res.ok && res.data && res.data.data && res.data.data.proposals) || []);
-            }),
-        ]).catch(function () { /* a failed read leaves its list as it was */ }).then(function () {
+            api('listProjects', 'GET'),
+            window.QSMyMemberships,
+            api('listMyInvitations', 'GET'),
+            api('listMyProposals', 'GET'),
+        ]).then(function (answers) {
+            var mine = answers[1];
+            drawFrom(answers[0], 'memberships-projects', function (d) {
+                myNames = {};
+                d.projects.forEach(function (p) { myNames[p.project] = p.name; });
+                renderProjects(d.projects, mine);
+            });
+            drawFrom(answers[2], 'memberships-inbox', function (d) { renderInbox(d.invitations || []); });
+            drawFrom(answers[2], 'memberships-requests', function (d) { renderRequests(d.requests || []); });
+            drawFrom(answers[2], 'memberships-notices', function (d) { renderNotices(d.notices || []); });
+            drawFrom(answers[3], 'memberships-proposals', function (d) { renderProposals(d.proposals || []); });
+        }).catch(function () { /* a request that could not be sent leaves the lists as they were */ }).then(function () {
             if (focusBack) focusBack.restore();
         });
     }

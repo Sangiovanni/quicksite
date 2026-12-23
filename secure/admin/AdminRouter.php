@@ -266,10 +266,51 @@ class AdminRouter {
      * It is what a page shows of them. What the caller may do is access().
      */
     public function getTokenRole(): ?string {
-        require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // getUserRoleForProject()
-        $callerId = qs_caller_id();
         $project = $this->getCurrentProject();
-        return $callerId === null || $project === null ? null : getUserRoleForProject($callerId, $project);
+        $row = array_column($this->myMemberships()['memberships'] ?? [], null, 'project')[$project ?? ''] ?? null;
+        return is_string($row['role'] ?? null) ? $row['role'] : null;
+    }
+
+    /** What the user interface says of the caller's memberships, once asked (myMemberships()); false before. */
+    private array|false|null $myMemberships = false;
+
+    /**
+     * The caller's memberships, as listMyMemberships answers them: the projects they belong to
+     * with their role in each, how much waits for them, and the projects where somebody waits
+     * and they may read who. Null for nobody, where the user interface keeps no members,
+     * and when it answers a refusal: a page then says no role and no count, and is drawn all
+     * the same.
+     *
+     * Asked once, before the page's first byte (render()), whatever draws from it.
+     *
+     * @return array{memberships: list<array<string, mixed>>}|null the whole data of the answer
+     */
+    public function myMemberships(): ?array {
+        if ($this->myMemberships !== false) {
+            return $this->myMemberships;
+        }
+        if (qs_caller_id() === null || !$this->keepsMembers()) {
+            return $this->myMemberships = null;
+        }
+        $answer = $this->memberAnswer('listMyMemberships', null);
+        $data = $answer['data'] ?? null;
+        $sound = $answer['status'] === 200 && is_array($data) && is_array($data['memberships'] ?? null);
+        return $this->myMemberships = $sound ? $data : null;
+    }
+
+    /**
+     * How much waits for the caller, as the menu says it: `mine`, the invitations they may answer and the
+     * notices they have not dismissed; `queue`, the people who wait in the projects
+     * where they may read who does. Zero for each number nobody told (myMemberships()).
+     *
+     * js/core/members-badge.js counts the same after a change.
+     *
+     * @return array{mine: int, queue: int}
+     */
+    public function waiting(): array {
+        $counts = $this->myMemberships()['counts'] ?? null;
+        $count = static fn (string $what): int => is_array($counts) && is_int($counts[$what] ?? null) ? max(0, $counts[$what]) : 0;
+        return ['mine' => $count('invitations') + $count('notices'), 'queue' => $count('to_decide')];
     }
 
     /** What the caller may run with the project they edit, once asked (allowedCommands()). */
@@ -311,6 +352,19 @@ class AdminRouter {
         return $this->keepsMembers() ? $commands : array_values(array_diff($commands, array_keys(QS_MEMBER_VERBS)));
     }
 
+    /**
+     * What a member command answers, for a page to draw from: its status, its code, its message
+     * and its data. A wait it asks for is said in no header: it is that command's, and the page
+     * is drawn all the same.
+     *
+     * @return array<string, mixed>
+     */
+    private function memberAnswer(string $command, ?string $project): array {
+        $answer = qs_member_verb($command, [], $project)->toArray();
+        header_remove('Retry-After');
+        return $answer;
+    }
+
     /** What the Members page draws, once asked (members()). */
     private ?array $members = null;
 
@@ -331,16 +385,16 @@ class AdminRouter {
         $command = array_values(array_intersect(['listMembers', 'getProjectRoster'], $this->allowedCommands()))[0] ?? null;
         return $this->members = [
             'command' => $command,
-            'answer'  => $command === null ? null : qs_member_verb($command, [], $this->getCurrentProject())->toArray(),
+            'answer'  => $command === null ? null : $this->memberAnswer($command, $this->getCurrentProject()),
         ];
     }
 
     /**
-     * The commands a page asks about in each of the caller's projects, since it speaks of
-     * projects other than the edited one: reading who waits to join (the menu's count) and
-     * reading the build (My memberships' link to the Builds page).
+     * The commands a page asks about in each of the caller's projects, by page, for one that
+     * speaks of projects other than the edited one: My memberships offers the Builds page of
+     * each project whose build they may read.
      */
-    private const COMMANDS_PER_PROJECT = ['listMembers', 'getBuild'];
+    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild']];
 
     /** The ONE list of what the page may say and offer, once asked (access()). */
     private ?array $access = null;
@@ -355,7 +409,8 @@ class AdminRouter {
      *   commands   the commands they may run, sorted by name: allowedCommands()
      *   role       their role in the project they edit, or null: what a page shows of them; it allows nothing
      *   name       their display name, or null when the user interface knows none
-     *   projects   for each of their projects, which of COMMANDS_PER_PROJECT they may run there
+     *   projects   for each of their projects, which of the page's COMMANDS_PER_PROJECT they may run there;
+     *              none on a page that names no such command
      *
      * It decides what the panel shows, never what runs: each command checks its caller.
      *
@@ -369,8 +424,9 @@ class AdminRouter {
         $commands = $callerId === null ? [] : $this->allowedCommands();
         sort($commands);
         $projects = [];
-        foreach (qs_caller_projects()['projects'] as $id) {
-            $projects[$id] = $this->offeredHere(qs_caller_allowed(self::COMMANDS_PER_PROJECT, $id));
+        $perProject = self::COMMANDS_PER_PROJECT[$this->page] ?? [];
+        foreach ($perProject === [] ? [] : qs_caller_projects()['projects'] as $id) {
+            $projects[$id] = $this->offeredHere(qs_caller_allowed($perProject, $id));
         }
         return $this->access = [
             'commands' => $commands,

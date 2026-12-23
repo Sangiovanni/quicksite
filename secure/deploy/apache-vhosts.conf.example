@@ -103,7 +103,7 @@
 # its own front controller and its own per-directory .htaccess:
 #
 #   /admin/api/    -> public/admin/api/index.php    panel AJAX helper
-#   /admin/self/   -> public/admin/self/index.php   the account + memberships
+#   /admin/self/   -> public/admin/self/index.php   the account's total + contacts
 #   /management/   -> public/management/index.php   the command API
 #   /admin/        -> public/admin/index.php        the admin panel
 #   /p/            -> public/p/index.php            the project renderer

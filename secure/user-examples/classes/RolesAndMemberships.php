@@ -30,11 +30,15 @@ use RuntimeException;
  *
  * It is built with the memberships; two functions that tell whether a user id is
  * an account's, one from what the request read already and one read again; one
- * that says the accounts' display names; and one that says a project's name,
- * which is the engine's to know. Building it reads no file.
+ * that says the accounts' display names; one that says a project's name,
+ * which is the engine's to know; and one that writes in the installation's
+ * journal. Building it reads no file.
  */
 final class RolesAndMemberships implements UserAccess, UserStars, UserPreferences, UserMemberships
 {
+    /** The category of the commands that say who waits in a project and answer them, in the roles' files: a role that grants it is told how many wait. */
+    private const WHO_WAITS = 'project.members';
+
     private readonly Memberships $memberships;
 
     private readonly Closure $isAccount;
@@ -44,6 +48,8 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     private readonly Closure $names;
 
     private readonly Closure $projectName;
+
+    private readonly Closure $trail;
 
     private readonly string $shippedRoles;
 
@@ -58,6 +64,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
      * @param (Closure(string): bool)|null $isAccountNow tells the same, the accounts read again: the example's own by default
      * @param (Closure(list<string>): array<array-key, string>)|null $names the display names of the accounts among user ids, by id: the example's own by default
      * @param (Closure(string): string)|null $projectName a project's name, by its id: the id itself by default
+     * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an event in the installation's journal, from its name, its detail and whose it is: nothing by default
      * @param string|null $secure the secure folder: the installation's by default
      * @param string|null $shippedRoles the shipped roles file: the example's own by default
      * @param string|null $deployerRoles the deployer's roles file: <secure>/user/settings/roles.php by default
@@ -68,6 +75,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         ?Closure $isAccountNow = null,
         ?Closure $names = null,
         ?Closure $projectName = null,
+        ?Closure $trail = null,
         ?string $secure = null,
         ?string $shippedRoles = null,
         ?string $deployerRoles = null,
@@ -80,6 +88,8 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         $this->isAccountNow = $isAccountNow ?? static fn (string $userId): bool => in_array($userId, array_column($accounts()->fresh(), 'user_id'), true);
         $this->names = $names ?? static fn (array $userIds): array => array_intersect_key(array_column($accounts()->all(), 'display_name', 'user_id'), array_flip($userIds));
         $this->projectName = $projectName ?? static fn (string $project): string => $project;
+        $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId): void {
+        };
         $this->shippedRoles = $shippedRoles ?? dirname(__DIR__) . '/' . Roles::SHIPPED;
         $this->deployerRoles = $deployerRoles ?? $secure . '/user/' . Roles::DEPLOYER;
     }
@@ -136,7 +146,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
-     * Answers a member command: who belongs to a project, and what changes it (MembershipAnswers).
+     * Answers a member command: who belongs to a project, what changes it, and what a person does about their own memberships (MembershipAnswers). Joining a project by an invitation, declining one and leaving are written in the installation's journal.
      *
      * @param array<string, mixed> $fields
      * @return array<string, mixed>
@@ -144,7 +154,14 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
      */
     public function membership(string $name, array $fields, string $userId, ?string $project): array
     {
-        return (new MembershipAnswers($this->memberships, $this->counted(...), $this->isAccountNow, $this->names))->answer($name, $fields, $userId, $project);
+        return (new MembershipAnswers(
+            $this->memberships,
+            $this->counted(...),
+            $this->isAccountNow,
+            $this->names,
+            fn (string $role): bool => $this->roles()->grants($role, self::WHO_WAITS),
+            fn (string $action, string $project, string $userId) => ($this->trail)('membership.changed', ['action' => $action, 'project' => $project], $userId),
+        ))->answer($name, $fields, $userId, $project);
     }
 
     /**

@@ -21,7 +21,7 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
  *
  * Creates 6 location blocks in order of specificity:
  *   1. /prefix/admin/api/    — Admin panel AJAX helper
- *   2. /prefix/admin/self/   — The caller's own account and memberships
+ *   2. /prefix/admin/self/   — The caller's storage total and contacts
  *   3. /prefix/management/   — Management API
  *   4. /prefix/admin/        — Admin panel
  *   5. /prefix/p/            — Project renderer (surface B, /p/<id>/)
@@ -32,13 +32,13 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
  * public/admin/ holds two self-contained front controllers — api/ and self/ —
  * each with its own index.php and its own .htaccess, and each one answers JSON.
  * nginx takes the LONGEST MATCHING PREFIX, so without a block of its own a
- * request for /admin/self/invitations matches `location /admin/`, whose
+ * request for /admin/self/contacts matches `location /admin/`, whose
  * try_files deliberately omits `$uri/` and therefore falls through to the PANEL
  * front controller. AdminRouter has no page called `self`, so it answers its
  * HTML 404 page to a client parsing JSON.
  *
- * Without such a block, My Memberships, the members badge and the dashboard's
- * account panel are unreachable on nginx, and Apache does not show it: each
+ * Without such a block, the dashboard's storage total and the lookup of a person
+ * to invite are unreachable on nginx, and Apache does not show it: each
  * directory's own .htaccess is picked up there automatically, so no central list
  * has to be kept in step with the folders, and this one must be by hand.
  *
@@ -174,8 +174,8 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
     $config .= "    try_files \$uri \$uri/ {$prefix}/admin/api/index.php\$is_args\$args;\n";
     $config .= "}\n\n";
 
-    $config .= "# Admin panel account endpoint — the caller's own account and their project\n";
-    $config .= "# memberships. Needs its OWN location for the same reason /admin/api/ does:\n";
+    $config .= "# Admin panel account endpoint — the caller's storage total and their\n";
+    $config .= "# contacts. Needs its OWN location for the same reason /admin/api/ does:\n";
     $config .= "# nginx picks the longest matching prefix, so without this block a request\n";
     $config .= "# for /admin/self/… falls into the {$prefix}/admin/ block below and is answered\n";
     $config .= "# by the panel's HTML front controller, which has no page by that name and\n";

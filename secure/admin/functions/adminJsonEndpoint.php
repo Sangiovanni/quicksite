@@ -10,7 +10,8 @@
  * There are two of them today:
  *   - public/admin/api/index.php    read-only helper arms (form options and
  *                                   installation-wide lookups)
- *   - public/admin/self/index.php   the account and its project memberships
+ *   - public/admin/self/index.php   the account's storage total and contacts,
+ *                                   and the lookup of a person
  *
  * ONE implementation of the gate, not two. A second hand-rolled copy of a
  * bearer-token check is the kind of thing that stays right for one release and

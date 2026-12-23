@@ -106,6 +106,7 @@
 .members-chip--request  { background: var(--admin-warning-bg); color: var(--admin-warning); }
 .members-chip--proposal { background: var(--admin-accent-muted); color: var(--admin-accent-hover); }
 .members-chip--refused,
+.members-chip--proposal_refused,
 .members-chip--removed { background: var(--admin-error-bg); color: var(--admin-error); }
 .members-chip--deleted  { background: var(--admin-surface); color: var(--admin-text-light); }
 .members-chip--approved { background: var(--admin-success-bg); color: var(--admin-success); }

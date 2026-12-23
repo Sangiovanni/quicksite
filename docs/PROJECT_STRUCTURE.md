@@ -20,7 +20,7 @@ quicksite/
 │   │   │   └── template-previews/ #  each site template's built preview: static pages the
 │   │   │                         #   panel shows in a frame with no access to it; written
 │   │   │                         #   by secure/tools/template-previews.php
-│   │   └── self/                 # The signed-in account and its project memberships
+│   │   └── self/                 # The signed-in account's storage total and contacts
 │   └── management/               # API entry point
 │       ├── index.php             # API router — the account door (/management/account/<name>),
 │       │                         #   auth, dispatch, logging
@@ -81,11 +81,10 @@ quicksite/
 │   │   │                         #   starred and chose of the panel
 │   │   ├── implementation.php    #   Its entry
 │   │   ├── classes/              #   Its parts
-│   │   ├── engineAccess.php      #   What the panel's own routes, listProjects and the storage
-│   │   │                         #     total read and change of its data: an account's name
-│   │   │                         #     and contacts, never a username or a password's hash; a
-│   │   │                         #     project's roster; a person's notices; and the roles'
-│   │   │                         #     order, which accepting an invitation applies
+│   │   ├── engineAccess.php      #   What the panel's own routes and the storage total read
+│   │   │                         #     and change of its data: an account's name and contacts,
+│   │   │                         #     never a username or a password's hash; and which
+│   │   │                         #     projects a person owns
 │   │   └── settings/             #   accounts.php.example: its settings as shipped (session
 │   │                             #     limits, registration, sign-in limits), read as defaults;
 │   │                             #     roles.php.example: what each role grants, by category,
@@ -170,8 +169,9 @@ quicksite/
 │   └── logs/                     # Command history and the security trail (gitignored)
 │       ├── p/<projectId>/        #   one bucket per project — the commands run against it
 │       ├── _global/              #   commands that target no project
-│       └── _security/            #   the installation-wide security trail: sign-ins, refusals
-│                                 #     and account changes. Not a command log — a `_` prefix
+│       └── _security/            #   the installation-wide security trail: sign-ins, refusals,
+│                                 #     account changes, invitations answered and projects
+│                                 #     left. Not a command log — a `_` prefix
 │                                 #     marks a bucket no project id can collide with
 │
 ├── docs/                         # Documentation (this folder)
@@ -232,7 +232,7 @@ secure/data/user-examples/memberships/
 |---|---|
 | `user_id` | whose file it is. The file's name is this id's SHA-256 |
 | `projects` | the projects they belong to, are invited to or asked to join, each with its `status`: `member`, `invited` or `asked`. Somebody a member only proposed has nothing here: they are told nothing until the proposal is approved |
-| `notices` | what they have not dismissed yet, by project: refused, removed, deleted, a join request approved, a role changed |
+| `notices` | what they have not dismissed yet, by project: refused, removed, deleted, a join request approved, a role changed, or somebody they had proposed refused (one for each person proposed) |
 | `selected`, `stars`, `preferences` | what is theirs alone of the panel, kept here by the shipped implementation: the project the panel edits; the projects they starred, each star they set or take back keeping only the stars of the projects they belong to, so a star on a project they left goes then; and their preferences, each value by its name (`menu_mode`: `simple` or `advanced`, the menu they chose). None of them grants anything |
 
 **The roster decides.** What somebody may run in a project is read from its roster alone. Which projects are theirs, so also who may open the site at `/p/<projectId>/`, is read from their own file, one small file however many there are, which only ever follows the rosters. A change takes the project out of the file of whoever stops belonging, writes the roster, then brings the file of each person it concerns in line; one that stopped halfway has left its `unfinished` file, and whoever meets it next finishes it. Nothing needs a regular repair. A `.lock` file beside a roster or a person's file is held by whoever writes it.
@@ -257,7 +257,7 @@ The next panel page anybody signed in opens brings every person's file in line w
 }
 ```
 
-**A roster that is wrong** is never taken for an empty one: one that is not JSON, names no owner, gives the role `owner` to another member than its `owner` or to two, holds a role that is none of the six, lists somebody both as a member and as waiting, or holds an entry that waits without its role, its `direction` or its `by`, or a request without its `note`. Until it is corrected nobody can run anything in that project, its owner included: each command answers as for a project that is not there, `listProjects` leaves it out, and nothing writes the file over. The rest of the panel goes on, and the project's site at `/p/<projectId>/` stays open to the people whose own file says they belong. A line in PHP's error log names the file and says what is wrong with it.
+**A roster that is wrong** is never taken for an empty one: one that is not JSON, names no owner, gives the role `owner` to another member than its `owner` or to two, holds a role that is none of the six, lists somebody both as a member and as waiting, or holds an entry that waits without its role, its `direction` or its `by`, or a request without its `note`. Until it is corrected nobody can run anything in that project, its owner included: each command answers as for a project that is not there, and nothing writes the file over. `listProjects` still lists it, and `listMyMemberships` and the panel's header still say the role each person's own file holds, which is read from no roster: it grants nothing there. The rest of the panel goes on, and the project's site at `/p/<projectId>/` stays open to the people whose own file says they belong. A line in PHP's error log names the file and says what is wrong with it.
 
 ### A folder named `.removing-<projectId>`
 

@@ -3246,7 +3246,9 @@ window.PreviewAiTools = (function () {
         restoreBackup: { word: 'aiToolsEffectRestores', line: 'aiToolsEffectRestoresLine' },
         transferOwnership: { word: 'aiToolsEffectTransfers', line: 'aiToolsEffectTransfersLine' },
         setOAuthCredentials: { word: 'aiToolsEffectSetsKeys', line: 'aiToolsEffectSetsKeysLine' },
-        generateConsentLayer: { word: 'aiToolsEffectRegenerates', line: 'aiToolsEffectRegeneratesLine' }
+        generateConsentLayer: { word: 'aiToolsEffectRegenerates', line: 'aiToolsEffectRegeneratesLine' },
+        leaveProject: { word: 'aiToolsEffectLeaves', line: 'aiToolsEffectLeavesLine' },
+        declineInvitation: { word: 'aiToolsEffectDeclines', line: 'aiToolsEffectDeclinesLine' }
     };
 
     /** What a warned step does in words of its own, or null when "Deletes" or "Changes" says it. */

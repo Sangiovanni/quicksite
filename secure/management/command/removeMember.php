@@ -5,7 +5,7 @@
  * Takes a member whose role is strictly below the caller's own out of the
  * project, at once. They are left a notice with the project's name and the
  * reason, when one is given. The owner can't be removed, and nobody removes
- * themselves: a person leaves a project from My memberships.
+ * themselves: a person leaves a project with leaveProject.
  *
  * The rules above are the shipped user interface's: a deployer's own may have
  * others.

@@ -205,8 +205,21 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
             $navIcon = static function (string $inner): string {
                 return '<svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' . $inner . '</svg>';
             };
-            $navBadge = static function (?string $id): string {
-                return $id === null ? '' : '<span class="admin-nav__count-badge" id="' . adminAttr($id) . '" hidden>0</span>';
+            // How much waits for the person (AdminRouter::waiting()). The Members group holds the total; each of its entries
+            // holds its own share, so the group says something waits and the entry says where.
+            $navWaiting = $router->waiting();
+            $navCounts = [
+                'members-nav-badge' => $navWaiting['mine'] + $navWaiting['queue'],
+                'members-nav-badge-mine' => $navWaiting['mine'],
+                'members-nav-badge-queue' => $navWaiting['queue'],
+            ];
+            // A count, hidden at zero. js/core/members-badge.js writes it again once something changed.
+            $navBadge = static function (?string $id) use ($navCounts): string {
+                if ($id === null) {
+                    return '';
+                }
+                $n = $navCounts[$id] ?? 0;
+                return '<span class="admin-nav__count-badge" id="' . adminAttr($id) . '"' . ($n > 0 ? '' : ' hidden') . '>' . $n . '</span>';
             };
             // One link of the menu, at the top level or inside a group's dropdown. $place: the entry's place in its
             // group, for one drawn in its group's stead.
@@ -398,7 +411,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         </div>
 
         <!-- A phone's way to the panel below: CSS shows it at the phone's width. The dot says a count
-             waits inside the closed panel (js/core/members-badge.js). -->
+             waits inside the closed panel. -->
         <button type="button" class="admin-header__menu-button" id="admin-header-menu-button"
                 aria-expanded="false" aria-controls="admin-header-panel">
             <svg class="admin-header__menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -407,7 +420,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
                 <line x1="3" y1="18" x2="21" y2="18"/>
             </svg>
             <span class="admin-header__menu-label"><?= adminEscape(__admin('nav.menu')) ?></span>
-            <span class="admin-header__menu-dot" id="admin-header-menu-dot" hidden>
+            <span class="admin-header__menu-dot" id="admin-header-menu-dot"<?= $navCounts['members-nav-badge'] > 0 ? '' : ' hidden' ?>>
                 <span class="admin-header__menu-label"><?= adminEscape(__admin('nav.menuWaiting')) ?></span>
             </span>
         </button>
@@ -494,7 +507,8 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         'token' => (string)$router->getToken(),
         // What the person may do, the ONE list the page was drawn by (AdminRouter::access(), which says what each key holds).
         // Scripts read it and ask the server for none of it: QuickSiteAdmin.canRun() for a command in the edited project,
-        // access.projects for another project of theirs. It shows or hides; the server re-authorizes each call.
+        // access.projects for another project of theirs, on the page that speaks of those. It shows or hides; the server
+        // re-authorizes each call.
         'access' => ['projects' => (object) $panelAccess['projects']] + $panelAccess,
         // Project transport. currentProject = the EDITED project (the one the person selected), the same one preview + the
         // dashboard use; globalCommands = the categories.php scope==='global' set. The client prepends the
@@ -507,6 +521,10 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         'starredProjects' => $starredProjects,
         // Whether the user interface keeps who belongs to a project: without, the panel counts nobody who waits.
         'keepsMembers' => !$isLoginPage && $router->keepsMembers(),
+        // The person's memberships, listMyMemberships' own data asked once for the page (AdminRouter::myMemberships()): their
+        // role in each project and how much waits for them. null when nobody told. js/core/members-badge.js hands it to
+        // the page's scripts, and asks again once something changed.
+        'memberships' => $isLoginPage ? null : $router->myMemberships(),
         // The write rate on load (null on the auth pages); api.js keeps it current.
         'writeRate' => $writeRatePanel,
         // The account's mode, kept for them by the user interface: 'simple', 'advanced', or null until its first pick,
@@ -554,7 +572,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     <!-- The site templates' cards (QSTemplatePicker) and a workflow's run on one project (QSWorkflowRunner) -->
     <script src="<?= $versionedAsset('/js/core/template-picker.js') ?>"></script>
     <script src="<?= $versionedAsset('/js/core/workflow-runner.js') ?>"></script>
-    <!-- Membership counts + nav badge — async, derived from existing reads -->
+    <!-- The person's own memberships, for every script that shows them, and the menu's counts after a change -->
     <script src="<?= $versionedAsset('/js/core/members-badge.js') ?>"></script>
     <?php endif; ?>
 

@@ -27,6 +27,10 @@ use Closure;
  *             something to, is left a notice, in the same change: it can't be
  *             lost between the two. Who decides for themselves is left none
  *
+ * A person's own commands act for whoever calls and on nobody else: they are
+ * answered of their own invitation, request, proposal, membership or notice,
+ * and what isn't theirs is not found, whether or not it is there.
+ *
  * Every command is checked in one order: its fields' values, 400; the account
  * it names, 404; what it acts on in the project, 404; the owner, who can't be
  * acted on, 400; the caller's rank, 403; what is there already, 409. Whether
@@ -46,12 +50,16 @@ final class MembershipAnswers
      * @param Closure(string, string, ?string): ?string $counted the role a person's request counts with in a project, from their user id, the project and the role its roster gives them: every rule of rank reads the caller's through it
      * @param Closure(string): bool $isAccount tells whether a user id is an account's now, read again at each call
      * @param Closure(list<string>): array<array-key, string> $names the display names of the accounts among user ids, by id
+     * @param Closure(string): bool $decides tells whether a role grants who waits in a project and what answers them
+     * @param Closure(string, string, string): void $record writes in the installation's journal what a person did about their own membership, from what it is, the project and their user id
      */
     public function __construct(
         private readonly Memberships $memberships,
         private readonly Closure $counted,
         private readonly Closure $isAccount,
         private readonly Closure $names,
+        private readonly Closure $decides,
+        private readonly Closure $record,
     ) {
     }
 
@@ -63,25 +71,8 @@ final class MembershipAnswers
      */
     public function answer(string $name, array $fields, string $userId, ?string $project): array
     {
-        if ($project === null) {
-            return self::unknown();
-        }
         try {
-            return match ($name) {
-                'listMembers' => $this->listMembers($fields, $userId, $project),
-                'getProjectRoster' => $this->getProjectRoster($fields, $userId, $project),
-                'inviteMember' => $this->inviteMember($fields, $userId, $project),
-                'cancelInvitation' => $this->cancelInvitation($fields, $userId, $project),
-                'changeMemberRole' => $this->changeMemberRole($fields, $userId, $project),
-                'removeMember' => $this->removeMember($fields, $userId, $project),
-                'approveJoinRequest' => $this->approveJoinRequest($fields, $userId, $project),
-                'denyJoinRequest' => $this->denyJoinRequest($fields, $userId, $project),
-                'proposeMember' => $this->proposeMember($fields, $userId, $project),
-                'transferOwnership' => $this->transferOwnership($fields, $userId, $project),
-                'setJoinPolicy' => $this->setJoinPolicy($fields, $userId, $project),
-                'deleteProject' => $this->deleteProject($fields, $userId, $project),
-                default => self::unknown(),
-            };
+            return $project === null ? $this->ownAnswer($name, $fields, $userId) : $this->projectAnswer($name, $fields, $userId, $project);
         } catch (MembershipsFault $fault) {
             if ($fault->kind !== MembershipsFault::LOCK && $fault->kind !== MembershipsFault::FILE) {
                 throw $fault;
@@ -89,6 +80,53 @@ final class MembershipAnswers
             // Its line is in PHP's error log. Nothing was changed, and the same request may pass a moment later.
             return self::said(500, 'server.file_write_failed', 'The membership change could not be saved. Nothing was changed.');
         }
+    }
+
+    /**
+     * Answers a person's own command, which runs in no project.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function ownAnswer(string $name, array $fields, string $userId): array
+    {
+        return match ($name) {
+            'listMyMemberships' => $this->listMyMemberships($fields, $userId),
+            'listMyInvitations' => $this->listMyInvitations($fields, $userId),
+            'listMyProposals' => $this->listMyProposals($fields, $userId),
+            'acceptInvitation' => $this->acceptInvitation($fields, $userId),
+            'declineInvitation' => $this->declineInvitation($fields, $userId),
+            'leaveProject' => $this->leaveProject($fields, $userId),
+            'requestToJoin' => $this->requestToJoin($fields, $userId),
+            'withdrawRequest' => $this->withdrawRequest($fields, $userId),
+            'dismissNotice' => $this->dismissNotice($fields, $userId),
+            default => self::unknown(),
+        };
+    }
+
+    /**
+     * Answers a project's command, which the caller was allowed there.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function projectAnswer(string $name, array $fields, string $userId, string $project): array
+    {
+        return match ($name) {
+            'listMembers' => $this->listMembers($fields, $userId, $project),
+            'getProjectRoster' => $this->getProjectRoster($fields, $userId, $project),
+            'inviteMember' => $this->inviteMember($fields, $userId, $project),
+            'cancelInvitation' => $this->cancelInvitation($fields, $userId, $project),
+            'changeMemberRole' => $this->changeMemberRole($fields, $userId, $project),
+            'removeMember' => $this->removeMember($fields, $userId, $project),
+            'approveJoinRequest' => $this->approveJoinRequest($fields, $userId, $project),
+            'denyJoinRequest' => $this->denyJoinRequest($fields, $userId, $project),
+            'proposeMember' => $this->proposeMember($fields, $userId, $project),
+            'transferOwnership' => $this->transferOwnership($fields, $userId, $project),
+            'setJoinPolicy' => $this->setJoinPolicy($fields, $userId, $project),
+            'deleteProject' => $this->deleteProject($fields, $userId, $project),
+            default => self::unknown(),
+        };
     }
 
     // ---- What is there --------------------------------------------------------------------------------------------------------
@@ -148,8 +186,9 @@ final class MembershipAnswers
      */
     private function listed(array $fields, string $userId, string $project, array $roster, string $message, array $names, ?array $invitations): array
     {
-        if (($fields['limit'] ?? 1) < 1) {
-            return self::said(400, 'validation.invalid_format', 'limit must be at least 1', errors: [self::error('limit', 'validation.invalid_value', 'Must be at least 1')]);
+        $refused = self::limitRefused($fields);
+        if ($refused !== null) {
+            return $refused;
         }
         $mine = $this->rankedAs($userId, $project, $roster);
         $members = [];
@@ -164,11 +203,10 @@ final class MembershipAnswers
         usort($members, static fn (array $a, array $b): int => Roles::rank($b['role']) <=> Roles::rank($a['role'])
             ?: strcasecmp((string) $a['name'], (string) $b['name'])
             ?: strcmp($a['user_id'], $b['user_id']));
-        $page = static fn (array $rows): array => array_slice($rows, $fields['start'] ?? 0, $fields['limit'] ?? null);
         return self::said(200, 'operation.success', $message, ['project' => $project]
             + ($invitations === null ? [] : ['owner_user_id' => $roster['owner'] ?? null])
-            + ['members' => $page($members)]
-            + ($invitations === null ? [] : ['invitations' => $page($invitations)])
+            + ['members' => self::page($fields, $members)]
+            + ($invitations === null ? [] : ['invitations' => self::page($fields, $invitations)])
             + ['member_count' => count($members)]
             + ($invitations === null ? [] : ['invitation_count' => count($invitations)])
             + ['join_policy' => $roster['join_policy'] ?? 'closed', 'roles' => Roles::choices($mine)]);
@@ -303,7 +341,7 @@ final class MembershipAnswers
     {
         $target = $fields['user_id'];
         if ($target === $userId) {
-            return self::said(400, 'member.cannot_target_self', 'You cannot remove yourself — leaving a project is an account operation, done from your memberships page');
+            return self::said(400, 'member.cannot_target_self', 'You cannot remove yourself — leave the project instead (leaveProject)');
         }
         $notice = ['name' => $fields['project_name'] ?? $project, 'at' => $this->today()] + self::noted($fields['note'] ?? null);
         return $this->memberships->change($project, function (array $roster) use ($target, $notice, $userId, $project): array {
@@ -478,8 +516,10 @@ final class MembershipAnswers
      * Says no to a request or to a proposal for a role below the caller's: nobody refuses what they could not grant.
      *
      * Their own request: the person is left a notice with the reason, by the
-     * project's id, whose name they were never shown. A proposal: they were
-     * told of nothing, and still aren't.
+     * project's id, whose name they were never shown. A proposal: whoever made
+     * it is left the notice, with the person they had proposed and the reason,
+     * unless they refuse it themselves or belong to the project no more. The
+     * person proposed was told of nothing, and still isn't.
      *
      * @param array<string, mixed> $fields
      * @return array<string, mixed>
@@ -500,7 +540,12 @@ final class MembershipAnswers
                 return self::refused(403, 'authz.insufficient_rank', 'You can only deny requests for roles of strictly lower rank than your own');
             }
             unset($roster['invitations'][$target]);
-            $notices = $waiting['by'] === $target ? [$target => ['refused' => ['name' => $project, 'at' => $this->today(), 'note' => $note]]] : [];
+            $told = ['at' => $this->today(), 'note' => $note];
+            $notices = match (true) {
+                $waiting['by'] === $target => [$target => ['refused' => ['name' => $project] + $told]],
+                $waiting['by'] !== $userId && isset($roster['members'][$waiting['by']]) => [$waiting['by'] => [Memberships::refusedProposal($target) => $told]],
+                default => [],
+            };
             return [$roster, $notices, self::said(200, 'operation.success', 'Join request denied', ['project' => $project, 'user_id' => $target, 'denied' => true])];
         });
     }
@@ -548,7 +593,470 @@ final class MembershipAnswers
         return self::said(200, 'operation.success', 'The project\'s people will be told.');
     }
 
+    // ---- A person's own side: what they read -----------------------------------------------------------------------------------
+
+    /**
+     * The projects the caller belongs to, with their role in each, how much waits for them, and the projects where somebody waits and they may read who.
+     *
+     * What is theirs is read from their own file. Who waits is read from the
+     * roster of each project whose role grants them who waits there, and from
+     * no other; one that is wrong is passed over, since its fault is that
+     * project's alone, and PHP's error log names it.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function listMyMemberships(array $fields, string $userId): array
+    {
+        $person = $this->memberships->person($userId);
+        $memberships = [];
+        $toDecide = [];
+        foreach ($this->belongsTo($userId) as $project => $role) {
+            $memberships[] = ['project' => $project, 'role' => $role, 'is_owner' => $role === Roles::OWNER, 'since' => $person['projects'][$project]['since'] ?? null];
+            $requests = !($this->decides)($role) ? 0 : count(array_filter($this->waitingIn($project), static fn (array $waiting): bool => $waiting['direction'] === 'request'));
+            if ($requests > 0) {
+                $toDecide[] = ['project' => $project, 'requests' => $requests];
+            }
+        }
+        $standing = array_count_values(array_column($person['projects'], 'status'));
+        return self::paged($fields, 'Memberships listed successfully', ['memberships' => $memberships, 'to_decide' => $toDecide], ['counts' => [
+            'memberships' => count($memberships),
+            'invitations' => $standing['invited'] ?? 0,
+            'requests' => $standing['asked'] ?? 0,
+            'notices' => count(self::noticesOf($person)),
+            'to_decide' => array_sum(array_column($toDecide, 'requests')),
+        ]]);
+    }
+
+    /**
+     * What waits for the caller: the invitations they may answer, their own requests to join, and their notices.
+     *
+     * A project they don't belong to is named as they may know it: an
+     * invitation's by the name it had when it was sent, a request's by its id,
+     * which they typed. Of a project they belong to, the id alone is said:
+     * they can read its name. A proposal about them is never here: they are
+     * told nothing of one.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function listMyInvitations(array $fields, string $userId): array
+    {
+        $person = $this->memberships->person($userId);
+        $invitations = [];
+        $requests = [];
+        foreach ($person['projects'] as $project => $standing) {
+            $project = (string) $project;
+            $waiting = $standing['status'] === 'member' ? null : $this->waitingIn($project)[$userId] ?? null;
+            if ($waiting === null || ($waiting['direction'] === 'request' && $waiting['by'] !== $userId)) {
+                continue;
+            }
+            $row = ['project' => $project, 'project_name' => $project, 'role' => $waiting['role'], 'at' => $waiting['at'] ?? null] + self::noted($waiting['note'] ?? null);
+            if ($waiting['direction'] === 'request') {
+                $requests[] = $row;
+                continue;
+            }
+            $invitations[] = self::named($waiting) + $row + ['invited_by' => $waiting['by']]
+                + (is_string($waiting['sponsor'] ?? null) ? ['sponsored_by' => $waiting['sponsor']] : []);
+        }
+        $notices = self::noticesOf($person);
+        $names = $this->namesOf([
+            ...array_column($invitations, 'invited_by'), ...array_column($invitations, 'sponsored_by'),
+            ...array_column($notices, 'by'), ...array_column($notices, 'user'),
+        ]);
+        return self::paged($fields, 'Invitations listed successfully', [
+            'invitations' => self::withPeople($invitations, ['invited_by', 'sponsored_by'], $names),
+            'requests' => $requests,
+            'notices' => self::withPeople($notices, ['by', 'user'], $names),
+        ], ['invitation_count' => count($invitations), 'request_count' => count($requests), 'notice_count' => count($notices)]);
+    }
+
+    /**
+     * The proposals the caller made that still wait, in the projects they belong to: for somebody's validation, or, once validated, for the person's answer.
+     *
+     * One that is in neither was answered or taken back; a refusal alone leaves a notice.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function listMyProposals(array $fields, string $userId): array
+    {
+        $proposals = [];
+        foreach (array_keys($this->belongsTo($userId)) as $project) {
+            foreach ($this->waitingIn((string) $project) as $target => $waiting) {
+                $target = (string) $target;
+                $status = match (true) {
+                    $target === $userId => null,
+                    $waiting['direction'] === 'request' && $waiting['by'] === $userId => 'pending_validation',
+                    $waiting['direction'] === 'invite' && ($waiting['sponsor'] ?? null) === $userId => 'awaiting_answer',
+                    default => null,
+                };
+                if ($status !== null) {
+                    $proposals[] = ['project' => (string) $project, 'user' => $target, 'role' => $waiting['role'], 'status' => $status, 'at' => $waiting['at'] ?? null]
+                        + self::noted($waiting['note'] ?? null);
+                }
+            }
+        }
+        return self::paged($fields, 'Proposals listed successfully', [
+            'proposals' => self::withPeople($proposals, ['user'], $this->namesOf(array_column($proposals, 'user'))),
+        ], ['proposal_count' => count($proposals)]);
+    }
+
+    // ---- A person's own side: what they do ------------------------------------------------------------------------------------
+
+    /**
+     * Makes the caller a member, with the role an invitation offers them: the one way in, but for a request somebody approves.
+     *
+     * The offer is checked again now: whoever made it must still belong to the
+     * project, with a role above the one offered. Otherwise it is void: it is
+     * taken away, and refused.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function acceptInvitation(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $nothing = self::said(404, 'invitation.not_found', 'No pending invitation for you on this project');
+        $answer = $this->own($project, $nothing, static function (array $roster) use ($project, $userId, $nothing): array {
+            $held = $roster['members'][$userId]['role'] ?? null;
+            if ($held !== null) {
+                return [null, [], self::said(200, 'operation.success', 'You are already a member of this project', ['project' => $project, 'role' => $held, 'joined' => true, 'already_member' => true])];
+            }
+            $waiting = $roster['invitations'][$userId] ?? null;
+            if (($waiting['direction'] ?? null) !== 'invite') {
+                return [null, [], $nothing];
+            }
+            unset($roster['invitations'][$userId]);
+            if (!Roles::outranks($roster['members'][$waiting['by']]['role'] ?? '', $waiting['role'])) {
+                return [$roster, [], self::said(409, 'invitation.void', 'This invitation is no longer valid (the inviter no longer holds the authority that offered it)')];
+            }
+            $roster['members'][$userId] = ['role' => $waiting['role']];
+            return [$roster, [], self::said(200, 'operation.success', 'Invitation accepted — welcome aboard', ['project' => $project, 'role' => $waiting['role'], 'joined' => true])];
+        });
+        if ($answer['status'] === 200 && !isset($answer['data']['already_member'])) {
+            ($this->record)('accepted_invitation', $project, $userId);
+        }
+        return $answer;
+    }
+
+    /**
+     * Says no to an invitation: it is taken away. Whoever sent it is left no notice: they no longer see it wait.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function declineInvitation(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $nothing = self::said(404, 'invitation.not_found', 'No pending invitation for you on this project');
+        $answer = $this->own($project, $nothing, static function (array $roster) use ($project, $userId, $nothing): array {
+            if (($roster['invitations'][$userId]['direction'] ?? null) !== 'invite') {
+                return [null, [], $nothing];
+            }
+            unset($roster['invitations'][$userId]);
+            return [$roster, [], self::said(200, 'operation.success', 'Invitation declined', ['project' => $project, 'declined' => true])];
+        });
+        if ($answer['status'] === 200) {
+            ($this->record)('declined_invitation', $project, $userId);
+        }
+        return $answer;
+    }
+
+    /**
+     * Takes the caller out of a project. Its owner can't leave: a project always has one, so it is transferred or deleted first.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function leaveProject(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $nothing = self::said(404, 'member.not_found', 'You are not a member of this project');
+        $answer = $this->own($project, $nothing, static function (array $roster) use ($project, $userId, $nothing): array {
+            $held = $roster['members'][$userId]['role'] ?? null;
+            if ($held === null) {
+                return [null, [], $nothing];
+            }
+            if ($held === Roles::OWNER) {
+                return self::refused(400, 'member.owner_immutable', 'The owner cannot leave the project — transfer ownership first (or delete the project)');
+            }
+            unset($roster['members'][$userId]);
+            return [$roster, [], self::said(200, 'operation.success', 'You left the project', ['project' => $project, 'left' => true])];
+        });
+        if ($answer['status'] === 200) {
+            ($this->record)('left_project', $project, $userId);
+        }
+        return $answer;
+    }
+
+    /**
+     * Asks to join a project that is open to it, for the lowest role: whoever asks sets no terms, and says in their note what they hope for.
+     *
+     * A project that is closed and one that isn't there answer the same. What
+     * the caller is told before that is theirs already: that they belong to
+     * it, are invited, asked, or have a notice of a refusal or a removal
+     * there, which they dismiss before they ask again. A proposal about them
+     * is not: a closed project says nothing of it, and in an open one their
+     * own request takes its place.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function requestToJoin(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $note = self::note($fields['note'] ?? null);
+        if ($note === null) {
+            return self::noteMissing('project and note are required — a join request always carries its reason');
+        }
+        // Read before the roster's lock is taken: a person's side may have to finish a change of that very roster.
+        $notices = $this->memberships->person($userId)['notices'][$project] ?? [];
+        if (isset($notices['refused']) || isset($notices['removed'])) {
+            return self::said(409, 'request.notice_pending', 'A notice for this project still waits for you — dismiss it before you ask again');
+        }
+        $closed = self::said(404, 'join.unavailable', 'This project does not accept join requests');
+        return $this->own($project, $closed, function (array $roster) use ($project, $note, $userId, $closed): array {
+            if (isset($roster['members'][$userId])) {
+                return self::refused(409, 'member.already_exists', 'You are already a member of this project');
+            }
+            $waiting = $roster['invitations'][$userId] ?? null;
+            if (($waiting['direction'] ?? null) === 'invite') {
+                return self::refused(409, 'invitation.already_pending', 'You already have a pending invitation for this project — accept or decline it instead');
+            }
+            if (($waiting['by'] ?? null) === $userId) {
+                return self::refused(409, 'request.already_pending', 'You already have a pending join request for this project — withdraw it to re-ask');
+            }
+            if (($roster['join_policy'] ?? 'closed') !== 'open') {
+                return [null, [], $closed];
+            }
+            if (!($this->isAccount)($userId)) {
+                // Deleted since the request was recognized: nothing is left for somebody who is nobody.
+                return self::refused(404, 'user.not_found', 'Your account no longer exists');
+            }
+            $today = $this->today();
+            $roster['invitations'][$userId] = ['role' => Roles::lowest(), 'direction' => 'request', 'by' => $userId, 'at' => $today, 'note' => $note];
+            return [$roster, [], self::said(201, 'resource.created', 'Join request sent — somebody who manages the project\'s members will answer it', ['project' => $project, 'role' => Roles::lowest(), 'requested' => true, 'at' => $today])];
+        });
+    }
+
+    /**
+     * Takes back what the caller asked for: their own request to join or, with a user id, their proposal of that person. Nobody is left a notice.
+     *
+     * Somebody proposed by another who tries it is answered as if nothing were there: they were told of no proposal.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function withdrawRequest(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $target = $fields['user_id'] ?? $userId;
+        $nothing = self::said(404, 'request.not_found', 'No join request of yours on this project');
+        return $this->own($project, $nothing, static function (array $roster) use ($project, $target, $userId, $nothing): array {
+            $waiting = $roster['invitations'][$target] ?? null;
+            if (($waiting['direction'] ?? null) !== 'request' || $waiting['by'] !== $userId) {
+                return [null, [], $nothing];
+            }
+            unset($roster['invitations'][$target]);
+            return [$roster, [], self::said(200, 'operation.success', 'Join request withdrawn', ['project' => $project, 'user_id' => $target, 'withdrawn' => true])];
+        });
+    }
+
+    /**
+     * Takes away notices of the caller's about a project: the one of the kind named or, with none named, every one. Where they stand in the project never moves.
+     *
+     * Of refused proposals there is a notice for each person proposed, so one
+     * is named with that person's id: without it, a notice the caller has not
+     * seen yet could go with the one they read.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function dismissNotice(array $fields, string $userId): array
+    {
+        $project = $fields['project'];
+        $kind = ($fields['notice'] ?? '') === '' ? null : $fields['notice'];
+        $proposed = $fields['user_id'] ?? null;
+        $kinds = [...Memberships::OUTSIDE, Memberships::APPROVED, Memberships::ROLE_CHANGED, Memberships::PROPOSAL_REFUSED];
+        if ($kind !== null && !in_array($kind, $kinds, true)) {
+            return self::said(400, 'validation.invalid_format', 'notice must be one of: ' . implode(', ', $kinds), errors: [self::error('notice', 'validation.invalid_value', 'Unknown notice')]);
+        }
+        if ($kind === Memberships::PROPOSAL_REFUSED && $proposed === null) {
+            return self::said(400, 'validation.missing_field', 'user_id is required with this notice: whose proposal was refused', errors: [self::error('user_id', 'validation.required', 'Required field')]);
+        }
+        if ($kind !== Memberships::PROPOSAL_REFUSED && $proposed !== null) {
+            return self::said(400, 'validation.invalid_format', 'user_id goes with the notice ' . Memberships::PROPOSAL_REFUSED . ' alone', errors: [self::error('user_id', 'validation.invalid_value', 'Not taken with this notice')]);
+        }
+        $key = $proposed === null ? $kind : Memberships::refusedProposal($proposed);
+        return $this->memberships->mine($userId, static function (array $person) use ($project, $key): array {
+            $held = $person['notices'][$project] ?? null;
+            if (!is_array($held)) {
+                $status = $person['projects'][$project]['status'] ?? null;
+                return [null, $status === null
+                    ? self::said(404, 'notice.not_found', 'No notice for this project')
+                    : self::said(400, 'notice.not_dismissable', 'Only a notice can be dismissed — end a membership by leaving the project, and a pending invitation by declining it', ['status' => $status])];
+            }
+            $gone = $key === null ? $held : array_intersect_key($held, [$key => true]);
+            if ($gone === []) {
+                return [null, self::said(404, 'notice.not_found', 'No notice for this project')];
+            }
+            $person['notices'][$project] = array_diff_key($held, $gone);
+            if ($person['notices'][$project] === []) {
+                unset($person['notices'][$project]);
+            }
+            $kinds = array_map(static fn (int|string $key): string => Memberships::proposedIn((string) $key) === null ? (string) $key : Memberships::PROPOSAL_REFUSED, array_keys($gone));
+            return [$person, self::said(200, 'operation.success', 'Notice dismissed', ['project' => $project, 'dismissed' => true, 'notices' => array_values(array_unique($kinds))])];
+        });
+    }
+
+    // ---- What a person's own side shares --------------------------------------------------------------------------------------
+
+    /**
+     * Makes a person's own change of a project's roster, and answers them the same nothing for a project that isn't there, for one whose roster is wrong and for one that holds nothing of theirs: so that nobody learns here which ids are projects.
+     *
+     * @param array<string, mixed> $nothing the answer
+     * @param Closure(array<string, mixed>): array{0: ?array<string, mixed>, 1: array<array-key, array<string, array<string, mixed>|null>>, 2: array<string, mixed>} $rules
+     * @return array<string, mixed>
+     */
+    private function own(string $project, array $nothing, Closure $rules): array
+    {
+        try {
+            return $this->memberships->change($project, $rules);
+        } catch (MembershipsFault $fault) {
+            if ($fault->kind !== MembershipsFault::MISSING && $fault->kind !== MembershipsFault::WRONG) {
+                throw $fault;
+            }
+            return $nothing;
+        }
+    }
+
+    /**
+     * Returns the projects a person belongs to, by id, each with the role their request counts with there.
+     *
+     * @return array<string, string>
+     */
+    private function belongsTo(string $userId): array
+    {
+        $projects = [];
+        $standing = $this->memberships->person($userId)['projects'];
+        foreach ($this->memberships->belongsTo($userId) as $project) {
+            $role = ($this->counted)($userId, $project, $standing[$project]['role'] ?? null);
+            if ($role !== null) {
+                $projects[$project] = $role;
+            }
+        }
+        return $projects;
+    }
+
+    /**
+     * Returns who waits in a project, by user id; nobody for one that has no roster, or whose roster is wrong.
+     *
+     * @return array<array-key, array<string, mixed>>
+     */
+    private function waitingIn(string $project): array
+    {
+        try {
+            return $this->memberships->roster($project)['invitations'] ?? [];
+        } catch (MembershipsFault) {
+            return [];
+        }
+    }
+
+    /**
+     * Returns the notices that wait for a person, as rows, the people they name by their ids alone; one edited by hand into something that can't be shown is left out.
+     *
+     * @param array<string, mixed> $person
+     * @return list<array<string, mixed>>
+     */
+    private static function noticesOf(array $person): array
+    {
+        $rows = [];
+        foreach ($person['notices'] as $project => $held) {
+            $project = (string) $project;
+            $held = array_filter(is_array($held) ? $held : [], is_array(...));
+            foreach (Memberships::OUTSIDE as $kind) {
+                if (isset($held[$kind])) {
+                    $name = $held[$kind]['name'] ?? null;
+                    $rows[] = ['project' => $project, 'project_name' => is_string($name) ? $name : $project, 'status' => $kind, 'at' => $held[$kind]['at'] ?? null] + self::noted($held[$kind]['note'] ?? null);
+                }
+            }
+            $approved = $held[Memberships::APPROVED] ?? null;
+            if ($approved !== null) {
+                $rows[] = ['project' => $project, 'status' => Memberships::APPROVED, 'role' => $approved['role'] ?? null, 'at' => $approved['at'] ?? null];
+            }
+            ['from' => $from, 'to' => $to, 'by' => $by, 'at' => $at] = ($held[Memberships::ROLE_CHANGED] ?? []) + ['from' => null, 'to' => null, 'by' => null, 'at' => null];
+            if (is_string($from) && is_string($to) && is_string($by) && is_string($at) && Roles::rank($from) > 0 && Roles::rank($to) > 0) {
+                $rows[] = ['project' => $project, 'status' => Memberships::ROLE_CHANGED, 'from' => $from, 'to' => $to, 'by' => $by, 'at' => $at];
+            }
+            foreach ($held as $key => $refused) {
+                $proposed = Memberships::proposedIn((string) $key);
+                if ($proposed !== null) {
+                    $rows[] = ['project' => $project, 'status' => Memberships::PROPOSAL_REFUSED, 'user' => $proposed, 'at' => $refused['at'] ?? null] + self::noted($refused['note'] ?? null);
+                }
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Returns rows with the user ids some of their members hold replaced by the person each is.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $members
+     * @param array<array-key, string> $names
+     * @return list<array<string, mixed>>
+     */
+    private static function withPeople(array $rows, array $members, array $names): array
+    {
+        foreach ($rows as $index => $row) {
+            foreach ($members as $member) {
+                if (isset($row[$member])) {
+                    $rows[$index][$member] = self::person($row[$member], $names);
+                }
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * Returns the answer of a command that lists: each list cut to the page asked for, then what is said of the whole lists.
+     *
+     * @param array<string, mixed> $fields
+     * @param array<string, list<array<string, mixed>>> $lists
+     * @param array<string, mixed> $whole
+     * @return array<string, mixed>
+     */
+    private static function paged(array $fields, string $message, array $lists, array $whole): array
+    {
+        return self::limitRefused($fields) ?? self::said(200, 'operation.success', $message, array_map(static fn (array $rows): array => self::page($fields, $rows), $lists) + $whole);
+    }
+
     // ---- What the rules share -------------------------------------------------------------------------------------------------
+
+    /**
+     * Returns the refusal of a page no row can be in, or null for any other.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>|null
+     */
+    private static function limitRefused(array $fields): ?array
+    {
+        return ($fields['limit'] ?? 1) >= 1 ? null
+            : self::said(400, 'validation.invalid_format', 'limit must be at least 1', errors: [self::error('limit', 'validation.invalid_value', 'Must be at least 1')]);
+    }
+
+    /**
+     * Returns the rows of the page asked for: all of them when none is.
+     *
+     * @param array<string, mixed> $fields
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function page(array $fields, array $rows): array
+    {
+        return array_slice($rows, $fields['start'] ?? 0, $fields['limit'] ?? null);
+    }
 
     /**
      * Returns the role a person's request counts with in a project, from its roster as it is given; null when they don't belong to it.

@@ -2,8 +2,8 @@
 /**
  * inviteMember Command
  *
- * Offers somebody a place in the project. They belong to it once they accept,
- * from My memberships: an invitation that waits gives access to nothing.
+ * Offers somebody a place in the project. They belong to it once they accept
+ * (acceptInvitation): an invitation that waits gives access to nothing.
  *
  * The person is named by their user id alone, which the panel's lookup finds
  * from their display name. The role offered is strictly below the caller's own,

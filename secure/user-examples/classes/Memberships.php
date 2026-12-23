@@ -68,6 +68,9 @@ final class Memberships
     /** The notice that somebody else changed a person's role: it goes with the membership. */
     public const ROLE_CHANGED = 'role_changed';
 
+    /** The notice that a proposal a person made was refused, with the reason: it goes with the membership. There is one for each person proposed, kept under the key refusedProposal() gives. */
+    public const PROPOSAL_REFUSED = 'proposal_refused';
+
     /** Whether anybody may ask to join: the two answers. A roster that says nothing is closed. */
     public const JOIN_POLICIES = ['closed', 'open'];
 
@@ -209,6 +212,10 @@ final class Memberships
      * it away; and their own answer, which is returned. Whom the change concerns is found by comparing the two
      * rosters: the rules don't say. A member the rules add joins today.
      *
+     * A person is kept one notice of a kind about a project, the last one; of a
+     * refused proposal, one for each person they had proposed
+     * (refusedProposal()).
+     *
      * @template T
      * @param Closure(array<string, mixed>): array{0: ?array<string, mixed>, 1: array<array-key, array<string, array<string, mixed>|null>>, 2: T} $rules
      * @return T
@@ -272,6 +279,22 @@ final class Memberships
             }
             $this->write($project, $before, null, $notices, $left);
         });
+    }
+
+    /**
+     * Returns the key a refused proposal's notice is kept under, in the place of a kind: the kind, with the id of the person proposed.
+     */
+    public static function refusedProposal(string $proposed): string
+    {
+        return self::PROPOSAL_REFUSED . ':' . $proposed;
+    }
+
+    /**
+     * Returns whom a notice's key says was proposed, or null for a notice of any other kind.
+     */
+    public static function proposedIn(string $key): ?string
+    {
+        return str_starts_with($key, self::PROPOSAL_REFUSED . ':') ? substr($key, strlen(self::PROPOSAL_REFUSED) + 1) : null;
     }
 
     // ---- A person's side ----------------------------------------------------------------------------------------------------
@@ -373,8 +396,8 @@ final class Memberships
      *
      * @param array<string, mixed>|null $before the roster as it is, null for a project created
      * @param array<string, mixed>|null $after the roster to write, null for a project deleted
-     * @param array<array-key, array<string, array<string, mixed>|null>> $notices each person's, by kind
-     * @param array<array-key, array<string, mixed>> $left whom an earlier change could not reach (finish()): they are announced again with this one
+     * @param array<array-key, array<string, array<string, mixed>|null>> $notices each person's, by kind (change())
+     * @param array<array-key, array<string, mixed>> $left whom an earlier change could not reach (finish()): they are announced again with this one, what they are owed apart from its own notices, since it is owed whether or not this one is made
      * @throws MembershipsFault when the change was not made
      */
     private function write(string $project, ?array $before, ?array $after, array $notices, array $left): void
@@ -403,7 +426,7 @@ final class Memberships
             }
         }
         foreach ($notices as $userId => $owed) {
-            $people[$userId] = ['notices' => $owed + ($people[$userId]['notices'] ?? [])];
+            $people[$userId] = ['notices' => $owed] + ($people[$userId] ?? []);
         }
         // Encoded before anything is written: a text JSON can't hold leaves every file as it was.
         $text = $after === null ? null : $this->encoded(self::rosterStored(['version' => $version] + $after));
@@ -452,7 +475,13 @@ final class Memberships
      * from being made: the unfinished file then names them alone, and what
      * they are owed is returned.
      *
-     * @return array<array-key, array<string, mixed>> those it could not reach, each with the notices they are owed; nobody when it is finished
+     * The notices a change leaves are under `notices`, and count only once its
+     * version is reached. Those of a change that was made are under `due` from
+     * the moment they could not be left: a later change of the same project,
+     * made or not, takes nothing from them. Those of a change that was not
+     * made are owed to nobody.
+     *
+     * @return array<array-key, array<string, mixed>> those it could not reach, each with the notices they are due; nobody when it is finished
      * @throws RuntimeException when the roster or the unfinished file can't be read, or the latter can't be changed
      */
     private function finish(string $project): array
@@ -471,8 +500,14 @@ final class Memberships
             if (!People::isUserId($userId)) {
                 continue;
             }
+            $earlier = is_array($owed['due'] ?? null) ? $owed['due'] : [];
+            $due = ($happened && is_array($owed['notices'] ?? null) ? $owed['notices'] : []) + $earlier;
+            if (is_array($due[self::ROLE_CHANGED] ?? null) && isset($earlier[self::ROLE_CHANGED]['from'])) {
+                // Two changes of their role that reach them together are told as one, from the role they last knew.
+                $due[self::ROLE_CHANGED]['from'] = $earlier[self::ROLE_CHANGED]['from'];
+            }
             try {
-                $this->personChanged($userId, function (array $person) use ($userId, $project, $roster, $happened, $owed): array {
+                $this->personChanged($userId, function (array $person) use ($userId, $project, $roster, $due): array {
                     // The role their file gives them: a person's entry and their notices are written together, so a file that
                     // holds the role a notice tells of holds that notice too, or they dismissed it since.
                     $known = $person['projects'][$project]['role'] ?? null;
@@ -481,7 +516,7 @@ final class Memberships
                         $person['stars'] = array_values(array_diff($person['stars'], [$project]));
                         $person['selected'] = $person['selected'] === $project ? null : $person['selected'];
                     }
-                    foreach ($happened && is_array($owed['notices'] ?? null) ? $owed['notices'] : [] as $kind => $fields) {
+                    foreach ($due as $kind => $fields) {
                         if ($kind !== self::ROLE_CHANGED || $fields === null || $known !== ($fields['to'] ?? null)) {
                             $person = self::noted($person, $project, (string) $kind, is_array($fields) ? $fields : null);
                         }
@@ -490,7 +525,7 @@ final class Memberships
                 });
             } catch (RuntimeException) {
                 // Its line is in PHP's error log.
-                $left[$userId] = $owed;
+                $left[$userId] = $due === [] ? [] : ['due' => $due];
             }
             ($this->reached)('told_one');
         }
@@ -618,8 +653,13 @@ final class Memberships
         } else {
             $person['projects'][$project] = $standing;
         }
-        $gone = [...($standing === null ? [] : self::OUTSIDE), ...(($standing['status'] ?? null) === 'member' ? [] : [self::APPROVED, self::ROLE_CHANGED])];
-        $person['notices'][$project] = array_diff_key(is_array($person['notices'][$project] ?? null) ? $person['notices'][$project] : [], array_flip($gone));
+        $outside = $standing === null;
+        $member = ($standing['status'] ?? null) === 'member';
+        $person['notices'][$project] = array_filter(
+            is_array($person['notices'][$project] ?? null) ? $person['notices'][$project] : [],
+            static fn (int|string $kind): bool => in_array($kind, self::OUTSIDE, true) ? $outside : $member,
+            ARRAY_FILTER_USE_KEY
+        );
         if ($person['notices'][$project] === []) {
             unset($person['notices'][$project]);
         }

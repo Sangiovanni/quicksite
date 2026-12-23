@@ -1195,6 +1195,7 @@ const QS_WRITE_RATE_READ_CATEGORIES = ['content.read', 'config.read'];
 const QS_WRITE_RATE_READ_COMMANDS = [
     'listBackups', 'downloadExport', 'downloadBuild', 'getCommandHistory', 'listMembers',
     'getProjectRoster', 'listProjects', 'getLanguageList', 'listSiteTemplates',
+    'listMyMemberships', 'listMyInvitations', 'listMyProposals',
 ];
 
 /** Every command the write rate never counts, sorted. */

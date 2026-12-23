@@ -547,8 +547,8 @@ const QuickSiteAdmin = {
     /**
      * Change which project this user's panel edits - delegates to QuickSiteAPI.
      *
-     * NOT a command: the command surface is a CLI for developing a project, and
-     * which project somebody has open is theirs. It goes to the account door
+     * NOT a command: which project somebody has open is theirs, and changes
+     * nothing of the project. It goes to the account door
      * (selectProject), and resolves with the same {ok, status, data} shape
      * apiRequest uses: a caller branches on res.ok and says a refusal with
      * QuickSiteAPI.doorSays(res).
@@ -562,8 +562,8 @@ const QuickSiteAdmin = {
     /**
      * Call the account endpoint - delegates to QuickSiteAPI.
      *
-     * NOT commands: account self-service, membership self-service and the two
-     * directory lookups go to /admin/self, and resolve with the same
+     * NOT commands: an account's storage total, its contacts and the lookup of
+     * a person go to /admin/self, and resolve with the same
      * {ok, status, data} shape apiRequest uses, so every caller branches on
      * res.ok exactly as before.
      *

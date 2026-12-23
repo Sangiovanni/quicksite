@@ -2,38 +2,29 @@
 /**
  * Admin Panel Self-Service Endpoint
  *
- * The caller's own footprint, their own project ACCESS, and the directory
- * lookup those flows need. By design the command surface is a CLI
- * for DEVELOPING a project and the panel is a tool that USES it; none of this is
- * project development, so none of it is a command. (Signing in and out, a
- * password change and an account's deletion are operations of the user
- * interface, answered at the account door, /management/account/<name>.)
+ * The caller's own footprint, their contacts, and the directory lookup the
+ * Members page invites with. None of it is about a project, so none of it is a
+ * command. (Signing in and out, a password change and an account's deletion are
+ * operations of the user interface, answered at the account door,
+ * /management/account/<name>; what a person does about their own memberships is
+ * commands, which the user interface answers too.)
  *
  * WHY ITS OWN FILE. /admin/api is read-only by contract — its arms exist to give
- * a form its options. Account and membership are not that: they are operations
- * on the caller's identity and their access to projects. A second concern gets
- * a second door rather than being folded into a surface whose contract it would
- * break. (Which project the panel has open, the stars and the menu chosen are
- * the person's own, kept by the user interface and written at the account
- * door.)
+ * a form its options. The contacts are not that: they are the person's to
+ * change. A second concern gets a second door rather than being folded into a
+ * surface whose contract it would break. (Which project the panel has open, the
+ * stars and the menu chosen are the person's own, kept by the user interface and
+ * written at the account door.)
  *
  * ROUTES — reads are GET, writes are POST, and the method is enforced per route.
  * A write reachable by GET is a write a link or a prefetch could make, so the
  * table below is the gate, not documentation.
  *
  *   GET  /admin/self/space-usage[?refresh=1]  owner-wide disk footprint
- *   GET  /admin/self/invitations              membership inbox
- *   GET  /admin/self/proposals                the caller's outgoing proposals
  *   GET  /admin/self/contacts                 people the caller has worked with
  *   POST /admin/self/find-user                {"name": "<display name>"}
  *   POST /admin/self/add-contact              {"user_id","name"}
  *   POST /admin/self/remove-contact           {"user_id"}
- *   POST /admin/self/accept-invitation        {"project"}
- *   POST /admin/self/decline-invitation       {"project"}
- *   POST /admin/self/leave-project            {"project"}
- *   POST /admin/self/dismiss-notice           {"project","notice"?}
- *   POST /admin/self/request-to-join          {"project","note"}
- *   POST /admin/self/withdraw-request         {"project","user_id"?}
  *
  * AUTH is the shared admin gate (qs_admin_json_boot): a request a page of another
  * site sent is refused, then the session cookie AND the per-session token as
@@ -42,9 +33,7 @@
  *
  * AUTHORIZATION BEYOND THAT is inside each handler. Nothing here is a command, so
  * the access check is asked about none of it: a route acts on the caller's own
- * entries alone, and its handler checks them (the project id's shape, the entry
- * being the caller's own, an invitation's authority still standing when it is
- * accepted).
+ * entries alone.
  */
 
 require_once __DIR__ . '/../../init.php';
@@ -74,18 +63,10 @@ $key = array_shift($parts) ?? '';
 // not declare, so a mistyped method fails loudly instead of being interpreted.
 const QS_SELF_ROUTE_METHODS = [
     'space-usage'        => 'GET',
-    'invitations'        => 'GET',
-    'proposals'          => 'GET',
     'contacts'           => 'GET',
     'find-user'          => 'POST',
     'add-contact'        => 'POST',
     'remove-contact'     => 'POST',
-    'accept-invitation'  => 'POST',
-    'decline-invitation' => 'POST',
-    'leave-project'      => 'POST',
-    'dismiss-notice'     => 'POST',
-    'request-to-join'    => 'POST',
-    'withdraw-request'   => 'POST',
 ];
 
 if (!isset(QS_SELF_ROUTE_METHODS[$key])) {
@@ -117,23 +98,12 @@ if (!is_array($body)) {
 }
 
 require_once SECURE_FOLDER_PATH . '/admin/functions/accountSelf.php';
-require_once SECURE_FOLDER_PATH . '/admin/functions/membershipSelf.php';
 require_once SECURE_FOLDER_PATH . '/admin/functions/directory.php';
 require_once SECURE_FOLDER_PATH . '/admin/functions/contacts.php';
 
 switch ($key) {
     // ---- account ------------------------------------------------------
     case 'space-usage':        qs_account_space_usage($body)->send();         break;
-
-    // ---- membership ---------------------------------------------------
-    case 'invitations':        qs_membership_list_invitations()->send();      break;
-    case 'proposals':          qs_membership_list_proposals()->send();        break;
-    case 'accept-invitation':  qs_membership_accept($body)->send();           break;
-    case 'decline-invitation': qs_membership_decline($body)->send();          break;
-    case 'leave-project':      qs_membership_leave($body)->send();            break;
-    case 'dismiss-notice':     qs_membership_dismiss_notice($body)->send();   break;
-    case 'request-to-join':    qs_membership_request_join($body)->send();     break;
-    case 'withdraw-request':   qs_membership_withdraw_request($body)->send(); break;
 
     // ---- directory ----------------------------------------------------
     case 'find-user':          qs_directory_find_user($body)->send();         break;

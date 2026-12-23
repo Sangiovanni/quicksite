@@ -466,7 +466,9 @@
             "leaveBtn": "Quitter",
             "leaveTitle": "Quitter le projet",
             "leaveConfirm": "Vous êtes sur le point de quitter {project}. Il faudra une nouvelle invitation pour revenir.",
-            "leftMsg": "Vous avez quitté le projet"
+            "leftMsg": "Vous avez quitté le projet",
+            "ownerCannotLeave": "Le propriétaire ne peut pas quitter le projet. Transférez d'abord la propriété, ou supprimez le projet.",
+            "notMember": "Vous n'êtes plus membre de ce projet."
         },
         "inbox": {
             "title": "Invitations reçues",
@@ -492,7 +494,7 @@
         },
         "proposals": {
             "title": "Mes propositions",
-            "hint": "Les personnes pour qui vous vous êtes porté garant sur vos projets. Une proposition qui disparaît sans adhésion a été refusée, ou la personne a répondu.",
+            "hint": "Les personnes pour qui vous vous êtes porté garant sur vos projets. Si une proposition est refusée, un avis ci-dessous dit pourquoi.",
             "empty": "Aucune proposition en cours.",
             "for": "pour {project}",
             "pendingValidation": "en attente de validation",
@@ -514,7 +516,9 @@
             "changedBy": "Modifié par {name}",
             "reason": "Motif\u00a0:",
             "roleChange": "de {from} à {to}",
-            "approvedRole": "avec le rôle {role}"
+            "approvedRole": "avec le rôle {role}",
+            "statusProposalRefused": "Proposition refusée",
+            "proposed": "Vous aviez proposé {name}."
         },
         "request": {
             "title": "Demander à rejoindre un projet",
@@ -524,11 +528,9 @@
             "submit": "Envoyer la demande",
             "sentMsg": "Demande envoyée",
             "noteRequired": "La note est obligatoire — dites pourquoi vous voulez rejoindre ce projet.",
-            "errUnavailable": "Ce projet n'accepte pas les demandes d'adhésion (ou n'existe pas).",
             "errAlreadyMember": "Vous êtes déjà membre de ce projet.",
-            "errAlreadyInvited": "Vous avez déjà une invitation en attente ici — acceptez-la ou refusez-la ci-dessus.",
-            "errAlreadyRequested": "Vous avez déjà demandé — retirez la demande ci-dessus pour redemander.",
-            "errNoticePending": "Un avis pour ce projet est encore dans votre boîte — effacez-le d'abord."
+            "errAlreadyInvited": "Vous avez déjà une invitation pour ce projet. Acceptez-la ou refusez-la plutôt.",
+            "errNoId": "Ce n'est pas un identifiant de projet\u00a0: tapez le code affiché après # dans le nom du projet."
         }
     },
     "members": {
@@ -570,8 +572,12 @@
             "convertedMsg": "Proposition approuvée — invitation envoyée, en attente de réponse",
             "denyTitle": "Refuser cette demande — {name}",
             "denyNoteLabel": "Motif (requis — montré au demandeur)",
+            "denyProposalTitle": "Refuser cette proposition — {name}",
+            "denyProposalNoteLabel": "Motif (requis — montré à {sponsor}, qui a fait la proposition\u00a0; {name} n'en saura rien)",
+            "denyProposalNoteNobody": "Motif (requis — la personne qui a fait cette proposition a quitté le projet\u00a0: personne n'est prévenu)",
             "denyNoteRequired": "Le motif du refus est obligatoire.",
             "deniedMsg": "Demande refusée",
+            "deniedProposalMsg": "Proposition refusée",
             "cancelledMsg": "Invitation annulée",
             "elsewhereTitle": "Des demandes d'adhésion attendent dans vos autres projets",
             "elsewhereSwitch": "Passer à ce projet",
@@ -1539,11 +1545,21 @@
         },
         "invitation": {
             "not_found": "Cette invitation n'est plus en attente. Elle a reçu une réponse ou a été annulée.",
-            "already_pending": "Une invitation, une demande ou une proposition est déjà en attente pour cette personne dans ce projet."
+            "already_pending": "Une invitation, une demande ou une proposition est déjà en attente pour cette personne dans ce projet.",
+            "void": "Cette invitation n'est plus valable\u00a0: la personne qui l'a envoyée ne peut plus proposer ce rôle. Elle a été retirée."
         },
         "request": {
             "not_found": "Cette demande n'est plus en attente. Elle a reçu une réponse ou a été retirée.",
+            "already_pending": "Vous avez déjà une demande en attente pour ce projet. Retirez-la pour redemander.",
+            "notice_pending": "Un avis sur ce projet vous attend encore. Effacez-le avant de redemander.",
             "void": "Cette demande n'est plus valable\u00a0: le compte n'existe plus, ou la personne qui l'a proposée a quitté le projet. Elle a été retirée."
+        },
+        "join": {
+            "unavailable": "Ce projet n'accepte pas les demandes d'adhésion, ou n'existe pas."
+        },
+        "notice": {
+            "not_found": "Cet avis n'est plus là.",
+            "not_dismissable": "Seul un avis peut être effacé."
         },
         "validation": {
             "missing_field": "Un champ obligatoire est vide.",
@@ -3120,6 +3136,10 @@
         "aiToolsEffectSetsKeysLine": "Définit ou efface les clés du projet pour un fournisseur de connexion",
         "aiToolsEffectRegenerates": "Régénère",
         "aiToolsEffectRegeneratesLine": "Réécrit la bannière de cookies et sa fenêtre, par-dessus l'existant",
+        "aiToolsEffectLeaves": "Quitte",
+        "aiToolsEffectLeavesLine": "Quitte un projet",
+        "aiToolsEffectDeclines": "Refuse",
+        "aiToolsEffectDeclinesLine": "Refuse une invitation",
         "aiToolsEffectDeletes": "Supprime",
         "aiToolsEffectMore": "{items} et {n} autres",
         "aiToolsExchangeFor": "Échange IA — {name}",
@@ -5693,43 +5713,11 @@
         "common": {
             "authRequired": "Authentification requise",
             "requiredField": "Champ requis",
-            "projectRequired": "Le paramètre project est requis",
             "invalidProject": "Identifiant de projet invalide",
-            "notMember": "Vous n'êtes pas membre de ce projet",
             "nameRequired": "Le paramètre name est requis"
         },
         "account": {
             "spaceUsageRetrieved": "Espace utilisé par le propriétaire récupéré avec succès"
-        },
-        "membership": {
-            "invitationsListed": "Invitations listées avec succès",
-            "noInvitation": "Aucune invitation en attente pour vous sur ce projet",
-            "invitationVoid": "Cette invitation n'est plus valide (la personne qui l'a envoyée n'a plus l'autorité qui permettait de l'offrir)",
-            "alreadyMember": "Vous êtes déjà membre de ce projet",
-            "invitationAccepted": "Invitation acceptée — bienvenue à bord",
-            "invitationDeclined": "Invitation refusée",
-            "ownerCannotLeave": "Le propriétaire ne peut pas quitter le projet — transférez d'abord la propriété (ou supprimez le projet)",
-            "leftProject": "Vous avez quitté le projet",
-            "noticeKinds": "Le paramètre notice doit valoir l'une de ces valeurs\u00a0: {kinds}",
-            "unknownNotice": "Avis inconnu",
-            "noNotice": "Aucun avis pour ce projet",
-            "notDismissable": "Seul un avis peut être effacé — une adhésion prend fin quand vous quittez le projet, et une invitation en attente quand vous la refusez",
-            "dismissalNotSaved": "Impossible d'enregistrer l'effacement de l'avis",
-            "noticeDismissed": "Avis effacé",
-            "noteNotUtf8": "La note n'est pas un texte UTF-8 valide",
-            "mustBeUtf8": "Doit être un texte UTF-8 valide",
-            "requestFieldsRequired": "Les paramètres project et note sont requis — une demande d'adhésion porte toujours son motif",
-            "noticeWaiting": "Un avis pour ce projet est encore dans votre boîte de réception — effacez-le sur la page Mes adhésions avant de redemander",
-            "joinUnavailable": "Ce projet n'accepte pas les demandes d'adhésion",
-            "invitationWaiting": "Vous avez déjà une invitation en attente pour ce projet — acceptez-la ou refusez-la plutôt",
-            "requestWaiting": "Vous avez déjà une demande d'adhésion en attente pour ce projet — retirez-la pour redemander",
-            "requestSent": "Demande d'adhésion envoyée — quelqu'un qui gère les membres du projet y répondra",
-            "noRequest": "Vous n'avez aucune demande d'adhésion sur ce projet",
-            "requestWithdrawn": "Demande d'adhésion retirée",
-            "proposalsListed": "Propositions listées avec succès",
-            "rosterUnsound": "Le fichier des membres du projet est absent ou incohérent\u00a0; opération refusée",
-            "valueUnencodable": "Une valeur envoyée n'a pas pu être enregistrée\u00a0; vérifiez l'encodage du texte",
-            "changeNotSaved": "Impossible d'enregistrer la modification de l'adhésion"
         },
         "contacts": {
             "listed": "Contacts listés avec succès",

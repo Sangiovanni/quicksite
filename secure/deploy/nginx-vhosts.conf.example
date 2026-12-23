@@ -61,7 +61,7 @@
 # front of the RIGHT one:
 #
 #   /admin/api/    -> public/admin/api/index.php    panel AJAX helper
-#   /admin/self/   -> public/admin/self/index.php   the account + memberships
+#   /admin/self/   -> public/admin/self/index.php   the account's total + contacts
 #   /management/   -> public/management/index.php   the command API
 #   /admin/        -> public/admin/index.php        the admin panel
 #   /p/            -> public/p/index.php            the project renderer
@@ -71,7 +71,7 @@
 # /admin/self/… alike and hands those requests to the PANEL's front controller.
 # The panel has no page by either name, so it answers its HTML 404 to a caller
 # that is parsing JSON — and the visible result is that the panel's forms lose
-# their options and My Memberships stops working while every ordinary panel page
+# their options and the storage total stays empty while every ordinary panel page
 # looks fine.
 #
 # The routes setup writes carry all five. You only hit this if you are writing

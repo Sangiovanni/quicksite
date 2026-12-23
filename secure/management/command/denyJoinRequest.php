@@ -7,7 +7,7 @@
  *
  * A person who asked is left a notice with the reason, by the project's id: they
  * were never shown its name. A person who was proposed was told of nothing, and
- * still isn't.
+ * still isn't: whoever proposed them is left the notice, with the reason.
  *
  * The rules above are the shipped user interface's: a deployer's own may have
  * others.

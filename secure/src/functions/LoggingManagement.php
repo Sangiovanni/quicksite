@@ -35,10 +35,11 @@ if (!defined('LOGS_PATH')) {
  * not filter-dependent (the same fail-closed idiom as surface B's static-file jail).
  *
  * The `_global` bucket is WRITTEN but served to nobody: a global command
- * (creating or importing a project), and a project's deletion, whose own bucket
- * goes with it, belong to no project, and nobody is granted anything over the
- * whole installation. Recording them keeps the trail of projects made and
- * deleted instead of leaving those actions unaudited. The operator's `log-prune` tool
+ * (creating or importing a project, what a person changes of their own
+ * memberships), and a project's deletion, whose own bucket goes with it, belong
+ * to no project, and nobody is granted anything over the whole installation.
+ * Recording them keeps the trail of projects made and deleted, and of who joined
+ * and left, instead of leaving those actions unaudited. The operator's `log-prune` tool
  * (secure/tools/) removes its days, and every project's, past an age; see
  * docs/COMMAND_API.md (The `_global` bucket).
  *
@@ -169,9 +170,12 @@ const QS_LOG_ADDRESS_PARAMETERS = [
  * holds the server's filesystem. That makes it worth writing for something an
  * operator would go looking for, and worth not writing for a poll.
  *
- * WHAT STAYS: THE PROJECT LIFECYCLE, AND THE REFUSALS NO PROJECT CAN HOLD. `_global`
+ * WHAT STAYS: THE PROJECT LIFECYCLE, WHAT A PERSON CHANGES OF THEIR OWN MEMBERSHIPS, AND THE
+ * REFUSALS NO PROJECT CAN HOLD. `_global`
  * collects createProject, importProject, and deleteProject rerouted here by
- * writeLogEntry when the project's own directory is already gone; and the 403 of
+ * writeLogEntry when the project's own directory is already gone; what somebody
+ * did who belongs to no project yet, or no more: an invitation answered, a request
+ * to join, a project left; and the 403 of
  * a command asked for a project that does not exist, or of creating one. Those
  * have nowhere else to live. "Who deleted this project, and when" is exactly the
  * question the bucket should still be able to answer, so lifecycle events are
@@ -181,6 +185,7 @@ const QS_LOG_SKIP_GLOBAL_COMMANDS = [
     'listProjects',
     'help',
     'getLanguageList', 'listSiteTemplates',
+    'listMyMemberships', 'listMyInvitations', 'listMyProposals',
 ];
 
 /**

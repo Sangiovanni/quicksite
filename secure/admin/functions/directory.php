@@ -2,9 +2,8 @@
 /**
  * The directory lookup — who exists.
  *
- * NOT a command. The command surface is a CLI for DEVELOPING A PROJECT; looking
- * a person up in order to invite them is about the INSTALLATION rather than
- * about any project's content, so it lives here and is served by /admin/self.
+ * NOT a command. Looking a person up in order to invite them is about the
+ * INSTALLATION and no project, so it lives here and is served by /admin/self.
  *
  * The check before it is that the caller is authenticated, which
  * qs_admin_json_boot() establishes.

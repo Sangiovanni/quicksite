@@ -624,8 +624,9 @@ window.QSNewProject = (function () {
     // ------------------------------------------------------------------
 
     /**
-     * The creation's answer never came: the project may be there. The list of projects says it (findIt()), and the project's
-     * own history that nobody has worked on it since, so that a site somebody is making is never taken for it.
+     * The creation's answer never came: the project may be there. The list of projects says it (findIt()); which of them are
+     * the person's own is asked too, since the page is older than the project. The project's own history says that nobody
+     * has worked on it since, so that a site somebody is making is never taken for it.
      */
     async function look() {
         showPage('unanswered', el('unanswered-title'));
@@ -636,8 +637,12 @@ window.QSNewProject = (function () {
         // A request cut on its way back may still be at work on the server.
         await new Promise((resolve) => { setTimeout(resolve, 1000); });
         const answer = answerOf(await ask('listProjects'));
-        let found = answer ? findIt(answer.projects) : null;
-        let known = !!answer;
+        // Whose they are is asked after the list, so that it knows every project listed. Where the user interface keeps no
+        // members nobody says it, and a project of the list is taken for the person's own.
+        const mine = answer && QUICKSITE_CONFIG.keepsMembers ? answerOf(await ask('listMyMemberships')) : null;
+        const owned = mine && (mine.memberships || []).filter((m) => m.is_owner).map((m) => m.project);
+        let known = !!answer && (!!owned || !QUICKSITE_CONFIG.keepsMembers);
+        let found = known ? findIt(answer.projects, owned) : null;
         if (found) {
             const history = answerOf(await ask('getCommandHistory', 'GET', null, [], { dates_only: 1 }, { project: found.project }));
             known = !!history;
@@ -658,15 +663,15 @@ window.QSNewProject = (function () {
     }
 
     /**
-     * The project whose creation was not answered, among the list's, or null: one of the name asked for, owned by the person,
-     * that the page does not know, with one page, in the language asked for.
+     * The project whose creation was not answered, among the list's, or null: one of the name asked for, among those the person
+     * owns (`owned`, their ids; null when nobody keeps them), that the page does not know, with one page, in the language asked for.
      */
-    function findIt(projects) {
+    function findIt(projects, owned) {
         const picker = document.getElementById('admin-project-picker');
         const known = new Set(madeHere);
         if (picker) Array.from(picker.options).forEach((o) => known.add(o.value));
         if (QUICKSITE_CONFIG.currentProject) known.add(QUICKSITE_CONFIG.currentProject);
-        const mine = (projects || []).filter((p) => !known.has(p.project) && p.name === job.name && p.is_owner
+        const mine = (projects || []).filter((p) => !known.has(p.project) && p.name === job.name && (!owned || owned.includes(p.project))
             && p.routes_count === 1 && (p.languages || []).length === 1 && (!job.language || p.default_language === job.language));
         mine.sort((a, b) => (a.modified < b.modified ? 1 : -1));
         return mine[0] || null;

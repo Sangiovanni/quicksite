@@ -17775,3 +17775,33 @@ a hash of the path can be guessed offline.
 **Alternatives considered**: The panel asking before each save of a gesture made in the page, which would end editing in place. The bridge grown inside the shared state module, which every tool reads for another purpose. The editor's files moved beside the site's runtime: they are the panel's, and a build carries that folder.
 
 **Source**: the 1.0.0 line. Code: `public/admin/assets/js/core/editor-bridge.js`, `public/admin/assets/js/pages/preview/preview-iframe-inject.js`, `public/admin/assets/js/pages/preview/preview.js` (`pageHello()`, `pageStarted()`, `initPageMessages()`), `secure/src/functions/surfaceB.php` (`QS_SB_EDITOR_FILES`, `qs_surface_b_editor_tags()`), `secure/admin/templates/pages/preview/main-area.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §8.5.
+
+---
+
+### What a person does about their own memberships is nine commands, answered by the user interface (locked 2026-12-23)
+
+**Supersedes** (in part), each keeping its title because the rest of it stands: *The command surface is a project CLI; the panel is a tool that uses it* (locked 2026-09-03), which left joining and leaving a project out of the commands; and *Account and membership self-service get ONE door, and no audit trail* (locked 2026-09-03), whose door served them and whose writes no command log held.
+
+**Decision**: `listMyMemberships`, `listMyInvitations`, `listMyProposals`, `acceptInvitation`, `declineInvitation`, `leaveProject`, `requestToJoin`, `withdrawRequest` and `dismissNotice` are commands of a category of their own, `memberships.own`: global, and open to anybody signed in. They name no project in their address; the project is a field, taken with or without the `#` it is shown with. Each is a row of the member commands' table and one call, and the user interface's `membership()` answers it whole, with no project beside it. The engine checks that the project has the shape of an id, and never whether it exists. The shipped implementation acts on what is the caller's own, answers a project that is not there as one that holds nothing of theirs, and writes an invitation accepted or declined and a project left in the security trail. `listMyMemberships` answers the person's role in each of their projects, how much waits for them, and where somebody waits and they may read who: the panel asks it once a page, and `listProjects` says what the projects are and nothing of the person.
+
+A project's name is answered only for a project the person does not belong to, as it was when the invitation or the notice was written; of their own projects the id alone is said.
+
+**Reasoning**: These acts were decided by code of the panel that read the shipped implementation's files, so an installation that keeps its people elsewhere had a page that spoke of nobody. As rows of the one table they are the user interface's like the others, and a client without the panel can accept the invitation it needs to work. The access check is asked nothing, because whoever is invited or asks belongs to no project yet: what protects a project is that each acts on the caller alone. An engine that said which ids exist would give away what a closed project hides. A name is the engine's to know, and an implementation elsewhere has none but those it was handed.
+
+**Alternatives considered**: operations of the account door (they concern projects, whose commands and help are where a client looks). A grant asked for each (somebody outside a project has none to be asked about). `listProjects` copying the role from the answer (the one place where the engine would read what an implementation answers). A project's current name looked up by the shipped implementation (true here, and a page would then lean on what another implementation cannot do).
+
+**Source**: the design of 2026-12-18 and Sangio's ruling of 2026-12-20 that everything about a person lands behind the interface, in the 1.0.0 line. Code: `secure/src/functions/memberVerbs.php`, `secure/src/classes/user/UserMemberships.php`, `secure/user-examples/classes/MembershipAnswers.php`, `secure/management/config/categories.php`, `secure/admin/AdminRouter.php` (`myMemberships()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3 and §7, [COMMAND_API.md](COMMAND_API.md).
+
+---
+
+### Whoever proposed somebody is told that it was refused, and why (locked 2026-12-23)
+
+**Supersedes**, for a refusal alone, a rule no entry here holds, which `help` and the panel's words stated: whoever made a proposal is told nothing of how it ended. *Two consents, or nothing — the join lane and the proposal lane* (locked 2026-07-17) stands: the person proposed is told nothing.
+
+**Decision**: `denyJoinRequest` on a proposal leaves whoever made it a notice, `proposal_refused`, with the person proposed, the reason and the day. It is part of the refusal: both or neither. A person has one such notice for each person they proposed, where every other kind has one for a project; a dismissal of it names that person. It is a member's notice, so it goes with the membership. None is left to somebody who refuses their own proposal, nor to somebody who left the project. It does not say who refused. A proposal approved leaves none: `listMyProposals` shows that it waits for the person's answer.
+
+**Reasoning**: A reason was asked of whoever refuses and reached nobody: the person proposed must not know, and the command log keeps no note. The member who vouched saw their proposal gone from a list. Two proposals of one person can be refused before either notice is read, and with one place for a kind the second would take the first one's, unread. For the same reason a dismissal that names this kind without the person is refused: it could take away a notice that arrived since the page was drawn.
+
+**Alternatives considered**: the reason in the answer of `listMyProposals`, the refused ones kept there (a list that grows, and nothing says that something happened). The refusal shown with who refused it (the reason is the project's, and a person who asked is not told who either). One notice that gathers the people (a dismissal would have to be of all, or change a notice in place).
+
+**Source**: Sangio, 2026-12-23 ("Yes, tell them why"), in the 1.0.0 line. Code: `secure/user-examples/classes/MembershipAnswers.php` (`denyJoinRequest()`, `dismissNotice()`), `secure/user-examples/classes/Memberships.php` (`refusedProposal()`). Behaviour: [COMMAND_API.md](COMMAND_API.md).

@@ -466,7 +466,9 @@
             "leaveBtn": "Leave",
             "leaveTitle": "Leave project",
             "leaveConfirm": "You are about to leave {project}. You will need a fresh invitation to rejoin.",
-            "leftMsg": "You left the project"
+            "leftMsg": "You left the project",
+            "ownerCannotLeave": "The owner can't leave the project. Transfer the ownership first, or delete the project.",
+            "notMember": "You are not a member of this project any more."
         },
         "inbox": {
             "title": "Invitation inbox",
@@ -492,7 +494,7 @@
         },
         "proposals": {
             "title": "My proposals",
-            "hint": "People you vouched for on your projects. A proposal that disappears without joining was either denied or answered by the person.",
+            "hint": "People you vouched for on your projects. If one is refused, a notice below says why.",
             "empty": "No outgoing proposals.",
             "for": "for {project}",
             "pendingValidation": "awaiting validation",
@@ -514,7 +516,9 @@
             "changedBy": "Changed by {name}",
             "reason": "Reason:",
             "roleChange": "from {from} to {to}",
-            "approvedRole": "with the role {role}"
+            "approvedRole": "with the role {role}",
+            "statusProposalRefused": "Proposal refused",
+            "proposed": "You had proposed {name}."
         },
         "request": {
             "title": "Request to join a project",
@@ -524,11 +528,9 @@
             "submit": "Send request",
             "sentMsg": "Join request sent",
             "noteRequired": "The note is required — say why you want to join.",
-            "errUnavailable": "This project does not accept join requests (or does not exist).",
             "errAlreadyMember": "You are already a member of this project.",
-            "errAlreadyInvited": "You already have a pending invitation here — accept or decline it above.",
-            "errAlreadyRequested": "You already asked — withdraw the request above to re-ask.",
-            "errNoticePending": "A notice for this project is still in your inbox — dismiss it first."
+            "errAlreadyInvited": "You already have an invitation to this project. Accept or decline it instead.",
+            "errNoId": "This is not a project's id: type the code shown after # in the project's name."
         }
     },
     "members": {
@@ -570,8 +572,12 @@
             "convertedMsg": "Proposal approved — invitation sent, awaiting their answer",
             "denyTitle": "Deny this request — {name}",
             "denyNoteLabel": "Reason (required — shown to the requester)",
+            "denyProposalTitle": "Deny this proposal — {name}",
+            "denyProposalNoteLabel": "Reason (required — shown to {sponsor}, who made the proposal; {name} is told nothing)",
+            "denyProposalNoteNobody": "Reason (required — whoever made this proposal has left the project, so nobody is told)",
             "denyNoteRequired": "The refusal reason is required.",
             "deniedMsg": "Request denied",
+            "deniedProposalMsg": "Proposal denied",
             "cancelledMsg": "Invitation cancelled",
             "elsewhereTitle": "Join requests are waiting in your other projects",
             "elsewhereSwitch": "Switch to this project",
@@ -1539,11 +1545,21 @@
         },
         "invitation": {
             "not_found": "This invitation is not waiting any more. It was answered or cancelled.",
-            "already_pending": "An invitation, a request or a proposal already waits for this person in this project."
+            "already_pending": "An invitation, a request or a proposal already waits for this person in this project.",
+            "void": "This invitation is no longer valid: whoever sent it can't offer this role any more. It was removed."
         },
         "request": {
             "not_found": "This request is not waiting any more. It was answered or withdrawn.",
+            "already_pending": "You already have a join request waiting for this project. Withdraw it to ask again.",
+            "notice_pending": "A notice about this project still waits for you. Dismiss it before asking again.",
             "void": "This request no longer holds: the account is gone, or whoever proposed it left the project. It was removed."
+        },
+        "join": {
+            "unavailable": "This project does not accept join requests, or does not exist."
+        },
+        "notice": {
+            "not_found": "This notice is not there any more.",
+            "not_dismissable": "Only a notice can be dismissed."
         },
         "validation": {
             "missing_field": "A required field is empty.",
@@ -3120,6 +3136,10 @@
         "aiToolsEffectSetsKeysLine": "Sets or clears the project's keys for a sign-in provider",
         "aiToolsEffectRegenerates": "Regenerates",
         "aiToolsEffectRegeneratesLine": "Writes the cookie banner and popup again, over what is there",
+        "aiToolsEffectLeaves": "Leaves",
+        "aiToolsEffectLeavesLine": "Leaves a project",
+        "aiToolsEffectDeclines": "Declines",
+        "aiToolsEffectDeclinesLine": "Declines an invitation",
         "aiToolsEffectDeletes": "Deletes",
         "aiToolsEffectMore": "{items} and {n} more",
         "aiToolsExchangeFor": "AI exchange — {name}",
@@ -5693,43 +5713,11 @@
         "common": {
             "authRequired": "Authentication required",
             "requiredField": "Required field",
-            "projectRequired": "project is required",
             "invalidProject": "Invalid project identifier",
-            "notMember": "You are not a member of this project",
             "nameRequired": "name is required"
         },
         "account": {
             "spaceUsageRetrieved": "Owner space usage retrieved successfully"
-        },
-        "membership": {
-            "invitationsListed": "Invitations listed successfully",
-            "noInvitation": "No pending invitation for you on this project",
-            "invitationVoid": "This invitation is no longer valid (the inviter no longer holds the authority that offered it)",
-            "alreadyMember": "You are already a member of this project",
-            "invitationAccepted": "Invitation accepted — welcome aboard",
-            "invitationDeclined": "Invitation declined",
-            "ownerCannotLeave": "The owner cannot leave the project — transfer ownership first (or delete the project)",
-            "leftProject": "You left the project",
-            "noticeKinds": "notice must be one of: {kinds}",
-            "unknownNotice": "Unknown notice",
-            "noNotice": "No notice for this project",
-            "notDismissable": "Only a notice can be dismissed — end a membership by leaving the project, and a pending invitation by declining it",
-            "dismissalNotSaved": "Failed to persist the dismissal",
-            "noticeDismissed": "Notice dismissed",
-            "noteNotUtf8": "The note is not valid UTF-8 text",
-            "mustBeUtf8": "Must be valid UTF-8 text",
-            "requestFieldsRequired": "project and note are required — a join request always carries its reason",
-            "noticeWaiting": "A notice for this project is still in your inbox — dismiss it on your memberships page before requesting again",
-            "joinUnavailable": "This project does not accept join requests",
-            "invitationWaiting": "You already have a pending invitation for this project — accept or decline it instead",
-            "requestWaiting": "You already have a pending join request for this project — withdraw it to re-ask",
-            "requestSent": "Join request sent — somebody who manages the project's members will answer it",
-            "noRequest": "No join request of yours on this project",
-            "requestWithdrawn": "Join request withdrawn",
-            "proposalsListed": "Proposals listed successfully",
-            "rosterUnsound": "The project membership file is missing or unsound; refusing to operate on it",
-            "valueUnencodable": "A submitted value could not be stored; check the text encoding",
-            "changeNotSaved": "Failed to persist the membership change"
         },
         "contacts": {
             "listed": "Contacts listed successfully",

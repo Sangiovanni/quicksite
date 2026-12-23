@@ -1,91 +1,84 @@
 /**
- * Membership counts + nav badge.
+ * The person's own memberships, for every script that shows them, and the
+ * menu's counts after a change.
  *
- * Computes, asynchronously, the numbers the Members nav badges and the
- * dashboard memberships card show — derived ENTIRELY from existing reads
- * (no new storage, no polling):
- *   - awaiting me: my pending invitations + undismissed notices
- *     (one /admin/self/invitations call);
- *   - awaiting my adjudication: direction:'request' rows in the queue of each
- *     project whose queue I may read (listProjects → listMembers per project, for
- *     those the page says: QUICKSITE_CONFIG.access.projects), in total and per
- *     project (adjudicationByProject: the Project members page names the projects
- *     other than the edited one where a request waits).
+ * The page comes with what listMyMemberships answers (QUICKSITE_CONFIG.memberships:
+ * the person's role in each of their projects, how much waits for them, and the
+ * projects where somebody waits and they may read who), and the server draws
+ * the menu's counts from it. So a page load asks nothing here. After a change that
+ * no reload follows ('quicksite:memberships-changed', which the membership pages and
+ * the New Project dialog dispatch), that one command is asked again and the counts
+ * are written again.
  *
- * Publishes the result two ways: window.QSMembershipCounts (a Promise of the
- * counts object) and a 'quicksite:membership-counts-updated' window event
- * (detail = counts) consumers subscribe to (dashboard-memberships.js).
- * Recomputes on the 'quicksite:memberships-changed' event the membership
- * pages dispatch after successful mutations.
+ * Published for the page's scripts, replaced at each change:
+ *   - window.QSMyMemberships: a Promise of the person's rows by project id,
+ *     {id: {project, role, is_owner, since}}; empty when nobody told;
+ *   - window.QSMembershipCounts: a Promise of the counts (countsOf()), or null when
+ *     nobody told, and a 'quicksite:membership-counts-updated' window event whose
+ *     detail is the same object.
  *
- * Uses QuickSiteAPI directly (loaded just before this file) — QuickSiteAdmin
- * (admin.js) does not exist yet at parse time. The nav badge element sits in
- * the header, parsed long before this bottom-of-body script, so painting at
- * parse time is safe.
+ * Uses QuickSiteAPI directly (loaded just before this file): QuickSiteAdmin
+ * (admin.js) does not exist yet at parse time. The menu sits in the header, parsed
+ * long before this bottom-of-body script.
  */
 (function () {
     'use strict';
 
-    function compute() {
-        var API = window.QuickSiteAPI;
-        // Nothing to count where the user interface keeps no members: the menu and the Dashboard then draw no place for it.
-        if (!API || !API.isAuthenticated() || !window.QUICKSITE_CONFIG.keepsMembers) {
-            return Promise.resolve(null);
-        }
+    // What listMyMemberships answered last, or null when nobody told.
+    var held = window.QUICKSITE_CONFIG.memberships || null;
+    var asked = 0;
 
+    /** Ask again: a Promise of the answer's data. A refusal, or an answer that never came, leaves what the page knew. */
+    function ask() {
+        if (!window.QUICKSITE_CONFIG.keepsMembers) return Promise.resolve(held);
+        var turn = ++asked;
+        return window.QuickSiteAPI.request('listMyMemberships', 'GET').then(function (res) {
+            // Of two changes close together, the last one's answer stands, whichever comes back first.
+            if (turn === asked && res && res.ok && res.data && res.data.data) held = res.data.data;
+            return held;
+        });
+    }
+
+    /** One list of the answer, its rows that name a project: the answer is the installation's own user interface's, and nothing checked its rows. */
+    function rowsOf(data, list) {
+        return (data && Array.isArray(data[list]) ? data[list] : []).filter(function (row) { return row && typeof row.project === 'string'; });
+    }
+
+    function byProject(data) {
+        var rows = {};
+        rowsOf(data, 'memberships').forEach(function (row) { rows[row.project] = row; });
+        return rows;
+    }
+
+    /**
+     * The numbers the menu, the Dashboard and the Project members page show:
+     *   - projects, owned: the projects the person belongs to, and those they own;
+     *   - invitations, notices: what waits for them; awaitingMe, the two together;
+     *   - myRequests: their own requests to join, which wait for somebody else;
+     *   - adjudication: the people who wait in the projects where they may read who does;
+     *     adjudicationByProject: {project, count} for each project where somebody does;
+     *   - total: awaitingMe and adjudication, what the menu's group says.
+     * A number that is none counts for zero. The server counts the same for the page's first drawing (AdminRouter::waiting()).
+     */
+    function countsOf(data) {
+        if (!data) return null;
+        var told = data.counts || {};
+        var n = function (what) { return Number.isInteger(told[what]) && told[what] > 0 ? told[what] : 0; };
+        var mine = rowsOf(data, 'memberships');
         var counts = {
-            projects: 0,
-            owned: 0,
-            invitations: 0,
-            myRequests: 0,
-            notices: 0,
-            adjudication: 0,
-            adjudicationByProject: [],   // { project, name, count } for each project where a request waits
-            awaitingMe: 0,
-            total: 0,
+            projects: mine.length,
+            owned: mine.filter(function (row) { return row.is_owner === true; }).length,
+            invitations: n('invitations'),
+            myRequests: n('requests'),
+            notices: n('notices'),
+            adjudication: n('to_decide'),
+            adjudicationByProject: rowsOf(data, 'to_decide').map(function (row) {
+                return { project: row.project, count: row.requests };
+            }),
         };
-
-        // The membership inbox is an ACCOUNT surface, not a command.
-        var inboxP = API.accountRequest('invitations', 'GET').then(function (res) {
-            var d = (res && res.ok && res.data && res.data.data) || {};
-            counts.invitations = d.invitation_count || 0;
-            counts.myRequests = d.request_count || 0;
-            counts.notices = d.notice_count || 0;
-        });
-
-        var adjudicationP = API.request('listProjects', 'GET').then(function (res) {
-            var projects = (res && res.ok && res.data && res.data.data && res.data.data.projects) || [];
-            counts.projects = projects.length;
-            var mayRun = window.QUICKSITE_CONFIG.access.projects;
-            var queueProjects = [];
-            projects.forEach(function (p) {
-                if (p.is_owner) counts.owned++;
-                if ((mayRun[p.project] || []).indexOf('listMembers') !== -1) queueProjects.push(p);
-            });
-            return Promise.all(queueProjects.map(function (p) {
-                return API.request('listMembers', 'GET', null, [], {}, false, { project: p.project }).then(function (r) {
-                    var invs = (r && r.ok && r.data && r.data.data && r.data.data.invitations) || [];
-                    var n = 0;
-                    invs.forEach(function (inv) {
-                        if (inv.direction === 'request') n++;
-                    });
-                    counts.adjudication += n;
-                    if (n > 0) counts.adjudicationByProject.push({ project: p.project, name: p.name, count: n });
-                });
-            })).then(function () {
-                // In the order listProjects gave, whatever order the answers came in.
-                var order = queueProjects.map(function (p) { return p.project; });
-                counts.adjudicationByProject.sort(function (a, b) { return order.indexOf(a.project) - order.indexOf(b.project); });
-            });
-        });
-
-        return Promise.all([inboxP, adjudicationP]).then(function () {
-            counts.awaitingMe = counts.invitations + counts.notices;
-            counts.total = counts.awaitingMe + counts.adjudication;
-            return counts;
-        }).catch(function () {
-            return null; // a dead session / network hiccup never breaks the page
-        });
+        counts.awaitingMe = counts.invitations + counts.notices;
+        counts.total = counts.awaitingMe + counts.adjudication;
+        return counts;
     }
 
     // Always refresh the text (never leave a stale number behind) and let the
@@ -101,24 +94,24 @@
     // group says something waits and the entry says where: My memberships what waits for
     // me, Project members the requests waiting for my validation.
     function paintBadge(counts) {
-        var n = counts ? counts.total : 0;
-        paintOne('members-nav-badge', n);
-        paintOne('members-nav-badge-mine', counts ? counts.awaitingMe : 0);
-        paintOne('members-nav-badge-queue', counts ? counts.adjudication : 0);
+        paintOne('members-nav-badge', counts.total);
+        paintOne('members-nav-badge-mine', counts.awaitingMe);
+        paintOne('members-nav-badge-queue', counts.adjudication);
         // On a phone the badges sit inside the closed panel, so the menu button says it too.
         var dot = document.getElementById('admin-header-menu-dot');
-        if (dot) dot.hidden = (n === 0);
+        if (dot) dot.hidden = (counts.total === 0);
     }
 
-    function refresh() {
-        var p = compute();
-        window.QSMembershipCounts = p;
-        p.then(function (counts) {
-            paintBadge(counts);
+    /** Hand the page's scripts what an answer (a Promise of its data) says, and write the menu's counts. */
+    function publish(answer) {
+        window.QSMyMemberships = answer.then(byProject);
+        window.QSMembershipCounts = answer.then(countsOf);
+        window.QSMembershipCounts.then(function (counts) {
+            if (counts) paintBadge(counts);
             window.dispatchEvent(new CustomEvent('quicksite:membership-counts-updated', { detail: counts }));
         });
     }
 
-    refresh();
-    window.addEventListener('quicksite:memberships-changed', refresh);
+    publish(Promise.resolve(held));
+    window.addEventListener('quicksite:memberships-changed', function () { publish(ask()); });
 })();

@@ -2,9 +2,8 @@
 /**
  * The account's own footprint, for the panel.
  *
- * NOT commands. The command surface is a CLI for DEVELOPING A PROJECT; what is
- * about the account you sign in with is not project development, so it lives
- * here and is served by /admin/self.
+ * NOT commands. What is about the account you sign in with, and about no project,
+ * lives here and is served by /admin/self.
  *
  * One reading: the account's space usage. The check before it runs is that the
  * caller is recognized, which qs_admin_json_boot() establishes. What the caller

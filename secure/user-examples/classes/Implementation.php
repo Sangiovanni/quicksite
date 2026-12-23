@@ -26,8 +26,8 @@ use QuickSite\UserStars;
  * their stars and their preferences).
  *
  * Where a part needs another, or the installation, it is given a function
- * for it here and nothing else crosses: accounts and sessions writes its
- * events in the installation's journal, asks roles and memberships what
+ * for it here and nothing else crosses: both write their events in the
+ * installation's journal; accounts and sessions asks roles and memberships what
  * blocks an account's deletion and has it take the person out of every
  * project; roles and memberships asks accounts and sessions whether a user id
  * is an account's and what the accounts' names are, and the engine a project's
@@ -41,6 +41,10 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
 
     public function __construct()
     {
+        $trail = static function (string $event, array $detail, ?string $userId): void {
+            require_once dirname(__DIR__, 2) . '/src/functions/securityLog.php';
+            \qs_security_log($event, $detail, $userId);
+        };
         $this->roles = new RolesAndMemberships(
             isAccount: fn (string $userId): bool => $this->accounts->holds($userId),
             isAccountNow: fn (string $userId): bool => $this->accounts->holds($userId, true),
@@ -49,12 +53,10 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
                 require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
                 return \qs_project_display_name($project);
             },
+            trail: $trail,
         );
         $this->accounts = new AccountsAndSessions(
-            trail: static function (string $event, array $detail, ?string $userId): void {
-                require_once dirname(__DIR__, 2) . '/src/functions/securityLog.php';
-                \qs_security_log($event, $detail, $userId);
-            },
+            trail: $trail,
             owned: $this->roles->owned(...),
             forget: $this->roles->forget(...),
         );
