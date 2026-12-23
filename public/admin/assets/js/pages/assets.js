@@ -27,7 +27,7 @@
     let faviconExtensions = [];  // favicon-capable subset, from the server
     let currentlyPlaying = null; // Audio element currently playing
     let editingAsset = null;     // Asset currently being edited
-    let fontStyleElements = {};  // Track injected @font-face style elements
+    const fontFamilies = new Map(); // A font's file name → the family its specimens are drawn with (fontFamily())
     // The SERVER's ceilings, fetched once at init. Null until they
     // arrive; every read below treats null as "do not block", so a failed fetch
     // degrades to the previous behaviour (server refuses, honestly, on POST)
@@ -264,14 +264,7 @@
     }
 
     function getAssetUrl(asset) {
-        // Build URL from category + filename against the EDITED project's own serving
-        // base. Not baseUrl: that is the site ROOT, which serves the SERVED main, so it
-        // points at the wrong project whenever another one is being edited.
-        // projectContentBase is the root for the served project and '/p/<id>' for
-        // every other one.
-        const cfg = window.QUICKSITE_CONFIG || {};
-        const base = (cfg.projectContentBase || cfg.baseUrl || '').replace(/\/management$/, '');
-        return base + '/assets/' + asset.category + '/' + encodeURIComponent(asset.filename);
+        return QSProjectFile.url('assets/' + asset.category + '/' + asset.filename);
     }
 
     /** The edit area's status line: one message, in one colour. */
@@ -748,9 +741,6 @@
         const focusBack = grid.contains(document.activeElement) ? QSDom.rememberFocus() : null;
         grid.replaceChildren(...assets.map(_renderCard));
         if (focusBack) focusBack.restore();
-
-        // Inject @font-face for font assets
-        assets.filter(a => a.category === 'font').forEach(injectFontFace);
     }
 
     // ─── Card Rendering ──────────────────────────────────────────────────────
@@ -857,7 +847,7 @@
             case 'font': {
                 const span = document.createElement('span');
                 span.className = 'asset-font-preview';
-                span.style.fontFamily = `'qs-font-${asset.filename}'`;
+                span.style.fontFamily = fontFamily(asset);
                 span.textContent = QSPanelWords.t('media.fontSpecimen');
                 return span;
             }
@@ -1023,21 +1013,19 @@
         return lastDot > 0 ? filename.substring(lastDot) : '';
     }
 
-    // ─── Font @font-face Injection ───────────────────────────────────────────
-    function injectFontFace(asset) {
-        if (fontStyleElements[asset.filename]) return; // already injected
-        const url = getAssetUrl(asset);
-        const style = document.createElement('style');
-        style.textContent = `@font-face { font-family: 'qs-font-${asset.filename}'; src: url('${url}'); }`;
-        document.head.appendChild(style);
-        fontStyleElements[asset.filename] = style;
-    }
-
-    function cleanFontFaces() {
-        for (const [name, el] of Object.entries(fontStyleElements)) {
-            el.remove();
+    // ─── Fonts ───────────────────────────────────────────────────────────────
+    /**
+     * The family a font of Media is drawn with. Its face is made the first time it is asked for, and the browser fetches
+     * the file once something is drawn with it. A FontFace, and a family that is a number: the file's name is written
+     * in no stylesheet.
+     */
+    function fontFamily(asset) {
+        if (!fontFamilies.has(asset.filename)) {
+            const family = 'qs-font-' + (fontFamilies.size + 1);
+            document.fonts.add(new FontFace(family, 'url("' + getAssetUrl(asset) + '")'));
+            fontFamilies.set(asset.filename, family);
         }
-        fontStyleElements = {};
+        return fontFamilies.get(asset.filename);
     }
 
     // ─── Grid Click Handling ─────────────────────────────────────────────────
@@ -1421,11 +1409,10 @@
                 }));
                 break;
             case 'font': {
-                injectFontFace(asset);
                 const specimen = QSDom.el('span', {
                     class: 'asset-edit-area__font', text: QSPanelWords.t('media.fontSpecimen')
                 });
-                specimen.style.fontFamily = "'qs-font-" + asset.filename + "'";
+                specimen.style.fontFamily = fontFamily(asset);
                 preview.appendChild(specimen);
                 break;
             }

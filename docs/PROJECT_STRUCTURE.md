@@ -52,7 +52,8 @@ quicksite/
 │   │   ├── AdminRouter.php       # Admin routing and page rendering
 │   │   ├── config/               # Server-side secrets the browser never sees — data-resolver
 │   │   │                         #   API keys (gitignored, with a tracked .example template)
-│   │   ├── functions/            # Admin helper functions
+│   │   ├── functions/            # Admin helper functions; the reader the panel draws a
+│   │   │                         #   project's files through (projectFiles.php)
 │   │   ├── templates/            # Admin panel page templates
 │   │   ├── translations/         # Admin UI translations
 │   │   └── workflows/            # Workflow specs, prompt templates and their schema — the

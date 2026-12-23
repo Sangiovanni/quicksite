@@ -3842,10 +3842,9 @@ window.PreviewAiTools = (function () {
         return null;
     }
 
-    /** The address a starred picture is served at to the project's members (the preview's own base). */
+    /** The address a starred picture is drawn and downloaded from. */
     function _starredUrl(asset) {
-        var base = String((window.PreviewConfig || {}).previewBase || '').replace(/\/+$/, '');
-        return base + '/assets/' + encodeURIComponent(asset.category || 'images') + '/' + encodeURIComponent(asset.filename);
+        return QSProjectFile.url('assets/' + (asset.category || 'images') + '/' + asset.filename);
     }
 
     /** One starred picture to attach: its thumbnail, its name and its download. */

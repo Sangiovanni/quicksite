@@ -71,7 +71,9 @@ require_once __DIR__ . '/uploadLimits.php';      // qs_nginx_client_max_body_siz
  * Blocks 1, 2, 3 and 5 are plain prefixes, and a plain prefix LOSES to any regex
  * location in the surrounding vhost. That is safe for them because everything
  * they serve is either extensionless (a command, a panel route) or a real file
- * inside the web root — a regex block looking for it on disk finds it.
+ * inside the web root — a regex block looking for it on disk finds it. The panel's
+ * reader of a project's files (/admin/files/) serves neither, and ends its addresses
+ * in `.file` for this very reason: no regex block for files asks for that ending.
  *
  * /p/ is different, and it is the difference that matters: a project's files
  * live in secure/projects/<id>/public/, deliberately OUTSIDE the web root, so

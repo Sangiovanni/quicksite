@@ -554,15 +554,15 @@ class AdminRouter {
     }
 
     /**
-     * Where the EDITED project's own `public/` (assets, styles, builds) is reachable as a
-     * URL — identical to its site base. Exposed to every admin page as
-     * QUICKSITE_CONFIG.projectContentBase so /admin/assets thumbnails resolve against the
-     * project on screen rather than against the web root.
+     * Where the panel's own documents read a file of the EDITED project's `public/` (a picture, a font, a sound, a
+     * video, the stylesheet): the panel's reader (projectFiles.php), never the address its pages are at. Every page's
+     * scripts have it as QUICKSITE_CONFIG.projectFileBase, and one of them makes an address of it (js/core/project-file.js).
      *
-     * @return string e.g. 'http://host/p/test'
+     * @return string e.g. 'http://host/admin/files/test', or '' when no project is edited.
      */
-    public function getProjectContentBase(): string {
-        return $this->projectSiteBase();
+    public function projectFileBase(): string {
+        $project = (string) $this->getCurrentProject();
+        return $project === '' ? '' : $this->getBaseUrl() . '/' . QS_PANEL_FILES . '/' . rawurlencode($project);
     }
 
     /**

@@ -23,6 +23,11 @@ require_once '../init.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/errorHygiene.php';
 qs_register_fatal_handler(QS_FATAL_SHAPE_HTML);
 
+// A file of a project that the panel draws (/admin/files/…): answered here, or refused with
+// the gate's 404, before anything of the panel is made. Every other address goes on below.
+require_once SECURE_FOLDER_PATH . '/admin/functions/projectFiles.php';
+qs_panel_file_maybe_answer();
+
 require_once SECURE_FOLDER_PATH . '/admin/AdminRouter.php';
 
 // Initialize the admin router

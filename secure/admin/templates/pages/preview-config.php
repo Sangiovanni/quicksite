@@ -181,9 +181,6 @@ window.PreviewConfig = {
     aiToolsUnrunnable: <?= qs_inline_script_json($__previewAiToolsUnrunnable) ?>,
     // The panel's groups, in order: id, title and the line under it.
     workflowGroups: <?= qs_inline_script_json($__previewWorkflowGroups) ?>,
-    // The edited project's own stylesheet, where /p/<id>/ serves it (the snippet
-    // preview's "with the project's style"). The install root has no stylesheet.
-    projectStyleUrl: <?= qs_inline_script_json($router->projectSiteBase($__previewProject) . '/style/style.css') ?>,
     // The per-session token, same value as QUICKSITE_CONFIG.token — the editor's
     // hand-built fetch sites read it from here. It authorizes nothing on its own;
     // the session cookie is the credential (see AuthManagement).

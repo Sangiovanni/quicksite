@@ -89,11 +89,14 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * path, so there is no second path to keep in step. DO NOT introduce an
  * existence test ahead of the identity check below, here or in the caller.
  *
+ * ONE GATE, TWO SURFACES. The panel's reader of a project's files (`/admin/files/<id>/…`,
+ * secure/admin/functions/projectFiles.php) asks this same function, after init.php.
+ *
  * A PAGE'S IDENTITY. The gate asks the user interface who calls on the page's
  * surface, where the example recognizes the panel's session cookie and
  * nothing else. A preview iframe is a plain browser navigation and can carry no
  * header of its own, and every request this gate sees is same-origin with the
- * panel, `/p/<id>/` being the only way in, so the cookie is always the
+ * panel, `/p/<id>/` and the panel's reader being the only ways in, so the cookie is always the
  * credential that is available. An `Authorization` header is not read here:
  * Apache forwards none to this surface unless the deployment configures it, and
  * nginx does, so the same code would decide access differently on the two.
@@ -381,9 +384,11 @@ function qs_sb_looks_static(string $subpath): bool {
  * byte-range support, then exit.
  *
  * ⚠ THE GATE HAS ALREADY RUN. Nothing in this function decides who may read
- * anything: it is reached only from qs_surface_b_finish(), which runs after
- * qs_surface_b_maybe_handle() admitted the request, and a refusal there calls
- * qs_sb_deny() which exits. A Range request is not a way round that — it is a
+ * anything. It has two callers, and each asked qs_surface_b_gate() first, a refusal
+ * calling qs_sb_deny(), which exits: qs_surface_b_finish(), after
+ * qs_surface_b_maybe_handle() admitted the request, and the panel's reader
+ * (secure/admin/functions/projectFiles.php), which answers fewer kinds, by a list of
+ * its own. A Range request is not a way round that — it is a
  * request header, read here, long after the decision. Adding a caller that
  * reaches this function without passing the gate would be the bug; the range
  * arithmetic below cannot be one.
@@ -420,8 +425,11 @@ function qs_sb_looks_static(string $subpath): bool {
  * rejects the same malformed and inverted specs, and honours If-Range the same
  * way). So the guarantee this function makes is "a correct response either
  * way", not "always 200" — do not write a test that asserts the status.
+ *
+ * @param bool $policyOnEveryKind Whether the kinds that cannot run script carry the sandbox policy too: the
+ *                                panel's reader, whose answers are on the panel's own origin.
  */
-function qs_sb_send_file(string $file): void {
+function qs_sb_send_file(string $file, bool $policyOnEveryKind = false): void {
     if (!is_file($file)) {
         qs_sb_deny(404, 'Not found');
     }
@@ -430,10 +438,11 @@ function qs_sb_send_file(string $file): void {
         'json' => 'application/json', 'map' => 'application/json', 'txt' => 'text/plain; charset=utf-8',
         'xml' => 'application/xml', 'svg' => 'image/svg+xml', 'png' => 'image/png',
         'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp',
-        'ico' => 'image/x-icon', 'avif' => 'image/avif', 'woff' => 'font/woff', 'woff2' => 'font/woff2',
+        'ico' => 'image/x-icon', 'avif' => 'image/avif', 'bmp' => 'image/bmp',
+        'woff' => 'font/woff', 'woff2' => 'font/woff2',
         'ttf' => 'font/ttf', 'otf' => 'font/otf', 'eot' => 'application/vnd.ms-fontobject',
-        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogg' => 'audio/ogg', 'mp3' => 'audio/mpeg',
-        'wav' => 'audio/wav', 'pdf' => 'application/pdf',
+        'mp4' => 'video/mp4', 'webm' => 'video/webm', 'ogv' => 'video/ogg',
+        'ogg' => 'audio/ogg', 'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'pdf' => 'application/pdf',
     ];
     $ext   = strtolower(pathinfo($file, PATHINFO_EXTENSION));
     $ctype = $types[$ext] ?? 'application/octet-stream';
@@ -478,15 +487,21 @@ function qs_sb_send_file(string $file): void {
     // harmless.
     static $sandboxExemptExts = [
         // images
-        'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'avif',
+        'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'avif', 'bmp',
         // fonts
         'woff', 'woff2', 'ttf', 'otf', 'eot',
-        // audio / video
-        'mp4', 'webm', 'ogg', 'mp3', 'wav',
         // document viewer runs its own isolated JS, not web script (see above)
         'pdf',
     ];
-    if (!in_array($ext, $sandboxExemptExts, true)) {
+    // Audio and video are inert as well, and told apart for the caller that wants the policy on
+    // every kind: one opened by itself is a document that asks its own file again to play it, and
+    // a browser asks it across origins when the sandbox gives the document an origin of its own.
+    // So theirs lets the document load media of this origin and keep its origin. It still runs no
+    // script: `allow-scripts` is not given, here or below.
+    $played = in_array($ext, ['mp4', 'webm', 'ogv', 'ogg', 'mp3', 'wav'], true);
+    if ($played && $policyOnEveryKind) {
+        header('Content-Security-Policy: default-src \'none\'; media-src \'self\'; style-src \'unsafe-inline\'; sandbox allow-same-origin');
+    } elseif ($policyOnEveryKind || !($played || in_array($ext, $sandboxExemptExts, true))) {
         header('Content-Security-Policy: default-src \'none\'; style-src \'unsafe-inline\'; sandbox');
     }
 

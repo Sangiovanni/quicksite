@@ -6203,11 +6203,10 @@
                 item.className = 'preview-asset-picker__item';
                 const path = asset.path || `/assets/${asset.category}/${asset.filename}`;
                 const isImage = asset.mime_type?.startsWith('image/');
-                const displayPath = previewBase + path; // project assets live under /p/<id>/ for a non-served project
                 
                 item.append(
                     isImage
-                        ? QSDom.el('img', { class: 'preview-asset-picker__thumb', src: displayPath, alt: '', loading: 'lazy' })
+                        ? QSDom.el('img', { class: 'preview-asset-picker__thumb', src: QSProjectFile.url(path), alt: '', loading: 'lazy' })
                         : QSDom.el('span', { class: 'preview-asset-picker__icon', text: '📄' }),
                     ' ',
                     QSDom.el('span', { class: 'preview-asset-picker__name', title: path, text: asset.filename || path.split('/').pop() })
@@ -6264,16 +6263,16 @@
         const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
         const videoExts = ['mp4', 'webm', 'ogv'];
         const audioExts = ['mp3', 'wav', 'ogg'];
-        const displayPath = previewBase + path; // project assets live under /p/<id>/ for a non-served project
+        const address = QSProjectFile.url(path);
         
         const mime = (mimeType || '').split('/')[0];
         
         if (mime === 'image' || imageExts.includes(ext)) {
-            container.appendChild(QSDom.el('img', { src: displayPath, alt: QSPanelWords.t('preview.assetPreviewAlt'), class: 'preview-asset-inline__media' }));
+            container.appendChild(QSDom.el('img', { src: address, alt: QSPanelWords.t('preview.assetPreviewAlt'), class: 'preview-asset-inline__media' }));
         } else if (mime === 'video' || videoExts.includes(ext)) {
-            container.appendChild(QSDom.el('video', { src: displayPath, controls: '', class: 'preview-asset-inline__media' }));
+            container.appendChild(QSDom.el('video', { src: address, controls: '', class: 'preview-asset-inline__media' }));
         } else if (mime === 'audio' || audioExts.includes(ext)) {
-            container.appendChild(QSDom.el('audio', { src: displayPath, controls: '', class: 'preview-asset-inline__audio' }));
+            container.appendChild(QSDom.el('audio', { src: address, controls: '', class: 'preview-asset-inline__audio' }));
         } else {
             container.appendChild(QSDom.el('span', { class: 'preview-asset-inline__file', text: '📄 ' + path.split('/').pop() }));
         }
@@ -7236,11 +7235,10 @@
     function fillSnippetFrame(doc, snippetData) {
         doc.head.querySelectorAll('[data-snippet-preview]').forEach(function(el) { el.remove(); });
 
-        const projectStyleUrl = PreviewConfig.projectStyleUrl || '';
-        if (snippetPreviewWithProjectStyle && projectStyleUrl) {
+        if (snippetPreviewWithProjectStyle) {
             const link = doc.createElement('link');
             link.rel = 'stylesheet';
-            link.href = projectStyleUrl;
+            link.href = QSProjectFile.url('style/style.css');
             link.setAttribute('data-snippet-preview', '');
             // Before the frame's base rules: the snippet's own CSS comes after both
             doc.head.insertBefore(link, doc.head.querySelector('style'));

@@ -495,10 +495,9 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         'apiBase' => $router->getApiUrl(),
         'adminBase' => $router->getBaseUrl(),
         'baseUrl' => rtrim(BASE_URL, '/'),
-        // Where the EDITED project's own public/ is served: its surface-B view '/p/<id>'. Any panel code that links to
-        // PROJECT content (assets, style, uploads) must build on THIS, not baseUrl: baseUrl is the install base, which
-        // serves no project's files.
-        'projectContentBase' => $router->getProjectContentBase(),
+        // Where the panel draws a file of the EDITED project from (its pictures, fonts, sounds, videos, stylesheet): the
+        // panel's own reader. Read by js/core/project-file.js alone, which every script asks for a file's address.
+        'projectFileBase' => $router->projectFileBase(),
         'publicSpace' => defined('PUBLIC_FOLDER_SPACE') ? PUBLIC_FOLDER_SPACE : '',
         // The PER-SESSION TOKEN. Not a credential on its own: it grants nothing without the session cookie it belongs
         // to; sending it back as `Authorization: Bearer` is how a management-API call proves it came from something
@@ -569,6 +568,8 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     <script src="<?= $versionedAsset('/js/core/api.js') ?>"></script>
     <script src="<?= $versionedAsset('/js/core/utils.js') ?>"></script>
     <?php if (!$isLoginPage): ?>
+    <!-- The address the panel draws a file of the edited project from (QSProjectFile) -->
+    <script src="<?= $versionedAsset('/js/core/project-file.js') ?>"></script>
     <!-- The site templates' cards (QSTemplatePicker) and a workflow's run on one project (QSWorkflowRunner) -->
     <script src="<?= $versionedAsset('/js/core/template-picker.js') ?>"></script>
     <script src="<?= $versionedAsset('/js/core/workflow-runner.js') ?>"></script>

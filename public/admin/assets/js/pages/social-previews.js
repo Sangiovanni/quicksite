@@ -663,8 +663,8 @@
 
     /** The picture, cropped to the platform's published shape, or whole where it publishes none. */
     function _renderPicture(row, pic, place) {
-        var src = String((window.QUICKSITE_CONFIG && window.QUICKSITE_CONFIG.projectContentBase) || '').replace(/\/+$/, '') + '/' + pic.path;
-        var img = el('img', { src: src, alt: '', decoding: 'async' });
+        // By its name in Media (`images/<file>`): `pic.path` is a page's address, already encoded.
+        var img = el('img', { src: QSProjectFile.url('assets/' + pic.key), alt: '', decoding: 'async' });
         var shape = row.picture && row.picture.shape;
         var ratio = shape && shape.published && typeof shape.value === 'number' ? shape.value : null;
         var frame = el('div', { class: 'social-card__picture social-card__picture--' + place + (ratio ? ' social-card__picture--cropped' : ' social-card__picture--whole') }, [img]);
