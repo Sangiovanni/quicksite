@@ -404,8 +404,11 @@ if ($nodeId !== null) {
     }
     
     // The whole structure about to be written, not only the node that
-    // arrived: the checks above saw the request, this sees the page.
-    $unsafeStructureParam = qs_structure_write_error($structure, $type, $name);
+    // arrived: the checks above saw the request, this sees the page. A deletion
+    // is refused only for what it brings itself, as deleteNode's is.
+    $unsafeStructureParam = $action === 'delete'
+        ? qs_structure_removal_error($existingStructure, $structure, $type, $name)
+        : qs_structure_write_error($structure, $type, $name);
     if ($unsafeStructureParam !== null) {
         qs_unsafe_structure_param_response($unsafeStructureParam)->send();
     }

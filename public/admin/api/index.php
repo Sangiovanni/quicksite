@@ -71,7 +71,8 @@ if (($parts[0] ?? null) === 'p' && isset($parts[1])) {
     array_shift($parts); // <projectId>
 }
 $action = array_shift($parts) ?? '';
-$params = $parts;
+// Each value as the panel named it: fetchHelper() (core/api.js) encodes every part it writes into the address.
+$params = array_map('rawurldecode', $parts);
 
 // ============================================================================
 // Authorize the arm, then bind its project
@@ -562,8 +563,9 @@ switch ($action) {
     
     case 'structure-nodes':
         // Return hierarchical node structure for a given type/name
+        // A page's name is every part after its type: a nested one (guides/first) arrives as several.
         $type = $params[0] ?? null;
-        $name = $params[1] ?? null;
+        $name = implode('/', array_slice($params, 1));
         
         if (!$type) {
             echo json_encode(['success' => false, 'error' => __admin('answers.api.typeRequired')]);
@@ -726,7 +728,7 @@ switch ($action) {
         
         // Include template content for debugging
         $templateFile = $spec['promptTemplate'] ?? $spec['id'] . '.md';
-        $templatePath = $spec['_folder'] . '/' . $templateFile;
+        $templatePath = SECURE_FOLDER_PATH . '/admin/workflows/core/' . $templateFile;
         $templateContent = file_exists($templatePath) ? file_get_contents($templatePath) : null;
 
         // Resolve *Key fields into their non-Key siblings so JS consumers
@@ -770,7 +772,8 @@ switch ($action) {
         // (WorkflowManager::getWorkflowPhases()). {workflowId, params} answers the plan, every phase
         // resolved against the project as it is now. {workflowId, params, phase} answers that one phase
         // resolved now: the runner asks when it reaches it, so the phase reads what the earlier ones
-        // changed. For an AI phase, "prompt": true adds its prompt and "answer": [...] gives the
+        // changed. A parameter the workflow's form would refuse is refused, 400, whichever is asked
+        // (workflowParameters.php). For an AI phase, "prompt": true adds its prompt and "answer": [...] gives the
         // commands its AI answered back as its steps. Every step comes with what it deletes or changes.
         // A run's "key" is the phase's key as its plan has it: when the walk now puts another phase at
         // that place (a condition or a forEach that reads the project's data, flipped by an earlier
@@ -788,7 +791,13 @@ switch ($action) {
             echo json_encode(['error' => __admin('answers.api.workflowIdMissing')]);
             break;
         }
-        $userParams = is_array($input['params'] ?? null) ? $input['params'] : [];
+        // Parameters of another kind are refused: read as none, they would plan the run on its defaults.
+        $userParams = $input['params'] ?? [];
+        if (!is_array($userParams) || ($userParams !== [] && array_is_list($userParams))) {
+            http_response_code(400);
+            echo json_encode(['error' => __admin('answers.api.paramsNotObject')]);
+            break;
+        }
         if (array_key_exists('phase', $input) && !is_int($input['phase'])) {
             http_response_code(400);
             echo json_encode(['error' => __admin('answers.api.phaseNotNumber')]);
@@ -858,6 +867,10 @@ switch ($action) {
                 break;
             }
             echo json_encode(['success' => true, 'data' => ['phase' => $phase]]);
+        } catch (WorkflowParameterException $e) {
+            // The form's own rules and sentences: `error` says them all, `errors` names each field by its id.
+            http_response_code($e->getCode());
+            echo json_encode(['error' => $e->getMessage(), 'errors' => $e->errors]);
         } catch (TemplateHelpBindingException $e) {
             http_response_code($e->getCode());
             echo json_encode(['error' => __admin('workflows.specs.startFromTemplate.' . $e->getMessage())]);
@@ -994,6 +1007,7 @@ function flattenTranslationKeysForSelect(array $translations, string $prefix = '
  * - Tag/class info for identification
  */
 function buildHierarchicalNodeOptions(array $structure, string $prefix = '', int $depth = 0): array {
+    require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php'; // qs_node_shape_error()
     $options = [];
     $indent = str_repeat('─', $depth); // Use box-drawing character for cleaner look
     $spacer = $depth > 0 ? ' ' : '';
@@ -1008,21 +1022,32 @@ function buildHierarchicalNodeOptions(array $structure, string $prefix = '', int
         }
         
         // Build descriptive info
+        $fault = qs_node_shape_error($node);
+        if ($fault !== null) {
+            // Listed all the same: this list is where a node the pages cannot draw is found, and deleted by its number.
+            $options[] = [
+                'type' => 'option',
+                'value' => $nodeId,
+                'label' => $indent . $spacer . $nodeId . ' (' . __admin('commandForm.apiOptions.unreadableNode',
+                    ['part' => $fault[0] === '' ? __admin('commandForm.apiOptions.node') : $fault[0]]) . ')'
+            ];
+            if (is_array($node) && is_array($node['children'] ?? null)) {
+                $options = array_merge($options, buildHierarchicalNodeOptions($node['children'], $nodeId . '.', $depth + 1));
+            }
+            continue;
+        }
         $tag = $node['tag'] ?? __admin('commandForm.apiOptions.node');
         $info = $tag;
-        
+
         if (isset($node['params']['class'])) {
-            $class = is_array($node['params']['class']) 
-                ? implode(' ', $node['params']['class']) 
-                : $node['params']['class'];
             // Show first class only to keep it short
-            $firstClass = explode(' ', $class)[0];
+            $firstClass = explode(' ', (string) $node['params']['class'])[0];
             $info .= '.' . $firstClass;
         }
         if (isset($node['params']['id'])) {
             $info .= '#' . $node['params']['id'];
         }
-        if (isset($node['textKey']) && strpos($node['textKey'], '__RAW__') !== 0) {
+        if (isset($node['textKey']) && strpos((string) $node['textKey'], '__RAW__') !== 0) {
             $info = '[' . $node['textKey'] . ']';
         }
         // A component node names its component, `[component:<name>]`: the console's editComponentToNode

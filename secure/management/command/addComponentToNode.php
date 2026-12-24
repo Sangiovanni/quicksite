@@ -196,7 +196,9 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
         }
         $jsonPath = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $jsonPath = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+        $name = null;
     }
     
     if (!file_exists($jsonPath)) {

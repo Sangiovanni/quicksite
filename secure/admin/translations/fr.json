@@ -1358,7 +1358,8 @@
                 "other": "{name} ({count} étapes)"
             },
             "globalSelectors": "Sélecteurs globaux ({count})",
-            "node": "nœud"
+            "node": "nœud",
+            "unreadableNode": "{part} illisible"
         }
     },
     "history": {
@@ -3114,6 +3115,7 @@
         "aiToolsSectionGeneralPrompt": "Prompt général",
         "aiToolsSectionAiResponse": "Réponse IA",
         "aiToolsStateIdle": "En attente",
+        "aiToolsStepsWait": "En attente des champs en rouge",
         "aiToolsRunnerLoading": "Chargement du workflow…",
         "aiToolsRunnerError": "Échec du chargement du workflow\u00a0: {error}",
         "aiToolsYourPromptPlaceholder": "Décrivez ce que vous voulez — type, style, contenu, tout détail. Laissez vide pour un résultat général.",
@@ -3137,6 +3139,8 @@
         "aiToolsValidationMinItems": "Choisissez-en au moins {n}",
         "aiToolsValidationMaxItems": "Choisissez-en au plus {n}",
         "aiToolsValidationPattern": "Ne correspond pas au format requis",
+        "aiToolsValidationMarks": "Ne peut pas contenir {{",
+        "aiToolsValidationType": "Ce champ ne peut pas prendre cette valeur",
         "aiToolsValidationMin": "Minimum {n}",
         "aiToolsValidationMax": "Maximum {n}",
         "aiToolsRunBlockedTooltip": "Corrigez les paramètres en rouge avant d'exécuter.",
@@ -5847,6 +5851,7 @@
             "specNotFound": "Spec introuvable\u00a0: {id}",
             "methodNotAllowed": "Méthode non autorisée",
             "workflowIdMissing": "Paramètre workflowId manquant",
+            "paramsNotObject": "Le paramètre params doit être un objet de paramètres",
             "phaseNotNumber": "Le paramètre phase doit être un nombre",
             "answerNotList": "Le paramètre answer doit être une liste de commandes",
             "keyNotString": "Le paramètre key doit être une chaîne de caractères",

@@ -71,6 +71,14 @@ if ($batchFilenames !== null) {
             ->send();
     }
 
+    // The whole list is judged before the first deletion: an entry that is no text refuses
+    // the call, and nothing is deleted.
+    foreach ($batchFilenames as $i => $entry) {
+        if (!is_string($entry)) {
+            qs_type_refusal("filenames[{$i}]")->withMessage('The filenames parameter must be an array of strings. Nothing was deleted.')->send();
+        }
+    }
+
     $filenamesToDelete = $batchFilenames;
 } else {
     $filenamesToDelete = [$singleFilename];
@@ -83,11 +91,6 @@ if ($batchFilenames !== null) {
  * whether the favicon setting named the file and could not be cleared.
  */
 function validateAndDeleteAsset(string $filename, AssetMetadataManager $metaManager): array {
-    // Type check
-    if (!is_string($filename)) {
-        return ['success' => false, 'filename' => (string)$filename, 'error' => 'Filename must be a string'];
-    }
-
     // Path traversal check
     if (strpos($filename, '..') !== false || strpos($filename, '/') !== false ||
         strpos($filename, '\\') !== false || strpos($filename, "\0") !== false) {

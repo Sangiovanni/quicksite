@@ -62,6 +62,11 @@ function qs_snippet_category_refusal($category): ?ApiResponse {
         ->withErrors([['field' => 'category', 'value' => is_scalar($category) ? (string) $category : gettype($category), 'allowed' => $allowed]]);
 }
 
+/** Is this a snippet's id: a letter, then letters, digits, hyphens and underscores? It is the name of the snippet's file. */
+function qs_is_snippet_id($id): bool {
+    return is_string($id) && preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/D', $id) === 1;
+}
+
 /**
  * Get path to core snippets directory
  * 
@@ -426,6 +431,11 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
 
     if (!$snippetId) {
         return ['success' => false, 'path' => '', 'error' => 'Snippet ID is required'];
+    }
+
+    // The folder and the file are made from these two, whoever calls: neither is written unless it is one QuickSite gives.
+    if (qs_snippet_category_refusal($category) !== null || !qs_is_snippet_id($snippetId)) {
+        return ['success' => false, 'path' => '', 'error' => 'A snippet is saved under one of the snippet categories and an ID of letters, digits, hyphens and underscores'];
     }
 
     // Determine base path based on scope

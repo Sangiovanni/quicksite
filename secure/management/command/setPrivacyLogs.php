@@ -42,6 +42,9 @@ if (!in_array($mode, array_merge(PRIVACY_LOGS_MODES, ['none']), true)) {
         ->send();
 }
 $retention = $params['retention'] ?? null;
+if ($retention !== null && !is_string($retention)) {
+    qs_type_refusal('retention')->send();
+}
 if ($mode === 'classic' && (!is_string($retention) || !privacyIsDuration($retention))) {
     ApiResponse::create(400, 'validation.invalid')
         ->withMessage('The classic sentences need a retention: a number from 1 to 9999 and a unit, d, w, mo or y (30d, 6mo, 1y)')

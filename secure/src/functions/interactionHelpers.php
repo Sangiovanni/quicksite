@@ -2,7 +2,8 @@
 /**
  * interactionHelpers.php - Shared constants and helpers for interaction commands
  * 
- * This file is included by: listInteractions, addInteraction, editInteraction, deleteInteraction
+ * This file is included by: listInteractions, addInteraction, editInteraction, deleteInteraction,
+ * addPageEvent, editPageEvent, deletePageEvent
  * Prefixed with underscore to indicate it's not a command itself.
  */
 
@@ -206,7 +207,42 @@ if (!function_exists('parseCallSyntax')) {
 }
 
 /**
- * Generate {{call:function:params}} syntax
+ * Why a command cannot take the interaction it was sent, as the refusal it answers, or null
+ * when it can: each value is of its kind, whatever it says.
+ *
+ * Refused by name, before any of them is read:
+ *   - a field of $texts that is neither a text nor a number (a list, an object, true);
+ *   - an `index` that is no whole number, or that is null: a cast reads a list as 1, a word as 0
+ *     and a fraction as the number below it, so the command would change another interaction than
+ *     the one meant, and a null is not "all of them";
+ *   - an argument in `params` that is a list or an object: a call is written as a text, and
+ *     a list written as one is the word "Array".
+ *
+ * An absent field is the command's own question. A single argument given for `params`, not in
+ * a list, is read as a list of one.
+ *
+ * @param array    $params the parameters as received
+ * @param string[] $texts  the fields that hold one text each
+ */
+if (!function_exists('interactionTypeRefusal')) {
+    function interactionTypeRefusal(array $params, array $texts): ?ApiResponse {
+        $refusal = qs_param_type_refusal($params, $texts);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $index = $params['index'] ?? null;
+        $whole = is_int($index) || (is_string($index) && preg_match('/^-?[0-9]{1,9}$/D', $index) === 1)
+            || (is_float($index) && floor($index) === $index && abs($index) < 1e9);
+        if (array_key_exists('index', $params) && !$whole) {
+            return qs_type_refusal('index', 'integer');
+        }
+        return qs_one_value_refusal((array) ($params['params'] ?? []), 'params');
+    }
+}
+
+/**
+ * Generate {{call:function:params}} syntax. An argument that is a list or an object is
+ * refused before (interactionTypeRefusal()).
  */
 if (!function_exists('generateCallSyntax')) {
     function generateCallSyntax(string $function, array $params): string {

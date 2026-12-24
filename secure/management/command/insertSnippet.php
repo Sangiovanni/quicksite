@@ -212,20 +212,21 @@ function processSnippetStructure(array $node, string $prefix, int &$itemCounter,
  * @return array{added: list<string>, refused: ?array} the keys given a word; the writer's refusal, when it refused
  */
 function addSnippetTranslations(array $keySources, array $snippetTranslations): array {
+    // A word is a text. A key that names a group of words in a language has no word there.
+    $wordIn = static function (string $lang, $key) use ($snippetTranslations): ?string {
+        $word = $snippetTranslations[$lang][$key] ?? null;
+        return is_string($word) || is_int($word) || is_float($word) ? (string) $word : null;
+    };
     $addedKeys = [];
     foreach (qs_translation_write_languages() as ['lang' => $lang, 'source' => $source]) {
         $flat = [];
         foreach ($keySources as $newKey => $oldKey) {
-            if (isset($snippetTranslations[$lang][$oldKey])) {
-                $value = $snippetTranslations[$lang][$oldKey];
-            } elseif (isset($snippetTranslations['en'][$oldKey])) {
-                $value = $snippetTranslations['en'][$oldKey];
-            } else {
-                // The word the project holds for the snippet's key (a component's data remapped), else the key's name.
-                $value = translationGetKey($source, (string) $oldKey)
-                    ?? ucwords(str_replace(['.', '_', '-'], ' ', basename((string) $oldKey)));
-            }
-            $flat[$newKey] = (string) $value;
+            // The snippet's own word, else its English, else the word the project holds for the snippet's key
+            // (a component's data remapped), else the key's name.
+            $flat[$newKey] = $wordIn($lang, $oldKey)
+                ?? $wordIn('en', $oldKey)
+                ?? translationGetKey($source, (string) $oldKey)
+                ?? ucwords(str_replace(['.', '_', '-'], ' ', basename((string) $oldKey)));
             $addedKeys[$newKey] = true;
         }
         if ($flat === []) {
@@ -249,8 +250,12 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     $targetNodeId = $params['targetNodeId'] ?? null;
     $position = $params['position'] ?? 'after';
     $snippetId = $params['snippetId'] ?? null;
+    $refusal = qs_param_type_refusal($params, ['snippetId', 'project']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
     
-    if (!$type || !in_array($type, ['page', 'menu', 'footer', 'component'])) {
+    if (!$type || !in_array($type, ['page', 'menu', 'footer', 'component'], true)) {
         return ApiResponse::create(400, 'validation.invalid_type')
             ->withMessage('Invalid structure type. Must be: page, menu, footer, or component');
     }
@@ -269,13 +274,13 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     $isRootTarget = ($targetNodeId === 'root');
     if ($isRootTarget) {
         $position = 'inside';
-    } elseif (!is_scalar($targetNodeId) || !RegexPatterns::match('node_id', (string) $targetNodeId)) {
+    } elseif (!RegexPatterns::match('node_id', $targetNodeId)) {
         return ApiResponse::create(400, 'validation.invalid_format')
             ->withMessage("Invalid targetNodeId format. Use dot notation like '0.2.1' or 'root'")
             ->withErrors([RegexPatterns::validationError('node_id', 'targetNodeId', $targetNodeId)]);
     }
     
-    if (!in_array($position, ['before', 'after', 'inside'])) {
+    if (!in_array($position, ['before', 'after', 'inside'], true)) {
         return ApiResponse::create(400, 'validation.invalid_position')
             ->withMessage('Position must be: before, after, or inside');
     }
@@ -331,7 +336,9 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
             $json_file = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
             break;
         default:
+            // A menu and a footer have no name: one sent with them is not read.
             $json_file = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+            $name = null;
             break;
     }
     
@@ -411,7 +418,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     // writer: a refused word leaves every file as it was, the structure included.
     $addedTranslations = [];
     if (!empty($keySources)) {
-        $snippetWords = addSnippetTranslations($keySources, $snippet['translations'] ?? []);
+        $snippetWords = addSnippetTranslations($keySources, is_array($snippet['translations'] ?? null) ? $snippet['translations'] : []);
         if ($snippetWords['refused'] !== null) {
             return qs_translation_write_refusal_response($snippetWords['refused']);
         }

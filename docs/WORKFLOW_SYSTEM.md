@@ -126,7 +126,7 @@ without it is refused with `400`:
 | Action | Method | Purpose |
 |----------|--------|---------|
 | `ai-spec-raw/<id>` | GET | Load the spec definition itself (parameter schema, metadata) |
-| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`) |
+| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`). A parameter the workflow's form would refuse answers `400`: `error`, a sentence naming each field at fault, and `errors`, a list of `{field, code, message}` (*How a run's parameters are checked*). `params` that is no object answers `400` too: read as none, it would plan the run on its defaults |
 
 Resolved commands are **not** executed through a batch endpoint. The client runs
 them one at a time against the Management API at
@@ -690,7 +690,7 @@ User input form fields. Each parameter:
 - `min` / `max` — numeric range limits (for `number`)
 - `minItems` / `maxItems` — array-length limits (for `tag-select`)
 
-Hidden parameters (those failing their own `condition`) skip validation entirely — useful for "Languages must contain ≥2 entries, but only when Several languages is ticked" style rules.
+Hidden parameters (those failing their own `condition`) skip these constraints and `required` — useful for "Languages must contain ≥2 entries, but only when Several languages is ticked" style rules. An empty value breaks `required` alone: a list that must hold two entries and may not be empty has both.
 
 **Parameter types:**
 - `text` — single-line input
@@ -701,8 +701,19 @@ Hidden parameters (those failing their own `condition`) skip validation entirely
 - `number` — numeric input (renders `<input type="number">`)
 - `nodeSelector` — visual node picker from page structures
 - `selector` — auto-fills from the visual editor's current iframe selection. Read-only display in the Workflows panel; the param value is a structured object `{ tag, classes, struct, node }`. Workflow steps reference subfields with `{{param.X.tag}}`, `{{param.X.struct}}`, etc.
-- `template` — a picker of site templates: one radio card per file of `templates/`, with its picture, its name and its line. Its value is the template's id. It takes no `options`: the engine lists the folder. See *Site templates*.
+- `template` — a picker of site templates: one radio card per file of `templates/`, with its picture, its name and its line. Its value is the template's id. Its choices are not written in the file: the engine lists the folder. Its `options`, when it has some, are the kinds the cards are grouped under, never its values. See *Site templates*.
 - `hidden` — not shown in UI, value set programmatically
+
+#### How a run's parameters are checked
+
+The form checks each field as it is filled, and the server checks the run's parameters again, by the same rules and with the same sentences, before it plans anything: a request sent by hand, or kept in a browser from an older form, is held to what the form would have sent. It concerns the workflow a person chose; what a workflow hands its sub-workflows is not checked. In order:
+
+1. A name the workflow does not declare is dropped.
+2. A parameter left out takes its `default`. A `checkbox` left empty is one left out, so a run only ever reads it as true or false; so is a `select` left empty, unless its list holds an empty choice.
+3. Each value is of its field's kind, whether the field shows or not: true or false for a `checkbox`, a text for a `text`, a `textarea` or a `select`, a list of texts for a `tag-select`, a number for a `number`, the id of a template for a `template`. A choice the file lists in `options` is one of them; a list read from the project's data is left to the commands, which read the project as it is when each step runs.
+4. A field that shows keeps to `required` and to its `validation`. A text that holds two opening braces side by side is refused: the run would read it as a placeholder of the file. A field that does not show keeps the value it was sent, and such a text there is emptied.
+
+A visibility condition is read by the browser as JavaScript and by the server through a small reader of what the *Condition Syntax* table lists. A condition neither can read shows its field, which is then checked: write only what the table lists.
 
 **Default values from data**: `default` accepts either a literal value or a template string referencing fetched `dataRequirements`. For example:
 
@@ -1165,7 +1176,7 @@ Conditions are used in multiple places with slightly different capabilities:
 | Step conditions | ✅ | ✅ | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, `config.x` |
 | Data requirement conditions | ✅ | ✅ | ✅ | `=== == !== != > >= < <=` | Direct param names |
 | Template `{{#if}}` | ❌ | ❌ | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, bare |
-| Parameter visibility | ❌ | ❌ | ❌ | `=== !==` | Direct param IDs |
+| Parameter visibility | ✅ | ✅ | ✅ | `=== !== > >= < <=` | Direct param IDs, `param.x`, `chosen.x` (the template picked in the field `x`), `.length`, `.indexOf(…)` |
 | forEach filter | ✅ | ❌ | ❌ | `=== == !== !=` | `$key`, `$value`, `$value.field` |
 
 In a step condition and a sub-workflow's condition, the right side of a comparison is a literal (a quoted string, a number, `true`, `false`, `null`) or a `{{path}}`, read from the context as the left side is: `param.defaultLanguage !== {{langData.default_language}}` compares two values. A right side without braces is a literal. A forEach filter reads its right side the same way.

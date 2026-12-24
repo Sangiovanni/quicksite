@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../functions/qsVerbCatalog.php';
 require_once __DIR__ . '/../functions/componentPolicy.php';
+require_once __DIR__ . '/../functions/nodeParamPolicy.php'; // qs_node_to_draw()
 require_once __DIR__ . '/Translator.php';
 require_once __DIR__ . '/UrlPolicy.php';
 require_once __DIR__ . '/CallTransformer.php';
@@ -17,6 +18,12 @@ require_once __DIR__ . '/../functions/runtimePlaceholders.php';
  * Converts JSON nodes into PHP string concatenation with translator calls.
  */
 class JsonToPhpCompiler {
+
+    /** What is being compiled, for the log: a page as its route names it. */
+    private string $drawnName = '';
+
+    /** The component whose nodes are being compiled, '' on the page itself. */
+    private string $drawnComponent = '';
 
     /**
      * Set while compiling a structure that contains an <iframe>, so the
@@ -47,6 +54,7 @@ class JsonToPhpCompiler {
      * @return string The compiled PHP code
      */
     public function compilePage(array $structure, string $pageTitle, bool $showMenu = true, bool $showFooter = true, array $pageEvents = [], array $stateStores = []): string {
+        $this->drawnName = $pageTitle;
         $this->needsIframeSandbox = false;
         $this->needsRuntimeHandoff = false;
         $output = "<?php\n\n";
@@ -257,6 +265,7 @@ class JsonToPhpCompiler {
      * Compile menu/footer JSON structure to PHP code
      */
     public function compileMenuOrFooter(array $structure): string {
+        $this->drawnName = 'menu or footer';
         $this->needsIframeSandbox = false;
         $this->needsRuntimeHandoff = false;
         $output = "<?php\n";
@@ -447,7 +456,12 @@ class JsonToPhpCompiler {
     /**
      * Compile a single node to PHP code
      */
-    private function compileNode(array $node, bool $echo = false): string {
+    private function compileNode($node, bool $echo = false): string {
+        $node = qs_node_to_draw($node, $this->drawnName . ($this->drawnComponent === '' ? '' : ", component {$this->drawnComponent},"), $this->nodePath);
+        if ($node === null) {
+            return "// Invalid node (see the error log)\n";
+        }
+
         // Handle component node
         if (isset($node['component'])) {
             return $this->compileComponent($node, $echo);
@@ -877,9 +891,11 @@ class JsonToPhpCompiler {
             $expr = $isUrlAttr
                 ? $this->addressFillCall(var_export($attrValue, true), $isSrcset)
                 : $this->fillCall(var_export($attrValue, true), true);
-            if ($isSrcset) {
-                // Each file made safe and composed once the page fills it, as the preview does.
-                return 'UrlPolicy::mapSrcset(' . $expr . ', ' . $this->srcsetAddressFn($isLanguageSwitch) . ')';
+            if (UrlPolicy::isAddressListAttribute($attrName)) {
+                // Each address of the list made safe, and composed where the attribute
+                // is rewritable, once the page fills it, as the preview does.
+                return 'UrlPolicy::mapAddresses(' . var_export($attrName, true) . ', ' . $expr . ', '
+                    . $this->listedAddressFn($needsRewrite && !$isLanguageSwitch) . ')';
             }
             if ($isUrlAttr) {
                 $expr = 'UrlPolicy::sanitize(' . $expr . ')';
@@ -910,8 +926,8 @@ class JsonToPhpCompiler {
         }
         if ($isUrlAttr && is_string($attrValue)) {
             // No runtime placeholder: the value is fully known, so the
-            // policy can be applied once, here.
-            $safeValue = UrlPolicy::sanitize($attrValue);
+            // policy can be applied once, here (to each address of a `ping`).
+            $safeValue = UrlPolicy::mapAddresses($attrName, $attrValue, [UrlPolicy::class, 'sanitize']);
             // Still BASE_URL/lang-rewritten at deploy, on a safe value.
             return $needsRewrite
                 ? 'processUrl(' . var_export($safeValue, true) . ', $__lang)'
@@ -921,23 +937,24 @@ class JsonToPhpCompiler {
     }
 
     /**
-     * The function a built page makes one file of a `srcset` with
-     * (UrlPolicy::mapSrcset()): its address made safe, then composed by the
-     * compiled processUrl() (which leaves an absolute address as it is), unless
-     * the value is a language switch, which is complete already.
+     * The function a built page makes one address of a list with
+     * (UrlPolicy::mapAddresses()): made safe, then, when $compose says so,
+     * composed by the compiled processUrl() (which leaves an absolute address as
+     * it is). A `ping` is never composed, nor is a language switch, which is
+     * complete already.
      */
-    private function srcsetAddressFn(bool $languageSwitch): string {
-        return $languageSwitch
-            ? 'static fn($u) => UrlPolicy::sanitize($u)'
-            : 'static fn($u) => processUrl(UrlPolicy::sanitize($u), $__lang)';
+    private function listedAddressFn(bool $compose): string {
+        return $compose
+            ? 'static fn($u) => processUrl(UrlPolicy::sanitize($u), $__lang)'
+            : 'static fn($u) => UrlPolicy::sanitize($u)';
     }
 
     /**
-     * A `srcset` this compile knows whole: each file's address made safe now and
-     * composed by processUrl() when the page is served, the text around the
-     * addresses as written, the value's leading whitespace dropped as
-     * UrlPolicy::mapSrcset() drops it. A one-file value compiles exactly as an
-     * src does.
+     * A list of files (a `srcset`, an `imagesrcset`) this compile knows whole:
+     * each file's address made safe now and composed by processUrl() when the
+     * page is served, the text around the addresses as written, the value's
+     * leading whitespace dropped as UrlPolicy::mapAddresses() drops it. A
+     * one-file value compiles exactly as an src does.
      */
     private function staticSrcsetExpr(string $srcset): string {
         $srcset = ltrim($srcset, " \t\n\r\0\x0B\f");
@@ -1098,7 +1115,7 @@ class JsonToPhpCompiler {
         $data = $this->processDataPlaceholders($data);
         
         // Extract __enums__ metadata and strip it from template before processing
-        $enums = $componentStructure['__enums__'] ?? null;
+        $enums = is_array($componentStructure['__enums__'] ?? null) ? $componentStructure['__enums__'] : null;
         unset($componentStructure['__enums__']);
         
         $previousEnums = $this->rowEnums;
@@ -1115,9 +1132,12 @@ class JsonToPhpCompiler {
         // (qs_component_call_params()): a class given where a page calls a component is built as served
         $processedComponent = qs_component_call_params($processedComponent, $node['params'] ?? null);
         
+        $outerComponent = $this->drawnComponent;
+        $this->drawnComponent = $componentName;
         try {
             return $this->compileNode($processedComponent, $echo);
         } finally {
+            $this->drawnComponent = $outerComponent;
             $this->rowEnums = $previousEnums;
         }
     }

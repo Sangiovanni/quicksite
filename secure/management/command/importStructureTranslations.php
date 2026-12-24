@@ -232,6 +232,16 @@ function __command_importStructureTranslations(array $params = [], array $urlPar
         }
     }
 
+    // A cell's value becomes a translation: a text or a number, or nothing (null), which
+    // writes an empty word. A list written as one would be the word "Array".
+    foreach (['header' => $header] + array_combine(array_map(fn($r) => "rows[$r]", array_keys($rows)), $rows) as $place => $cells) {
+        foreach ($cells as $cIdx => $cell) {
+            if ($cell !== null && !is_string($cell) && !is_int($cell) && !is_float($cell)) {
+                return qs_type_refusal("{$place}[{$cIdx}]");
+            }
+        }
+    }
+
     // Language must be configured.
     $configuredLangs = qs_project_language_codes();
     if (!in_array($language, $configuredLangs, true)) {

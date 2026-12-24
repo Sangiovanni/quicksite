@@ -155,16 +155,14 @@ if (!function_exists('firstUnsafeParam')) {
             // Dangerous URL scheme on a URL-sink attribute (mirrors UrlPolicy).
             // sanitize() returns '#' for a disallowed scheme / control chars;
             // guard the legitimate literal '#' anchor so it isn't rejected.
-            // A `srcset` is a list of files, each one's address judged as the
-            // render paths judge it (UrlPolicy::refusedSrcsetAddress()); the
-            // whitespace between files is no control character there.
-            if (UrlPolicy::isSrcsetAttribute($name)) {
-                if (UrlPolicy::refusedSrcsetAddress($value) !== null) {
-                    return "Attribute '{$name}' lists a file whose address uses a disallowed URL scheme "
-                         . '(only http, https, mailto, tel are allowed).';
-                }
-            } elseif (UrlPolicy::isUrlAttribute($name) && UrlPolicy::isRefused($value)) {
-                return "Attribute '{$name}' uses a disallowed URL scheme (only http, https, mailto, tel are allowed).";
+            // An attribute that lists several addresses (a `srcset`, an
+            // `imagesrcset`, a `ping`) has each one judged as the render paths
+            // judge it (UrlPolicy::refusedAddress()); the whitespace between
+            // them is no control character there.
+            if (UrlPolicy::isUrlAttribute($name) && UrlPolicy::refusedAddress($name, $value) !== null) {
+                $uses = UrlPolicy::isSrcsetAttribute($name) ? 'lists a file whose address uses'
+                    : (UrlPolicy::isAddressListAttribute($name) ? 'lists an address that uses' : 'uses');
+                return "Attribute '{$name}' {$uses} a disallowed URL scheme (only http, https, mailto, tel are allowed).";
             }
         }
         return null;
@@ -193,7 +191,10 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
      * gate's catch: the write side would have to compose the page with the
      * component's file to see it.
      *
-     * PER NODE, IN ATTRIBUTE ORDER, THE FIRST OF:
+     * BEFORE ANYTHING ELSE, THE NODE'S SHAPE (qs_node_shape_error()): a node is
+     * a list of named parts, and each part is of the kind the render paths read.
+     *
+     * THEN, IN ATTRIBUTE ORDER, THE FIRST OF:
      *   1. whatever firstUnsafeParam() refuses — reused one attribute at a time,
      *      which is also what lets the failure name its attribute;
      *   2. a name already used on the node in another letter case. Attribute
@@ -221,9 +222,7 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
         if (!is_array($structure)) {
             return null;
         }
-        // One node, whichever of its keys it holds: a root with only params or children is one too.
-        if (isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])
-            || isset($structure['params']) || isset($structure['children']) || array_key_exists('repeat', $structure)) {
+        if (qs_structure_is_node($structure)) {
             return qs_first_unsafe_node_param($structure, 'root', $page, [], false, $drawing, $componentReader);
         }
         foreach ($structure as $index => $node) {
@@ -236,6 +235,14 @@ if (!function_exists('qs_first_unsafe_structure_param')) {
     }
 }
 
+/** Is a structure one node rather than nodes side by side, whichever of a node's keys it holds? A root with only params or children is one too. */
+function qs_structure_is_node(array $structure): bool
+{
+    return isset($structure['tag']) || isset($structure['component']) || isset($structure['textKey'])
+        || isset($structure['params']) || isset($structure['children']) || array_key_exists('repeat', $structure)
+        || array_key_exists('__enums__', $structure);
+}
+
 /** Check a structure write together with the repeat pages that may use it. */
 function qs_structure_write_error($structure, string $type, ?string $name): ?array
 {
@@ -244,6 +251,258 @@ function qs_structure_write_error($structure, string $type, ?string $name): ?arr
         return $error;
     }
     return qs_repeat_component_change_error(PROJECT_PATH, [$name => $structure]);
+}
+
+/**
+ * Check a structure a node has just been taken out of: refused for a fault the removal makes, never for one that was
+ * there. Refused for an old one, a page with two wrong nodes could be rid of neither; let through because of it, a
+ * removal could stop a page.
+ *
+ * ⚠ The gate answers the first fault alone, and an old one can stand before a new one. So when the result is refused,
+ * EVERY fault of both sides is read (qs_structure_faults()) and the two lists are compared. A fault is known by what is
+ * wrong and by the node it is on, never by the node's address, which a removal moves. A component's own structure is
+ * compared first, then each page with a repeat, read with the component as it was and as it would be, the old faults of
+ * every component set aside: what is left on a page is what the removal does to it.
+ *
+ * @return array|null the first new fault, as the gate answers it, with the page's route in `file` when it is another file's
+ */
+function qs_structure_removal_error($before, $after, string $type, ?string $name): ?array
+{
+    if (qs_structure_write_error($after, $type, $name) === null) {
+        return null;
+    }
+    $isComponent = $type === 'component' && $name !== null;
+    $stored = qs_repeat_component_reader(PROJECT_PATH);
+    // A component as a page reads it on one side, without the faults of its own.
+    $reader = static fn($own): Closure => static function (string $component) use ($own, $isComponent, $name, $stored): ?array {
+        $structure = $isComponent && $component === $name ? $own : $stored($component);
+        return is_array($structure) ? qs_structure_faults($structure, false, null)[1] : null;
+    };
+    $new = static function (array $was, array $is): ?array {
+        foreach ($was as [, $key]) {
+            $known[$key] = ($known[$key] ?? 0) + 1;
+        }
+        foreach ($is as [$fault, $key]) {
+            if (($known[$key] ?? 0) === 0) {
+                return $fault;
+            }
+            $known[$key]--;
+        }
+        return null;
+    };
+    $page = $type === 'page';
+    $fault = $new(qs_structure_faults($before, $page, $reader($before))[0], qs_structure_faults($after, $page, $reader($after))[0]);
+    if ($fault !== null || !$isComponent) {
+        return $fault;
+    }
+    require_once __DIR__ . '/runtimePlaceholders.php';
+    foreach (scanAllPageJsonFiles(PROJECT_PATH) as $file) {
+        $structure = json_decode((string) @file_get_contents($file['path']), true);
+        if (is_array($structure) && qs_structure_has_repeat($structure)) {
+            $fault = $new(qs_structure_faults($structure, true, $reader($before))[0], qs_structure_faults($structure, true, $reader($after))[0]);
+            if ($fault !== null) {
+                return $fault + ['file' => $file['route']];
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Every fault the gate finds in a structure, and the structure without them: the gate asked again and again, what it
+ * names set right each time (a part of another kind given an empty one of its own, a refused attribute taken off, else
+ * an empty text in the node's place).
+ *
+ * @return array{0: list<array{0: array, 1: string}>, 1: mixed} [the faults, each as the gate answers it with the key it
+ *         is known by, whatever its address], and the structure without them
+ */
+function qs_structure_faults($structure, bool $page, ?callable $componentReader): array
+{
+    $structure = qs_structure_numbered($structure);
+    $faults = [];
+    $seen = [];
+    while (($fault = qs_first_unsafe_structure_param($structure, $page, false, $componentReader)) !== null) {
+        if (count($faults) > 0 && end($faults)[0] === $fault) {
+            break; // set right without effect: the reading ends here, on both sides of a comparison alike
+        }
+        $node = &qs_structure_node_at($structure, (string) $fault['node']);
+        $attribute = (string) ($fault['attribute'] ?? '');
+        $faults[] = [$fault, json_encode([$attribute, $fault['reason'] ?? '', $fault['message'], $node], JSON_PARTIAL_OUTPUT_ON_ERROR)];
+        $place = $fault['node'] . ' ' . $attribute;
+        if (is_array($node) && !isset($seen[$place]) && ($fault['reason'] ?? '') === 'invalid_type' && array_key_exists($attribute, $node)
+            && $attribute !== 'component') {
+            // Still a node of its kind, drawn where it stands, with its children read as they are.
+            $node[$attribute] = ['tag' => 'div', 'textKey' => '__RAW__'][$attribute] ?? [];
+        } elseif (is_array($node) && !isset($seen[$place]) && is_array($node['params'] ?? null) && array_key_exists($attribute, $node['params'])) {
+            unset($node['params'][$attribute]);
+        } else {
+            // An empty text: a node the gate takes anywhere, the others keeping their addresses.
+            $node = ['textKey' => '__RAW__'];
+        }
+        $seen[$place] = true;
+        unset($node);
+    }
+    return [$faults, $structure];
+}
+
+/**
+ * A structure whose nodes are all numbered: nodes stored under names (an object where a list is meant, whose names may
+ * hold the dot an address is cut at) stand in a list, in the same order. A fault is known by its node, not by its address.
+ */
+function qs_structure_numbered($structure)
+{
+    if (!is_array($structure)) {
+        return $structure;
+    }
+    if (!qs_structure_is_node($structure) && !isset($structure['slots'])) {
+        return array_map('qs_structure_numbered', array_values($structure));
+    }
+    foreach (['children', 'slots'] as $part) {
+        if (is_array($structure[$part] ?? null)) {
+            $structure[$part] = array_map('qs_structure_numbered', array_values($structure[$part]));
+        }
+    }
+    return $structure;
+}
+
+/** The node at the address the gate names one by ('0.2.1', 'root', '0.slots.head.1'), by reference. */
+function &qs_structure_node_at(&$structure, string $address)
+{
+    $at = &$structure;
+    $parts = explode('.', $address);
+    // A list's first number is one of its nodes; in a single root node every number is a child's.
+    $inNode = !is_array($structure) || !array_is_list($structure);
+    if ($parts[0] === 'root') {
+        array_shift($parts);
+        $inNode = true;
+    }
+    while ($parts !== []) {
+        $part = array_shift($parts);
+        if ($part === 'slots' && $parts !== []) {
+            $at = &$at['slots'][array_shift($parts)];
+            if ($parts !== [] && $parts[0] !== 'slots' && is_array($at) && array_is_list($at)) {
+                $at = &$at[(int) array_shift($parts)];
+            }
+        } elseif ($inNode) {
+            $at = &$at['children'][ctype_digit($part) ? (int) $part : $part];
+        } else {
+            $at = &$at[ctype_digit($part) ? (int) $part : $part];
+        }
+        $inNode = true;
+    }
+    return $at;
+}
+
+if (!function_exists('qs_node_shape_error')) {
+    /**
+     * Everything that makes a node no node the render paths can read, [] when
+     * nothing does. THE ONE READING OF A NODE'S SHAPE: the gate refuses the first
+     * (qs_node_shape_error()), and what a stored node is drawn from is made of
+     * them all (qs_node_to_draw()).
+     *
+     * They read `tag`, `textKey` and `component` as texts, and `params`,
+     * `children`, `data` and `__enums__` as lists or objects. A part of another
+     * kind stops the page it is on, and every build of the project. A part that
+     * is null is a part left out. A number is a text key's text: it is shown as
+     * its digits.
+     *
+     * An attribute's value is one text, number or yes-or-no: a list or an object
+     * is drawn by no surface (each drops the attribute), and joined to the
+     * component's own class or style where a page places one.
+     *
+     * @param mixed $node
+     * @return list<array{0:string, 1:string, 2:string}> each: what it is ('node', 'text', 'list' or 'attribute'), the part
+     *         at fault ('' for the node itself), and why
+     */
+    function qs_node_shape_errors($node): array {
+        if (!is_array($node)) {
+            return [['node', '', 'A node is an object with a tag, a textKey or a component, not ' . qs_shape_name($node) . '.']];
+        }
+        $errors = [];
+        foreach (['tag', 'textKey', 'component'] as $part) {
+            if (isset($node[$part]) && !is_string($node[$part])
+                && !($part === 'textKey' && (is_int($node[$part]) || is_float($node[$part])))) {
+                $errors[] = ['text', $part, "A node's {$part} is a text, not " . qs_shape_name($node[$part]) . '.'];
+            }
+        }
+        foreach (['params' => 'an object of attributes', 'children' => 'a list of nodes', 'data' => 'an object of values',
+            '__enums__' => 'an object of choices'] as $part => $expected) {
+            if (isset($node[$part]) && !is_array($node[$part])) {
+                $errors[] = ['list', $part, "A node's {$part} is {$expected}, not " . qs_shape_name($node[$part]) . '.'];
+            }
+        }
+        foreach (is_array($node['params'] ?? null) ? $node['params'] : [] as $name => $value) {
+            if (is_array($value)) {
+                $errors[] = ['attribute', (string) $name, "An attribute's value is one text or number, not " . qs_shape_name($value) . '.'];
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * The first of them, or null: what the gate refuses a node for, and what the console's list of nodes names one by.
+     *
+     * @param mixed $node
+     * @return array{0:string, 1:string}|null the part at fault ('' for the node itself), and why
+     */
+    function qs_node_shape_error($node): ?array {
+        $first = qs_node_shape_errors($node)[0] ?? null;
+        return $first === null ? null : [$first[1], $first[2]];
+    }
+
+    /**
+     * A stored node as the render paths read it, or null for one they leave out.
+     *
+     * A structure written before the rule above can still hold what it refuses. The
+     * page, the editor and a build draw the rest of it, so that its author can open
+     * the page and take the node out: a node that is none, or whose tag, textKey or
+     * component is no text, is left out; a part that is no list and no object where
+     * one is read is read as empty; an attribute whose value is a list or an object
+     * is dropped. The error log has one line for the node: the page as its route
+     * names it, the node's address and the parts at fault, never what they hold.
+     *
+     * ⚠ Asked by JsonToHtmlRenderer and JsonToPhpCompiler alike: the two leave out the
+     * same nodes. The gate asks it too when it reads a page about to be drawn, and
+     * says nothing: the one that draws the page does.
+     *
+     * @param mixed       $node
+     * @param string|null $page    what is drawn, for the log; null writes no line
+     * @param array       $address the node's, number by number
+     */
+    function qs_node_to_draw($node, ?string $page = null, array $address = []): ?array {
+        $errors = qs_node_shape_errors($node);
+        if ($errors === []) {
+            return $node;
+        }
+        $parts = [];
+        $leftOut = false;
+        foreach ($errors as [$what, $part]) {
+            $parts[] = $part === '' ? 'no node' : ($what === 'attribute' ? "attribute {$part}" : $part);
+            if ($what === 'node' || $what === 'text') {
+                $leftOut = true;
+            } elseif ($what === 'list') {
+                $node[$part] = [];
+            } else {
+                unset($node['params'][$part]);
+            }
+        }
+        if ($page !== null) {
+            error_log("[structure] {$page} node " . implode('.', $address) . ' ' . ($leftOut ? 'left out' : 'drawn without a part')
+                . ', of a wrong shape: ' . implode(', ', $parts));
+        }
+        return $leftOut ? null : $node;
+    }
+
+    /** The kind of a decoded JSON value, as a sentence names it. */
+    function qs_shape_name($value): string {
+        return match (true) {
+            is_array($value) => array_is_list($value) ? 'a list' : 'an object',
+            is_string($value) => 'a text',
+            is_bool($value) => $value ? 'true' : 'false',
+            $value === null => 'null',
+            default => 'a number',
+        };
+    }
 }
 
 if (!function_exists('qs_first_unsafe_node_param')) {
@@ -256,8 +515,16 @@ if (!function_exists('qs_first_unsafe_node_param')) {
      */
     function qs_first_unsafe_node_param($node, string $path, bool $page, array $aliases = [], bool $generated = false,
         bool $drawing = false, ?callable $componentReader = null, array $componentStack = [], array $rowEnums = []): ?array {
-        if (!is_array($node)) {
-            return null;
+        // A stored page is drawn without the node, or the part, that is of a wrong shape (qs_node_to_draw()).
+        $shape = $drawing ? null : qs_node_shape_error($node);
+        if ($drawing) {
+            $node = qs_node_to_draw($node);
+            if ($node === null) {
+                return null;
+            }
+        }
+        if ($shape !== null) {
+            return ['node' => $path, 'attribute' => $shape[0], 'reason' => 'invalid_type', 'message' => $shape[1]];
         }
 
         $generated = $generated || isset($node['generatedBy']);
@@ -519,7 +786,8 @@ if (!function_exists('qs_unsafe_structure_param_response')) {
             'reason' => $failure['reason'] ?? 'unsafe_value',
         ];
         foreach (['node', 'attribute', 'value', 'file'] as $key) {
-            if (isset($failure[$key])) {
+            // A node that is none has no attribute at fault: '' names the node itself.
+            if (isset($failure[$key]) && !($key === 'attribute' && $failure[$key] === '')) {
                 $error[$key] = $failure[$key];
             }
         }

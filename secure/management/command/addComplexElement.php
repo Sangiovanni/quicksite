@@ -48,6 +48,33 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
 require_once SECURE_FOLDER_PATH . '/src/functions/startingTexts.php';
 
 /**
+ * The keys of a builder's config that hold a list, and how deep: 1 for a list of texts,
+ * 2 for a list of objects or of rows. Every other key holds one text, number or
+ * yes-or-no. A builder whose config holds another list names it here.
+ */
+const COMPLEX_ELEMENT_LISTS = ['items' => 2, 'options' => 2, 'fields' => 2, 'bodyRows' => 2, 'headerCells' => 1, 'defaultValues' => 1];
+
+/**
+ * The place of the first list or object that stands deeper than its key may hold, or null.
+ * A builder writes what it reads as a text: a list there would be the word "Array" on the
+ * page. A wizard's own state (`_wizard_*`) is never written, so it is not judged.
+ *
+ * @param mixed  $value  a value of the config
+ * @param int    $levels how many lists may stand one in the other here
+ * @param string $at     its place, as the answer names it (config.items[0].labelKey)
+ */
+function __addComplexElement_misplacedList($value, int $levels, string $at): ?string {
+    if (!is_array($value)) return null;
+    if ($levels === 0) return $at;
+    foreach ($value as $key => $child) {
+        if (is_string($key) && strpos($key, '_wizard_') === 0) continue;
+        $found = __addComplexElement_misplacedList($child, $levels - 1, is_int($key) ? "{$at}[{$key}]" : "{$at}.{$key}");
+        if ($found !== null) return $found;
+    }
+    return null;
+}
+
+/**
  * Lazy-load all builders under secure/src/classes/complexElements/ and
  * register them by their declared kind. Called once per command run.
  *
@@ -174,8 +201,23 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
             ->withData(['receivedKeys' => $seen]);
     }
 
+    // Each value of its kind, before any of them is read.
+    if (!is_string($params['kind'])) {
+        return qs_type_refusal('kind');
+    }
+    if (!is_array($params['config'])) {
+        return qs_type_refusal('config', 'object');
+    }
+    foreach ($params['config'] as $key => $value) {
+        if (strpos((string) $key, '_wizard_') === 0) continue;
+        $misplaced = __addComplexElement_misplacedList($value, COMPLEX_ELEMENT_LISTS[$key] ?? 0, "config.{$key}");
+        if ($misplaced !== null) {
+            return qs_type_refusal($misplaced);
+        }
+    }
+
     $kind = $params['kind'];
-    $config = is_array($params['config']) ? $params['config'] : [];
+    $config = $params['config'];
     $structType = $params['structType'];
     $pageName = $params['pageName'] ?? null;
     $targetNodeId = $params['targetNodeId'];
@@ -202,7 +244,8 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
     $isRootTarget = ($targetNodeId === 'root');
     if (!$isRootTarget && !RegexPatterns::match('node_id', $targetNodeId)) {
         return ApiResponse::create(400, 'validation.invalid_format')
-            ->withMessage("Invalid targetNodeId format. Use dot notation like '0.2.1' or 'root'");
+            ->withMessage("Invalid targetNodeId format. Use dot notation like '0.2.1' or 'root'")
+            ->withErrors([RegexPatterns::validationError('node_id', 'targetNodeId', $targetNodeId)]);
     }
     if ($isRootTarget) {
         $position = 'inside';
@@ -285,7 +328,9 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
         }
         $json_file = PROJECT_PATH . '/templates/model/json/components/' . $pageName . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $json_file = PROJECT_PATH . '/templates/model/json/' . $structType . '.json';
+        $pageName = null;
     }
     if (!file_exists($json_file)) {
         return ApiResponse::create(404, 'file.not_found')

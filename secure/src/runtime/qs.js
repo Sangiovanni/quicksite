@@ -245,7 +245,7 @@
      * of them holds its value to the schemes above, as the server holds the same
      * attribute written in a page's structure. Both change with the server's.
      */
-    var QS_URL_ATTRIBUTES = ['href', 'src', 'srcset', 'poster', 'action', 'formaction',
+    var QS_URL_ATTRIBUTES = ['href', 'src', 'srcset', 'imagesrcset', 'poster', 'action', 'formaction',
         'cite', 'data', 'ping', 'background', 'longdesc'];
 
     /**
@@ -275,7 +275,7 @@
      * any letter case. Mirrors UrlPolicy::REWRITABLE_URL_ATTRIBUTES: both change
      * with the server's.
      */
-    var QS_REWRITABLE_URL_ATTRIBUTES = ['href', 'src', 'data', 'poster', 'action', 'formaction', 'cite', 'srcset'];
+    var QS_REWRITABLE_URL_ATTRIBUTES = ['href', 'src', 'data', 'poster', 'action', 'formaction', 'cite', 'srcset', 'imagesrcset'];
 
     /** Letter case folded for ASCII letters alone, as the server's case-blind match folds it. */
     function _qsAsciiLower(s) {
@@ -359,18 +359,25 @@
     }
 
     /**
-     * A srcset with each file's address replaced by what address() answers for it,
-     * everything else as written, the value's leading whitespace dropped first.
-     * Mirrors UrlPolicy::mapSrcset().
+     * A URL attribute's value with each address it holds replaced by what
+     * address() answers for it, everything else as written. A list of files (a
+     * srcset, a preload link's imagesrcset) and a link's ping (addresses with
+     * whitespace between them) hold several, and their leading whitespace is
+     * dropped first; any other attribute holds one, its whole value. Mirrors
+     * UrlPolicy::mapAddresses(): the two change together.
      */
-    function _qsMapSrcset(srcset, address) {
-        var s = String(srcset).replace(/^[ \t\n\r\0\x0B\f]+/, '');
-        var spans = _qsSrcsetAddresses(s);
-        for (var k = spans.length - 1; k >= 0; k--) {
-            var at = spans[k][0], len = spans[k][1];
-            s = s.slice(0, at) + address(s.slice(at, at + len)) + s.slice(at + len);
-        }
-        return s;
+    function _qsMapAddresses(name, value, address) {
+        var n = name.toLowerCase();
+        var files = n === 'srcset' || n === 'imagesrcset';
+        if (!files && n !== 'ping') return address(value);
+        var s = value.replace(/^[ \t\n\r\0\x0B\f]+/, '');
+        if (!files) return s.replace(/[^ \t\n\f\r]+/g, function (u) { return address(u); });
+        var out = '', pos = 0;
+        _qsSrcsetAddresses(s).forEach(function (span) {
+            out += s.slice(pos, span[0]) + address(s.slice(span[0], span[0] + span[1]));
+            pos = span[0] + span[1];
+        });
+        return out + s.slice(pos);
     }
 
     /**
@@ -425,11 +432,12 @@
      * to the allowlist, and a refused one writes `#`, as UrlPolicy::sanitize() does:
      * an element bound twice keeps no stale link. An accepted one, in an attribute
      * the server composes a written address in, is composed as the server composes
-     * it (_qsComposeSiteAddress()). A srcset is a list of files: each file's
-     * address is held and composed so, the rest of the value kept as it comes
-     * (_qsMapSrcset()). Anything else is written as it comes. A refusal writes
-     * nothing, says so on the console and throws nothing, so the rest of a list
-     * renders. Answers whether the attribute was written.
+     * it (_qsComposeSiteAddress()). In an attribute that lists several addresses
+     * (a srcset, an imagesrcset, a ping) each one is held and composed so, the
+     * rest of the value kept as it comes (_qsMapAddresses()). Anything else is
+     * written as it comes. A refusal writes nothing, says so on the console and
+     * throws nothing, so the rest of a list renders. Answers whether the
+     * attribute was written.
      */
     function _qsSetBoundAttribute(el, name, value) {
         name = String(name);
@@ -448,7 +456,7 @@
                 }
                 return rewrite ? _qsComposeSiteAddress(u) : u;
             };
-            v = name.toLowerCase() === 'srcset' ? _qsMapSrcset(v, address) : address(v);
+            v = _qsMapAddresses(name, v, address);
         }
         try {
             el.setAttribute(name, v);

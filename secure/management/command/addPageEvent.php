@@ -37,6 +37,12 @@ function __command_addPageEvent(array $params = [], array $urlParams = []): ApiR
             ->withMessage('Missing required parameters: ' . implode(', ', $missing));
     }
     
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['pageName', 'event', 'function']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    
     $pageName = $params['pageName'];
     $event = $params['event'];
     $function = $params['function'];

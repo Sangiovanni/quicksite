@@ -75,15 +75,13 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * Adopt a token: update this module + the page-embedded globals so the
-     * hand-built fetch sites (PreviewConfig.authToken readers,
-     * QUICKSITE_CONFIG.token readers) stay valid.
+     * Adopt a token: update this module + the page-embedded global, so that
+     * whoever reads QUICKSITE_CONFIG.token stays valid.
      * @param {string} token
      */
     function applyToken(token) {
         currentToken = token;
         if (window.QUICKSITE_CONFIG) window.QUICKSITE_CONFIG.token = token;
-        if (window.PreviewConfig) window.PreviewConfig.authToken = token;
     }
 
     /**
@@ -696,24 +694,10 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * Fetch data from admin helper API endpoints
-     * Used for dynamic form options (routes, languages, assets, etc.)
-     * 
-     * @param {string} action - Helper API action (e.g., 'routes', 'languages')
-     * @param {Array} [params=[]] - URL path parameters
-     * @returns {Promise<any>} The data from the API
-     * @throws {Error} If request fails or returns error
-     * 
-     * @example
-     * const routes = await QuickSiteAPI.fetchHelper('routes');
-     * const langKeys = await QuickSiteAPI.fetchHelper('translation-keys', ['en']);
-     */
-    /**
      * Build the /admin/api path segment for a helper ACTION, carrying the edited
      * project as a URL marker the same way buildCommandPath() does for
-     * /management. THE single place that knows the helper marker convention —
-     * fetchHelper and postHelper use it, and the editor's one hand-built helper
-     * URL (the Workflows tool's ai-spec-raw read) calls it too.
+     * /management. THE single place that knows the helper marker convention:
+     * fetchHelper and postHelper use it, and nothing else asks this endpoint.
      *
      * The helper endpoint authorizes each arm's underlying command
      * against THIS project and binds its context, so a project-scoped arm reads
@@ -730,29 +714,60 @@ window.QuickSiteAPI = (function() {
         return `${marker}${action}`;
     }
 
-    async function fetchHelper(action, params = []) {
+    /**
+     * Fetch data from admin helper API endpoints
+     * Used for dynamic form options (routes, languages, assets, etc.)
+     *
+     * A value goes into the address as it is named: each part between its own slashes is encoded (a nested page,
+     * guides/first, stays two parts), and the server reads the parts decoded. One with a part of one or two dots is
+     * refused and nothing is sent, as commandAddress() refuses it: a browser takes such a part out of an address, and
+     * the request, with its token, would go to another one.
+     *
+     * @param {string} action - Helper API action (e.g., 'routes', 'languages')
+     * @param {Array} [params=[]] - the values the address holds after the action
+     * @param {Object} [query] - what follows the address's `?`, name by name
+     * @returns {Promise<any>} The data from the API
+     * @throws {Error} If the address is refused, the request fails or the server returns an error: its message is a
+     *   sentence of the panel, or the server's
+     *
+     * @example
+     * const routes = await QuickSiteAPI.fetchHelper('routes');
+     * const langKeys = await QuickSiteAPI.fetchHelper('translation-keys', ['en']);
+     * const spec = await QuickSiteAPI.fetchHelper('ai-spec-raw', ['fresh-start'], { withData: 1 });
+     */
+    async function fetchHelper(action, params = [], query = null) {
         const token = getToken();
         if (!token) {
             throw new Error(QSPanelWords.t('common.request.noToken'));
         }
 
-        let url = `${config.adminBase}/api/${helperPath(action)}`;
-        if (params.length > 0) {
-            url += '/' + params.join('/');
+        const parts = params.map((value) => String(value ?? '').split('/').map(encodeURIComponent).join('/')).join('/');
+        if (DOT_PART.test(parts)) {
+            throw new Error(QSPanelWords.t('common.request.addressRefused'));
         }
+        const url = `${config.adminBase}/api/${helperPath(action)}` + (params.length > 0 ? '/' + parts : '')
+            + (query ? '?' + new URLSearchParams(query).toString() : '');
 
-        const response = await fetch(url, {
-            credentials: 'same-origin', // the session cookie is the credential
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept-Language': QSPanelWords.lang
-            }
-        });
+        let result;
+        let response;
+        try {
+            response = await fetch(url, {
+                credentials: 'same-origin', // the session cookie is the credential
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept-Language': QSPanelWords.lang
+                }
+            });
 
-        // Same reasoning as upload(): a helper request can be answered by the
-        // web server rather than by QuickSite, and this function's contract is
-        // to throw a message a caller can show. A JSON parse error is not one.
-        const result = await readResponseBody(response);
+            // Same reasoning as upload(): a helper request can be answered by the
+            // web server rather than by QuickSite, and this function's contract is
+            // to throw a message a caller can show. A JSON parse error is not one.
+            result = await readResponseBody(response);
+        } catch (error) {
+            // Nothing came back: the browser says so in its own language and its own words.
+            logRequestError('Helper request error:', error);
+            throw new TypeError(QSPanelWords.t('common.request.network'));
+        }
 
         if (response.ok && result && result.success) {
             return result.data;
@@ -770,7 +785,7 @@ window.QuickSiteAPI = (function() {
      * @returns {Promise<Object>} total, by_category, quota, projects, project_count, cache
      */
     async function fetchSpaceUsage(refresh) {
-        return fetchHelper(refresh ? 'space-usage?refresh=1' : 'space-usage');
+        return fetchHelper('space-usage', [], refresh ? { refresh: 1 } : null);
     }
 
     /**
@@ -1214,7 +1229,6 @@ window.QuickSiteAPI = (function() {
         downloadFile,
         fetchHelper,
         postHelper,
-        helperPath,
 
         // A person's own state of the panel, at the account door — not commands. See setSelectedProject.
         setSelectedProject,

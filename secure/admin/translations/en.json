@@ -1358,7 +1358,8 @@
                 "other": "{name} ({count} frames)"
             },
             "globalSelectors": "Global Selectors ({count})",
-            "node": "node"
+            "node": "node",
+            "unreadableNode": "{part} cannot be read"
         }
     },
     "history": {
@@ -3114,6 +3115,7 @@
         "aiToolsSectionGeneralPrompt": "General prompt",
         "aiToolsSectionAiResponse": "AI response",
         "aiToolsStateIdle": "Idle",
+        "aiToolsStepsWait": "Waiting for the highlighted fields",
         "aiToolsRunnerLoading": "Loading workflow…",
         "aiToolsRunnerError": "Failed to load workflow: {error}",
         "aiToolsYourPromptPlaceholder": "Describe what you want — type, style, content, anything specific. Leave empty for a general result.",
@@ -3137,6 +3139,8 @@
         "aiToolsValidationMinItems": "Pick at least {n}",
         "aiToolsValidationMaxItems": "Pick at most {n}",
         "aiToolsValidationPattern": "Doesn't match the required pattern",
+        "aiToolsValidationMarks": "Cannot contain {{",
+        "aiToolsValidationType": "Not a value this field can take",
         "aiToolsValidationMin": "Minimum {n}",
         "aiToolsValidationMax": "Maximum {n}",
         "aiToolsRunBlockedTooltip": "Fix the highlighted parameters before running.",
@@ -5847,6 +5851,7 @@
             "specNotFound": "Spec not found: {id}",
             "methodNotAllowed": "Method not allowed",
             "workflowIdMissing": "Missing workflowId",
+            "paramsNotObject": "params must be an object of parameters",
             "phaseNotNumber": "phase must be a number",
             "answerNotList": "answer must be a list of commands",
             "keyNotString": "key must be a string",

@@ -369,10 +369,6 @@
     const baseUrl = PreviewConfig.baseUrl;
     // The base the preview iframe navigates under: the edited project's own
     // '/p/<id>' view (surface B).
-    // (PreviewConfig.authToken is read where it is used, never captured here: it is
-    // the per-session token this page embeds, which authorizes nothing on its own —
-    // the session cookie is the credential — and api.js replaces it when a
-    // deployment plugs in its own token source.)
     const previewBase = PreviewConfig.previewBase || PreviewConfig.baseUrl;
     // Both follow a run that changes the project's languages (rebuildLanguageList()).
     let multilingual = PreviewConfig.multilingual;

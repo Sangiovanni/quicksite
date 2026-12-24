@@ -47,6 +47,12 @@ function __command_addInteraction(array $params = [], array $urlParams = []): Ap
             ->withErrors(array_map(fn($f) => ['field' => $f, 'reason' => 'missing'], $missing));
     }
     
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['structType', 'nodeId', 'event', 'function']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    
     $structType = $params['structType'];
     $nodeId = $params['nodeId'];
     $event = $params['event'];

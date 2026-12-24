@@ -17959,3 +17959,27 @@ The accounts' file is read by every request, and a list of two hundred people th
 **Alternatives considered**: the reason for every member of the project (a viewer reads a site, not what it connects to). A page of the engine's own for such an error (a visitor would see QuickSite in the place of the site). The project's 404 page (it is not the address that is wrong).
 
 **Source**: Sangio, 2026-12-23 ("Agree to all"), in the 1.0.0 line. Code: `secure/src/functions/serverFetch.php` (`_serverFetchRefused()`), `secure/src/classes/DataResolver.php`, `secure/src/functions/resolverRuntime.php` (`qs_resolve_route_data()`), `public/p/index.php`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.7, [ARCHITECTURE.md](ARCHITECTURE.md) §9.4.
+
+---
+
+### A run's parameters are checked where the run is planned, by the form's own rules (locked 2026-12-23)
+
+**Decision**: A workflow's parameters are checked on the server before a run is planned, for the plan and for each phase, by the rules of the panel's form, in its order and with its sentences. A parameter left out, or a box left empty, takes its default before anything reads it. A value is of its field's kind, whether the field shows or not; the constraints concern a field that shows. A field whose list comes from the project's data is not checked against that list. The form stops asking for a plan while one of its fields is wrong.
+
+**Reasoning**: The form was the only check, and its controls the only guard of a value's kind. A box sent as a text was read three ways by three readers, and a box left out or empty planned the deletion of the files its default keeps. Each step is authorized and checked again by its command, so nothing was open; but a plan is what a person reads before they press *Run*, and it has to be the plan of values somebody chose. One function where every plan and every phase begins cannot be forgotten by a new caller. The same sentences mean that a refusal reads the same wherever it comes from.
+
+**Alternatives considered**: the check in the panel's endpoint (a second caller of the plan would miss it). Sending the server's verdict to the form in place of its own check (a request at each key pressed). The lists of languages or pages checked too (they change while a run goes on, and each command reads the project as it is). Running the conditions as the browser does (they are JavaScript; the server reads the few signs the shipped ones use, and checks a field whose condition it cannot read). A sub-workflow's defaults put in place before the walk as well (it changes what today's runs plan).
+
+**Source**: the 1.0.0 line, ruled by Sangio on 2026-12-23. Code: `secure/src/functions/workflowParameters.php`, `secure/src/classes/WorkflowManager.php` (`getWorkflowPhases()`), `public/admin/assets/js/core/template-picker.js`, `public/admin/assets/js/pages/preview/preview-ai-tools.js`. Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) (*How a run's parameters are checked*).
+
+---
+
+### An answer in JSON carries no PHP output, on a development installation too (locked 2026-12-23)
+
+**Decision**: `/management` and `/admin/api` turn `display_errors` off for themselves on every installation. A page keeps PHP's own output on a development installation, as `php.ini` sets it. The error log has every error, as before, and a fatal's `500` keeps its `debug` block in development.
+
+**Reasoning**: Showing errors is what a development installation is for, but a warning printed in front of a JSON answer shows nothing: its reader cannot read the answer at all, and a list of the panel stays empty with no reason given. Where the output is buffered an API answer came out clean and the panel's own did not, so the same warning broke one and not the other. A page is read by a person, who sees the warning where it stands.
+
+**Alternatives considered**: carrying the warnings inside the answer in development (a field every client meets on one installation and never on another). Emptying the output buffer before each of the panel's answers (each arm writes its own, and there is no buffer on every installation).
+
+**Source**: the 1.0.0 line, ruled by Sangio on 2026-12-23. Code: `secure/src/functions/errorHygiene.php` (`qs_register_fatal_handler()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §8.

@@ -9,7 +9,7 @@ $libBase = ADMIN_ASSET_ROOT . '/admin/assets/js/pages/ai/lib/';
 ?>
 
 <script>
-window.QSAC_ASSET_BASE = '<?= $baseUrl ?>/admin/assets';
+window.QSAC_ASSET_BASE = <?= qs_inline_script_json($baseUrl . '/admin/assets') ?>;
 </script>
 <?php // The page's words, the AI library's among them (aiConnections.call: a failed call's words). ?>
 <?= __adminWords(['aiConnections']) ?>

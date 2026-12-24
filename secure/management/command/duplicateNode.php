@@ -287,7 +287,9 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
         }
         $json_file = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $json_file = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+        $name = null;
     }
     
     // Read existing structure

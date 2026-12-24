@@ -23,6 +23,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_param_type_refusal
 
 /**
  * Command function for internal execution via CommandRunner
@@ -78,6 +79,11 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
     $filters = array_filter($filters, fn($v) => $v !== null);
 
     // Validate date formats
+    // A filter of another kind is refused: read as a text, it would match no entry and answer an empty history.
+    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
     if (isset($filters['start_date']) && !RegexPatterns::match('date_iso', $filters['start_date'])) {
         return ApiResponse::create(400, 'validation.invalid_date')
             ->withMessage('Invalid start_date format')

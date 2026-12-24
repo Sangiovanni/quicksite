@@ -68,6 +68,8 @@ window.PreviewAiTools = (function () {
     // planned them: the preview before a run, the plan of a run.
     var _plan = [];
     var _planSeq = 0;                        // an older plan's answer arriving after a newer one is dropped
+    var _planWaits = false;                  // a field is wrong: no plan is asked, and the list of steps says it waits
+    var _planRefusal = '';                   // why the server made no plan, in its words
     var _run = null;                         // the run under way (_startRun()), null when none
     var _answerWaiter = null;                // a run waiting for an AI answer: resolve(commands) on Execute
     var _answerPhase = null;                 // the AI answer's commands classified by the server (the phase)
@@ -82,17 +84,6 @@ window.PreviewAiTools = (function () {
     var _exchangePhase = null;               // the AI phase the AI exchange last served, in the last run
 
     // DOM refs — bound on init().
-
-    // The /admin/api helper endpoint is project-scoped: it authorizes each
-    // arm against the marker project and binds that context. QuickSiteAPI.helperPath
-    // is the single owner of the marker convention; this delegates so the URL shape
-    // lives in ONE place. Falls back to the bare action if core/api.js is absent —
-    // the server then answers 400 rather than silently reading another project.
-    function _helperPath(action) {
-        return (window.QuickSiteAPI && typeof window.QuickSiteAPI.helperPath === 'function')
-            ? window.QuickSiteAPI.helperPath(action)
-            : action;
-    }
     var _section = null;
     var _listView = null;
     var _runnerView = null;
@@ -857,6 +848,8 @@ window.PreviewAiTools = (function () {
         _aiResponseText = '';
         _aiResponseStatus = { type: 'idle' };
         _plan = [];
+        _planWaits = false;
+        _planRefusal = '';
         _answerPhase = null;
         _exchangePhase = null;
         _showRunnerView();
@@ -890,22 +883,16 @@ window.PreviewAiTools = (function () {
         _aiResponseText = '';
         _aiResponseStatus = { type: 'idle' };
         _plan = [];
+        _planWaits = false;
+        _planRefusal = '';
         _answerPhase = null;
         _exchangePhase = null;
         _showListView();
     }
 
     function _fetchWorkflowDetail(id) {
-        var cfg = window.PreviewConfig || {};
-        var url = (cfg.adminUrl || '') + 'api/' + _helperPath('ai-spec-raw') + '/' + encodeURIComponent(id) + '?withData=1';
-        var headers = { 'Accept': 'application/json', 'Accept-Language': QSPanelWords.lang };
-        if (cfg.authToken) headers['Authorization'] = 'Bearer ' + cfg.authToken;
-        return fetch(url, { headers: headers }).then(function (res) {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.json();
-        }).then(function (json) {
-            if (!json || !json.success) throw new Error((json && json.error) || QSPanelWords.t('common.unknownError'));
-            return json.data || {};
+        return QuickSiteAPI.fetchHelper('ai-spec-raw', [id], { withData: 1 }).then(function (data) {
+            return data || {};
         });
     }
 
@@ -3527,7 +3514,7 @@ window.PreviewAiTools = (function () {
     function _renderRunLine() {
         if (!_runLineEl) return;
         _runLineEl.replaceChildren();
-        var phases = _run ? _run.plan : _plan;
+        var phases = _run ? _run.plan : (_planWaits ? [] : _plan);
         _runLineEl.hidden = phases.length < 2;
         if (phases.length < 2) return;
         var marks = { done: '✅', current: '▶', stopped: '⏹' };
@@ -4065,17 +4052,31 @@ window.PreviewAiTools = (function () {
         return _workflowRunner().fetchPhase(_activeWorkflowSummary.id, params, k, extra);
     }
 
-    /** The plan again (the preview before a run): the Batch, the run line, the requests and the AI exchange follow it. */
+    /**
+     * The plan again (the preview before a run): the Batch, the run line, the requests and the AI exchange follow it. While
+     * a field is wrong none is asked, as it would be made of the wrong value: the list of steps waits, the sentence beside
+     * the field says why, and what the last plan drew besides (the AI exchange, the requests) stays as it is.
+     */
     async function _refreshPlan() {
         if (!_activeWorkflowSummary || _run) return;
         var seq = ++_planSeq;
+        _planWaits = Object.keys(_validateAllParams()).length > 0;
+        _planRefusal = '';
+        if (_planWaits) {
+            _renderRunLine();
+            _renderBatch();
+            return;
+        }
         var plan = null;
+        var refusal = '';
         try {
             plan = await _fetchPlan(_paramValues);
         } catch (err) {
+            refusal = err && err.message ? err.message : String(err);
             console.warn('[PreviewAiTools] plan failed:', err);
         }
         if (seq !== _planSeq || _run) return;
+        _planRefusal = refusal;
         _plan = plan || [];
         if (_chainHasAi() !== _renderedWithAi) {
             // An AI phase came or went: the runner is drawn again, with or without its AI exchange.
@@ -4127,7 +4128,7 @@ window.PreviewAiTools = (function () {
         _stepsBody.replaceChildren();
         _phaseBodies = [];
         _phaseGroups = [];
-        var phases = _run ? _run.plan : _plan;
+        var phases = _run ? _run.plan : (_planWaits ? [] : _plan);
         var total = 0;
         for (var i = 0; i < phases.length; i++) {
             var rows = _phaseRows(phases[i]);
@@ -4145,7 +4146,7 @@ window.PreviewAiTools = (function () {
         if (_stepsHeaderState && !_run) {
             _stepsHeaderState.textContent = total > 0
                 ? QSPanelWords.count('preview.workflowsStepsReady', total)
-                : _t('aiToolsStateIdle');
+                : (_planWaits ? _t('aiToolsStepsWait') : (_planRefusal || _t('aiToolsStateIdle')));
         }
     }
 

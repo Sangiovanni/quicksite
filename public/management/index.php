@@ -19,6 +19,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 // Prevent browsers from caching ANY API response (including 401/404/error responses).
 // Must be set before any output and before any early exit (auth failure, public command, etc.).
 header('Cache-Control: no-store');
+// What an answer holds can depend on the origin that asks (handleCors()): said on every one, asked with an origin or without.
+header('Vary: Origin');
 
 // Track execution start time for logging
 $commandStartTime = microtime(true);

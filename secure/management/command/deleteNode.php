@@ -175,7 +175,9 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
         }
         $json_file = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $json_file = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+        $name = null;
     }
     
     // Read existing structure
@@ -199,6 +201,15 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
     
     // Verify node exists
     $node = NodeNavigator::getNode($structure, $nodeId);
+    if ($node === null) {
+        // Something may stand there that is no node (a text among a node's children): it is taken out as one is.
+        $dot = strrpos((string) $nodeId, '.');
+        $parent = $dot === false ? $structure : NodeNavigator::getNode($structure, substr((string) $nodeId, 0, $dot));
+        $among = is_array($parent) && ($dot !== false || isset($parent['children'])) ? ($parent['children'] ?? null) : $parent;
+        if (is_array($among) && NodeNavigator::removeNode($structure, $nodeId)['success']) {
+            $node = [];
+        }
+    }
     if ($node === null) {
         return ApiResponse::create(404, 'node.not_found')
             ->withMessage("Node not found at: {$nodeId}")
@@ -224,6 +235,7 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
         return ApiResponse::create(400, 'operation.failed')
             ->withMessage("Failed to delete node: " . $removeResult['error']);
     }
+    $before = $structure;
     $structure = $removeResult['structure'];
     if ($type === 'component') {
         // A component whose last element goes is empty again: the editor reads it again, for the area only the server draws
@@ -231,10 +243,11 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
         $reloadPreview = $structure === [];
     }
     
-    // The whole structure about to be written. Checked on the RESULT, so
-    // deleting the one node that fails is always accepted — that is how an
-    // author clears a refusal.
-    $unsafeStructureParam = qs_structure_write_error($structure, $type, $name);
+    // The whole structure about to be written. Checked on the RESULT, and
+    // refused only for what the removal itself brings (qs_structure_removal_error()),
+    // so deleting a node that fails is always accepted, one after the other —
+    // that is how an author clears a refusal.
+    $unsafeStructureParam = qs_structure_removal_error($before, $structure, $type, $name);
     if ($unsafeStructureParam !== null) {
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }

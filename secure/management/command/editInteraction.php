@@ -46,6 +46,12 @@ function __command_editInteraction(array $params = [], array $urlParams = []): A
             ->withErrors(array_map(fn($f) => ['field' => $f, 'reason' => 'missing'], $missing));
     }
     
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['structType', 'nodeId', 'event', 'function', 'newEvent']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    
     $structType = $params['structType'];
     $nodeId = $params['nodeId'];
     $event = $params['event'];

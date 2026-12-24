@@ -20,6 +20,8 @@ require_once __DIR__ . '/../functions/routeHelpers.php';
 // Requiring this file defines no constants outside a surface-B request.
 require_once __DIR__ . '/../functions/renderBootstrap.php';
 require_once __DIR__ . '/../functions/componentPolicy.php';
+// qs_node_to_draw(): what a stored node of a wrong shape is drawn as, here and in a build.
+require_once __DIR__ . '/../functions/nodeParamPolicy.php';
 
 /**
  * JsonToHtmlRenderer
@@ -223,7 +225,7 @@ class JsonToHtmlRenderer {
         }
         
         // Extract __enums__ metadata and strip it from template before processing
-        $enums = $componentTemplate['__enums__'] ?? null;
+        $enums = is_array($componentTemplate['__enums__'] ?? null) ? $componentTemplate['__enums__'] : null;
         unset($componentTemplate['__enums__']);
         
         // If no sample data provided, generate placeholder data from template
@@ -296,7 +298,7 @@ class JsonToHtmlRenderer {
      */
     private function extractPlaceholders(array $node, array &$placeholders): void {
         // Check textKey for placeholders
-        if (isset($node['textKey']) && preg_match_all('/\{\{(\w+)\}\}/', $node['textKey'], $matches)) {
+        if (isset($node['textKey']) && is_scalar($node['textKey']) && preg_match_all('/\{\{(\w+)\}\}/', (string) $node['textKey'], $matches)) {
             foreach ($matches[1] as $key) {
                 if (!in_array($key, $placeholders)) {
                     $placeholders[] = $key;
@@ -474,8 +476,10 @@ class JsonToHtmlRenderer {
      * @return string Rendered HTML
      */
     private function renderNode($node, bool $isComponentRoot = false): string {
-        if (!is_array($node)) {
-            error_log("Invalid node: must be an array");
+        // The page as its route names it, the name a build writes in its own log lines
+        $node = qs_node_to_draw($node, (string) preg_replace('/^page-/', '', $this->currentStructure)
+            . ($this->inComponent ? ", component {$this->currentComponentName}," : ''), $this->currentNodePath);
+        if ($node === null) {
             return "<!-- Invalid node -->";
         }
 
@@ -526,7 +530,7 @@ class JsonToHtmlRenderer {
             }
             
             // Extract __enums__ metadata and strip it from template before processing
-            $enums = $componentTemplate['__enums__'] ?? null;
+            $enums = is_array($componentTemplate['__enums__'] ?? null) ? $componentTemplate['__enums__'] : null;
             unset($componentTemplate['__enums__']);
             
             $previousEnums = $this->rowEnums;
@@ -1099,16 +1103,17 @@ class JsonToHtmlRenderer {
         // Special handling for URL attributes. Scheme safety is value-based +
         // namespace-aware (covers xlink:href, ping, …) via the shared UrlPolicy
         // (R-6, the same class the compiler uses). BASE_URL/language rewriting
-        // stays scoped to the classic rewritable set. A `srcset` holds several
-        // files: each file's address is made safe and composed, every one alike,
-        // and the rest of the value is kept as written (UrlPolicy::mapSrcset()).
+        // stays scoped to the classic rewritable set. An attribute that lists
+        // several addresses (a `srcset`, an `imagesrcset`, a `ping`) has every
+        // one of them treated alike, and the rest of its value is kept as
+        // written (UrlPolicy::mapAddresses()).
         if (UrlPolicy::isUrlAttribute($name) && is_string($value) && $value !== '') {
             $rewrite = UrlPolicy::isRewritableUrlAttribute($name) && !$isLanguageSwitch;
             $address = function (string $url) use ($rewrite): string {
                 $url = UrlPolicy::sanitize($url);
                 return $rewrite && !preg_match('/^(https?:)?\/\//i', $url) ? $this->processUrl($url) : $url;
             };
-            $value = UrlPolicy::isSrcsetAttribute($name) ? UrlPolicy::mapSrcset($value, $address) : $address($value);
+            $value = UrlPolicy::mapAddresses($name, $value, $address);
         }
 
         // A refresh's address is a URL sink inside text: held to the same

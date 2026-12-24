@@ -41,6 +41,55 @@ function qs_param_string(array $params, string $key, $default = null)
     return (isset($params[$key]) && is_string($params[$key])) ? $params[$key] : $default;
 }
 
+/**
+ * The refusal of a value of another kind than its place's: 400 validation.invalid_type, the place in errors[0].field.
+ *
+ * @param string $place    as the caller wrote it: tag, params.href, filenames[2]
+ * @param string $expected string, object, array or integer
+ */
+function qs_type_refusal(string $place, string $expected = 'string'): ApiResponse
+{
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+    return ApiResponse::create(400, 'validation.invalid_type')
+        ->withMessage("The {$place} parameter must be " . ($expected === 'string' ? 'a ' : 'an ') . "{$expected}.")
+        ->withErrors([['field' => $place, 'reason' => 'invalid_type', 'expected' => $expected]]);
+}
+
+/**
+ * Why a command cannot take the values it was sent, or null when each is of its kind. Asked before any of them is read:
+ * qs_param_string() reads a wrong value as an absent one, this refuses it by its name.
+ *
+ * @param array    $params  the parameters as received; one absent, or null, is the command's own question
+ * @param string[] $texts   those that hold one text; a number is read as its digits
+ * @param string[] $objects those that hold an object or a list
+ */
+function qs_param_type_refusal(array $params, array $texts, array $objects = []): ?ApiResponse
+{
+    foreach ($texts as $field) {
+        $value = $params[$field] ?? '';
+        if (!is_string($value) && !is_int($value) && !is_float($value)) {
+            return qs_type_refusal($field);
+        }
+    }
+    foreach ($objects as $field) {
+        if (!is_array($params[$field] ?? [])) {
+            return qs_type_refusal($field, 'object');
+        }
+    }
+    return null;
+}
+
+/** The same for values that each hold one text, number or yes-or-no (attributes, a call's arguments): the first list or object among them, refused. */
+function qs_one_value_refusal(array $values, string $place): ?ApiResponse
+{
+    foreach ($values as $key => $value) {
+        if (is_array($value)) {
+            return qs_type_refusal(is_int($key) ? "{$place}[{$key}]" : "{$place}.{$key}");
+        }
+    }
+    return null;
+}
+
 
 /**
  * ---------------------------------------------------------------------------
@@ -815,7 +864,6 @@ function routeExists(string $routePath, array $routes): bool {
 function qs_page_name_refusal($name, string $field = 'name'): ?ApiResponse
 {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-    require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 
     if (is_int($name) || is_float($name)) {
         $name = (string) $name;
@@ -826,32 +874,55 @@ function qs_page_name_refusal($name, string $field = 'name'): ?ApiResponse
             ->withErrors([['field' => $field, 'reason' => 'invalid_type', 'expected' => 'string']]);
     }
 
-    if (strlen($name) > 200) {
-        return ApiResponse::create(400, 'validation.invalid_length')
-            ->withMessage("The {$field} parameter must not exceed 200 characters.")
-            ->withErrors([['field' => $field, 'value' => $name, 'max_length' => 200]]);
-    }
-    if (strpos($name, '..') !== false || strpos($name, '\\') !== false || strpos($name, "\0") !== false) {
-        return ApiResponse::create(400, 'validation.invalid_format')
-            ->withMessage('Name contains invalid path characters')
-            ->withErrors([['field' => $field, 'reason' => 'path_traversal_attempt']]);
-    }
-    foreach (array_filter(explode('/', $name), fn($s) => $s !== '') as $segment) {
-        if (!RegexPatterns::match('identifier_alphanum', $segment)
-            && preg_match('/^:[a-zA-Z_][a-zA-Z0-9_]*$/D', $segment) !== 1) {
-            return ApiResponse::create(400, 'validation.invalid_format')
-                ->withMessage("Invalid segment '{$segment}'. Each segment of a page name is letters, digits, hyphens and underscores, or ':' and a parameter name (products/:slug)")
-                ->withErrors([[
-                    'field' => $field,
-                    'value' => $segment,
-                    'expected' => 'letters, digits, hyphens and underscores; or ":" then a letter or underscore, then letters, digits or underscores',
-                ]]);
-        }
+    $shape = qs_page_name_shape_error($name, $field);
+    if ($shape !== null) {
+        return ApiResponse::create(400, $shape['code'])
+            ->withMessage($shape['message'])
+            ->withErrors([$shape['error']]);
     }
     if (!routeExists($name, ROUTES) && !in_array($name, SPECIAL_PAGES, true)) {
         return ApiResponse::create(404, 'route.not_found')
             ->withMessage("Page '{$name}' does not exist")
             ->withData(['available_routes' => flattenRoutes(ROUTES), 'special_pages' => SPECIAL_PAGES]);
+    }
+    return null;
+}
+
+/**
+ * What the shape of a page's name breaks, whether or not the project has the page, or null.
+ *
+ * THE ONE RULE OF THE SHAPE: qs_page_name_refusal() asks it for every command that opens a page,
+ * and an import for each route and page an archive brings (importNameRefusal()), so an archive
+ * brings no name the commands would refuse.
+ *
+ * @param string $field the parameter the answer names
+ * @return array{code:string, message:string, error:array}|null
+ */
+function qs_page_name_shape_error(string $name, string $field = 'name'): ?array
+{
+    require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
+
+    if (strlen($name) > 200) {
+        return ['code' => 'validation.invalid_length',
+            'message' => "The {$field} parameter must not exceed 200 characters.",
+            'error' => ['field' => $field, 'value' => $name, 'max_length' => 200]];
+    }
+    if (strpos($name, '..') !== false || strpos($name, '\\') !== false || strpos($name, "\0") !== false) {
+        return ['code' => 'validation.invalid_format',
+            'message' => 'Name contains invalid path characters',
+            'error' => ['field' => $field, 'reason' => 'path_traversal_attempt']];
+    }
+    foreach (array_filter(explode('/', $name), fn($s) => $s !== '') as $segment) {
+        if (!RegexPatterns::match('identifier_alphanum', $segment)
+            && preg_match('/^:[a-zA-Z_][a-zA-Z0-9_]*$/D', $segment) !== 1) {
+            return ['code' => 'validation.invalid_format',
+                'message' => "Invalid segment '{$segment}'. Each segment of a page name is letters, digits, hyphens and underscores, or ':' and a parameter name (products/:slug)",
+                'error' => [
+                    'field' => $field,
+                    'value' => $segment,
+                    'expected' => 'letters, digits, hyphens and underscores; or ":" then a letter or underscore, then letters, digits or underscores',
+                ]];
+        }
     }
     return null;
 }

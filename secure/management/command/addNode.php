@@ -64,10 +64,22 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     // textValue (raw → "__RAW__"+value, key → generated key + value written
     // as the translation), and skip the tag-required check below.
     $nodeKind = $params['nodeKind'] ?? 'tag';
+    if (!in_array($nodeKind, ['tag', 'text'], true)) {
+        return ApiResponse::create(400, 'validation.invalid_value')
+            ->withMessage("Invalid nodeKind. Must be 'tag' or 'text'")
+            ->withErrors([['field' => 'nodeKind', 'value' => $nodeKind, 'allowed' => ['tag', 'text']]]);
+    }
     if ($nodeKind === 'tag' && !isset($params['tag'])) {
         return ApiResponse::create(400, 'validation.required')
             ->withMessage("tag is required for nodeKind='tag'. For components use addComponentToNode; for bare text nodes set nodeKind='text' + textValue.")
             ->withErrors([['field' => 'tag', 'reason' => 'missing']]);
+    }
+
+    // Each value of its kind, before any of them is read.
+    $refusal = qs_param_type_refusal($params, ['tag', 'textKey', 'textValue'], ['params'])
+        ?? qs_one_value_refusal($params['params'] ?? [], 'params');
+    if ($refusal !== null) {
+        return $refusal;
     }
 
     $type = $params['type'];
@@ -247,7 +259,9 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
         }
         $json_file = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $json_file = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+        $name = null;
     }
     
     if (!file_exists($json_file)) {

@@ -93,6 +93,21 @@ function __command_editNode(array $params = [], array $urlParams = []): ApiRespo
             ->withErrors([['field' => 'nodeId', 'reason' => 'missing']]);
     }
     
+    // Each value of its kind, before any of them is read.
+    $refusal = qs_param_type_refusal($params, ['tag', 'textKey'], ['addParams'])
+        ?? qs_one_value_refusal($params['addParams'] ?? [], 'addParams');
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    if (!is_array($params['removeParams'] ?? [])) {
+        return qs_type_refusal('removeParams', 'array');
+    }
+    foreach ($params['removeParams'] ?? [] as $i => $attribute) {
+        if (!is_string($attribute) && !is_int($attribute)) {
+            return qs_type_refusal("removeParams[{$i}]");
+        }
+    }
+
     $type = $params['type'];
     $name = $params['name'] ?? null;
     $nodeId = $params['nodeId'];
@@ -209,7 +224,9 @@ function __command_editNode(array $params = [], array $urlParams = []): ApiRespo
         }
         $json_file = PROJECT_PATH . '/templates/model/json/components/' . $name . '.json';
     } else {
+        // A menu and a footer have no name: one sent with them is not read.
         $json_file = PROJECT_PATH . '/templates/model/json/' . $type . '.json';
+        $name = null;
     }
     
     if (!file_exists($json_file)) {

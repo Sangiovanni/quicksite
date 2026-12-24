@@ -180,10 +180,6 @@ window.PreviewConfig = {
     aiToolsUnrunnable: <?= qs_inline_script_json($__previewAiToolsUnrunnable) ?>,
     // The panel's groups, in order: id, title and the line under it.
     workflowGroups: <?= qs_inline_script_json($__previewWorkflowGroups) ?>,
-    // The per-session token, same value as QUICKSITE_CONFIG.token — the editor's
-    // hand-built fetch sites read it from here. It authorizes nothing on its own;
-    // the session cookie is the credential (see AuthManagement).
-    authToken: <?= qs_inline_script_json($router->getToken()) ?>,
     structureUrl: <?= qs_inline_script_json($router->url('structure')) ?>,
     multilingual: <?= qs_inline_script_json(qs_project_is_multilingual($editConfig)) ?>,
     defaultLang: <?= qs_inline_script_json(qs_project_default_language($editConfig)) ?>,

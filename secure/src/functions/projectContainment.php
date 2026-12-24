@@ -52,7 +52,9 @@ function qs_bind_marker_project(array $params, string $command, array $fields = 
     }
 
     foreach ($fields as $field) {
-        $echo = trim((string)($params[$field] ?? ''));
+        // A name that is no text is refused as another project's is, never read as an absent one.
+        $named = $params[$field] ?? '';
+        $echo = is_string($named) || is_int($named) || is_float($named) ? trim((string) $named) : 'a value that is no name';
         if ($echo !== '' && $echo !== $marker) {
             return ['project' => '', 'refusal' => ApiResponse::create(400, 'project.mismatch')
                 ->withMessage('The targeted project does not match the project in the request')

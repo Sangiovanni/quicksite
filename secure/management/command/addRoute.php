@@ -41,10 +41,13 @@ $params = $trimParametersManagement->params();
 $routePath = $params['route'] ?? $params['name'] ?? null;
 
 // Check for parent parameter - prepend to route if provided.
-// qs_param_string, not `?? null`: `?parent[]=x` would reach trim() as a
-// TypeError. A non-string reads as absent, so the existing
-// missing-parameter branch below handles it.
-$parent = qs_param_string($params, 'parent');
+// Each is a text, or a number read as its digits (a page named 2026). A value of
+// another kind is refused: a parent read as absent would make the page at the top.
+$typeRefusal = qs_param_type_refusal($params, ['route', 'name', 'parent']);
+if ($typeRefusal !== null) {
+    $typeRefusal->send();
+}
+$parent = isset($params['parent']) ? (string) $params['parent'] : null;
 if ($parent !== null && $parent !== '') {
     // Normalize parent (trim slashes)
     $parent = trim(str_replace('\\', '/', $parent), '/');

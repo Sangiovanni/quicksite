@@ -40,6 +40,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
+/** What a person does about an archive refused for the name of a route, a page or a component, or for a snippet's category. */
+const IMPORT_NAME_WAY_OUT = 'Rename it in the project it comes from, export that project again, and import the new archive.';
+
 // The extension gate is an ALLOWLIST in filePolicy.php, not a blocklist here.
 // A blocklist had to enumerate every dangerous spelling, and missed three: it
 // matched '.htaccess' case-sensitively (so '.HTACCESS' passed, and both name
@@ -660,7 +663,7 @@ function importEntryRelativePath(string $name, string $prefix): ?string {
  *
  * Case is a spelling too. The engine reads `config.json`, `routes.json` and the
  * folders `config/`, `translate/`, `data/`, `snippets/`, `public/` and
- * `templates/model/json/` by those exact names; on Windows `CONFIG.JSON` or
+ * `templates/model/json/`, with its `pages/` and `components/`, by those exact names; on Windows `CONFIG.JSON` or
  * `Templates/` lands on them, on Linux it is another file the engine never reads.
  * So a name that matches one of them only when case is ignored is not clean
  * either, and an archive imports the same way on every system.
@@ -697,10 +700,81 @@ function importEntryNameRefusal(string $relativePath, bool $isDirectory): ?strin
     }
     $probe = $isDirectory ? $relativePath . '/' : $relativePath;
     foreach (['config.json', 'routes.json', 'config/', QS_PROJECT_NAME_FILE, 'translate/', 'data/', 'snippets/', 'public/',
-              'templates/', 'templates/model/', 'templates/model/json/'] as $fixed) {
+              'templates/', 'templates/model/', 'templates/model/json/', 'templates/model/json/pages/',
+              'templates/model/json/components/'] as $fixed) {
         $spelled = substr($fixed, -1) === '/' ? substr($probe, 0, strlen($fixed)) : $probe;
         if ($spelled !== $fixed && strcasecmp($spelled, $fixed) === 0) {
             return "Not a clean path: '{$spelled}' must be spelled '{$fixed}', the one spelling the engine reads.";
+        }
+    }
+    return null;
+}
+
+/**
+ * Why an entry names a page or a component as no command could, or null when it
+ * does not, or names neither.
+ *
+ * A page is `templates/model/json/pages/` and its route, a component
+ * `templates/model/json/components/` and its name, so an archive's file names ARE
+ * names: the panel lists them, writes them into its own addresses and sends them
+ * to the commands. Each is held to the rule every command that opens one asks: a
+ * page's qs_page_name_shape_error(), a component's qs_is_valid_component_reference().
+ * A `:name` part of a route is `__name` on disk (paramRoutePathToFs()), so a `:`
+ * in a file's name is not one the engine writes. What is at a hidden path is never
+ * written, and any other kind of file in the two folders is no page and no component.
+ *
+ * @param string $relativePath the entry's path inside the project folder, a clean one
+ * @param bool   $isDirectory  a directory entry: a page's folder, whose name is judged as the page's
+ * @return string|null the refusal message, naming the part at fault
+ */
+function importNameRefusal(string $relativePath, bool $isDirectory): ?string {
+    if (qs_policy_has_hidden_segment($relativePath) || (!$isDirectory && importStructureKind($relativePath) !== 'model')) {
+        return null;
+    }
+    $name = $isDirectory ? rtrim($relativePath, '/') . '/' : substr($relativePath, 0, -5);
+    $pages = 'templates/model/json/pages/';
+    $components = 'templates/model/json/components/';
+    if (str_starts_with($name, $pages) && strlen($name) > strlen($pages)) {
+        $page = rtrim(substr($name, strlen($pages)), '/');
+        $shape = qs_page_name_shape_error($page);
+        if ($shape !== null || $page !== paramRoutePathToFs($page)) {
+            return "No page can be named '{$page}'. " . ($shape['message'] ?? "A route's ':name' part is stored as '__name'") . '. ' . IMPORT_NAME_WAY_OUT;
+        }
+    }
+    if (!$isDirectory && str_starts_with($name, $components)) {
+        $component = substr($name, strlen($components));
+        if (!qs_is_valid_component_reference($component)) {
+            return "No component can be named '{$component}'. " . RegexPatterns::getDescription('component_name') . '. ' . IMPORT_NAME_WAY_OUT;
+        }
+    }
+    return null;
+}
+
+
+/**
+ * The first route of an archive's routes.json that no command could have named, or
+ * null. Each key is one part of a route and each value the object of the routes
+ * under it, whatever the depth; a whole route is held to the rule of a page's name
+ * (qs_page_name_shape_error()).
+ *
+ * @param array  $routes routes.json decoded, or the routes under $parent
+ * @return array{value:string, message:string}|null
+ */
+function importFirstInvalidRoute(array $routes, string $parent = ''): ?array {
+    foreach ($routes as $part => $under) {
+        $part = (string) $part;
+        $route = $parent . $part;
+        $shape = qs_page_name_shape_error($route);
+        if ($part === '' || strpos($part, '/') !== false || $shape !== null) {
+            return ['value' => $route, 'message' => "No route can be named '{$route}'. "
+                . ($shape['message'] ?? "Each part of a route is a name of its own, holding the routes under it") . '. ' . IMPORT_NAME_WAY_OUT];
+        }
+        if (!is_array($under)) {
+            return ['value' => $route, 'message' => "The route '{$route}' must hold the object of the routes under it, empty when it has none."];
+        }
+        $inner = importFirstInvalidRoute($under, $route . '/');
+        if ($inner !== null) {
+            return $inner;
         }
     }
     return null;
@@ -932,7 +1006,9 @@ function importFirstInvalidSetting(array $config): ?array {
  * First the NAMES, read from the archive's directory before any entry is
  * decompressed. Every entry's name must be a clean relative path — `unsafe_path`
  * otherwise (importEntryNameRefusal()), because only a clean name lands where its
- * spelling says. And the project folder must hold `config.json` — `missing_file`
+ * spelling says. A page's or a component's must be one a command could have given
+ * it — `invalid_name` otherwise (importNameRefusal()).
+ * And the project folder must hold `config.json` — `missing_file`
  * otherwise: it is where an archive names its languages, and the import never
  * chooses them for it.
  *
@@ -945,6 +1021,10 @@ function importFirstInvalidSetting(array $config): ?array {
  * and the root config.json also `invalid_setting` — no language list, a setting
  * the command that writes it would refuse, or a language this installation's
  * language list does not hold (importFirstInvalidSetting()), named in `value`;
+ * and routes.json also `invalid_name`, a route no command could have named
+ * (importFirstInvalidRoute()), in `value`;
+ * and a snippet also `invalid_type`, a part of another kind than createSnippet
+ * stores, and `invalid_name`, a category that is none of QuickSite's, in `value`;
  * and a structure file (importStructureKind()) also the first of:
  *   3. `unsafe_value` — an attribute the write gate refuses, naming the node and
  *      the attribute;
@@ -974,6 +1054,10 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
         $nameRefusal = importEntryNameRefusal($relativePath, $isDirectory);
         if ($nameRefusal !== null) {
             return ['file' => $relativePath, 'reason' => 'unsafe_path', 'message' => $nameRefusal];
+        }
+        $nameRefusal = importNameRefusal($relativePath, $isDirectory);
+        if ($nameRefusal !== null) {
+            return ['file' => $relativePath, 'reason' => 'invalid_name', 'message' => $nameRefusal];
         }
         if (!$isDirectory && $relativePath === 'config.json') {
             $hasConfig = true;
@@ -1059,6 +1143,13 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
                         'message' => $badSetting['message']];
             }
         }
+        if (strtolower($relativePath) === 'routes.json') {
+            $badRoute = importFirstInvalidRoute($data);
+            if ($badRoute !== null) {
+                return ['file' => $relativePath, 'reason' => 'invalid_name', 'value' => $badRoute['value'],
+                        'message' => $badRoute['message']];
+            }
+        }
         if (strtolower($relativePath) === 'data/route-resolvers.json') {
             require_once SECURE_FOLDER_PATH . '/src/functions/resolverHelpers.php';
             foreach ($data as $route => $entry) {
@@ -1092,6 +1183,23 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
         }
 
         require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
+        foreach ($kind === 'snippet' ? ['id' => false, 'name' => false, 'description' => false, 'structure' => true, 'translations' => true] : [] as $part => $listed) {
+            // Each of a snippet's parts is of the kind createSnippet stores.
+            if (isset($data[$part]) && is_array($data[$part]) !== $listed) {
+                return ['file' => $relativePath, 'reason' => 'invalid_type', 'value' => $part,
+                        'message' => "A snippet's {$part} is " . ($listed ? 'an object' : 'a text') . ', not ' . qs_shape_name($data[$part]) . '.'];
+            }
+        }
+        if ($kind === 'snippet' && isset($data['category'])) {
+            // A snippet's category is the folder a copy of it is written in: one of QuickSite's, as createSnippet takes it.
+            require_once SECURE_FOLDER_PATH . '/src/functions/SnippetManagement.php';
+            if (qs_snippet_category_refusal($data['category']) !== null) {
+                $category = is_scalar($data['category']) ? (string) $data['category'] : gettype($data['category']);
+                return ['file' => $relativePath, 'reason' => 'invalid_name', 'value' => $category,
+                        'message' => "No snippet can have the category '{$category}'. Use one of: " . implode(', ', qs_snippet_categories())
+                            . '. ' . IMPORT_NAME_WAY_OUT];
+            }
+        }
         $failure = qs_first_unsafe_structure_param(
             $kind === 'snippet' ? ($data['structure'] ?? null) : $data,
             qs_repeat_is_page_file($relativePath),

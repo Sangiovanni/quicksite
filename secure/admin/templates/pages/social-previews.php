@@ -30,7 +30,7 @@ $__spConfig = is_array($__spConfig) ? $__spConfig : [];
 ?>
 
 <script>
-window.QS_SOCIAL_CONFIG = <?= json_encode([
+window.QS_SOCIAL_CONFIG = <?= qs_inline_script_json([
     'project'        => $__spProject,
     'defaultLang'    => qs_project_default_language($__spConfig),
     // The longest description setSocialPreview writes: the field holds no more.
@@ -38,7 +38,7 @@ window.QS_SOCIAL_CONFIG = <?= json_encode([
     // The markers a word's formatting is written with: a description typed is judged by its words, these removed,
     // as the page's tags carry it (core/text-markers.js reads the list; the script holds none).
     'textMarkers'    => QS_TEXT_MARKERS,
-], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
+]) ?>;
 </script>
 <?php // The page's words, social-previews.js reading each by its key's whole path; `common` comes with every page. ?>
 <?= __adminWords(['socialPreviews']) ?>

@@ -77,10 +77,15 @@ function qs_register_fatal_handler(string $shape = QS_FATAL_SHAPE_ENVELOPE): voi
     // the print off closes the DISCLOSURE even where the handler cannot reach;
     // the error still goes to the log, which is where it belongs in production.
     //
+    // A JSON answer is JSON alone on a development install too: a warning printed
+    // in front of it leaves its reader (the panel, a script) with no answer at
+    // all, and the error log has the warning. The two HTML shapes keep PHP's own
+    // output there, where a person reads the page.
+    //
     // Lives here rather than in each dispatcher because both of them enter through
     // this one call, and hand-copied duplicates drift.
     require_once __DIR__ . '/environment.php';
-    if (!qs_is_development()) {
+    if (!qs_is_development() || $shape === QS_FATAL_SHAPE_ENVELOPE || $shape === QS_FATAL_SHAPE_ERROR) {
         ini_set('display_errors', '0');
         ini_set('display_startup_errors', '0');
     }
@@ -377,8 +382,9 @@ function qs_safe_error_message(Throwable $e, string $context = ''): string
  *
  * `copy()` emits a `Warning` carrying the absolute source path when it fails.
  * Callers that already test the return value still leak that warning wherever
- * display_errors is on — which is every development install, since
- * qs_register_fatal_handler only forces it off in production. Suppressing the
+ * display_errors is on — which is every page of a development install, since
+ * qs_register_fatal_handler forces it off only in production and where the
+ * answer is JSON. Suppressing the
  * warning loses nothing: the failure is still
  * detected, and the reason now travels through the same redaction policy as
  * every other message that reaches a response body.

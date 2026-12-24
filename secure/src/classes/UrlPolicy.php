@@ -29,16 +29,18 @@ class UrlPolicy
      * via pattern, not listed here.
      */
     const URL_ATTRIBUTES = [
-        'href', 'src', 'srcset', 'poster', 'action', 'formaction',
+        'href', 'src', 'srcset', 'imagesrcset', 'poster', 'action', 'formaction',
         'cite', 'data', 'ping', 'background', 'longdesc',
     ];
 
     /**
-     * Classic set that ALSO gets BASE_URL/language rewriting — behaviour here
-     * is unchanged from pre-fix (this is exactly the old $urlAttributes list).
+     * The URL attributes that ALSO get BASE_URL/language rewriting. The others
+     * (`ping`, `background`, `longdesc`, a namespaced ref) are made safe and
+     * drawn as they are written: a site's own address there is the author's to
+     * write whole.
      */
     const REWRITABLE_URL_ATTRIBUTES = [
-        'href', 'src', 'data', 'poster', 'action', 'formaction', 'cite', 'srcset',
+        'href', 'src', 'data', 'poster', 'action', 'formaction', 'cite', 'srcset', 'imagesrcset',
     ];
 
     /** Is this attribute name a URL sink (needs scheme safety)? */
@@ -52,16 +54,22 @@ class UrlPolicy
         return (bool) preg_match('/(?:^|:)(?:href|src)$/', $n);
     }
 
-    /** Does this attribute also get BASE_URL/language rewriting? (unchanged set) */
+    /** Does this attribute also get BASE_URL/language rewriting? */
     public static function isRewritableUrlAttribute(string $name): bool
     {
         return in_array(strtolower($name), self::REWRITABLE_URL_ATTRIBUTES, true);
     }
 
-    /** Is this attribute a `srcset`, a list of files rather than one address? */
+    /** Is this attribute a list of files: a `srcset`, or the `imagesrcset` of a `<link>` that preloads a picture? */
     public static function isSrcsetAttribute(string $name): bool
     {
-        return strtolower($name) === 'srcset';
+        return in_array(strtolower($name), ['srcset', 'imagesrcset'], true);
+    }
+
+    /** Does this attribute list several addresses rather than hold one: a list of files, or a link's `ping`? */
+    public static function isAddressListAttribute(string $name): bool
+    {
+        return self::isSrcsetAttribute($name) || strtolower($name) === 'ping';
     }
 
     /**
@@ -103,15 +111,23 @@ class UrlPolicy
         return self::sanitize($value) === '#' && ltrim($value, " \t\n\r\0\x0B\f") !== '#';
     }
 
-    // ── A SRCSET'S FILES ──────────────────────────────────────────────────
+    // ── AN ATTRIBUTE'S ADDRESSES ──────────────────────────────────────────
     //
-    // A `srcset` lists several files of one image, each with an optional
-    // descriptor (`2x`, `480w`), and the browser loads one of them. Each file's
-    // address is an address as an href's is: held to the allowlist and, as the
-    // attribute is rewritable, composed with the site's address by each render
-    // path's processUrl(), every file alike. Only the addresses change: the
-    // descriptors, the commas and the spaces between files are kept as written.
-    // `sizes` and `media` hold no address.
+    // Most URL attributes hold one address, and two kinds hold a list. A
+    // `srcset`, or a preload `<link>`'s `imagesrcset`, lists several files of one
+    // image, each with an optional descriptor (`2x`, `480w`), and the browser
+    // loads one of them. A link's `ping` lists the addresses told of a click,
+    // whitespace between them. Each address of a list is an address as an href's
+    // is: held to the allowlist and, where the attribute is rewritable, composed
+    // with the site's address by each render path's processUrl(), every one
+    // alike. Only the addresses change: the descriptors, the commas and the
+    // whitespace between are kept as written. `sizes`, `imagesizes` and `media`
+    // hold no address.
+    //
+    // ⚠ Whatever judges or composes an address attribute asks refusedAddress()
+    // or mapAddresses(), which know a list from one address: a value sanitised
+    // whole has its first address judged and the others not. The browser's twin
+    // is _qsMapAddresses() in qs.js: the two change together.
 
     /**
      * Where each file's address sits in a `srcset`, as [offset, length] pairs in
@@ -163,32 +179,51 @@ class UrlPolicy
     }
 
     /**
-     * A `srcset` with each file's address replaced by what $address answers for
-     * it, and everything else as written. The value's leading whitespace is
-     * dropped first, as sanitize() drops it before an address.
+     * Where each address sits in a URL attribute's value, as [offset, length]
+     * pairs in order: a list of files' as srcsetAddresses() finds them, a
+     * `ping`'s between runs of the standard's ASCII whitespace, and the whole
+     * value for an attribute that holds one address.
+     *
+     * @return array<int, array{0:int, 1:int}>
+     */
+    public static function addresses(string $name, string $value): array
+    {
+        if (self::isSrcsetAttribute($name)) {
+            return self::srcsetAddresses($value);
+        }
+        if (!self::isAddressListAttribute($name)) {
+            return [[0, strlen($value)]];
+        }
+        preg_match_all('/[^ \t\n\f\r]+/', $value, $found, PREG_OFFSET_CAPTURE);
+        return array_map(static fn (array $m): array => [$m[1], strlen($m[0])], $found[0]);
+    }
+
+    /**
+     * A URL attribute's value with each address it holds replaced by what
+     * $address answers for it, and everything else as written. A list's leading
+     * whitespace is dropped first, as sanitize() drops it before an address.
      *
      * @param callable(string): string $address
      */
-    public static function mapSrcset(string $srcset, callable $address): string
+    public static function mapAddresses(string $name, string $value, callable $address): string
     {
-        $srcset = ltrim($srcset, " \t\n\r\0\x0B\f");
-        foreach (array_reverse(self::srcsetAddresses($srcset)) as [$at, $length]) {
-            $srcset = substr($srcset, 0, $at) . $address(substr($srcset, $at, $length)) . substr($srcset, $at + $length);
+        if (self::isAddressListAttribute($name)) {
+            $value = ltrim($value, " \t\n\r\0\x0B\f");
         }
-        return $srcset;
+        $out = '';
+        $pos = 0;
+        foreach (self::addresses($name, $value) as [$at, $length]) {
+            $out .= substr($value, $pos, $at - $pos) . $address(substr($value, $at, $length));
+            $pos = $at + $length;
+        }
+        return $out . substr($value, $pos);
     }
 
-    /** A `srcset` with each file's address made scheme-safe (sanitize()), every file alike. */
-    public static function sanitizeSrcset(string $srcset): string
+    /** The first address of a URL attribute's value that sanitize() refuses, or null when none is. */
+    public static function refusedAddress(string $name, string $value): ?string
     {
-        return self::mapSrcset($srcset, [self::class, 'sanitize']);
-    }
-
-    /** The first file of a `srcset` whose address sanitize() refuses, or null when none is. */
-    public static function refusedSrcsetAddress(string $srcset): ?string
-    {
-        foreach (self::srcsetAddresses($srcset) as [$at, $length]) {
-            $address = substr($srcset, $at, $length);
+        foreach (self::addresses($name, $value) as [$at, $length]) {
+            $address = substr($value, $at, $length);
             if (self::isRefused($address)) {
                 return $address;
             }

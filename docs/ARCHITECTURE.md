@@ -176,7 +176,7 @@ A small vocabulary of markers controls rendering. They are described by intent �
 - **`{{__system__}}` placeholders** — request-time values (`{{__lang}}`, `{{__current_page}}`, `{{__current_route}}`, `{{__public_folder}}`, and the language-switch form `{{__current_page;lang=en}}`, which is read in an attribute alone). Substituted in text AND in attributes, identically on the served site and in a build, in one pass with the other placeholders — see §4.2 for why that matters. An address naming one of the site's files in the page's language (`/assets/images/shot-{{__lang}}.webp`) shows the default language's file when the page's language has none (§4.2, *A file in the page's language*).
 - **`{{word:KEY}}`** — in an attribute alone, a word of the site: filled with the site's word at `KEY` in the page's language, in the same pass as the other placeholders and before the address is checked, identically on the served site and in a build (§4.2). An address that differs by language names its word this way, as a link to a site with one address per language does. A key with no word, and the form in a text, stay as written.
 - **Translatable attributes** (`placeholder`, `title`, `alt`, `aria-label`, `aria-placeholder`, `aria-description`: one list, `TagRegistry::TRANSLATABLE_ATTRIBUTES`, which the renderer, the compiler and the commands that copy or remove a node's keys all read) auto-resolve their value as a translation key when it looks like one — lowercase identifiers separated by dots, e.g. `form.contact.placeholder`. Prefix with `__RAW__` to opt out. Where an attribute is meaningful on a tag, the visual editor offers it as a translation-key picker rather than a text box — `alt` on `img` and `area`, `title` on `iframe`. Both commands that write nodes (`addNode`, `editNode`) treat these as ordinary optional params: whatever the author chose is stored verbatim, and choosing nothing writes no attribute.
-- **URL attributes** (`href`, `src`, `data`, `poster`, `action`, `formaction`, `cite`, `srcset`) get base-URL and language-prefix processing automatically. EVERY placeholder inside them is substituted before the URL policy inspects the value, so the policy sees what the browser will receive (§4.2). A `srcset` is a list of files: each file's address gets the same processing and the same policy, its descriptors (`2x`, `480w`) and the commas and spaces between files kept as written.
+- **URL attributes** (`href`, `src`, `data`, `poster`, `action`, `formaction`, `cite`, `srcset`, `imagesrcset`) get base-URL and language-prefix processing automatically. EVERY placeholder inside them is substituted before the URL policy inspects the value, so the policy sees what the browser will receive (§4.2). A `srcset`, and the `imagesrcset` of a `<link>` that preloads a picture, is a list of files: each file's address gets the same processing and the same policy, its descriptors (`2x`, `480w`) and the commas and spaces between files kept as written. A link's `ping` lists addresses with whitespace between them: each is held to the policy, and none is composed.
 
 This is the single source of truth for page content. Everything the admin panel does ultimately writes back to one of these JSON files (or to `routes.php` / `translate/*.json` / `style/style.css`).
 
@@ -543,7 +543,7 @@ page makes the call for any value holding one
 shape, and the site's words count it as used (§5).
 
 **A file in the page's language, or the default's.** An address attribute (`src`,
-`href`, `poster`, each file of a `srcset`, any attribute `UrlPolicy` reads as an
+`href`, `poster`, each file of a `srcset` or an `imagesrcset`, any attribute `UrlPolicy` reads as an
 address) whose value names the page's language with `{{__lang}}` falls back: on a
 page in a language other than the project's default, an address that names one of
 the site's own files (under `/assets/`) the site does not hold is filled with the
@@ -677,6 +677,14 @@ already refuse a blocked tag. The read-side jail is what actually protects a
 render or a build, because a project may already hold references written before
 the rule existed.
 
+**The shape of a node.** Both implementations read a node's `tag`, `textKey` and `component` as texts, and its `params`,
+`children`, `data` and `__enums__` as lists or objects. A structure where one is of another kind, or that holds a child
+that is no node, is refused when it is saved, whatever saves it, an import included, with the node named
+(`qs_node_shape_error()`). One a project holds already stops neither a page nor a build: the page, the editor and a build
+draw the rest, leave out what cannot be read, and write it in the error log, with the node's address
+(`qs_node_to_draw()`). The console's lists of nodes name such a node, so that it can be deleted, and a deletion is never
+refused for a fault that was there before it, only for one it makes.
+
 **Attribute values.** An attribute carries a string, a boolean, or nothing.
 
 | Authored | Emitted |
@@ -686,7 +694,7 @@ the rule existed.
 | `null` | attribute dropped |
 | `true` | the bare attribute name |
 | `false` | attribute dropped — **not** `=""`, which HTML reads as TRUE |
-| an array | attribute dropped, and logged |
+| an array | attribute dropped, and logged; refused when a structure is saved |
 | a translation key in a translatable attribute | the translation, its formatting markers removed and its words kept (§2) |
 | a `__RAW__` prefix on a translatable attribute | the prefix stripped, no translation |
 | a `__RAW__` prefix on any other attribute | kept: part of the value |
@@ -885,9 +893,9 @@ fragment the editor drops straight into the preview — and those fragments comp
 against the same base, resolved the same way. An `/assets/videos/intro.mp4` written by the author
 therefore reads `/p/mysite/assets/videos/intro.mp4` whether it arrives as part of a whole page or
 as a freshly inserted node, and in a deployed build it reads `/assets/videos/intro.mp4` in both.
-The rule holds for every URL attribute the renderer rewrites — `href`, `src`, `srcset`, `poster`,
-`action`, `formaction`, `cite`, `data` — and for the language prefix a multilingual project adds
-to non-asset URLs. In a `srcset` it holds for every file, not the first alone. Which codes count as a language is the project's own declared set, so a site
+The rule holds for every URL attribute the renderer rewrites — `href`, `src`, `srcset`, `imagesrcset`,
+`poster`, `action`, `formaction`, `cite`, `data` — and for the language prefix a multilingual project adds
+to non-asset URLs. In a list of files it holds for every file, not the first alone. Which codes count as a language is the project's own declared set, so a site
 that speaks `es` and `de` is treated exactly as one that speaks `en` and `fr`.
 
 One value is exempt from that rewriting: `{{__current_page;lang=xx}}`, the language-switch link.
@@ -1167,7 +1175,7 @@ Other layered protections:
 | Concern | Protection |
 |---|---|
 | Path traversal | All file paths normalised and checked against `..`; whitelisted base directories; helpers in `secure/src/functions/PathManagement.php`. |
-| XSS in JSON content | Only allowlisted tags render: a tag must be on `TagRegistry::ALLOWED_TAGS` and off the blacklist (`script`, `noscript`, `style`, `template`, `slot`, `object`, `embed`, `applet`) — anything else is dropped. The two lists answer different questions, and a tag can be on neither: the blacklist names tags that would be a *security* problem, while a tag that is merely unusable is simply absent from the allowlist and refused as unknown. URL attributes (`href`, `src`, `xlink:href`, `ping`, `srcset`, …) accept only `http` / `https` / `mailto` / `tel` schemes plus relative / anchor / protocol-relative values; everything else becomes `#`. A `srcset` is held to it file by file, a refused file drawn `#` in its place, and a structure holding one is refused on write. All attribute values are HTML-escaped, and an attribute *name* must be a well-formed identifier (letters, digits, underscore, colon, hyphen) or the attribute is dropped. The renderer and the compiler enforce all of this identically (`TagRegistry::isRenderable`, `TagRegistry::isRenderableAttributeName`, `UrlPolicy`), so preview and built output agree. A binding (a list item's `data-bind-attr`, an endpoint's response binding) sets an attribute in the browser after the page is served, and `qs.js` holds it to the same rules: a malformed name, an event handler, `srcdoc`, and an iframe's `src` or `sandbox` are not written, and a URL attribute's value keeps to the same allowlist, a refused one written as `#`. Nor does a binding write any `data-consent-*` name, which the consent banner and popup read to decide what a click records, or a `meta`'s `content` or `http-equiv`, which together make a refresh. A `meta` refresh's address (the address its `content` holds when its `http-equiv` is `refresh`, found where a browser finds it) is a URL sink too: it keeps to the same allowlist, a structure holding a refused one is refused on write, and both render paths draw one already stored, or filled in when the page is served, with `#` in its place. |
+| XSS in JSON content | Only allowlisted tags render: a tag must be on `TagRegistry::ALLOWED_TAGS` and off the blacklist (`script`, `noscript`, `style`, `template`, `slot`, `object`, `embed`, `applet`) — anything else is dropped. The two lists answer different questions, and a tag can be on neither: the blacklist names tags that would be a *security* problem, while a tag that is merely unusable is simply absent from the allowlist and refused as unknown. URL attributes (`href`, `src`, `xlink:href`, `ping`, `srcset`, `imagesrcset`, …) accept only `http` / `https` / `mailto` / `tel` schemes plus relative / anchor / protocol-relative values; everything else becomes `#`. An attribute that lists several addresses (`srcset`, `imagesrcset`, `ping`) is held to it address by address, a refused one drawn `#` in its place, and a structure holding one is refused on write (`UrlPolicy::mapAddresses()`, `refusedAddress()`). All attribute values are HTML-escaped, and an attribute *name* must be a well-formed identifier (letters, digits, underscore, colon, hyphen) or the attribute is dropped. The renderer and the compiler enforce all of this identically (`TagRegistry::isRenderable`, `TagRegistry::isRenderableAttributeName`, `UrlPolicy`), so preview and built output agree. A binding (a list item's `data-bind-attr`, an endpoint's response binding) sets an attribute in the browser after the page is served, and `qs.js` holds it to the same rules: a malformed name, an event handler, `srcdoc`, and an iframe's `src` or `sandbox` are not written, and a URL attribute's value keeps to the same allowlist, a refused one written as `#`. Nor does a binding write any `data-consent-*` name, which the consent banner and popup read to decide what a click records, or a `meta`'s `content` or `http-equiv`, which together make a refresh. A `meta` refresh's address (the address its `content` holds when its `http-equiv` is `refresh`, found where a browser finds it) is a URL sink too: it keeps to the same allowlist, a structure holding a refused one is refused on write, and both render paths draw one already stored, or filled in when the page is served, with `#` in its place. |
 | Inline JS injection | `on*` attributes only accept the `{{call:fn:args}}` syntax (see §9), transformed to allowlisted `QS.*()` calls (`CallTransformer`); raw JS is rejected. The tag policy is also enforced by the commands that take a tag or a whole structure from the request (`addNode`, `editNode`, `editStructure`, `addComplexElement`, `createSnippet`) and by `importProject` over every structure in an archive, and the attribute-name, URL-scheme and `on*` policies by every command that writes a structure file, so unsafe values are refused on write, not just dropped at render. The write-side check is a second layer, never the only one: projects can already hold structures written before a rule existed, and only the render/compile gate protects a page built from those. The same structure writers refuse a `data-bind-attr` that names what a binding cannot write, and `editApi` refuses a response binding's attribute by the same rule; the browser refuses both again, as the row above says. A `meta` refresh is judged on its `http-equiv` and its `content` together, by the same writers. |
 | File upload | MIME sniffed from content. For a `.svg` upload MIME sniffing misses, the XML root must be `svg` in the SVG namespace. Every file stored under `.svg` is cleaned before it enters the project's public folder, and so is a drawing sent under another picture's name (next row). Per-category size caps apply and JS uploads are disallowed. A file fetched by link comes over HTTPS only, its certificate always checked: against the list `php.ini` names (`curl.cainfo`, else `openssl.cafile`), else the system's own (on Windows, its certificate store). |
 | Drawings (SVG) | A drawing opened by itself is a document, and a document can run script. What an SVG may keep is one class's rule (`secure/src/classes/SvgSanitizer.php`), applied where one enters a project (an upload, a template's drawing, an import) and again where a build publishes it. **Removed:** script, `foreignObject`, `set` and `handler` elements; every element of the web page's language (XHTML), whatever its name and wherever it stands; `on*` attributes; a link's address whose scheme could run something, or that carries data other than a raster image; an animation of a link's address or of a handler, and any animation whose `attributeName` is not a plain word (letters, digits, hyphens); a `<use>`, an `<image>` or a `<style>` that loads from another site. **Kept:** the shapes and their styles, the animations of every other attribute, `<animateMotion>`, and what a drawing program writes beside the drawing (its own elements, the licence, the author). A file is refused when it does not read as XML, when its cleaned text would not read by itself (it uses an entity its own DTD defines, as some older drawing programs write), or when its root is one of the elements removed: an upload answers `400`, an import skips it and names it, a build leaves it out and names it. A clone and a restored backup copy a drawing as the project holds it; the build cleans it. On `/p/<projectId>/` and at the panel's address for a project's files a drawing is also answered with the sandbox policy of the rows below. |
@@ -1233,11 +1241,15 @@ Two cases fall outside that, and both are the deployment's to close:
   `init.php`, a broken PHP extension — runs on whatever `php.ini` says. Set `display_errors =
   Off` (and `log_errors = On`) in the php.ini your production install actually loads, so the
   window is closed before PHP hands control to any application code.
-- **An install left declared as development.** `environment.php` saying `development`
-  deliberately keeps error output on, on top of relaxing the outbound-fetch rules, letting an
-  API's key go over plain `http` and telling anybody why a page cannot call its API (§9.4).
-  That is a local-authoring setting; a reachable deployment must run as `production`, which is
-  also what it does when the file is absent.
+- **An install left declared as development.** With `environment.php` saying `development`, a
+  page keeps PHP's error output as `php.ini` sets it, on top of the outbound-fetch rules being
+  relaxed, letting an API's key go over plain `http` and telling anybody why a page cannot call its
+  API (§9.4). That is a local-authoring setting; a reachable deployment must run as `production`,
+  which is also what it does when the file is absent.
+
+An answer in JSON carries no PHP output on any install: `/management` and `/admin/api` turn
+`display_errors` off for themselves in development too, because a warning printed in front of
+the answer leaves its reader with none. The warning is in PHP's error log.
 
 ---
 

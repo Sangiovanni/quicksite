@@ -68,7 +68,13 @@ class ListElementBuilder extends ComplexElementBuilder {
                     "Item at index $idx must be an object"
                 );
             }
-            $labelKey = isset($item['labelKey']) ? trim((string)$item['labelKey']) : '';
+            $labelKey = $item['labelKey'] ?? '';
+            if (!is_string($labelKey) && !is_int($labelKey) && !is_float($labelKey)) {
+                throw new ComplexElementBuilderException(
+                    "Item at index $idx: 'labelKey' must be a string"
+                );
+            }
+            $labelKey = trim((string)$labelKey);
             if ($labelKey === '') {
                 throw new ComplexElementBuilderException(
                     "Item at index $idx is missing 'labelKey'"

@@ -41,8 +41,10 @@
  * it off at the php.ini level closes that window too, and costs nothing: pair
  * it with log_errors = On so the operator still gets the error.
  *
- * On a 'development' install error output stays on deliberately. That is the
- * point of the setting — do not run a reachable deployment that way.
+ * On a 'development' install a page keeps PHP's own error output, as your
+ * php.ini sets it: that is the point of the setting, so do not run a reachable
+ * deployment that way. An answer in JSON (the API, the panel's own requests)
+ * never carries it, there or anywhere: the error is in PHP's error log.
  */
 
 return [

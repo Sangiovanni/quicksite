@@ -31,9 +31,21 @@ if ($selectorParam === null) {
         ->send();
 }
 
+// A mediaQuery that is there and is no text answers 400, as setStyleRule does: read as
+// absent, it would delete the rule outside the media query, another than the one meant.
+if (isset($params['mediaQuery']) && !is_string($params['mediaQuery'])) {
+    qs_type_refusal('mediaQuery')->send();
+}
+
 $selector = trim($selectorParam);
-$mediaQueryParam = qs_param_string($params, 'mediaQuery');
-$mediaQuery = $mediaQueryParam !== null ? trim($mediaQueryParam) : null;
+$mediaQuery = isset($params['mediaQuery']) ? trim($params['mediaQuery']) : null;
+if ($mediaQuery === '') {
+    // Refused as setStyleRule refuses it: it names no media query, and no rule is guessed for it.
+    ApiResponse::create(400, 'validation.invalid_media_query')
+        ->withMessage('mediaQuery is empty. Leave it out to delete the rule outside any media query.')
+        ->withErrors([['field' => 'mediaQuery', 'reason' => 'empty']])
+        ->send();
+}
 
 // Validate selector
 if (empty($selector)) {

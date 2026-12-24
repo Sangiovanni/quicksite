@@ -12,6 +12,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/interactionHelpers.php'; // interactionTypeRefusal
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 /**
@@ -35,6 +36,12 @@ function __command_deletePageEvent(array $params = [], array $urlParams = []): A
     if (!empty($missing)) {
         return ApiResponse::create(400, 'validation.required')
             ->withMessage('Missing required parameters: ' . implode(', ', $missing));
+    }
+    
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['pageName', 'event']);
+    if ($refusal !== null) {
+        return $refusal;
     }
     
     $pageName = $params['pageName'];

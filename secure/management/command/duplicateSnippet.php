@@ -36,6 +36,10 @@ function __command_duplicateSnippet(array $params = [], array $urlParams = []): 
     $sourceId = qs_param_string($params, 'id');
     $newId = $params['newId'] ?? null;
     $newName = $params['newName'] ?? null;
+    $refusal = qs_param_type_refusal($params, ['newId', 'newName', 'project']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
     // CONTAINMENT: both the source read and the duplicate WRITE are BOUND
     // to the URL marker the dispatcher authorized; a body `project` is an optional
     // echo that must match (never a free choice of target, nor a fall back to an
@@ -71,11 +75,12 @@ function __command_duplicateSnippet(array $params = [], array $urlParams = []): 
     }
     
     if (!$newName) {
-        $newName = 'Copy of ' . $sourceSnippet['name'];
+        // A stored name that is no text (a snippet an archive brought) is not one to repeat: the id is.
+        $newName = 'Copy of ' . (is_scalar($sourceSnippet['name'] ?? null) ? $sourceSnippet['name'] : $sourceId);
     }
     
     // Validate new ID format
-    if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/D', $newId)) {
+    if (!qs_is_snippet_id((string) $newId)) {
         return ApiResponse::create(400, 'snippets.invalid_id')
             ->withMessage('New ID must start with a letter and contain only letters, numbers, dashes, and underscores');
     }
@@ -95,12 +100,19 @@ function __command_duplicateSnippet(array $params = [], array $urlParams = []): 
             ->withMessage('A snippet with ID "' . $newId . '" already exists');
     }
     
+    // The category is the folder the copy is written in, so it is one of QuickSite's: a stored
+    // one that is not (a snippet an archive brought) takes the default.
+    $category = $sourceSnippet['category'] ?? null;
+    if (qs_snippet_category_refusal($category) !== null) {
+        $category = SNIPPET_DEFAULT_CATEGORY;
+    }
+
     // Build new snippet (copy structure and translations, re-extract CSS)
     $newSnippet = [
         'id' => $newId,
         'name' => $newName,
-        'category' => $sourceSnippet['category'] ?? 'other',
-        'description' => $sourceSnippet['description'] ?? '',
+        'category' => $category,
+        'description' => is_scalar($sourceSnippet['description'] ?? null) ? $sourceSnippet['description'] : '',
         'structure' => $sourceSnippet['structure']
     ];
     

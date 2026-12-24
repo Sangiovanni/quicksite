@@ -49,6 +49,12 @@ function __command_editPageEvent(array $params = [], array $urlParams = []): Api
             ->withErrors(array_map(fn($f) => ['field' => $f, 'reason' => 'missing'], $missing));
     }
 
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['pageName', 'event', 'function', 'newEvent']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+
     $pageName = $params['pageName'];
     $event = $params['event'];
     $index = (int) $params['index'];

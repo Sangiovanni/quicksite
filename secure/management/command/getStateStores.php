@@ -12,9 +12,14 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/StateStoreManager.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_param_type_refusal
 
 function __command_getStateStores(array $params = [], array $urlParams = []): ApiResponse {
     $manager = new StateStoreManager();
+    $refusal = qs_param_type_refusal($params, ['route', 'pageName']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
     $route = $params['route'] ?? ($params['pageName'] ?? null);
 
     if ($route !== null && $route !== '') {

@@ -23,6 +23,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/SnippetManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsStyleManagement.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_param_type_refusal
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -34,6 +35,10 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsStyleManagement.php';
 function __command_injectSnippetCss(array $params = [], array $urlParams = []): ApiResponse {
     $snippetId = $params['id'] ?? null;
     $mode = $params['mode'] ?? null;
+    $refusal = qs_param_type_refusal($params, ['id', 'project']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
     // CONTAINMENT: this command REWRITES a project's live stylesheet, so the target
     // is BOUND to the URL marker the dispatcher authorized; a body `project` is an
     // optional echo that must match. A freely selected target would let an editor

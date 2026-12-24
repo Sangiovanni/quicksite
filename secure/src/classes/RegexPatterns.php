@@ -151,18 +151,26 @@ class RegexPatterns
     /**
      * Test if a value matches a named pattern
      * 
+     * Takes any value, as a request brings it. A number is read as its digits. What
+     * is neither a text nor a number (a list, an object, true, null) matches no
+     * pattern, so a caller refuses it with the answer it gives any wrong value.
+     * 
+     * ⚠ css_injection names what to refuse, not what to accept: false lets the value
+     * through there, so its caller makes sure the value is a text first.
+     * 
      * @param string $patternName The pattern identifier
-     * @param string $value The value to test
-     * @return bool True if matches
+     * @param mixed $value The value to test
+     * @return bool True if it is a text or a number, and matches
      * @throws InvalidArgumentException If pattern doesn't exist
      */
-    public static function match(string $patternName, string $value): bool
+    public static function match(string $patternName, $value): bool
     {
         if (!isset(self::$patterns[$patternName])) {
             throw new InvalidArgumentException("Unknown regex pattern: {$patternName}");
         }
         
-        return (bool) preg_match(self::$patterns[$patternName]['pattern'], $value);
+        return (is_string($value) || is_int($value) || is_float($value))
+            && preg_match(self::$patterns[$patternName]['pattern'], (string) $value) === 1;
     }
     
     /**

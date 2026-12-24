@@ -44,6 +44,15 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
     $description = $params['description'] ?? '';
     $structure = $params['structure'] ?? null;
     $translations = $params['translations'] ?? [];
+    // Each value of its kind, before any of them is read: the snippet is stored as it is sent.
+    $words = ['translations' => $translations];
+    foreach (is_array($translations) ? $translations : [] as $lang => $keys) {
+        $words["translations.{$lang}"] = $keys;
+    }
+    $refusal = qs_param_type_refusal($params, ['id', 'name', 'description', 'project']) ?? qs_param_type_refusal($words, [], array_keys($words));
+    if ($refusal !== null) {
+        return $refusal;
+    }
     // CONTAINMENT: the project WRITTEN TO is BOUND to the URL marker the
     // dispatcher authorized; a body `project` is an optional echo that must match.
     // (A body that selected the write target freely, falling back to an
@@ -71,6 +80,9 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
         return ApiResponse::create(400, 'snippets.structure_required')
             ->withMessage('Snippet structure is required');
     }
+    if (!is_array($structure)) {
+        return qs_type_refusal('structure', 'object');
+    }
     
     // Where the snippet is saved: the marker project's folder, or the caller's own
     // personal library. Any other value is refused rather than read as 'project': a
@@ -85,7 +97,7 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
     }
     
     // Validate ID format (alphanumeric, dashes, underscores)
-    if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/D', $snippetId)) {
+    if (!qs_is_snippet_id((string) $snippetId)) {
         return ApiResponse::create(400, 'snippets.invalid_id')
             ->withMessage('Snippet ID must start with a letter and contain only letters, numbers, dashes, and underscores');
     }

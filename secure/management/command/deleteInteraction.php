@@ -51,6 +51,12 @@ function __command_deleteInteraction(array $params = [], array $urlParams = []):
             ->withErrors(array_map(fn($f) => ['field' => $f, 'reason' => 'missing'], $missing));
     }
     
+    // Each value of its kind, before any of them is read.
+    $refusal = interactionTypeRefusal($params, ['structType', 'nodeId', 'event']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    
     $structType = $params['structType'];
     $nodeId = $params['nodeId'];
     $event = $params['event'];

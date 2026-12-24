@@ -22,6 +22,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/componentPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/resolverRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/workflowParameters.php';
 
 final class TemplateHelpBindingException extends DomainException {}
 
@@ -169,8 +170,6 @@ class WorkflowManager {
                 $workflow = json_decode($content, true);
 
                 if ($workflow && isset($workflow['id'])) {
-                    $workflow['_filePath'] = $path;
-                    $workflow['_folder'] = dirname($path);
                     $workflow['_source'] = 'core';
                     $this->offerTemplates($workflow);
 
@@ -373,12 +372,17 @@ class WorkflowManager {
         return false;
     }
 
-    private static function templateHelpManagementBase(string $address): ?string {
+    /**
+     * The address of another installation's commands, from the one a person gives, or null when it is none the site's
+     * server can call. The rule of the `helpAddress` field, here and in its form (template-picker.js helpAddressFits()).
+     */
+    public static function templateHelpManagementBase(string $address): ?string {
         $address = trim($address);
         if (!filter_var($address, FILTER_VALIDATE_URL) || strpbrk($address, chr(92) . '{}') !== false) return null;
         $parts = parse_url($address);
         if (strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
             || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts))
+            || str_ends_with(rtrim($parts['host'], '.'), '-')
         ) {
             return null;
         }
@@ -732,6 +736,11 @@ class WorkflowManager {
      * workflow already on the way to itself (a cycle), or nested deeper than PHASES_MAX_DEPTH, is left
      * out.
      *
+     * THE RUN'S PARAMETERS ARE CHECKED HERE FIRST (qs_workflow_parameters()): both a plan and a phase
+     * come through this function before anything is made of a value. One the form would refuse is
+     * refused (WorkflowParameterException), and what goes on is whole: each default in its place, so a
+     * sub-workflow's condition never reads a value nobody chose.
+     *
      * @param array $workflow The workflow definition
      * @param array $userParams The run's parameters
      * @return array List of ['kind' => 'pre'|'main'|'post', 'workflowId' => string, 'key' => string,
@@ -739,6 +748,11 @@ class WorkflowManager {
      *               'label'? => string (a repeated entry's item)]
      */
     public function getWorkflowPhases(array $workflow, array $userParams = []): array {
+        $userParams = qs_workflow_parameters($workflow, $userParams, function () use ($workflow): array {
+            // A default that reads the project's data, resolved as the form is given it (the ai-spec-raw arm).
+            $this->resolveParameterDefaults($workflow, $this->fetchDataRequirements($workflow, []));
+            return $workflow['parameters'];
+        });
         // A run that takes its steps from a template has no phase until one is chosen, and none at all for a name
         // that is no template (chosenTemplate() refuses it): Fresh Start never runs ahead of steps that do not exist.
         if (is_string($workflow['stepsFrom'] ?? null) && $workflow['stepsFrom'] !== '') {
@@ -2013,8 +2027,7 @@ class WorkflowManager {
         
         // If template is a filename (ends with .md), load it directly
         if (preg_match('/\.md$/D', $template)) {
-            $folder = $workflow['_folder'] ?? ($this->workflowsBasePath . '/core');
-            $mdPath = $folder . '/' . $template;
+            $mdPath = $this->workflowsBasePath . '/core/' . $template;
             
             if (file_exists($mdPath)) {
                 $template = file_get_contents($mdPath);
@@ -2475,8 +2488,7 @@ class WorkflowManager {
         
         // Scan promptTemplate (when it's a .md filename) for {{> name}} references and warn on missing files.
         if (isset($workflow['promptTemplate']) && preg_match('/\.md$/D', (string)$workflow['promptTemplate'])) {
-            $folder = $workflow['_folder'] ?? ($this->workflowsBasePath . '/core');
-            $mdPath = $folder . '/' . $workflow['promptTemplate'];
+            $mdPath = $this->workflowsBasePath . '/core/' . $workflow['promptTemplate'];
             if (file_exists($mdPath)) {
                 $tplContent = (string)@file_get_contents($mdPath);
                 if (preg_match_all('/\{\{>\s+([A-Za-z][\w.\-\$]*)\}\}/', $tplContent, $m)) {

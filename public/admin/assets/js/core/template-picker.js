@@ -332,7 +332,10 @@
         return keys.length === 1 && keys[0] === 'qsTemplatePreview' && data.qsTemplatePreview === 'outside-link';
     }
 
-    /** Whether a field shows: its condition, on the form's values and the templates picked; one that cannot be read shows it. */
+    /**
+     * Whether a field shows: its condition, on the form's values and the templates picked; one that cannot be read shows it.
+     * The server reads the same condition before it plans a run (workflowParameters.php qs_workflow_field_shows()).
+     */
     function isVisible(expr, paramValues, chosen) {
         if (!expr || typeof expr !== 'string') return true;
         try {
@@ -349,8 +352,31 @@
     }
 
     /**
+     * Whether an address is one the site's server can call for another installation's help. The server's rule
+     * (WorkflowManager::templateHelpManagementBase()), as the server is the one that calls it; asked here too because New
+     * Project makes the project before the run is planned. Change the two together.
+     */
+    function helpAddressFits(value) {
+        var parts = /^https:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::([0-9]*))?(\/[\x21-\x7e]*)?$/i.exec(value);
+        if (!parts || /[\\{}?#]/.test(parts[3] || '')) return false;
+        if (parts[2] && (parts[2].length > 5 || Number(parts[2]) > 65535)) return false;
+        if (parts[1][0] === '[') {
+            try {
+                return new URL('https://' + parts[1]).hostname !== '';
+            } catch (e) {
+                return false;
+            }
+        }
+        var host = parts[1].replace(/\.$/, '');
+        return host !== '0' && host.length <= 253 && host.split('.').every(function (label) {
+            return label !== '' && label.length <= 63 && !label.startsWith('-') && !label.endsWith('-');
+        });
+    }
+
+    /**
      * What is wrong with a field's value, as sentences; [] when nothing is. requiredWord: the word to use in place of the
-     * usual one when a required value is missing.
+     * usual one when a required value is missing. The server holds a run to the same rules, in the same order and with the
+     * same words (workflowParameters.php qs_workflow_value_errors()): change the two together.
      */
     function validateParam(param, value, _t, requiredWord) {
         var msgs = [];
@@ -388,19 +414,8 @@
             if (v.maxLength != null && value.length > v.maxLength) {
                 msgs.push(QSPanelWords.count('preview.workflowsValidationMaxLength', Number(v.maxLength)));
             }
-            // New Project creates the project before planning the workflow. Reject malformed
-            // ports, IPv6 literals and DNS labels here so they cannot leave an empty project.
-            if (param.id === 'helpAddress') {
-                try {
-                    var host = new URL(value).hostname;
-                    if (host[0] !== '[' && (host.length > 253 || host.replace(/\.$/, '').split('.').some(function (label) {
-                        return !label || label.length > 63 || label.startsWith('-') || label.endsWith('-');
-                    }))) {
-                        return [v.patternMessage || _t('aiToolsValidationPattern')];
-                    }
-                } catch (e) {
-                    return [v.patternMessage || _t('aiToolsValidationPattern')];
-                }
+            if (param.id === 'helpAddress' && !helpAddressFits(value)) {
+                return [v.patternMessage || _t('aiToolsValidationPattern')];
             }
             if (v.pattern) {
                 try {
@@ -424,6 +439,11 @@
             if (v.max != null && num > v.max) {
                 msgs.push(_t('aiToolsValidationMax', { n: QSPanelWords.number(Number(v.max), { maximumFractionDigits: 20 }) }));
             }
+        }
+
+        // The two marks that open a placeholder of a workflow's own file: the run would read the text as one.
+        if ([].concat(value).some(function (text) { return typeof text === 'string' && text.indexOf('{{') !== -1; })) {
+            msgs.push(_t('aiToolsValidationMarks'));
         }
 
         return msgs;
