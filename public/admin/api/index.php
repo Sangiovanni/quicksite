@@ -129,6 +129,13 @@ const QS_API_PERSON_ARMS = [
     'space-usage',
 ];
 
+// A projects/ the server closed to PHP is said before the rights are asked for, to an arm that
+// looks for a project: it would read as "you may not", or as no project (dataFolders.php).
+if (isset(QS_API_ARM_COMMANDS[$action]) || in_array($action, QS_API_PERSON_ARMS, true)) {
+    require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+    qs_data_folders_stop_panel(QS_FATAL_SHAPE_ERROR);
+}
+
 if (isset(QS_API_ARM_COMMANDS[$action])) {
     // A project-scoped arm MUST target a project.
     if ($__qsApiProject === null) {

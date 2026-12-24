@@ -51,7 +51,8 @@ if ($args === [] || $args[0] === '--help' || $args[0] === '-h') {
         printf("  %-22s %s\n  %-22s php %s %s%s\n\n", $name, $tool['line'], '', $self, $name, $tool['usage'] !== '' ? ' ' . $tool['usage'] : '');
     }
     echo "Each tool's --help says more. Each also runs on its own, as php <this folder>/<tool>.php,\n"
-       . "which is what a cron line names. Run as the web server's user, so what a tool writes stays theirs.\n";
+       . "which is what a cron line names. Run the three that tidy a store as the account PHP runs as, never\n"
+       . "as root; the two for the site templates on a clone whose files are all yours.\n";
     exit(0);
 }
 

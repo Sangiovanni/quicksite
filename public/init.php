@@ -111,7 +111,7 @@ if (!is_dir(SECURE_FOLDER_PATH)) {
         '# Windows' . "\n" .
         'setup.bat ' . htmlspecialchars($actualFolder) . '</pre></div>' .
 
-        '<hr><p><small>Once fixed, QuickSite will create config files automatically on the next page load.</small></p>' .
+        '<hr><p><small>Once fixed, refresh this page: nothing else is needed.</small></p>' .
         '</body></html>'
     );
 }
@@ -187,10 +187,10 @@ if (!defined('QS_ROUTES_CHECK_SEGMENT')) {
 // Runs HERE, and only for the /p/ entry point. Here because SECURE_FOLDER_PATH is
 // resolved by now — so surfaceB.php is found whatever the folders were renamed to, and
 // however deep a URL space nests the install — while BASE_URL is not derived until far
-// below, and the gate defines its own project-scoped BASE_URL that must win. It also sits
-// ahead of the first-install block below, so a REFUSED request still writes nothing:
-// everything above this line is constant definitions, one is_dir() check, the HTTPS-only
-// refusal and the routes check's answer, which write nothing either.
+// below, and the gate defines its own project-scoped BASE_URL that must win. A REFUSED
+// request writes nothing: this file holds constant definitions, one is_dir() check, the
+// HTTPS-only refusal and the routes check's answer, and none of them writes. The engine
+// writes in its data folders alone: neither the public folder nor the settings' is one.
 //
 // The guard is the ENTRY POINT, never the URL: '/management/p/<projectId>/<command>' also
 // carries a '/p/' segment, and gating on that would refuse every project-scoped API call.
@@ -217,18 +217,6 @@ if (defined('QS_SURFACE_B_ENTRY')) {
 
     require_once SECURE_FOLDER_PATH . '/src/functions/surfaceB.php';
     qs_surface_b_maybe_handle();
-}
-
-// ============================================================================
-// FIRST-INSTALL: Auto-create config files from .example templates
-// ============================================================================
-$configDir = SECURE_FOLDER_PATH . DIRECTORY_SEPARATOR . 'management' . DIRECTORY_SEPARATOR . 'config';
-foreach (['cors.php'] as $configFile) {
-    $configFilePath = $configDir . DIRECTORY_SEPARATOR . $configFile;
-    $examplePath = $configFilePath . '.example';
-    if (!file_exists($configFilePath) && file_exists($examplePath)) {
-        copy($examplePath, $configFilePath);
-    }
 }
 
 // ============================================================================

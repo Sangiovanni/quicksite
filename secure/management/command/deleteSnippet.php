@@ -50,6 +50,20 @@ function __command_deleteSnippet(array $params = [], array $urlParams = []): Api
             ->withMessage('Cannot delete core snippets. Use duplicateSnippet to create an editable copy.');
     }
 
+    // Found, and not removed: its folder is closed to PHP, the project's or the caller's own library.
+    // Not found, where that library cannot be searched: nobody knows whether it is there.
+    if (!$result['success']) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+        if ($result['source'] !== null) {
+            return ($result['source'] === 'personal' ? qs_data_folders_refusal(['snippets/custom']) : qs_project_folder_refusal($projectName))
+                ?? ApiResponse::create(500, 'server.delete_failed')->withMessage($result['error']);
+        }
+        $refusal = qs_data_folder_is_open('snippets/custom', false) ? null : qs_data_folders_refusal(['snippets/custom']);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+    }
+
     if (!$result['success']) {
         return ApiResponse::create(404, 'snippets.not_found')
             ->withMessage($result['error']);

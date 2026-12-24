@@ -39,7 +39,8 @@ class RouteLayoutManager {
         } elseif (defined('PROJECT_PATH')) {
             $basePath = PROJECT_PATH;
         } else {
-            $basePath = SECURE_FOLDER_PATH;
+            // A project's file has no place outside a project: nothing is ever written beside the engine's own.
+            throw new LogicException('RouteLayoutManager needs a project');
         }
         
         $this->configPath = $basePath . '/config/route-layout.json';

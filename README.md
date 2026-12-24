@@ -54,13 +54,18 @@ For a deeper view of how QuickSite is organized:
     the PHP security release of 21 October 2026 fixed two remote code execution
     flaws in every PHP that serves web pages.
 - **Web server**: Apache with `mod_rewrite`, **or** nginx
-- **PHP extensions**: json, mbstring, fileinfo, zip, curl — all five ship
-  enabled in a stock PHP build and in every mainstream distribution package.
+- **PHP extensions**: mbstring, fileinfo, zip, curl and dom. WAMP has all five;
+  Debian and Ubuntu bring `fileinfo` with PHP and the other four in packages of
+  their own, named for the PHP your web server runs:
+  `sudo apt install php8.3-mbstring php8.3-zip php8.3-curl php8.3-xml` (`dom` is
+  in the last), then restart PHP.
   `mbstring` measures the password when an account is created or changed, so an
   install without it cannot get past the first-run form. `fileinfo` reads an
-  upload's real type, `zip` packages builds, exports and backups, and `curl`
+  upload's real type, `zip` packages builds, exports and backups, `curl`
   makes every request the server sends on your behalf — data resolvers, the API
-  endpoint test, OAuth back-channels, importing an asset by URL.
+  endpoint test, OAuth back-channels, importing an asset by URL — and `dom` cleans
+  an uploaded SVG. `intl` is optional: with it, the panel writes numbers and
+  plurals as each language does.
 
 **Verified on:** Apache 2.4 (WAMP) and nginx as configured by [CloudPanel](https://www.cloudpanel.io/). Other nginx setups are expected to work — the routing is plain `try_files` and QuickSite generates it for you — but they are not what these instructions were tested against. What differs between nginx installs is the php-fpm upstream name, where `fastcgi_params` lives, and whether your control panel owns the server block; see `secure/deploy/nginx-vhosts.conf.example`.
 
@@ -123,8 +128,7 @@ After cloning, configure your web server's virtual host to point its document ro
 Run the interactive setup wizard:
 
 ```bash
-# Linux / macOS
-chmod +x setup.sh
+# Linux / macOS (on a server, as root: see "Linux servers" below)
 ./setup.sh
 
 # Windows
@@ -155,6 +159,7 @@ re-run, so changing one setting later never means answering the others again:
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
 | **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to whoever may run it |
 | **12** | nginx routes | on an nginx server only. `setup.sh` as root writes the routes nginx needs to a file only root can change, outside the QuickSite folder, tests nginx's configuration and reloads nginx; without root it prints them to paste into the server block. `setup.bat` prints them. `./setup.sh nginx` runs this item alone. See *nginx* under *Manual setup* |
+| **13** | The account PHP runs as | `setup.sh` as root only: names the account the data folders are given to, when the one setup found is not the one PHP runs as. See *Linux servers*, below |
 
 The menu header always shows the values currently on disk, so nothing is
 guessed. Every item is optional — skip anything you do not need.
@@ -181,7 +186,8 @@ the account settings, `secure/user/settings/accounts.php`. Items 7 to 9 and 11 w
 other than the default — accept the default and the file stays absent, which is
 already what it means, so an install that never opted out never looks as though
 somebody opted in; item 10 does the same while `accounts.php` does not set its key (item 5 writes its key either way).
-Item 6 only reads, and item 12 writes nothing inside the QuickSite folder.
+Item 6 only reads, item 12 writes nothing inside the QuickSite folder, and item 13 changes
+who owns the files, not what they hold.
 
 Outside the menu, the **first** run does one thing more: if the web root has no
 index file, it copies `secure/deploy/index.html.example` to `public/index.html`
@@ -192,24 +198,96 @@ re-creates a placeholder you deleted.
 The scripts are **re-runnable** — they save their state to `.quicksite.conf` and
 detect current folder names on restart, even after a partial run or crash.
 
-> **Security tip (Linux):** Once the install is set up and your account exists, remove execute and write permissions:  
-> `chmod -x -w setup.sh`  
-> This prevents accidental runs and unauthorized modifications. To reconfigure later, restore them first:  
-> `chmod +x +w setup.sh`  
-> Do this **after** you have read your setup key (menu item 6), not before.
+#### Linux servers: who owns the files
 
-> **Linux servers (recommended workflow):** Clone as `root`, then run `chmod +x setup.sh && ./setup.sh`. The script detects `root` and gives the public and the secure folders, and only those, to your web server user (CloudPanel site user, `www-data`, `nginx`, or `apache`). The top folder, the setup scripts, `.git` and every other file of the installation stay with the top folder's owner, and whatever of them an earlier version gave the web server user is taken back. If auto-detection fails, run manually:  
-> `chown -R -h YOUR_WEB_USER: /path/to/quicksite/public /path/to/quicksite/secure`  
-> Replace `YOUR_WEB_USER` with your php-fpm user. Never the whole folder: whoever holds the web server's account must find nothing there that root later runs.
->
-> **Run as root, setup never acts on what the web server's account controls.** It reads `.quicksite.conf` as settings and never runs it; it writes inside the two folders as that account itself, so a link planted there leads nowhere that account could not already reach; and it installs the nginx routes outside the QuickSite folder, after checking every line of them.
+**Clone as `root`, then run `./setup.sh` as `root`.** Each run as root first draws one line through the
+installation:
+
+- **The code belongs to the account that owns the top folder** (root, when root cloned): the engine, its
+  settings, `secure/user/`, the site templates, what QuickSite ships in the public folder, the setup
+  scripts, `.git`. The account PHP runs as reads it, through its group, and **cannot change it**.
+- **The data folders belong to the account PHP runs as, and it writes nowhere else**: `projects/`, `data/`,
+  `logs/`, `cache/`, `tmp/` and `snippets/custom/`, in the secure folder. Setup makes the ones that are missing.
+- **Your own site in the public folder keeps its owners.**
+
+So a file PHP is made to write where it should not changes nothing of QuickSite, nor anything root, the web
+server or your next update runs. It is no wall around the data: that account still writes every project, the
+accounts and the logs.
+
+**Ask whether it holds**, after an update or whenever you like:
+
+```bash
+sudo ./setup.sh check
+```
+
+It asks the account PHP runs as what it can read and write, file by file, reads the owners and the modes itself,
+changes nothing, and says of each thing it finds what repairs it. Its exit code is 0 when all is as it should be,
+and its last line says which part is not: QuickSite's own files, or the folder above them.
+It tells whether a server is set up right, not whether somebody broke into it before.
+
+**When PHP cannot use one of its folders** (a copy put back as root, a tool run as root), what needs that folder
+is refused at once, with the folder's name, what does not need it goes on, and PHP's error log says what to
+type: `sudo ./setup.sh`. With `data/` closed nobody can be recognized, so every page answers an error that names
+nothing; the log says it.
+
+- **Which account?** Setup says the one it found, and how: the one that owns the accounts' file and its folders, on
+  an installation in use; else the one PHP-FPM runs as, when root started it; else the one the folder above is
+  named for; else the usual one, `www-data` (Debian, Ubuntu), `nginx` or `apache`. Under a hosting panel it is the
+  site's own account. When these do not agree, or cannot tell PHP's account from yours (a site copied from your
+  computer with its data, for one), setup gives nothing and asks you to name it. If PHP runs as another one than
+  setup says, the panel can write nothing: name it, with item 13 or `sudo WEB_ACCOUNT=<account> ./setup.sh`. It is
+  kept in `.quicksite.conf`. **If the code is yours and PHP-FPM also runs a site as you,** that file is not believed,
+  since that site could write it: give the code to root (`sudo chown root: .`, then setup), or name the account at
+  each run.
+- **The starter project, `secure/projects/quicksite/`, is code**, whoever its members are: updates write it, and
+  the panel cannot. A project of your own made from it is a clone of it.
+- **Edit a setting by hand as the code's owner**, not as PHP's account. A file you make in the secure folder
+  must be readable by that account's group: run setup again, or the check, if in doubt.
+- **On a hosting panel** (CloudPanel, for one), the folder above the installation usually belongs to the
+  site's account, which can then move the whole installation aside and put another in its place, `setup.sh` and
+  `.git` among it: nothing you type there as root is then sure to be QuickSite's. Setup and the check say so
+  first. Move the installation to a folder only root writes (`/srv/quicksite`, say) before you run anything
+  there as root, and point the site's document root at its `public/`.
+- **In a data folder, type a command as the account PHP runs as** (`sudo -u www-data …`), never as root: what
+  stands there is that account's to choose.
+- **Where one account does everything** (shared hosting, a computer of your own, setup not run as root),
+  nothing can be separated, and setup changes no owner.
+
+By hand, without the script, on a clone root has just made, from its top folder, `www-data` being the account
+PHP runs as (an installation that account could write until now is for the script to convert):
+
+```bash
+ours="public/admin public/management public/p public/init.php public/.htaccess"
+chown -h root:www-data public
+chown -R -h root:www-data secure $ours
+chmod -R u+rwX,g+rX,go-w secure $ours
+chmod -R o+rX $ours
+chmod go-w,o+rx public
+cd secure
+mkdir -p projects data logs cache tmp snippets/custom
+chown -R -h www-data:www-data data logs cache tmp snippets/custom
+chmod 700 data tmp
+chmod 1775 projects
+```
+
+Projects already made under `secure/projects/` go to `www-data` too, each folder whole, but
+`secure/projects/quicksite`, which updates write.
+
+> **Run as root, setup never acts on what the account PHP runs as controls.** It reads `.quicksite.conf` as
+> settings and never runs it; it writes a file only where no folder on the way to it is a link or can be
+> written by anybody but the code's owner; and it installs the nginx routes outside the QuickSite folder,
+> after checking every line of them.
+
+**On Windows** nothing of this applies: `setup.bat` changes no owner, and QuickSite's production is Linux.
 
 You can also pass the public folder name as an argument — it pre-answers item 1,
-then the menu opens as usual. The word `nginx` instead runs item 12 alone and stops:
+then the menu opens as usual. The word `nginx` instead runs item 12 alone and stops, and the word
+`check` asks who may write what and changes nothing (*Linux servers*, above):
 
 ```bash
 ./setup.sh www.example.com
 sudo ./setup.sh nginx
+sudo ./setup.sh check
 ```
 
 **Don't want to use scripts?** Rename folders manually and edit `init.php` to match (`PUBLIC_FOLDER_NAME`, `SECURE_FOLDER_NAME`, `PUBLIC_FOLDER_SPACE`). On nginx the routes still come from the script: `./setup.sh nginx` prints them, or installs them when run as root.
@@ -267,7 +345,7 @@ This is the standard setup. Point your document root to `public/`, never to the 
 
 Add `127.0.0.1 quicksite.local` to your hosts file, restart Apache, and open `http://quicksite.local/admin/`.
 
-If Apache runs PHP as its own module (`mod_php`), a sign-in never removes the files of the sessions that have run out, which it does only under PHP-FPM: schedule `php secure/tools/session-sweep.php --quiet`, once an hour for one ([`secure/tools/README.md`](secure/tools/README.md), *On a schedule*).
+If Apache runs PHP as its own module (`mod_php`), a sign-in never removes the files of the sessions that have run out, which it does only under PHP-FPM: schedule `php secure/tools/session-sweep.php --quiet` in the crontab of the account PHP runs as, once an hour for one ([`secure/tools/README.md`](secure/tools/README.md), *On a schedule*).
 
 No file changes needed — the repo defaults work out of the box with a virtual host.
 
@@ -493,7 +571,8 @@ plain HTTP needs neither.
 then on, not the ones browsers already hold: a session opened before keeps its
 cookie without `Secure` until it ends, and such a cookie still travels unencrypted
 on a plain-HTTP request. After turning it on, end those sessions once by deleting
-the session files in `secure/data/user-examples/sessions/`: everyone signs in again, over HTTPS.
+the session files in `secure/data/user-examples/sessions/`, as the account PHP runs as
+(`sudo -u www-data`): everyone signs in again, over HTTPS.
 
 **The visitor's address.** Sign-in attempts are limited per username and per
 address: by default 20 failed attempts from one address in 15 minutes, whatever
@@ -510,10 +589,12 @@ cannot restore the address sets `sign_in_failures_per_address` to `0`.
 
 ### First load
 
-On first load, QuickSite auto-creates one config file from its `.example` template:
-- `secure/management/config/cors.php` — the other sites that may call the API from a browser
+The first load writes no configuration: each file under `secure/management/config/` that you have not
+made is read from the `.example` shipped beside it, or stands at the default that file states. To change one,
+copy its `.example` to the name without `.example` and edit the copy, `cors.php` (the other sites that may call
+the API from a browser) among them.
 
-On nginx nothing more is written then: the routes are the setup script's (item
+On nginx the routes are the setup script's (item
 12), and while nobody is signed in the panel's entry, `/admin/`, checks from
 your browser that each of them answers before it shows the first-run or sign-in
 page.
@@ -547,10 +628,47 @@ cd /path/to/your/site
 git pull
 ```
 
-**Pull as the account that owns the top folder.** After a setup run as root that
-is root: the web server's account owns the public and the secure folders and
-nothing else, so it can neither pull an update nor change what a pull runs
-(`.git` and its hooks are not its own).
+**Pull as the account that owns the top folder** (`ls -ld .` names it). After a setup
+run as root on a clone of root's, that is root: `sudo git pull`. The account PHP runs
+as owns its data folders and nothing else, so it can neither pull an update nor change
+what a pull runs (`.git` and its hooks are not its own).
+
+**Then ask** `sudo ./setup.sh check`: what the update brought is readable by PHP's
+account, and nothing it may not change has become its own. If your umask closes new
+files to others, the check says which; `sudo ./setup.sh` opens them to PHP's account.
+
+**Coming from a beta, once.** Where one account owns everything (`setup.sh` was never run as
+root), take back what the beta's README had you do, which git counts as a change of yours,
+then pull; the script comes executable from now on:
+
+```bash
+chmod -x setup.sh
+git pull
+```
+
+**On a server where a beta's `setup.sh` was run as root, do not pull and do not run it there:**
+it gave every file, `setup.sh` and `.git` among them, to the account PHP runs as, and root would
+run what that account may have changed. Put QuickSite's own files back from a fresh clone, as root,
+with PHP stopped (`php8.3-fpm` stands for whatever runs it):
+
+```bash
+systemctl stop php8.3-fpm
+git clone https://github.com/Sangiovanni/quicksite.git /root/quicksite-fresh
+cd /path/to/your/site
+chown root: . && chmod go-w .
+rm -rf .git setup.sh
+cp -a /root/quicksite-fresh/.git /root/quicksite-fresh/setup.sh .
+git checkout -- .
+git status --short --ignored
+./setup.sh
+systemctl start php8.3-fpm
+```
+
+`git checkout` puts back every file QuickSite ships, as released: **copy aside first what you changed
+in one of them, `secure/projects/quicksite/` above all if you kept a site in it.** `git status` then lists
+what only this installation has: your settings, `secure/user/`, your projects, your own site, and files
+this version no longer ships. Read the PHP among them, and delete what is not yours. If you renamed the public or the secure folder, give it
+its shipped name before the checkout, and rename it again with setup.
 
 That is the whole procedure for a git install, which is how QuickSite is meant to
 be deployed. If you installed with the non-empty-directory variant above, `git

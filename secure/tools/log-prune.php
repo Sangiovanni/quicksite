@@ -59,7 +59,10 @@ $opts = qs_tool_options($argv ?? [], [
     . "the locks left without their day file; and the log folder of a project\n"
     . "that no longer exists. Never a file of today or a day beside it, never one\n"
     . "a writer holds.\n"
+    . "Run it as the account PHP runs as, never as root.\n"
     . "Exit code: 0 ran, 1 refused to run, 2 left something that needs a look.\n");
+
+qs_tool_refuse_root(__FILE__, array_slice($argv ?? [], 1));
 
 $dryRun = $opts['dry-run'];
 $now = time();

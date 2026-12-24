@@ -82,7 +82,7 @@ Every command but `help` answers only someone the installation recognizes. **Who
 
 **The shipped implementation grants by role.** A person holds one role in each of their projects: `viewer`, `editor`, `designer`, `developer`, `admin` or `owner`, each granting, as shipped, all the one before it does and more. `projects.create` goes to everyone signed in. `help`'s `authentication.role_system` lists what each grants, the lowest first, `*` for every category of a project, so the least role a project's command takes is the first whose list holds its category. A deployer changes what a role grants in `<secure>/user/settings/roles.php` ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *Roles and permissions*), a file `help` names and never reads. There is no superadmin and no custom roles.
 
-The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, created from its `.example` on a first request (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `max_age`): a browser call from an origin that is neither this installation nor listed is refused `403 cors.origin_not_allowed` before authentication, its preflight alike. The refusal is the usual envelope: the message *Origin not allowed by CORS policy*, and a `data.hint` naming the file to edit. Nothing of the `Origin` header is repeated, so the answer has a body whatever the header holds.
+The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, or, while there is none, in the shipped `cors.php.example` as it stands (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `max_age`): a browser call from an origin that is neither this installation nor listed is refused `403 cors.origin_not_allowed` before authentication, its preflight alike. The refusal is the usual envelope: the message *Origin not allowed by CORS policy*, and a `data.hint` naming the file to edit. Nothing of the `Origin` header is repeated, so the answer has a body whatever the header holds.
 
 For cross-origin browser clients, list the caller's origin and the command methods it needs in the CORS settings. The example ships with an empty origin list and allows `POST` and `OPTIONS`. Add `GET`, `PUT`, `PATCH` and `DELETE` as used by the client, and keep `OPTIONS` for preflight requests. Every answer under `/management/` carries `Vary: Origin`, asked with an origin or without.
 
@@ -237,6 +237,33 @@ The work that succeeded is real and is not rolled back. `errors` names every mem
 `207` is a 2xx, so a client testing only "was this a 2xx" will read it as success. **Branch on `code`, or on `errors`, whenever a command can act on more than one thing.** Commands that use it: `clearExports`, `cleanOrphanTranslations`, `deleteAsset` (whose total failure is a `400 operation.failed`).
 
 `cleanOrphanTranslations` is the exception: it reports the same `operation.partial_success` code with `errors` populated, but keeps `status: 200`, even when no file could be removed, because it runs as one phase of a longer chain that stops on a non-2xx.
+
+### A folder the server closed (`500 server.data_folder_closed`)
+
+QuickSite writes in a few folders of the secure folder ([PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md), *Who writes each folder*). When the account PHP runs as cannot use one that a command needs, the command is refused before it begins, so nothing is left half done:
+
+```json
+{
+    "status":  500,
+    "code":    "server.data_folder_closed",
+    "message": "The server does not let QuickSite use its folder <secure>/logs/, which this needs: nothing was done. Whoever runs the server repairs it with QuickSite's setup script, setup.sh.",
+    "data":    { "folders": ["<secure>/logs/"] },
+    "errors":  []
+}
+```
+
+| Folder | The commands refused while it is closed |
+|---|---|
+| `logs/` | every command that is not a read: each writes its line of the history; and `getCommandHistory`, when the folder cannot even be searched |
+| `cache/` | every command that is not a read, whether or not a write rate is set |
+| the project's own folder | the ones that write in it: an export when it is kept (`save`), not when it is sent |
+| `projects/` | the ones that make a project or delete one; and, when it cannot even be searched, every command about a project and `listProjects` |
+| `tmp/` | `build`; `uploadAsset` by a link or from the templates' photos |
+| `snippets/custom/` | `createSnippet` and `deleteSnippet`, for a personal snippet |
+
+Every other command goes on. PHP's error log gets one line a request, which names each closed folder and the command that repairs it (`sudo ./setup.sh`). The installation's folders are looked at once the caller is recognized, the project's own once they may run the command there: nobody signed in reads the usual `401`, and somebody who may not run a command in a project reads the same answer whether or not the project exists. On Windows nothing is refused: the log alone says it. `data/` is not in the table: with it closed nobody can be recognized, and every request, `help` too, gets the `500 server.internal_error` of a request that died; the log names the file and the repair.
+
+The starter project QuickSite ships, `quicksite`, is closed by design on a Linux server set up as root: a command that would write in it answers `409 project.starter_read_only`.
 
 ## Command catalogue
 

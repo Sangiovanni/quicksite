@@ -86,6 +86,8 @@ define('QS_TP_SECURE', str_replace('\\', '/', dirname(__DIR__)));
 define('QS_TP_ROOT', dirname(QS_TP_SECURE));
 /** Where an address leads: the engine's own rule, qs_address_form(). */
 require_once QS_TP_SECURE . '/src/functions/siteSources.php';
+/** What the deployer's tools share: qs_tool_own_clone_only(). */
+require_once __DIR__ . '/lib/cli.php';
 /** What a template photo's name is: templatePhoto's own rule, qs_is_template_photo_name(). */
 require_once QS_TP_SECURE . '/src/functions/filePolicy.php';
 /** The URL prefix every preview is built for, taken out of each page afterwards. */
@@ -127,6 +129,10 @@ if ($unknown !== []) {
 }
 $all = in_array('--all', $args, true);
 $checkOnly = in_array('--check', $args, true);
+if (!$checkOnly) {
+    // A build serves the engine on a port of this computer, as whoever runs this.
+    qs_tool_own_clone_only(QS_TP_SECURE);
+}
 
 // ── The installation's layout ─────────────────────────────────────────────────
 

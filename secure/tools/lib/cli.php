@@ -19,8 +19,14 @@
  * it. A file that cannot be read, or that the store's rule cannot judge, is
  * reported and left; so is a link, whatever it leads to.
  *
+ * WHO RUNS A TOOL. One that tidies what the engine writes (the three sweepers) runs
+ * as the account that owns the data folders, the one PHP serves the site as, and
+ * refuses to run as root (qs_tool_refuse_root()). The two for the site templates run
+ * the engine's PHP, one of them a project's too, and write in the code: they run on a
+ * clone whose files are all one account's, as that account (qs_tool_own_clone_only()).
+ *
  * Exit codes every tool shares: 0 = it ran (with nothing to do, or files in use
- * left for the next run); 1 = it refused to run (a web request, an unknown
+ * left for the next run); 1 = it refused to run (a web request, root, an unknown
  * option, a bad value); 2 = it ran, and left something that needs a look: a file
  * it could not read or judge, a removal or a write that failed, or a link.
  */
@@ -89,6 +95,64 @@ function qs_tool_options(array $argv, array $spec, string $help): array {
 function qs_tool_refuse(string $why): void {
     fwrite(STDERR, $why . "\n");
     exit(QS_TOOL_EXIT_REFUSED);
+}
+
+/** The number of the account this tool runs as; null where there is none to tell (Windows). */
+function qs_tool_me(): ?int {
+    // Without the posix extension, Linux says it by who owns this process's own folder.
+    $me = function_exists('posix_geteuid') ? posix_geteuid() : @fileowner('/proc/self');
+    return is_int($me) ? $me : null;
+}
+
+/**
+ * Refuse to run a tool that runs PHP another account could have written: a project's
+ * settings and routes are PHP, and the account PHP serves the site as writes them. On a
+ * server whose code and data are two accounts', such a tool is for a clone of one's own.
+ *
+ * @param string $folder what the tool runs or serves: a project's folder, the engine's
+ */
+function qs_tool_own_clone_only(string $folder): void {
+    $me = qs_tool_me();
+    if ($me === null) {
+        return;
+    }
+    $others = [];
+    foreach ([$folder, SECURE_FOLDER_PATH . '/data', SECURE_FOLDER_PATH . '/logs'] as $path) {
+        $owner = @fileowner($path);
+        if ($owner !== false && $owner !== $me) {
+            $others[] = $path === $folder ? 'the folder it reads' : 'a data folder here';
+        }
+    }
+    if ($others !== []) {
+        qs_tool_refuse('Not here: this tool runs QuickSite\'s own PHP and a project\'s, and ' . $others[0] . ' is another account\'s than the one you run it as. '
+            . 'Run it on a clone whose files are all yours, with a copy of the project, and bring the template here with an update.');
+    }
+}
+
+/**
+ * Refuse to run as root a tool that writes in the data folders: a file root makes
+ * there, a lock for one, is a file the account that owns them could not open after.
+ * Says the command to type instead, with the options given. Where root itself owns
+ * them (one account for everything), the tool runs.
+ *
+ * @param string   $file the tool's own file
+ * @param string[] $args what followed it on the command line
+ */
+function qs_tool_refuse_root(string $file, array $args): void {
+    if (qs_tool_me() !== 0) {
+        return;
+    }
+    foreach (['data', 'logs', 'cache', 'tmp'] as $folder) {
+        $owner = @fileowner(SECURE_FOLDER_PATH . '/' . $folder);
+        if ($owner === false || $owner === 0) {
+            continue;
+        }
+        $known = function_exists('posix_getpwuid') ? posix_getpwuid($owner) : false;
+        $name = is_array($known) ? $known['name'] : '#' . $owner;
+        $words = array_map('escapeshellarg', [PHP_BINARY !== '' ? PHP_BINARY : 'php', $file, ...$args]);
+        qs_tool_refuse('Not as root: what this tool would leave in the data folders, ' . $name . ', who owns them, could not open. Type: '
+            . 'sudo -u ' . escapeshellarg($name) . ' ' . implode(' ', $words));
+    }
 }
 
 /**

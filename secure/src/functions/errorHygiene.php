@@ -187,11 +187,13 @@ function qs_fatal_respond(string $shape, string $type, string $message, string $
  * undefined) — and because an error page that depends on a second request to
  * look right is an error page that can fail twice.
  *
- * @param array|null $debug The type/message/file/line quadruple, or null in
- *                          production — the argument is the gate's *result*,
- *                          so the decision stays in one place above.
+ * @param array|null  $debug The type/message/file/line quadruple, or null in
+ *                           production — the argument is the gate's *result*,
+ *                           so the decision stays in one place above.
+ * @param string|null $said  What to say in place of the two sentences below, when
+ *                           the reason is known and may be told (dataFolders.php).
  */
-function qs_fatal_html_page(?array $debug): string
+function qs_fatal_html_page(?array $debug, ?string $said = null): string
 {
     $page = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         . '<meta name="robots" content="noindex, nofollow">'
@@ -203,9 +205,11 @@ function qs_fatal_html_page(?array $debug): string
         . 'pre{white-space:pre-wrap;word-break:break-all;background:#1b1e27;border:1px solid #2c3040;'
         . 'border-radius:6px;padding:1rem;font-size:.85rem;color:#e6e8ee}</style></head><body><main>'
         . '<h1>Something went wrong</h1>'
-        . '<p>This page could not be completed. The error has been recorded in the server log.</p>'
-        . '<p>Go back and try again. If it keeps happening, ask whoever administers this'
-        . ' installation to check the PHP error log.</p>';
+        . ($said !== null
+            ? '<p>' . htmlspecialchars($said, ENT_QUOTES, 'UTF-8') . '</p>'
+            : '<p>This page could not be completed. The error has been recorded in the server log.</p>'
+                . '<p>Go back and try again. If it keeps happening, ask whoever administers this'
+                . ' installation to check the PHP error log.</p>');
 
     if ($debug !== null) {
         $page .= '<p><strong>Development mode</strong> — details below are shown because this'

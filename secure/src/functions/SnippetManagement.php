@@ -508,7 +508,7 @@ function deleteProjectSnippet(string $snippetId, string $projectName): array {
     }
     
     if (!unlink($filePath)) {
-        return ['success' => false, 'error' => 'Failed to delete snippet file', 'source' => null];
+        return ['success' => false, 'error' => 'Failed to delete snippet file', 'source' => $snippet['source'] ?? 'project'];
     }
     
     return ['success' => true, 'error' => null, 'source' => $snippet['source'] ?? 'project'];

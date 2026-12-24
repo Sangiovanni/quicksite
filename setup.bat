@@ -40,6 +40,10 @@ REM 12 only prints.
 REM
 REM Before anything else, it checks the PHP version: older than 8.3, it stops.
 REM
+REM It changes no file's owner. On a Linux server, setup.sh run as root gives the
+REM account PHP runs as the data folders alone and keeps the code from it; on
+REM Windows nothing separates the two (README, Linux servers).
+REM
 REM KNOWN LIMITS ON WINDOWS - what may not work, and when. One line per case;
 REM a case met later is added here.
 REM   - Answers piped in (type answers.txt | setup.bat): cmd's set /p keeps the
@@ -300,9 +304,9 @@ echo     1. Point your vhost DocumentRoot at the public folder
 echo     2. Restart your web server
 echo     3. On nginx: choose item 12 and paste the routes it prints, with the
 echo        block it names, into your server block. On Apache: nothing to do.
-echo     4. Load http://your-domain/admin/ once - this creates the config
-echo        files and writes your setup key. On nginx that page first checks
-echo        the routes from your browser, and says which one is missing.
+echo     4. Load http://your-domain/admin/ once - this writes your setup key.
+echo        On nginx that page first checks the routes from your browser, and
+echo        says which one is missing.
 echo     5. Run setup.bat again and choose item 6 to read your setup key,
 echo        then create your first account on the /admin/ page.
 echo.
@@ -817,9 +821,9 @@ REM at deployment and the panel only READS it - no user, owner or admin can
 REM widen it, which is the whole reason it is here rather than per project.
 REM
 REM Created from the shipped .example the first time setup runs, and NEVER
-REM overwritten afterwards, so a deployer's own edits are safe (same rule as
-REM cors.php). An absent file means the strictest sandbox - every
-REM embed blocked - so the .example ships the YouTube default (a common host).
+REM overwritten afterwards, so a deployer's own edits are safe. An absent file
+REM means the strictest sandbox - every embed blocked - so the .example ships
+REM the YouTube default (a common host).
 :maybe_create_embed_policy
 set "QS_EMBED_DIR=!SECURE_DIR!\management\config"
 if not exist "!QS_EMBED_DIR!" goto :eof

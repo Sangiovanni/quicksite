@@ -33,6 +33,13 @@ require_once SECURE_FOLDER_PATH . '/admin/AdminRouter.php';
 // Initialize the admin router
 $router = new AdminRouter();
 
+// A projects/ the server closed to PHP would show somebody signed in a panel with no
+// project. Said before their projects are asked for, and to nobody else (dataFolders.php).
+if ($router->isAuthenticated()) {
+    require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+    qs_data_folders_stop_panel(QS_FATAL_SHAPE_HTML);
+}
+
 // Bind the project THIS user is EDITING (the one they selected).
 // The panel used to inherit an installation-wide served project, which is why every
 // page's CONFIG-derived value (languages, theme flags) described whatever project the

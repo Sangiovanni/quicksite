@@ -5,8 +5,21 @@ whole installation rather than on one project, so it is neither a command nor a
 panel page: no account can be given the right to run it, and having shell access
 to the server is what authorises it. Each one refuses to run from a web request.
 
-Run them as the web server's user (`www-data` on Debian and Ubuntu), so that what a
-tool writes stays that user's to change. None of them asks a question while it runs.
+None of them asks a question while it runs. **Who runs one depends on what it writes**
+(the installation's `README.md`, *Linux servers: who owns the files*):
+
+- `session-sweep`, `log-prune` and `cache-prune` tidy what the engine writes, in its data
+  folders: run them as the account PHP runs as (`www-data` on Debian and Ubuntu), from its
+  crontab (`sudo crontab -u www-data -e`). As root they refuse, and print the command to
+  type: a file root left there, a lock for one, is one that account could not open.
+- `template-previews` and `template-from-project` write in the code, the site templates and
+  their previews, which are the code owner's. They also run PHP: QuickSite's own, and, for the
+  second, the project's settings and routes, which the account PHP runs as can write. So on a
+  server whose code and data are two accounts' they refuse: run them on a clone whose files are
+  all yours, with a copy of the project, and bring the template to the server with an update.
+  `template-previews --check` runs nothing and is refused to nobody.
+
+On Windows, and wherever one account owns everything, that account runs them all.
 
 ---
 
@@ -161,14 +174,15 @@ runs is judged again before its file goes, and stays.
 
 ### On a schedule
 
-Needed where the server is not PHP-FPM, optional under it. With cron, once an hour:
+Needed where the server is not PHP-FPM, optional under it. In the crontab of the account
+PHP runs as, once an hour:
 
 ```bash
 0 * * * * php /path/to/secure/tools/session-sweep.php --quiet
 ```
 
 Exit code: `0` when it swept or had nothing to do; `1` when it refused to run (from
-a web request), or a store could not be swept (a file it could not remove; for the
+a web request, or as root), or a store could not be swept (a file it could not remove; for the
 panel's sessions, PHP's error log says which file stopped it).
 
 ---
@@ -426,14 +440,14 @@ should be: it is never followed, and nothing it leads to is touched.
 
 ### On a schedule (optional)
 
-With cron, once a day:
+In the crontab of the account PHP runs as, once a day:
 
 ```bash
 30 3 * * * php /path/to/secure/tools/log-prune.php --quiet
 ```
 
 Exit code: `0` when it ran (with nothing to do, or files in use left for the next
-run); `1` when it refused to run (a web request, an unknown option, a bad number);
+run); `1` when it refused to run (a web request, root, an unknown option, a bad number);
 `2` when it left something that needs a look, each listed: a file it could not
 remove, or a link.
 
@@ -502,7 +516,7 @@ as for `log-prune`.
 
 ### On a schedule (optional)
 
-With cron, once a day:
+In the crontab of the account PHP runs as, once a day:
 
 ```bash
 45 3 * * * php /path/to/secure/tools/cache-prune.php --quiet

@@ -120,6 +120,8 @@ $project = rtrim(str_replace('\\', '/', $opt['from']), '/') . '/' . $projectId;
 if (!is_file("$project/config.php") || !is_file("$project/routes.php")) {
     qs_tool_refuse("No project $projectId in " . $opt['from']);
 }
+// Below, the project's config.php and routes.php are run.
+qs_tool_own_clone_only($project);
 $templatesDir = SECURE_FOLDER_PATH . '/admin/workflows/templates';
 $photosDir = "$templatesDir/photos";
 

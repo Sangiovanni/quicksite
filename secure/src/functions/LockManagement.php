@@ -5,21 +5,41 @@
  * 
  * Generic file-based locking mechanism for preventing concurrent operations.
  * Provides mutual exclusion for critical sections across PHP processes.
+ *
+ * The lock files stand in <secure>/tmp/, one of the data folders: on a Linux
+ * server the account PHP runs as writes nowhere else in the installation, the
+ * folder it stands in included.
  */
+
+/**
+ * The file a lock is held on.
+ *
+ * @param string      $lockFileName the lock's name
+ * @param string|null $folder       the folder it stands in, <secure>/tmp unless named
+ */
+function lockFilePath(string $lockFileName, ?string $folder = null): string {
+    $folder ??= (defined('SECURE_FOLDER_PATH') ? SECURE_FOLDER_PATH : dirname(__DIR__, 2)) . '/tmp';
+    return $folder . DIRECTORY_SEPARATOR . '.' . $lockFileName . '.lock';
+}
 
 /**
  * Acquire an exclusive lock for an operation
  * 
  * @param string $lockFileName Name of the lock file (e.g., 'build', 'backup')
- * @param string|null $serverRoot Optional server root path (defaults to SERVER_ROOT constant)
+ * @param string|null $folder The folder the lock's file stands in (<secure>/tmp unless named)
  * @return array|false Returns ['handle' => resource, 'file' => string] on success, false on failure
  */
-function acquireLock(string $lockFileName, ?string $serverRoot = null) {
-    $serverRoot = $serverRoot ?? (defined('SERVER_ROOT') ? SERVER_ROOT : dirname(__DIR__, 3));
-    $lockFile = $serverRoot . DIRECTORY_SEPARATOR . '.' . $lockFileName . '.lock';
+function acquireLock(string $lockFileName, ?string $folder = null) {
+    $lockFile = lockFilePath($lockFileName, $folder);
+    $lockFolder = dirname($lockFile);
+    if (!is_dir($lockFolder)) {
+        @mkdir($lockFolder, 0700, true);
+    }
     
-    $lockHandle = fopen($lockFile, 'c');
+    $lockHandle = @fopen($lockFile, 'c');
     if (!$lockHandle) {
+        error_log('The lock ' . basename($lockFile) . ' could not be opened: the account PHP runs as must be able to write in <secure>/tmp/. '
+            . 'On a Linux server, sudo ./setup.sh gives it its data folders.');
         return false;
     }
     
@@ -57,12 +77,11 @@ function releaseLock(array $lock): bool {
  * Check if a lock is currently held
  * 
  * @param string $lockFileName Name of the lock file
- * @param string|null $serverRoot Optional server root path
+ * @param string|null $folder The folder the lock's file stands in (<secure>/tmp unless named)
  * @return bool True if locked, false if available
  */
-function isLocked(string $lockFileName, ?string $serverRoot = null): bool {
-    $serverRoot = $serverRoot ?? (defined('SERVER_ROOT') ? SERVER_ROOT : dirname(__DIR__, 3));
-    $lockFile = $serverRoot . DIRECTORY_SEPARATOR . '.' . $lockFileName . '.lock';
+function isLocked(string $lockFileName, ?string $folder = null): bool {
+    $lockFile = lockFilePath($lockFileName, $folder);
     
     if (!file_exists($lockFile)) {
         return false;

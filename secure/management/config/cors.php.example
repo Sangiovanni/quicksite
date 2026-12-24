@@ -2,7 +2,9 @@
 /**
  * CORS configuration of the management API
  *
- * The engine copies this file to cors.php on a first request; edit cors.php.
+ * This file applies as it stands while there is no cors.php beside it. To change
+ * a setting, copy it to cors.php and edit the copy: cors.php then replaces this
+ * file whole, and an update never touches it.
  *
  * Cross-origin access to /management. Same-origin calls, the admin panel's and
  * those of any page served by this installation, never consult this list: they

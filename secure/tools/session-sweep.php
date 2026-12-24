@@ -43,8 +43,8 @@
  *      collector does the same on servers that run it; many run none in a
  *      folder that is not PHP's own.
  *
- * Exit codes: 0 = swept (or nothing to do), 1 = refused to run, or a store
- * could not be swept.
+ * Exit codes: 0 = swept (or nothing to do), 1 = refused to run (a web request,
+ * root), or a store could not be swept.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -56,6 +56,7 @@ if (PHP_SAPI !== 'cli') {
 define('SECURE_FOLDER_PATH', dirname(__DIR__));
 define('SECURE_FOLDER_NAME', basename(SECURE_FOLDER_PATH));
 define('SERVER_ROOT', dirname(SECURE_FOLDER_PATH));
+require __DIR__ . '/lib/cli.php'; // qs_tool_refuse_root()
 
 $argvList = $argv ?? [];
 $dryRun   = in_array('--dry-run', $argvList, true);
@@ -68,9 +69,11 @@ if (in_array('--help', $argvList, true) || in_array('-h', $argvList, true)) {
        . "  php " . basename(__FILE__) . " --quiet      exit code only\n\n"
        . "Removes the panel sessions the shipped example of the user interface\n"
        . "already refuses, and the session files of previewed sites' visitors\n"
-       . "that were not written for thirty days. Leaves everything else alone.\n";
+       . "that were not written for thirty days. Leaves everything else alone.\n"
+       . "Run it as the account PHP runs as, never as root.\n";
     exit(0);
 }
+qs_tool_refuse_root(__FILE__, array_slice($argvList, 1));
 
 $say = static function (string $line) use ($quiet): void {
     if (!$quiet) {

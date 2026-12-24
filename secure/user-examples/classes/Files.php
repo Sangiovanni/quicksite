@@ -27,6 +27,9 @@ final class Files
     /** The prefix of every line the example writes in PHP's error log. */
     private const SAYS = 'QuickSite, the example of the user interface: ';
 
+    /** What repairs a file or a folder PHP's account may not use, ending the line that names it. */
+    private const REPAIR = ' On a Linux server, sudo ./setup.sh gives PHP\'s account its data folders, and what it reads.';
+
     /** How long a lock is waited for, in seconds: past it the call stops, so a lock left held never hangs a request for good. */
     private const LOCK_WAIT = 10;
 
@@ -74,7 +77,7 @@ final class Files
         // A folder ending in /. is searched to be stat'ed: it answers only for a folder that may be searched.
         while (!is_dir($folder . '/.')) {
             if (file_exists($folder) || is_link($folder) || dirname($folder) === $folder) {
-                self::stop('whether ' . self::name($path) . ' is there can\'t be told: a folder on its way can\'t be searched, or is no folder.');
+                self::stop('whether ' . self::name($path) . ' is there can\'t be told: a folder on its way can\'t be searched, or is no folder.' . self::REPAIR);
             }
             $folder = dirname($folder);
         }
@@ -89,7 +92,7 @@ final class Files
     public static function load(string $file): mixed
     {
         if (!is_file($file) || !is_readable($file)) {
-            self::stop(self::name($file) . ' is not a file that can be read.');
+            self::stop(self::name($file) . ' is not a file that can be read.' . self::REPAIR);
         }
         if (function_exists('opcache_invalidate')) {
             @opcache_invalidate($file, true);
@@ -117,7 +120,7 @@ final class Files
         }
         $text = @file_get_contents($file);
         if ($text === false) {
-            self::stop(self::name($file) . ' can\'t be read.');
+            self::stop(self::name($file) . ' can\'t be read.' . self::REPAIR);
         }
         try {
             $value = json_decode($text, true, 64, JSON_THROW_ON_ERROR);
@@ -157,7 +160,7 @@ final class Files
         $temporary = $file . '.' . bin2hex(random_bytes(6)) . '.tmp';
         $handle = @fopen($temporary, 'x');
         if ($handle === false) {
-            self::stop(self::name($file) . ' could not be written: its folder takes no new file.');
+            self::stop(self::name($file) . ' could not be written: its folder takes no new file.' . self::REPAIR);
         }
         @chmod($temporary, 0600);
         $written = @fwrite($handle, $text);
@@ -171,7 +174,7 @@ final class Files
             usleep(50000);
             if (!@rename($temporary, $file)) {
                 @unlink($temporary);
-                self::stop(self::name($file) . ' could not be replaced.');
+                self::stop(self::name($file) . ' could not be replaced.' . self::REPAIR);
             }
         }
     }
@@ -184,7 +187,7 @@ final class Files
     public static function remove(string $file): void
     {
         if (self::present($file) && !@unlink($file) && self::present($file)) {
-            self::stop(self::name($file) . ' could not be removed.');
+            self::stop(self::name($file) . ' could not be removed.' . self::REPAIR);
         }
     }
 
@@ -203,7 +206,7 @@ final class Files
     {
         $handle = @fopen($lock, 'c');
         if ($handle === false) {
-            self::stop('the lock ' . self::name($lock) . ' could not be opened.');
+            self::stop('the lock ' . self::name($lock) . ' could not be opened.' . self::REPAIR);
         }
         $until = microtime(true) + self::LOCK_WAIT;
         while (!flock($handle, LOCK_EX | LOCK_NB)) {
@@ -229,10 +232,10 @@ final class Files
     public static function folder(string $folder): void
     {
         if (!self::present($folder) && !@mkdir($folder, 0700) && !is_dir($folder)) {
-            self::stop('the folder ' . self::name($folder) . ' could not be created: its own folder must exist, and the server\'s account must be allowed to write in it.');
+            self::stop('the folder ' . self::name($folder) . ' could not be created: its own folder must exist, and the server\'s account must be allowed to write in it.' . self::REPAIR);
         }
         if (!is_dir($folder . '/.')) {
-            self::stop(self::name($folder) . ' is not a folder that can be searched.');
+            self::stop(self::name($folder) . ' is not a folder that can be searched.' . self::REPAIR);
         }
     }
 

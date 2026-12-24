@@ -105,15 +105,25 @@ function __command_downloadExport(array $params = [], array $urlParams = []): Ap
             ->withData(['command' => 'downloadExport', 'filename' => $filename, 'kinds' => $beyond]);
     }
     
+    // Opened before a header is sent: one that cannot be read is said, not sent empty.
+    $archive = @fopen($filePath, 'rb');
+    if ($archive === false) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+        qs_data_folder_note('projects/' . $projectName . '/exports');
+        return ApiResponse::create(500, 'server.file_read_failed')
+            ->withMessage('The export could not be read on the server')
+            ->withData(['filename' => $filename]);
+    }
+
     // Stream the file
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
-    header('Content-Length: ' . filesize($filePath));
+    header('Content-Length: ' . fstat($archive)['size']);
     // As every answer of the API: no browser and no proxy keeps an archive, which can hold keys.
     header('Cache-Control: no-store');
     header('Expires: 0');
     
-    readfile($filePath);
+    fpassthru($archive);
     exit;
 }
 

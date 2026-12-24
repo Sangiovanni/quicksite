@@ -57,7 +57,10 @@ $opts = qs_tool_options($argv ?? [], [
     . "Removes from the caches what each one already ignores: write-rate files\n"
     . "whose windows are over, resolver entries and space measurements past their\n"
     . "expiry, and those of a project that is gone. Never a file a writer holds.\n"
+    . "Run it as the account PHP runs as, never as root.\n"
     . "Exit code: 0 ran, 1 refused to run, 2 left something that needs a look.\n");
+
+qs_tool_refuse_root(__FILE__, array_slice($argv ?? [], 1));
 
 $dryRun = $opts['dry-run'];
 $now = time();

@@ -211,7 +211,19 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
         $zip->addFromString($projectName . '/export_info.json', json_encode($metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $stats['files']++;
 
-        $zip->close();
+        // The archive is written here, each file read as it goes in: one that cannot be read leaves no archive at all.
+        if (!$zip->close()) {
+            @unlink($zipPath);
+            $unread = in_array($zip->status, [ZipArchive::ER_OPEN, ZipArchive::ER_READ], true);
+            if ($unread) {
+                require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+                qs_data_folder_note('projects/' . $projectName);
+            }
+            return ApiResponse::create(500, 'server.zip_error')
+                ->withMessage($unread
+                    ? 'No archive was made: a file of the project could not be read on the server'
+                    : 'No archive was made: the server could not write it');
+        }
         // The ZIP library writes the archive anew on close: it stays readable by its owner only.
         @chmod($zipPath, 0600);
     } catch (Throwable $e) {

@@ -297,6 +297,15 @@ register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogComm
     }
 });
 
+// ============================================================================
+// The data folders the command needs
+// ============================================================================
+// One the server closed to PHP is said here, before the rights are asked for: a
+// projects/ that cannot be searched would read as "you may not". A project's own
+// folder is asked for after them, below: before, the answer would tell which
+// projects exist (dataFolders.php).
+require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+qs_data_folders_admit($command, $commandScope, $commandCategory, $trimParametersManagement->params())?->send();
 
 if ($commandScope === 'project') {
     // A project-scoped command MUST target a project.
@@ -318,6 +327,7 @@ if ($commandScope === 'project') {
     if (!qs_caller_may($command, $requestedProject)) {
         sendForbiddenResponse($command);
     }
+    qs_project_folder_admit($command, $requestedProject, $trimParametersManagement->params())?->send();
     // Route writers need a fresh ROUTES snapshot and keep their lock until
     // request teardown, so any quota rollback finishes before the next writer.
     if (in_array($command, ['addRoute', 'deleteRoute', 'generateCookiePolicy', 'generatePrivacyPolicy',

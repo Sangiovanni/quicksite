@@ -191,15 +191,24 @@ $layoutManager = new RouteLayoutManager();
 $beforeLayout = $layoutManager->getEffectiveLayout($route);
 
 // Set the layout (only provided values will be updated)
-$layoutManager->setLayout($route, $menu, $footer);
+$saved = $layoutManager->setLayout($route, $menu, $footer);
 qs_small_write_send_refusal();
 
 // If propagate is true, apply to all descendants
 $propagatedRoutes = [];
-if ($propagate) {
+if ($saved && $propagate) {
     $propagateResult = $layoutManager->propagateLayout($route, $menu, $footer, $allRoutes);
     qs_small_write_send_refusal();
+    $saved = $propagateResult['success'];
     $propagatedRoutes = $propagateResult['affected'] ?? [];
+}
+
+if (!$saved) {
+    require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+    qs_data_folder_note('projects/' . PROJECT_NAME);
+    ApiResponse::create(500, 'server.file_write_failed')
+        ->withMessage("The layout settings of the route '$route' could not be saved")
+        ->send();
 }
 
 // Get the new effective layout

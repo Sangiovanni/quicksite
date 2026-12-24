@@ -26,13 +26,15 @@ require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
 require_once __DIR__ . '/projectIdentity.php';
 
 /**
- * The CORS settings of the management API: <secure>/management/config/cors.php,
- * made from its .example on a first request (public/init.php).
+ * The CORS settings of the management API: the deployer's own
+ * <secure>/management/config/cors.php where there is one, whole, and the shipped
+ * cors.php.example as it stands otherwise. Nothing makes the first from the
+ * second: a settings file is the operator's to write, never the engine's.
  *
- * While the file is missing, or says `enabled` false, no CORS header is sent and
- * no origin is refused here: a browser then lets no page of another origin read
- * an answer, and a command such a page sends is refused as another site's
- * (qs_request_cross_site(), asked by public/management/index.php).
+ * While neither file is there, or the one read says `enabled` false, no CORS
+ * header is sent and no origin is refused here: a browser then lets no page of
+ * another origin read an answer, and a command such a page sends is refused as
+ * another site's (qs_request_cross_site(), asked by public/management/index.php).
  *
  * @return array enabled, allowed_origins, allowed_methods, allowed_headers,
  *               max_age, and the optional keys handleCors() reads
@@ -40,7 +42,10 @@ require_once __DIR__ . '/projectIdentity.php';
 function qs_cors_config(): array {
     $configPath = SECURE_FOLDER_PATH . '/management/config/cors.php';
     if (!file_exists($configPath)) {
-        return ['enabled' => false];
+        $configPath .= '.example';
+        if (!file_exists($configPath)) {
+            return ['enabled' => false];
+        }
     }
     // Past the opcode cache, so an edit is seen by the next request.
     qs_opcache_invalidate($configPath);

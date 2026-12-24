@@ -173,6 +173,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.invalid_type' => 'Invalid parameter type',
             '404.route.not_found' => 'Route does not exist',
             '400.validation.invalid_length' => 'Route path must be between 1 and 200 characters.',
+            '500.server.file_write_failed' => 'The layout settings could not be saved.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
@@ -5270,6 +5271,7 @@ $GLOBALS['__help_commands'] = [
             '403.auth.forbidden' => 'The archive holds real keys of the project, and the caller may not set each kind it holds (setOAuthCredentials, setApiKey); data names the command, the file and the kinds that are not theirs (data.kinds)',
             '404.resource.not_found' => 'Export file not found',
             '409.export.not_ready' => 'The name is claimed by an export still being saved (the file is empty until the archive is moved over it); try again in a moment',
+            '500.server.file_read_failed' => 'The archive is there and the server could not read it',
             '400.project.mismatch' => 'The project named in the body does not match the project in the URL marker. The marker decides; a disagreeing echo is refused rather than ignored.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.',
             '400.validation.invalid_type' => 'Only ZIP files can be downloaded.'
@@ -7804,7 +7806,8 @@ $GLOBALS['__help_commands'] = [
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.',
             '400.snippets.id_required' => 'Snippet ID is required.',
             '403.snippets.cannot_delete_core' => 'Cannot delete core snippets. Use duplicateSnippet to create an editable copy.',
-            '404.snippets.not_found' => 'No snippet with that id exists in the project or the caller\'s personal library.'
+            '404.snippets.not_found' => 'No snippet with that id exists in the project or the caller\'s personal library.',
+            '500.server.delete_failed' => 'The snippet was found and its file could not be removed.'
         ],
         'notes' => 'Resolves the id in the project first, then in the caller\'s personal library. Returns 403 when the id resolves to a core snippet.'
     ],

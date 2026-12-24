@@ -31,7 +31,7 @@ quicksite/
 │   ├── management/               # API engine (shared across all projects)
 │   │   ├── command/              # Command handler files (one per command; see COMMAND_API.md)
 │   │   ├── config/               # API configuration
-│   │   │   ├── cors.php          # The other sites that may call the API from a browser (gitignored; created from .example on a first request)
+│   │   │   ├── cors.php          # The other sites that may call the API from a browser (gitignored; optional, ABSENT MEANS the shipped cors.php.example as it stands)
 │   │   │   ├── categories.php    # Each command's category and scope. TRACKED, not operator config —
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
 │   │   │   │                     #   person is granted: categories, never a command by its name
@@ -212,7 +212,7 @@ operator's own site.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
 - **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, who belongs to each project (*Who belongs to a project*, below) and what each role grants — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
-- **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. `cors.php` is auto-created from its `.example` template on a first request. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
+- **`secure/management/config/`** holds the installation's own configuration — CORS, quotas, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's. No request writes there. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<hash>/` is one author's own library, its folder named by the SHA-256 of their user id — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
@@ -221,6 +221,21 @@ operator's own site.
 
 A repeat is stored with its tag in the authored page JSON under `templates/model/json/pages/`. Its route resolver is in `data/route-resolvers.json`.
 An `installation:help` resolver can record a `buildEndpoint` referring to the project's `data/api-endpoints.json` for standalone deployment. An export or backup carries those authored files. A build carries the resolver configuration and lists the routes that use repeats in `data/repeat-routes.json`. A component placement is stored in the page's authored JSON with its row bindings in `data`. The component's JSON under `templates/model/json/components/` holds the slots. Compiled PHP draws the entries at request time.
+
+## Who writes each folder
+
+The engine writes in these folders of the secure folder, and nowhere else in the installation:
+
+| Data folder | What the engine writes there |
+|---|---|
+| `secure/projects/` | every project: its pages, settings, words, files, builds, exports and backups. All but `quicksite/`, the starter, which updates write and the engine never does |
+| `secure/data/` | what the shipped user interface keeps: the accounts, the sessions, who belongs to each project |
+| `secure/logs/` | the command history and the security trail |
+| `secure/cache/` | the caches, each of which can be deleted |
+| `secure/tmp/` | scratch files: a picture being fetched, a build's lock, the sessions of a previewed site's visitors |
+| `secure/snippets/custom/` | each author's own library of snippets |
+
+It also uses PHP's own temporary folder, outside the installation, for an archive being made. **Everything else is the code**, which no request changes: the engine, the settings under `secure/management/config/` and `secure/user/`, the workflows and the site templates, the shipped snippets, the public folder. On a Linux server, `setup.sh` run as root makes that a rule of the server's: the account PHP runs as owns the data folders, and reads the rest without being able to change it ([ARCHITECTURE.md](ARCHITECTURE.md) §8, *Who writes the installation*). A command that needs a data folder PHP cannot use is refused before it begins ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*).
 
 ## Who belongs to a project
 
