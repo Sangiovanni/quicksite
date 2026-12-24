@@ -23,7 +23,8 @@ function __command_getStateStores(array $params = [], array $urlParams = []): Ap
     $route = $params['route'] ?? ($params['pageName'] ?? null);
 
     if ($route !== null && $route !== '') {
-        $stores = $manager->getForRoute((string) $route);
+        $route = qs_page_key((string) $route);
+        $stores = $manager->getForRoute($route);
     } else {
         $stores = $manager->loadAll();
     }

@@ -25,6 +25,12 @@ class JsonToPhpCompiler {
     /** The component whose nodes are being compiled, '' on the page itself. */
     private string $drawnComponent = '';
 
+    /** How much of nodePath is the address of the node that calls that component: the rest is the element's own, inside it. */
+    private int $drawnComponentAt = 0;
+
+    /** The elements of a wrong shape met so far (wrongElements()). */
+    private array $wrongElements = [];
+
     /**
      * Set while compiling a structure that contains an <iframe>, so the
      * generated page requires IframeSandbox only when it has one to police.
@@ -453,11 +459,36 @@ class JsonToPhpCompiler {
         return $output;
     }
     
+    /** What is wrong with a stored node that is drawn without a part, or not at all: once, however many pages use its component. */
+    private function noteWrongElement($stored): void {
+        $address = implode('.', array_slice($this->nodePath, $this->drawnComponentAt));
+        $in = $this->drawnComponent === '' ? [] : ['component' => $this->drawnComponent];
+        foreach (qs_node_shape_errors($stored) as [$fault, $part, $reason]) {
+            $this->wrongElements[($in === [] ? "page {$this->drawnName}" : "component {$this->drawnComponent}") . " {$address} {$part}"]
+                ??= ['page' => $this->drawnName] + $in + ['element' => $address, 'fault' => $fault, 'part' => $part, 'reason' => $reason];
+        }
+    }
+
+    /**
+     * The elements of a wrong shape among all this compiler compiled: the page (the first one, for a component's), the
+     * component when it is in one, the element's address in that page or component, `fault` ('node' or 'text': the element is left out; 'list': the
+     * part is read as empty; 'attribute': it is dropped), the part at fault and why, in words.
+     *
+     * @return list<array{page: string, component?: string, element: string, fault: string, part: string, reason: string}>
+     */
+    public function wrongElements(): array {
+        return array_values($this->wrongElements);
+    }
+
     /**
      * Compile a single node to PHP code
      */
     private function compileNode($node, bool $echo = false): string {
+        $stored = $node;
         $node = qs_node_to_draw($node, $this->drawnName . ($this->drawnComponent === '' ? '' : ", component {$this->drawnComponent},"), $this->nodePath);
+        if ($node !== $stored) {
+            $this->noteWrongElement($stored);
+        }
         if ($node === null) {
             return "// Invalid node (see the error log)\n";
         }
@@ -1111,9 +1142,6 @@ class JsonToPhpCompiler {
             return "// Invalid component JSON (name in the error log)\n";
         }
         
-        // Process system placeholders in data FIRST
-        $data = $this->processDataPlaceholders($data);
-        
         // Extract __enums__ metadata and strip it from template before processing
         $enums = is_array($componentStructure['__enums__'] ?? null) ? $componentStructure['__enums__'] : null;
         unset($componentStructure['__enums__']);
@@ -1133,11 +1161,14 @@ class JsonToPhpCompiler {
         $processedComponent = qs_component_call_params($processedComponent, $node['params'] ?? null);
         
         $outerComponent = $this->drawnComponent;
+        $outerAt = $this->drawnComponentAt;
         $this->drawnComponent = $componentName;
+        $this->drawnComponentAt = count($this->nodePath);
         try {
             return $this->compileNode($processedComponent, $echo);
         } finally {
             $this->drawnComponent = $outerComponent;
+            $this->drawnComponentAt = $outerAt;
             $this->rowEnums = $previousEnums;
         }
     }
@@ -1161,32 +1192,5 @@ class JsonToPhpCompiler {
         }
         return 'qs_repeat_enum_class(' . var_export($name, true) . ', ' . implode(' . ', $pieces) . ')';
     }
-
-    /**
-     * Process system placeholders in component data
-     * Replaces {{__placeholder}} with special marker for later conversion
-     */
-    private function processDataPlaceholders($data) {
-        if (is_string($data)) {
-            // Check if contains system placeholders
-            if (strpos($data, '{{__') !== false) {
-                // Keep the placeholder: it is filled where the data lands, when the
-                // page is served (fillCall())
-                return $data;
-            }
-            return $data;
-        }
-        
-        if (is_array($data)) {
-            $processed = [];
-            foreach ($data as $key => $value) {
-                $processed[$key] = $this->processDataPlaceholders($value);
-            }
-            return $processed;
-        }
-        
-        return $data;
-    }
-
 
 }

@@ -54,6 +54,7 @@ function __command_addPageEvent(array $params = [], array $urlParams = []): ApiR
     if ($refusal !== null) {
         return $refusal;
     }
+    $pageName = qs_page_key((string) $pageName);
     
     // Validate event is a valid page-level event
     $allowedEvents = ['onload', 'onresize', 'onscroll'];

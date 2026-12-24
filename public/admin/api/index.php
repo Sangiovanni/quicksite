@@ -773,7 +773,8 @@ switch ($action) {
         // resolved against the project as it is now. {workflowId, params, phase} answers that one phase
         // resolved now: the runner asks when it reaches it, so the phase reads what the earlier ones
         // changed. A parameter the workflow's form would refuse is refused, 400, whichever is asked
-        // (workflowParameters.php). For an AI phase, "prompt": true adds its prompt and "answer": [...] gives the
+        // (workflowParameters.php); "resumed": true says the run was stopped and is taken up again, so a choice is no
+        // longer held to a list the run has changed since. For an AI phase, "prompt": true adds its prompt and "answer": [...] gives the
         // commands its AI answered back as its steps. Every step comes with what it deletes or changes.
         // A run's "key" is the phase's key as its plan has it: when the walk now puts another phase at
         // that place (a condition or a forEach that reads the project's data, flipped by an earlier
@@ -785,8 +786,14 @@ switch ($action) {
             break;
         }
 
-        $input = json_decode(file_get_contents('php://input'), true);
-        if (!is_array($input) || !is_string($input['workflowId'] ?? null)) {
+        require_once SECURE_FOLDER_PATH . '/src/functions/requestBody.php';
+        ['fields' => $input, 'refusal' => $bodyRefusal] = qs_request_body();
+        if ($bodyRefusal !== null) {
+            http_response_code($bodyRefusal === 'too_large' ? 413 : 400);
+            echo json_encode(['error' => __admin('answers.api.bodyUnread')]);
+            break;
+        }
+        if (!is_string($input['workflowId'] ?? null)) {
             http_response_code(400);
             echo json_encode(['error' => __admin('answers.api.workflowIdMissing')]);
             break;
@@ -826,7 +833,7 @@ switch ($action) {
 
         try {
             if (!array_key_exists('phase', $input)) {
-                $data = ['phases' => $manager->planPhases($workflow, $userParams)];
+                $data = ['phases' => $manager->planPhases($workflow, $userParams, !empty($input['resumed']))];
                 // A resumed run keeps its parameters and takes its request shape from the live catalogue.
                 if (is_array($input['keptCommands'] ?? null)) {
                     $data['keptMethods'] = array_map(

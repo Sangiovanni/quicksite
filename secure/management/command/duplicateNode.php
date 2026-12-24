@@ -237,7 +237,11 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
     $type = $params['type'];
     $name = $params['name'] ?? null;
     $nodeId = $params['nodeId'];
-    $copyTranslations = $params['copyTranslations'] ?? true;
+    $refusal = qs_param_type_refusal($params, [], [], ['copyTranslations']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    $copyTranslations = qs_param_yes($params, 'copyTranslations', true);
     
     // Validate type
     $allowed_types = ['menu', 'footer', 'page', 'component'];

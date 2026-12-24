@@ -30,6 +30,7 @@
             "placeholderKey": "workflows.specs.setupLanguages.params.languages.placeholder",
             "optionsFrom": {
                 "data": "allLanguages",
+                "also": "projectLanguages",
                 "named": "language",
                 "value": "code",
                 "label": "name"
@@ -45,6 +46,7 @@
             "helpKey": "workflows.specs.setupLanguages.params.defaultLanguage.help",
             "optionsFrom": {
                 "data": "allLanguages",
+                "also": "projectLanguages",
                 "named": "language",
                 "value": "code",
                 "label": "name",
@@ -107,6 +109,11 @@
             "id": "langData",
             "command": "getLangList",
             "extract": "data"
+        },
+        {
+            "id": "projectLanguages",
+            "command": "getLangList",
+            "extract": "data.language_names"
         },
         {
             "id": "helpAddRoute",

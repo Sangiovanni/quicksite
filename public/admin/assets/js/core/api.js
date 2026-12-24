@@ -220,6 +220,12 @@ window.QuickSiteAPI = (function() {
         };
     }
 
+    // The failure of a request nothing came back from. The browser says why in its own language and its own words, which
+    // go to the console (logRequestError()): the page says it in the panel's.
+    function noAnswer(code) {
+        return clientError(code, QSPanelWords.t('common.request.network'), 0);
+    }
+
     // A part that is one or two dots, between slashes or at either end, as written or encoded.
     const DOT_PART = /(?:^|[\\/])(?:\.|%2e){1,2}(?=[\\/?#]|$)/i;
 
@@ -487,7 +493,7 @@ window.QuickSiteAPI = (function() {
             };
         } catch (error) {
             logRequestError('API request error:', error);
-            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
+            return noAnswer('client.network_error');
         }
     }
 
@@ -578,7 +584,7 @@ window.QuickSiteAPI = (function() {
             response = await watchedFetch(url, options);
         } catch (error) {
             logRequestError('Download error:', error);
-            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
+            return noAnswer('client.network_error');
         }
 
         noteWriteRate(response);
@@ -689,7 +695,7 @@ window.QuickSiteAPI = (function() {
             };
         } catch (error) {
             logRequestError('API upload error:', error);
-            return clientError('client.upload_failed', error.message || QSPanelWords.t('common.request.uploadFailed'), 0);
+            return noAnswer('client.upload_failed');
         }
     }
 
@@ -805,19 +811,26 @@ window.QuickSiteAPI = (function() {
             throw new Error(QSPanelWords.t('common.request.noToken'));
         }
 
-        const response = await fetch(`${config.adminBase}/api/${helperPath(action, project)}`, {
-            method: 'POST',
-            credentials: 'same-origin', // the session cookie is the credential
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'Authorization': `Bearer ${token}`,
-                'Accept-Language': QSPanelWords.lang
-            },
-            body: JSON.stringify(body || {})
-        });
-
-        const result = await readResponseBody(response);
+        let response;
+        let result;
+        try {
+            response = await fetch(`${config.adminBase}/api/${helperPath(action, project)}`, {
+                method: 'POST',
+                credentials: 'same-origin', // the session cookie is the credential
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                    'Accept-Language': QSPanelWords.lang
+                },
+                body: JSON.stringify(body || {})
+            });
+            result = await readResponseBody(response);
+        } catch (error) {
+            // Nothing came back: said as fetchHelper() says it, and still a TypeError, which a caller tells apart.
+            logRequestError('Helper request error:', error);
+            throw new TypeError(QSPanelWords.t('common.request.network'));
+        }
         const ok = response.ok && !!(result && result.success);
         return {
             ok: ok,
@@ -932,7 +945,7 @@ window.QuickSiteAPI = (function() {
             return { ok: response.ok, status: response.status, data: body };
         } catch (error) {
             logRequestError('Account door request error:', error);
-            return clientError('client.network_error', error.message || QSPanelWords.t('common.request.network'), 0);
+            return noAnswer('client.network_error');
         }
     }
 

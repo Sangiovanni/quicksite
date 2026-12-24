@@ -601,6 +601,7 @@ class ApiEndpointManager {
         $result = [];
         
         foreach ($config['apis'] as $aid => $api) {
+            $aid = (string) $aid; // digits alone are a number once PHP has them as a key
             if ($apiId !== null && $aid !== $apiId) {
                 continue;
             }
@@ -640,7 +641,7 @@ class ApiEndpointManager {
             foreach ($api['endpoints'] as $endpoint) {
                 if ($endpoint['id'] === $endpointId) {
                     $results[] = array_merge($endpoint, [
-                        'apiId' => $aid,
+                        'apiId' => (string) $aid,
                         'apiName' => $api['name'],
                         'baseUrl' => $api['baseUrl'],
                         'fullUrl' => $api['baseUrl'] . $endpoint['path']

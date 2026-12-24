@@ -5,11 +5,12 @@
  * The panel's form checks each field and draws the control that keeps a value of its kind; a request sent to the
  * address by hand, or kept in a browser from an older form, passed neither. WorkflowManager::getWorkflowPhases() calls
  * qs_workflow_parameters() before it walks a run, whoever asks it and for whichever phase, so a plan is only ever made
- * of values of their field's kind, that keep the rules the form shows. Whether a choice read from the project's data, or
- * from another field, is one that list offers is not judged here: the commands of the run read the project as it is.
+ * of values of their field's kind, that keep the rules the form shows, and of choices its list offers. A list read from the
+ * project's data, narrowed by another field or not, is judged as a run starts: later the run has changed that data itself.
  *
  * THE RULES ARE THE FORM'S, WITH THE FORM'S SENTENCES. Each has its twin in the panel (core/template-picker.js:
- * validateParam(), isVisible(), helpAddressFits()): change the two together.
+ * validateParam(), isVisible(), helpAddressFits(); preview-ai-tools.js: _resolveOptionsFromData(), the lists): change the
+ * two together.
  *
  * What a workflow hands its own sub-workflows is not a request and is not checked here.
  */
@@ -33,7 +34,8 @@ final class WorkflowConditionException extends DomainException {}
  *
  * In order: a name the workflow does not declare is dropped; a parameter left out takes its default, a box or a choice
  * left empty being one left out, so a box is true or false from here on; each value must be of its field's kind; then,
- * for a field that shows (qs_workflow_field_shows()), the rules of its `validation`. A field that does not show keeps
+ * for a field that shows (qs_workflow_field_shows()), the list its choices are read from (qs_workflow_offered()) and the
+ * rules of its `validation`. A field that does not show keeps
  * its value, as the form sends it, but for a text that holds the marks of a file's own placeholder: nobody is asked for
  * it, so it is left empty.
  *
@@ -41,9 +43,11 @@ final class WorkflowConditionException extends DomainException {}
  * @param array    $params       what was sent
  * @param callable $readDefaults gives the workflow's parameters again, each default that reads the project's data
  *                               resolved; asked only when one is needed
+ * @param callable|null $readData gives the project's data the workflow asks for, by requirement; asked only when a list
+ *                               is read from it. Null once the run has changed the project: no such list is judged then
  * @return array the parameters, by id
  */
-function qs_workflow_parameters(array $workflow, array $params, callable $readDefaults): array
+function qs_workflow_parameters(array $workflow, array $params, callable $readDefaults, ?callable $readData = null): array
 {
     $declared = [];
     foreach (is_array($workflow['parameters'] ?? null) ? $workflow['parameters'] : [] as $param) {
@@ -92,11 +96,29 @@ function qs_workflow_parameters(array $workflow, array $params, callable $readDe
         }
     }
 
+    $shown = [];
+    foreach ($declared as $id => $param) {
+        $shown[$id] = qs_workflow_field_shows($param['condition'] ?? null, $seen, $chosen);
+    }
+    // A field that holds no value of its kind is refused by itself, and narrows no other field's list.
+    $right = array_filter($declared, static fn(array $param, string $id): bool => $shown[$id] && qs_workflow_value_is_of_its_kind($param, $seen[$id]), ARRAY_FILTER_USE_BOTH);
     $errors = [];
+    $data = null;
     foreach ($declared as $id => $param) {
         $value = $seen[$id];
-        $shows = qs_workflow_field_shows($param['condition'] ?? null, $seen, $chosen);
-        if (!qs_workflow_value_is_empty($value) && !qs_workflow_value_is_of_its_kind($param, $value)) {
+        $shows = $shown[$id];
+        $isGiven = !qs_workflow_value_is_empty($value);
+        if ($isGiven && $shows && $readData !== null && isset($param['optionsFrom']) && qs_workflow_value_is_of_its_kind($param, $value)) {
+            $data ??= $readData();
+            $resolved ??= array_column(array_filter($readDefaults(), 'is_array'), null, 'id');
+            // What the project holds now is a choice too, listed or not: a default is not one a person can be blamed for.
+            $offered = qs_workflow_offered($param, $data, (array) ($resolved[$id]['default'] ?? []), array_intersect_key($seen, $right), $chosen);
+            if ($offered !== null && array_diff((array) $value, $offered) !== []) {
+                $errors[$id] = [['code' => 'type']];
+                continue;
+            }
+        }
+        if ($isGiven && !qs_workflow_value_is_of_its_kind($param, $value)) {
             $errors[$id] = [['code' => 'type']];
         } elseif ($shows) {
             $broken = qs_workflow_value_errors($param, $value);
@@ -153,9 +175,53 @@ function qs_workflow_chosen_template(array $param, $value): ?array
 }
 
 /**
+ * The choices a field's list read from the project's data offers (`optionsFrom`), or null when that data was not given: the
+ * list is then not judged, and the commands of the run read the project as it is.
+ *
+ * As the form makes it: the requirement's answer (a list, each item its value or the item's `value` part; or a map, each key
+ * a value), then `prepend` and the second requirement `also`; narrowed to what each field of `filterFrom` holds, and less
+ * what `excludeFrom` holds. A field that is hidden or empty narrows nothing, and a field of templates stands for the
+ * languages of the one picked.
+ *
+ * @param array $data    the project's data, by requirement
+ * @param array $default the field's own default, resolved: choices too, before the other fields narrow them
+ * @param array $seen    what each field that shows holds, by id
+ * @param array $chosen  for each field of templates, the entry picked
+ * @return list<string>|null
+ */
+function qs_workflow_offered(array $param, array $data, array $default, array $seen, array $chosen): ?array
+{
+    $from = is_array($param['optionsFrom']) ? $param['optionsFrom'] : ['data' => $param['optionsFrom']];
+    $values = static function ($given) use ($from): ?array {
+        if (!is_array($given) || isset($given['_error'])) {
+            return null;
+        }
+        return array_is_list($given)
+            ? array_map(static fn($item) => is_array($item) ? ($item[$from['value'] ?? ''] ?? null) : $item, $given)
+            : array_keys($given);
+    };
+    $listed = is_string($from['data'] ?? null) ? $values($data[$from['data']] ?? null) : null;
+    if ($listed === null) {
+        return null;
+    }
+    $prepended = array_column(array_filter(is_array($from['prepend'] ?? null) ? $from['prepend'] : [], 'is_array'), 'value');
+    $also = is_string($from['also'] ?? null) ? $values($data[$from['also']] ?? null) : null;
+    $offered = array_map('strval', array_filter([...$prepended, ...$listed, ...($also ?? []), ...array_values($default)], 'is_scalar'));
+    $held = static function (string $id) use ($seen, $chosen): array {
+        return array_filter(isset($seen[$id]) ? (array) (isset($chosen[$id]) ? ($chosen[$id]['languages'] ?? []) : $seen[$id]) : [], 'is_scalar');
+    };
+    foreach ((array) ($from['filterFrom'] ?? []) as $id) {
+        $offered = $held($id) === [] || $held($id) === [''] ? $offered : array_intersect($offered, $held($id));
+    }
+    foreach ((array) ($from['excludeFrom'] ?? []) as $id) {
+        $offered = array_diff($offered, $held($id));
+    }
+    return array_values($offered);
+}
+
+/**
  * Whether a value that is not empty is of the kind its field's control gives. A choice is one of the choices the file
- * itself lists; the lists read from the project's data are left to the commands, which read the project as it is when
- * each step runs.
+ * itself lists, and of several each is there once; a list read from the project's data is qs_workflow_offered()'s.
  */
 function qs_workflow_value_is_of_its_kind(array $param, $value): bool
 {
@@ -176,7 +242,8 @@ function qs_workflow_value_is_of_its_kind(array $param, $value): bool
         case 'select':
             return $isChoice($value);
         case 'tag-select':
-            return is_array($value) && array_is_list($value) && array_filter($value, $isChoice) === $value;
+            return is_array($value) && array_is_list($value) && array_filter($value, $isChoice) === $value
+                && array_unique($value) === $value;
         case 'template':
             // Its `options` are the kinds the templates are grouped by; its choices are its `templates`.
             return qs_workflow_chosen_template($param, $value) !== null;

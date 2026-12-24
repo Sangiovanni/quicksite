@@ -36,7 +36,10 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
  */
 function __command_backupProject(array $params = [], array $urlParams = []): ApiResponse {
     // Get parameters
-    $maxBackups = isset($params['max_backups']) ? (int)$params['max_backups'] : 5;
+    $maxBackups = qs_param_count($params, 'max_backups', 5);
+    if ($maxBackups === null) {
+        return qs_type_refusal('max_backups', 'integer');
+    }
 
     // CONTAINMENT (confused deputy): the target is BOUND to the URL
     // marker (PROJECT_NAME, authorized by the dispatcher — project.data —

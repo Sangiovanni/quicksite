@@ -96,7 +96,7 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
         }
         
         $apiList[] = [
-            'apiId' => $aid,
+            'apiId' => (string) $aid,
             'name' => $api['name'],
             'description' => $api['description'] ?? null,
             'baseUrl' => $api['baseUrl'],

@@ -66,10 +66,7 @@ $buildSecretKinds = $buildIncludesSecrets ? qs_caller_key_kinds() : [];
 // Validate optional custom build name. An empty text is a field left empty; any other shape is refused.
 if ($buildCustomName !== '') {
     if (!is_string($buildCustomName)) {
-        ApiResponse::create(400, 'validation.invalid_type')
-            ->withMessage('name parameter must be a string')
-            ->withData(['field' => 'name', 'expected' => 'string'])
-            ->send();
+        qs_type_refusal('name')->send();
     }
     if (strlen($buildCustomName) > 100) {
         ApiResponse::create(400, 'validation.invalid_format')
@@ -93,14 +90,7 @@ if ($buildCustomName !== '') {
 if (isset($params['public'])) {
     // Type validation
     if (!is_string($params['public'])) {
-        ApiResponse::create(400, 'validation.invalid_type')
-            ->withMessage('public parameter must be a string')
-            ->withData([
-                'field' => 'public',
-                'expected_type' => 'string',
-                'received_type' => gettype($params['public'])
-            ])
-            ->send();
+        qs_type_refusal('public')->send();
     }
     
     // Path validation (max 5 levels like movePublicRoot)
@@ -125,14 +115,7 @@ if (isset($params['public'])) {
 if (isset($params['secure'])) {
     // Type validation
     if (!is_string($params['secure'])) {
-        ApiResponse::create(400, 'validation.invalid_type')
-            ->withMessage('secure parameter must be a string')
-            ->withData([
-                'field' => 'secure',
-                'expected_type' => 'string',
-                'received_type' => gettype($params['secure'])
-            ])
-            ->send();
+        qs_type_refusal('secure')->send();
     }
     
     // Path validation (max 5 levels deep, like public folder)
@@ -156,14 +139,7 @@ if (isset($params['secure'])) {
 if (isset($params['space']) && $params['space'] !== '') {
     // Type validation
     if (!is_string($params['space'])) {
-        ApiResponse::create(400, 'validation.invalid_type')
-            ->withMessage('space parameter must be a string')
-            ->withData([
-                'field' => 'space',
-                'expected_type' => 'string',
-                'received_type' => gettype($params['space'])
-            ])
-            ->send();
+        qs_type_refusal('space')->send();
     }
     
     // Path validation (max 5 levels, can be empty)
@@ -542,15 +518,16 @@ if (file_put_contents($buildFullPath . '/' . $buildSecureName . '/.htaccess', qs
 // Refusals are reported, not fatal: a stray file must not fail a build.
 // Every drawing (.svg) is cleaned on its way, however it came into the project.
 $skippedUnpublishable = [];
+$cleanedDrawings = [];
 
-if (!qs_copy_publishable_directory(PUBLIC_CONTENT_PATH . '/style', $publicContentPath . '/style', $skippedUnpublishable)) {
+if (!qs_copy_publishable_directory(PUBLIC_CONTENT_PATH . '/style', $publicContentPath . '/style', $skippedUnpublishable, $cleanedDrawings)) {
     abort_build(
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to copy /style/ directory")
     );
 }
 
-if (!qs_copy_publishable_directory(PUBLIC_CONTENT_PATH . '/assets', $publicContentPath . '/assets', $skippedUnpublishable)) {
+if (!qs_copy_publishable_directory(PUBLIC_CONTENT_PATH . '/assets', $publicContentPath . '/assets', $skippedUnpublishable, $cleanedDrawings)) {
     abort_build(
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to copy /assets/ directory")
@@ -1721,9 +1698,15 @@ ApiResponse::create(201, 'operation.success')
         ...($repeatWarnings === [] ? [] : ['warnings' => $repeatWarnings]),
         // Files present in the project's public/ but refused by the publish
         // allowlist, and drawings that could not be cleaned: none of them
-        // reaches a web-served directory.
-        'skipped_unpublishable' => $skippedUnpublishable,
+        // reaches a web-served directory. Once as texts, once with the reason
+        // as a word a page can say in its own language.
+        'skipped_unpublishable' => array_map(qs_publish_skipped_text(...), $skippedUnpublishable),
         'skipped_unpublishable_count' => count($skippedUnpublishable),
+        'skipped_files' => $skippedUnpublishable,
+        // The drawings published without something their file holds.
+        'cleaned_drawings' => $cleanedDrawings,
+        // The page elements of a wrong shape, left out or drawn without a part.
+        'wrong_elements' => $compiler->wrongElements(),
         'page_events_compiled' => $pageEventsCount,
         'public_folder_name' => $buildPublicName,
         'secure_folder_name' => $buildSecureName,

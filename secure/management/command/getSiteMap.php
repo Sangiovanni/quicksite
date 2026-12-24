@@ -214,6 +214,6 @@ function __command_getSiteMap(array $params = [], array $urlParams = []): ApiRes
 if (!defined('COMMAND_INTERNAL_CALL')) {
     // Get format from URL parameter for HTTP requests
     $urlSegments = $trimParametersManagement->additionalParams();
-    $bodyParams = json_decode(defined('REQUEST_BODY_RAW') ? REQUEST_BODY_RAW : file_get_contents('php://input'), true) ?: [];
-    __command_getSiteMap($bodyParams, $urlSegments)->send();
+    require_once SECURE_FOLDER_PATH . '/src/functions/requestBody.php';
+    __command_getSiteMap(qs_request_body_fields(), $urlSegments)->send();
 }

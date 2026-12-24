@@ -88,7 +88,6 @@
             "noToken": "No authentication token",
             "addressRefused": "Nothing was sent: a value that goes into the command's address cannot be “.” or “..”, nor hold one of them between slashes.",
             "network": "Network error",
-            "uploadFailed": "Upload failed",
             "notAccount": "The server answered this request with something other than an account response. Nothing was changed. Reload the page and try again."
         },
         "adminUnavailable": "QuickSiteAdmin not available"
@@ -1648,6 +1647,34 @@
         "apisLink": "Open the APIs page",
         "secretsLabel": "Include the real secrets",
         "secretsHint": "Better not to share them: unticked, the build holds a placeholder for each OAuth client secret and each API key. On the server, write them into {secure}/data/oauth-secrets.json and {secure}/data/api-keys.json, or set the variables the README names.",
+        "skipped": {
+            "one": "{count} file was left out of the build",
+            "other": "{count} files were left out of the build"
+        },
+        "skippedReason": {
+            "type": "a site does not publish a file of this type",
+            "hidden": "its name begins with a dot, so it is hidden",
+            "outside": "it leads out of the project",
+            "drawing": "this drawing cannot be cleaned; save it again as plain SVG from a drawing program"
+        },
+        "cleaned": {
+            "one": "Something was removed from {count} drawing",
+            "other": "Something was removed from {count} drawings"
+        },
+        "cleanedBody": "A script, an event or another server's file has no place in an SVG that a site publishes. The project's own file is as it was. See that each still looks right.",
+        "wrong": {
+            "one": "{count} page element could not be written as it stands",
+            "other": "{count} page elements could not be written as they stand"
+        },
+        "wrongBody": "The site was built without them, or without the part named here. An element is taken out of its page by the console's deleteNode command.",
+        "wrongInPage": "{page}, element {element}",
+        "wrongInComponent": "{page}, component {component}, element {element}",
+        "wrongFault": {
+            "node": "it is no element, and was left out",
+            "text": "its “{part}” is not a text, so it was left out",
+            "list": "its “{part}” is of another kind, and was read as empty",
+            "attribute": "its attribute “{part}” is not a text, and was dropped"
+        },
         "serverHint": "To put this build on a server, download it and follow README.txt inside the archive: where each folder goes, what Apache and nginx need, and how to test the result.",
         "noControls": "Your role on this project can view builds but not create, download or delete them. Ask a project admin if you need one.",
         "spaceTitle": "Space",
@@ -2925,7 +2952,7 @@
             },
             "freshStart": {
                 "title": "Fresh Start",
-                "description": "Reset the project to a clean state. Deletes all routes (except home), assets, and extra languages.",
+                "description": "Reset the project to a clean state. Deletes all routes (except home), aliases, assets, and extra languages.",
                 "params": {
                     "keepAssets": {
                         "label": "Keep Assets",
@@ -3241,6 +3268,7 @@
         "aiToolsAnswerLeftOutCommand": "Left out, as this workflow does not send them: {list}",
         "aiToolsAnswerLeftOutSelector": "Left out, as this workflow only styles its own elements: {list}",
         "aiToolsAnswerLeftOutProperty": "Left out, as this workflow may not set: {list}",
+        "aiToolsAnswerLeftOutParams": "Left out, as their parameters could not be read (each has a name and a value): {list}",
         "aiToolsContinueAnswer": "Continue the answer",
         "aiToolsContinueAnswerTitle": "Keeps the commands that arrived whole ({n}) and asks the AI only for the rest, from the command that was cut. The answer put together runs only when you click Execute.",
         "aiToolsSendAgain": "Send again",
@@ -4526,6 +4554,10 @@
             "other": "{count} commands ready, put together from {parts} answers: they run only when you click Execute."
         },
         "workflowsConnectionNoModel": "No model configured on the active connection.",
+        "workflowsKeptSecretField": "{command}, {name}",
+        "workflowsKeptSecretNoJson": "{name} is not JSON that can be read.",
+        "workflowsKeptSecrets": "A key or a password is never kept in this browser. Type it again here: the steps wait for it.",
+        "workflowsKeptSecretsFirst": "Type again first what was not kept.",
         "workflowsKeptTitle": {
             "one": "{count} step kept from a stopped run ({label}, planned at {time})",
             "other": "{count} steps kept from a stopped run ({label}, planned at {time})"
@@ -4561,6 +4593,9 @@
             "other": "{error} (after {count} retries)"
         },
         "workflowsStepMissingCommand": "Missing command name",
+        "workflowsStepNoCommand": "{command} is left out: it is not a command you can run in this project, so its values were not kept. The other steps run without it.",
+        "workflowsStepLost": "{command} cannot be taken up again: a value stood where the command has none, so it was not kept. Discard what is kept, and write that step again.",
+        "workflowsStepWaitsSecret": "Stopped before {command}: its {name} is never kept in this browser, and has to be typed again.",
         "workflowsStepUnnamed": "(unnamed)",
         "workflowsStepsReady": {
             "one": "{count} command ready",
@@ -5318,6 +5353,7 @@
         "overLimit": "{name} is {size} — the limit for {category} on this server is {max}.",
         "descriptionPlaceholder": "Description",
         "uploading": "Uploading...",
+        "uploadCleaned": "Something was removed from this drawing: a script, an event or another server's file has no place in an SVG. See that it still looks right.",
         "uploadItemFailed": "✗ {message}",
         "uploadedPartial": "{ok}, {failed}",
         "uploadAll": "Upload All",
@@ -5850,6 +5886,7 @@
             "specIdMissing": "Missing spec ID",
             "specNotFound": "Spec not found: {id}",
             "methodNotAllowed": "Method not allowed",
+            "bodyUnread": "The request did not arrive whole, so nothing was done. Try again.",
             "workflowIdMissing": "Missing workflowId",
             "paramsNotObject": "params must be an object of parameters",
             "phaseNotNumber": "phase must be a number",

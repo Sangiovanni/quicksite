@@ -628,6 +628,17 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
     return ['ok' => true, 'reason' => '', 'content' => $content];
 }
 
+/** One file qs_copy_publishable_directory() left out, as a text: its path, and why where its type is not the reason. */
+function qs_publish_skipped_text(array $skipped): string {
+    require_once __DIR__ . '/../classes/SvgSanitizer.php';
+    return $skipped['file'] . match ($skipped['reason']) {
+        'hidden' => str_ends_with($skipped['file'], '/') ? ' (hidden directory)' : ' (hidden file)',
+        'outside' => ' (resolves outside the project)',
+        'drawing' => ' (this SVG cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . ')',
+        default => '',
+    };
+}
+
 /**
  * Recursively copy a directory into a web-served location, skipping anything
  * the publish allowlist does not permit.
@@ -649,7 +660,10 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
  *
  * @param string      $source   Directory to copy from
  * @param string      $dest     Directory to copy into
- * @param string[]    $skipped  Collects the relative paths that were left out
+ * @param array       $skipped  Collects what was left out, each {file, reason}: the relative path, and 'type' (no type a
+ *                              site publishes), 'hidden', 'outside' (it resolves out of the project) or 'drawing' (an SVG
+ *                              that cannot be cleaned)
+ * @param string[]    $cleaned  Collects the relative paths of the drawings that lost something as they were cleaned
  * @param string      $prefix   Relative path prefix, for reporting (recursion)
  * @param string|null $jailRoot Canonical copy root, carried through the
  *                              recursion so the jail stays the ORIGINAL root and
@@ -660,6 +674,7 @@ function qs_copy_publishable_directory(
     string $source,
     string $dest,
     array &$skipped,
+    array &$cleaned,
     string $prefix = '',
     ?string $jailRoot = null
 ): bool {
@@ -686,26 +701,26 @@ function qs_copy_publishable_directory(
         // A hidden DIRECTORY is refused whole — without this the recursion would
         // walk into `.git/` and publish every non-dotted file inside it.
         if ($item[0] === '.') {
-            $skipped[] = $relative . (is_dir($sourcePath) ? '/ (hidden directory)' : ' (hidden file)');
+            $skipped[] = ['file' => $relative . (is_dir($sourcePath) ? '/' : ''), 'reason' => 'hidden'];
             continue;
         }
 
         // The jail check. Canonicalise, then require the result to sit under
         // the copy root.
         if (!qs_path_is_within($sourcePath, $root)) {
-            $skipped[] = $relative . ' (resolves outside the project)';
+            $skipped[] = ['file' => $relative, 'reason' => 'outside'];
             continue;
         }
 
         if (is_dir($sourcePath)) {
-            if (!qs_copy_publishable_directory($sourcePath, $destPath, $skipped, $relative, $root)) {
+            if (!qs_copy_publishable_directory($sourcePath, $destPath, $skipped, $cleaned, $relative, $root)) {
                 return false;
             }
             continue;
         }
 
         if (!qs_publish_allows_extension($item)) {
-            $skipped[] = $relative;
+            $skipped[] = ['file' => $relative, 'reason' => 'type'];
             continue;
         }
 
@@ -715,10 +730,13 @@ function qs_copy_publishable_directory(
             if ($drawing === false) {
                 return false;
             }
-            $clean = SvgSanitizer::sanitize($drawing);
+            $clean = SvgSanitizer::sanitize($drawing, $lost);
             if ($clean === false) {
-                $skipped[] = $relative . ' (this SVG cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . ')';
+                $skipped[] = ['file' => $relative, 'reason' => 'drawing'];
                 continue;
+            }
+            if ($lost) {
+                $cleaned[] = $relative;
             }
             if (file_put_contents($destPath, $clean) !== strlen($clean)) {
                 return false;

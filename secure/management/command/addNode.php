@@ -94,7 +94,11 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     // textRaw is false, the textKey is provided by the client (the text-key
     // picker handles key creation + translation write itself).
     $textValue = isset($params['textValue']) ? (string) $params['textValue'] : '';
-    $textRaw = !empty($params['textRaw']);
+    $refusal = qs_param_type_refusal($params, [], [], ['textRaw']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    $textRaw = qs_param_yes($params, 'textRaw');
     
     // Reserved params (translatable attributes) are dropped, except a translation-key param
     // the tag declares (an iframe's title): TagRegistry::withoutReservedParams().

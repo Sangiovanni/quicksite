@@ -659,6 +659,14 @@ function policyPlanGeneration(array $segments, string $label, string $generator,
     $route = implode('/', $segments);
     $plan = ['refused' => null, 'exists' => $exists, 'structure' => [], 'blocks' => [], 'rebuilt' => false,
         'olderPage' => $exists && !$rebuild && policyIsOlderGeneration($current, $generator, preg_replace('/-page$/', '', $pageClass))];
+    if (!$exists) {
+        require_once __DIR__ . '/aliasPolicy.php';
+        $hidden = qs_alias_in_the_way($segments, $routes);
+        if ($hidden !== null) {
+            $plan['refused'] = ['code' => 'api.error.conflict', 'message' => $hidden['message'], 'data' => ['route' => '/' . $route, 'alias' => $hidden['alias']]];
+            return $plan;
+        }
+    }
     if ($exists && !$overwrite && ($rebuild || !$holds)) {
         $plan['refused'] = [
             'code'    => 'route.exists',

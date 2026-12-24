@@ -126,13 +126,12 @@ if (!function_exists('qs_resolve_route_data')) {
 
         if ($status >= 400 && $status < 500) {
             http_response_code(404);
-            qs_resolver_render_error_page('404', "<h1>404 — Not Found</h1>\n<p>The requested content was not found.</p>\n", $repeatPage);
+            qs_resolver_render_error_page('404', "<h1>404 — Not Found</h1>\n<p>The requested content was not found.</p>\n");
             exit;
         }
 
-        // The error page itself, whatever page was asked: its structure, never a shell that draws the page that failed.
         http_response_code(500);
-        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n", true);
+        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n");
         exit;
     }
 }
@@ -145,7 +144,7 @@ function qs_repeat_render_error_page(): void
     http_response_code(500);
     $fallback = '<h1>500 — Server Error</h1>';
     try {
-        qs_resolver_render_error_page('500', $fallback, true);
+        qs_resolver_render_error_page('500', $fallback);
     } catch (QsRepeatRenderError $errorPageFailure) {
         echo $fallback;
     }
@@ -162,14 +161,13 @@ if (!function_exists('qs_resolver_render_error_page')) {
      *
      * @param string $code     '404' or '500'.
      * @param string $fallback Plain HTML when no template exists.
-     * @param bool   $useErrorStructure Draw the error page from its own structure when the project has one. On an
-     *                         installation a page's shell draws the page that was ASKED (TrimParameters), so an
-     *                         error page reached through its shell shows the page that failed, its marks unread.
-     *                         A built site's error pages are compiled, each its own, and are always taken.
      */
-    function qs_resolver_render_error_page(string $code, string $fallback, bool $useErrorStructure = false): void
+    function qs_resolver_render_error_page(string $code, string $fallback): void
     {
-        if ($useErrorStructure && !defined('QS_BUILD_WORDS')) {
+        // From its own structure when the project has one. On an installation a page's shell draws the page that was
+        // ASKED (TrimParameters), so an error page reached through its shell would show the page that failed, its marks
+        // unread. A built site's error pages are compiled, each its own.
+        if (!defined('QS_BUILD_WORDS')) {
             require_once __DIR__ . '/routeHelpers.php';
             if (resolvePageJsonPath($code) !== null) {
                 require_once __DIR__ . '/../classes/JsonToHtmlRenderer.php';

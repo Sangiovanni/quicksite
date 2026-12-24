@@ -38,9 +38,15 @@
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_param_type_refusal, qs_param_yes
 
 function __command_cleanOrphanTranslations(array $params = [], array $urlParams = []): ApiResponse {
-    $dryRun = !empty($params['dry_run']);
+    // What is neither yes nor no is refused: read as a no, it would delete.
+    $refusal = qs_param_type_refusal($params, [], [], ['dry_run']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    $dryRun = qs_param_yes($params, 'dry_run');
 
     // Sanity check: PROJECT_PATH must be defined and translate dir must be reachable
     if (!defined('PROJECT_PATH')) {

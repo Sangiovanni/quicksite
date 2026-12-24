@@ -23,7 +23,7 @@ $baseUrl = rtrim(BASE_URL, '/');
     'preview.aiToolsValidationMaxItems', 'preview.aiToolsValidationPattern', 'preview.aiToolsValidationMarks', 'preview.workflowsValidationMinLength', 'preview.workflowsValidationMaxLength',
     'preview.aiToolsPlanChanged', 'preview.aiToolsRateNeverOneGo', 'preview.aiToolsRateRunPart', 'preview.aiToolsRateWaiting', 'preview.aiToolsStepRetry',
     'preview.workflowsNoSuchPhase', 'preview.workflowsRateLeft', 'preview.workflowsRateRunInParts', 'preview.workflowsRateRunNeeds',
-    'preview.workflowsStepFailedAfterRetries', 'preview.workflowsStepMissingCommand']) ?>
+    'preview.workflowsStepFailedAfterRetries', 'preview.workflowsStepMissingCommand', 'preview.workflowsStepWaitsSecret', 'preview.workflowsStepLost', 'preview.workflowsStepNoCommand']) ?>
 <?php // The route tree, the flags and the coverage badges of the sitemap card, shared with the Sitemap page. ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/core/sitemap-tree.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/sitemap-tree.js') ?>"></script>
 <?php // Who may ask an export for the project's keys, and touch a build that holds them (QSProjectKeys), shared with the Builds page. ?>

@@ -17983,3 +17983,29 @@ The accounts' file is read by every request, and a list of two hundred people th
 **Alternatives considered**: carrying the warnings inside the answer in development (a field every client meets on one installation and never on another). Emptying the output buffer before each of the panel's answers (each arm writes its own, and there is no buffer on every installation).
 
 **Source**: the 1.0.0 line, ruled by Sangio on 2026-12-23. Code: `secure/src/functions/errorHygiene.php` (`qs_register_fatal_handler()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §8.
+
+---
+
+### A body nobody can read runs nothing (locked 2026-12-24)
+
+**Decision**: A request whose body cannot be read is refused, `400 request.malformed_body`, before anything is asked of who calls, before the command and before its log: for every command, the public ones included, and for the panel's own endpoint. A body that cannot be read is one that is neither whole JSON nor a form, one shorter than its own length says, a form of more fields than PHP reads, or JSON that names nothing (a number, a text, a yes or a no, a list with something in it). An empty body, `{}`, `[]` and `null` hold no parameter, as no body does. One function reads a body, asked by all; the account door keeps its own, stricter.
+
+**Reasoning**: Such a body was read as no parameter, and the command ran on its defaults: a request for a dry run, cut on its way, deleted the files. The defaults are right for somebody who leaves a parameter out, and wrong for somebody whose words did not arrive; only the reader of the body can tell the two apart. An empty body is not an accident of transport: clients send `[]` or nothing for a command that takes nothing. JSON is read whatever type the request names, since a command-line client that names none sends a form's: refusing it would call unreadable what reads well.
+
+**Alternatives considered**: a refusal by the commands that delete alone (a list to keep, and a write on the defaults is as wrong as a deletion). Asking for the right `Content-Type` (it refuses clients that work today). Reading what arrived of a cut body (a guess at what was meant). What stays out of reach: of a form in parts PHP keeps no copy, so a field cut in its middle cannot be told; PHP says itself when a file is cut.
+
+**Source**: the 1.0.0 line, agreed by Sangio on 2026-12-24. Code: `secure/src/functions/requestBody.php`, `secure/src/classes/TrimParametersManagement.php`, `public/admin/api/index.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Endpoint*).
+
+---
+
+### A choice is held to its list as a run starts, and only then (locked 2026-12-24)
+
+**Decision**: A workflow's field whose list is read from the project's data, narrowed by another field or not, is checked against that list when a run starts: for its plan and for its first phase. Not for a later phase, nor for a run that was stopped and is taken up again. What the project holds now, the field's own default, is a choice too, listed or not; of several choices each is there once. The refusal is the form's sentence.
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *A run's parameters are checked where the run is planned, by the form's own rules* (locked 2026-12-23), which checked no field against a list read from the project's data, because such a list changes while a run goes on.
+
+**Reasoning**: That reason holds once a run has begun, and not before: as it starts, the list is the one the form showed. Leaving the choice to the commands was not enough, because they judge one step at a time: a language in no list had its `addLang` refused, and the deletion of every other language, planned beside it, went on. A project may hold a language the installation's list has lost, so its own value is never refused.
+
+**Alternatives considered**: checking every phase (a run that changes its own list would refuse itself halfway). Making the later steps stop when an earlier one is refused (a run carries on by design, and each workflow would have to say so). Leaving it as it was.
+
+**Source**: the 1.0.0 line, agreed by Sangio on 2026-12-24. Code: `secure/src/functions/workflowParameters.php` (`qs_workflow_offered()`), `secure/src/classes/WorkflowManager.php` (`getWorkflowPhases()`), `public/admin/assets/js/core/workflow-runner.js`. Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) (*How a run's parameters are checked*).

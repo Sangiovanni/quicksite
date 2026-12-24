@@ -48,6 +48,19 @@ if (!defined('QS_SECRET_PARAMETERS')) {
     ]);
 }
 
+if (!defined('QS_SECRET_COMMAND_PLAIN')) {
+    /**
+     * The same commands => their other parameters, all that `help` names and does not mark: what of such a command may be
+     * kept or shown. Whatever a step of one holds beside these two lists is read as a secret in the wrong place
+     * (js/core/workflow-runner.js), so a parameter `help` gains goes in one of them.
+     */
+    define('QS_SECRET_COMMAND_PLAIN', [
+        'setApiKey'           => ['apiId', 'set', 'origin', 'clear'],
+        'setOAuthCredentials' => ['provider', 'set', 'client_id', 'clear'],
+        'testApiEndpoint'     => ['endpointId', 'apiId', 'queryParams', 'pathParams', 'origin', 'timeout'],
+    ]);
+}
+
 if (!function_exists('qs_secret_parameters')) {
     /**
      * The names of a command's parameters that carry a secret; none for a command the list does not name.

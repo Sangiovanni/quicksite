@@ -72,14 +72,14 @@ if (strlen($routePath) < 1 || strlen($routePath) > 200) {
 $segments = array_filter(explode('/', $routePath), fn($s) => $s !== '');
 $segments = array_values($segments);
 
-// Validate segments. Accept both literal and `:name` param shapes.
-// The param regex here is slightly more permissive than
-// addRoute's strict lowercase: this lets deleteRoute clean up orphans
-// created via earlier too-loose validation (e.g., ':UPPER'). The real
+// Validate segments. Accept both literal and `:name` param shapes, by the rule
+// of a page's name (qs_page_name_shape_error()) rather than addRoute's strict
+// lowercase: a route an archive brings under a capital or an underscore can be
+// opened, so it can be deleted. The real
 // existence check is routePathExists() below — segment validation just
 // guards against path-injection / weird characters.
 foreach ($segments as $segment) {
-    $isLiteral = (bool) preg_match('/^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/D', $segment);
+    $isLiteral = (bool) preg_match('/^[a-zA-Z0-9_-]+$/D', $segment);
     $isParam   = (bool) preg_match('/^:[a-zA-Z_][a-zA-Z0-9_]*$/D', $segment);
     if (!$isLiteral && !$isParam) {
         ApiResponse::create(400, 'route.invalid_segment')

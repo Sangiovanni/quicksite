@@ -16,6 +16,7 @@
 
 require_once SECURE_FOLDER_PATH . '/src/functions/LoggingManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/requestBody.php'; // qs_request_body_fields
 
 // Clearing is PER-PROJECT. The project is the dispatcher's authorized
 // URL marker (PROJECT_NAME), never a body parameter. Scoped by directory, so this
@@ -27,9 +28,7 @@ if ($project === '') {
         ->send();
 }
 
-// Get request body (use pre-captured if available)
-$rawBody = defined('REQUEST_BODY_RAW') ? REQUEST_BODY_RAW : file_get_contents('php://input');
-$body = json_decode($rawBody, true) ?? [];
+$body = qs_request_body_fields();
 
 // Validate required parameters
 if (empty($body['before'])) {

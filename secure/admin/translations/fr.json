@@ -88,7 +88,6 @@
             "noToken": "Aucun jeton d'authentification",
             "addressRefused": "Rien n'a été envoyé\u00a0: une valeur placée dans l'adresse de la commande ne peut pas être «\u00a0.\u00a0» ou «\u00a0..\u00a0», ni contenir l'un d'eux entre des barres obliques.",
             "network": "Erreur réseau",
-            "uploadFailed": "Échec de l'envoi",
             "notAccount": "Le serveur a répondu à cette requête par autre chose qu'une réponse de compte. Rien n'a été modifié. Rechargez la page et réessayez."
         },
         "adminUnavailable": "QuickSiteAdmin n'est pas disponible"
@@ -1648,6 +1647,34 @@
         "apisLink": "Ouvrir la page des APIs",
         "secretsLabel": "Inclure les vrais secrets",
         "secretsHint": "Mieux vaut ne pas les partager\u00a0: case décochée, la compilation met une valeur de substitution à la place de chaque secret client OAuth et de chaque clé API. Sur le serveur, écrivez-les dans {secure}/data/oauth-secrets.json et {secure}/data/api-keys.json, ou définissez les variables que nomme le README.",
+        "skipped": {
+            "one": "{count} fichier n'est pas dans la compilation",
+            "other": "{count} fichiers ne sont pas dans la compilation"
+        },
+        "skippedReason": {
+            "type": "un site ne publie pas de fichier de ce type",
+            "hidden": "son nom commence par un point, il est donc caché",
+            "outside": "il mène hors du projet",
+            "drawing": "ce dessin ne peut pas être nettoyé\u00a0; enregistrez-le à nouveau en SVG simple depuis un logiciel de dessin"
+        },
+        "cleaned": {
+            "one": "Quelque chose a été retiré de {count} dessin",
+            "other": "Quelque chose a été retiré de {count} dessins"
+        },
+        "cleanedBody": "Un script, un évènement ou le fichier d'un autre serveur n'a pas sa place dans un SVG publié par un site. Le fichier du projet, lui, n'a pas changé. Vérifiez que chacun s'affiche encore bien.",
+        "wrong": {
+            "one": "{count} élément de page n'a pas pu être écrit tel quel",
+            "other": "{count} éléments de page n'ont pas pu être écrits tels quels"
+        },
+        "wrongBody": "Le site a été compilé sans eux, ou sans la partie nommée ici. La commande deleteNode de la console retire un élément de sa page.",
+        "wrongInPage": "{page}, élément {element}",
+        "wrongInComponent": "{page}, composant {component}, élément {element}",
+        "wrongFault": {
+            "node": "ce n'est pas un élément, il est laissé de côté",
+            "text": "sa partie «\u00a0{part}\u00a0» n'est pas un texte, il est donc laissé de côté",
+            "list": "sa partie «\u00a0{part}\u00a0» est d'une autre nature, elle est lue comme vide",
+            "attribute": "son attribut «\u00a0{part}\u00a0» n'est pas un texte, il est retiré"
+        },
         "serverHint": "Pour mettre cette compilation sur un serveur, téléchargez-la et suivez le README.txt de l'archive\u00a0: où va chaque dossier, ce dont Apache et nginx ont besoin, et comment tester le résultat.",
         "noControls": "Votre rôle sur ce projet permet de consulter les compilations, pas d'en créer, télécharger ou supprimer. Demandez à un admin du projet si vous en avez besoin.",
         "spaceTitle": "Espace",
@@ -2925,7 +2952,7 @@
             },
             "freshStart": {
                 "title": "Nouveau départ",
-                "description": "Réinitialiser le projet à un état propre. Supprime toutes les routes (sauf home), les assets et les langues supplémentaires.",
+                "description": "Réinitialiser le projet à un état propre. Supprime toutes les routes (sauf home), les alias, les assets et les langues supplémentaires.",
                 "params": {
                     "keepAssets": {
                         "label": "Conserver les assets",
@@ -3240,6 +3267,7 @@
         "aiToolsAnswerNothingRuns": "Rien dans cette réponse ne peut être exécuté.",
         "aiToolsAnswerLeftOutCommand": "Commandes écartées, car ce workflow ne les envoie pas\u00a0: {list}",
         "aiToolsAnswerLeftOutSelector": "Sélecteurs écartés, car ce workflow ne stylise que ses propres éléments\u00a0: {list}",
+        "aiToolsAnswerLeftOutParams": "Commandes écartées, car leurs paramètres n'ont pas pu être lus (chacun a un nom et une valeur)\u00a0: {list}",
         "aiToolsAnswerLeftOutProperty": "Propriétés écartées, car ce workflow ne peut pas les définir\u00a0: {list}",
         "aiToolsContinueAnswer": "Poursuivre la réponse",
         "aiToolsContinueAnswerTitle": "Conserve les commandes arrivées entières ({n}) et ne demande à l'IA que la suite, à partir de la commande coupée. La réponse reconstituée ne s'exécute que lorsque vous cliquez sur Exécuter.",
@@ -4526,6 +4554,10 @@
             "other": "{count} commandes prêtes, assemblées à partir de {parts} réponses\u00a0: elles ne s'exécutent que lorsque vous cliquez sur Exécuter."
         },
         "workflowsConnectionNoModel": "Aucun modèle configuré sur la connexion active.",
+        "workflowsKeptSecretField": "{command}, {name}",
+        "workflowsKeptSecretNoJson": "{name} n'est pas du JSON lisible.",
+        "workflowsKeptSecrets": "Une clé ou un mot de passe n'est jamais gardé dans ce navigateur. Saisissez-le à nouveau ici\u00a0: les étapes l'attendent.",
+        "workflowsKeptSecretsFirst": "Saisissez d'abord à nouveau ce qui n'a pas été gardé.",
         "workflowsKeptTitle": {
             "one": "{count} étape gardée d'une exécution arrêtée ({label}, prévue à {time})",
             "other": "{count} étapes gardées d'une exécution arrêtée ({label}, prévue à {time})"
@@ -4561,6 +4593,9 @@
             "other": "{error} (après {count} nouvelles tentatives)"
         },
         "workflowsStepMissingCommand": "Nom de commande manquant",
+        "workflowsStepNoCommand": "{command} est laissée de côté\u00a0: ce n'est pas une commande que vous pouvez exécuter dans ce projet, ses valeurs n'ont donc pas été gardées. Les autres étapes s'exécutent sans elle.",
+        "workflowsStepLost": "{command} ne peut pas être repris\u00a0: une valeur se trouvait là où la commande n'en a pas, elle n'a donc pas été gardée. Abandonnez ce qui est gardé et écrivez cette étape à nouveau.",
+        "workflowsStepWaitsSecret": "Arrêt avant {command}\u00a0: sa valeur {name} n'est jamais gardée dans ce navigateur et doit être saisie à nouveau.",
         "workflowsStepUnnamed": "(sans nom)",
         "workflowsStepsReady": {
             "one": "{count} commande prête",
@@ -5318,6 +5353,7 @@
         "overLimit": "{name} fait {size} — sur ce serveur, la limite pour la catégorie «\u00a0{category}\u00a0» est de {max}.",
         "descriptionPlaceholder": "Description",
         "uploading": "Envoi…",
+        "uploadCleaned": "Quelque chose a été retiré de ce dessin\u00a0: un script, un évènement ou le fichier d'un autre serveur n'a pas sa place dans un SVG. Vérifiez qu'il s'affiche encore bien.",
         "uploadItemFailed": "✗ {message}",
         "uploadedPartial": "{ok}, {failed}",
         "uploadAll": "Tout envoyer",
@@ -5850,6 +5886,7 @@
             "specIdMissing": "Identifiant de spec manquant",
             "specNotFound": "Spec introuvable\u00a0: {id}",
             "methodNotAllowed": "Méthode non autorisée",
+            "bodyUnread": "La requête n'est pas arrivée entière\u00a0: rien n'a été fait. Réessayez.",
             "workflowIdMissing": "Paramètre workflowId manquant",
             "paramsNotObject": "Le paramètre params doit être un objet de paramètres",
             "phaseNotNumber": "Le paramètre phase doit être un nombre",

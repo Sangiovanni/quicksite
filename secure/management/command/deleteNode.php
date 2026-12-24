@@ -131,7 +131,11 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
     $type = $params['type'];
     $name = $params['name'] ?? null;
     $nodeId = $params['nodeId'];
-    $keepTranslationKeys = !empty($params['keepTranslationKeys']);
+    $refusal = qs_param_type_refusal($params, [], [], ['keepTranslationKeys']);
+    if ($refusal !== null) {
+        return $refusal;
+    }
+    $keepTranslationKeys = qs_param_yes($params, 'keepTranslationKeys');
     
     // Validate type
     $allowed_types = ['menu', 'footer', 'page', 'component'];

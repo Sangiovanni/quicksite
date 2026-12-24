@@ -72,16 +72,17 @@ class SvgSanitizer
      * Sanitize an SVG file in place.
      * 
      * @param string $filePath Absolute path to the SVG file
+     * @param bool|null $lost Set to whether something was removed (sanitize())
      * @return bool True if sanitization succeeded
      */
-    public static function sanitizeFile(string $filePath): bool
+    public static function sanitizeFile(string $filePath, ?bool &$lost = null): bool
     {
         $svgContent = file_get_contents($filePath);
         if ($svgContent === false) {
             return false;
         }
 
-        $sanitized = self::sanitize($svgContent);
+        $sanitized = self::sanitize($svgContent, $lost);
         if ($sanitized === false) {
             return false;
         }
@@ -93,19 +94,22 @@ class SvgSanitizer
      * Sanitize SVG content string.
      * 
      * @param string $svgContent Raw SVG markup
+     * @param bool|null $lost Set to whether an element or an attribute was removed: the text alone does not say it,
+     *                   since a drawing that loses nothing is written again too
      * @return string|false Sanitized SVG, or false when it does not parse, its
      *                      root is an element that is removed, or it uses an
      *                      entity its own DTD defines
      */
-    public static function sanitize(string $svgContent): string|false
+    public static function sanitize(string $svgContent, ?bool &$lost = null): string|false
     {
+        $lost = false;
         $dom = self::parseXml($svgContent);
         if ($dom === null) {
             return false;
         }
 
         // Remove dangerous elements
-        self::removeDangerousElements($dom);
+        $lost = self::removeDangerousElements($dom);
 
         // The root was one of them: no drawing is left.
         if ($dom->documentElement === null) {
@@ -113,16 +117,16 @@ class SvgSanitizer
         }
 
         // Remove dangerous attributes from all remaining elements
-        self::removeDangerousAttributes($dom);
+        $lost = self::removeDangerousAttributes($dom) || $lost;
 
         // Remove SMIL animation elements that inject a URL/event attribute
-        self::removeAnimationInjectors($dom);
+        $lost = self::removeAnimationInjectors($dom) || $lost;
 
         // Remove <use>/<image> elements with external references
-        self::removeExternalResourceRefs($dom);
+        $lost = self::removeExternalResourceRefs($dom) || $lost;
 
         // Remove <style> elements referencing an external resource
-        self::removeExternalStyleRefs($dom);
+        $lost = self::removeExternalStyleRefs($dom) || $lost;
 
         // Serialize back to XML string
         $result = $dom->saveXML($dom->documentElement);
@@ -171,10 +175,12 @@ class SvgSanitizer
 
     /**
      * Remove all dangerous elements and their children: the ones named above,
-     * and every element of the web page's language.
+     * and every element of the web page's language. Whether there was one, as each
+     * of the removals below answers.
      */
-    private static function removeDangerousElements(DOMDocument $dom): void
+    private static function removeDangerousElements(DOMDocument $dom): bool
     {
+        $lost = false;
         $lists = [$dom->getElementsByTagNameNS(self::WEB_PAGE_NAMESPACE, '*')];
         foreach (self::DANGEROUS_ELEMENTS as $tagName) {
             $lists[] = $dom->getElementsByTagName($tagName);
@@ -187,15 +193,18 @@ class SvgSanitizer
             }
             foreach ($nodes as $node) {
                 $node->parentNode->removeChild($node);
+                $lost = true;
             }
         }
+        return $lost;
     }
 
     /**
      * Remove event handler attributes and dangerous URI values.
      */
-    private static function removeDangerousAttributes(DOMDocument $dom): void
+    private static function removeDangerousAttributes(DOMDocument $dom): bool
     {
+        $lost = false;
         $xpath = new DOMXPath($dom);
         $allElements = $xpath->query('//*');
 
@@ -245,8 +254,10 @@ class SvgSanitizer
             // removeAttributeNode handles both plain + namespaced attrs.
             foreach ($attrsToRemove as $attr) {
                 $element->removeAttributeNode($attr);
+                $lost = true;
             }
         }
+        return $lost;
     }
 
     /**
@@ -257,8 +268,9 @@ class SvgSanitizer
      * opacity, transform, a colour. One that names no attribute (<animateMotion>
      * needs none) is kept. Any other goes.
      */
-    private static function removeAnimationInjectors(DOMDocument $dom): void
+    private static function removeAnimationInjectors(DOMDocument $dom): bool
     {
+        $lost = false;
         foreach (self::ANIMATION_ELEMENTS as $tagName) {
             $nodes = [];
             $list = $dom->getElementsByTagName($tagName);
@@ -275,9 +287,11 @@ class SvgSanitizer
                 $isEventAttr = str_starts_with($target, 'on') && strlen($target) > 2;
                 if (!$isPlainWord || $isUrlAttr || $isEventAttr) {
                     $node->parentNode->removeChild($node);
+                    $lost = true;
                 }
             }
         }
+        return $lost;
     }
 
     /**
@@ -287,8 +301,9 @@ class SvgSanitizer
      * SSRF-on-view / tracking beacon when the stored SVG is served. Local /
      * fragment / relative refs and inline data:image URIs are kept.
      */
-    private static function removeExternalResourceRefs(DOMDocument $dom): void
+    private static function removeExternalResourceRefs(DOMDocument $dom): bool
     {
+        $lost = false;
         foreach (['use', 'image'] as $tagName) {
             $nodes = [];
             $list = $dom->getElementsByTagName($tagName);
@@ -302,8 +317,10 @@ class SvgSanitizer
             }
             foreach ($nodes as $node) {
                 $node->parentNode->removeChild($node);
+                $lost = true;
             }
         }
+        return $lost;
     }
 
     /**
@@ -312,7 +329,7 @@ class SvgSanitizer
      * exfil vector, and @import can pull in remote rules. Internal <style>
      * with local url(#frag) / relative refs is kept.
      */
-    private static function removeExternalStyleRefs(DOMDocument $dom): void
+    private static function removeExternalStyleRefs(DOMDocument $dom): bool
     {
         $nodes = [];
         $list = $dom->getElementsByTagName('style');
@@ -326,5 +343,6 @@ class SvgSanitizer
         foreach ($nodes as $node) {
             $node->parentNode->removeChild($node);
         }
+        return $nodes !== [];
     }
 }

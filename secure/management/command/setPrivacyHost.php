@@ -63,8 +63,10 @@ if (!$forget && !in_array($kind, PRIVACY_HOST_KINDS, true)) {
         ->send();
 }
 
-$name = is_string($params['name'] ?? null) ? trim($params['name']) : null;
-$privacyUrl = is_string($params['privacyUrl'] ?? null) ? trim($params['privacyUrl']) : null;
+// A word of another kind is refused: read as one left out, it would take the one that is kept away.
+qs_param_type_refusal($params, ['name', 'privacyUrl'])?->send();
+$name = isset($params['name']) ? trim((string) $params['name']) : null;
+$privacyUrl = isset($params['privacyUrl']) ? trim((string) $params['privacyUrl']) : null;
 $lang = $params['lang'] ?? null;
 if ($lang !== null && !qs_project_has_language($lang)) {
     qs_language_not_in_project_response($lang, 'lang')->send();

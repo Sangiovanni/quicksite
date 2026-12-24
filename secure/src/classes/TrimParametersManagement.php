@@ -61,24 +61,13 @@ class TrimParametersManagement{
         $this->params = $_GET;
     }
 
-    // Check for standard POST data (form-urlencoded) - overrides GET
-    if (!empty($_POST)) {
-        self::refuseNonUtf8($_POST, 'A value of the request body is not valid UTF-8');
-        $this->params = array_merge($this->params, $_POST);
-    }
-    else{
-      // Check for JSON data - use pre-captured body if available (for logging)
-      $json_data = defined('REQUEST_BODY_RAW') ? REQUEST_BODY_RAW : file_get_contents('php://input');
-      $data = json_decode($json_data, true);
-      // is_array, NOT !== null: a JSON SCALAR body ('5', '"s"', 'true', '1.5')
-      // decodes to a non-null NON-array, and array_merge is typed for arrays, so
-      // it would raise a TypeError → 500 on every command, unauthenticated on the
-      // public ones. A scalar body carries no parameters,
-      // so ignoring it is the correct handling, not merely the safe one.
-      if (is_array($data)) {
-          $this->params = array_merge($this->params, $data);
-      }
-    }
+    // The body's fields, a form's or a JSON object's, override the query string. A body that is there and cannot be
+    // read is answered 400 here, before any command: read as no parameter, it would run the command on its defaults
+    // (requestBody.php, the one reading of a body).
+    require_once __DIR__ . '/../functions/requestBody.php';
+    $body = qs_request_body_fields();
+    self::refuseNonUtf8($body, 'A value of the request body is not valid UTF-8');
+    $this->params = array_merge($this->params, $body);
   }
 
   /**

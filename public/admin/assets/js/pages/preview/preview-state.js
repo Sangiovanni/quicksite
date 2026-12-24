@@ -75,9 +75,10 @@
     }
     
     /**
-     * Get a node from structure by nodeId path (e.g., "0.2.1")
+     * Get a node from structure by nodeId path (e.g., "0.2.1"). No id, or an empty one, is the structure itself: a component's root.
      */
     function getNodeByPath(structure, nodeId) {
+        if (nodeId === '' || nodeId === null || nodeId === undefined) return structure;
         const indices = nodeId.split('.').map(Number);
         let current = structure;
         

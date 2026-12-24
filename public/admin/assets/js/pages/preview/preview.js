@@ -6523,7 +6523,8 @@
             if (previewTitle) previewTitle.textContent = componentName;
             
             // Reuse the server-side component renderer (same as main editor preview)
-            previewFrame.src = (PreviewConfig.previewBase || PreviewConfig.baseUrl) + '/?_component=' + encodeURIComponent(componentName) + '&_editor=1';
+            // `_look`: it is looked at, and nothing in it is selected.
+            previewFrame.src = (PreviewConfig.previewBase || PreviewConfig.baseUrl) + '/?_component=' + encodeURIComponent(componentName) + '&_editor=1&_look=1';
         }
         
         function renderComponentVars(comp) {
@@ -8984,40 +8985,6 @@
         if (type === 'variable' || type === 'enum') return '{{' + value + '}}';
         if (type === 'raw') return '__RAW__' + value;
         return value; // translation key as-is
-    }
-    
-    /**
-     * Navigate a structure tree to find a node at a given dot-separated path
-     * @param {object} structure - root structure object
-     * @param {string} nodeId - dot-separated path like '0.1.2' or '' for root
-     * @returns {object|null} the node at that path
-     */
-    function getNodeByPath(structure, nodeId) {
-        if (nodeId === '' || nodeId === null || nodeId === undefined) return structure;
-        
-        const parts = nodeId.split('.').map(Number);
-        let current = structure;
-        
-        for (let i = 0; i < parts.length; i++) {
-            if (i === 0) {
-                if (Array.isArray(current)) {
-                    current = current[parts[i]];
-                } else if (current.children && Array.isArray(current.children)) {
-                    current = current.children[parts[i]];
-                } else {
-                    return null;
-                }
-            } else {
-                if (current && current.children && Array.isArray(current.children)) {
-                    current = current.children[parts[i]];
-                } else {
-                    return null;
-                }
-            }
-            if (!current) return null;
-        }
-        
-        return current;
     }
     
     /**

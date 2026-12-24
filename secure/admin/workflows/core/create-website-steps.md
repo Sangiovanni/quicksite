@@ -25,7 +25,7 @@ You are creating a multi-page website from a blank QuickSite project.
 {{#if param.onePage === true}}
 1. **One page only**:
    - Build the home page only: do NOT call `addRoute`
-   - The menu links to the home page's sections with `#section-id` anchors; give each section that `id`
+   - The menu links to the home page's sections with `/#section-id` links; give each section that `id`. The menu stands on every page, the 404 page included, where `#section-id` alone would lead nowhere
 {{else}}
 1. **Routes**:
    - `addRoute` → creates new pages (home exists by default)
@@ -170,8 +170,8 @@ The dark colours are designed in a later phase, with the rest of the look: do no
           "tag": "nav",
           "children": [
             { "tag": "a", "params": { "href": "/" }, "children": [{ "textKey": "menu.logo" }] },
-            { "tag": "a", "params": { "href": "#features" }, "children": [{ "textKey": "menu.features" }] },
-            { "tag": "a", "params": { "href": "#contact" }, "children": [{ "textKey": "menu.contact" }] }
+            { "tag": "a", "params": { "href": "/#features" }, "children": [{ "textKey": "menu.features" }] },
+            { "tag": "a", "params": { "href": "/#contact" }, "children": [{ "textKey": "menu.contact" }] }
           ]
         }
       ]
@@ -421,7 +421,7 @@ The dark colours are designed in a later phase, with the rest of the look: do no
 {{/if}}{{#if param.darkMode === true}}
 - [ ] The menu or the footer contains `{ "component": "theme-switch", "data": {} }`, once ← **REQUIRED!**{{/if}}{{#if param.aiPictures === true}}
 - [ ] Each `uploadAsset` of your own pictures comes first, its link written the same wherever the picture shows{{/if}}
-- [ ] Links follow the link rules above: `/route-name` to a page, `#section-id` to a section of the same page
+- [ ] Links follow the link rules above: `/route-name` to a page, `#section-id` to a section of the same page, `/#section-id` to one of the home page from the menu and the footer
 - [ ] External links have `target="_blank"`
 - [ ] All text uses `textKey`, never hardcoded strings
 - [ ] Translations for the default language only: {{data.langData.default_language}}

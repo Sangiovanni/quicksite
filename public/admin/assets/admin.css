@@ -11087,6 +11087,7 @@ kbd {
 /* Action buttons */
 .preview-contextual-form__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-sm);
     justify-content: flex-end;
     padding-top: var(--space-sm);
@@ -12980,12 +12981,19 @@ kbd {
 
 .asset-upload-progress__item {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     padding: var(--space-xs) var(--space-sm);
     font-size: var(--font-size-sm);
     border-radius: var(--radius-sm);
     background: var(--admin-bg-tertiary);
+}
+
+/* What to know of a file once it is in: a line of its own under it. */
+.asset-upload-progress__note {
+    flex: 1 0 100%;
+    margin: 4px 0 0;
 }
 
 /* --- Edit Area --- */

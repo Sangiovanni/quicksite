@@ -177,6 +177,7 @@
                   "data": { "type": "string", "description": "dataRequirements ID to pull options from" },
                   "value": { "type": "string", "description": "Field name to use as option value (a list of objects; not read for a map)" },
                   "label": { "type": "string", "description": "Field name to use as option label (a list of objects; not read for a map)" },
+                  "also": { "type": "string", "description": "A second dataRequirements ID, read the same way: its options come after the first one's, those not offered yet" },
                   "prepend": {
                     "type": "array",
                     "description": "Options to add before dynamic ones (e.g., a 'None' option)",

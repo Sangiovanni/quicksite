@@ -160,6 +160,22 @@ if (routePathExists($segments, $currentRoutes)) {
 }
 
 // ============================================================================
+// AN ALIAS OF THIS ADDRESS
+// An alias is looked for before the pages are, so a page made at its address
+// is never shown. Asked of each address this call makes, the parents made on
+// the way included.
+// ============================================================================
+
+require_once SECURE_FOLDER_PATH . '/src/functions/aliasPolicy.php';
+$hidden = qs_alias_in_the_way($segments, $currentRoutes);
+if ($hidden !== null) {
+    ApiResponse::create(409, 'api.error.conflict')
+        ->withMessage($hidden['message'])
+        ->withErrors([['field' => 'route', 'reason' => 'alias', 'value' => $hidden['alias']]])
+        ->send();
+}
+
+// ============================================================================
 // CONFLICT DETECTION
 // Detects param-route sibling situations BEFORE saving so the warnings
 // reference the original routes structure (not one that includes the

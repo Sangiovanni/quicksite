@@ -45,13 +45,13 @@ function qs_param_string(array $params, string $key, $default = null)
  * The refusal of a value of another kind than its place's: 400 validation.invalid_type, the place in errors[0].field.
  *
  * @param string $place    as the caller wrote it: tag, params.href, filenames[2]
- * @param string $expected string, object, array or integer
+ * @param string $expected string, boolean, object, array or integer
  */
 function qs_type_refusal(string $place, string $expected = 'string'): ApiResponse
 {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
     return ApiResponse::create(400, 'validation.invalid_type')
-        ->withMessage("The {$place} parameter must be " . ($expected === 'string' ? 'a ' : 'an ') . "{$expected}.")
+        ->withMessage("The {$place} parameter must be " . (in_array($expected, ['string', 'boolean'], true) ? 'a ' : 'an ') . "{$expected}.")
         ->withErrors([['field' => $place, 'reason' => 'invalid_type', 'expected' => $expected]]);
 }
 
@@ -62,8 +62,9 @@ function qs_type_refusal(string $place, string $expected = 'string'): ApiRespons
  * @param array    $params  the parameters as received; one absent, or null, is the command's own question
  * @param string[] $texts   those that hold one text; a number is read as its digits
  * @param string[] $objects those that hold an object or a list
+ * @param string[] $flags   those that say yes or no (qs_param_yes())
  */
-function qs_param_type_refusal(array $params, array $texts, array $objects = []): ?ApiResponse
+function qs_param_type_refusal(array $params, array $texts, array $objects = [], array $flags = []): ?ApiResponse
 {
     foreach ($texts as $field) {
         $value = $params[$field] ?? '';
@@ -76,7 +77,36 @@ function qs_param_type_refusal(array $params, array $texts, array $objects = [])
             return qs_type_refusal($field, 'object');
         }
     }
+    foreach ($flags as $field) {
+        if (is_array($params[$field] ?? null) || filter_var($params[$field] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === null) {
+            return qs_type_refusal($field, 'boolean');
+        }
+    }
     return null;
+}
+
+/**
+ * Whether a parameter says yes: a boolean, or the word or digit a form and the panel's console send for one ("false", "0",
+ * "no", "off" and an empty text say no). $default when it is absent or null. What is neither is refused before this is
+ * asked (qs_param_type_refusal(), $flags).
+ */
+function qs_param_yes(array $params, string $key, bool $default = false): bool
+{
+    return isset($params[$key]) ? filter_var($params[$key], FILTER_VALIDATE_BOOLEAN) : $default;
+}
+
+/** A parameter that counts: a whole number from 0 or its digits, $default when it is absent or null; null for any other value. */
+function qs_param_count(array $params, string $key, int $default): ?int
+{
+    $value = $params[$key] ?? $default;
+    if (is_string($value) && preg_match('/^[0-9]{1,9}$/D', $value) === 1) {
+        $value = (int) $value;
+    }
+    // JSON has one kind of number: 5.0 is 5.
+    if (is_float($value) && $value >= 0 && $value < 1e9 && floor($value) === $value) {
+        $value = (int) $value;
+    }
+    return is_int($value) && $value >= 0 ? $value : null;
 }
 
 /** The same for values that each hold one text, number or yes-or-no (attributes, a call's arguments): the first list or object among them, refused. */
@@ -886,6 +916,15 @@ function qs_page_name_refusal($name, string $field = 'name'): ?ApiResponse
             ->withData(['available_routes' => flattenRoutes(ROUTES), 'special_pages' => SPECIAL_PAGES]);
     }
     return null;
+}
+
+/**
+ * A page's name as what is kept under one is found by: its parts with one slash between two and none around. A name with a
+ * slash too many opens its page (qs_page_name_refusal() takes it), so a command that writes under a name writes under this.
+ */
+function qs_page_key(string $name): string
+{
+    return implode('/', array_filter(explode('/', $name), static fn(string $part): bool => $part !== ''));
 }
 
 /**

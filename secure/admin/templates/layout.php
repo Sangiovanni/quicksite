@@ -492,6 +492,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     // commandUrl, Settings' aiSettingsUrl): the layout writes its keys into that object rather than replacing it,
     // and its own keys win a clash.
     require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // QS_DOCS_URL
+    require_once SECURE_FOLDER_PATH . '/src/functions/secretParameters.php'; // QS_SECRET_PARAMETERS, QS_SECRET_COMMAND_PLAIN
     $qsPanelConfig = [
         'apiBase' => $router->getApiUrl(),
         'adminBase' => $router->getBaseUrl(),
@@ -518,6 +519,10 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         // server re-authorizes each call.
         'currentProject' => $currentProject,
         'globalCommands' => $globalCommands,
+        // Each command that takes a secret, its parameters that carry one (the server's one list, which `help` marks) and its
+        // others. What keeps or draws such a command's parameters takes the others alone (js/core/workflow-runner.js).
+        'secretParameters' => QS_SECRET_PARAMETERS,
+        'plainParameters' => QS_SECRET_COMMAND_PLAIN,
         // The account's starred projects, kept for them by the user interface: first in each project list; null where
         // it keeps no stars, and no star is drawn.
         'starredProjects' => $starredProjects,

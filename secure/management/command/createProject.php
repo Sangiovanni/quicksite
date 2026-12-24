@@ -169,21 +169,6 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
     // Create menu.json and footer.json
     createMenuAndFooter($projectPath);
     
-    // Create .htaccess with space-aware FallbackResource + security headers
-    $fallbackPath = PUBLIC_FOLDER_SPACE !== '' ? '/' . trim(PUBLIC_FOLDER_SPACE, '/') . '/index.php' : '/index.php';
-    $htaccess = <<<HTACCESS
-RewriteEngine On
-FallbackResource $fallbackPath
-
-# Security headers
-<IfModule mod_headers.c>
-    Header set X-Content-Type-Options "nosniff"
-    Header set X-Frame-Options "SAMEORIGIN"
-    Header set Referrer-Policy "strict-origin-when-cross-origin"
-</IfModule>
-HTACCESS;
-    file_put_contents($projectPath . '/public/.htaccess', $htaccess . "\n", LOCK_EX);
-    
     // An empty style.css
     createEmptyStylesheet($projectPath);
 

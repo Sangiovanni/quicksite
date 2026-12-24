@@ -49,7 +49,9 @@ if (!is_string($label) || trim($label) === '') {
         ->send();
 }
 $label = trim($label);
-$purpose = is_string($params['purpose'] ?? null) ? trim($params['purpose']) : '';
+// One of another kind is refused: read as an empty one, it would take the purpose that is kept away.
+qs_param_type_refusal($params, ['purpose'])?->send();
+$purpose = trim((string) ($params['purpose'] ?? ''));
 
 // The language written: a code is part of a file name, so only the project's own are taken.
 $lang = $params['lang'] ?? null;

@@ -50,6 +50,8 @@ if (isset($_GET['_component']) && isset($_GET['_editor']) && $_GET['_editor'] ==
     require_once SECURE_FOLDER_PATH . '/src/classes/JsonToHtmlRenderer.php';
     $renderer = new JsonToHtmlRenderer($translator, [
         'editorMode' => true,
+        // The Add form's small preview: nothing in it can be selected.
+        'lookOnly' => isset($_GET['_look']),
         'baseUrl' => QS_PUBLIC_BASE, // root-relative render base
         'lang' => $lang,
     ]);

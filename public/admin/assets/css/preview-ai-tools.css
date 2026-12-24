@@ -1198,6 +1198,21 @@
     font-size: 12px;
     line-height: 1.4;
 }
+.preview-contextual-ai-tools__kept-secrets {
+    margin: 0 0 var(--space-sm, 8px);
+}
+.preview-contextual-ai-tools__kept-secret {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.preview-contextual-ai-tools__kept-secret > span {
+    display: block;
+}
+.preview-contextual-ai-tools__kept-secret .admin-input {
+    margin-top: 2px;
+}
 .preview-contextual-ai-tools__kept-actions {
     display: flex;
     gap: var(--space-sm, 8px);

@@ -27,6 +27,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/sitemapHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_param_type_refusal, qs_param_yes
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 /**
@@ -60,6 +61,10 @@ function __command_setSiteMapConfig(array $params = [], array $urlParams = []): 
     if ($hasCustom && !is_array($params['customUrls'])) {
         return ApiResponse::create(400, 'validation.invalid_type')
             ->withMessage('customUrls must be an array');
+    }
+    $refusal = qs_param_type_refusal($params, [], [], ['save']);
+    if ($refusal !== null) {
+        return $refusal;
     }
 
     // Merge onto what is stored, so a caller sending only one field does not silently
@@ -98,7 +103,7 @@ function __command_setSiteMapConfig(array $params = [], array $urlParams = []): 
     }
 
     // ---- optional publish -----------------------------------------------------
-    if (!empty($params['save'])) {
+    if (qs_param_yes($params, 'save')) {
         // Reuse getSiteMap for generation — one place builds URLs. It is loaded as an
         // INTERNAL call so its own HTTP self-dispatch stays inert; this command's
         // dispatch already ran, so defining the flag here cannot affect it.

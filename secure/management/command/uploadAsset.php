@@ -1,6 +1,7 @@
 <?php
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/SvgSanitizer.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php'; // qs_temp_file_arm, qs_temp_file_open
 require_once SECURE_FOLDER_PATH . '/src/classes/AssetMetadataManager.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_asset_write_failed
 require_once SECURE_FOLDER_PATH . '/src/classes/OutboundUrlPolicy.php';
@@ -26,13 +27,34 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
  */
 
 /**
+ * A new, empty temporary file for the asset of this request, or null. It is removed however the request ends, unless it
+ * was moved into the project first (qs_temp_file_arm()).
+ */
+function qs_asset_temp_file(): ?string
+{
+    $folder = SECURE_FOLDER_PATH . '/tmp';
+    if (!is_dir($folder)) {
+        @mkdir($folder, 0750, true);
+    }
+    $path = $folder . '/asset_' . bin2hex(random_bytes(8)) . '.tmp';
+    qs_temp_file_arm($path);
+    if (!@touch($path)) {
+        return null;
+    }
+    // Readable by the server's own user alone, where the disk keeps such a right.
+    @chmod($path, 0600);
+    return $path;
+}
+
+/**
  * Download a URL to a temporary file with SSRF protection.
  * Resolves hostname before each request and blocks private/reserved IPs.
  * Handles up to 3 redirects, re-validating each hop.
  *
- * @return array{tmpFile: string, finalUrl: string}|array{error: string}
+ * @param string $tmpFile an armed temporary file (qs_asset_temp_file()), written again by each redirect
+ * @return array{finalUrl: string}|array{error: string}
  */
-function downloadUrlToTemp(string $url, int $maxSize, string $tmpDir): array
+function downloadUrlToTemp(string $url, int $maxSize, string $tmpFile): array
 {
     $maxRedirects = 3;
     $currentUrl = $url;
@@ -69,14 +91,8 @@ function downloadUrlToTemp(string $url, int $maxSize, string $tmpDir): array
             return ['error' => $ssrf['error']];
         }
 
-        $tmpFile = tempnam($tmpDir, 'asset_');
-        if ($tmpFile === false) {
-            return ['error' => 'Could not create temporary file'];
-        }
-
-        $fp = fopen($tmpFile, 'wb');
+        $fp = qs_temp_file_open($tmpFile, 'wb');
         if (!$fp) {
-            @unlink($tmpFile);
             return ['error' => 'Could not write to temporary file'];
         }
 
@@ -114,14 +130,12 @@ function downloadUrlToTemp(string $url, int $maxSize, string $tmpDir): array
         fclose($fp);
 
         if ($curlErrno !== 0 || $curlError !== '') {
-            @unlink($tmpFile);
             $certificate = OutboundUrlPolicy::tlsFailure($curlErrno, $curlError, $verifyResult, $host);
             return ['error' => $certificate ?? ('Download failed: ' . $curlError)];
         }
 
         // Handle redirect — re-validate the next hop
         if ($httpCode >= 300 && $httpCode < 400) {
-            @unlink($tmpFile);
             $location = $responseHeaders['location'] ?? null;
             if (empty($location)) {
                 return ['error' => 'Redirect with no Location header'];
@@ -136,11 +150,10 @@ function downloadUrlToTemp(string $url, int $maxSize, string $tmpDir): array
         }
 
         if ($httpCode !== 200) {
-            @unlink($tmpFile);
             return ['error' => 'Server returned HTTP ' . $httpCode];
         }
 
-        return ['tmpFile' => $tmpFile, 'finalUrl' => $currentUrl];
+        return ['finalUrl' => $currentUrl];
     }
 
     return ['error' => 'Too many redirects (maximum ' . $maxRedirects . ')'];
@@ -207,7 +220,6 @@ if ($alt !== null) {
 // ============================================================
 $url = $params['url'] ?? null;
 $sourceType = null;
-$cleanupTmpFile = null; // Temp file to delete on error (URL downloads only)
 
 // QuickSite's own per-category ceilings. They live in uploadLimits.php so the
 // admin panel can SHOW the same numbers this command ENFORCES — they used to
@@ -359,22 +371,17 @@ if ($hasFileUpload) {
             ->send();
     }
     
-    // Ensure tmp directory exists
-    $tmpDir = SECURE_FOLDER_PATH . '/tmp';
-    if (!is_dir($tmpDir)) {
-        mkdir($tmpDir, 0750, true);
-    }
-    
     // Download with SSRF protection (use category-specific size limit)
-    $downloadResult = downloadUrlToTemp($url, $sizeLimits[$urlCategory], $tmpDir);
+    $tmpFile = qs_asset_temp_file();
+    $downloadResult = $tmpFile === null
+        ? ['error' => 'Could not create temporary file']
+        : downloadUrlToTemp($url, $sizeLimits[$urlCategory], $tmpFile);
     
     if (isset($downloadResult['error'])) {
         ApiResponse::create(400, 'asset.url_download_failed')
             ->withMessage('URL download failed: ' . $downloadResult['error'])
             ->send();
     }
-    
-    $cleanupTmpFile = $downloadResult['tmpFile'];
     
     // Use final URL filename (may differ after redirects)
     $finalUrlPath = parse_url($downloadResult['finalUrl'], PHP_URL_PATH);
@@ -385,9 +392,9 @@ if ($hasFileUpload) {
     
     // Build a $file array matching the $_FILES shape for unified validation
     $file = [
-        'tmp_name' => $downloadResult['tmpFile'],
+        'tmp_name' => $tmpFile,
         'name'     => $finalUrlFilename,
-        'size'     => filesize($downloadResult['tmpFile']),
+        'size'     => filesize($tmpFile),
         'error'    => UPLOAD_ERR_OK,
     ];
 
@@ -475,19 +482,12 @@ if ($hasFileUpload) {
     }
 
     // Copied, never moved: the shipped photo stays for the next run.
-    $tmpDir = SECURE_FOLDER_PATH . '/tmp';
-    if (!is_dir($tmpDir)) {
-        mkdir($tmpDir, 0750, true);
-    }
-    $tmpFile = tempnam($tmpDir, 'asset_');
-    if ($tmpFile === false || !copy($photoPath, $tmpFile)) {
-        if ($tmpFile !== false) @unlink($tmpFile);
+    $tmpFile = qs_asset_temp_file();
+    if ($tmpFile === null || !copy($photoPath, $tmpFile)) {
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('The photo could not be copied for the upload.')
             ->send();
     }
-    $cleanupTmpFile = $tmpFile;
-
     $file = [
         'tmp_name' => $tmpFile,
         'name'     => $templatePhoto,
@@ -529,7 +529,6 @@ $originalName = basename($file['name']); // Remove any path components
 
 // Additional security: check for empty filename after basename
 if (empty($originalName)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_file')
         ->withMessage('Invalid filename provided')
         ->send();
@@ -542,7 +541,6 @@ $filenameOnly = $pathInfo['filename'] ?? '';
 
 // Validate extension exists and is not empty
 if (empty($extension)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_file')
         ->withMessage('File must have a valid extension')
         ->send();
@@ -551,7 +549,6 @@ if (empty($extension)) {
 // Additional security: block dangerous extensions regardless of category
 $dangerousExtensions = ['php', 'phtml', 'php3', 'php4', 'php5', 'phar', 'exe', 'sh', 'bat', 'cmd', 'com', 'htaccess'];
 if (in_array($extension, $dangerousExtensions, true)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.forbidden_extension')
         ->withMessage('Executable file types are not allowed')
         ->withData(['extension' => $extension])
@@ -561,7 +558,6 @@ if (in_array($extension, $dangerousExtensions, true)) {
 // Auto-detect category from file extension
 $category = $metaManager->resolveCategory($originalName);
 if ($category === null) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_extension')
         ->withMessage("Unrecognized file extension '.{$extension}' — cannot determine asset category")
         ->withErrors([['field' => 'file', 'reason' => 'unknown_extension', 'extension' => $extension, 'allowed' => $metaManager->getAllExtensions()]])
@@ -570,7 +566,6 @@ if ($category === null) {
 
 // Validate file size (category-specific limits)
 if ($file['size'] > $sizeLimits[$category]) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'asset.file_too_large')
         ->withMessage("File exceeds maximum size of " . ($sizeLimits[$category] / 1024 / 1024) . "MB for category '{$category}'")
         ->withData([
@@ -590,7 +585,6 @@ if ($file['size'] > $sizeLimits[$category]) {
 $quotaBreach = qs_quota_check_storage($quotaOwnerId, (int)$file['size'], $quotaUserId,
     ['project' => defined('PROJECT_NAME') ? PROJECT_NAME : null]);
 if ($quotaBreach !== null) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(507, 'quota.storage_exceeded')
         ->withMessage($quotaBreach['message'])
         ->withData($quotaBreach['data'])
@@ -609,14 +603,12 @@ $mimeType = qs_asset_detect_mime($file['tmp_name'], $originalName);
 
 // Validate MIME type detected
 if ($mimeType === false || empty($mimeType)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_file')
         ->withMessage('Could not determine file type')
         ->send();
 }
 
 if (!in_array($mimeType, $allowedMimes[$category], true)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_mime_type')
         ->withMessage("File type '{$mimeType}' not allowed for category '{$category}'")
         ->withData([
@@ -633,9 +625,9 @@ if (!in_array($mimeType, $allowedMimes[$category], true)) {
 // there, nor one whose cleaning a time or memory limit stops.
 // The name decides: what is stored under .svg is served as a drawing. A drawing
 // sent under another picture's name is cleaned as well.
+$drawingLost = false;
 if ($extension === 'svg' || $mimeType === 'image/svg+xml') {
-    if (!SvgSanitizer::sanitizeFile($file['tmp_name'])) {
-        if ($cleanupTmpFile) @unlink($cleanupTmpFile);
+    if (!SvgSanitizer::sanitizeFile($file['tmp_name'], $drawingLost)) {
         ApiResponse::create(400, 'validation.invalid_file')
             ->withMessage('This SVG was not kept, because it cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . '. Save it again as plain SVG from a drawing program, and upload that file.')
             ->send();
@@ -648,7 +640,6 @@ if ($extension === 'svg' || $mimeType === 'image/svg+xml') {
 
 // Validate filename is not empty
 if (empty($filenameOnly)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_file')
         ->withMessage('Filename cannot be empty')
         ->send();
@@ -660,7 +651,6 @@ $basename = preg_replace('/[^a-zA-Z0-9_-]/', '_', $filenameOnly);
 
 // Check if sanitization resulted in empty string
 if (empty($basename)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_format')
         ->withMessage('Filename contains only invalid characters')
         ->send();
@@ -668,7 +658,6 @@ if (empty($basename)) {
 
 // Enforce 100 character limit for filename (consistent with other commands)
 if (strlen($basename . '.' . $extension) > 100) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(400, 'validation.invalid_length')
         ->withMessage('Filename must not exceed 100 characters.')
         ->withErrors([
@@ -688,7 +677,6 @@ if (!is_dir($targetDir)) {
     $assetsMade = is_dir(PUBLIC_CONTENT_PATH) && !is_dir($assetsDir);
     if (!is_dir(PUBLIC_CONTENT_PATH) || (!@mkdir($targetDir, 0755, true) && !is_dir($targetDir))) {
         if ($assetsMade && is_dir($assetsDir)) @rmdir($assetsDir);
-        if ($cleanupTmpFile) @unlink($cleanupTmpFile);
         ApiResponse::create(500, 'server.directory_create_failed')
             ->withMessage("Could not create the folder /assets/{$category}/")
             ->send();
@@ -697,7 +685,6 @@ if (!is_dir($targetDir)) {
 
 // Validate target directory is writable
 if (!is_writable($targetDir)) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(500, 'server.permission_denied')
         ->withMessage("Target directory is not writable")
         ->send();
@@ -739,11 +726,9 @@ if ($sourceType === 'upload') {
     $moveSuccess = move_uploaded_file($file['tmp_name'], $targetFile);
 } else {
     $moveSuccess = rename($file['tmp_name'], $targetFile);
-    $cleanupTmpFile = null; // File was moved, no longer needs cleanup
 }
 
 if (!$moveSuccess) {
-    if ($cleanupTmpFile) @unlink($cleanupTmpFile);
     ApiResponse::create(500, 'server.file_move_failed')
         ->withMessage("Failed to move file to destination")
         ->withData([
@@ -847,6 +832,11 @@ $responseData = [
     'size' => $actualSize,
     'mime_type' => $mimeType
 ];
+
+// A drawing that lost something as it was cleaned says so
+if ($drawingLost) {
+    $responseData['cleaned'] = true;
+}
 
 // Include dimensions in response for images
 if (isset($assetMeta['dimensions'])) {

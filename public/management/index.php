@@ -243,17 +243,9 @@ $commandScope     = $categoriesConfig[$commandCategory]['scope'] ?? 'project';
 // marker project and its scope. The 400s raised between here and the command
 // (project.required / project.invalid) reach the callback too and are dropped by
 // its own gate, which records 2xx plus the authorization refusal and nothing else.
-// Parse request body for logging.
-// is_array, NOT `?? []`: null-coalesce only catches a decode FAILURE. A JSON
-// SCALAR body ('5', '"s"', 'true', '1.5') decodes to a non-null NON-array, which
-// then reached logCommand()'s `array $body` parameter as a TypeError — a fatal
-// raised inside ApiResponse's beforeSend callback, i.e. on the way OUT of an
-// otherwise-successful request.
-$decodedBody = json_decode(REQUEST_BODY_RAW, true);
-$requestBody = is_array($decodedBody) ? $decodedBody : [];
-if ($command === 'uploadAsset' && $_POST !== []) {
-    $requestBody = $_POST;
-}
+// The body the log records is the one the command read (requestBody.php): one that
+// cannot be read was answered above, and no entry says that its command ran.
+$requestBody = qs_request_body_fields();
 
 // The command log is PER-PROJECT. The bucket comes from the command's
 // SCOPE: a global command concerns no project, whatever its parameters name.

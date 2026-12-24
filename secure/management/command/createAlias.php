@@ -18,10 +18,10 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/RegexPatterns.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
+require_once SECURE_FOLDER_PATH . '/src/functions/requestBody.php'; // qs_request_body_fields
+require_once SECURE_FOLDER_PATH . '/src/functions/aliasPolicy.php';
 
-// Get request body
-$rawBody = defined('REQUEST_BODY_RAW') ? REQUEST_BODY_RAW : file_get_contents('php://input');
-$body = json_decode($rawBody, true);
+$body = qs_request_body_fields();
 
 if (!$body) {
     ApiResponse::create(400, 'api.error.invalid_request')
@@ -47,28 +47,15 @@ if (!$target || !is_string($target)) {
 }
 
 // Validate type
-if (!in_array($type, ['redirect', 'internal'])) {
+if (!in_array($type, QS_ALIAS_TYPES, true)) {
     ApiResponse::create(400, 'api.error.invalid_parameter')
         ->withMessage('Invalid "type" parameter. Must be "redirect" or "internal"')
         ->send();
 }
 
 // Normalize paths (ensure leading slash, remove trailing slash)
-$alias = '/' . ltrim($alias, '/');
-$alias = rtrim($alias, '/');
-if ($alias === '') $alias = '/';
-
-$target = '/' . ltrim($target, '/');
-$target = rtrim($target, '/');
-if ($target === '') $target = '/';
-
-// Validate alias format
-if (!RegexPatterns::match('url_alias', $alias)) {
-    ApiResponse::create(400, 'api.error.invalid_parameter')
-        ->withMessage('Invalid alias format. Use alphanumeric characters, dashes, underscores, and slashes only')
-        ->withErrors([RegexPatterns::validationError('url_alias', 'alias', $alias)])
-        ->send();
-}
+$alias = qs_alias_path($alias);
+$target = qs_alias_path($target);
 
 // Cannot alias to itself
 if ($alias === $target) {
@@ -77,29 +64,17 @@ if ($alias === $target) {
         ->send();
 }
 
-// Check alias doesn't conflict with existing routes
+// The name itself: its format, a page's address, a reserved one
 $routesFile = PROJECT_PATH . '/routes.php';
 $routes = file_exists($routesFile) ? require($routesFile) : [];
 
-// Extract alias path segment (first part after /)
-$aliasSegment = trim($alias, '/');
-if (strpos($aliasSegment, '/') !== false) {
-    $aliasSegment = explode('/', $aliasSegment)[0];
-}
-
-// Check against routes
-if (in_array($aliasSegment, $routes)) {
-    ApiResponse::create(409, 'api.error.conflict')
-        ->withMessage("Alias '$alias' conflicts with existing route '$aliasSegment'")
-        ->send();
-}
-
-// Reserved management paths
-$reservedPaths = ['management', 'assets', 'build', 'init', 'api'];
-if (in_array($aliasSegment, $reservedPaths)) {
-    ApiResponse::create(409, 'api.error.conflict')
-        ->withMessage("Alias '$alias' uses a reserved path")
-        ->send();
+$problem = qs_alias_name_problem($alias, $routes);
+if ($problem !== null) {
+    $response = ApiResponse::create($problem['status'], $problem['code'])->withMessage($problem['message']);
+    if (isset($problem['errors'])) {
+        $response->withErrors($problem['errors']);
+    }
+    $response->send();
 }
 
 // Load existing aliases

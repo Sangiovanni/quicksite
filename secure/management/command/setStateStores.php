@@ -40,6 +40,7 @@ function __command_setStateStores(array $params = [], array $urlParams = []): Ap
     if ($refusal !== null) {
         return $refusal;
     }
+    $route = qs_page_key($route);
 
     $stores = $params['stores'] ?? null;
     if (!is_array($stores)) {

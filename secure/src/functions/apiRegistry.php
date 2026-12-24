@@ -92,6 +92,8 @@ if (!function_exists('qs_api_get_endpoint')) {
         $config = qs_api_load_config($projectPath);
 
         foreach ($config['apis'] as $aid => $api) {
+            // An id of digits alone is a number once PHP has it as a key: an id is always text.
+            $aid = (string) $aid;
             if ($apiId !== null && $aid !== $apiId) {
                 continue;
             }
@@ -224,6 +226,21 @@ if (!defined('QS_API_AUTH_KEYS')) {
     define('QS_API_AUTH_KEYS', ['type', 'tokenSource', 'csrf', 'refreshEndpoint', 'refreshTokenSource',
         'refreshTokenBodyField', 'responseTokenPath', 'responseRefreshTokenPath']);
     define('QS_API_AUTH_CSRF_KEYS', ['from', 'to']);
+}
+
+if (!function_exists('qs_api_path_ok')) {
+    /**
+     * May an endpoint with this path be called? The path is written after its API's address, so it begins with a slash:
+     * without one it goes on with the server's name, and a value of the visitor's in it would choose the server the call,
+     * and what it carries, goes to. No path is the address itself. Saving one asks the same (ApiEndpointManager); a
+     * registry that came by import or by hand is asked where the call is made, here and in the browser (qs.js).
+     *
+     * @param mixed $path the endpoint's `path` as stored
+     */
+    function qs_api_path_ok($path): bool
+    {
+        return $path === null || $path === '' || (is_string($path) && $path[0] === '/');
+    }
 }
 
 if (!function_exists('qs_api_auth_known')) {

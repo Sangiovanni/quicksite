@@ -491,6 +491,7 @@ if ($refusal !== null) {
 }
 
 // Write to file
+$isNew = !file_exists($json_file);
 if (file_put_contents($json_file, $json_content, LOCK_EX) === false) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write structure file")
@@ -508,6 +509,6 @@ ApiResponse::create(200, 'operation.success')
         'structure_size' => is_array($structure) && (isset($structure[0]) || empty($structure)) ? count($structure) : 1,
         'node_count' => $nodeCount,
         ...($type === 'page' ? editStructureRepeatWarnings($structure, $name) : []),
-        'created' => !file_exists($json_file) // Indicates if component was newly created
+        'created' => $isNew // this call made the file: a component's first structure
     ])
     ->send();

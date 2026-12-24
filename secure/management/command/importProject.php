@@ -43,6 +43,9 @@ require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 /** What a person does about an archive refused for the name of a route, a page or a component, or for a snippet's category. */
 const IMPORT_NAME_WAY_OUT = 'Rename it in the project it comes from, export that project again, and import the new archive.';
 
+/** The same, for an alias: no command renames one. */
+const IMPORT_ALIAS_WAY_OUT = 'Delete it in the project it comes from (deleteAlias), or the page it hides, export that project again, and import the new archive.';
+
 // The extension gate is an ALLOWLIST in filePolicy.php, not a blocklist here.
 // A blocklist had to enumerate every dangerous spelling, and missed three: it
 // matched '.htaccess' case-sensitively (so '.HTACCESS' passed, and both name
@@ -781,6 +784,62 @@ function importFirstInvalidRoute(array $routes, string $parent = ''): ?array {
 }
 
 /**
+ * The first route of an archive that leads to the page file of another one, or null. A route's page is
+ * `<route>/<last part>.json`, else `<route>.json` (resolvePageJsonPath()), so a route named as its parent that has no
+ * page of its own shows its parent's; `:name` and `__name` are one name on the disk; and two routes that differ by case
+ * alone are one on a disk that ignores it, whichever server the archive is opened on. Editing or deleting one of the
+ * two would touch the other's page.
+ *
+ * @param list<string>        $routes the archive's routes, each whole
+ * @param array<string, true> $pages  its page files, by their path under pages/, in lower case
+ * @return array{value:string, message:string}|null
+ */
+function importFirstSharedPage(array $routes, array $pages): ?array {
+    $taken = [];
+    foreach ($routes as $route) {
+        $path = strtolower(paramRoutePathToFs($route));
+        $own = $path . '/' . basename($path) . '.json';
+        $file = isset($pages[$own]) || !isset($pages["{$path}.json"]) ? $own : "{$path}.json";
+        if (isset($taken[$file])) {
+            return ['value' => $route, 'message' => "The routes '{$taken[$file]}' and '{$route}' lead to one page file, so a change of one page would change the other. "
+                . IMPORT_NAME_WAY_OUT];
+        }
+        $taken[$file] = $route;
+    }
+    return null;
+}
+
+/**
+ * The first alias of an archive that createAlias would not have made, or null: its name (qs_alias_name_problem()), written
+ * as it is stored, the way it leads, and a target that is an address of a site. Whether the target is still there is not
+ * asked: an alias of an alias outlives the one that is deleted.
+ *
+ * @param array $aliases data/aliases.json decoded
+ * @param array $routes  the archive's routes
+ * @return array{value:string, message:string}|null
+ */
+function importFirstInvalidAlias(array $aliases, array $routes): ?array {
+    require_once SECURE_FOLDER_PATH . '/src/functions/aliasPolicy.php';
+    foreach ($aliases as $alias => $info) {
+        $alias = (string) $alias;
+        $target = is_array($info) ? ($info['target'] ?? null) : null;
+        $problem = qs_alias_path($alias) !== $alias ? "The alias '{$alias}' is not written as an address: one slash before it, none after"
+            : (qs_alias_name_problem($alias, $routes)['message'] ?? null);
+        if ($problem === null && (!is_string($target) || qs_alias_path($target) !== $target || $target === $alias
+            || ($target !== '/' && qs_page_name_shape_error(trim($target, '/')) !== null && !RegexPatterns::match('url_alias', $target)))) {
+            $problem = "The alias '{$alias}' has no target that is another address of the site";
+        }
+        if ($problem === null && !in_array($info['type'] ?? 'redirect', QS_ALIAS_TYPES, true)) {
+            $problem = "The alias '{$alias}' leads in no way there is: its type is one of " . implode(', ', QS_ALIAS_TYPES);
+        }
+        if ($problem !== null) {
+            return ['value' => $alias, 'message' => $problem . '. ' . IMPORT_ALIAS_WAY_OUT];
+        }
+    }
+    return null;
+}
+
+/**
  * Which archive entries hold STRUCTURE — the one definition the archive gate,
  * the two site predicates below and the extraction share, so they can never
  * disagree about which entries they walk.
@@ -1010,7 +1069,8 @@ function importFirstInvalidSetting(array $config): ?array {
  * it — `invalid_name` otherwise (importNameRefusal()).
  * And the project folder must hold `config.json` — `missing_file`
  * otherwise: it is where an archive names its languages, and the import never
- * chooses them for it.
+ * chooses them for it. So must it `routes.json` when it holds a page beside the
+ * first one and the special ones: it is where a page has its address.
  *
  * Then every file the site reads (importIsSiteData()) is checked, per entry the
  * first of:
@@ -1022,9 +1082,13 @@ function importFirstInvalidSetting(array $config): ?array {
  * the command that writes it would refuse, or a language this installation's
  * language list does not hold (importFirstInvalidSetting()), named in `value`;
  * and routes.json also `invalid_name`, a route no command could have named
- * (importFirstInvalidRoute()), in `value`;
+ * (importFirstInvalidRoute()) or one that leads to another's page file
+ * (importFirstSharedPage()), in `value`;
+ * and data/aliases.json also `invalid_name`, an alias createAlias would not have
+ * made (importFirstInvalidAlias()), in `value`;
  * and a snippet also `invalid_type`, a part of another kind than createSnippet
- * stores, and `invalid_name`, a category that is none of QuickSite's, in `value`;
+ * stores, and `invalid_name`, a category that is none of QuickSite's, an id that is
+ * not its file's name or one another snippet of the archive has, in `value`;
  * and a structure file (importStructureKind()) also the first of:
  *   3. `unsafe_value` — an attribute the write gate refuses, naming the node and
  *      the attribute;
@@ -1043,7 +1107,11 @@ function importFirstInvalidSetting(array $config): ?array {
  */
 function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
     $components = [];
+    $pages = [];
+    $routes = [];
+    $snippets = [];
     $hasConfig = false;
+    $hasRoutes = false;
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
         $relativePath = $name === false ? null : importEntryRelativePath($name, $prefix);
@@ -1064,6 +1132,24 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
         }
         if (!$isDirectory && str_starts_with($relativePath, 'templates/model/json/components/')) {
             $components[$relativePath] = $i;
+        }
+        if (!$isDirectory && str_starts_with($relativePath, 'templates/model/json/pages/')) {
+            $pages[strtolower(substr($relativePath, strlen('templates/model/json/pages/')))] = true;
+        }
+        if (!$isDirectory && $relativePath === 'routes.json') {
+            // The aliases are judged among the routes, whichever comes first in the archive.
+            $routes = json_decode((string) $zip->getFromIndex($i), true);
+            $routes = is_array($routes) ? $routes : [];
+            $hasRoutes = true;
+        }
+    }
+    if (!$hasRoutes) {
+        // A page of an archive with no list of routes would have no address: only the first page needs none.
+        foreach (array_keys($pages) as $page) {
+            if (substr($page, -5) === '.json' && !in_array(explode('/', substr($page, 0, -5))[0], [...SPECIAL_PAGES, 'home'], true)) {
+                return ['file' => 'routes.json', 'reason' => 'missing_file',
+                        'message' => "The archive has no routes.json, so its pages have no address ({$page}). Export the project again: an export carries it."];
+            }
         }
     }
     if (!$hasConfig) {
@@ -1144,10 +1230,17 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
             }
         }
         if (strtolower($relativePath) === 'routes.json') {
-            $badRoute = importFirstInvalidRoute($data);
+            $badRoute = importFirstInvalidRoute($data) ?? importFirstSharedPage(flattenRoutes($data), $pages);
             if ($badRoute !== null) {
                 return ['file' => $relativePath, 'reason' => 'invalid_name', 'value' => $badRoute['value'],
                         'message' => $badRoute['message']];
+            }
+        }
+        if (strtolower($relativePath) === 'data/aliases.json') {
+            $badAlias = importFirstInvalidAlias($data, $routes);
+            if ($badAlias !== null) {
+                return ['file' => $relativePath, 'reason' => 'invalid_name', 'value' => $badAlias['value'],
+                        'message' => $badAlias['message']];
             }
         }
         if (strtolower($relativePath) === 'data/route-resolvers.json') {
@@ -1199,6 +1292,17 @@ function importFirstStructureFailure(ZipArchive $zip, string $prefix): ?array {
                         'message' => "No snippet can have the category '{$category}'. Use one of: " . implode(', ', qs_snippet_categories())
                             . '. ' . IMPORT_NAME_WAY_OUT];
             }
+        }
+        if ($kind === 'snippet' && isset($data['id'])) {
+            // A snippet is found by its id and written under it: one whose file has another name would be written over by a
+            // new snippet of that name, and of two with one id the second is never found.
+            $file = basename($relativePath, '.json');
+            if ($data['id'] !== $file || isset($snippets[$file])) {
+                return ['file' => $relativePath, 'reason' => 'invalid_name', 'value' => $data['id'],
+                        'message' => ($data['id'] !== $file ? "The snippet '{$data['id']}' is in a file named '{$file}'; its file has its id for name"
+                            : "The snippets {$snippets[$file]} and {$relativePath} have one id, '{$file}'") . '. ' . IMPORT_NAME_WAY_OUT];
+            }
+            $snippets[$file] = $relativePath;
         }
         $failure = qs_first_unsafe_structure_param(
             $kind === 'snippet' ? ($data['structure'] ?? null) : $data,
@@ -1477,14 +1581,9 @@ function getImportedProjectInfo(string $projectPath): array {
         $info['routes_count'] = countRoutesRecursive($routes);
     }
     
-    // List languages
-    $translateDir = $projectPath . '/translate';
-    if (is_dir($translateDir)) {
-        foreach (scandir($translateDir) as $file) {
-            if (pathinfo($file, PATHINFO_EXTENSION) === 'json' && $file !== 'default.json') {
-                $info['languages'][] = pathinfo($file, PATHINFO_FILENAME);
-            }
-        }
+    // The project's languages are those its settings list; an archive may carry the words of others.
+    if (file_exists($projectPath . '/config.php')) {
+        $info['languages'] = array_values((require $projectPath . '/config.php')['LANGUAGES_SUPPORTED'] ?? []);
     }
     
     return $info;

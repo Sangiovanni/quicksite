@@ -16,6 +16,13 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/siteSources.php';
 
+/** The route a link of the site leads to, its query and its fragment cut: `/guides#install` leads to guides, `/#contact` to home. */
+function linkedRoute(string $href): string
+{
+    $route = trim(substr($href, 0, strcspn($href, '?#')), '/');
+    return $route === '' ? 'home' : $route;
+}
+
 /**
  * Recursively extract internal hrefs from a JSON structure node tree.
  * 
@@ -36,15 +43,7 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
             $href = $node['params']['href'];
             if (is_string($href) && !qs_source_address_is_dynamic($href)
                 && qs_address_form($href)['form'] === 'root') {
-                $route = ltrim($href, '/');
-                // Skip anchor-only or empty (home)
-                if ($route === '' || $route === '/') {
-                    $links[] = 'home';
-                } elseif (!str_contains($route, '#')) {
-                    // Strip query string
-                    $route = explode('?', $route, 2)[0];
-                    $links[] = $route;
-                }
+                $links[] = linkedRoute($href);
             }
         }
 
@@ -53,13 +52,7 @@ function extractInternalLinks(array $nodes, array &$links, int $depth = 0, int $
             $href = $node['data']['href'];
             if (is_string($href) && !qs_source_address_is_dynamic($href)
                 && qs_address_form($href)['form'] === 'root') {
-                $route = ltrim($href, '/');
-                if ($route === '' || $route === '/') {
-                    $links[] = 'home';
-                } elseif (!str_contains($route, '#')) {
-                    $route = explode('?', $route, 2)[0];
-                    $links[] = $route;
-                }
+                $links[] = linkedRoute($href);
             }
         }
 

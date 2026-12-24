@@ -907,6 +907,11 @@
             }
             sub.consumed.forEach(function (n) { delete opts[n]; });  // don't echo into the query string
             url = (opts._baseUrl || '').replace(/[/]+$/, '') + sub.path;
+            if (!staysOnApi(opts._baseUrl, opts._endpoint.path, url)) {
+                const msg = '[QS] fetch: ' + target + ' not called: its path must begin with a slash, and its address stay on its API\'s server';
+                console.error(msg);
+                return Promise.reject(new Error(msg));
+            }
         } else if (url.indexOf(':') !== -1) {
             // Direct-URL mode. Substitute what the caller supplied and leave
             // anything else exactly as written — there is no `parameters` list
@@ -1168,6 +1173,19 @@
         };
     }
     
+    /**
+     * Whether an endpoint's finished address is on its API's own server. A path with no slash before it goes on with
+     * the server's name, where a value of the visitor's could choose who receives the call, and the token it carries.
+     * The server asks the same of its own calls (qs_api_path_ok() in apiRegistry.php, and serverFetch.php).
+     */
+    function staysOnApi(baseUrl, path, url) {
+        if (path && (typeof path !== 'string' || path.charAt(0) !== '/')) return false;
+        const origin = function (address) {
+            try { return new URL(address || '', window.location.href).origin; } catch (e) { return null; }
+        };
+        return origin(url) === origin(baseUrl);
+    }
+
     /**
      * Put values into an endpoint path's `:placeholders`, and decide what an
      * OMITTED one leaves behind.

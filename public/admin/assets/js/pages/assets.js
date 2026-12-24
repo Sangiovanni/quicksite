@@ -636,6 +636,9 @@
                 if (result.ok) {
                     successCount++;
                     statusEl.replaceChildren(_renderUploadStatus('→ ' + item.category + '/ ✓', 'success'));
+                    if (result.data?.data?.cleaned === true) {
+                        line.appendChild(QSDom.el('p', { class: 'admin-hint asset-upload-progress__note', text: QSPanelWords.t('media.uploadCleaned') }));
+                    }
                 } else {
                     failCount++;
                     statusEl.replaceChildren(_renderUploadStatus(QSPanelWords.t('media.uploadItemFailed', {

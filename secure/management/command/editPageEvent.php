@@ -109,6 +109,9 @@ function __command_editPageEvent(array $params = [], array $urlParams = []): Api
     if ($refusal !== null) {
         return $refusal;
     }
+    // Its events are kept under the page's own name; those an older version kept under one with a slash too many go by that one.
+    $keptAs = (string) $pageName;
+    $pageName = qs_page_key($keptAs);
 
     // ==========================================================================
     // PER-VERB ARG VALIDATION
@@ -157,6 +160,7 @@ function __command_editPageEvent(array $params = [], array $urlParams = []): Api
     // LOCATE INTERACTION
     // ==========================================================================
 
+    $pageName = isset($allEvents[$keptAs]) ? $keptAs : $pageName;
     if (!isset($allEvents[$pageName][$event]) || !is_array($allEvents[$pageName][$event])) {
         return ApiResponse::create(404, 'interaction.not_found')
             ->withMessage("No interactions found for page '{$pageName}' event '{$event}'");

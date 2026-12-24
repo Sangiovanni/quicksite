@@ -74,6 +74,9 @@ class JsonToHtmlRenderer {
      */
     private $emulationToken = null;
 
+    /** Editor markup in a view where nothing is selected: the Add form's small preview of a component. */
+    private bool $lookOnly = false;
+
     /**
      * @param Translator $translator Instance of Translator for text resolution
      * @param array $context Context data (lang, page, etc.)
@@ -102,6 +105,7 @@ class JsonToHtmlRenderer {
 
         // Auto-detect editor mode from query parameter if not explicitly set
         // This ensures ALL renderer instances are in editor mode when ?_editor=1 is present
+        $this->lookOnly = (bool) ($context['lookOnly'] ?? false);
         if (isset($context['editorMode'])) {
             $this->editorMode = $context['editorMode'];
         } else {
@@ -435,7 +439,7 @@ class JsonToHtmlRenderer {
             default => 'This page',
         };
         return '<div class="qs-empty-structure" data-qs-struct="' . $struct . '" data-qs-node="">'
-            . $what . ' is empty. Select this area, then add its first element.'
+            . $what . ' is empty.' . ($this->lookOnly ? '' : ' Select this area, then add its first element.')
             . '</div>';
     }
 
@@ -498,8 +502,7 @@ class JsonToHtmlRenderer {
             $this->currentComponentName = $componentName;
             $this->currentComponentNode = implode('.', $this->currentNodePath);
             
-            // Process placeholders in component data
-            $componentData = $this->processDataPlaceholders($componentData);
+            // The data's system placeholders ({{__lang}}…) are filled where the data lands, an attribute or a text, as in a build
             
             // Load component template
             $componentTemplate = $this->loadComponent($componentName);
@@ -1227,36 +1230,6 @@ class JsonToHtmlRenderer {
         }
     }
 
-    /**
-     * Process system placeholders in component data
-     * Replaces {{__placeholder}} and {{__placeholder;param=value}} with actual values, as an attribute's are
-     * (qs_fill_placeholders() given no address or resolver values: those stay as written here, and are filled
-     * where the data lands), with a file's language fallback (qs_fill_address_placeholders()): the data may land in
-     * an address, where a built page, which keeps the data as written until there, decides the same
-     *
-     * @param mixed $data Component data
-     * @return mixed Processed data
-     */
-    private function processDataPlaceholders($data) {
-        if (is_string($data)) {
-            if ($this->repeatContext !== null && str_contains($data, '{{row:')) {
-                return $data;
-            }
-            return qs_fill_address_placeholders($data, $this->systemContext(), [], [],
-                fn(string $lang): string => $this->buildLanguageSwitchUrl($lang), true);
-        }
-        
-        if (is_array($data)) {
-            $processed = [];
-            foreach ($data as $key => $value) {
-                $processed[$key] = $this->processDataPlaceholders($value);
-            }
-            return $processed;
-        }
-        
-        return $data;
-    }
-    
     /**
      * Build URL for language switching (current page in different language)
      * Uses TrimParameters for proper route validation

@@ -264,12 +264,24 @@ function qs_log_redact_secrets(array $body, int $depth = 0): array {
  * the author's own choosing. The list says which parameters are secrets,
  * whatever is written inside them: the entry records that one was sent, never
  * what it held.
+ *
+ * Of such a command, a field that neither of its two lists names is counted and
+ * left out, its name with its value: a key typed as it is in a form is cut at a
+ * sign of the form's own, and its second half then stands as a name.
  */
 function qs_log_drop_secret_parameters(string $command, array $values): array {
     require_once __DIR__ . '/secretParameters.php';
     foreach (qs_secret_parameters($command) as $name) {
         if (array_key_exists($name, $values)) {
             $values[$name] = '[redacted]';
+        }
+    }
+    if (isset(QS_SECRET_PARAMETERS[$command])) {
+        $known = array_flip([...QS_SECRET_PARAMETERS[$command], ...(QS_SECRET_COMMAND_PLAIN[$command] ?? [])]);
+        $unknown = count(array_diff_key($values, $known));
+        $values = array_intersect_key($values, $known);
+        if ($unknown > 0) {
+            $values['_note'] = "{$unknown} field(s) this command does not have, left out";
         }
     }
     return $values;

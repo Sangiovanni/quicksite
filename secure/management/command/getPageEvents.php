@@ -57,9 +57,11 @@ function __command_getPageEvents(array $params = [], array $urlParams = []): Api
     
     // Parse interactions per event
     $interactions = [];
-    foreach ($pageEvents as $event => $calls) {
+    foreach (is_array($pageEvents) ? $pageEvents : [] as $event => $calls) {
         if (!is_array($calls)) continue;
         foreach ($calls as $index => $callSyntax) {
+            // An archive's file may hold what no command writes: a call is a text.
+            if (!is_string($callSyntax)) continue;
             $parsed = parseCallSyntax($callSyntax);
             if (!empty($parsed)) {
                 $interactions[] = [

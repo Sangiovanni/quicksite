@@ -14,14 +14,13 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_js
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
+require_once SECURE_FOLDER_PATH . '/src/functions/requestBody.php'; // qs_request_body_fields
 
 // This command only removes content: neither the size cap nor the over-quota rule refuses
 // its writes, even when a re-save makes a file larger (qs_small_write_removal_only()).
 qs_small_write_removal_only();
 
-// Get request body
-$rawBody = defined('REQUEST_BODY_RAW') ? REQUEST_BODY_RAW : file_get_contents('php://input');
-$body = json_decode($rawBody, true);
+$body = qs_request_body_fields();
 
 if (!$body) {
     ApiResponse::create(400, 'api.error.invalid_request')

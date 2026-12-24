@@ -757,6 +757,7 @@
                         payload.cascade_created.forEach(r => expandedNodes.add(r));
                     }
                     QuickSiteAdmin.showToast(t('routeCreated'), 'success');
+                    await _writeFirstTitles((payload.cascade_created || []).concat(fullRoute));
 
                     // Server-side conflict warnings show as toasts: each its
                     // own message (the command's words), else its type.
@@ -1166,6 +1167,31 @@
 
     // DOM refs cached on first call. The box opens in the panel's one modal: Escape and a click on the backdrop close
     // it as its × and Cancel do (closeEditTitleModal).
+    /**
+     * Pages just made get their title in each of the site's languages, as the pages QuickSite writes itself have
+     * theirs: the last part of the address, which is what a page with no title shows. One that has a title already (a
+     * page of that address was deleted, its words kept) keeps it; a parameter's page gets none, since what it shows is
+     * the value in the address asked.
+     */
+    async function _writeFirstTitles(routes) {
+        if (!QuickSiteAdmin.canRun('setTranslationKeys')) return;
+        const list = await QSSiteWords.read({ fresh: true });
+        if (!list) return;
+        const langs = list.multilingual ? list.languages : [list.defaultLanguage];
+        for (const lang of langs) {
+            const tree = list.words[QSSiteWords.shownLanguage(list, lang)] || {};
+            const words = {};
+            routes.forEach((route) => {
+                const name = route.split('/').pop().replace(/-+/g, ' ').trim();
+                const key = 'page.titles.' + route;
+                if (name && name.charAt(0) !== ':' && !_readDotKey(tree, key)) words[key] = name.charAt(0).toUpperCase() + name.slice(1);
+            });
+            if (Object.keys(words).length === 0) continue;
+            const done = await QSSiteWords.write(lang, words);
+            if (!done.ok) QuickSiteAdmin.showToast(t('editTitleFailure', { lang, message: done.message }), 'warning');
+        }
+    }
+
     let _editTitleRefs = null;
     let _editTitleShown = null;   // the open dialog ({close} from QuickSiteUtils.openModal), or null
     function _ensureEditTitleRefs() {

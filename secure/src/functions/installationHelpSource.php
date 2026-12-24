@@ -11,6 +11,9 @@ function qs_installation_help_file(): ?string {
 function qs_prepare_installation_help(array $inputs, array $context): array {
     $file = qs_installation_help_file();
     if ($file === null) {
+        // A visitor's page reads it as a source that is down; whoever moved the site reads the cause here.
+        error_log('QuickSite: a page reads the help of the installation that built this site, and the site does not run inside'
+            . ' that installation: it shows none. Build the site again inside its installation, or have the page read an API.');
         return ['state' => 'error', 'result' => [
             'ok' => false, 'status' => 0, 'data' => null, 'down' => true,
             'error' => 'Installation help requires a registry endpoint on another server',
@@ -26,7 +29,9 @@ function qs_prepare_installation_help(array $inputs, array $context): array {
 
     $result = ['ok' => false, 'status' => 0, 'data' => null, 'down' => true,
         'error' => 'Installation help is unavailable'];
-    if (is_file($file)) {
+    if (!is_file($file)) {
+        error_log("QuickSite: installation help could not be read: the installation has no {$file}.");
+    } else {
         ob_start();
         try {
             qs_opcache_invalidate($file);

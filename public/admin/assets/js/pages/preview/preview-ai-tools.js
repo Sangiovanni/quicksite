@@ -1027,10 +1027,26 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── optionsFrom (incl. filterFrom, excludeFrom) ──
 
+    /** The options a data requirement's answer gives, a list or a map; null for anything else. */
+    function _dataOptions(fetched, of) {
+        if (fetched === null || typeof fetched !== 'object') return null;
+        if (!Array.isArray(fetched)) {
+            return Object.keys(fetched).map(function (key) {
+                return { value: key, label: fetched[key] != null ? String(fetched[key]) : key };
+            });
+        }
+        return fetched.map(function (item) {
+            if (typeof of !== 'object' || !of.value) return { value: item, label: String(item) };
+            return { value: item[of.value], label: String(item[of.label] != null ? item[of.label] : item[of.value]) };
+        });
+    }
+
     /**
      * A field's options from its data requirement: a list (each item its value and label, or the
      * item's `value` / `label` fields) or a map (each key a value, its value the label: Translate
-     * Site's language names). filterFrom keeps only the values another parameter holds, excludeFrom
+     * Site's language names). `also` names a second data requirement, whose options come after, those not
+     * offered yet (Setup Languages: the project's own languages, one the installation's list has lost
+     * included). filterFrom keeps only the values another parameter holds, excludeFrom
      * leaves them out (e.g. defaultLanguage restricted to the languages picked; Translate Site's
      * language to write never the one translated from).
      */
@@ -1039,30 +1055,13 @@ window.PreviewAiTools = (function () {
         if (!of) return null;
         var dataKey = typeof of === 'string' ? of : of.data;
         if (!dataKey) return null;
-        var fetched = _fetchedData ? _fetchedData[dataKey] : null;
-        var isMap = fetched !== null && typeof fetched === 'object' && !Array.isArray(fetched);
-        if (!Array.isArray(fetched) && !isMap) return null;
-        var valueField = (typeof of === 'object') ? of.value : null;
-        var labelField = (typeof of === 'object') ? of.label : null;
+        var listed = _dataOptions(_fetchedData ? _fetchedData[dataKey] : null, of);
+        if (!listed) return null;
         var prepend = (typeof of === 'object' && Array.isArray(of.prepend)) ? of.prepend : [];
-        var options = prepend.slice();
-        if (isMap) {
-            Object.keys(fetched).forEach(function (key) {
-                options.push({ value: key, label: fetched[key] != null ? String(fetched[key]) : key });
-            });
-        } else {
-            for (var i = 0; i < fetched.length; i++) {
-                var item = fetched[i];
-                if (valueField) {
-                    options.push({
-                        value: item[valueField],
-                        label: item[labelField] != null ? String(item[labelField]) : String(item[valueField])
-                    });
-                } else {
-                    options.push({ value: item, label: String(item) });
-                }
-            }
-        }
+        var options = prepend.concat(listed);
+        ((of.also && _dataOptions(_fetchedData[of.also], of)) || []).forEach(function (more) {
+            if (!options.some(function (o) { return o.value === more.value; })) options.push(more);
+        });
 
         // `named: "language"`: each value is a language code, and an option also carries the language's name in the
         // panel's language when its label says another (QSPanelWords.languageName): the select shows it as the item's
@@ -1663,6 +1662,8 @@ window.PreviewAiTools = (function () {
         wrap.className = 'preview-contextual-ai-tools__request';
         var ta = document.createElement('textarea');
         ta.className = 'preview-contextual-ai-tools__user-prompt';
+        // A browser that keeps a form across a reload keeps no request, which may hold a key.
+        ta.autocomplete = 'off';
         ta.id = 'ai-tools-request-' + key.replace(/[^\w-]/g, '-') + (idSuffix || '');
         ta.dataset.requestKey = key;
         ta.placeholder = _t('aiToolsYourPromptPlaceholder');
@@ -1702,6 +1703,7 @@ window.PreviewAiTools = (function () {
         });
         var pictureOptions = _activeWorkflowSpec.simplerSitePictureOptions;
         for (var i = 0; i < params.length; i++) {
+            if (params[i].type === 'hidden') continue;   // its value goes with the run, and nobody sees it
             s.body.appendChild(_renderParamField(params[i]));
             if (Array.isArray(pictureOptions) && params[i].id === pictureOptions[pictureOptions.length - 1]) {
                 var hint = document.createElement('p');
@@ -1889,8 +1891,6 @@ window.PreviewAiTools = (function () {
             return _renderSelectorInput(param);
         } else if (type === 'template') {
             return _renderTemplatePicker(param);
-        } else if (type === 'hidden') {
-            return null;
         } else {
             input = document.createElement('input');
             input.type = 'text';
@@ -2238,6 +2238,7 @@ window.PreviewAiTools = (function () {
 
         _generalPromptTextarea = document.createElement('textarea');
         _generalPromptTextarea.className = 'preview-contextual-ai-tools__general-prompt';
+        _generalPromptTextarea.autocomplete = 'off';
         _generalPromptTextarea.placeholder = _t('aiToolsGeneralPromptPlaceholder');
         _generalPromptTextarea.value = _generatedPrompt;
         _generalPromptTextarea.readOnly = true;
@@ -2278,6 +2279,8 @@ window.PreviewAiTools = (function () {
         _aiResponseTextarea = document.createElement('textarea');
         _aiResponseTextarea.className = 'preview-contextual-ai-tools__ai-response';
         _aiResponseTextarea.placeholder = _t('aiToolsAiResponsePlaceholder');
+        // An answer may hold a key: a browser that keeps what a page's fields hold across a reload keeps this one's not.
+        _aiResponseTextarea.autocomplete = 'off';
         _aiResponseTextarea.value = _aiResponseText;
         _aiResponseTextarea.addEventListener('input', _onAiResponseInput);
         s.body.appendChild(_aiResponseTextarea);
@@ -3109,7 +3112,7 @@ window.PreviewAiTools = (function () {
             } catch (_e) { /* ignore */ }
         }
         if (res.stoppedAt >= 0) {
-            return { stop: res.reason, phase: phase, from: res.stoppedAt, resolved: true, command: res.command };
+            return { stop: res.reason, phase: phase, from: res.stoppedAt, resolved: true, command: res.command, error: res.error };
         }
         return {};
     }
@@ -3133,6 +3136,8 @@ window.PreviewAiTools = (function () {
             msg = QSPanelWords.count('preview.workflowsRateKeptRest', steps.length);
         } else if (outcome.stop === 'abort') {
             msg = _t('aiToolsStoppedByStep', { command: outcome.command || '' });
+        } else if (outcome.stop === 'secret') {
+            msg = outcome.error;
         } else {
             msg = _t('aiToolsStoppedByUser', { name: outcome.phase.title });
         }
@@ -3931,11 +3936,82 @@ window.PreviewAiTools = (function () {
 
     var _keptEl = null;
     var _keptTimer = null;
+    // The fields a kept rest's secrets are typed again in, {savedAt, el, inputs: [{step, name, text, input}]}: made once a
+    // rest, so that a banner drawn again keeps what was typed. What they hold is kept nowhere.
+    var _keptSecrets = null;
+
+    /** The fields for what a kept rest's steps were kept without; null when they lack nothing. */
+    function _keptSecretFields(kept, steps) {
+        if (_keptSecrets && _keptSecrets.savedAt === kept.savedAt) return _keptSecrets;
+        var inputs = [];
+        var el = document.createElement('div');
+        el.className = 'preview-contextual-ai-tools__kept-secrets';
+        if (steps.some(function (step) { return (step.typeAgain || []).length > 0; })) {
+            var says = document.createElement('p');
+            says.className = 'preview-contextual-ai-tools__kept-warning';
+            says.textContent = _t('workflowsKeptSecrets');
+            el.appendChild(says);
+        }
+        steps.forEach(function (step, i) {
+            if (step.lost) {
+                var lost = document.createElement('p');
+                lost.className = 'preview-contextual-ai-tools__kept-warning';
+                lost.textContent = _workflowRunner().lostWords(step);
+                el.appendChild(lost);
+            }
+            (step.typeAgain || []).forEach(function (field) {
+                var label = document.createElement('label');
+                label.className = 'preview-contextual-ai-tools__kept-secret';
+                var name = document.createElement('span');
+                name.textContent = _t('workflowsKeptSecretField', { command: step.command || step.name, name: field.name });
+                label.appendChild(name);
+                var about = _summarizeParams(step.params);
+                if (about) {
+                    var which = document.createElement('span');
+                    which.className = 'preview-contextual-ai-tools__step-params-summary';
+                    which.textContent = about;
+                    label.appendChild(which);
+                }
+                var input = document.createElement(field.text ? 'input' : 'textarea');
+                if (field.text) input.type = 'password';
+                input.className = 'admin-input';
+                input.autocomplete = field.text ? 'new-password' : 'off';
+                input.spellcheck = false;
+                label.appendChild(input);
+                el.appendChild(label);
+                inputs.push({ step: i, name: field.name, text: field.text, input: input });
+            });
+        });
+        _keptSecrets = inputs.length > 0 || steps.some(function (step) { return step.lost; }) ? { savedAt: kept.savedAt, el: el, inputs: inputs } : null;
+        return _keptSecrets;
+    }
+
+    /** The kept rest with its secrets as typed in the banner; null, said and shown where, while one is missing or no JSON. */
+    function _keptWithTyped(kept) {
+        if (!_keptSecrets || _keptSecrets.savedAt !== kept.savedAt) return kept;
+        var typed = {};
+        for (var i = 0; i < _keptSecrets.inputs.length; i++) {
+            var field = _keptSecrets.inputs[i];
+            var value = field.input.value;
+            var refusal = value.trim() === '' ? _t('workflowsKeptSecretsFirst') : '';
+            if (!refusal && !field.text) {
+                try { value = JSON.parse(value); } catch (_e) { refusal = _t('workflowsKeptSecretNoJson', { name: field.name }); }
+            }
+            if (refusal) {
+                _toaster()(refusal, 'warning');
+                field.input.focus();
+                return null;
+            }
+            typed[field.step + '|' + field.name] = value;
+        }
+        return _workflowRunner().typedAgain(kept, function (step, name) { return typed[step + '|' + name]; });
+    }
 
     /**
      * The kept rest's banner, at the top of the panel: from which run and when, what is kept, the
-     * warning that the page may have changed, and Run them (only once the allowance covers the kept
-     * steps) / Discard. Redrawn when the allowance moves.
+     * warning that the page may have changed, the fields of what a step was kept without (a secret is
+     * never kept), and Run them (only once the allowance covers the kept steps and each secret is typed
+     * again) / Discard. Redrawn when the allowance moves.
      */
     function _renderKept() {
         if (!_section) return;
@@ -3946,9 +4022,13 @@ window.PreviewAiTools = (function () {
         }
         clearTimeout(_keptTimer);
         var kept = _readKept();
+        var focused = _keptEl.contains(document.activeElement) ? document.activeElement : null;
         _keptEl.replaceChildren();
         _keptEl.hidden = !kept;
-        if (!kept) return;
+        if (!kept) {
+            _keptSecrets = null;
+            return;
+        }
 
         var api = window.QuickSiteAPI;
         var steps = Array.isArray(kept.steps) ? kept.steps : [];
@@ -3975,6 +4055,8 @@ window.PreviewAiTools = (function () {
         warn.className = 'preview-contextual-ai-tools__kept-warning';
         warn.textContent = _t('aiToolsKeptWarning');
         _keptEl.appendChild(warn);
+        var secrets = _keptSecretFields(kept, steps);
+        if (secrets) _keptEl.appendChild(secrets.el);
 
         var actions = document.createElement('div');
         actions.className = 'preview-contextual-ai-tools__kept-actions';
@@ -4017,6 +4099,7 @@ window.PreviewAiTools = (function () {
             _keptTimer = setTimeout(_renderKept, Math.max(1000, plan.backAt - Date.now() + 500));
         }
         _keptEl.appendChild(actions);
+        if (focused && _keptEl.contains(focused)) focused.focus();
     }
 
     /**
@@ -4025,7 +4108,8 @@ window.PreviewAiTools = (function () {
      */
     async function _resumeKept() {
         if (_executing) return;
-        var kept = _readKept();
+        var rest = _readKept();
+        var kept = rest && _keptWithTyped(rest);
         if (!kept) return;
         var workflow = null;
         for (var i = 0; i < _allWorkflows.length; i++) {
@@ -4216,10 +4300,11 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── Step row UI ───────────────────────────
 
-    /** A step's row; `effect` (the server's, or null) marks what it deletes or changes. */
+    /** A step's row, a secret in it hidden; `effect` (the server's, or null) marks what it deletes or changes. */
     function _renderStepRow(cmd, effect) {
-        var commandName = cmd.command || cmd.name || _t('workflowsStepUnnamed');
+        var commandName = QSWorkflowRunner.shownCommand(cmd) || _t('workflowsStepUnnamed');
         var hasParams = cmd.params && typeof cmd.params === 'object' && Object.keys(cmd.params).length > 0;
+        var params = hasParams ? QSWorkflowRunner.shownParams(cmd) : {};
 
         var el = document.createElement('div');
         el.className = 'preview-contextual-ai-tools__step';
@@ -4248,7 +4333,7 @@ window.PreviewAiTools = (function () {
         if (hasParams) {
             var summary = document.createElement('span');
             summary.className = 'preview-contextual-ai-tools__step-params-summary';
-            summary.textContent = _summarizeParams(cmd.params);
+            summary.textContent = _summarizeParams(params);
             body.appendChild(summary);
         }
 
@@ -4261,7 +4346,7 @@ window.PreviewAiTools = (function () {
         if (hasParams) {
             paramsFull = document.createElement('pre');
             paramsFull.className = 'preview-contextual-ai-tools__step-params-full';
-            paramsFull.textContent = JSON.stringify(cmd.params, null, 2);
+            paramsFull.textContent = JSON.stringify(params, null, 2);
             paramsFull.style.display = 'none';
             body.appendChild(paramsFull);
         }
@@ -4845,7 +4930,8 @@ window.PreviewAiTools = (function () {
         var words = {
             command: 'aiToolsAnswerLeftOutCommand',
             selector: 'aiToolsAnswerLeftOutSelector',
-            property: 'aiToolsAnswerLeftOutProperty'
+            property: 'aiToolsAnswerLeftOutProperty',
+            params: 'aiToolsAnswerLeftOutParams'
         };
         var box = document.createElement('div');
         box.className = 'preview-contextual-ai-tools__ai-response-left-out';

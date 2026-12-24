@@ -3,7 +3,8 @@
 /**
  * ZIP Archive Utilities
  * 
- * Helper functions for creating and manipulating ZIP archives.
+ * Helper functions for creating and manipulating ZIP archives, and for the temporary file of a request
+ * (qs_temp_file_arm()), an archive or another.
  */
 
 require_once __DIR__ . '/FileSystem.php'; // qs_delete_tree_leads_elsewhere
@@ -39,22 +40,24 @@ function addDirectoryToZip(ZipArchive $zip, string $dir, string $baseDir = ''): 
 }
 
 /**
- * A temporary archive a request builds, streams and removes (an export streamed without
- * saving, a build's download). Arm it as soon as its file exists: however the request
- * ends from then on — the archive sent whole, the client gone mid-transfer (the web
- * server stops the script inside the send), a fatal error while the archive is built,
- * or a refusal before a byte is sent — the file is removed. qs_temp_archive_send()
- * streams through a handle it registers here, and the removal closes that handle
- * first: Windows refuses to remove a file that is still open.
+ * A temporary file of a request: an archive it builds, streams and removes (an export streamed
+ * without saving, a build's download), or an asset it holds until it is checked and moved
+ * (uploadAsset). Arm it as soon as its file exists: however the request ends from then on — the
+ * archive sent whole, the client gone mid-transfer (the web server stops the script inside the
+ * send), a fatal error or a limit of PHP's while the file is made, or a refusal — the file is
+ * removed. One that was moved away is no longer there to remove: its name is drawn at random,
+ * so that nobody else's file takes it meanwhile. Whoever writes or streams the file opens it with
+ * qs_temp_file_open(), and the removal closes that handle first: Windows refuses to remove a
+ * file that is still open.
  *
  * $zip is the archive as PHP makes it. One that a fatal error leaves open writes its file
  * when PHP frees it, after the removal has run: so the removal drops what it was to hold
  * and closes it, and nothing of it is left on the disk.
  */
-function qs_temp_archive_arm(string $path, ?ZipArchive $zip = null): void {
-    $GLOBALS['__qs_temp_archives'][$path] = null;
+function qs_temp_file_arm(string $path, ?ZipArchive $zip = null): void {
+    $GLOBALS['__qs_temp_files'][$path] = null;
     register_shutdown_function(static function () use ($path, $zip): void {
-        $handle = $GLOBALS['__qs_temp_archives'][$path] ?? null;
+        $handle = $GLOBALS['__qs_temp_files'][$path] ?? null;
         if (is_resource($handle)) {
             @fclose($handle);
         }
@@ -71,16 +74,26 @@ function qs_temp_archive_arm(string $path, ?ZipArchive $zip = null): void {
 }
 
 /**
+ * Open an armed temporary file (qs_temp_file_arm()), which closes it before it removes it.
+ *
+ * @return resource|false
+ */
+function qs_temp_file_open(string $path, string $mode) {
+    $handle = @fopen($path, $mode);
+    $GLOBALS['__qs_temp_files'][$path] = $handle ?: null;
+    return $handle;
+}
+
+/**
  * Stream an armed temporary archive as the download $filename, remove it and end the
  * request. Returns false, having sent nothing, when the archive cannot be opened; the
  * caller answers that, and the armed removal still runs.
  */
 function qs_temp_archive_send(string $path, string $filename): bool {
-    $handle = @fopen($path, 'rb');
+    $handle = qs_temp_file_open($path, 'rb');
     if ($handle === false) {
         return false;
     }
-    $GLOBALS['__qs_temp_archives'][$path] = $handle;
     $stat = fstat($handle);
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -90,7 +103,6 @@ function qs_temp_archive_send(string $path, string $filename): bool {
     header('Expires: 0');
     fpassthru($handle);
     fclose($handle);
-    $GLOBALS['__qs_temp_archives'][$path] = null;
     @unlink($path);
     exit;
 }

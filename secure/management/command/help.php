@@ -63,6 +63,7 @@ $GLOBALS['__help_commands'] = [
             '400.validation.required' => 'Missing route parameter (or its other name, "name")',
             '400.route.invalid_segment' => 'Invalid segment. Literal: lowercase / numbers / hyphens. Param: ":name" with a lowercase identifier.',
             '400.route.already_exists' => 'Route already exists and skipExisting was not enabled',
+            '409.api.error.conflict' => 'An alias has this address, or that of a parent the call would make: it would hide the page. errors[0] is {field: route, reason: alias, value: the alias}. Nothing is made. Delete the alias first (deleteAlias), or choose another address.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '400.route.too_deep' => 'Route path exceeds maximum depth of 5 levels.',
             '400.validation.invalid_length' => 'Route path must be between 1 and 200 characters. Segment exceeds maximum length of 50.',
@@ -116,7 +117,7 @@ $GLOBALS['__help_commands'] = [
             '400.route.has_children' => 'Route has child routes. Use force=true to cascade delete.',
             '404.route.not_found' => 'Route does not exist',
             '500.server.file_write_failed' => 'Failed to update the routes file: nothing was deleted, and the route still has its page. A page file that could not be deleted is not a refusal: the route is deleted, and the file is listed in data.failed_files.',
-            '400.route.invalid_segment' => 'A segment of the route path is neither a valid literal (lowercase letters, numbers, hyphens, no leading or trailing hyphen) nor a valid ":name" parameter segment.',
+            '400.route.invalid_segment' => 'A segment of the route path is neither a literal (letters, digits, hyphens and underscores: a route an import brought can have a name addRoute would not give) nor a valid ":name" parameter segment.',
             '400.validation.invalid_length' => 'Route path must be between 1 and 200 characters.',
             '400.validation.invalid_type' => 'The route parameter is neither a string nor a number - an array, object, boolean or null. An integer or float is accepted and used as its string form.'
         ],
@@ -352,6 +353,9 @@ $GLOBALS['__help_commands'] = [
                 'skipped_count' => 0,
                 'skipped_unpublishable' => ['images/index.php'],
                 'skipped_unpublishable_count' => 1,
+                'skipped_files' => [['file' => 'images/index.php', 'reason' => 'type']],
+                'cleaned_drawings' => ['images/map.svg'],
+                'wrong_elements' => [['page' => 'home', 'element' => '0.2', 'fault' => 'list', 'part' => 'children', 'reason' => 'A node\'s children is a list of nodes, not a text.']],
                 'page_events_compiled' => 0,
                 'public_folder_name' => 'public',
                 'secure_folder_name' => 'secure',
@@ -384,11 +388,11 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.validation.unsafe_param' => 'A structure contains an attribute the structure policy refuses.',
-            '400.validation.invalid_type' => 'Parameter must be a string',
+            '400.validation.invalid_type' => 'name, public, secure or space is not a string: errors[0].field names it.',
             '400.validation.invalid_format' => 'Invalid path format (check max depth and allowed characters)',
             '400.validation.shared_parent_folder' => 'The public and secure folders would overlap: one contains the other, they are the same folder, or they share a root directory. data.conflict names which (identical, secure_inside_public, public_inside_secure, shared_root).',
             '403.auth.forbidden' => 'include_secrets was asked for by someone who may set neither the project\'s OAuth keys (setOAuthCredentials) nor its API keys (setApiKey), who is told nothing of what is stored; or by someone who may set one kind while the project holds build keys of the other, which data.kinds names (oauth, api). Nothing was built',
-'409.conflict.already_exists' => 'This project already has a build - delete it first with deleteBuild. Someone facing a build that carries real keys of a kind they may not set (data.kinds) is told instead to ask somebody who may',
+            '409.conflict.already_exists' => 'This project already has a build - delete it first with deleteBuild. Someone facing a build that carries real keys of a kind they may not set (data.kinds) is told instead to ask somebody who may',
             '409.conflict.operation_in_progress' => 'Another build of this project is already running',
             '413.validation.size_limit_exceeded' => 'Build exceeds MAX_BUILD_SIZE_MB, the build_manifest.json about to be written counted',
             '507.quota.storage_exceeded' => 'A storage quota is configured and the finished build would put the project owner over it. The build is checked once its size is known, the build_manifest.json about to be written counted, and removed like any failed build (data.partial_build_removed).',
@@ -399,7 +403,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_not_found' => 'The installation\'s embed policy is missing (neither embed-policy.json nor its .example): the build would ship no sandbox rules. Nothing is kept.',
             '500.server.invalid_json' => 'The installation\'s embed policy does not parse: the build would ship a policy its runtime cannot read. Nothing is kept.'
         ],
-        'notes' => 'Compiles JSON templates to PHP using JsonToPhpCompiler and emits a self-contained single-project site: a front controller, the parameters it reads, an .htaccess that funnels requests into it, one in its secure folder that refuses every request, and the small runtime the compiled pages need. Before answering success the command checks that the finished build can actually serve - funnel target, parameters, project data, runtime, menu/footer, every route reachable at the path routing will compute, and the 404 - and DISCARDS the build with a 500 if any of that is missing. Output goes to qs_build/<name>/ inside the project - OUTSIDE its public/, so no URL reaches a build; downloadBuild is the only way to fetch one. RETENTION IS ONE BUILD PER PROJECT: a second build is refused rather than overwriting the first, so use deleteBuild between builds. A build that FAILS removes its own partial directory - refused, failed, or stopped by a fatal error such as the time or memory limit before it passes its last check. Its build_manifest.json, the mark of a complete build, is written only once the build has passed its last check, and taken off first when a build is abandoned, so what is left reads incomplete: getBuild answers complete false, and downloadBuild refuses it. If the removal fails, data.partial_build_removed is false and data.warning says what is left; remove it with deleteBuild. The manifest names nothing of the installation that made the build. FILES: the project\'s style/ and assets/ are copied through the publish allowlist, and each SVG is written as the sanitizer uploadAsset uses leaves it, however it came into the project; one already clean keeps its bytes. A file the allowlist does not permit, a hidden one, one that leads outside the project and an SVG that cannot be cleaned (it does not read as XML, it uses entities its own DTD defines, or nothing of it may be kept) are left out and named in data.skipped_unpublishable, with the reason where it is not the extension. No ZIP is stored - downloadBuild archives the folder on demand. The "space" parameter controls PUBLIC_FOLDER_SPACE - when set (e.g., "web"), all public files go inside {public}/{space}/ creating access URL like http://site.com/web/, and the document root gets its own non-browsable .htaccess since the site is not there. Public and secure folders MUST NOT overlap: neither may contain the other, be the other, or share a root directory - otherwise a deployed build would serve its own secure folder over the web. The built site stores visitor state under the REAL project id, so it shares a browser-storage namespace with the same project served at /p/<projectId>/. Uses a per-project file lock, so two requests at once cannot land two builds; another project builds meanwhile. OAUTH: a build carries the installation\'s entries of the providers the project\'s sign-in routes use (for a route that takes its provider from the address, every offered provider the project has build keys for) at <secure>/data/oauth-providers.json, and the project\'s BUILD keys at <secure>/data/oauth-secrets.json, never its preview keys. Each client id is written as it is; each secret only with include_secrets, else a placeholder: a string with spaces, which no stored secret and no provider\'s secret can be, so the built site reads it as not set - it sends nothing to the provider, answers that the sign-in is not configured and logs the file and the variable to set - while QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET on the server come first, and _CLIENT_SECRET alone fills a secret the build left out. A provider without a secret (a public client) carries none either way. API KEYS: a build carries the project\'s BUILD keys at <secure>/data/api-keys.json, never its preview keys, and only those of the APIs a page\'s data resolver calls with a key: a key no page uses stays in the project. For each of these APIs the file holds the origin of its address (scheme, name and port), the one server the deployed site sends its key to, and the key, only with include_secrets, else a placeholder; it is written even when no key was ever saved. On the server QS_API_<API>_KEY comes first (the API\'s id upper-cased, every run of other characters folded to "_"; two APIs whose ids give one name are read from no variable). It holds the address its key is for, a space, then the key, as one value (https://api.example.com the-key; README.txt gives the line to copy for Apache and for nginx, quotes included), and that key goes there alone, and only while the build wrote the same origin: a site built again for another address, or another site of the same server, never sends it elsewhere (see setApiKey). The answer and build_manifest.json say what the build holds and what the deployed site lacks: secrets_included, the kinds of real key that went in (oauth, api; [] for none), and a build that carries some, or whose files were given some by hand, downloads and deletes only for someone who may set each kind it holds (see downloadBuild and deleteBuild); oauth - providers (carried), missing_build_keys (carried with no build keys), secrets_left_out (whose secret is the placeholder), not_offered (named by a route, not offered by the installation) and address_routes_without_keys; and api_keys - apis (the APIs the pages call with a key), missing (no build key saved), other_address (the one saved is for another address than the API\'s, so it is not carried), left_out (saved, and not asked for) and unsendable (the API\'s address is not https, or does not name one server plainly: the deployed site sends no key to it, unless it runs in development for a plain http one). When a secret was left out, the build\'s README.txt says how to put it in.'
+        'notes' => 'What the build left out, each list empty when there is nothing: skipped_files names each file of the site\'s folders that was not copied, with a reason: type (no type a site publishes), hidden, outside (it leads out of the project) or drawing (an SVG that cannot be cleaned); skipped_unpublishable says the same as texts. cleaned_drawings names the SVG files published without something their file holds. wrong_elements names each page element of a wrong shape: page, component when it is in one (told once, at the first page that places it), element (its address there), fault (node or text: the element is left out; list: the part is read as empty; attribute: it is dropped), part and reason. Compiles JSON templates to PHP using JsonToPhpCompiler and emits a self-contained single-project site: a front controller, the parameters it reads, an .htaccess that funnels requests into it, one in its secure folder that refuses every request, and the small runtime the compiled pages need. Before answering success the command checks that the finished build can actually serve - funnel target, parameters, project data, runtime, menu/footer, every route reachable at the path routing will compute, and the 404 - and DISCARDS the build with a 500 if any of that is missing. Output goes to qs_build/<name>/ inside the project - OUTSIDE its public/, so no URL reaches a build; downloadBuild is the only way to fetch one. RETENTION IS ONE BUILD PER PROJECT: a second build is refused rather than overwriting the first, so use deleteBuild between builds. A build that FAILS removes its own partial directory - refused, failed, or stopped by a fatal error such as the time or memory limit before it passes its last check. Its build_manifest.json, the mark of a complete build, is written only once the build has passed its last check, and taken off first when a build is abandoned, so what is left reads incomplete: getBuild answers complete false, and downloadBuild refuses it. If the removal fails, data.partial_build_removed is false and data.warning says what is left; remove it with deleteBuild. The manifest names nothing of the installation that made the build. FILES: the project\'s style/ and assets/ are copied through the publish allowlist, and each SVG is written as the sanitizer uploadAsset uses leaves it, however it came into the project; one already clean keeps its bytes. A file the allowlist does not permit, a hidden one, one that leads outside the project and an SVG that cannot be cleaned (it does not read as XML, it uses entities its own DTD defines, or nothing of it may be kept) are left out and named in data.skipped_unpublishable, with the reason where it is not the extension. No ZIP is stored - downloadBuild archives the folder on demand. The "space" parameter controls PUBLIC_FOLDER_SPACE - when set (e.g., "web"), all public files go inside {public}/{space}/ creating access URL like http://site.com/web/, and the document root gets its own non-browsable .htaccess since the site is not there. Public and secure folders MUST NOT overlap: neither may contain the other, be the other, or share a root directory - otherwise a deployed build would serve its own secure folder over the web. The built site stores visitor state under the REAL project id, so it shares a browser-storage namespace with the same project served at /p/<projectId>/. Uses a per-project file lock, so two requests at once cannot land two builds; another project builds meanwhile. OAUTH: a build carries the installation\'s entries of the providers the project\'s sign-in routes use (for a route that takes its provider from the address, every offered provider the project has build keys for) at <secure>/data/oauth-providers.json, and the project\'s BUILD keys at <secure>/data/oauth-secrets.json, never its preview keys. Each client id is written as it is; each secret only with include_secrets, else a placeholder: a string with spaces, which no stored secret and no provider\'s secret can be, so the built site reads it as not set - it sends nothing to the provider, answers that the sign-in is not configured and logs the file and the variable to set - while QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET on the server come first, and _CLIENT_SECRET alone fills a secret the build left out. A provider without a secret (a public client) carries none either way. API KEYS: a build carries the project\'s BUILD keys at <secure>/data/api-keys.json, never its preview keys, and only those of the APIs a page\'s data resolver calls with a key: a key no page uses stays in the project. For each of these APIs the file holds the origin of its address (scheme, name and port), the one server the deployed site sends its key to, and the key, only with include_secrets, else a placeholder; it is written even when no key was ever saved. On the server QS_API_<API>_KEY comes first (the API\'s id upper-cased, every run of other characters folded to "_"; two APIs whose ids give one name are read from no variable). It holds the address its key is for, a space, then the key, as one value (https://api.example.com the-key; README.txt gives the line to copy for Apache and for nginx, quotes included), and that key goes there alone, and only while the build wrote the same origin: a site built again for another address, or another site of the same server, never sends it elsewhere (see setApiKey). The answer and build_manifest.json say what the build holds and what the deployed site lacks: secrets_included, the kinds of real key that went in (oauth, api; [] for none), and a build that carries some, or whose files were given some by hand, downloads and deletes only for someone who may set each kind it holds (see downloadBuild and deleteBuild); oauth - providers (carried), missing_build_keys (carried with no build keys), secrets_left_out (whose secret is the placeholder), not_offered (named by a route, not offered by the installation) and address_routes_without_keys; and api_keys - apis (the APIs the pages call with a key), missing (no build key saved), other_address (the one saved is for another address than the API\'s, so it is not carried), left_out (saved, and not asked for) and unsendable (the API\'s address is not https, or does not name one server plainly: the deployed site sends no key to it, unless it runs in development for a plain http one). When a secret was left out, the build\'s README.txt says how to put it in.'
     ],
     
     'getBuild' => [
@@ -913,7 +917,7 @@ $GLOBALS['__help_commands'] = [
             'save' => [
                 'required' => false,
                 'type' => 'boolean',
-                'description' => 'Also write public/sitemap.txt from the current routes plus this configuration',
+                'description' => 'Also write public/sitemap.txt from the current routes plus this configuration. A value that says neither yes nor no is refused.',
                 'example' => true
             ],
             'baseUrl' => [
@@ -941,7 +945,7 @@ $GLOBALS['__help_commands'] = [
         'error_responses' => [
             '400.project.required' => 'called without the /p/<projectId>/ marker',
             '400.validation.missing_field' => 'neither excludedRoutes nor customUrls was provided',
-            '400.validation.invalid_type' => 'excludedRoutes or customUrls is not an array',
+            '400.validation.invalid_type' => 'excludedRoutes or customUrls is not an array, or save says neither yes nor no',
             '403.auth.forbidden' => 'The caller is not granted route.write in this project',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.file_write_failed' => 'could not persist sitemap-config.json',
@@ -1249,7 +1253,8 @@ $GLOBALS['__help_commands'] = [
                 'structure_size' => 1,
                 'node_count' => 2,
                 'created' => false
-            ]
+            ],
+            'note' => 'created is true when this call made the component; a page, the menu and the footer are always there already.'
         ],
         'error_responses' => [
             '400.validation.required' => 'Missing type, name, or structure parameter; or nodeId, when action is delete, insertBefore or insertAfter. Nothing is written.',
@@ -1675,6 +1680,7 @@ $GLOBALS['__help_commands'] = [
             'note' => '200 operation.partial_success: Some files could not be deleted (errors array lists the failures); the rest succeeded.'
         ],
         'error_responses' => [
+            '400.validation.invalid_type' => 'dry_run says neither yes nor no. Nothing is deleted.',
             '500.server.internal_error' => 'PROJECT_PATH or CONFIG not loaded, or glob failure'
         ],
         'notes' => 'Orphan = a `<lang>.json` file present on disk whose base name is NOT in CONFIG[LANGUAGES_SUPPORTED] (excluding default.json, which is always preserved). Safe to run on any project; idempotent (running twice is a no-op).'
@@ -1980,7 +1986,8 @@ $GLOBALS['__help_commands'] = [
                 'path' => '/assets/images/logo.png',
                 'size' => 45678,
                 'mime_type' => 'image/png',
-                'dimensions' => '(when detected; omitted for SVG) 400x120'
+                'dimensions' => '(when detected; omitted for SVG) 400x120',
+                'cleaned' => '(only when an SVG lost something as it was cleaned: an element or an attribute QuickSite does not keep) true'
             ]
         ],
         'error_responses' => [
@@ -3345,7 +3352,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_read_failed' => 'Failed to read structure file.',
             '500.server.file_write_failed' => 'Failed to write structure file.',
             '500.server.internal_error' => 'Invalid JSON in structure file. Failed to encode structure to JSON.',
-            '400.validation.invalid_type' => 'A page name that is neither a string nor a number (a number is read as its string form).',
+            '400.validation.invalid_type' => 'A page name that is neither a string nor a number (a number is read as its string form); or keepTranslationKeys says neither yes nor no.',
             '400.validation.invalid_length' => 'A page name longer than 200 bytes.',
             '400.validation.unsafe_param' => 'A node of the structure about to be written holds an attribute the write gate refuses: a name outside letters, digits, underscore, colon and hyphen, a raw on* handler (use {{call:...}} syntax), a disallowed URL scheme (only http, https, mailto, tel), a data-bind-attr naming an attribute a binding cannot write (an event handler, srcdoc, a name outside those characters, a name starting data-consent-, an iframe\'s src or sandbox, or a meta\'s content or http-equiv), a meta refreshing the page to an address with a disallowed URL scheme (its http-equiv refresh, and the address in its content), two names that differ only in case, or a part of another kind than a page reads (a tag, a textKey or a component that is no text; params, children, data or __enums__ that are no list and no object; a child that is no node; an attribute whose value is a list or an object: reason invalid_type). errors[0] names the node and the attribute, and gives the reason. Nothing is written.'
         ],
@@ -3411,7 +3418,7 @@ $GLOBALS['__help_commands'] = [
             'textValue' => [
                 'required' => false,
                 'type' => 'string',
-                'description' => 'For nodeKind=text + textRaw=true: the literal text, empty when omitted. Stored as the new node\'s textKey = "__RAW__"+textValue (rendered verbatim, no translation lookup).',
+                'description' => 'For nodeKind=text + textRaw=true (a textRaw that says neither yes nor no is refused): the literal text, empty when omitted. Stored as the new node\'s textKey = "__RAW__"+textValue (rendered verbatim, no translation lookup).',
                 'example' => 'Hello world'
             ],
             'textRaw' => [
@@ -3612,7 +3619,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_read_failed' => 'Failed to read structure file.',
             '500.server.file_write_failed' => 'Failed to write structure file; the copies\' words written are put back.',
             '500.server.internal_error' => 'Invalid JSON in structure file. Failed to encode structure to JSON.',
-            '400.validation.invalid_type' => 'A page name that is neither a string nor a number (a number is read as its string form).',
+            '400.validation.invalid_type' => 'A page name that is neither a string nor a number (a number is read as its string form); or copyTranslations says neither yes nor no.',
             '400.validation.invalid_length' => 'A page name longer than 200 bytes.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.',
             '400.validation.unsafe_param' => 'A node of the structure about to be written holds an attribute the write gate refuses: a name outside letters, digits, underscore, colon and hyphen, a raw on* handler (use {{call:...}} syntax), a disallowed URL scheme (only http, https, mailto, tel), a data-bind-attr naming an attribute a binding cannot write (an event handler, srcdoc, a name outside those characters, a name starting data-consent-, an iframe\'s src or sandbox, or a meta\'s content or http-equiv), a meta refreshing the page to an address with a disallowed URL scheme (its http-equiv refresh, and the address in its content), two names that differ only in case, or a part of another kind than a page reads (a tag, a textKey or a component that is no text; params, children, data or __enums__ that are no list and no object; a child that is no node; an attribute whose value is a list or an object: reason invalid_type). errors[0] names the node and the attribute, and gives the reason. Nothing is written.'
@@ -3933,14 +3940,14 @@ $GLOBALS['__help_commands'] = [
         ],
         'error_responses' => [
             '400.api.error.invalid_parameter' => 'One of: type is neither "redirect" nor "internal"; the alias is not alphanumerics, dashes, underscores and slashes; the alias points at itself; or the target is neither an existing route nor a page.',
-            '400.api.error.invalid_request' => 'The request body is not valid JSON.',
+            '400.api.error.invalid_request' => 'The request has no body.',
             '400.api.error.missing_parameter' => 'Missing or invalid "alias" parameter. Missing or invalid "target" parameter.',
-            '409.api.error.conflict' => 'Alias conflicts with existing route. Alias uses a reserved path. Alias already exists. Use deleteAlias first to modify it.',
+            '409.api.error.conflict' => 'The alias is the address of a page (a special page\'s included), which it would hide; or it uses a reserved path; or it already exists: use deleteAlias first to modify it.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.api.error.write_failed' => 'Failed to save aliases.',
             '507.quota.storage_exceeded' => 'The project owner is already over their storage quota and this change makes files larger; a change that keeps their size or shrinks them is accepted. Charged to the owner, so the refusal is generic when the caller is not that owner. Nothing was written.'
         ],
-        'notes' => 'Aliases cannot conflict with existing routes or reserved paths (management, assets, build, init, api). Delete an alias first to modify its target. Stored per project in <secure>/projects/<projectId>/data/aliases.json.'
+        'notes' => 'An alias is looked for before the pages are, so it cannot have a page\'s address, and addRoute makes no page at an alias\'s. An alias under a page (/guides/old) is taken. Nor can it use a reserved path (management, assets, build, init, api). Delete an alias first to modify its target. Stored per project in <secure>/projects/<projectId>/data/aliases.json.'
     ],
     
     'deleteAlias' => [
@@ -3969,7 +3976,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
-            '400.api.error.invalid_request' => 'The request body is not valid JSON.',
+            '400.api.error.invalid_request' => 'The request has no body.',
             '400.api.error.missing_parameter' => 'Missing or invalid "alias" parameter.',
             '404.api.error.not_found' => 'Alias not found (no aliases exist). Alias not found.',
             '500.api.error.write_failed' => 'Failed to save aliases.'
@@ -5220,7 +5227,7 @@ $GLOBALS['__help_commands'] = [
             '400.upload.failed' => 'File upload failed',
             '400.validation.invalid_zip' => 'Invalid or corrupted ZIP',
             '400.validation.invalid_structure' => 'ZIP missing required project files',
-            '400.validation.unsafe_param' => 'An entry in the archive failed a check that refuses the whole archive, so nothing is created. errors[0].file names the entry and errors[0].reason the check: unsafe_path (the name is not a clean relative path), invalid_name (a page or a component whose file names it as no command could, or a route of routes.json that none could have: errors[0].value names the route; or a snippet whose category is none of QuickSite\'s, in errors[0].value; rename it in the project the archive comes from, then export that project again), invalid_type (a snippet\'s id, name or description that is no text, or its structure or translations that is no object: errors[0].value names it), missing_file (the project folder has no config.json), invalid_json (cannot be read, does not parse, or is not a JSON array or object), disallowed_content (the import policy or the content check refused it), invalid_setting (no LANGUAGES_SUPPORTED in config.json, a setting the command that writes it would refuse, or a language this installation\'s list does not hold — errors[0].value names the setting), invalid_storage_item (an item of data/storage.json that addStorageItem would refuse: a key with whitespace or named __proto__, a cookie whose name holds ;, , or = or starts with qs_ or qsp_, an unknown scope or category — errors[0].value names the key), invalid_resolver_delivery (delivery is invalid or set on a sign-in resolver in data/route-resolvers.json — errors[0].value names the route and resolver), invalid_social_value (a value of data/social-preview.json that setSocialPreview would refuse, or a part, a field or a page name it never writes — errors[0].value names it), unsafe_value (an unsafe attribute — errors[0].node and errors[0].attribute name it), invalid_type (a node, or a part of one, of another kind than a page reads), blocked_tag or invalid_component_reference (errors[0].value names the tag or reference).',
+            '400.validation.unsafe_param' => 'An entry in the archive failed a check that refuses the whole archive, so nothing is created. errors[0].file names the entry and errors[0].reason the check: unsafe_path (the name is not a clean relative path), invalid_name (a page or a component whose file names it as no command could, or a route of routes.json that none could have, or two that lead to one page file: a route named as its parent with no page of its own, __name beside :name, two that differ by case alone; or a snippet whose category is none of QuickSite\'s, whose id is not its file\'s name or is another\'s; or an alias createAlias would not have made: errors[0].value names it; rename or delete it in the project the archive comes from, then export that project again), invalid_type (a snippet\'s id, name or description that is no text, or its structure or translations that is no object: errors[0].value names it), missing_file (the project folder has no config.json, or no routes.json while it holds a page that needs an address), invalid_json (cannot be read, does not parse, or is not a JSON array or object), disallowed_content (the import policy or the content check refused it), invalid_setting (no LANGUAGES_SUPPORTED in config.json, a setting the command that writes it would refuse, or a language this installation\'s list does not hold — errors[0].value names the setting), invalid_storage_item (an item of data/storage.json that addStorageItem would refuse: a key with whitespace or named __proto__, a cookie whose name holds ;, , or = or starts with qs_ or qsp_, an unknown scope or category — errors[0].value names the key), invalid_resolver_delivery (delivery is invalid or set on a sign-in resolver in data/route-resolvers.json — errors[0].value names the route and resolver), invalid_social_value (a value of data/social-preview.json that setSocialPreview would refuse, or a part, a field or a page name it never writes — errors[0].value names it), unsafe_value (an unsafe attribute — errors[0].node and errors[0].attribute name it), invalid_type (a node, or a part of one, of another kind than a page reads), blocked_tag or invalid_component_reference (errors[0].value names the tag or reference).',
             '400.validation.incomplete_project' => 'Imported project is incomplete.',
             '400.validation.invalid_format' => 'The name holds a control character.',
             '400.validation.invalid_length' => 'The name has more than 60 characters once trimmed.',
@@ -5288,6 +5295,7 @@ $GLOBALS['__help_commands'] = [
                 'required' => false,
                 'type' => 'integer',
                 'description' => 'Maximum backups to keep (default: 5, 0 = unlimited)',
+                'validation' => 'A whole number from 0, or its digits',
                 'example' => 5
             ]
         ],
@@ -5320,6 +5328,7 @@ $GLOBALS['__help_commands'] = [
             '400.project.mismatch' => 'A name in the request disagreed with the project in the URL',
             '404.project.not_found' => 'Project not found',
             '400.validation.invalid_format' => 'Invalid project name.',
+            '400.validation.invalid_type' => 'max_backups is not a whole number from 0. Nothing is backed up and no older backup is deleted.',
             '500.backup.create_failed' => 'Failed to create backup directory.',
             '500.backup.folder_create_failed' => 'Failed to create backups directory.',
             '500.backup.no_files_copied' => 'No item could be copied. Nothing was kept and no older backup was deleted; the project is untouched (data.project_intact). data.errors says why.',
@@ -6742,10 +6751,12 @@ $GLOBALS['__help_commands'] = [
             '500.server.file_write_failed' => 'The translation file could not be written.',
             '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.required' => 'A route is required for the cookie-policy page.',
+            '400.validation.invalid_type' => 'overwrite or rebuild says neither yes nor no: errors[0].field names it. Nothing was written.',
             '400.route.invalid' => 'Route must have 1-5 segments.',
             '400.route.invalid_segment' => 'A route segment is not a lowercase literal.',
             '400.validation.invalid_format' => 'An item description still kept in the registry itself (an older registry, moved into the words files before the page is built) clashes with the shape of a words file: the message is the clash\'s own words, as setTranslationKeys gives them. Nothing was written.',
             '400.validation.unsafe_param' => 'A block about to be written holds an attribute the write gate refuses (a value the author set elsewhere, such as a provider\'s privacy link with a disallowed URL scheme: only http, https, mailto, tel); errors[0] names the node and the attribute, and gives the reason. Nothing is written.',
+            '409.api.error.conflict' => 'The route does not exist, and an alias has its address, or that of a parent the call would make: it would hide the page. data holds route and alias. Nothing was written. Delete the alias first (deleteAlias), or choose another route.',
             '409.route.exists' => 'The route exists, overwrite is not true, and either its page holds none of this page\'s blocks (an empty page included) or rebuild is asked: re-send with overwrite:true. data holds route, exists, needsConfirm and rebuild (what the confirmation accepts: the blocks added to the page, or the page rebuilt). Nothing was written.',
             '413.validation.size_limit_exceeded' => 'A file this command writes would pass the size cap for its kind (max_file_bytes.<kind> in <secure>/management/config/quota.php; a file already over a lowered cap may still shrink). data names the kind, the file, its size, the cap and the setting. Nothing was written.',
             '500.server.operation_failed' => 'Failed to write the cookie-policy page structure.',
@@ -6871,6 +6882,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid' => 'The id is not a slug: letters, numbers, hyphens and underscores only.',
             '400.validation.required' => 'id or label is missing.',
+            '400.validation.invalid_type' => 'purpose is neither a string nor a number. Nothing was written, and the purpose kept stays.',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
             '400.validation.invalid_format' => 'The label or the purpose clashes with the shape of a words file (a word where a group of words is, or a group where a word is), in the language\'s file or in default.json: the message is the clash\'s own words, as setTranslationKeys gives them, and errors[] and data.collisions name each clash. Nothing was written: the registry and every words file are as they were.',
             '500.server.file_write_failed' => 'A words file could not be written (500 server.internal_error when the words could not be encoded). What the command had written is put back.',
@@ -6943,6 +6955,7 @@ $GLOBALS['__help_commands'] = [
             '500.server.internal_error' => 'The translation file could not be encoded as JSON.',
             '400.validation.invalid' => 'kind must be site, self, third-party or none; or host names no server (a relative address is the site\'s own and takes no declaration); or retention is not a duration. errors[0] names the field. Nothing was written.',
             '400.validation.required' => 'Missing host',
+            '400.validation.invalid_type' => 'name or privacyUrl is neither a string nor a number: errors[0].field names it. Nothing was written, and what was declared stays.',
             '400.validation.unsupported_language' => 'lang is not one of the project\'s languages; errors[0].allowed lists what it takes. Nothing was written.',
             '400.validation.invalid_format' => 'The name clashes with the shape of a words file (a word where a group of words is, or a group where a word is), in the language\'s file or in default.json: the message is the clash\'s own words, as setTranslationKeys gives them, and errors[] and data.collisions name each clash. Nothing was written: the registry and every words file are as they were.',
             '500.server.file_write_failed' => 'A words file could not be written (500 server.internal_error when the words could not be encoded). What the command had written is put back.',
@@ -7068,7 +7081,9 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
+            '409.api.error.conflict' => 'The route does not exist, and an alias has its address, or that of a parent the call would make: it would hide the page. data holds route and alias. Nothing was written. Delete the alias first (deleteAlias), or choose another route.',
             '409.route.exists' => 'The route exists, overwrite is not true, and either its page holds none of this page\'s blocks (an empty page included) or rebuild is asked: re-send with overwrite:true. data holds route, exists, needsConfirm and rebuild (what the confirmation accepts: the blocks added to the page, or the page rebuilt). Nothing was written.',
+            '400.validation.invalid_type' => 'overwrite or rebuild says neither yes nor no: errors[0].field names it. Nothing was written.',
             '400.route.invalid' => 'Route must have 1-5 segments',
             '400.route.invalid_segment' => 'Invalid route segment',
             '400.validation.required' => 'A route is required for the privacy-policy page.',
@@ -7520,7 +7535,7 @@ $GLOBALS['__help_commands'] = [
         'error_responses' => [
             '400.api.error.missing_parameter' => 'endpointId is missing.',
             '400.validation.failed' => 'authToken, headers or testData sent in the address: refused before the command runs, errors[0] is {field, reason: in_query_string}, and the value is repeated nowhere.',
-            '400.api.error.invalid_parameter' => 'Several APIs hold this endpoint id: specify apiId (data.duplicateApis lists them). Or the endpoint\'s method, auth or headers, the headers parameter or authToken break the rule a real call is held to, in which case nothing is sent. Or apiId is no text, or queryParams or pathParams is no object. Or timeout is not a whole number from 1 to 60.',
+            '400.api.error.invalid_parameter' => 'Several APIs hold this endpoint id: specify apiId (data.duplicateApis lists them). Or the endpoint\'s path does not begin with a slash. Or its method, auth or headers, the headers parameter or authToken break the rule a real call is held to, in which case nothing is sent. Or apiId is no text, or queryParams or pathParams is no object. Or timeout is not a whole number from 1 to 60.',
             '400.api.error.no_key' => 'The endpoint asks for an API key, and none can be sent to this address. Nothing was sent. data.reason says why, and the message is the sentence for it. Of the project\'s preview key, when none was typed: missing, left_out, other_origin (it was saved for data.saved_for, and this call goes to data.origin), address_not_https, address_unreadable or unreadable. Of a key typed as authToken: address_changed (it is for data.saved_for, the server of origin or else of the API\'s address, and this call goes to data.origin), address_not_https (plain http is accepted on a development installation) or address_unreadable. See setApiKey.',
             '404.api.error.not_found' => 'Endpoint not found',
             '400.api.error.blocked_url' => 'Endpoint URL blocked by SSRF policy. data.url names it, and nothing is sent.',
@@ -8299,6 +8314,7 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 ]
             ],
             'refusals' => 'A refused command answers with status, code, message and errors: a list, empty when there is nothing to add to the message. Each of its entries is an object. field names the parameter it is about; an entry about a file, a language or a translation key can name it in file, language or path instead. reason says why; where it is absent, the entry\'s other members do (value with expected or allowed, a length with its limit, a suggestion). A command that did only part of its work lists what failed the same way. A refusal at the account door gives each entry field, code and message. The optional data object carries command-specific information.',
+            'request_body' => 'A body that cannot be read runs nothing: 400 request.malformed_body, from every command, help included, before anything is asked of who calls. errors[0] is {field: body, reason}: not_json (text that is neither whole JSON nor a form, one cut on its way included), not_whole (shorter than its Content-Length, or a form of more fields than the server reads) or not_an_object (JSON that names nothing: a number, a text, a yes or a no, a list with something in it). An empty body, {}, [] and null hold no parameter. JSON is read whatever Content-Type the request gives; a form in parts is read on a POST alone.',
             'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the HTTP method to send, even where the server accepts another method. Its endpoint names the address and its category what it is granted by.',
             'paths' => 'A server path in an answer is written the same way on every installation, whatever its folders are named and however it is reached: a file of the project relative to the project (translate/en.json), a file elsewhere in the secure folder as <secure>/…, in the public folder as <public>/…, another file of the installation relative to its top folder; a folder itself is ., <secure> or <public>.',
             'note' => 'For a command with URL parameters, use URL segments (e.g., /getStructure/menu, /validateTranslations/en, /getStyleRule/.btn-primary, /getSiteMap/text); an entry\'s example shows which form it takes. Otherwise send parameters as JSON in the request body. For file uploads, use multipart/form-data encoding. A parameter marked secret is read from the request body alone: sent in the address it is refused, 400 validation.failed (reason in_query_string).',

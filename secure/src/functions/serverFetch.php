@@ -173,6 +173,9 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // Identify which inputs map to path :placeholders so they don't
     // also end up in the body / query string.
     $rawPath = $endpoint['path'] ?? '';
+    if (!qs_api_path_ok($rawPath)) {
+        return _serverFetchRefused("Endpoint @{$endpointRef} not called: its path must begin with a slash.");
+    }
     $pathPlaceholders = [];
     if (preg_match_all('/:([a-zA-Z_][a-zA-Z0-9_]*)/', $rawPath, $matches)) {
         $pathPlaceholders = $matches[1];
@@ -251,6 +254,15 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     }
     $authType = $auth['type'] ?? 'none';
     $apiKey = null;
+
+    // What is the visitor's own, their session's token or their cookies, goes to the API's own server alone, as a key
+    // does (qs_api_key_for()): asked of the finished address, whatever the registry wrote it from.
+    if (in_array($authType, ['bearer', 'basic', 'cookie'], true)) {
+        $own = qs_api_own_origin($endpoint);
+        if ($own === null || qs_url_origin($url) !== $own) {
+            return _serverFetchRefused("Endpoint @{$endpointRef} not called: its finished address is not plainly on the server of its API, and the visitor's credentials go nowhere else. The API's address is a server's (https://api.example.com/v1): with no name and password in it, and no dot after the server's name.");
+        }
+    }
 
     if ($authType === 'apiKey') {
         // The key goes in a request header and nowhere else: refused rather than

@@ -42,7 +42,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_name_in
 require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_project_key_names_in
-require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';    // qs_temp_archive_arm / _send
+require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';    // qs_temp_file_arm, qs_temp_archive_send
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php';      // qs_delete_tree_leads_elsewhere
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
@@ -116,7 +116,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     // shares (tempnam() creates it, readable by its owner only): it holds the project's data,
     // and its build keys when asked. Its name in a download is the export's name. It is
     // armed at once, so it is removed however the request ends — a stream the client cuts
-    // and a fatal error while it is built included (qs_temp_archive_arm()); a saved archive
+    // and a fatal error while it is built included (qs_temp_file_arm()); a saved archive
     // is moved out of the way first.
     $exportStamp = date('Ymd_His');
     $zipFileName = $projectName . '_export_' . $exportStamp . '.zip';
@@ -126,7 +126,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
             ->withMessage('Failed to create ZIP archive');
     }
     $zip = new ZipArchive();
-    qs_temp_archive_arm($zipPath, $zip);
+    qs_temp_file_arm($zipPath, $zip);
     @chmod($zipPath, 0600);
 
     // Create ZIP archive

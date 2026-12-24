@@ -101,12 +101,12 @@ qs_build_sweep_stale_downloads();
 // The temporary archive lives in qs_build/ — the same volume as its source (no
 // cross-device copy), outside public/ (no URL reaches it), and inside the
 // project's own space rather than a shared system temp directory. Armed before it
-// exists, so it is removed however the request ends (qs_temp_archive_arm()), and
+// exists, so it is removed however the request ends (qs_temp_file_arm()), and
 // readable by the server's own user only, as it can hold keys.
 $tmpZip = qs_build_root() . DIRECTORY_SEPARATOR
         . QS_BUILD_DOWNLOAD_TMP_PREFIX . bin2hex(random_bytes(8)) . '.zip';
 $zip = new ZipArchive();
-qs_temp_archive_arm($tmpZip, $zip);
+qs_temp_file_arm($tmpZip, $zip);
 @touch($tmpZip);
 @chmod($tmpZip, 0600);
 

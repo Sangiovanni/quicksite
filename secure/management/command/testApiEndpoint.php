@@ -119,6 +119,10 @@ function __command_testApiEndpoint(#[\SensitiveParameter] array $params = [], ar
     // a test panel, and seeing `:nameContains` in the URL it reports is how the
     // omission surfaces. The names are reported alongside, so the response says
     // it rather than only showing it.
+    if (!qs_api_path_ok($endpoint['path'] ?? null)) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage("Endpoint '$endpointId' is not called: its path must begin with a slash.");
+    }
     $substitution = qs_api_substitute_path(
         (string) ($endpoint['path'] ?? ''),
         $pathParams,

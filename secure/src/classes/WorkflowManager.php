@@ -743,16 +743,24 @@ class WorkflowManager {
      *
      * @param array $workflow The workflow definition
      * @param array $userParams The run's parameters
+     * @param bool $atStart The run has changed nothing yet, so the lists read from the project's data are the
+     *               ones the form showed and a choice is held to them. A later phase and a run taken up again
+     *               read a project the run itself has changed
      * @return array List of ['kind' => 'pre'|'main'|'post', 'workflowId' => string, 'key' => string,
      *               'params' => array, 'requestFrom' => int|null (settleRequests()),
      *               'label'? => string (a repeated entry's item)]
      */
-    public function getWorkflowPhases(array $workflow, array $userParams = []): array {
-        $userParams = qs_workflow_parameters($workflow, $userParams, function () use ($workflow): array {
+    public function getWorkflowPhases(array $workflow, array $userParams = [], bool $atStart = true): array {
+        // The project's data, read once and only when a default or a list needs it.
+        $data = null;
+        $readData = function () use ($workflow, &$data): array {
+            return $data ??= $this->fetchDataRequirements($workflow, []);
+        };
+        $userParams = qs_workflow_parameters($workflow, $userParams, function () use ($workflow, $readData): array {
             // A default that reads the project's data, resolved as the form is given it (the ai-spec-raw arm).
-            $this->resolveParameterDefaults($workflow, $this->fetchDataRequirements($workflow, []));
+            $this->resolveParameterDefaults($workflow, $readData());
             return $workflow['parameters'];
-        });
+        }, $atStart ? $readData : null);
         // A run that takes its steps from a template has no phase until one is chosen, and none at all for a name
         // that is no template (chosenTemplate() refuses it): Fresh Start never runs ahead of steps that do not exist.
         if (is_string($workflow['stepsFrom'] ?? null) && $workflow['stepsFrom'] !== '') {
@@ -1027,11 +1035,12 @@ class WorkflowManager {
      * The run's plan: every phase, each resolved against the project as it is now (resolvePhase()). A
      * later phase is resolved again when the run reaches it, since an earlier one can change what it reads.
      *
+     * @param bool $resumed The run was stopped and is taken up again: it has changed the project already
      * @return array The resolved phases, in order
      */
-    public function planPhases(array $workflow, array $userParams = []): array {
+    public function planPhases(array $workflow, array $userParams = [], bool $resumed = false): array {
         $plan = [];
-        foreach ($this->getWorkflowPhases($workflow, $userParams) as $index => $phase) {
+        foreach ($this->getWorkflowPhases($workflow, $userParams, !$resumed) as $index => $phase) {
             $plan[] = $this->resolvePhaseEntry($phase, $index, []);
         }
         return $plan;
@@ -1053,7 +1062,7 @@ class WorkflowManager {
      *                    when the run has no such phase (and no key was given)
      */
     public function resolvePhase(array $workflow, array $userParams, int $index, array $options = []): ?array {
-        $phases = $this->getWorkflowPhases($workflow, $userParams);
+        $phases = $this->getWorkflowPhases($workflow, $userParams, $index === 0);
         if (array_key_exists('key', $options) && ($phases[$index]['key'] ?? null) !== $options['key']) {
             return ['planChanged' => true];
         }
@@ -1127,6 +1136,10 @@ class WorkflowManager {
      * The commands an AI answered, as a phase's steps: each entry that names a command, with its method,
      * its parameters and the execution options the runner honours; anything else is left out. A step its
      * workflow does not allow never becomes a step: it goes on the list of what was refused (answerRefusal()).
+     * Nor does one whose parameters are there and are no object of them: without them its command would run
+     * on its defaults, which nobody asked for. The steps a stopped run kept come through here too when it is taken
+     * up again: the mark of one kept without its values (`lost`, core/workflow-runner.js) stays on it, so that the
+     * runner does not send it.
      *
      * @return array [the steps, the refusals]
      */
@@ -1148,7 +1161,12 @@ class WorkflowManager {
                     $step[$prop] = $entry[$prop];
                 }
             }
-            $refusal = $this->answerRefusal($step, $workflow);
+            if (($entry['lost'] ?? null) === true) {
+                $step['lost'] = true;
+            }
+            $given = $entry['params'] ?? [];
+            $refusal = $this->answerRefusal($step, $workflow)
+                ?? (!is_array($given) || ($given !== [] && array_is_list($given)) ? ['reason' => 'params', 'command' => $command, 'target' => $command] : null);
             if ($refusal !== null) {
                 $refused[] = $refusal;
                 continue;

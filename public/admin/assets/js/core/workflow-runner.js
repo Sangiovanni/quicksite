@@ -15,16 +15,238 @@
  *   executeSteps(steps, hooks)      a phase's steps, one at a time; what it answers (of the step that stopped it, its command,
  *                           status, code and words) and the hooks are at the function
  *   keepRemainder(run, k, outcome, requests)   what a stopped run did not reach, kept in this browser for this account and
- *                           this project; readKept() and clearKept() read it and forget it
+ *                           this project, without a secret in it; readKept() and clearKept() read it and forget it
+ *   typedAgain(kept, value) a kept rest with the secrets it was kept without put back, value(i, name) being what was typed
+ *                           for step i. A step still short of one is never sent: the run stops there, its reason 'secret'
  *   startAllowance(run)     null when the write rate lets the run start, else {counted, plan} for rateRefusalWords()
  *   fetchPlan(), fetchPhase(), planRun(), countedSteps()   the pieces a page that draws the plan needs
  *
  * run is the page's own object. The runner reads its workflowId, params, label, swaps (the pictures brought in by link, {})
  * and first, the phase it starts at: 0, or a kept rest's own phase. It writes its plan, index and states, which the page gives
  * it empty ([], 0, []).
+ *
+ * shownParams(step) is a step's parameters as a page may draw them. A secret (a key, a password, a token) is neither
+ * drawn nor kept: which parameters carry one is the server's one list, `help`'s `secret` mark, which the page's
+ * configuration holds (QUICKSITE_CONFIG.secretParameters), with the other parameters of those commands (plainParameters).
+ * A command the page's person cannot run, one an AI invented among them, takes nothing the page can judge: its step is
+ * drawn and kept by its name alone, and the run passes over it. shownCommand(step) is that name.
  */
 (function () {
     'use strict';
+
+    /** What a secret reads as where a step is drawn. */
+    var HIDDEN = '••••••';
+    // A text shorter than this cannot be told from a word: a kept request that holds it is kept.
+    var SECRET_TEXT_MIN = 6;
+    var LOST_WORD_MIN = 12;
+    /** What a step is made of. A field beside these, in a step that takes a secret, is one an AI put in the wrong place. */
+    var STEP_FIELDS = ['command', 'name', 'method', 'params', 'abortOnFail', 'retryOn', 'maxRetries', 'retryDelayMs', 'typeAgain', 'lost'];
+    /** The parameters of those commands that hold a list and no secret; in any other, a list is a value in the wrong place. */
+    var PLAIN_LISTS = ['queryParams', 'pathParams'];
+
+    /**
+     * What is kept and drawn of a plain parameter's text, null when it is of no shape the parameter takes: `origin` is an
+     * address up to its server, and any other is an id, a word or a number, with no white space and no colon in it.
+     */
+    function _plain(name, value) {
+        var text = String(value);
+        if (name === 'origin' && !/\s/.test(text)) {
+            var server = /^https?:\/\/[^\/?#@]+/i.exec(text);
+            return server ? server[0] : null;
+        }
+        return /^[^\s:]{0,200}$/.test(text) ? value : null;
+    }
+
+    /** Every text and number a value holds, however deep, as texts. */
+    function _texts(value) {
+        if (value === null || value === undefined) return [];
+        if (typeof value !== 'object') return [String(value)];
+        return Object.values(value).reduce(function (all, part) { return all.concat(_texts(part)); }, []);
+    }
+
+    /** Every name a value holds its parts under, however deep: a key can be typed as one. */
+    function _names(value) {
+        if (value === null || typeof value !== 'object') return [];
+        return (Array.isArray(value) ? [] : Object.keys(value)).concat(Object.values(value).reduce(function (all, part) { return all.concat(_names(part)); }, []));
+    }
+
+    /** The long words of some texts: what may be a key among them. */
+    function _longWords(texts) {
+        return texts.reduce(function (all, text) { return all.concat(text.split(/[^A-Za-z0-9_.-]+/)); }, [])
+            .filter(function (word) { return word.length >= LOST_WORD_MIN; });
+    }
+
+    /**
+     * A step of a command that takes a secret, taken apart; null for any other step. CLOSED BY DEFAULT: an AI writes steps,
+     * and one it wrote wrong is the very one that stops a run. So only what the server's lists know and do not call a
+     * secret is `plain`; `secrets` are the listed ones it has; anything else in it, whatever its name or its place, is
+     * `lost`: neither kept nor drawn, nor asked for again. The command's name is read loosely (a blank, another case, a
+     * path before it), since a browser and a server may still run it. A page without the lists knows no parameter.
+     *
+     * `here`: the step is one of the project and the account this page is of, whose commands it knows. One that is none of
+     * them cannot run, and nothing says what it carries, so all it carries is `lost`.
+     */
+    function _takenApart(step, here) {
+        var config = window.QUICKSITE_CONFIG || {};
+        var lists = config.secretParameters;
+        var named = String((step && (step.command || step.name)) || '');
+        var flat = named.toLowerCase().replace(/[^a-z0-9]/g, '');
+        var command = !lists ? named : Object.keys(lists).filter(function (name) { return flat.indexOf(name.toLowerCase()) !== -1; })[0];
+        var unknown = command === undefined && here && _cannotRun(named);
+        if (command === undefined && !unknown) return null;
+        var object = step.params !== null && typeof step.params === 'object' && !Array.isArray(step.params);
+        var params = object ? step.params : {};
+        var secret = unknown ? [] : lists ? lists[command] : Object.keys(params);
+        var known = unknown ? [] : (config.plainParameters || {})[command] || [];
+        var words = named.split(/[^A-Za-z0-9_]+/).filter(Boolean);
+        var apart = { command: unknown ? words[0] || '' : command, unknown: !!unknown, plain: {}, secrets: [],
+            // What stands in the command beside its name is in the wrong place too.
+            lost: (object ? [] : _texts(step.params).concat(_names(step.params))).concat(unknown ? words.slice(1)
+                : words.join(' ').toLowerCase().replace(command.toLowerCase(), '').split(' ').filter(Boolean)) };
+        Object.keys(params).forEach(function (name) {
+            var value = params[name];
+            var listed = secret.indexOf(name) !== -1 || known.indexOf(name) !== -1;
+            if (listed && _texts(value).concat(_names(value)).join('') === '') apart.plain[name] = value;
+            else if (secret.indexOf(name) !== -1) apart.secrets.push(name);
+            else if (listed && PLAIN_LISTS.indexOf(name) !== -1) apart.plain[name] = value;
+            else if (listed && typeof value !== 'object' && _plain(name, value) !== null) apart.plain[name] = _plain(name, value);
+            else apart.lost = apart.lost.concat(_texts(value), _names(value), name);
+        });
+        Object.keys(step).forEach(function (field) {
+            if (STEP_FIELDS.indexOf(field) === -1) apart.lost = apart.lost.concat(_texts(step[field]), _names(step[field]));
+        });
+        // An HTTP method is a short word.
+        if (step.method !== undefined && !/^[A-Za-z]{3,7}$/.test(String(step.method))) apart.lost = apart.lost.concat(_texts(step.method));
+        return apart;
+    }
+
+    /**
+     * Whether this page's person cannot run a command: the list QuickSiteAdmin.canRun() reads, the name read loosely (a path
+     * around it). A page without the list says no.
+     */
+    function _cannotRun(command) {
+        var commands = ((window.QUICKSITE_CONFIG || {}).access || {}).commands;
+        return Array.isArray(commands) && commands.length > 0 && !command.split('/').some(function (part) { return commands.indexOf(part.trim()) !== -1; });
+    }
+
+    function shownParams(step) {
+        var apart = _takenApart(step, true);
+        if (!apart) return Object.assign({}, step.params);
+        var shown = Object.assign({}, apart.plain);
+        apart.secrets.forEach(function (name) { shown[name] = HIDDEN; });
+        if (apart.lost.length > 0) shown['…'] = HIDDEN;
+        return shown;
+    }
+
+    /** A step's command as a page may draw it: its name alone, where something stands beside it. */
+    function shownCommand(step) {
+        var apart = _takenApart(step, true);
+        return apart ? apart.command : String(step.command || step.name || '');
+    }
+
+    /**
+     * A step without its secrets, each named in typeAgain: {name, text}, text false for one typed as JSON. One that held
+     * something no list knows is marked `lost`: it cannot be taken up again, and the run stops before it.
+     */
+    function _withoutSecrets(step, here) {
+        var apart = _takenApart(step, here);
+        if (!apart) return step;
+        var kept = { command: apart.command, params: apart.plain };
+        if (/^[A-Za-z]{3,7}$/.test(String(step.method))) kept.method = step.method;
+        if (step.abortOnFail === true) kept.abortOnFail = true;
+        ['maxRetries', 'retryDelayMs'].forEach(function (field) { if (typeof step[field] === 'number') kept[field] = step[field]; });
+        if (Array.isArray(step.retryOn)) kept.retryOn = step.retryOn.filter(function (status) { return typeof status === 'number'; });
+        var secret = ((window.QUICKSITE_CONFIG || {}).secretParameters || {})[apart.command] || [];
+        kept.typeAgain = (Array.isArray(step.typeAgain) ? step.typeAgain : []).filter(function (field) {
+            return field && secret.indexOf(field.name) !== -1 && apart.secrets.indexOf(field.name) === -1;
+        }).map(function (field) {
+            return { name: field.name, text: field.text !== false };
+        }).concat(apart.secrets.map(function (name) {
+            return { name: name, text: typeof step.params[name] !== 'object' };
+        }));
+        if (apart.lost.length > 0 || step.lost === true) kept.lost = true;
+        return kept;
+    }
+
+    /**
+     * The texts of a step that must stand nowhere else: `sure`, its secrets, whole, and each long word a secret's command holds
+     * in the wrong place; `maybe`, each long word that may be a key or any word: a part of a secret (a key after its scheme), a
+     * name in one, and what a command nobody can run holds.
+     */
+    function _secretTexts(step, here) {
+        var apart = _takenApart(step, here);
+        if (!apart) return { sure: [], maybe: [] };
+        var whole = apart.secrets.reduce(function (all, name) { return all.concat(_texts(step.params[name])); }, []);
+        var names = apart.secrets.reduce(function (all, name) { return all.concat(_names(step.params[name])); }, []);
+        var lost = _longWords(apart.lost);
+        return {
+            sure: whole.filter(function (text) { return text.length >= SECRET_TEXT_MIN; }).concat(apart.unknown ? [] : lost),
+            maybe: _longWords(whole.concat(names)).concat(lost)
+        };
+    }
+
+    /** Whether a value holds one of the texts given, however deep. */
+    function _holds(value, texts) {
+        return _texts(value).some(function (held) {
+            return texts.some(function (text) { return held.indexOf(text) !== -1; });
+        });
+    }
+
+    /**
+     * A rest as it is kept: its steps without their secrets, and without a request that repeats one of them or one of
+     * `ran`, the steps already done (a person who asks an AI to save a key writes it in the request). Null when a
+     * parameter of the run is itself one: without it the later phases would be planned on its default, so nothing is kept.
+     * A word that may be one costs a request, never the rest.
+     */
+    function _keptWithoutSecrets(kept, ran, here) {
+        var steps = Array.isArray(kept.steps) ? kept.steps : [];
+        var texts = steps.concat(ran).map(function (step) { return _secretTexts(step, here); });
+        var all = function (kind) { return texts.reduce(function (list, one) { return list.concat(one[kind]); }, []); };
+        if (_holds(kept.params, all('sure'))) return null;
+        var any = all('sure').concat(all('maybe'));
+        return Object.assign({}, kept, {
+            requests: Object.fromEntries(Object.entries(kept.requests || {}).filter(function (entry) { return !_holds(entry[1], any); })),
+            steps: steps.length > 0 ? steps.map(function (step) { return _withoutSecrets(step, here); }) : null
+        });
+    }
+
+    /** Where an account's kept steps for a project live in the browser. */
+    function _restName(project) {
+        var base = (window.QuickSiteStorageKeys || {}).aiKeptSteps;
+        var api = window.QuickSiteAPI;
+        var account = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate().account : '';
+        return base && account && project ? base + ':' + account + ':' + project : null;
+    }
+
+    /** Whether a project is the one this page is of: the commands the page knows are those its person may run there. */
+    function _isHere(project) {
+        return !!project && project === (window.QUICKSITE_CONFIG || {}).currentProject;
+    }
+
+    /** The rest kept under a name, or null. One that still holds a secret, kept by an earlier version, is written again without. */
+    function _readRest(name) {
+        var text = localStorage.getItem(name);
+        var kept = JSON.parse(text || 'null');
+        if (!kept || typeof kept.workflowId !== 'string' || typeof kept.phase !== 'number') return null;
+        var clean = _keptWithoutSecrets(kept, [], name === _restName((window.QUICKSITE_CONFIG || {}).currentProject));
+        if (!clean) localStorage.removeItem(name);
+        else if (JSON.stringify(clean) !== text) localStorage.setItem(name, JSON.stringify(clean));
+        return clean;
+    }
+
+    // Every rest this browser keeps, of any account and any project, is read once a page; one nothing can read is taken away.
+    (function () {
+        var base = (window.QuickSiteStorageKeys || {}).aiKeptSteps;
+        if (!base || !(window.QUICKSITE_CONFIG || {}).secretParameters) return;
+        try {
+            Object.keys(localStorage).forEach(function (name) {
+                if (name.indexOf(base + ':') !== 0) return;
+                var rest = null;
+                try { rest = _readRest(name); } catch (_e) { /* no rest */ }
+                if (!rest) localStorage.removeItem(name);
+            });
+        } catch (_e) { /* storage unavailable: nothing is kept in it */ }
+    }());
 
     function forProject(project, _t) {
         if (typeof project !== 'string' || !project) throw new Error('A workflow needs a project');
@@ -118,8 +340,9 @@
          * stoppedAt is the first step not done (-1 when every step ran), reason 'rate' (the allowance), 'parts' (a run in
          * parts), 'abort' (a failing step marked abortOnFail: command names it, and status, code and error are its answer's
          * HTTP status, its code and its words; when no answer came, status is 0, code is api.js's own, client.network_error,
-         * and the step may have been done all the same. A page decides on status and code; error is only shown) or 'user' (the parts offer declined, or stopped() answered
-         * true); ran[i] is true for a step that succeeded.
+         * and the step may have been done all the same. A page decides on status and code; error is only shown), 'secret' (a
+         * step kept without its secret, which nobody typed again: command names it, error says so) or 'user' (the parts offer
+         * declined, or stopped() answered true); ran[i] is true for a step that succeeded.
          *
          * hooks, each optional: status(message, kind) a sentence to show, kind 'warning' when it refuses the phase;
          * confirm(message, options) asks whether to run it in parts (none: no); prepare() before the first step;
@@ -175,6 +398,28 @@
                 }
                 opts.progress(j, steps.length);
                 var update = opts.update.bind(null, j);
+                if (steps[j].lost && noCommand(steps[j])) {
+                    // It would fail, here as in a run nothing stopped: it is not sent, and the others go on.
+                    out.fail++;
+                    update('error', lostWords(steps[j]));
+                    if (steps[j].abortOnFail !== true) continue;
+                    out.stoppedAt = j;
+                    out.reason = 'abort';
+                    out.command = steps[j].command;
+                    out.status = 0;
+                    out.code = '';
+                    out.error = lostWords(steps[j]);
+                    break;
+                }
+                if ((steps[j].typeAgain || []).length > 0 || steps[j].lost) {
+                    out.stoppedAt = j;
+                    out.reason = 'secret';
+                    out.command = steps[j].command || steps[j].name || '';
+                    out.error = steps[j].lost ? lostWords(steps[j])
+                        : _t('workflowsStepWaitsSecret', { command: out.command, name: steps[j].typeAgain[0].name });
+                    update('error', out.error);
+                    break;
+                }
                 update('running');
                 var result;
                 try {
@@ -363,6 +608,7 @@
             var keptSteps = resume && resume.steps;
             var plan = await workflowRequest(run.workflowId, {
                 params: run.params,
+                resumed: resume ? true : undefined,
                 keptCommands: keptSteps ? keptSteps.map(function (step) { return step.command || step.name; }) : undefined
             });
             run.plan = Array.isArray(plan.phases) ? plan.phases : [];
@@ -415,7 +661,8 @@
             var steps = outcome.resolved ? (outcome.phase.steps || []).slice(outcome.from) : [];
             var resumeAt = steps.length > 0 ? k : (outcome.resolved ? k + 1 : k);
             if (resumeAt < run.plan.length) {
-                _writeKept({
+                var planned = run.plan.reduce(function (all, phase) { return all.concat(phase.steps || []); }, outcome.phase.steps || []);
+                _writeKept(_keptWithoutSecrets({
                     workflowId: run.workflowId,
                     label: run.label,
                     params: run.params,
@@ -427,36 +674,56 @@
                     effects: steps.length > 0 ? (outcome.phase.effects || []).slice(outcome.from) : null,
                     later: run.plan.slice(resumeAt + 1).map(function (p) { return p.title; }),
                     swaps: run.swaps
-                });
+                }, planned, _isHere(project)));
             }
             return steps;
         }
 
+        /** Whether a kept step marked `lost` is one of a command its person cannot run here. */
+        function noCommand(step) {
+            return _isHere(project) && _cannotRun(String(step.command || ''));
+        }
+
+        /** Why a kept step marked `lost` is not taken up again. */
+        function lostWords(step) {
+            return _t(noCommand(step) ? 'workflowsStepNoCommand' : 'workflowsStepLost', { command: String(step.command || step.name || '') });
+        }
+
         /** Where this account's kept steps for this project live in the browser. */
         function _keptKey() {
-            var base = (window.QuickSiteStorageKeys || {}).aiKeptSteps;
-            var account = (api && typeof api.getWriteRate === 'function') ? api.getWriteRate().account : '';
-            return base && account && project ? base + ':' + account + ':' + project : null;
+            return _restName(project);
         }
 
         /**
          * The kept rest ({workflowId, label, params, requests, phase, phaseTitle, steps, effects, later,
-         * swaps, savedAt}), or null.
+         * swaps, savedAt}), or null. A step kept without a secret says which in its typeAgain (typedAgain()).
          */
         function _readKept() {
             var key = _keptKey();
             if (!key) return null;
             try {
-                var kept = JSON.parse(localStorage.getItem(key) || 'null');
-                return kept && typeof kept.workflowId === 'string' && typeof kept.phase === 'number' ? kept : null;
+                return _readRest(key);
             } catch (_e) {
                 return null;
             }
         }
 
+        /** A kept rest with the secrets typed again: value(i, name) answers what was typed for step i, undefined for nothing. */
+        function typedAgain(kept, value) {
+            return Object.assign({}, kept, { steps: kept.steps && kept.steps.map(function (step, i) {
+                var params = Object.assign({}, step.params);
+                var missing = (step.typeAgain || []).filter(function (field) {
+                    var typed = value(i, field.name);
+                    if (typed !== undefined) params[field.name] = typed;
+                    return typed === undefined;
+                });
+                return Object.assign({}, step, { params: params, typeAgain: missing });
+            }) });
+        }
+
         function _writeKept(kept) {
             var key = _keptKey();
-            if (!key) return;
+            if (!key || !kept) return;
             try {
                 localStorage.setItem(key, JSON.stringify(Object.assign({ savedAt: Date.now() }, kept)));
             } catch (_e) { /* storage unavailable: the rest is not kept */ }
@@ -469,8 +736,8 @@
         }
 
         return { prepare, runPhases, executeSteps, fetchPlan, fetchPhase, keepRemainder,
-            readKept: _readKept, clearKept: _clearKept, startAllowance, planRun: _planRun, countedSteps: _countedSteps, rateRefusalWords: _rateRefusalWords };
+            readKept: _readKept, clearKept: _clearKept, typedAgain, lostWords, startAllowance, planRun: _planRun, countedSteps: _countedSteps, rateRefusalWords: _rateRefusalWords };
     }
 
-    window.QSWorkflowRunner = { forProject };
+    window.QSWorkflowRunner = { forProject, shownParams, shownCommand };
 }());

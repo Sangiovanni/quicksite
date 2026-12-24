@@ -44,7 +44,7 @@ function __command_deletePageEvent(array $params = [], array $urlParams = []): A
         return $refusal;
     }
     
-    $pageName = $params['pageName'];
+    $pageName = (string) $params['pageName'];
     $event = $params['event'];
     $index = (int)$params['index'];
     
@@ -58,6 +58,8 @@ function __command_deletePageEvent(array $params = [], array $urlParams = []): A
     
     $content = @file_get_contents($eventsFile);
     $allEvents = json_decode($content, true) ?: [];
+    // An event is kept under its page's own name; one an older version kept under a name with a slash too many goes by that one.
+    $pageName = isset($allEvents[$pageName]) ? $pageName : qs_page_key($pageName);
     
     // Check page and event exist
     if (!isset($allEvents[$pageName][$event]) || !is_array($allEvents[$pageName][$event])) {

@@ -55,6 +55,9 @@
      */
     var includeSecrets = false;
 
+    /** What the build made from here last did with the project's files and pages (its answer), told until the page is left. */
+    var lastBuilt = null;
+
     /** The box's explanation, which names the build's secure folder: rewritten when that name changes. */
     var secretsHint = null;
 
@@ -152,6 +155,37 @@
         if (lines.length) lines.unshift(QSPanelWords.t('builds.apiKeysIntro'));
         return _renderGaps(QSPanelWords.t('builds.apiKeysTitle'), lines, 'listApiEndpoints',
             onThePage.length ? CFG.apisPageUrl : '', QSPanelWords.t('builds.apisLink'));
+    }
+
+    /** A warning with a list under it: each row what it is about, then why. Null for no row. */
+    function _renderRows(kind, title, bodyText, rows) {
+        if (!rows.length) return null;
+        var box = _renderAlert(kind, title, bodyText);
+        box.appendChild(el('ul', { class: 'builds-alert__list', tabindex: '0', 'aria-label': title }, rows.map(function (row) {
+            return el('li', {}, [el('strong', { text: row[0] })].concat(row[1] ? [QSPanelWords.t('common.join.colon') + ' ' + row[1]] : []));
+        })));
+        return box;
+    }
+
+    /**
+     * What a build left out of the site or changed on its way, from the answer of the one just made: the files no site
+     * publishes, the drawings that lost something as they were cleaned, the page elements of a wrong shape. Nothing for
+     * a build that did none of it.
+     */
+    function _renderLeftOut(answer) {
+        var files = (answer.skipped_files || []).map(function (skipped) {
+            return [skipped.file, QSPanelWords.t('builds.skippedReason.' + skipped.reason)];
+        });
+        var drawings = (answer.cleaned_drawings || []).map(function (file) { return [file, '']; });
+        var elements = (answer.wrong_elements || []).map(function (wrong) {
+            return [QSPanelWords.t(wrong.component ? 'builds.wrongInComponent' : 'builds.wrongInPage', wrong),
+                QSPanelWords.t('builds.wrongFault.' + wrong.fault, { part: wrong.part })];
+        });
+        return [
+            _renderRows('warning', QSPanelWords.count('builds.skipped', files.length), null, files),
+            _renderRows('warning', QSPanelWords.count('builds.wrong', elements.length), QSPanelWords.t('builds.wrongBody'), elements),
+            _renderRows('info', QSPanelWords.count('builds.cleaned', drawings.length), QSPanelWords.t('builds.cleanedBody'), drawings)
+        ];
     }
 
     /** Kinds of secret as a sentence names them (builds.secretKinds.oauth, .api). */
@@ -388,6 +422,8 @@
         var apiKeyGaps = _renderApiKeyGaps(b.api_keys, b.secure);
         if (apiKeyGaps) nodes.push(apiKeyGaps);
 
+        if (lastBuilt && lastBuilt.build_name === b.name) nodes = nodes.concat(_renderLeftOut(lastBuilt));
+
         nodes.push(_renderFacts(b));
 
         // A build that holds secrets this role may not set is out of its reach: say so
@@ -493,6 +529,7 @@
             toast(QSPanelWords.t('builds.builtMsg'), 'success');
             // The next build starts from the safe default again.
             includeSecrets = false;
+            lastBuilt = (res.data && res.data.data) || null;
             await loadBuild();
             await loadSpace(true);
             return;

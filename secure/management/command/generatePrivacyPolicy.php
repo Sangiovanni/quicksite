@@ -50,7 +50,8 @@ if ($valid['error']) {
     ApiResponse::create(400, $valid['error']['code'])->withMessage($valid['error']['message'])->send();
 }
 
-$done = privacyPolicyGenerate($valid['segments'], !empty($params['overwrite']), !empty($params['rebuild']));
+qs_param_type_refusal($params, [], [], ['overwrite', 'rebuild'])?->send();
+$done = privacyPolicyGenerate($valid['segments'], qs_param_yes($params, 'overwrite'), qs_param_yes($params, 'rebuild'));
 if ($done['refused'] !== null) {
     ApiResponse::create(409, $done['refused']['code'])
         ->withMessage($done['refused']['message'])

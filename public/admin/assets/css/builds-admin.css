@@ -103,6 +103,15 @@
     margin: 0;
 }
 
+/* The files or the elements a build left out: a long list scrolls in its own box. */
+.builds-alert__list {
+    margin: 6px 0 0;
+    padding-left: 20px;
+    max-height: 12rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
 /* The way to the OAuth providers page, inside a warning: a chip of its own, light on the dark
    surface, so it reads on the warning's tint whatever the browser does with a visited link. */
 .builds-alert__link,

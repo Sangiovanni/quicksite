@@ -27,6 +27,11 @@
     ],
     "dataRequirements": [
         {
+            "id": "aliases",
+            "command": "listAliases",
+            "extract": "data.aliases"
+        },
+        {
             "id": "routes",
             "command": "getRoutes",
             "extract": "data.root_routes"
@@ -48,6 +53,14 @@
         }
     ],
     "steps": [
+        {
+            "comment": "=== 0. DELETE ALIASES, before the routes, whose deletion takes away those that lead to them: one left would keep its address, and no page can be made there ===",
+            "forEach": "aliases",
+            "command": "deleteAlias",
+            "params": {
+                "alias": "{{$value.alias}}"
+            }
+        },
         {
             "comment": "=== 1. DELETE ROUTES (except home and 404) ===",
             "forEach": "routes",
