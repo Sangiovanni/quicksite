@@ -18,8 +18,8 @@
  * so a download can never be stale against the build it claims to be. What a
  * build holds (manifest, sizes, file listing) is getBuild's answer.
  *
- * A build made with include_oauth_secrets holds the project's real client
- * secrets, so it goes only to a role that may set the project's OAuth keys.
+ * A build made with include_secrets holds the project's real keys, so it goes
+ * only to somebody who may set each kind of key it holds.
  */
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';
@@ -82,27 +82,34 @@ if (!qs_build_is_complete($buildName)) {
 
 $buildFolder = qs_build_path($buildName);
 
-// A build made with include_oauth_secrets holds the project's real client secrets:
-// it goes only to someone who may set the project's OAuth keys, the rule that lets a
-// caller ask for one (build.php).
-if (qs_build_holds_secrets($buildName) && !qs_caller_may_set_oauth_keys()) {
-    ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('This build carries the project\'s OAuth secrets: only someone who may set the project\'s OAuth keys may download it')
-        ->withData(['command' => 'downloadBuild', 'build' => $buildName])
-        ->send();
-}
+// A build made with include_secrets holds the project's real keys: it goes only to
+// someone who may set each kind it holds, the rule that lets a caller ask for one
+// (build.php).
+$refuseKinds = static function (array $held) use ($buildName): void {
+    $beyond = qs_key_kinds_not_callers($held);
+    if ($beyond !== []) {
+        ApiResponse::create(403, 'auth.forbidden')
+            ->withMessage('This build carries the project\'s real ' . qs_key_kinds_named($beyond) . ': only someone who may set them may download it')
+            ->withData(['command' => 'downloadBuild', 'build' => $buildName, 'kinds' => $beyond])
+            ->send();
+    }
+};
+$refuseKinds(qs_build_secret_kinds($buildName));
 
 qs_build_sweep_stale_downloads();
 
 // The temporary archive lives in qs_build/ — the same volume as its source (no
 // cross-device copy), outside public/ (no URL reaches it), and inside the
 // project's own space rather than a shared system temp directory. Armed before it
-// exists, so it is removed however the request ends (qs_temp_archive_arm()).
+// exists, so it is removed however the request ends (qs_temp_archive_arm()), and
+// readable by the server's own user only, as it can hold keys.
 $tmpZip = qs_build_root() . DIRECTORY_SEPARATOR
         . QS_BUILD_DOWNLOAD_TMP_PREFIX . bin2hex(random_bytes(8)) . '.zip';
-qs_temp_archive_arm($tmpZip);
-
 $zip = new ZipArchive();
+qs_temp_archive_arm($tmpZip, $zip);
+@touch($tmpZip);
+@chmod($tmpZip, 0600);
+
 if ($zip->open($tmpZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage('Failed to create the download archive')
@@ -129,6 +136,12 @@ if (!$zip->close() || !is_file($tmpZip)) {
         ->withData(['build' => $buildName])
         ->send();
 }
+
+@chmod($tmpZip, 0600);
+
+// Asked again of the archive itself, now that it is closed: while it was made, a key can have been written
+// into the build's folder, or the build made again under its name.
+$refuseKinds(qs_key_kinds_in_archive($tmpZip));
 
 // The name comes from a directory listing, not from request input, so `build`'s
 // own charset validation is not in force on it — a directory created out of band

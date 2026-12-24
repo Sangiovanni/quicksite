@@ -261,10 +261,10 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             ->withData(['error' => $extractResult['error']]);
     }
 
-    // An OAuth key file the archive carried is written at the default mode: it is made
-    // readable by the server's own user only, as its writer leaves it.
-    require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
-    qs_oauth_keys_protect($projectPath);
+    // The key files the archive carried are written at the default mode: they are made
+    // readable by the server's own user only, as their writer leaves them.
+    require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php';
+    qs_project_key_files_protect($projectPath);
 
     // Rebuild PHP files from JSON (secure approach)
     $rebuildResult = rebuildPhpFromJson($projectPath);

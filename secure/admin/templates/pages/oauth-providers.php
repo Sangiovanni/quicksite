@@ -8,7 +8,8 @@
  *
  * Lean PHP shell — header, toolbar, container, strings, script include. The provider cards, the
  * how-to and the key forms are rendered by oauth-providers.js (calls listOAuthProviders /
- * setOAuthCredentials), with createElement + named _render* helpers.
+ * setOAuthCredentials), with createElement + named _render* helpers. The forms are
+ * js/core/project-keys.js', which the APIs page draws too.
  */
 
 $baseUrl = rtrim(BASE_URL, '/');
@@ -16,6 +17,7 @@ $baseUrl = rtrim(BASE_URL, '/');
 
 <?php // The page's words, oauth-providers.js reading each by its key's whole path; `common` comes with every page. ?>
 <?= __adminWords(['oauthProviders']) ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/project-keys.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/project-keys.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/oauth-providers.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/oauth-providers.js') ?>"></script>
 
 <div class="admin-page-header">

@@ -26,6 +26,8 @@ $baseUrl = rtrim(BASE_URL, '/');
     'preview.workflowsStepFailedAfterRetries', 'preview.workflowsStepMissingCommand']) ?>
 <?php // The route tree, the flags and the coverage badges of the sitemap card, shared with the Sitemap page. ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/core/sitemap-tree.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/sitemap-tree.js') ?>"></script>
+<?php // Who may ask an export for the project's keys, and touch a build that holds them (QSProjectKeys), shared with the Builds page. ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/project-keys.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/project-keys.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/new-project.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/new-project.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/dashboard-memberships.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/dashboard-memberships.js') ?>"></script>
@@ -428,9 +430,9 @@ if (isset($_GET['denied'])): ?>
     </div>
 </div>
 
-<!-- Export project: the archive carries the project's OAuth keys only when its box is ticked, and then the build keys
-     alone. Shown in the panel's one modal (dashboard.js, QuickSiteUtils.openModal); hidden here until it opens, its ×
-     at the top right. -->
+<!-- Export project: the archive carries the project's keys, its sign-in's and its APIs', only when its box is ticked, and
+     then the build keys alone. The box is for whoever may set one of the two kinds. Shown in the panel's one modal
+     (dashboard.js, QuickSiteUtils.openModal); hidden here until it opens, its × at the top right. -->
 <div id="modal-export-project" class="admin-modal__content" role="dialog" aria-modal="true" aria-labelledby="modal-export-project-title" hidden>
     <div class="admin-modal__header">
         <h3 class="admin-modal__title" id="modal-export-project-title"><?= adminEscape(__admin('dashboard.projects.exportTitle')) ?></h3>
@@ -440,7 +442,7 @@ if (isset($_GET['denied'])): ?>
         <div class="admin-form-group">
             <?= adminEscape(__admin('dashboard.projects.exportFrom')) ?><?= adminEscape(__admin('common.join.colon')) ?> <strong id="export-source-name"></strong>
         </div>
-        <div class="admin-alert admin-alert--warning">
+        <div class="admin-alert admin-alert--warning"<?= adminRequires('setOAuthCredentials|setApiKey') ?>>
             <label class="admin-checkbox">
                 <input type="checkbox" id="export-include-secrets" />
                 <strong>

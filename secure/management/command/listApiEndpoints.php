@@ -14,10 +14,16 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * 
  * Returns all registered API endpoints, grouped by API.
  * If apiId is provided, only returns endpoints for that API.
+ *
+ * Each API carries `keys`: whether a call to it sends an API key, and which of the
+ * project's keys are saved for it and for which server (qs_api_keys_state()). Never a
+ * key. The build key's state is told only to somebody who may set the project's API
+ * keys, which `can_set_keys` says of this caller.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
 
 /**
  * Command function for internal execution
@@ -46,6 +52,8 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
     }
     
     // Build response
+    $keys = qs_api_keys_read();
+    $keySets = qs_caller_api_key_sets();
     $apiList = [];
     $totalEndpoints = 0;
     $endpointsByMethod = [
@@ -93,6 +101,7 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
             'description' => $api['description'] ?? null,
             'baseUrl' => $api['baseUrl'],
             'auth' => $api['auth'] ?? ['type' => 'none'],
+            'keys' => qs_api_keys_state((string) $aid, $api, $keys, $keySets),
             'endpointCount' => count($api['endpoints']),
             'endpoints' => $endpointList,
             'created' => $api['created'] ?? null,
@@ -111,7 +120,8 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
             'apis' => $apiList,
             'apiCount' => count($apiList),
             'totalEndpoints' => $totalEndpoints,
-            'byMethod' => $endpointsByMethod
+            'byMethod' => $endpointsByMethod,
+            'can_set_keys' => qs_caller_may_set_api_keys()
         ]);
 }
 

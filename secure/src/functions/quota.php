@@ -138,7 +138,7 @@ const QS_WRITE_RATE_WAIT_DEFAULT = 60;
  *
  * @return array{max_total_bytes:int, rate_max_uploads:int, rate_period:int,
  *               max_file_bytes:array<string,int>, write_rate:list<array{max_commands:int, period_seconds:int}>,
- *               write_rate_wait:int, configured:bool}
+ *               write_rate_wait:int, max_kept_answers:int, configured:bool}
  */
 function qs_quota_config(): array
 {
@@ -147,6 +147,7 @@ function qs_quota_config(): array
         return $quota;
     }
 
+    require_once __DIR__ . '/resolverCache.php'; // QS_RESOLVER_ANSWERS_MAX
     $quota = [
         'max_total_bytes'  => 0,
         'rate_max_uploads' => 0,
@@ -154,6 +155,7 @@ function qs_quota_config(): array
         'max_file_bytes'   => QS_FILE_CAP_DEFAULTS,
         'write_rate'       => QS_WRITE_RATE_DEFAULT,
         'write_rate_wait'  => QS_WRITE_RATE_WAIT_DEFAULT,
+        'max_kept_answers' => QS_RESOLVER_ANSWERS_MAX,
         // Lets a caller distinguish "no file" from "a file that sets no limits".
         // Nothing enforces on it; the panel and the probes read it.
         'configured'       => false,
@@ -260,6 +262,17 @@ function qs_quota_config(): array
             $quota['write_rate_wait'] = $wait;
         } elseif ($wait !== null) {
             error_log('quota: write_rate.wait_seconds is not a whole number of seconds; its default is in force');
+        }
+    }
+
+    // How many answers one project keeps (qs_resolver_cache_limit()): 0 turns the limit off, and
+    // what is no whole number leaves the default in force.
+    if (array_key_exists('max_kept_answers', $configured)) {
+        $kept = $configured['max_kept_answers'];
+        if (is_int($kept) && $kept >= 0) {
+            $quota['max_kept_answers'] = $kept;
+        } else {
+            error_log('quota: max_kept_answers is not a whole number; its default is in force');
         }
     }
 

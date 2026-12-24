@@ -10,9 +10,9 @@
  * rate are OFF — updating QuickSite never turns them on, so an existing install
  * cannot start refusing uploads because it was upgraded — and the file caps and
  * the write rate apply at the defaults shown below, which no real editing
- * session meets. A malformed file is ignored (with a line in the error log) and
- * the same defaults apply: a typo here must not lock every author out of their
- * own site.
+ * session meets, as does the number of answers a project keeps. A malformed file
+ * is ignored (with a line in the error log) and the same defaults apply: a typo
+ * here must not lock every author out of their own site.
  *
  * ⚠ On a SHARED install this file is the difference between "an ordinary signed-
  * in account can fill the disk" and "it cannot". Creating a project and
@@ -21,8 +21,9 @@
  *
  * Every limit is an integer. For max_total_bytes and upload_rate, 0 (or a missing
  * key) means UNLIMITED — the same convention PHP uses for post_max_size. For the
- * file caps and the write rate, a missing key keeps the default, and 0 (or a
- * write_rate with no window) turns that limit off. The axes are independent.
+ * file caps, the write rate and the kept answers, a missing key keeps the default,
+ * and 0 (or a write_rate with no window) turns that limit off. The axes are
+ * independent.
  *
  * ── WHAT "PER USER" MEANS ────────────────────────────────────────────────────
  *
@@ -179,4 +180,19 @@ return [
         ['max_commands' => 1000, 'period_seconds' => 3600],
         'wait_seconds' => 60,
     ],
+
+    // ── Axis 5: kept answers ─────────────────────────────────────────────────
+    // How many answers one project keeps from the sources its pages read on the
+    // server (a page's data resolver with a cacheTTL). An answer is kept for each
+    // set of values a page is asked with, and a value taken from the address is
+    // the visitor's to choose: without a limit, a visitor makes as many files as
+    // they send values.
+    //
+    // At the limit nothing is refused: a new answer is shown as ever. Room is made
+    // for it among the answers whose time is over, the one over for the longest
+    // first; with none over, it is shown and not kept.
+    //
+    // Each project counts its own, under <secure>/cache/resolver/<projectId>/. A
+    // site built from a project has no such file and keeps the default.
+    'max_kept_answers' => 2000,
 ];

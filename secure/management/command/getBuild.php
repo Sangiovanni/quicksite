@@ -15,6 +15,10 @@
  * its last check, so its absence means the build did not finish. `build` removes its own partial on failure,
  * but if that removal itself fails the survivor is reported here as incomplete
  * rather than passing for a usable build.
+ *
+ * `api_keys`, which names the APIs the site's pages call with a key, is answered to
+ * somebody who may read the project's APIs (listApiEndpoints) and to nobody else:
+ * reading a site is no reason to list what it connects to.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -57,6 +61,14 @@ function __command_getBuild(array $params = [], array $urlParams = []): ApiRespo
             // `source`, where a manifest carries one, names the folders of the installation
             // that made the build: it is not answered.
             unset($manifest['source']);
+            require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+            if (!qs_caller_may('listApiEndpoints', (string) PROJECT_NAME)) {
+                unset($manifest['api_keys']);
+            }
+            // What the build says it holds, and what its files hold today (qs_build_secret_kinds()).
+            if (is_array($manifest['secrets_included'] ?? null)) {
+                $manifest['secrets_included'] = qs_build_secret_kinds($buildName);
+            }
             $buildData = array_merge($buildData, $manifest);
         }
     } else {

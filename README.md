@@ -149,7 +149,7 @@ re-run, so changing one setting later never means answering the others again:
 | **4** | Switch environment | `production` (default) or `development` — see below |
 | **5** | Self-registration on / off | may visitors create their own accounts at `/admin/register`? Default off |
 | **6** | Show my setup key | reads the first-run credential off disk once it exists |
-| **7** | Storage quotas | per-account ceilings on total size and upload rate. Leave both blank for none, which is the default. The size cap on each kind of file and the write rate (1,000 commands an hour per account) apply either way, at the defaults `quota.php.example` documents |
+| **7** | Storage quotas | per-account ceilings on total size and upload rate. Leave both blank for none, which is the default. The size cap on each kind of file, the write rate (1,000 commands an hour per account) and the number of answers a project's pages keep from the APIs they read (2,000) apply either way, at the defaults `quota.php.example` documents |
 | **8** | Command console on / off | should the panel offer the raw command runner at `/admin/command`? **Default on.** Turning it off removes reach and discoverability, not access — every command stays reachable at `/management/` to whoever may run it, and the command history stays either way |
 | **9** | Default language for new projects | the language a new project starts in when nobody chooses one: the New Project dialog preselects it, and an imported archive that names none gets it. A code from the installation's language list; default `en` |
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
@@ -164,8 +164,10 @@ data resolvers, API endpoint tests, OAuth back-channels, importing an asset by
 URL. On `production` those fetches may not reach loopback, private or
 cloud-metadata addresses. `development` lifts that block so a local author can
 call `http://localhost:3000` or a LAN API; the http/https scheme rule and DNS
-pinning stay on either way. **Only choose `development` on a machine you trust
-and that untrusted callers cannot reach.** It is a server-side file
+pinning stay on either way. It also lets an API's key be saved for a plain `http`
+address and sent there, and tells whoever opens a page why its API could not be
+called. **Only choose `development` on a machine you trust and that untrusted
+callers cannot reach.** It is a server-side file
 (`secure/management/config/environment.php`) and deliberately not an API
 setting, so a leaked credential can never flip it.
 
@@ -557,16 +559,16 @@ own.
 
 **What it never touches.** Your own files are not in the repository, so an update
 has nothing to overwrite them with: everything under
-`secure/management/config/` that is yours rather than shipped — `cors.php`,
+`secure/management/config/` that is yours rather than shipped (`cors.php`,
 `environment.php`, `quota.php`, `console.php`,
-`embed-security.php`, `import-policy.php` — the server-side secrets in
-`secure/admin/config/`, `secure/user/` (your settings of the shipped
+`embed-security.php`, `import-policy.php`), `secure/user/` (your settings of the shipped
 implementation of the user interface, `accounts.php` and `roles.php`, and your
 own implementation when you have one), the accounts, the
 sessions, who belongs to each project and the people each account works with in
 `secure/data/`, your logs, and every
-project you make under `secure/projects/`. Git only knows tracked files, so it cannot reach any
-of them. What it *does* replace is the `.example` template beside each of those,
+project you make under `secure/projects/`, with the keys of its APIs and of its
+sign-in. Git only knows tracked files, so it cannot reach any of them. What it *does*
+replace is the `.example` template beside each of those configuration files,
 which is the shipped documentation of the defaults and is meant to move. The two
 in `secure/user-examples/settings/` are read as they stand, so what an update
 gives a role applies at once, but for a role your own `roles.php` lists.

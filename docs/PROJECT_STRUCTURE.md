@@ -36,7 +36,7 @@ quicksite/
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
 │   │   │   │                     #   person is granted: categories, never a command by its name
 │   │   │   ├── environment.php   # production | development — SSRF/error gate (gitignored; default production)
-│   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps (gitignored; optional — absent: no storage ceiling or upload rate, the shipped file caps and write rate)
+│   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps; and the most answers a project's pages keep (gitignored; optional — absent: no storage ceiling or upload rate, the shipped values of the others)
 │   │   │   ├── console.php       # Is the /admin/command console offered here (optional; ABSENT MEANS OFFERED)
 │   │   │   ├── embed-security.php # Is the Embed Security page shown in the panel (optional; ABSENT MEANS SHOWN; hides a page, never the policy)
 │   │   │   ├── import-policy.php # Archive import + publish allowlists and archive size limits (gitignored; optional, built-in defaults apply without it)
@@ -50,8 +50,6 @@ quicksite/
 │   │   └── routes.php            # Command whitelist
 │   ├── admin/                    # Admin panel backend
 │   │   ├── AdminRouter.php       # Admin routing and page rendering
-│   │   ├── config/               # Server-side secrets the browser never sees — data-resolver
-│   │   │                         #   API keys (gitignored, with a tracked .example template)
 │   │   ├── functions/            # Admin helper functions; the reader the panel draws a
 │   │   │                         #   project's files through (projectFiles.php)
 │   │   ├── templates/            # Admin panel page templates
@@ -69,7 +67,9 @@ quicksite/
 │   │   │                         #     keeps, and the engine's one caller of it
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
 │   │   │                         #   accountDoor.php answers the account door,
-│   │   │                         #   memberVerbs.php the member commands
+│   │   │                         #   memberVerbs.php the member commands;
+│   │   │                         #   projectKeyFiles.php reads and writes a project's
+│   │   │                         #   files of keys, apiKeys.php says where an API's key goes
 │   │   ├── translations/         # The words QuickSite writes into a site as starting texts,
 │   │   │                         #   read by key: one file per language (en.json, fr.json)
 │   │   └── runtime/              # What ships to a SITE rather than running the engine
@@ -122,9 +122,13 @@ quicksite/
 │   │       │                     #   state stores, route resolvers (including delivery), page events, the storage
 │   │       │                     #   and consent registries, social-preview.json — the
 │   │       │                     #   site's and each page's link-preview values, written by
-│   │       │                     #   setSocialPreview). oauth-secrets.json — the
-│   │       │                     #   project's OAuth keys, a preview set and a build set
-│   │       │                     #   per provider — is the one secret here and is gitignored
+│   │       │                     #   setSocialPreview). Two files here hold secrets, are
+│   │       │                     #   readable by the server's own user only, and are
+│   │       │                     #   gitignored: oauth-secrets.json, the project's OAuth
+│   │       │                     #   keys, and api-keys.json, the keys its APIs ask for,
+│   │       │                     #   each with the one server it was saved for. Each keeps
+│   │       │                     #   a preview set and a build set, and is written under
+│   │       │                     #   a .lock beside it
 │   │       ├── public/           # What /p/<projectId>/ serves — the project's own web files
 │   │       │   ├── assets/       #   images / font / audio / videos
 │   │       │   ├── style/        #   style.css (editable via API)
@@ -138,7 +142,8 @@ quicksite/
 │   │       │                     #   (precompiled pages, the request-time runtime,
 │   │       │                     #   translations, and the project data a served
 │   │       │                     #   page reads — resolvers, API registry, consent, the
-│   │       │                     #   OAuth providers it uses and their build keys)
+│   │       │                     #   OAuth providers it uses and their build keys, the
+│   │       │                     #   build keys of the APIs its pages call)
 │   │       │                     #   A build whose pages read the installation's help
 │   │       │                     #   keeps qs-installation.php beside the two, on the
 │   │       │                     #   server alone: downloadBuild leaves it out
@@ -165,7 +170,8 @@ quicksite/
 │   │   └── lib/                  #   what the tools share (not a tool: not listed)
 │   ├── cache/                    # Generated caches, safe to delete (gitignored)
 │   │   ├── rate/                 #   each account's write-rate and upload-rate windows
-│   │   ├── resolver/             #   data-resolver responses, held for their TTL
+│   │   ├── resolver/<projectId>/ #   the answers each project's pages keep from the sources they
+│   │   │                         #     read on the server
 │   │   └── space/                #   measured per-project disk sizes
 │   ├── tmp/                      # Scratch space (gitignored)
 │   │   └── visitor-sessions/     #   the sessions of a previewed site's visitors (its Sign in

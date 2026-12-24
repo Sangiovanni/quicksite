@@ -22,6 +22,8 @@
  *                  The http/https scheme allowlist and DNS-pinning stay on.
  *                  Fatal-error responses additionally carry the error type,
  *                  message, file and line.
+ *                  An API's key may also go over plain http, and a page that
+ *                  is set up wrong tells whoever opens it why.
  *
  * SECURITY: only ever run 'development' on a machine you fully trust and that
  * is not reachable by untrusted callers. Changing this is a deliberate

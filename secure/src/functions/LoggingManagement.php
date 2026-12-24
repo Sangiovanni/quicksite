@@ -157,6 +157,8 @@ const QS_LOG_ADDRESS_PARAMETERS = [
     'setSiteMapConfig'   => ['baseUrl', 'customUrls'],
     'setPrivacyHost'     => ['host', 'privacyUrl'],
     'setPrivacyOperator' => ['noticeUrl'],
+    'setApiKey'          => ['origin'],
+    'testApiEndpoint'    => ['origin'],
 ];
 
 /**
@@ -409,12 +411,14 @@ function qs_log_reduce_parameters(string $command, array $values): array {
  * ⚠ REDACTION IS ASYMMETRIC HERE, AND THAT IS A CONSTRAINT ON FUTURE COMMANDS.
  * `qs_log_redact_secrets` matches KEY NAMES. Query parameters have keys, so they
  * go through it exactly like a body. **URL path segments are positional and have
- * no keys, so nothing can match them** — a secret in a path segment would be
- * logged verbatim. Today nothing is at risk: every `@url` parameter on the
- * surface is an identifier (`{language}`, `{apiId}`, `{nodeId}`, `{selector}`,
- * `{type}`, `{name}`, …) and no command takes a credential in its path. A command
- * that ever does must be added to QS_LOG_SKIP_BODY_COMMANDS, which suppresses
- * parameters as well as the body — that list is the one lever that covers both.
+ * no keys, so nothing can match them.** Two kinds of command take nothing there,
+ * and each segment typed after their name is recorded as sent and never as what
+ * it held: a command that takes a secret (secretParameters.php), since what was
+ * typed may be the secret, and a member command, since it may be a note. Every
+ * other `@url` parameter of the surface is an identifier (`{language}`,
+ * `{apiId}`, `{nodeId}`, `{selector}`, `{type}`, `{name}`, …). A command that
+ * takes a credential by any other name must be added to
+ * QS_LOG_SKIP_BODY_COMMANDS, which suppresses parameters as well as the body.
  */
 function sanitizeLogParams(string $command, array $urlParams, array $query): ?array
 {
@@ -426,10 +430,11 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
 
     $out = [];
     if ($urlParams !== []) {
+        require_once __DIR__ . '/secretParameters.php';
         // Positional and unkeyed: re-indexed so the JSON is an array, never an
         // object with numeric-looking keys.
-        // A member command takes nothing there: what was typed may be a note.
-        $out['url'] = array_values(isset(QS_MEMBER_VERBS[$command]) ? array_fill(0, count($urlParams), '[redacted]') : $urlParams);
+        $nothingThere = isset(QS_MEMBER_VERBS[$command]) || qs_secret_parameters($command) !== [];
+        $out['url'] = array_values($nothingThere ? array_fill(0, count($urlParams), '[redacted]') : $urlParams);
     }
     if ($query !== []) {
         $out['query'] = qs_log_redact_secrets(qs_log_reduce_parameters($command, $query));

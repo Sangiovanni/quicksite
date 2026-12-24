@@ -120,33 +120,135 @@ function qs_build_is_complete(string $buildName): bool
     return is_file(qs_build_path($buildName) . DIRECTORY_SEPARATOR . 'build_manifest.json');
 }
 
+/** The command that sets each kind of key a project holds (QS_PROJECT_KEY_FILES). */
+const QS_KEY_KIND_COMMANDS = ['oauth' => 'setOAuthCredentials', 'api' => 'setApiKey'];
+
 /**
- * Does this build count as carrying the project's OAuth secrets?
+ * The kinds of the project's keys this request's caller may set.
  *
- * A build made with include_oauth_secrets holds the real client secrets. A
- * manifest that does not say false is read as holding them: a build is treated
- * as a credential until it says otherwise. Asked of a complete build; one with
- * no manifest has nothing to say, and is decided by its caller.
+ * THE ONE RULE for whatever carries the real keys or tells of a build's: a secret moves only through
+ * somebody who could have entered it. `build` and `exportProject` ask it before they take
+ * `include_secrets` (qs_include_secrets_refusal()); `downloadBuild` and `downloadExport` before they
+ * hand over what holds keys, and `deleteBuild` before it removes it (qs_key_kinds_not_callers());
+ * the lists before they tell of a build's keys.
+ *
+ * @return list<string> keys of QS_KEY_KIND_COMMANDS
  */
-function qs_build_holds_secrets(string $buildName): bool
+function qs_caller_key_kinds(): array
 {
-    $manifest = json_decode((string) @file_get_contents(qs_build_path($buildName) . DIRECTORY_SEPARATOR . 'build_manifest.json'), true);
-    return !is_array($manifest) || ($manifest['oauth_secrets_included'] ?? null) !== false;
+    if (!defined('PROJECT_NAME')) {
+        return [];
+    }
+    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    $may = qs_caller_allowed(array_values(QS_KEY_KIND_COMMANDS), (string) PROJECT_NAME);
+    return array_keys(array_intersect(QS_KEY_KIND_COMMANDS, $may));
+}
+
+/** May this request's caller set the project's OAuth keys? */
+function qs_caller_may_set_oauth_keys(): bool
+{
+    return in_array('oauth', qs_caller_key_kinds(), true);
+}
+
+/** May this request's caller set the keys of the project's APIs? */
+function qs_caller_may_set_api_keys(): bool
+{
+    return in_array('api', qs_caller_key_kinds(), true);
+}
+
+/** Of the kinds of key something holds, those this request's caller may not set: [] when it is theirs to take. */
+function qs_key_kinds_not_callers(array $kinds): array
+{
+    return array_values(array_diff($kinds, qs_caller_key_kinds()));
+}
+
+/** Kinds of key as a sentence names them: "OAuth keys", "OAuth keys and API keys". */
+function qs_key_kinds_named(array $kinds): string
+{
+    return implode(' and ', array_map(static fn (string $kind): string => $kind === 'oauth' ? 'OAuth keys' : 'API keys', $kinds));
 }
 
 /**
- * May this request's caller set the project's OAuth keys?
- *
- * The one rule for whatever carries the secrets or shows a build's keys, so a secret
- * moves only through someone who could have entered it: `build` and `exportProject` ask
- * it before they take include_oauth_secrets, `downloadBuild` before it hands such a
- * build over, `deleteBuild` before it removes one, `listOAuthProviders` before it
- * answers the keys a build carries.
+ * The refusal of `include_secrets`, or null when this request's caller may ask for it. The one answer of
+ * `build` and `exportProject`:
+ *   - somebody who may set neither kind of key is refused, always, and told nothing of what is stored;
+ *   - somebody who may set one kind is refused when the project holds build keys of the other, which the
+ *     answer names (`kinds`): what is carried is never half of the project's secrets without a word.
  */
-function qs_caller_may_set_oauth_keys(): bool
+function qs_include_secrets_refusal(string $command): ?ApiResponse
 {
-    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
-    return defined('PROJECT_NAME') && qs_caller_may('setOAuthCredentials', (string) PROJECT_NAME);
+    $data = ['command' => $command, 'parameter' => 'include_secrets'];
+    if (qs_caller_key_kinds() === []) {
+        return ApiResponse::create(403, 'auth.forbidden')
+            ->withMessage('Only someone who may set the project\'s OAuth keys or its API keys may include its real secrets')
+            ->withData($data);
+    }
+    $beyond = qs_key_kinds_not_callers(qs_project_build_key_kinds());
+    if ($beyond === []) {
+        return null;
+    }
+    return ApiResponse::create(403, 'auth.forbidden')
+        ->withMessage('This project holds ' . qs_key_kinds_named($beyond) . ' for its builds, which you may not set: '
+            . 'only someone who may set every kind of key it holds may include its real secrets')
+        ->withData($data + ['kinds' => $beyond]);
+}
+
+/** The kinds of key the project holds a build key of: a real one, not the words that stand for one left out. */
+function qs_project_build_key_kinds(): array
+{
+    require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
+    require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
+    $kinds = [];
+    foreach (qs_oauth_keys_read() as $sets) {
+        if (($sets['build']['client_secret'] ?? null) !== null) {
+            $kinds['oauth'] = true;
+        }
+    }
+    foreach (qs_api_keys_read() ?? [] as $sets) {
+        if (($sets['build']['key'] ?? null) !== null) {
+            $kinds['api'] = true;
+        }
+    }
+    return array_keys($kinds);
+}
+
+/**
+ * The kinds of real key a build carries: what its manifest's `secrets_included` says, and what its own files
+ * of keys hold today, since a build can be served where it was made and a key written into it by hand. A
+ * manifest that does not say, or says it in another way, is read as holding every kind: a build is treated
+ * as a credential until it says otherwise. Asked of a complete build; one with no manifest has nothing to
+ * say, and is decided by its caller.
+ *
+ * @return list<string> keys of QS_KEY_KIND_COMMANDS
+ */
+function qs_build_secret_kinds(string $buildName): array
+{
+    $manifest = json_decode((string) @file_get_contents(qs_build_path($buildName) . DIRECTORY_SEPARATOR . 'build_manifest.json'), true);
+    $said = is_array($manifest) ? ($manifest['secrets_included'] ?? null) : null;
+    $every = array_keys(QS_KEY_KIND_COMMANDS);
+    if (!is_array($said) || !is_string($manifest['secure'] ?? null) || array_filter($said, static fn ($kind): bool => !in_array($kind, $every, true)) !== []) {
+        return $every;
+    }
+    require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php';
+    $data = qs_build_path($buildName) . '/' . $manifest['secure'] . '/data';
+    foreach (qs_project_key_names_in($data) as $name) {
+        if (is_file("$data/$name") && qs_key_text_holds_key((string) @file_get_contents("$data/$name"))) {
+            $said[] = qs_key_kind_of_name($name);
+        }
+    }
+    return array_values(array_intersect($every, $said));
+}
+
+/**
+ * The sets of an API's keys an answer tells this request's caller of: whether one is saved, and for which
+ * server. Both to whoever may set the keys; to anybody else the preview's alone, which says why a page of
+ * the project answers an error here. What a build carries is not theirs to know.
+ *
+ * @return list<string>
+ */
+function qs_caller_api_key_sets(): array
+{
+    return qs_caller_may_set_api_keys() ? ['preview', 'build'] : ['preview'];
 }
 
 /**
@@ -654,6 +756,17 @@ function flattenRoutes(array $routes, string $prefix = ''): array {
 }
 
 /**
+ * Every page of the bound project a resolver can run for, by the name its resolver is kept under: its
+ * routes, each by its whole path, and the special pages. A resolver left for another name, as an archive or
+ * a hand may leave one, runs for no page.
+ *
+ * @return list<string>
+ */
+function qs_project_pages(): array {
+    return [...flattenRoutes(ROUTES), ...SPECIAL_PAGES];
+}
+
+/**
  * Check if a route path exists in nested routes structure
  * 
  * @param string $routePath Route path to check (e.g., 'guides/getting-started')
@@ -947,17 +1060,20 @@ function qs_config_lock_refused(string $failure): ApiResponse
  *
  * When the system refuses a rename (Windows can do this while a reader holds
  * the destination open), write in place under the same lock and log the fallback.
+ *
+ * $mode: the permissions the file must have whatever its destination's are, for a
+ * file of secrets (projectKeyFiles.php). Left out, the replacement keeps the destination's.
  */
-function qs_write_php_file_atomically(string $path, string $content): bool
+function qs_write_php_file_atomically(string $path, #[\SensitiveParameter] string $content, ?int $mode = null): bool
 {
     $logWriter = basename($path) === 'config.php' ? 'qs_config_write' : __FUNCTION__;
     $tmp = $path . '.tmp';
-    // The destination's permissions, which its replacement takes before its text: nobody reads the
-    // temporary file who could not read the destination. Not on Windows, where the one permission is
-    // read-only: a rename over such a file is refused, and a temporary file marked so could not be
-    // removed, which would stop every later write.
+    // The destination's permissions, or the ones asked for, which its replacement takes before its text:
+    // nobody reads the temporary file who could not read the destination. Not on Windows, where the one
+    // permission is read-only: a rename over such a file is refused, and a temporary file marked so could
+    // not be removed, which would stop every later write.
     clearstatcache(true, $path);
-    $mode = is_link($path) || PHP_OS_FAMILY === 'Windows' ? false : @fileperms($path);
+    $mode = PHP_OS_FAMILY === 'Windows' ? false : $mode ?? (is_link($path) ? false : @fileperms($path));
     @unlink($tmp);
     $whole = false;
     $handle = @fopen($tmp, 'xb');

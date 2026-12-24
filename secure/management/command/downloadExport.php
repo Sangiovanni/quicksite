@@ -4,6 +4,11 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * downloadExport Command
  * 
  * Downloads a previously exported project ZIP file.
+ *
+ * An archive that holds a file of the project's keys goes only to somebody who may
+ * set each kind it holds, as a build that carries them does: somebody else saved it
+ * with the keys, and exporting a project is not reading its secrets. It is read from
+ * the archive itself; one that cannot be opened is taken as holding every kind.
  * 
  * @method GET
  * @route /management/p/<projectId>/downloadExport
@@ -16,6 +21,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_key_kinds_in_archive
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -55,6 +61,14 @@ function __command_downloadExport(array $params = [], array $urlParams = []): Ap
             ->withMessage('Invalid filename')
             ->withErrors(['file' => 'Filename cannot contain path separators']);
     }
+
+    // The characters a saved export's name is made of (exportClaimName()), and so the only ones its
+    // download is named with.
+    if (preg_match('/^[A-Za-z0-9._-]+$/D', $filename) !== 1) {
+        return ApiResponse::create(400, 'validation.invalid_filename')
+            ->withMessage('Invalid filename')
+            ->withErrors(['file' => 'Letters, digits, dots, hyphens and underscores only']);
+    }
     
     // Must be a zip file
     if (pathinfo($filename, PATHINFO_EXTENSION) !== 'zip') {
@@ -83,18 +97,26 @@ function __command_downloadExport(array $params = [], array $urlParams = []): Ap
             ->withMessage('This export is still being saved. Try again in a moment.')
             ->withData(['filename' => $filename]);
     }
+
+    $beyond = qs_key_kinds_not_callers(qs_key_kinds_in_archive($filePath));
+    if ($beyond !== []) {
+        return ApiResponse::create(403, 'auth.forbidden')
+            ->withMessage('This export holds the project\'s ' . qs_key_kinds_named($beyond) . ': only someone who may set them may download it')
+            ->withData(['command' => 'downloadExport', 'filename' => $filename, 'kinds' => $beyond]);
+    }
     
     // Stream the file
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Content-Length: ' . filesize($filePath));
-    header('Cache-Control: no-cache');
-    header('Pragma: no-cache');
+    // As every answer of the API: no browser and no proxy keeps an archive, which can hold keys.
+    header('Cache-Control: no-store');
     header('Expires: 0');
     
     readfile($filePath);
     exit;
 }
+
 
 // Execute command if called directly via API (not internal call)
 if (!defined('COMMAND_INTERNAL_CALL')) {

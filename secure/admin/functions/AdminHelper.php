@@ -167,7 +167,7 @@ function getCommandCategories(): array {
         'api_registry' => [
             'label' => __admin('apis.title'),
             'icon' => 'globe',
-            'commands' => ['listApiEndpoints', 'getApiEndpoint', 'addApi', 'editApi', 'deleteApi', 'testApiEndpoint']
+            'commands' => ['listApiEndpoints', 'getApiEndpoint', 'addApi', 'editApi', 'deleteApi', 'setApiKey', 'testApiEndpoint']
         ],
         'oauth_providers' => [
             'label' => __admin('commands.categoryNames.oauth_providers'),

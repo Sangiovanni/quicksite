@@ -10,13 +10,16 @@
  * URL Parameters:
  *     apiId - The API group to delete
  * 
- * Deletes an API group and all endpoints within it.
+ * Deletes an API group and all endpoints within it, then the keys the project
+ * saved for it (apiKeys.php) and the answers its pages kept from it.
  * This action cannot be undone.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/cascadeCleanupHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/resolverCache.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 /**
@@ -60,6 +63,10 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
     require_once SECURE_FOLDER_PATH . '/src/functions/projectPublicArtifacts.php';
     qs_emit_api_config($manager);
     
+    // Its keys go once the registry is saved: an API that could not be deleted keeps them.
+    $keysLeft = qs_api_key_forget($apiId, QS_PROJECT_KEY_SETS, $keysRemoved) !== '';
+    $resolverCacheCleared = clearResolverCacheForApi($apiId);
+
     // Cascade cleanup: remove orphaned references to this API
     $pageEventsCleanup = cleanPageEventsForApiEndpoint($apiId);
     $interactionsCleanup = cleanInteractionsForApiEndpoint($apiId);
@@ -71,12 +78,20 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
             . ' structure file(s) were left unchanged because an attribute in them fails the write check'
             . ' (see cascadeCleanup.refusedFiles)';
     }
+    if ($keysLeft) {
+        $message .= " — the keys saved for it could not be removed: this project's data/" . QS_API_KEY_FILE
+            . ' could not be changed. Remove them with setApiKey and clear';
+    }
 
     return ApiResponse::create(200, 'operation.success')
         ->withMessage($message)
         ->withData([
             'apiId' => $result['apiId'],
             'deletedEndpoints' => $result['deletedEndpoints'],
+            // The saved keys that went with it, of those this caller is told of, and whether any could not.
+            'keysRemoved' => $keysLeft ? [] : array_values(array_intersect(qs_caller_api_key_sets(), $keysRemoved)),
+            'keysNotRemoved' => $keysLeft,
+            'resolverCacheCleared' => $resolverCacheCleared,
             'cascadeCleanup' => [
                 'pageEventsRemoved' => count($pageEventsCleanup['removedCalls']),
                 'interactionsRemoved' => count($interactionsCleanup['removedInteractions']),

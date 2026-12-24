@@ -136,10 +136,17 @@ return [
         'commands' => ['build', 'deleteBuild', 'cleanResolverCache', 'downloadBuild'],
     ],
 
-    // API registry writes — secrets + testApiEndpoint SSRF.
+    // API registry writes, and the test of an endpoint (a request the server makes). Never a key:
+    // somebody may set up an API without entering its key.
     'api.manage' => [
         'scope' => 'project',
         'commands' => ['addApi', 'editApi', 'deleteApi', 'testApiEndpoint'],
+    ],
+
+    // The keys the project's own APIs ask for, each saved for one server and never answered.
+    'api.keys' => [
+        'scope' => 'project',
+        'commands' => ['setApiKey'],
     ],
 
     // The project's own OAuth keys (client secrets). The providers themselves belong to the

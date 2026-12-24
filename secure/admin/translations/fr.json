@@ -730,8 +730,8 @@
             "exportTooltip": "Exporter pour partage (format JSON sécurisé)",
             "exportTitle": "Exporter le projet",
             "exportFrom": "Projet",
-            "exportSecretsLabel": "Inclure les clés de compilation OAuth",
-            "exportSecretsHint": "Décochée, l'archive n'emporte aucune clé OAuth\u00a0: le propriétaire du projet importé devra les saisir de nouveau. Cochée, elle emporte les clés de compilation, secrets compris\u00a0: traitez donc l'archive comme un secret. Les clés d'aperçu ne quittent jamais cette installation\u00a0: un projet importé reçoit un nouvel identifiant, ses adresses d'aperçu changent donc.",
+            "exportSecretsLabel": "Inclure les clés de compilation",
+            "exportSecretsHint": "Case décochée, l'archive n'emporte ni clé OAuth ni clé API\u00a0: le propriétaire du projet importé devra les saisir de nouveau. Case cochée, elle emporte les clés de compilation, secrets compris\u00a0: traitez donc l'archive comme un secret. Les clés d'aperçu ne quittent jamais cette installation.",
             "import": "Importer",
             "importing": "Import du projet…",
             "imported": "Projet importé avec succès",
@@ -774,6 +774,7 @@
             "cloneNameHelp": "60 caractères au plus. La copie reçoit toujours un identifiant qui lui est propre.",
             "cloned": "Projet dupliqué\u00a0: {name}",
             "cloneOAuthKeys": "La copie n'a pas de clés OAuth\u00a0: ses adresses diffèrent de celles de la source, sa connexion a donc besoin de clés enregistrées pour elles. Créez des clés pour {providers} sur la page des fournisseurs OAuth de la copie",
+            "cloneApiKeys": "La copie n'a pas de clés API. Saisissez de nouveau la clé de {apis} sur la page des APIs de la copie",
             "cloning": "Duplication en cours…",
             "activateAfterClone": "Basculer vers le projet dupliqué",
             "activateAfterImport": "Basculer vers le projet importé",
@@ -1623,16 +1624,29 @@
         "fieldSecure": "Dossier sécurisé",
         "fieldSpace": "Espace d'URL",
         "spaceRoot": "(servi depuis la racine)",
-        "oauthWarn": "Cette compilation embarque des secrets client OAuth. Traitez l'archive comme un secret, pas seulement comme un site web.",
-        "secretsRoleOnly": "Cette compilation embarque les secrets OAuth\u00a0: seule une personne autorisée à définir les clés OAuth du projet peut la télécharger ou la supprimer. Pour recompiler, demandez à une personne qui l'est.",
+        "secretsWarn": "Cette compilation emporte {secrets}. Traitez l'archive comme un secret, pas seulement comme un site web.",
+        "secretsRoleOnly": "Cette compilation emporte {secrets}\u00a0: seule une personne autorisée à les définir peut la télécharger ou la supprimer. Pour recompiler, demandez à une personne qui l'est.",
+        "secretsUnsaidWarn": "Cette compilation n'indique pas si elle emporte les secrets du projet\u00a0: elle est donc traitée comme si c'était le cas. Traitez l'archive comme un secret, ou supprimez-la et recompilez.",
+        "secretsUnsaidRoleOnly": "Cette compilation n'indique pas si elle emporte les secrets du projet\u00a0: seule une personne autorisée à tous les définir peut donc la télécharger ou la supprimer. Pour recompiler, demandez à une personne qui l'est.",
+        "secretKinds": {
+            "oauth": "les secrets client OAuth du projet",
+            "api": "les clés API du projet"
+        },
         "oauthMissingTitle": "La connexion du site déployé n'est pas prête",
         "oauthMissingBody": "Cette compilation n'emporte aucune clé de compilation pour\u00a0: {providers}. Sur le site déployé, la connexion avec eux échoue tant que le serveur ne définit pas QS_OAUTH_<PROVIDER>_CLIENT_ID et _CLIENT_SECRET, ou tant que vous n'avez pas saisi les clés de compilation puis recompilé.",
         "oauthNotOffered": "Les routes de connexion de ce projet nomment des fournisseurs que l'installation ne propose pas\u00a0: {providers}.",
         "oauthAddressNoKeys": "Une route de connexion lit son fournisseur dans l'adresse, et aucun fournisseur n'a de clés de compilation.",
         "oauthKeysLink": "Ouvrir la page des fournisseurs OAuth",
-        "oauthLeftOutBody": "Le secret client de {providers} a été laissé hors de cette compilation. Sur le site déployé, la connexion avec eux échoue tant que vous n'avez pas écrit le secret dans {secure}/data/oauth-secrets.json sur le serveur, défini QS_OAUTH_<PROVIDER>_CLIENT_SECRET sur celui-ci, ou recompilé en incluant les secrets OAuth.",
-        "secretsLabel": "Inclure les secrets OAuth",
-        "secretsHint": "Mieux vaut ne pas partager de vrais secrets\u00a0: décochée, la compilation garde l'identifiant client de chaque fournisseur et remplace son secret par une valeur de substitution. Sur le serveur, écrivez le secret dans {secure}/data/oauth-secrets.json ou définissez QS_OAUTH_<PROVIDER>_CLIENT_SECRET.",
+        "oauthLeftOutBody": "Le secret client de {providers} a été laissé hors de cette compilation. Sur le site déployé, la connexion avec eux échoue tant que vous n'avez pas écrit le secret dans {secure}/data/oauth-secrets.json sur le serveur, défini QS_OAUTH_<PROVIDER>_CLIENT_SECRET sur celui-ci, ou recompilé en incluant les vrais secrets.",
+        "apiKeysTitle": "Le site déployé ne peut pas appeler certaines de ses APIs",
+        "apiKeysIntro": "Ses pages qui appellent ces APIs répondent une erreur. Ce qu'il faut faire pour chacune\u00a0:",
+        "apiKeysUnsendable": "{apis}\u00a0: l'adresse n'est pas en https, ou ne désigne pas clairement un seul serveur, et aucune clé n'y est envoyée. Corrigez-la sur la page des APIs, enregistrez la clé de compilation pour elle, puis recompilez.",
+        "apiKeysMissing": "{apis}\u00a0: aucune clé de compilation n'est enregistrée. Enregistrez-la sur la page des APIs et recompilez, ou écrivez-la sur le serveur comme l'indique le README.",
+        "apiKeysOtherAddress": "{apis}\u00a0: la clé de compilation a été enregistrée pour une autre adresse que celle de l'API. Enregistrez-la de nouveau sur la page des APIs, puis recompilez.",
+        "apiKeysLeftOut": "{apis}\u00a0: la clé a été laissée hors de cette compilation. Sur le serveur, écrivez-la dans {secure}/data/api-keys.json ou définissez la variable que nomme le README\u00a0; ou recompilez en incluant les vrais secrets.",
+        "apisLink": "Ouvrir la page des APIs",
+        "secretsLabel": "Inclure les vrais secrets",
+        "secretsHint": "Mieux vaut ne pas les partager\u00a0: case décochée, la compilation met une valeur de substitution à la place de chaque secret client OAuth et de chaque clé API. Sur le serveur, écrivez-les dans {secure}/data/oauth-secrets.json et {secure}/data/api-keys.json, ou définissez les variables que nomme le README.",
         "serverHint": "Pour mettre cette compilation sur un serveur, téléchargez-la et suivez le README.txt de l'archive\u00a0: où va chaque dossier, ce dont Apache et nginx ont besoin, et comment tester le résultat.",
         "noControls": "Votre rôle sur ce projet permet de consulter les compilations, pas d'en créer, télécharger ou supprimer. Demandez à un admin du projet si vous en avez besoin.",
         "spaceTitle": "Espace",
@@ -3157,6 +3171,7 @@
         "aiToolsEffectTransfersLine": "Confie le projet à un autre membre, qui en devient propriétaire",
         "aiToolsEffectSetsKeys": "Définit les clés",
         "aiToolsEffectSetsKeysLine": "Définit ou efface les clés du projet pour un fournisseur de connexion",
+        "aiToolsEffectSetsApiKeyLine": "Définit ou efface la clé du projet pour une API",
         "aiToolsEffectRegenerates": "Régénère",
         "aiToolsEffectRegeneratesLine": "Réécrit la bannière de cookies et sa fenêtre, par-dessus l'existant",
         "aiToolsEffectLeaves": "Quitte",
@@ -4765,7 +4780,7 @@
             "storageSessionStorage": "sessionStorage (navigateur, effacé à la fermeture)",
             "storageHeader": "header (le serveur envoie la clé de l'API dans cet en-tête de requête)",
             "headerName": "Nom de l'en-tête",
-            "headerNameHint": "Nom de l'en-tête de requête qui transporte la clé de l'API (ex.\u00a0: «\u00a0X-API-Key\u00a0»).",
+            "headerNameHint": "Nom de l'en-tête de requête qui transporte la clé de l'API (ex.\u00a0: «\u00a0X-API-Key\u00a0»). La clé elle-même se saisit sur la carte de l'API, une fois l'API enregistrée.",
             "endpointId": "ID de l'endpoint",
             "endpointName": "Nom de l'endpoint",
             "method": "Méthode",
@@ -4867,7 +4882,25 @@
             "emptyResponse": "Réponse vide",
             "errorBadge": "Erreur",
             "requestFailed": "Échec de la requête",
-            "noStatus": "N/D"
+            "noStatus": "N/D",
+            "notSent": "Non envoyé",
+            "key": {
+                "used": "La clé d'aperçu enregistrée est envoyée avec ce test, sauf si vous en saisissez une autre ici.",
+                "none": "Aucune clé d'aperçu enregistrée ne peut accompagner ce test.",
+                "type": "Saisir une clé pour ce test",
+                "typeHint": "Elle n'est envoyée qu'avec ce test, et n'est conservée nulle part.",
+                "stored": "Envoyé avec la clé d'aperçu enregistrée.",
+                "typed": "Envoyé avec la clé saisie pour ce test."
+            },
+            "noKey": {
+                "missing": "Aucune clé d'aperçu n'est enregistrée pour cette API\u00a0: le test n'est pas envoyé. Enregistrez-en une sur la carte de l'API, ou saisissez-en une pour ce test.",
+                "left_out": "Ce qui est enregistré comme clé d'aperçu de cette API n'est pas une clé qu'un appel peut envoyer\u00a0: le test n'est pas envoyé. Enregistrez de nouveau la clé sur la carte de l'API, ou saisissez-en une pour ce test.",
+                "other_origin": "La clé d'aperçu enregistrée est pour {saved_for}\u00a0: le test n'est pas envoyé à {origin}. Enregistrez de nouveau la clé sur la carte de l'API, ou saisissez-en une pour ce test.",
+                "address_changed": "Le test va vers {origin} et la clé saisie est pour {saved_for}\u00a0: elle n'a donc pas été envoyée. Vérifiez l'adresse de l'API et le chemin de l'endpoint, puis rouvrez le test.",
+                "address_not_https": "Ce test va à {origin}, qui n'est pas en https\u00a0: la clé voyagerait en clair, le test n'est donc pas envoyé.",
+                "address_unreadable": "L'adresse où va ce test ne désigne pas clairement un seul serveur\u00a0: le test n'est pas envoyé. Vérifiez l'adresse de l'API et le chemin de l'endpoint.",
+                "unreadable": "Le fichier des clés API de ce projet, data/api-keys.json, ne peut pas être lu\u00a0: le test n'est pas envoyé. La personne qui gère le serveur peut le réparer."
+            }
         },
         "importModal": {
             "converter": {
@@ -4994,6 +5027,63 @@
         "authTokenLabel": "🔑 Jeton d'auth\u00a0:",
         "authTokenPlaceholder": "Saisissez votre jeton {type}",
         "authBadgeTitle": "Auth\u00a0: {type}",
+        "cardFold": "Détails de «\u00a0{name}\u00a0»",
+        "keys": {
+            "title": "Clé API",
+            "sentTo": "Envoyée par le serveur à {origin}, et nulle part ailleurs.",
+            "howTo": "Une fois enregistrée, elle n'est plus jamais affichée. Si l'API attend un mot devant la clé (Bearer, Token), saisissez-le aussi.",
+            "why": {
+                "address_not_https": "L'adresse de cette API n'est pas en https\u00a0: une clé y voyagerait en clair, aucune ne peut donc être enregistrée pour elle.",
+                "address_unreadable": "L'adresse de cette API ne désigne pas clairement un seul serveur\u00a0: aucune clé ne peut donc être enregistrée pour elle. Écrivez-la sous la forme https://api.example.com."
+            },
+            "preview": "Clé d'aperçu",
+            "previewHint": "Utilisée par les pages de ce projet ici, sur cette installation.",
+            "previewMissing": "Non enregistrée\u00a0: les pages qui appellent cette API répondent une erreur.",
+            "build": "Clé de compilation",
+            "buildHint": "Emportée par une compilation vers votre serveur, si vous choisissez d'inclure les vrais secrets.",
+            "buildMissing": "Non enregistrée.",
+            "saved": "Enregistrée pour {origin}",
+            "savedElsewhere": "Enregistrée pour {old}\u00a0: elle n'est donc pas envoyée à {new}.",
+            "saveAgain": "Enregistrez-la de nouveau pour cette adresse.",
+            "savedUnsendable": "Enregistrée pour {old}, et non envoyée à cette adresse.",
+            "unused": "Enregistrée, mais aucun appel à cette API n'envoie de clé.",
+            "paste": "Collez la clé",
+            "replace": "Remplacez la clé",
+            "readOnly": "Seule une personne autorisée à définir les clés API du projet peut en saisir une.",
+            "empty": "Collez d'abord la clé.",
+            "badKey": "La clé saisie n'a pas été enregistrée\u00a0: elle est trop longue, ou contient un caractère qu'une clé ne peut pas avoir, comme un accent.",
+            "apiChanged": "La clé saisie n'a pas été enregistrée\u00a0: cette API a changé entre-temps. Sa carte la montre telle qu'elle est maintenant.",
+            "addressChanged": "La clé saisie n'a pas été enregistrée\u00a0: l'adresse de cette API est maintenant {new}, et non {old}. Collez-la de nouveau si elle est pour cette adresse.",
+            "failed": "Impossible de modifier la clé.",
+            "savedToast": {
+                "preview": "Clé d'aperçu enregistrée",
+                "build": "Clé de compilation enregistrée"
+            },
+            "remove": {
+                "preview": "Supprimer la clé d'aperçu",
+                "build": "Supprimer la clé de compilation"
+            },
+            "removeTitle": {
+                "preview": "Supprimer la clé d'aperçu de «\u00a0{name}\u00a0»\u00a0?",
+                "build": "Supprimer la clé de compilation de «\u00a0{name}\u00a0»\u00a0?"
+            },
+            "removeText": {
+                "preview": "Les pages de ce projet qui appellent cette API répondent ici une erreur tant qu'une clé n'est pas enregistrée de nouveau. Celle-ci ne peut pas être relue.",
+                "build": "Les prochaines compilations ne l'emportent pas. Elle ne peut pas être relue.",
+                "unused": "Aucun appel ne l'envoie aujourd'hui. Elle ne peut pas être relue."
+            },
+            "removeConfirm": "Supprimer",
+            "removedToast": {
+                "preview": "Clé d'aperçu supprimée",
+                "build": "Clé de compilation supprimée"
+            },
+            "moved": {
+                "preview": "L'adresse de «\u00a0{name}\u00a0» a changé. Sa clé d'aperçu a été enregistrée pour l'ancienne et n'est pas envoyée à la nouvelle\u00a0: elle est à enregistrer de nouveau, sur la carte de l'API.",
+                "build": "L'adresse de «\u00a0{name}\u00a0» a changé. Sa clé de compilation a été enregistrée pour l'ancienne et n'est pas envoyée à la nouvelle\u00a0: elle est à enregistrer de nouveau, sur la carte de l'API.",
+                "both": "L'adresse de «\u00a0{name}\u00a0» a changé. Sa clé d'aperçu et sa clé de compilation ont été enregistrées pour l'ancienne et ne sont pas envoyées à la nouvelle\u00a0: elles sont à enregistrer de nouveau, sur la carte de l'API."
+            },
+            "notRemoved": "«\u00a0{name}\u00a0» est supprimée, mais ses clés enregistrées sont toujours dans le fichier data/api-keys.json de ce projet, qui n'a pas pu être modifié. La personne qui gère le serveur peut les y supprimer."
+        },
         "columns": {
             "endpoint": "Endpoint",
             "actions": "Actions"
@@ -5072,7 +5162,8 @@
             "deleteApiEndpoints": {
                 "one": "Cela supprimera aussi {count} endpoint.",
                 "other": "Cela supprimera aussi {count} endpoints."
-            }
+            },
+            "deleteApiKeys": "Ses clés enregistrées sont supprimées avec elle, et ne peuvent pas être relues."
         },
         "apiCount": {
             "one": "{count} API",

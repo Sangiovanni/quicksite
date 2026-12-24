@@ -13,7 +13,7 @@
  * - templates/model/json/ (JSON structures only)
  * - snippets/ (the project's own snippets)
  * - translate/*.json
- * - data/*.json, but the project's OAuth keys only when asked, and then the build set alone
+ * - data/*.json, but the project's keys, OAuth's and its APIs', only when asked, and then the build sets alone
  * - public/assets/, public/style/
  *
  * @method POST
@@ -23,7 +23,7 @@
  *
  * @param string $name The project's id (optional): an echo of the address's project, refused when it differs
  * @param bool $include_public Include public files (optional, default: true)
- * @param bool $include_oauth_secrets Carry the project's OAuth build keys, secrets included (optional, default: false)
+ * @param bool $include_secrets Carry the project's build keys, OAuth's and its APIs', as they are (optional, default: false)
  * @param bool $save Save to exports folder instead of streaming (optional, default: false)
  * 
  * @return ApiResponse|void Streams ZIP file or returns download URL if save=true
@@ -41,6 +41,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php'; // qs_pr
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_name_in
+require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_project_key_names_in
 require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';    // qs_temp_archive_arm / _send
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php';      // qs_delete_tree_leads_elsewhere
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
@@ -76,15 +77,17 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
 
     // Options
     $includePublic = filter_var($params['include_public'] ?? true, FILTER_VALIDATE_BOOLEAN);
-    // The project's OAuth keys are credentials: an archive carries them only when asked, and only
-    // someone who may set them may ask — the rule the build's own box follows (build.php), whoever
+    // The project's keys are credentials: an archive carries them only when asked, and only someone who
+    // may set each kind it holds may ask — the build's own rule (qs_include_secrets_refusal()), whoever
     // may export.
-    $includeOAuthSecrets = filter_var($params['include_oauth_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
-    if ($includeOAuthSecrets && !qs_caller_may_set_oauth_keys()) {
-        return ApiResponse::create(403, 'auth.forbidden')
-            ->withMessage('Only someone who may set the project\'s OAuth keys may include the OAuth keys in an export')
-            ->withData(['command' => 'exportProject', 'parameter' => 'include_oauth_secrets']);
+    $includeSecrets = filter_var($params['include_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $refusal = $includeSecrets ? qs_include_secrets_refusal('exportProject') : null;
+    if ($refusal !== null) {
+        return $refusal;
     }
+    // The kinds of key it may carry are the caller's own: a key of another kind that somebody else saves
+    // while the archive is made is not theirs to take.
+    $secretKinds = $includeSecrets ? qs_caller_key_kinds() : [];
     // Default: stream directly. Use save=true to store in exports folder
     $save = filter_var($params['save'] ?? false, FILTER_VALIDATE_BOOLEAN);
     
@@ -111,7 +114,7 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
 
     // The archive is built in the system's temporary folder, in a file no other request
     // shares (tempnam() creates it, readable by its owner only): it holds the project's data,
-    // and its OAuth build keys when asked. Its name in a download is the export's name. It is
+    // and its build keys when asked. Its name in a download is the export's name. It is
     // armed at once, so it is removed however the request ends — a stream the client cuts
     // and a fatal error while it is built included (qs_temp_archive_arm()); a saved archive
     // is moved out of the way first.
@@ -122,11 +125,11 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
         return ApiResponse::create(500, 'server.zip_create_failed')
             ->withMessage('Failed to create ZIP archive');
     }
-    qs_temp_archive_arm($zipPath);
+    $zip = new ZipArchive();
+    qs_temp_archive_arm($zipPath, $zip);
     @chmod($zipPath, 0600);
 
     // Create ZIP archive
-    $zip = new ZipArchive();
     $result = $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
     if ($result !== true) {
@@ -179,16 +182,19 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
             addJsonFilesOnly($zip, $translatePath, $projectName . '/translate', $stats);
         }
 
-        // 7. Export data/*.json — but never the OAuth key file as it is. Its keys travel only when
-        // the caller asks (include_oauth_secrets), and then only the build set: the deployed site's
-        // keys keep working wherever the project is imported, while the preview keys name this
-        // installation's address of the project (/p/<projectId>/, and an import draws a new id), so
-        // they never leave it. A data/ that is a link carries nothing, its keys included.
+        // 7. Export data/*.json — but never a file of keys as it is (QS_PROJECT_KEY_FILES). The keys
+        // travel only when the caller asks (include_secrets), and then only the build sets: the
+        // deployed site's keys keep working wherever the project is imported, while the preview keys are
+        // this installation's, so they never leave it. A data/ that is a link carries nothing, its keys
+        // included.
         $dataPath = $projectPath . '/data';
         if (is_dir($dataPath) && !exportPathLeadsElsewhere($projectPath, 'data')) {
-            addJsonFilesOnly($zip, $dataPath, $projectName . '/data', $stats, ['oauth-secrets.json']);
-            if ($includeOAuthSecrets) {
+            addJsonFilesOnly($zip, $dataPath, $projectName . '/data', $stats, qs_project_key_names_in($dataPath));
+            if (in_array('oauth', $secretKinds, true)) {
                 addOAuthBuildKeysToZip($zip, $projectName, $stats);
+            }
+            if (in_array('api', $secretKinds, true)) {
+                addApiBuildKeysToZip($zip, $projectName, $stats);
             }
         }
 
@@ -418,7 +424,8 @@ function addJsonFilesOnly(ZipArchive $zip, string $dir, string $zipBase, array &
         if (is_dir($path)) {
             $zip->addEmptyDir($zipPath);
             $stats['directories']++;
-            addJsonFilesOnly($zip, $path, $zipPath, $stats);
+            // What is left out of data/ is left out of each folder below it.
+            addJsonFilesOnly($zip, $path, $zipPath, $stats, $excludeNames === [] ? [] : qs_project_key_names_in($path));
         } elseif (pathinfo($item, PATHINFO_EXTENSION) === 'json') {
             // Only JSON files
             $zip->addFile($path, $zipPath);
@@ -443,14 +450,31 @@ function addOAuthBuildKeysToZip(ZipArchive $zip, string $projectName, array &$st
             $carried[(string) $provider] = ['build' => $set];
         }
     }
-    if ($carried === []) {
-        return;
+    addKeyFileToZip($zip, $projectName, QS_OAUTH_KEY_FILE, $carried, $stats);
+}
+
+/**
+ * Add the project's API build keys to the archive as data/api-keys.json: each API's build key with the
+ * server it was saved for, and nothing of its preview set.
+ */
+function addApiBuildKeysToZip(ZipArchive $zip, string $projectName, array &$stats): void {
+    require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
+    $carried = [];
+    foreach (qs_api_keys_read() ?? [] as $apiId => $sets) {
+        if (($sets['build']['key'] ?? null) !== null) {
+            $carried[$apiId] = ['build' => $sets['build']];
+        }
     }
-    $json = json_encode((object) $carried, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    addKeyFileToZip($zip, $projectName, QS_API_KEY_FILE, $carried, $stats);
+}
+
+/** Write one file of keys into the archive's data/, or nothing when it would hold none. */
+function addKeyFileToZip(ZipArchive $zip, string $projectName, string $file, #[\SensitiveParameter] array $carried, array &$stats): void {
+    $json = $carried === [] ? false : json_encode((object) $carried, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if ($json === false) {
         return;
     }
-    $zip->addFromString($projectName . '/data/oauth-secrets.json', $json . "\n");
+    $zip->addFromString($projectName . '/data/' . $file, $json . "\n");
     $stats['files']++;
     $stats['total_size'] += strlen($json) + 1;
 }

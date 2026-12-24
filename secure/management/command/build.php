@@ -9,9 +9,10 @@
  * - space (optional): URL path prefix - creates subdirectory inside public folder (max 5 levels, e.g., '' or 'space')
  *                     When set, all public files are placed in: {public}/{space}/
  *                     This allows multiple sub-websites on the same domain (e.g., http://site.com/space/en/)
- * - include_oauth_secrets (optional, default false): carry the project's real OAuth client secrets
- *                     (only for someone who may set them). Without it each provider's build keys keep their
- *                     client id and the secret is a placeholder the built site reads as not set.
+ * - include_secrets (optional, default false): carry the project's real secrets, its OAuth client secrets
+ *                     and the API keys its pages use (only for someone who may set each kind it holds:
+ *                     qs_include_secrets_refusal()). Without it a placeholder stands for each, which the
+ *                     built site reads as not set.
  *
  * Output: secure/projects/<id>/qs_build/<name>/ — outside the project's public/,
  * so no URL reaches it. Retention is N = 1: a project holds one build, a second
@@ -51,20 +52,19 @@ $buildSecureName = $params['secure'] ?? 'secure';
 $buildPublicSpace = $params['space'] ?? '';
 $buildCustomName = $params['name'] ?? '';
 
-// Whether the build carries the project's real OAuth client secrets (see the OAuth step). Off by
-// default: the build then keeps each provider's client id and writes a placeholder for its secret.
-// Only someone who may set the project's keys may ask, so a secret leaves the installation only
-// through someone who could have entered it.
-$buildIncludesOAuthSecrets = filter_var($params['include_oauth_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
-if ($buildIncludesOAuthSecrets && !qs_caller_may_set_oauth_keys()) {
-    ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('Only someone who may set the project\'s OAuth keys may include the OAuth secrets in a build')
-        ->withData(['command' => 'build', 'parameter' => 'include_oauth_secrets'])
-        ->send();
+// Whether the build carries the project's real secrets (see the OAuth step and the API keys' after it).
+// Off by default: the build then writes a placeholder for each. Only someone who may set the keys may
+// ask, so a secret leaves the installation only through someone who could have entered it.
+$buildIncludesSecrets = filter_var($params['include_secrets'] ?? false, FILTER_VALIDATE_BOOLEAN);
+if ($buildIncludesSecrets) {
+    qs_include_secrets_refusal('build')?->send();
 }
+// The kinds of key it may carry are the caller's own: a key of another kind that somebody else saves
+// while the build is made is left out of it, as one nobody asked for.
+$buildSecretKinds = $buildIncludesSecrets ? qs_caller_key_kinds() : [];
 
-// Validate optional custom build name
-if (!empty($buildCustomName)) {
+// Validate optional custom build name. An empty text is a field left empty; any other shape is refused.
+if ($buildCustomName !== '') {
     if (!is_string($buildCustomName)) {
         ApiResponse::create(400, 'validation.invalid_type')
             ->withMessage('name parameter must be a string')
@@ -152,8 +152,8 @@ if (isset($params['secure'])) {
     }
 }
 
-// Validate space parameter (PUBLIC_FOLDER_SPACE - URL path prefix)
-if (!empty($params['space'])) {
+// Validate space parameter (PUBLIC_FOLDER_SPACE - URL path prefix); an empty text is a field left empty
+if (isset($params['space']) && $params['space'] !== '') {
     // Type validation
     if (!is_string($params['space'])) {
         ApiResponse::create(400, 'validation.invalid_type')
@@ -243,15 +243,18 @@ $buildPath = qs_build_root();
 $timestamp = date('Ymd_His');
 /** The answer to a build asked for while the project has one. Ends the request. */
 function refuse_existing_build(string $existingBuild): void {
-    // A finished build that carries the OAuth secrets is not this caller's to clear when
-    // they may not set the keys: the way forward below would only be refused.
-    if (qs_build_is_complete($existingBuild) && qs_build_holds_secrets($existingBuild) && !qs_caller_may_set_oauth_keys()) {
+    // A finished build that carries the project's real keys is not this caller's to clear when
+    // they may not set each kind it holds: the way forward below would only be refused.
+    $beyond = qs_build_is_complete($existingBuild) ? qs_key_kinds_not_callers(qs_build_secret_kinds($existingBuild)) : [];
+    if ($beyond !== []) {
         ApiResponse::create(409, 'conflict.already_exists')
-            ->withMessage('This project already has a build that carries its OAuth secrets. Only someone who may set the project\'s OAuth keys can delete it: ask them before building again.')
+            ->withMessage('This project already has a build that carries its real ' . qs_key_kinds_named($beyond)
+                . '. Only someone who may set them can delete it: ask them before building again.')
             ->withData([
                 'existing_build' => $existingBuild,
                 'complete'       => true,
-                'hint'           => 'Only a role that may set the project\'s OAuth keys may download or delete this build.',
+                'kinds'          => $beyond,
+                'hint'           => 'Only someone who may set each kind of key a build carries may download it or delete it.',
             ])
             ->send();
     }
@@ -734,6 +737,8 @@ $functionFiles = [
     'repeatRuntime.php',
     'textMarkers.php',
     'runtimeHandoff.php',
+    'projectKeyFiles.php',
+    'apiKeys.php',
     'resolverCache.php',
     'serverFetch.php',
     'resolverRuntime.php',
@@ -812,7 +817,8 @@ if (MULTILINGUAL_SUPPORT) {
 //
 // Everything else under data/ stays behind on purpose: page-events and
 // state-stores are compiled INTO the pages, privacy/assets metadata feed the
-// authoring UI, and OAuth's providers and keys are written separately (see below).
+// authoring UI, and the project's keys, OAuth's and the APIs', are written
+// separately (see below).
 $runtimeDataFiles = [
     'aliases.json',
     'route-resolvers.json',
@@ -899,7 +905,7 @@ if (($copyError = qs_safe_copy($embedPolicySource, $dataDir . '/embed-policy.jso
 // installation never leaves it. Each client id is written as it is: it is public, every sign-in
 // shows it to the browser. A secret is a credential, and a build folder is handed whole to anyone
 // with build permission, so it goes in only when a caller who may set the keys asks
-// (`include_oauth_secrets`); otherwise the file keeps its shape and the secret is a placeholder the built site reads as
+// (`include_secrets`); otherwise the file keeps its shape and the secret is a placeholder the built site reads as
 // not set (qs_oauth_carried_set()). The deployer then writes the secret into the file on the server,
 // or sets QS_OAUTH_<PROVIDER>_CLIENT_SECRET there, which the sign-in reads first.
 //
@@ -912,7 +918,12 @@ $oauthKeys = qs_oauth_keys_read();
 $oauthCarried = [];
 $oauthNotOffered = [];
 $oauthFromAddress = false;
+$projectPages = qs_project_pages();
 foreach (qs_oauth_project_routes() as $oauthRoute) {
+    // A sign-in left for a route the project does not have needs no key.
+    if (!in_array((string) $oauthRoute['route'], $projectPages, true)) {
+        continue;
+    }
     $oauthId = $oauthRoute['provider'];
     if ($oauthId === null) {
         $oauthFromAddress = true;
@@ -933,7 +944,7 @@ $oauthSecretsLeftOut = [];
 $buildCarriesOAuthSecrets = false;
 foreach (array_keys($oauthCarried) as $oauthId) {
     if (isset($oauthKeys[$oauthId]['build'])) {
-        [$oauthSet, $oauthLeftOut] = qs_oauth_carried_set((string) $oauthId, $oauthKeys[$oauthId]['build'], $buildIncludesOAuthSecrets);
+        [$oauthSet, $oauthLeftOut] = qs_oauth_carried_set((string) $oauthId, $oauthKeys[$oauthId]['build'], in_array('oauth', $buildSecretKinds, true));
         $oauthBuildKeys[$oauthId] = ['build' => $oauthSet];
         if ($oauthLeftOut) {
             $oauthSecretsLeftOut[] = (string) $oauthId;
@@ -969,9 +980,35 @@ if ($oauthCarried !== []) {
                     ->withMessage("Failed to write the build's OAuth keys")
             );
         }
-        @chmod($dataDir . '/oauth-secrets.json', 0600);
     }
 }
+
+// The API KEYS — what the deployed pages send to the APIs they read on the server, and to which one.
+//
+// Only the APIs a page's resolver calls with a key, and only the BUILD set of each, as for the sign-in: a
+// key no page uses, and every preview key, stay on this installation. The file says of each API the server
+// its key is for, which the deployed site holds any key to, the one in the file and the one its server's
+// variable gives (qs_api_key_for()). It is written even when no key was ever saved, so that whoever deploys
+// has one place to put it; what is missing is reported, never guessed (qs_api_build_keys()).
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
+$apiBuildKeys = qs_api_build_keys(in_array('api', $buildSecretKinds, true));
+if ($apiBuildKeys['keys'] !== []) {
+    if (!is_dir($dataDir) && !mkdir($dataDir, 0755, true)) {
+        abort_build(
+            ApiResponse::create(500, 'server.directory_create_failed')
+                ->withMessage("Failed to create the build's data directory")
+        );
+    }
+    if (!qs_json_write($dataDir . '/' . QS_API_KEY_FILE, (object) $apiBuildKeys['keys'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX, "\n")) {
+        abort_build(
+            ApiResponse::create(500, 'server.file_write_failed')
+                ->withMessage("Failed to write the build's API keys")
+        );
+    }
+}
+// The files of keys are readable by the server's own user only.
+qs_project_key_files_protect(dirname($dataDir));
+$secretsIncluded = array_keys(array_filter(['oauth' => $buildCarriesOAuthSecrets, 'api' => $apiBuildKeys['carries']]));
 
 // The consent runtime, PRECOMPUTED.
 //
@@ -1298,8 +1335,15 @@ foreach ($allRoutes as $route) {
     $compiledPages[] = $route;
 }
 
-// The repeat limit can select a project error page even when it is not a routable page.
-if ($repeatRoutes !== [] && !in_array('500', $compiledPages, true)) {
+// A page that reads data answers with the project's own error page when it cannot be drawn: a source that is
+// down, a setting that stops a call, a repeat past its limits. That page is no route, so it goes into the
+// build of a site that has such a page.
+$readsData = $repeatRoutes !== [];
+foreach (qs_resolvers_load_sidecar() as $resolverRoute => $resolverEntry) {
+    $readsData = $readsData || (in_array((string) $resolverRoute, $projectPages, true)
+        && array_filter(qs_resolver_normalize_entry($resolverEntry), static fn (array $config): bool => ($config['kind'] ?? 'data') === 'data') !== []);
+}
+if ($readsData && !in_array('500', $compiledPages, true)) {
     $errorStructurePath = resolvePageJsonPath('500');
     if ($errorStructurePath !== null) {
         $errorStructure = json_decode((string) file_get_contents($errorStructurePath), true);
@@ -1354,6 +1398,48 @@ if ($oauthSecretsLeftOut !== []) {
         . "      which the sign-in reads first.\n";
 }
 
+// So is an API key: each API whose key is not in the build is named with its variable and its one server;
+// one whose address takes no key is named apart, as putting a key in would change nothing.
+$apiReadmeNote = '';
+$apiKeysToPut = array_diff_key(
+    array_filter($apiBuildKeys['keys'], static fn (array $sets): bool => qs_is_key_placeholder($sets['build']['key'])),
+    array_flip($apiBuildKeys['report']['unsendable'])
+);
+if ($apiKeysToPut !== [] || $apiBuildKeys['report']['unsendable'] !== []) {
+    $apiReadmeNote = "\nAPI KEYS:\n\n";
+}
+if ($apiKeysToPut !== []) {
+    $apiReadmeNote .= "  Pages of this site read these APIs with a key this build does not hold. Such a\n"
+        . "  page answers an error until, on the server, you either\n"
+        . "    - write the key into {$buildSecureName}/data/" . QS_API_KEY_FILE . ", in place of the value that\n"
+        . "      starts with \"REPLACE THIS VALUE\", or\n"
+        . "    - give it in the configuration of this site's own server, by the line below, which\n"
+        . "      the site reads first: the address the key is for, a space, then the key in the\n"
+        . "      place of the-key, one value in its quotes. In Apache it stands in the site's\n"
+        . "      <VirtualHost>, in nginx where the site's PHP is handed over (fastcgi_pass).\n\n";
+    foreach ($apiKeysToPut as $apiId => $sets) {
+        $apiVariable = $apiBuildKeys['variables'][$apiId];
+        $apiReadmeNote .= "    {$apiId}\n"
+            . "      sent to:   {$sets['build']['origin']}, and nowhere else\n";
+        if ($apiVariable === null) {
+            $apiReadmeNote .= "      variable:  none, as another API's id gives the same name\n";
+            continue;
+        }
+        foreach (qs_api_variable_lines($apiVariable, $sets['build']['origin']) as $serverName => $serverLine) {
+            $apiReadmeNote .= '      ' . str_pad("$serverName:", 11) . "$serverLine\n";
+        }
+    }
+}
+if ($apiBuildKeys['report']['unsendable'] !== []) {
+    $apiReadmeNote .= ($apiKeysToPut === [] ? '' : "\n")
+        . '  No key is sent to the address of ' . implode(', ', $apiBuildKeys['report']['unsendable']) . ": it is not https, or does\n"
+        . "  not name one server plainly. Change it in the project, then build again.\n";
+}
+
+// The files of keys this build has, each readable by the server's own user only.
+$readmeKeyFiles = implode('', array_map(static fn (string $file): string => "   - {$buildSecureName}/data/{$file}: 600, owned by the account PHP runs as\n",
+    array_filter(array_values(QS_PROJECT_KEY_FILES), static fn (string $file): bool => is_file($dataDir . '/' . $file))));
+
 $readme = <<<README
 =======================================================
 PRODUCTION BUILD - DEPLOYMENT INSTRUCTIONS
@@ -1379,7 +1465,7 @@ DEPLOYMENT STEPS:
 2. Permissions (should already be correct from the build):
    - Directories: 755
    - Files: 644
-   - PHP must be able to read {$buildSecureName}/
+{$readmeKeyFiles}   - PHP must be able to read {$buildSecureName}/
 
 3. Web server. Every build ships configuration for BOTH Apache and nginx —
    the .htaccess files and {$buildSecureName}/nginx_routes.conf. Each is
@@ -1450,7 +1536,7 @@ DEPLOYMENT STEPS:
    reaching the site. (a) and (b) can both pass while it is not.
 
    Then check that styling loads, and language switching if multilingual.
-{$oauthReadmeNote}
+{$oauthReadmeNote}{$apiReadmeNote}
 REQUIREMENTS:
 - PHP 8.3 or newer, with mod_php / php-fpm serving the document root
 - No PHP extensions beyond the defaults, no Composer, no database
@@ -1507,16 +1593,17 @@ $manifest = [
     'compiled_pages' => $compiledPages,
     'pages_count' => count($compiledPages),
     // Recorded here, not only in the build response, because it changes what the
-    // deliverable IS — a build carrying OAuth client secrets is a credential,
-    // not just a website — and the moment that matters most is the DOWNLOAD,
-    // which happens long after this response is gone. getBuild merges the
-    // manifest, so the builds page can warn before the archive leaves the
-    // server. A build made before this key existed simply has no flag and is
-    // reported as an ordinary build, which is what it was.
-    'oauth_secrets_included' => $buildCarriesOAuthSecrets,
-    // What the deployed site's sign-in has and lacks (see the OAuth step above), kept here for the
-    // same reason: the builds page warns from the manifest.
+    // deliverable IS — a build carrying real keys is a credential, not just a
+    // website — and the moment that matters most is the DOWNLOAD, which happens
+    // long after this response is gone. getBuild merges the manifest, so the
+    // builds page can warn before the archive leaves the server. It names each
+    // kind of key the build carries, and a manifest without it is read as
+    // carrying every kind (qs_build_secret_kinds()).
+    'secrets_included' => $secretsIncluded,
+    // What the deployed site's sign-in and its calls to APIs have and lack (see the two steps
+    // above), kept here for the same reason: the builds page warns from the manifest.
     'oauth' => $oauthReport,
+    'api_keys' => $apiBuildKeys['report'],
     'quicksite_version' => qs_local_version()
 ];
 $manifestFlags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES;
@@ -1654,9 +1741,10 @@ ApiResponse::create(201, 'operation.success')
         'entry_point_verified' => true,
         'project_name' => (string) PROJECT_NAME,
         // Named because it changes what the deliverable IS: a build that
-        // carries OAuth secrets is a credential, not just a website.
-        'oauth_secrets_included' => $buildCarriesOAuthSecrets,
+        // carries real keys is a credential, not just a website.
+        'secrets_included' => $secretsIncluded,
         'oauth' => $oauthReport,
+        'api_keys' => $apiBuildKeys['report'],
         'menu_compiled' => file_exists($buildFullPath . '/' . $buildSecureName . '/templates/menu.php'),
         'footer_compiled' => file_exists($buildFullPath . '/' . $buildSecureName . '/templates/footer.php'),
         'scripts_copied' => file_exists($scriptsDir . '/qs.js'),

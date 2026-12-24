@@ -46,13 +46,23 @@ function addDirectoryToZip(ZipArchive $zip, string $dir, string $baseDir = ''): 
  * or a refusal before a byte is sent — the file is removed. qs_temp_archive_send()
  * streams through a handle it registers here, and the removal closes that handle
  * first: Windows refuses to remove a file that is still open.
+ *
+ * $zip is the archive as PHP makes it. One that a fatal error leaves open writes its file
+ * when PHP frees it, after the removal has run: so the removal drops what it was to hold
+ * and closes it, and nothing of it is left on the disk.
  */
-function qs_temp_archive_arm(string $path): void {
+function qs_temp_archive_arm(string $path, ?ZipArchive $zip = null): void {
     $GLOBALS['__qs_temp_archives'][$path] = null;
-    register_shutdown_function(static function () use ($path): void {
+    register_shutdown_function(static function () use ($path, $zip): void {
         $handle = $GLOBALS['__qs_temp_archives'][$path] ?? null;
         if (is_resource($handle)) {
             @fclose($handle);
+        }
+        try {
+            $zip?->unchangeAll();
+            $zip?->close();
+        } catch (\ValueError $alreadyClosed) {
+            // Closed by the request, or never opened: it has nothing to write.
         }
         if (is_file($path)) {
             @unlink($path);
@@ -75,8 +85,8 @@ function qs_temp_archive_send(string $path, string $filename): bool {
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Content-Length: ' . (is_array($stat) ? (int) $stat['size'] : (int) @filesize($path)));
-    header('Cache-Control: no-cache');
-    header('Pragma: no-cache');
+    // As every answer of the API: no browser and no proxy keeps an archive, which can hold keys.
+    header('Cache-Control: no-store');
     header('Expires: 0');
     fpassthru($handle);
     fclose($handle);

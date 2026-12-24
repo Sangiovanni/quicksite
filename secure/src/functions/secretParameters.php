@@ -14,15 +14,20 @@
  *     400 before the command runs, the answer naming the parameter and never
  *     repeating its value.
  *   - LoggingManagement, the command log: a listed parameter is recorded as
- *     sent and never as what it held, whatever is written inside it.
+ *     sent and never as what it held, whatever is written inside it; so is each
+ *     part of the address after the name of a command listed here, where a
+ *     secret typed in the wrong place would stand with no name to know it by.
  *   - `help`, which marks the parameter `secret`; the panel's console reads the
  *     mark, draws a text one as a password field and never sends one in an
  *     address.
  *
- * A NEW COMMAND THAT TAKES A SECRET lists it here, and takes it by POST: a GET
- * has no body to carry it. What is about a person alone (a password, a setup
- * key) is no command's: the account door reads a POST's fields from its body
- * alone (accountDoor.php), whatever their names.
+ * A NEW COMMAND THAT TAKES A SECRET lists it here, takes it by POST, since a GET
+ * has no body to carry it, and reads nothing from the address after its name.
+ * What is about a person alone (a password, a setup key) is no command's: the
+ * account door reads a POST's fields from its body alone (accountDoor.php),
+ * whatever their names.
+ *
+ * `setApiKey`: `key` is the API key itself.
  *
  * `testApiEndpoint`: `authToken` is the credential of the test; `headers` may
  * carry an API key as an extra header; `testData` is the body of the test call,
@@ -37,6 +42,7 @@
 if (!defined('QS_SECRET_PARAMETERS')) {
     /** Command => the names of its parameters that carry a secret. */
     define('QS_SECRET_PARAMETERS', [
+        'setApiKey'           => ['key'],
         'setOAuthCredentials' => ['client_secret'],
         'testApiEndpoint'     => ['authToken', 'headers', 'testData'],
     ]);

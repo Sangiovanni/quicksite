@@ -13,7 +13,7 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 | Layer | Folder | Audience | Purpose |
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
-| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 157 commands that read or mutate project data, or say and change who belongs to a project, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Who calls, and whether they may run the command, is checked before any command but `help` runs. AI calls bypass this layer entirely (browser-direct). |
+| **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 158 commands that read or mutate project data, or say and change who belongs to a project, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Who calls, and whether they may run the command, is checked before any command but `help` runs. AI calls bypass this layer entirely (browser-direct). |
 | **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the lookups that give its forms their options, and the storage total of the signed-in account — which are served from a JSON endpoint of its own (`/admin/api`) rather than being commands. What a person chose of the panel (the project it edits, their stars, their menu) is no command either, nor are the search for somebody to invite and the list of the people one works with: they are the user interface's, and the panel asks for them at the account door (§3). |
 
 ```
@@ -79,7 +79,8 @@ secure/projects/<projectId>/
 │   │   └── footer.json
 │   └── pages/           # One thin PHP loader per route, included per request
 ├── translate/           # en.json, fr.json, … (or default.json mono-lang)
-├── data/                # Aliases, metadata, API endpoints, state stores, resolvers
+├── data/                # Aliases, metadata, API endpoints, state stores, resolvers;
+│                        # the two files of the project's keys (§8)
 ├── public/              # What /p/<projectId>/ serves
 │   ├── style/           # Project CSS source
 │   ├── assets/          # Project images / fonts / videos
@@ -120,7 +121,7 @@ A page tag can hold a `repeat` declaration. It may contain a component call. The
 
 The limits are four nested repeats, 4,096 entries across the page, 1 MiB of repeated HTML, 2 MiB per resolver answer and 4 MiB of resolver answers for the page. Cached answers count toward the answer limits. An oversized answer is a failed fetch. Failed transfers release their bytes before the engine checks whether a cached copy fits. If an entry or HTML limit is exceeded, the visitor gets the project's 500 page and the log records the limit and count. The `X-QS-Repeat` header reports repeated entries and rendered bytes with their limits.
 
-A cacheable resolver can serve its last successful copy while the source is down, with `stale` in `X-QS-Resolver-Cache`. It waits 60 seconds before retrying. With no copy, a repeat page keeps its authored content and shows one notice per unavailable resolver, unless its miss policy is `render-empty`. The notice stands in the repeated element's own tag so that the page stays valid: a list's item, a table's row with its one cell. An element that shows no text of its own (an image, a video) gets it as text in its place. A `colgroup`, `col`, `source` or `track` can hold none: nothing is drawn there, and the notice waits for that resolver's next repeat on the page. The error log gets one line for a page, with the node and the source's name. The usual error response applies when a resolver is misconfigured or returns a 4xx. An address the outbound guard refuses gives the 500 page, and its reason goes to the error log alone.
+A cacheable resolver can serve its last successful copy while the source is down, with `stale` in `X-QS-Resolver-Cache`. It waits 60 seconds before retrying. With no copy, a repeat page keeps its authored content and shows one notice per unavailable resolver, unless its miss policy is `render-empty`. The notice stands in the repeated element's own tag so that the page stays valid: a list's item, a table's row with its one cell. An element that shows no text of its own (an image, a video) gets it as text in its place. A `colgroup`, `col`, `source` or `track` can hold none: nothing is drawn there, and the notice waits for that resolver's next repeat on the page. The error log gets one line for a page, with the node and the source's name. The usual error response applies when a resolver returns a 4xx. A call that cannot be made because of a setting of the site, an address the outbound guard refuses included, gives the project's own 500 page, and its reason goes to the error log (§9.4).
 
 ### JSON structure format
 
@@ -236,7 +237,7 @@ ApiResponse::create(201, 'route.created')
 
 **One command extends without new commands.** `addComplexElement` dispatches to a registry of **builders** auto-discovered from `secure/src/classes/complexElements/*.php` — each a `ComplexElementBuilder` subclass that turns a wizard config into a node spec (pure: config in, node out, no I/O), which the command splices into the structure under one lock using `addNode`'s insertion helper. A new wizard kind is therefore one PHP file drop: no `routes.php` / `categories.php` / `help.php` edit, no new command, because the dispatcher globs the directory at request time and registers each subclass by its declared `kind()`. What it emits is indistinguishable from a hand-built subtree, so nothing at render time knows the element came from a wizard. A translation key the element names that has no text yet gets the builder's starting text, written where the key has none, its words read by key from `secure/src/translations/<lang>.json`. See [ADMIN_PANEL.md §8.7](ADMIN_PANEL.md#87-complex-element-wizard) for the per-kind catalogue and the client-side half.
 
-The full list of 157 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
+The full list of 158 commands is registered in `secure/management/routes.php`. See [COMMAND_API.md](COMMAND_API.md) for the catalogue and a per-command reference (also obtainable at runtime via `GET /management/help`).
 
 ### Response shape
 
@@ -260,7 +261,7 @@ Everything true of the **installation** rather than of one project lives in one 
 | `cors.php` | which other sites may call the API from a browser | by hand |
 | `categories.php` | every command's category, each category's scope, and which categories are asked of the user interface (*Roles and permissions*, below) | ships fixed |
 | `environment.php` | `production` or `development` | setup |
-| `quota.php` | per-account disk ceiling, upload and write rates, small-file caps | setup |
+| `quota.php` | per-account disk ceiling, upload and write rates, small-file caps; and how many answers a project's pages keep (§9.4) | setup |
 | `console.php` | whether the raw command runner is offered at `/admin/command` | setup |
 | `embed-security.php` | whether the panel shows the Embed Security page (absent: shown); it hides a page, never the policy | setup |
 | `import-policy.php` | archive-import limits and the publish allowlist | by hand |
@@ -425,7 +426,7 @@ command → its category, and that category's scope (categories.php)
           names or none, and each command with its category
 ```
 
-The dispatcher asks it before a command's file is included; `/admin/api` about every command an arm runs, a panel page about every command there is, a project's in the project being edited, and, in each of the person's projects, about `getBuild` for *My memberships* and `deleteProject` for the Dashboard, all before its first byte ([ADMIN_PANEL.md](ADMIN_PANEL.md) §1); a workflow about each command it reads the project with; and the commands that deal in a project's OAuth keys (`build`, `downloadBuild`, `deleteBuild`, `exportProject`, `listOAuthProviders`) about `setOAuthCredentials` as well. Commands of one scope are one question, however many they are, and an answer is kept for that request alone. Nothing is asked about a call from nobody, of a command in no category, or of a project's command that names no project, misspells its id or names one that does not exist: each is refused, the last with the same `403 auth.forbidden` as a stranger's project, so no answer says which ids are real.
+The dispatcher asks it before a command's file is included; `/admin/api` about every command an arm runs, a panel page about every command there is, a project's in the project being edited, and, in each of the person's projects, about `getBuild` for *My memberships* and `deleteProject` for the Dashboard, all before its first byte ([ADMIN_PANEL.md](ADMIN_PANEL.md) §1); a workflow about each command it reads the project with; and the commands that deal in a project's keys about the two that set them, `setOAuthCredentials` and `setApiKey`, as well: those that carry the real ones or remove what does (`build`, `exportProject`, `downloadBuild`, `downloadExport`, `deleteBuild`) and those that say where one stands (`listOAuthProviders`, `listApiEndpoints`, `getApiEndpoint`, `editApi`, `deleteApi`). What names a project's APIs outside those asks about `listApiEndpoints`: `getBuild`, for a build's, and a page in the editor's live-data mode, for a wrong setting (§9.4). Commands of one scope are one question, however many they are, and an answer is kept for that request alone. Nothing is asked about a call from nobody, of a command in no category, or of a project's command that names no project, misspells its id or names one that does not exist: each is refused, the last with the same `403 auth.forbidden` as a stranger's project, so no answer says which ids are real.
 
 `categories.php` gives every command exactly one category, and gives each category a scope:
 
@@ -445,7 +446,7 @@ The global set is deliberately small: `help` (which answers before a sign-in too
 | `editor` | `config.read`, `content.write`, `translation.write`, `route.write`, `asset.write`, `interaction.write`, `privacy.manage` | edit content, translations, routes, assets, interactions, privacy copy; read integration config |
 | `designer` | `style.write` | styles, CSS variables, animations, theme |
 | `developer` | `build`, `resolver.manage` | builds + server-side route resolvers |
-| `admin` | `api.manage`, `oauth.manage`, `project.data`, `history`, `project.settings`, `project.members` | API config, the project's OAuth keys, backup / export / clone, command history; manage members (invite, adjudicate join requests, join policy) |
+| `admin` | `api.manage`, `api.keys`, `oauth.manage`, `project.data`, `history`, `project.settings`, `project.members` | API config, the keys of the project's APIs, its OAuth keys, backup / export / clone, command history; manage members (invite, adjudicate join requests, join policy) |
 | `owner` | every other category of a project, one added later included: `project.ownership`, `project.delete` | rename the project; delete the project + transfer ownership; the single top of the project, cannot be removed by others |
 
 The file's one other key, `signed_in`, is no role: it lists what everyone signed in is granted of the global categories, `projects.create` as shipped.
@@ -951,7 +952,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 157 commands.
+The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 158 commands.
 
 ### 6.3 Routing — exact and parameterised routes
 
@@ -1171,6 +1172,7 @@ Other layered protections:
 | File upload | MIME sniffed from content. For a `.svg` upload MIME sniffing misses, the XML root must be `svg` in the SVG namespace. Every file stored under `.svg` is cleaned before it enters the project's public folder, and so is a drawing sent under another picture's name (next row). Per-category size caps apply and JS uploads are disallowed. A file fetched by link comes over HTTPS only, its certificate always checked: against the list `php.ini` names (`curl.cainfo`, else `openssl.cafile`), else the system's own (on Windows, its certificate store). |
 | Drawings (SVG) | A drawing opened by itself is a document, and a document can run script. What an SVG may keep is one class's rule (`secure/src/classes/SvgSanitizer.php`), applied where one enters a project (an upload, a template's drawing, an import) and again where a build publishes it. **Removed:** script, `foreignObject`, `set` and `handler` elements; every element of the web page's language (XHTML), whatever its name and wherever it stands; `on*` attributes; a link's address whose scheme could run something, or that carries data other than a raster image; an animation of a link's address or of a handler, and any animation whose `attributeName` is not a plain word (letters, digits, hyphens); a `<use>`, an `<image>` or a `<style>` that loads from another site. **Kept:** the shapes and their styles, the animations of every other attribute, `<animateMotion>`, and what a drawing program writes beside the drawing (its own elements, the licence, the author). A file is refused when it does not read as XML, when its cleaned text would not read by itself (it uses an entity its own DTD defines, as some older drawing programs write), or when its root is one of the elements removed: an upload answers `400`, an import skips it and names it, a build leaves it out and names it. A clone and a restored backup copy a drawing as the project holds it; the build cleans it. On `/p/<projectId>/` and at the panel's address for a project's files a drawing is also answered with the sandbox policy of the rows below. |
 | AuthN / AuthZ | Who calls is asked of the user interface on every request, and nothing a client sends is taken for it (§3, *The user interface*). Signing in is no command: it is answered at the account door, whose POSTs a page of another origin cannot send whatever the CORS settings allow (§3, *The account door*). As shipped: a username and a password → a session the shipped implementation keeps in a file of its own (an HttpOnly cookie) plus a per-session token; both are required on every Management call. What a caller may run is asked of the user interface too, for each command that needs a grant, in the project the call names (§3, *Roles and permissions*): as shipped, the role they hold there decides. A refusal is logged. A generation counter on the account ends every session of it at once. Failed sign-ins are limited per username and per address, each attempt counted before its password is checked (§3, *The shipped implementation*). The panel's own JSON endpoint (`/admin/api`) demands the same pair, through the one gate such an endpoint has (`secure/admin/functions/adminJsonEndpoint.php`): it runs engine code on the caller's behalf, so it must not be reachable on a weaker credential than the commands themselves. A request from nobody gets a `401` with `WWW-Authenticate: Bearer`, the scheme alone, on a command, at the account door and on that endpoint. |
+| A project's keys | The keys of its sign-in (§11.2) and those its APIs ask for (§9.4) are in two files of its `data/`, each written whole under a lock and, where the system keeps file modes, readable by the account PHP runs as alone. **No command answers one**, only whether it is saved. A clone copies neither file; an export and a build carry the build keys alone, the real ones only when somebody who may set each kind the project holds asks for them. An export and a clone also leave out any other file of `data/` named for one of the two, such as a copy somebody kept beside it (`api-keys.old.json`); a backup keeps it. What carries real keys goes only to somebody who may set each kind it holds, judged by what its own files of keys hold (§11.2), and nobody else deletes such a build. An API's key goes to the one server it was saved for, whatever the registry says at the moment of the call. |
 | CSRF on admin | **The engine refuses a request another site's page sent, whatever the implementation of the user interface checks.** A browser says so itself: an `Origin` that is not the installation's own, or a `Sec-Fetch-Site` of `cross-site` or `same-site`. A command refuses such a request under any method, `403 request.cross_site`, unless its `Origin` is one the CORS settings (below), read first, allow; `help`, which reads nothing of anybody, never does; the panel's JSON endpoint refuses every one, and the account door every POST. A script or another server sends neither header, and passes. Over plain HTTP to a real host, a browser sends neither with a followed link or a picture's address: there the implementation alone refuses it. **The shipped one does, by the token**: the session cookie alone never authorizes, a call must also carry the per-session token, which is page-embedded and unreadable to another origin. A cross-site request can make the browser send the cookie but cannot supply the token. The panel posts no form: its sign-in, registration, first-run and account pages, and the menu's two sign-outs, send their requests by script to the account door, which refuses a POST a page of another origin sent, and an operation for someone signed in needs the token there too. |
 | CORS | Configurable per deployment, in `<secure>/management/config/cors.php`; the account door refuses a cross-origin POST, and the panel's JSON endpoint any cross-origin request, whatever it says. Turned off, it allows no origin. A refused origin gets the API's ordinary envelope, `403 cors.origin_not_allowed`, which repeats nothing of its `Origin` header. |
 | What the panel shows | The panel's mode (simple or advanced) and the setup switches (`console.php`, `embed-security.php`) decide which entries the menu draws and whether two pages are offered. **None is a permission:** a page left out of the menu opens at its address for anyone who may run what it needs, a page switched off says so, and every command answers on `/management/` exactly as before. They remove reach, never access, and nothing that authorizes reads them. |
@@ -1232,9 +1234,10 @@ Two cases fall outside that, and both are the deployment's to close:
   Off` (and `log_errors = On`) in the php.ini your production install actually loads, so the
   window is closed before PHP hands control to any application code.
 - **An install left declared as development.** `environment.php` saying `development`
-  deliberately keeps error output on, on top of relaxing the outbound-fetch rules. That is a
-  local-authoring setting; a reachable deployment must run as `production`, which is also what
-  it does when the file is absent.
+  deliberately keeps error output on, on top of relaxing the outbound-fetch rules, letting an
+  API's key go over plain `http` and telling anybody why a page cannot call its API (§9.4).
+  That is a local-authoring setting; a reachable deployment must run as `production`, which is
+  also what it does when the file is absent.
 
 ---
 
@@ -1264,7 +1267,7 @@ Use the live `listJsFunctions` command for the authoritative list. The catalog i
 
 Beyond the `{{call:…}}` verbs, the auth-flows runtime adds **declarative bindings** read by `qs.js` on load + on `qs:auth:*` events — `data-auth-show` (with four modes: `in` / `out` for token presence, `connecting` / `failed` for the Tier 3 magic-link exchange lifecycle) / `data-auth-source` and the generic `data-storage-show` / `data-storage-value` (any storage key) and `data-consent-show="granted|denied:<category>"` (visibility gated on cookie-consent state) and `data-consent-action` (the consent controls: every action inside the banner and the popup, only `customize` — which reopens the preferences — anywhere else) — plus the `QS.isAuthed(source)` query. The Tier 3 magic-link verbs (`exchangeMagicLink`, `requestMagicLink`, `logoutServer`) dispatch `qs:auth:exchange-started` / `qs:auth:exchange-failed` to drive the connecting/failed modes. All documented in `ADMIN_PANEL.md §9.5`.
 
-**An API's `auth` block travels into the client config, so it may hold no secret.** `auth.type` is one of `none` / `bearer` / `basic` / `cookie` / `apiKey`; `apiKey` is the shape whose credential belongs server-side, and endpoints deriving it are filtered out of `qs-api-config.js` entirely (see *callableFrom*, §9.4). `cookie` accepts one optional extra: `csrf: {from: "cookie:NAME", to: "header:NAME"}`, which makes `QS.fetch` echo the named cookie into the named request header — the double-submit token most session-cookie APIs require. A cookie name and a header name are not secrets; the token itself is read from the browser at call time and never stored in the config. This is the **author's API's** auth, never QuickSite's own session. Details in `ADMIN_PANEL.md §9.5`. The block keeps the keys a runtime reads and no other (`QS_API_AUTH_KEYS` in `apiRegistry.php`), where it is saved and again where it is written into `qs-api-config.js`, so a key an author adds beside them is never published; and the CSRF cookie's name never starts with `qs_` or `qsp_`, in any letter case: those are QuickSite's own cookies.
+**An API's `auth` block travels into the client config, so it may hold no secret.** `auth.type` is one of `none` / `bearer` / `basic` / `cookie` / `apiKey`; `apiKey` is the shape whose credential belongs server-side, in a file of the project's own (*An API's key*, §9.4), and endpoints deriving it are filtered out of `qs-api-config.js` entirely (see *callableFrom*, §9.4). `cookie` accepts one optional extra: `csrf: {from: "cookie:NAME", to: "header:NAME"}`, which makes `QS.fetch` echo the named cookie into the named request header — the double-submit token most session-cookie APIs require. A cookie name and a header name are not secrets; the token itself is read from the browser at call time and never stored in the config. This is the **author's API's** auth, never QuickSite's own session. Details in `ADMIN_PANEL.md §9.5`. The block keeps the keys a runtime reads and no other (`QS_API_AUTH_KEYS` in `apiRegistry.php`), where it is saved and again where it is written into `qs-api-config.js`, so a key an author adds beside them is never published; and the CSRF cookie's name never starts with `qs_` or `qsp_`, in any letter case: those are QuickSite's own cookies.
 
 A project clone or import updates the copied Cookies page's generated key cells to use its own browser-storage names. The recorded fingerprint still compares the settings of the last generation.
 
@@ -1503,9 +1506,10 @@ crawlers are even more conservative about running JS).
 | Server-side execution | `secure/src/classes/DataResolver.php` → `resolveMany()` (handles single- and multi-resolver routes uniformly) |
 | Server-side fetch | `secure/src/functions/serverFetch.php` → `serverFetchMulti()` (parallel via `curl_multi_*`). Endpoint lookup goes through `secure/src/functions/apiRegistry.php`, the read half of the API registry. |
 | Outbound SSRF guard | `secure/src/classes/OutboundUrlPolicy.php` — every server-side fetch is restricted to `http`/`https`, and in `production` the target is refused if it resolves to a loopback, private, or cloud-metadata address; the validated IP is pinned so DNS cannot rebind between check and connect. `development` (see `secure/management/config/environment.php`) lifts the internal-address block so a local/LAN API can be reached while building. Resolver fetches do **not** follow HTTP redirects. |
+| An API's key | `secure/src/functions/apiKeys.php` → `qs_api_key_for()`: the project's own key for the API, and only when the finished address of the call is on the one server it was saved for (below, *An API's key*). |
 | What a `cookie` API forwards | `qs_api_forwarded_cookies()` (`secure/src/functions/apiRegistry.php`), called from `serverFetch.php`: never the engine's own cookies, nothing over plain `http` from a page served over `https`, and on `/p/<projectId>/` only to the host of the page being served. `ADMIN_PANEL.md` §9.5. |
 | Storage + validation helpers | `secure/src/functions/resolverHelpers.php` (authoring) — the READ half a served page needs is `secure/src/functions/resolverRegistry.php`, which a build carries instead |
-| File-based cache + observability | `secure/src/functions/resolverCache.php` + `X-QS-Resolver-Cache` header |
+| File-based cache + observability | `secure/src/functions/resolverCache.php` + `X-QS-Resolver-Cache` header. A folder a project: `<secure>/cache/resolver/<projectId>/` (below, *What a project keeps*). |
 | Commands | `setRouteResolver` (set / clear / patch / append / remove), `cleanResolverCache` |
 | Lifecycle | `secure/src/functions/resolverRuntime.php` → `qs_resolve_route_data()`. AFTER the auth gate and the route match, BEFORE the page renders — fires once per request. Called by the `/p/<projectId>/` renderer AND by a built site's front controller, so both surfaces run one implementation. |
 | Hydration handoff | `secure/src/functions/runtimeHandoff.php` → `window.QS_RESOLVED` (store-keyed, for state-store skip-fetch) + `window.QS_RESOLVED_BY_INDEX` (resolver-index-keyed mirror of PHP `$r0` / `$r1`). One writer for every surface — see §9.5. |
@@ -1531,9 +1535,9 @@ array. Single resolvers stay scalar on disk for backward compat.
 
 Multi-resolver semantics:
 - **Parallel execution** via `curl_multi_*`. Total latency = max(individuals).
-- **Cache key is endpoint + canonical inputs**, route-agnostic. Two routes — or two
-  resolvers on one route — that hit the same endpoint with the same inputs share
-  the cached entry.
+- **A kept answer is the endpoint's and its inputs'**, route-agnostic. Two routes — or two
+  resolvers on one route — of one project that hit the same endpoint with the same
+  inputs share the cached entry.
 - **Exposed vars merge into a flat namespace** (`{{resolved:NAME}}`). Collisions
   across resolvers are **rejected at save time** by
   `resolverHelpers.php::validateResolverConfigs`. Give each exposed value a
@@ -1544,6 +1548,81 @@ Multi-resolver semantics:
   failure WITHOUT `onMiss='render-empty'` short-circuits the whole page (404 or
   500 driven by the **first** unrecovered failure). Two cases of a source that is down
   do not: a good copy is kept, or the page has a repeat (*Page repeats*).
+
+**An API's key.** A project keeps the keys its APIs ask for in its `data/api-keys.json`,
+by API, each with the one server it is for:
+
+```json
+{
+  "catalogue": {
+    "preview": { "origin": "https://api.example.com", "key": "…" },
+    "build":   { "origin": "https://api.example.com", "key": "…" }
+  }
+}
+```
+
+| Field | Holds |
+|---|---|
+| `preview` | what the project's pages send on this installation |
+| `build` | what a build carries to the deployed site, whose own file has this set alone (§11.2) |
+| `origin` | the scheme, the name and the port of the API's address on the day the key was saved |
+| `key` | the key as it was typed: at most 4,096 printable ASCII characters |
+
+- **It goes to that origin alone.** At every call `qs_api_key_for()` reads the origin of
+  the finished address, once the path and the values are in it. Another one gets no key,
+  and the call is not made: an address changed by `editApi`, a restored backup, an import,
+  a registry written by hand or a path that carries on the host's name cannot send a key
+  elsewhere. A redirect is not followed.
+- **An origin is read strictly** (`qs_url_origin()`). An address two readers could read in
+  two ways has none, and gets no key: one with a name before the host, a backslash, a
+  space, a letter outside ASCII or a dot at the name's end.
+- **It goes over `https` alone**, but where the installation or the built site runs in
+  development.
+- **Nobody reads it back.** `setApiKey` is the one command that saves a key. No answer,
+  page or log holds one; an export and a build hold the build ones, only when asked
+  (§11.2). Where the API's answer repeats the key it was sent, the answer is kept and
+  shown with `***` in its place, from eight characters, be it written as it is or as JSON,
+  HTML or an address spells it. An endpoint called with a key may not set the header
+  `Range`: a part of an answer can hold a part of the key.
+- **A test follows the same rules.** `testApiEndpoint` sends the preview key by the same
+  function, and masks the same way. A key typed for one test (`authToken`) goes to the
+  server its sender names in `origin` (the admin panel sends the one it shows), else to
+  that of the API's address. It goes to no other, and over `https` alone, as above.
+
+**What a project keeps.** An answer is kept under a hash of all it depends on: the
+project, the endpoint by its whole name, the API's address, the endpoint's path, method,
+parameters and headers, its authentication, and the values sent; an API's key is no part
+of it. So a registry that changes, by any way, asks its new server at once, and a clear,
+whatever it is asked, reaches the answers of its own project alone. The entry says whether
+it came from inside the server's network. **In production an internal address is refused,
+whatever is kept of it**, and the order of a call holds to that without asking the name
+service at each visit:
+
+1. what needs no look-up is judged first: the method, the scheme, the shape of the
+   address, a host written as an address or a number, the key and the headers;
+2. an answer that came from a public address and is still good is shown: its address was
+   judged when it came, and nothing is sent;
+3. otherwise the host's name is looked up and judged, then the source is asked, or, when
+   the name leads nowhere, its last good copy shown and the next look-up put off a minute.
+
+An answer that came from inside the network, on a development installation, is not shown in
+production. An API whose name moves from a public server to one inside the network goes on
+showing its last public answer until that answer's time is over, then is refused, in
+production. A project keeps 2,000 answers at most (`max_kept_answers` in `quota.php`; a
+built site has the default): at the limit the ones whose time is over make room, the one
+over for the longest first, and with none over a new answer is shown and not kept.
+
+**A wrong setting.** A call refused before anything is sent (an endpoint that is not
+registered or is kept for the browser, a method other than `GET`, `POST`, `PUT`, `PATCH`
+and `DELETE`, a key that is not saved or is for another server, a refused address or
+header) is marked `misconfigured` where it is refused. A visitor gets the project's own
+500 page, or a plain sentence when it has none, and reads nothing of why. That page is
+drawn from its own structure, whatever page was asked, a repeat in it or not, and so it is
+when a source is down and nothing can stand in for its answer. The reason goes to the
+error log, once for each such call, when `render-empty` lets the page be drawn too. It is
+told in the place of the page to somebody who may read the project's APIs, in the visual
+editor's live-data mode, and to anybody on a development installation or a built site run
+in development.
 
 The headline architectural payoff: state-store JSON and resolver JSON are
 **runtime-agnostic** — one shape, two executors. The same declaration that drives
@@ -1719,7 +1798,8 @@ your-server/
     ├── config.php  routes.php  nginx_routes.conf
     ├── data/       aliases, route-resolvers, api-endpoints, embed-policy,
     │               the precomputed consent payload, the OAuth providers the
-    │               project uses and their build keys, the social values
+    │               project uses and their build keys, the build keys of the
+    │               APIs its pages call with one, the social values
     ├── src/classes/    render + route + translate, plus the server-side data
     │                   path: DataResolver, OutboundUrlPolicy, IframeSandbox,
     │                   OAuthHandler
@@ -1822,12 +1902,41 @@ neither of which exists in a build. The build carries the entries of the
 providers the project's sign-in routes use, copied from the installation's
 provider list, and the project's **build** keys — never its preview keys: each
 client id as it is, each secret only when the build was asked to include it
-(`include_oauth_secrets`), else a placeholder the site reads as not set. The
+(`include_secrets`), else a placeholder the site reads as not set. The
 client secret is read from the server first (`QS_OAUTH_<PROVIDER>_CLIENT_ID` /
 `_CLIENT_SECRET`; `_CLIENT_SECRET` alone fills a secret the build left out) and
 from the shipped `data/oauth-secrets.json` second, so a deployer can keep the
 credential out of a build folder that `downloadBuild` hands over whole — and a build that carries it, only to someone who may set the project's keys. The installation itself never reads those variables: a server that
 hosts many projects would sign every one of them in with one registration.
+
+**The keys of a built site's APIs** travel the same way. The build carries, in
+`data/api-keys.json`, the **build** key of each API a page calls with one, and of no
+other: the origin of the API's address always, the key only with `include_secrets`, else a
+placeholder that says where to put it. The file is written even when no key was ever
+saved, so whoever deploys has one place for it. On the server `QS_API_<API>_KEY` comes
+first, and the file second (two APIs whose ids give the same variable are read from the
+file alone). The variable names its server as the file does: it holds the address the key
+is for, a space, then the key, as one value (`https://api.example.com the-key`). One
+written otherwise is not used: nothing is sent, and the error log says the form. One set
+for another server is passed over when the file has a key of its own, and nothing is sent
+when it has none. So a key goes to the origin the build wrote and to no other: neither a
+registry changed on the server, nor a site built again for another address, nor another
+site of the same server sends it elsewhere. Over plain `http` the site sends none, unless
+it runs in development, so a build made in production carries no key for such an address.
+The installation reads no such variable: it would serve every project.
+
+**A build is judged by what it holds.** Its manifest's `secrets_included` names the kinds
+of real key that went in, `oauth` and `api`; a manifest that does not say is read as
+naming both. A key in the build's own files counts as well, since a build can be served
+where it was made and a key written into it there by hand. To find it wherever it was
+written, a file of keys counts as holding one unless it is empty or is, to the letter,
+what the build wrote with every key left out; `getBuild` names its kind with the others. A
+build is downloaded, and deleted, only by somebody who may set each kind it holds, a
+second `build` tells anybody else who to ask, and a download is judged once more by the
+finished archive. A saved export is judged at its download, by the text of its files of
+keys. The manifest's `oauth` and `api_keys` say what the deployed site lacks, for its
+sign-in and for the APIs its pages call: a key that is missing, left out or saved for
+another address, an address that takes none.
 
 Every redirect the sign-in routes make from a `?return=` value lands on the site:
 the value is followed only when it is a path on this site — one `/`, then neither
@@ -1891,6 +2000,7 @@ Then:
     installation's provider list, and the project's build keys for them (a build
     that carries them is a credential, not just a website); a provider carried
     without build keys, or named by a route but no longer offered, is reported.
+    The keys of the APIs the pages call with one follow, the same way (§11.2).
 11. Compile `menu.php`, `footer.php`, and the consent banner + popup.
 12. Write `qs-api-config.js`, `qs-route-schema.js` and `qs-enums.js`, and copy
     `qs.js`.

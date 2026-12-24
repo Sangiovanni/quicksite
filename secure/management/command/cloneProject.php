@@ -6,10 +6,10 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
  * Duplicates an existing project as a new one: a new id, always drawn
  * (qs_project_id_claim()), and the name the caller gives.
  * Copies the project's files as they are, except what belongs to the source:
- * its backups, its build and its saved exports, and its OAuth keys (the
- * clone's addresses differ, so its sign-in needs keys registered for them);
- * the answer names the providers whose keys must be created again. Optionally
- * switches to the new project.
+ * its backups, its build and its saved exports, and its keys: OAuth's (the
+ * clone's addresses differ, so its sign-in needs keys registered for them) and
+ * its APIs' (a key is a project's own). The answer names the providers and the
+ * APIs whose keys must be entered again. Optionally switches to the new project.
  * 
  * @method POST
  * @route /management/p/<projectId>/cloneProject
@@ -31,6 +31,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tr
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_project_key_names_in
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_may
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
@@ -95,15 +96,18 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     }
 
     // What a clone never carries: the source's backups, build and saved exports (they belong to
-    // the source), and its OAuth keys. A build and a
+    // the source), and its files of keys (QS_PROJECT_KEY_FILES). A build and a
     // saved export hold the keys too, so leaving them is also what keeps the keys from travelling.
     $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS];
-    $keyFile = 'oauth-secrets.json';
+    $keyFiles = qs_project_key_names_in($sourcePath . '/data');
 
     // The storage quota, before the clone exists: a clone is a new project, so it
     // is charged to whoever makes it, who becomes its owner — as an import is.
     if (qs_quota_storage_limited()) {
-        $incoming = getDirectorySize($sourcePath, $notCarried) - (int) @filesize($sourcePath . '/data/' . $keyFile);
+        $incoming = getDirectorySize($sourcePath, $notCarried);
+        foreach ($keyFiles as $keyFile) {
+            $incoming -= (int) @filesize($sourcePath . '/data/' . $keyFile);
+        }
         $incoming = max(0, $incoming);
         $breach = qs_quota_check_storage((string) qs_caller_id(), $incoming, null, ['kind' => 'clone']);
         if ($breach !== null) {
@@ -113,14 +117,16 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         }
     }
 
-    // The providers whose keys stay behind, read before anything is copied: the clone's answer
-    // names them, so the clone's owner knows its sign-in needs keys of its own.
+    // The providers and the APIs whose keys stay behind, read before anything is copied: the clone's
+    // answer names them, so the clone's owner knows it needs keys of its own.
     require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
+    require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
     $keysNotCopied = array_map('strval', array_keys(qs_oauth_keys_read()));
+    $apiKeysNotCopied = array_map('strval', array_keys(qs_api_keys_read() ?? []));
 
     // A new id, drawn, its folder created exclusively; then the recursive copy
     // into it: everything but what a clone never carries, and data/ without the
-    // key file, so the keys are never written into the clone at all. A data/
+    // files of keys, so the keys are never written into the clone at all. A data/
     // that is a link is left out, as the copy leaves out every link.
     $newName = qs_project_id_claim();
     if ($newName === null) {
@@ -130,7 +136,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     $targetPath = SECURE_FOLDER_PATH . '/projects/' . $newName;
     $copied = qs_copy_tree($sourcePath, $targetPath, array_merge($notCarried, ['data']))['ok'];
     if ($copied && is_dir($sourcePath . '/data') && !qs_delete_tree_leads_elsewhere($sourcePath, 'data', $sourcePath . '/data')) {
-        $copied = qs_copy_tree($sourcePath . '/data', $targetPath . '/data', [$keyFile])['ok'];
+        $copied = qs_copy_tree($sourcePath . '/data', $targetPath . '/data', $keyFiles, 'qs_project_key_names_in')['ok'];
     }
     if (!$copied) {
         qs_delete_tree_rollback($targetPath, 'cloneProject');
@@ -187,6 +193,8 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         'switched_to' => false,
         // The providers the source had OAuth keys for, none of them copied: [] when it had none.
         'oauth_keys_not_copied' => $keysNotCopied,
+        // The APIs the source had keys for, the same.
+        'api_keys_not_copied' => $apiKeysNotCopied,
     ];
     
     // With switch_to, the project the cloner edits in the panel becomes the clone, and
@@ -201,6 +209,10 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             . ($keysNotCopied !== []
                 ? '. Its OAuth keys were not copied: create keys for ' . implode(', ', $keysNotCopied)
                     . ' on the clone\'s OAuth providers page, for the clone\'s own addresses.'
+                : '')
+            . ($apiKeysNotCopied !== []
+                ? ($keysNotCopied === [] ? '.' : '') . ' Its API keys were not copied: enter the keys of ' . implode(', ', $apiKeysNotCopied)
+                    . ' on the clone\'s APIs page.'
                 : ''))
         ->withData($result);
 }

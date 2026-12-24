@@ -21,6 +21,7 @@
  * configs to pass in; this function fires whatever it is given.
  */
 
+require_once __DIR__ . '/environment.php'; // qs_is_development
 require_once __DIR__ . '/resolverRegistry.php';
 require_once __DIR__ . '/../classes/DataResolver.php';
 
@@ -40,9 +41,12 @@ if (!function_exists('qs_resolve_route_data')) {
      *   upstream 4xx        → the project's 404 page, HTTP 404. A missing slug
      *                         is a not-found, not a crash.
      *   upstream 5xx or 0   → the project's 500 page, HTTP 500.
-     *   local config bug    → a plain inline 500 naming the error, so the
-     *                         developer sees the misconfiguration instead of a
-     *                         styled 404 that hides it.
+     *   a wrong setting     → the project's 500 page, HTTP 500: a visitor reads
+     *                         nothing of why. The reason is in the error log
+     *                         (resolveMany), and in the page itself for
+     *                         whoever may read it: $tellReason, or a site run
+     *                         in development, the rule of every message of the
+     *                         engine's own (qs_safe_error_message()).
      *
      * Per-resolver `onMiss: render-empty` never reaches any of those: resolveMany
      * absorbs it and the page renders with null values for that resolver's keys.
@@ -50,8 +54,11 @@ if (!function_exists('qs_resolve_route_data')) {
      * @param array  $resolverConfigs Configs for this route (empty is a no-op).
      * @param string $routePath       Matched route, for diagnostics.
      * @param array  $routeParams     URL path params, an input source.
+     * @param bool   $tellReason      The page is asked by somebody who may read the project's APIs, in
+     *                                the editor with its live data: a wrong setting says why.
      */
-    function qs_resolve_route_data(array $resolverConfigs, string $routePath, array $routeParams, bool $repeatPage = false): void
+    function qs_resolve_route_data(array $resolverConfigs, string $routePath, array $routeParams, bool $repeatPage = false,
+        bool $tellReason = false): void
     {
         if (empty($resolverConfigs)) {
             return;
@@ -108,16 +115,12 @@ if (!function_exists('qs_resolve_route_data')) {
             'resolverIndex' => $firstError['resolverIndex'] ?? null,
         ];
 
-        if ($firstError['localFailure'] ?? false) {
-            // Nothing was sent, and the page may tell the visitor nothing of it: the author reads why here.
-            error_log("[resolver] {$routePath}: {$errMsg}");
-        }
-        if (qs_resolver_error_is_config_bug($errMsg, $status)) {
+        if (($firstError['misconfigured'] ?? false) && ($tellReason || qs_is_development())) {
             http_response_code(500);
             echo "<h1>500 — Data resolver misconfigured</h1>\n";
             echo '<p>Route: <code>' . htmlspecialchars($routePath, ENT_QUOTES, 'UTF-8') . "</code></p>\n";
             echo '<p>Error: ' . htmlspecialchars($errMsg, ENT_QUOTES, 'UTF-8') . "</p>\n";
-            echo "<p><small>This is a config bug — the resolver references something that doesn't exist or is invalid. Fix the resolver config (or the API registry) and reload.</small></p>\n";
+            echo "<p><small>This is a config bug — the resolver references something that doesn't exist or is invalid. Fix the resolver config (or the API it reads, or the key saved for it) and reload.</small></p>\n";
             exit;
         }
 
@@ -127,8 +130,9 @@ if (!function_exists('qs_resolve_route_data')) {
             exit;
         }
 
+        // The error page itself, whatever page was asked: its structure, never a shell that draws the page that failed.
         http_response_code(500);
-        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n", $repeatPage);
+        qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>Something went wrong while fetching data for this page. Please try again later.</p>\n", true);
         exit;
     }
 }
@@ -158,6 +162,10 @@ if (!function_exists('qs_resolver_render_error_page')) {
      *
      * @param string $code     '404' or '500'.
      * @param string $fallback Plain HTML when no template exists.
+     * @param bool   $useErrorStructure Draw the error page from its own structure when the project has one. On an
+     *                         installation a page's shell draws the page that was ASKED (TrimParameters), so an
+     *                         error page reached through its shell shows the page that failed, its marks unread.
+     *                         A built site's error pages are compiled, each its own, and are always taken.
      */
     function qs_resolver_render_error_page(string $code, string $fallback, bool $useErrorStructure = false): void
     {

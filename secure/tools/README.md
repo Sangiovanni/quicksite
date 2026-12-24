@@ -202,10 +202,11 @@ preview. A preview holds what its visitor can reach: a page no kept page leads t
 following the links from the home page, is left out too.
 
 It touches no account and no project of the installation. It copies QuickSite's own
-files to a temporary folder, serves that copy with PHP's built-in server on a free
-local port, runs each template there as the panel runs it, builds it, fetches every
-page, and removes the copy. The write rate (`quota.php`) is off in that copy alone, as
-one account there runs every template: your installation's limits stay as they are.
+files to a temporary folder (the starter project without the keys it may hold), serves
+that copy with PHP's built-in server on a free local port, runs each template there as
+the panel runs it, builds it, fetches every page, and removes the copy. The write rate
+(`quota.php`) is off in that copy alone, as one account there runs every template: your
+installation's limits stay as they are.
 
 ### When you need it
 
@@ -448,7 +449,8 @@ what that cache ignores, by that cache's own rule:
 
 - `rate/`: an account's write-rate file (and its lock) once every window it counts is
   over. A file whose window is still open stays;
-- `resolver/`: a data-resolver response expired for at least 30 days;
+- `resolver/`: in each project's own folder, a data-resolver response expired for at
+  least 30 days; and the whole folder of a project that no longer exists;
 - `space/`: a project's measured disk size past its expiry, and the measurement of a
   project that no longer exists.
 
@@ -456,8 +458,8 @@ There is no age to choose: what goes is what the cache would not use. A file a
 writer is using at that moment is left for the next run. A file a cache's rule
 cannot judge (one that is not what that cache writes) is listed and left; the
 `cleanResolverCache` command, which an author runs, deletes a malformed resolver
-entry itself. Its housekeeping mode keeps the same 30-day window. An explicit
-endpoint, API, timestamp or whole-cache clear can remove an expired copy sooner.
+entry of their project itself. Its housekeeping mode keeps the same 30-day window. An
+explicit endpoint, API, timestamp or all-entry clear can remove an expired copy sooner.
 
 ### When you need it
 

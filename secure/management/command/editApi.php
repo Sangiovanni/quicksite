@@ -46,12 +46,17 @@
  * Response data carries `countKeyWarnings`: every count-sentence binding whose
  * translation key resolves in no (or not every) project language, with the
  * languages named. Advisory — the edit is saved either way.
+ *
+ * And `keysForAnotherAddress`: when `baseUrl` changed, the saved keys of this API
+ * (`preview`, `build`) that are for the server it had before. They are kept, and not
+ * sent to the new one (apiKeys.php): each is saved again for it, with setApiKey.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/EnumSyncHelper.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/cascadeCleanupHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
 
 /**
@@ -133,7 +138,7 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
     // bad binding doesn't block the save.
     $enumSync = qs_emit_enums();
 
-    // Auto-clear the resolver response cache for
+    // Auto-clear the project's kept answers of
     // this API (by design). Any cached
     // response was issued against the previous endpoint config; the
     // config just changed, so honour-the-edit means dropping stale
@@ -193,6 +198,19 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
     // is a normal order to work in.
     $countKeyWarnings = $manager->countKeyWarnings();
 
+    // A key is saved for the server of the address the API had that day: moved to another server,
+    // the API is called without it until it is saved again.
+    $keysForAnotherAddress = [];
+    if (isset($updates['baseUrl'])) {
+        $held = qs_api_keys_read()[$apiId] ?? [];
+        $origin = qs_api_own_origin($result['api']);
+        foreach (qs_caller_api_key_sets() as $set) {
+            if (($held[$set]['key'] ?? null) !== null && $held[$set]['origin'] !== $origin) {
+                $keysForAnotherAddress[] = $set;
+            }
+        }
+    }
+
     $responseData = [
         'apiId' => $result['apiId'],
         'api' => $result['api'],
@@ -204,6 +222,7 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
             'warnings' => $enumSync['warnings'] ?? [],
         ],
         'resolverCacheCleared' => $resolverCacheCleared,
+        'keysForAnotherAddress' => $keysForAnotherAddress,
     ];
     if ($cascadeCleanup) {
         $responseData['cascadeCleanup'] = $cascadeCleanup;
@@ -216,6 +235,10 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
     if (!empty($countKeyWarnings)) {
         $message .= ' — ' . count($countKeyWarnings)
             . ' count-sentence translation key(s) do not resolve in every language';
+    }
+    if ($keysForAnotherAddress !== []) {
+        $message .= ' — its ' . implode(' and ', $keysForAnotherAddress) . ' key(s) were saved for the address it had before, '
+            . 'and are not sent to this one: save them again with setApiKey';
     }
     // A structure file the write gate refused keeps its old reference; say so.
     $refusedFiles = array_merge($cascadeCleanup['refusedFiles'] ?? [], $cascadeRename['refusedFiles'] ?? []);

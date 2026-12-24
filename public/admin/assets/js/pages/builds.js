@@ -15,6 +15,11 @@
  * A build reaches a server by the deployer's own means: this page offers the
  * download, and the README.txt inside the archive says the rest.
  *
+ * WHAT A BUILD CARRIES OF THE PROJECT'S SECRETS (the keys of its sign-in and of
+ * its APIs) is said here: whether it holds the real ones, and what the deployed
+ * site lacks. Who may ask for them, and touch a build that holds them, is
+ * QSProjectKeys' to say (js/core/project-keys.js), for the dashboard too.
+ *
  * Built with QSDom.el + named _render* helpers (one Element each) per the
  * CLAUDE.md HTML-in-JS hygiene rule. No innerHTML string-glueing.
  * Static structure lives in templates/pages/builds.php.
@@ -45,10 +50,10 @@
     var buildOptions = { public: 'public', secure: 'secure', space: '' };
 
     /**
-     * Whether the next build carries the project's real OAuth secrets (`include_oauth_secrets`).
+     * Whether the next build carries the project's real secrets (`include_secrets`).
      * Off until the box is ticked, and off again on every page load: the default is the safe one.
      */
-    var includeOAuthSecrets = false;
+    var includeSecrets = false;
 
     /** The box's explanation, which names the build's secure folder: rewritten when that name changes. */
     var secretsHint = null;
@@ -83,6 +88,24 @@
     }
 
     /**
+     * What the deployed site lacks, a line for each (its text, or its parts: texts and elements): a
+     * warning with the way to the page of the panel where it is mended, for a role that can open that
+     * page (`command` is what the page is gated on). Null when nothing is.
+     */
+    function _renderGaps(title, lines, command, pageUrl, linkText) {
+        if (!lines.length) return null;
+        var children = [el('strong', { class: 'builds-alert__title', text: title })];
+        lines.forEach(function (line) { children.push(el('p', { class: 'builds-alert__body' }, [].concat(line))); });
+        var url = String(pageUrl || '');
+        if (url !== '' && canRun(command)) {
+            children.push(el('p', { class: 'builds-alert__body' }, [
+                el('a', { href: url, class: 'builds-alert__link', text: linkText }),
+            ]));
+        }
+        return el('div', { class: 'admin-alert admin-alert--warning' }, children);
+    }
+
+    /**
      * What the deployed site's sign-in lacks (the build's `oauth` report), with the way to the OAuth
      * providers page where the build keys are entered. Null when nothing is missing — and for a
      * build made before the report existed, which has none.
@@ -102,17 +125,38 @@
         }
         if (notOffered.length) lines.push(QSPanelWords.t('builds.oauthNotOffered', { providers: QSPanelWords.list(notOffered) }));
         if (report.address_routes_without_keys === true) lines.push(QSPanelWords.t('builds.oauthAddressNoKeys'));
-        if (!lines.length) return null;
-        var children = [el('strong', { class: 'builds-alert__title', text: QSPanelWords.t('builds.oauthMissingTitle') })];
-        lines.forEach(function (text) { children.push(el('p', { class: 'builds-alert__body', text: text })); });
-        // The link only for a role that can open the page (it is gated on listOAuthProviders).
-        var url = String(CFG.oauthPageUrl || '');
-        if (url !== '' && canRun('listOAuthProviders')) {
-            children.push(el('p', { class: 'builds-alert__body' }, [
-                el('a', { href: url, class: 'builds-alert__link', text: QSPanelWords.t('builds.oauthKeysLink') }),
-            ]));
+        return _renderGaps(QSPanelWords.t('builds.oauthMissingTitle'), lines, 'listOAuthProviders', CFG.oauthPageUrl, QSPanelWords.t('builds.oauthKeysLink'));
+    }
+
+    /**
+     * The APIs the deployed site cannot call (the build's `api_keys` report), and what to do for each: their
+     * address first, since a key is saved for one address, then their key. The way to the APIs page goes with
+     * what is mended there; a key only left out is written on the server. Null when nothing is missing, and
+     * for whoever the report is not told to.
+     */
+    function _renderApiKeyGaps(report, secureName) {
+        if (!report || typeof report !== 'object') return null;
+        function line(list, word) {
+            var apis = Array.isArray(report[list]) ? report[list] : [];
+            return apis.length ? [QSPanelWords.parts(word, {
+                apis: el('strong', { text: QSPanelWords.list(apis) }),
+                secure: String(secureName || 'secure')
+            })] : [];
         }
-        return el('div', { class: 'admin-alert admin-alert--warning' }, children);
+        var onThePage = [].concat(
+            line('unsendable', 'builds.apiKeysUnsendable'),
+            line('other_address', 'builds.apiKeysOtherAddress'),
+            line('missing', 'builds.apiKeysMissing')
+        );
+        var lines = onThePage.concat(line('left_out', 'builds.apiKeysLeftOut'));
+        if (lines.length) lines.unshift(QSPanelWords.t('builds.apiKeysIntro'));
+        return _renderGaps(QSPanelWords.t('builds.apiKeysTitle'), lines, 'listApiEndpoints',
+            onThePage.length ? CFG.apisPageUrl : '', QSPanelWords.t('builds.apisLink'));
+    }
+
+    /** Kinds of secret as a sentence names them (builds.secretKinds.oauth, .api). */
+    function _secretNames(kinds) {
+        return QSPanelWords.list(kinds.map(function (kind) { return QSPanelWords.t('builds.secretKinds.' + kind); }));
     }
 
     function _renderField(label, value) {
@@ -195,9 +239,9 @@
             // one of these three fields, and it is already filled in with what
             // was typed.
             nodes.push(_renderBuildOptions(!!errorText));
-            // The secrets box only for a role that may set the project's keys: the server
+            // The secrets box only for a role that may set some of the project's keys: the server
             // refuses the parameter from any other.
-            if (canRun('setOAuthCredentials')) nodes.push(_renderSecretsBox());
+            if (QSProjectKeys.mayInclude()) nodes.push(_renderSecretsBox());
             nodes.push(el('div', { class: 'builds-actions' }, [
                 _renderButton(QSPanelWords.t('builds.buildBtn'), ICON_BUILD, 'primary', onBuild),
             ]));
@@ -295,18 +339,18 @@
     }
 
     /**
-     * "Include the OAuth secrets", beside Build now: off by default, in the warning style, with
-     * what each choice means. Unticked, the build keeps each provider's client id and writes a
-     * placeholder for its secret, which the deployer replaces on the server.
+     * "Include the real secrets", beside Build now: off by default, in the warning style, with
+     * what each choice means. Unticked, the build writes a placeholder for each OAuth client secret
+     * and each API key, which the deployer replaces on the server.
      */
     function _renderSecretsBox() {
-        var box = el('input', { type: 'checkbox', id: 'builds-opt-oauth-secrets' });
-        box.checked = includeOAuthSecrets;
-        box.addEventListener('change', function () { includeOAuthSecrets = box.checked; });
+        var box = el('input', { type: 'checkbox', id: 'builds-opt-secrets' });
+        box.checked = includeSecrets;
+        box.addEventListener('change', function () { includeSecrets = box.checked; });
         secretsHint = el('p', { class: 'builds-alert__body' });
         _refreshSecretsHint();
         return el('div', { class: 'admin-alert admin-alert--warning' }, [
-            el('label', { class: 'admin-checkbox', for: 'builds-opt-oauth-secrets' }, [
+            el('label', { class: 'admin-checkbox', for: 'builds-opt-secrets' }, [
                 box,
                 el('strong', { class: 'builds-alert__title' }, [svgIcon(ICON_WARNING, 16), ' ' + QSPanelWords.t('builds.secretsLabel')]),
             ]),
@@ -332,18 +376,25 @@
         if (b.complete === false) {
             nodes.push(_renderAlert('warning', null, QSPanelWords.t('builds.incompleteBody')));
         }
-        if (b.oauth_secrets_included) {
-            nodes.push(_renderAlert('warning', null, QSPanelWords.t('builds.oauthWarn')));
+        // The secrets it holds. One that did not finish says nothing of them, and is not downloaded.
+        var secrets = QSProjectKeys.kindsIn(b);
+        if (b.complete !== false && (secrets === null || secrets.length)) {
+            nodes.push(_renderAlert('warning', null, secrets === null
+                ? QSPanelWords.t('builds.secretsUnsaidWarn')
+                : QSPanelWords.t('builds.secretsWarn', { secrets: _secretNames(secrets) })));
         }
         var oauthGaps = _renderOAuthGaps(b.oauth, b.secure);
         if (oauthGaps) nodes.push(oauthGaps);
+        var apiKeyGaps = _renderApiKeyGaps(b.api_keys, b.secure);
+        if (apiKeyGaps) nodes.push(apiKeyGaps);
 
         nodes.push(_renderFacts(b));
 
-        // A build that may carry the OAuth secrets is out of reach of a role that may
-        // build but not set the project's keys: say so where the buttons would be, and
-        // who to ask, since that role cannot make room for a build of its own either.
-        var outOfReach = _outOfReach(b) && (canRun('downloadBuild') || canRun('deleteBuild'));
+        // A build that holds secrets this role may not set is out of its reach: say so
+        // where the buttons would be, and who to ask, since that role cannot make room
+        // for a build of its own either.
+        var notTheirs = QSProjectKeys.outOfReach(b);
+        var outOfReach = notTheirs.length > 0 && (canRun('downloadBuild') || canRun('deleteBuild'));
 
         // A build already exists, so `build` will refuse. Say so HERE rather than
         // letting the user find out from a 409 — and say what to do about it.
@@ -352,7 +403,9 @@
         }
 
         if (outOfReach) {
-            nodes.push(_renderAlert('info', null, QSPanelWords.t('builds.secretsRoleOnly')));
+            nodes.push(_renderAlert('info', null, secrets === null
+                ? QSPanelWords.t('builds.secretsUnsaidRoleOnly')
+                : QSPanelWords.t('builds.secretsRoleOnly', { secrets: _secretNames(notTheirs) })));
         }
 
         var actions = [];
@@ -380,23 +433,14 @@
         return nodes;
     }
 
-    /**
-     * A finished build only a role that may set the project's keys can touch, and this
-     * caller's role may not: the rule downloadBuild and deleteBuild answer by. A manifest
-     * that does not say the build carries no OAuth secrets is read as carrying them.
-     */
-    function _outOfReach(b) {
-        return b.complete !== false && b.oauth_secrets_included !== false && !canRun('setOAuthCredentials');
-    }
-
     /** Whether this caller may download the build: an incomplete one is refused to everyone. */
     function _mayDownload(b) {
-        return b.complete !== false && canRun('downloadBuild') && !_outOfReach(b);
+        return b.complete !== false && canRun('downloadBuild') && QSProjectKeys.outOfReach(b).length === 0;
     }
 
     /** Whether this caller may delete the build: an incomplete one goes for every role that may build. */
     function _mayDelete(b) {
-        return canRun('deleteBuild') && !_outOfReach(b);
+        return canRun('deleteBuild') && QSProjectKeys.outOfReach(b).length === 0;
     }
 
     function _renderFacts(b) {
@@ -435,7 +479,7 @@
         if (buildOptions.public) body.public = buildOptions.public;
         if (buildOptions.secure) body.secure = buildOptions.secure;
         if (buildOptions.space) body.space = buildOptions.space;
-        if (includeOAuthSecrets) body.include_oauth_secrets = true;
+        if (includeSecrets) body.include_secrets = true;
 
         var res;
         try {
@@ -448,7 +492,7 @@
         if (res && res.ok) {
             toast(QSPanelWords.t('builds.builtMsg'), 'success');
             // The next build starts from the safe default again.
-            includeOAuthSecrets = false;
+            includeSecrets = false;
             await loadBuild();
             await loadSpace(true);
             return;

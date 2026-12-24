@@ -9,7 +9,8 @@
  *   preview  the keys the sign-in uses on this installation;
  *   build    the keys a build carries to the deployed site — present in the list answer only for
  *            the project's owner and admin, so only they see this form.
- * A secret is never shown, only whether one is stored.
+ * A secret is never shown, only whether one is stored. The two forms are the panel's own for a
+ * project's keys (QSProjectKeys, js/core/project-keys.js), which the APIs page draws too.
  *
  * Styling lives in public/admin/assets/css/oauth-admin.css; its words are the oauthProviders section
  * the page hands, read through t() below. Built with createElement + textContent + named _render* helpers.
@@ -124,63 +125,49 @@
     /** One key set: a form for whoever may set keys, its status otherwise. */
     function _renderKeySet(p, setName, title, hint) {
         const current = (p.credentials && p.credentials[setName]) || { client_id: null, secret_set: false };
-        const section = QSDom.el('section', { class: 'oauth-keyset' }, [
-            QSDom.el('h3', { class: 'oauth-keyset__title', text: title }),
-            QSDom.el('p', { class: 'admin-hint', text: hint }),
-        ]);
         if (!state.canManage) {
-            section.appendChild(QSDom.el('p', { class: 'oauth-keyset__readonly' }, [
-                QSDom.el('strong', { text: current.secret_set ? t('statusSet') : t('statusMissing') }),
-                current.client_id ? ' · ' + t('clientIdValue', { id: current.client_id }) : '',
-            ]));
-            return section;
+            return QSProjectKeys.renderSet({
+                title: title,
+                hint: hint,
+                state: QSDom.el('p', { class: 'key-set__state' }, [
+                    QSDom.el('strong', { text: current.secret_set ? t('statusSet') : t('statusMissing') }),
+                    current.client_id ? ' · ' + t('clientIdValue', { id: current.client_id }) : '',
+                ]),
+            });
         }
-
-        const idInput = QSDom.el('input', {
-            type: 'text', class: 'admin-input', autocomplete: 'off', spellcheck: 'false',
-            'aria-label': t('clientId'),
+        return QSProjectKeys.renderSet({
+            title: title,
+            hint: hint,
+            fields: [
+                { name: t('clientId'), label: t('clientId'), value: current.client_id || '' },
+                { name: t('clientSecret'), label: t('clientSecret'), secret: true, placeholder: current.secret_set ? t('secretKeep') : t('secretNew') },
+            ],
+            save: {
+                label: t('save'),
+                run: function (typed) { return saveSet(p, setName, typed[0].trim(), typed[1]); },
+                done: function () { return told(t('saved')); },
+            },
+            clear: current.client_id ? {
+                label: t('clear'),
+                ask: function () { return askClear(p, title); },
+                run: function () { return send({ provider: p.id, set: setName, clear: true }); },
+                done: function () { return told(t('cleared')); },
+            } : null,
+            failed: t('saveFailed'),
         });
-        idInput.value = current.client_id || '';
-        const secretInput = QSDom.el('input', {
-            type: 'password', class: 'admin-input', autocomplete: 'new-password',
-            placeholder: current.secret_set ? t('secretKeep') : t('secretNew'),
-            'aria-label': t('clientSecret'),
-        });
-        const status = QSDom.el('span', { class: 'oauth-keyset__status', role: 'status', 'aria-live': 'polite' });
-
-        const saveBtn = QSDom.el('button', { type: 'button', class: 'admin-btn admin-btn--primary', text: t('save') });
-        saveBtn.addEventListener('click', function () {
-            saveSet(p, setName, idInput.value.trim(), secretInput.value, saveBtn, status);
-        });
-        const actions = QSDom.el('div', { class: 'oauth-keyset__actions' }, [saveBtn]);
-        if (current.client_id) {
-            // The set's bin: its keys removed, asked first (clearSet).
-            const clearBtn = QSControls.bin(t('clear'), function () { clearSet(p, setName, title, clearBtn, status); });
-            actions.appendChild(clearBtn);
-        }
-        actions.appendChild(status);
-
-        section.appendChild(QSDom.el('label', { class: 'admin-label', text: t('clientId') }));
-        section.appendChild(idInput);
-        section.appendChild(QSDom.el('label', { class: 'admin-label', text: t('clientSecret') }));
-        section.appendChild(secretInput);
-        section.appendChild(actions);
-        return section;
     }
 
     function _renderCard(p) {
-        const sets = QSDom.el('div', { class: 'oauth-keysets' }, [
-            _renderKeySet(p, 'preview', t('keysPreview'), t('keysPreviewHint')),
-        ]);
+        const sets = [_renderKeySet(p, 'preview', t('keysPreview'), t('keysPreviewHint'))];
         if (p.credentials && p.credentials.build) {
-            sets.appendChild(_renderKeySet(p, 'build', t('keysBuild'), t('keysBuildHint')));
+            sets.push(_renderKeySet(p, 'build', t('keysBuild'), t('keysBuildHint')));
         }
         const card = QSDom.el('div', { class: 'oauth-provider-card' }, [
             QSDom.el('div', { class: 'oauth-provider-card__row' }, [
                 QSDom.el('div', { class: 'oauth-provider-card__main' }, [_renderHead(p)]),
             ]),
             _renderHowTo(p),
-            sets,
+            QSProjectKeys.renderSets(sets),
         ]);
         if (!state.canManage) card.appendChild(QSDom.el('p', { class: 'admin-hint oauth-provider-card__readonly', text: t('readOnly') }));
         return card;
@@ -216,56 +203,36 @@
         renderList();
     }
 
-    async function saveSet(p, setName, clientId, secret, btn, status) {
-        const body = { provider: p.id, set: setName, client_id: clientId };
-        if (secret !== '') body.client_secret = secret;
-        btn.disabled = true;
-        status.textContent = '';
-        try {
-            const r = await api('setOAuthCredentials', 'POST', body);
-            if (!r || !r.ok) {
-                status.textContent = (r && r.data && r.data.message) || t('saveFailed');
-                btn.disabled = false;
-                return;
-            }
-            toast(t('saved'));
-            await refresh();
-        } catch (e) {
-            status.textContent = (e && e.message) || t('saveFailed');
-            btn.disabled = false;
-        }
+    /** Asks for one change of a key set. Answers '' once it is made, else why it is not. */
+    async function send(body) {
+        const r = await api('setOAuthCredentials', 'POST', body);
+        return r && r.ok ? '' : ((r && r.data && r.data.message) || t('saveFailed'));
     }
 
-    async function clearSet(p, setName, title, btn, status) {
+    /** Saves a key set; an empty secret leaves the stored one as it is. */
+    function saveSet(p, setName, clientId, secret) {
+        const body = { provider: p.id, set: setName, client_id: clientId };
+        if (secret !== '') body.client_secret = secret;
+        return send(body);
+    }
+
+    /** The question before a key set is removed. */
+    async function askClear(p, title) {
         const utils = window.QuickSiteUtils;
-        const ok = utils && typeof utils.confirm === 'function'
-            ? await utils.confirm(t('clearText', { provider: p.name }), {
+        return utils && typeof utils.confirm === 'function'
+            ? utils.confirm(t('clearText', { provider: p.name }), {
                 title: t('clearTitle', { set: title, provider: p.name }),
                 type: 'danger',
                 confirmText: t('clear'),
             })
             : false;
-        if (!ok) return;
-        btn.disabled = true;
-        status.textContent = '';
-        try {
-            const r = await api('setOAuthCredentials', 'POST', { provider: p.id, set: setName, clear: true });
-            if (!r || !r.ok) {
-                status.textContent = (r && r.data && r.data.message) || t('saveFailed');
-                btn.disabled = false;
-                return;
-            }
-            toast(t('cleared'));
-            await refresh();
-        } catch (e) {
-            status.textContent = (e && e.message) || t('saveFailed');
-            btn.disabled = false;
-        }
     }
 
-    function toast(message) {
+    /** A change that was made: said, then the list is read again. */
+    function told(message) {
         const utils = window.QuickSiteUtils;
         if (utils && typeof utils.showToast === 'function') utils.showToast(message, 'success');
+        return refresh();
     }
 
     function init() {

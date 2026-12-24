@@ -404,6 +404,7 @@ const FIELD_PICKERS = {
     //     parameters document, so the endpoint list then spans every api.
     editApi:            { kind: 'api', apiParam: 'apiId' },
     deleteApi:          { kind: 'api', apiParam: 'apiId' },
+    setApiKey:          { kind: 'api', apiParam: 'apiId' },
     listApiEndpoints:   { kind: 'api', apiParam: 'apiId', allowEmpty: true },
     getApiEndpoint:     { kind: 'api', apiParam: 'apiId', endpointParam: 'endpointId', allowEmpty: true },
     testApiEndpoint:    { kind: 'api', apiParam: 'apiId', endpointParam: 'endpointId', allowEmpty: true },

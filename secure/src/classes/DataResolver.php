@@ -59,38 +59,6 @@
 
 require_once __DIR__ . '/../functions/serverFetch.php';
 
-if (!function_exists('qs_resolver_error_is_config_bug')) {
-    /**
-     * Is this failure a LOCAL misconfiguration rather than an upstream problem?
-     *
-     * The distinction decides what the visitor sees. An upstream 404 means "no
-     * such product" and deserves the project's own 404 page; a resolver
-     * pointing at an endpoint that is not in the registry means the site is
-     * broken and the developer needs to see it loudly. A route that opted into
-     * `onMiss: render-empty` (which is about upstream failures, not typos) still
-     * renders, and the failure is written to the PHP log.
-     *
-     * Recognised by status 0 (nothing was sent) plus an error string this
-     * engine emits itself.
-     */
-    function qs_resolver_error_is_config_bug(string $errMsg, int $status): bool
-    {
-        if ($status !== 0) {
-            return false;
-        }
-        return stripos($errMsg, 'not found in registry') !== false
-            || stripos($errMsg, 'API not found')         !== false
-            || stripos($errMsg, 'callableFrom')          !== false
-            || stripos($errMsg, 'apiKey not configured') !== false
-            || stripos($errMsg, 'apiKey of API') !== false
-            || stripos($errMsg, 'tokenSource of API') !== false
-            || stripos($errMsg, 'Invalid auth on endpoint') !== false
-            || stripos($errMsg, 'not called:') !== false
-            || stripos($errMsg, 'missing endpoint')      !== false
-            || stripos($errMsg, 'missing required field') !== false;
-    }
-}
-
 class DataResolver {
 
     /**
@@ -187,7 +155,7 @@ class DataResolver {
      *                                     // resolver failure that wasn't
      *                                     // covered by onMiss. qs_resolve_route_data()
      *                                     // uses this to drive the 404/500 path.
-     *                                     // {error, status, resolverIndex}
+     *                                     // {error, status, resolverIndex, misconfigured}
      *   ]
      *
      * Failure semantics (by design, DESIGN_DECISIONS.md "Failure handling —
@@ -197,6 +165,10 @@ class DataResolver {
      *     the whole page (ok=false; caller emits 404/500 with firstError).
      *   - onMiss='render-empty' on a failed resolver: its exposed vars
      *     become null; the page renders.
+     *   - A call that could not be made because of a setting of the site
+     *     (`misconfigured`, set where the call is refused) is no failure of
+     *     the source: its reason is written to the error log, whatever the
+     *     page then does, and a page with a repeat does not render without it.
      *
      * @param array $configs Array of resolver config blocks (from
      *                       getResolversForRoute, normalised — always array).
@@ -209,7 +181,6 @@ class DataResolver {
      *                         'session'     => array  ['token' => ..., 'userId' => ..., ...]
      *                         'cookieHeader'=> string the request's Cookie header
      *                                          (serverFetch decides what of it leaves)
-     *                         'apiSecrets'  => array  test injection (default: read from disk)
      * @return array         See "Return shape" above.
      */
     public function resolveMany(array $configs, array $context = []): array {
@@ -235,6 +206,7 @@ class DataResolver {
                     'ok'     => false,
                     'status' => 0,
                     'data'   => null,
+                    'misconfigured' => true,
                     'error'  => 'Resolver config missing required field: endpoint',
                 ];
                 continue;
@@ -303,12 +275,14 @@ class DataResolver {
             } else {
                 $onMiss = $config['onMiss'] ?? null;
                 $down = $fetchResult['down'] ?? false;
-                $localFailure = $repeatPage && !$down && ($fetchResult['status'] ?? 0) === 0;
-                if (!$localFailure && ($onMiss === 'render-empty' || ($repeatPage && $down))) {
-                    // The author can diagnose local configuration while the page renders with empty values.
-                    if (qs_resolver_error_is_config_bug($fetchResult['error'] ?? '', (int)($fetchResult['status'] ?? 0))) {
-                        error_log("[resolver] " . ($context['routePath'] ?? '') . " [{$idx}]: " . $fetchResult['error']);
-                    }
+                $misconfigured = $fetchResult['misconfigured'] ?? false;
+                if ($misconfigured) {
+                    // The page tells a visitor nothing of it: the author reads why here, in one line whatever
+                    // the names it holds: a resolver and a registry also arrive by import or by hand.
+                    error_log((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ',
+                        '[resolver] ' . ($context['routePath'] ?? '') . " [{$idx}]: " . $fetchResult['error']));
+                }
+                if (!($repeatPage && $misconfigured) && ($onMiss === 'render-empty' || ($repeatPage && $down))) {
                     foreach (($config['expose'] ?? []) as $varName => $_path) {
                         $resolverExposed[(string) $varName] = null;
                         if ($repeatPage && $down) {
@@ -317,12 +291,12 @@ class DataResolver {
                     }
                 } else {
                     // Unrecovered failure — record + flag for caller.
-                    if ($firstError === null || ($localFailure && !$firstError['localFailure'])) {
+                    if ($firstError === null || ($repeatPage && $misconfigured && !$firstError['misconfigured'])) {
                         $firstError = [
                             'error'         => $fetchResult['error'] ?? 'fetch failed',
                             'status'        => $fetchResult['status'] ?? 0,
                             'resolverIndex' => $idx,
-                            'localFailure'  => $localFailure,
+                            'misconfigured' => $misconfigured,
                         ];
                     }
                     $allHandled = false;

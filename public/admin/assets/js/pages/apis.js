@@ -5,6 +5,10 @@
  * Its words come the panel's one way: apis.php hands the `apis` section, and every word is read by its key's
  * whole path through QSPanelWords (core/panel-words.js); `common` comes with every page.
  *
+ * AN API'S KEY is typed on its card and saved by the server, for one server and for one use (the preview here, or a
+ * build): no answer holds one, so the page knows only whether one is saved. What is typed stands in its field alone
+ * until it is saved, never in the page's text, the console, the browser's storage or an address.
+ *
  * DOM is built with createElement + textContent through QSDom and named
  * _render* helpers, per the CLAUDE.md HTML-in-JS hygiene rule.
  */
@@ -14,6 +18,7 @@
 
     // State
     let apisData = {};
+    let canSetKeys = false;         // may this account set the project's API keys: listApiEndpoints' can_set_keys
     let currentTestEndpoint = null;
     // The page's dialogs while open: each its handle from the panel's one modal (_openDialog), else null.
     let apiDialog = null;
@@ -30,6 +35,10 @@
     const MAX_IMPORT_REFUSALS_SHOWN = 5;
     // Each token location as apis.php renders it, with the auth types that read it. The list offers those.
     let tokenLocations = [];
+    // The two keys of an API: the one this project's pages use here, and the one a build carries.
+    const KEY_SETS = ['preview', 'build'];
+    // The warnings shown of an API whose saved keys are for another address than its own: each its toast, by the API's id.
+    const movedKeysTold = new Map();
     // What the API form shows of an `auth`. Anything else a saved one holds, no field shows, and a save keeps it.
     const AUTH_FORM_KEYS = ['type', 'tokenSource', 'refreshEndpoint', 'refreshTokenSource',
         'refreshTokenBodyField', 'responseTokenPath', 'responseRefreshTokenPath'];
@@ -124,18 +133,16 @@
         // Toggle expand/collapse styling (delegated)
         document.addEventListener('click', (e) => {
             const card = e.target.closest('.api-card');
-            if (card) {
-                const body = card.querySelector('.api-card__body');
-                const chevron = card.querySelector('.api-card__chevron');
-                if (card.classList.contains('api-card--expanded')) {
-                    body.style.display = 'block';
-                    chevron.style.transform = 'rotate(90deg)';
-                } else {
-                    body.style.display = 'none';
-                    chevron.style.transform = 'rotate(0deg)';
-                }
-            }
+            if (card) _drawFold(card);
         });
+    }
+
+    /** Shows a card open or folded, as its class says. */
+    function _drawFold(card) {
+        const open = card.classList.contains('api-card--expanded');
+        card.querySelector('.api-card__body').style.display = open ? 'block' : 'none';
+        card.querySelector('.api-card__chevron').style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)';
+        card.querySelector('.api-card__fold').setAttribute('aria-expanded', String(open));
     }
 
     // =========================================================================
@@ -151,6 +158,7 @@
             if (response.ok && response.data) {
                 const apisList = response.data.data?.apis || response.data.apis || [];
                 const totalEndpoints = response.data.data?.totalEndpoints || response.data.totalEndpoints || 0;
+                canSetKeys = response.data.data?.can_set_keys === true;
                 
                 // Convert array to object keyed by apiId for easy lookups
                 apisData = {};
@@ -207,6 +215,8 @@
     function renderApisList(apis) {
         const container = document.getElementById('apis-list');
         const apiIds = Object.keys(apis);
+        _forgetTokens(apis);
+        _closeSettledWarnings();
 
         // Always clear stale cards first — without this, deleting the
         // last API leaves the previous markup behind when we early-return.
@@ -221,35 +231,30 @@
         document.getElementById('apis-empty').style.display = 'none';
         container.style.display = 'block';
 
-        apiIds.forEach(apiId => container.appendChild(renderApiCard(apiId, apis[apiId])));
-
-        // Bind card events
-        container.querySelectorAll('.api-card__header').forEach(header => {
-            header.addEventListener('click', (e) => {
-                if (!e.target.closest('button')) {
-                    header.closest('.api-card').classList.toggle('api-card--expanded');
-                }
-            });
-        });
-
-        // Bind action buttons
-        container.querySelectorAll('[data-action]').forEach(btn => {
-            btn.addEventListener('click', handleAction);
-        });
-        
-        // Bind auth token toggle buttons
-        container.querySelectorAll('.api-auth-token__toggle').forEach(btn => {
-            btn.addEventListener('click', toggleTokenVisibility);
-        });
-        
-        // Bind auth token save buttons
-        container.querySelectorAll('.api-auth-token__save').forEach(btn => {
-            btn.addEventListener('click', saveApiAuthToken);
-        });
+        apiIds.forEach(apiId => container.appendChild(_bindCard(renderApiCard(apiId, apis[apiId]))));
     }
 
     /**
-     * One API's card: header, optional auth-token row, endpoint table.
+     * What a card's header, its actions and its token row do. A click on the header folds the card or opens it, one of its
+     * actions apart; the chevron is a button of its own, for the keyboard. @returns {HTMLElement} the card
+     */
+    function _bindCard(card) {
+        card.querySelector('.api-card__header').addEventListener('click', (e) => {
+            if (!e.target.closest('.api-card__actions button')) card.classList.toggle('api-card--expanded');
+        });
+        card.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', handleAction));
+        card.querySelectorAll('.api-auth-token__toggle').forEach(btn => btn.addEventListener('click', toggleTokenVisibility));
+        card.querySelectorAll('.api-auth-token__save').forEach(btn => btn.addEventListener('click', saveApiAuthToken));
+        return card;
+    }
+
+    /** An API's card on the page, or undefined. */
+    function _cardOf(apiId) {
+        return Array.from(document.querySelectorAll('.api-card')).find((card) => card.dataset.apiId === apiId);
+    }
+
+    /**
+     * One API's card: header, the API's keys, optional auth-token row, endpoint table.
      *
      * Every data-* attribute here is set with setAttribute rather than spliced
      * into markup. That is what retires the 14 sites where the TEXT escaper
@@ -301,6 +306,8 @@
                 text: api.description
             }));
         }
+        const keys = _renderKeys(apiId, api);
+        if (keys) body.appendChild(keys);
         // The row feeds the Test panel alone.
         const tokenType = canRun('testApiEndpoint') ? _tokenRowType(api) : null;
         if (tokenType) body.appendChild(_renderAuthTokenRow(apiId, tokenType));
@@ -329,7 +336,12 @@
         }, [
             QSDom.el('div', { class: 'api-card__header' }, [
                 QSDom.el('div', { class: 'api-card__title-row' }, [
-                    QSDom.iconEl(QuickSiteUtils.ICON_PATHS.chevronRight, 20, 'api-card__chevron'),
+                    QSDom.el('button', {
+                        type: 'button',
+                        class: 'api-card__fold',
+                        'aria-expanded': 'false',
+                        'aria-label': QSPanelWords.t('apis.cardFold', { name: api.name || apiId })
+                    }, [QSDom.iconEl(QuickSiteUtils.ICON_PATHS.chevronRight, 20, 'api-card__chevron')]),
                     QSDom.el('div', { class: 'api-card__text' }, [
                         heading,
                         QSDom.el('p', { class: 'api-card__meta' }, [
@@ -345,20 +357,235 @@
     }
 
     /**
-     * The auth type the card's token row is for, or null for none. A `cookie` call carries no token: the
-     * browser holds its credential and testApiEndpoint reads none. So a cookie API shows the row only for
-     * an endpoint of its own that takes one.
+     * The auth type the card's token row is for, or null for none. The row holds what a test sends in the
+     * place of a visitor's own credential, so it is for Bearer and Basic. A `cookie` call carries no token: the
+     * browser holds its credential and testApiEndpoint reads none. An API key is the project's, saved on the card
+     * (_renderKeys). So an API of another type shows the row only for an endpoint of its own that takes a token.
      */
     function _tokenRowType(api) {
         const type = api.auth?.type || 'none';
-        if (type === 'none') return null;
-        if (_carriesToken(type)) return type;
-        return (api.endpoints || []).map((endpoint) => _endpointAuthType(api, endpoint)).find(_carriesToken) || null;
+        if (_takesToken(type)) return type;
+        return (api.endpoints || []).map((endpoint) => _endpointAuthType(api, endpoint)).find(_takesToken) || null;
     }
 
-    /** Does a call under this auth type carry a token? */
+    /** Is a test under this auth type sent with a token of the card's row? */
+    function _takesToken(type) {
+        return type === 'bearer' || type === 'basic';
+    }
+
+    /** Does a call under this auth type carry a token, which the API's form says where to find? */
     function _carriesToken(type) {
         return type !== 'none' && type !== 'cookie';
+    }
+
+    // -------------------------------------------------------------------------
+    // An API's keys
+    // -------------------------------------------------------------------------
+
+    /**
+     * The keys of an API, at the head of its card: for one a call to which sends a key, or that still has a key saved;
+     * null for any other. What holds for both is said once, then each has its form (QSProjectKeys, which the OAuth
+     * providers page draws too). Somebody who may not set the keys reads the preview's state alone, and an API no call
+     * sends a key to shows the ones saved, to be removed.
+     */
+    function _renderKeys(apiId, api) {
+        const keys = api.keys;
+        const sets = KEY_SETS.filter((set) => keys[set] && (keys.needed || keys[set].saved));
+        if (sets.length === 0) return null;
+        return QSDom.el('section', { class: 'api-keys' }, [
+            QSDom.el('h4', { class: 'api-keys__title', text: QSPanelWords.t('apis.keys.title') }),
+            keys.needed ? _renderKeysHint(keys) : null,
+            QSProjectKeys.renderSets(sets.map((set) => _renderKeySet(apiId, api, set))),
+            keys.needed && !canSetKeys ? QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('apis.keys.readOnly') }) : null
+        ]);
+    }
+
+    /** What holds for both keys of an API: the one server they go to, or why none can be saved for its address (`why.<reason>`). */
+    function _renderKeysHint(keys) {
+        if (keys.why) {
+            return QSDom.el('p', { class: 'admin-hint admin-hint--warning', text: QSPanelWords.t('apis.keys.why.' + keys.why) });
+        }
+        const words = QSPanelWords.parts('apis.keys.sentTo', { origin: _renderOrigin(keys.origin) });
+        return QSDom.el('p', { class: 'admin-hint' }, canSetKeys ? words.concat(' ' + QSPanelWords.t('apis.keys.howTo')) : words);
+    }
+
+    /** The address of a server, as a sentence of the card holds it. */
+    function _renderOrigin(origin) {
+        return QSDom.el('code', { text: origin });
+    }
+
+    /** One key's form: `preview` or `build`, whose words are apis.keys.<set>, <set>Hint and <set>Missing. */
+    function _renderKeySet(apiId, api, set) {
+        const keys = api.keys;
+        const title = QSPanelWords.t('apis.keys.' + set);
+        const offered = canSetKeys && keys.needed && keys.origin !== null;
+        const form = QSProjectKeys.renderSet({
+            title: title,
+            heading: 'h5',
+            hint: QSPanelWords.t('apis.keys.' + set + 'Hint'),
+            state: _renderKeyState(keys, set),
+            fields: offered ? [{
+                name: title,
+                secret: true,
+                placeholder: QSPanelWords.t(keys[set].sent ? 'apis.keys.replace' : 'apis.keys.paste')
+            }] : [],
+            save: offered ? {
+                label: QSPanelWords.t('common.save'),
+                run: (typed) => _saveKey(apiId, set, typed[0]),
+                done: () => _keyChanged(apiId, set, 'apis.keys.savedToast.' + set)
+            } : null,
+            clear: canSetKeys && keys[set].saved ? {
+                label: QSPanelWords.t('apis.keys.remove.' + set),
+                ask: () => _askRemoveKey(apiId, set),
+                run: () => _removeKey(apiId, set),
+                done: () => _keyChanged(apiId, set, 'apis.keys.removedToast.' + set)
+            } : null,
+            failed: QSPanelWords.t('apis.keys.failed')
+        });
+        form.dataset.keySet = set;
+        return form;
+    }
+
+    /** What is saved of one key: for which server, and whether calls send it. A key kept for another address is a warning. */
+    function _renderKeyState(keys, set) {
+        const held = keys[set];
+        let words;
+        if (!held.saved) {
+            words = [QSPanelWords.t('apis.keys.' + set + 'Missing')];
+        } else if (!keys.needed) {
+            words = [QSPanelWords.t('apis.keys.unused')];
+        } else if (held.sent) {
+            words = QSPanelWords.parts('apis.keys.saved', { origin: _renderOrigin(held.origin) });
+        } else if (keys.origin !== null) {
+            words = QSPanelWords.parts('apis.keys.savedElsewhere', { old: _renderOrigin(held.origin), new: _renderOrigin(keys.origin) });
+            if (canSetKeys) words.push(' ' + QSPanelWords.t('apis.keys.saveAgain'));
+        } else {
+            words = QSPanelWords.parts('apis.keys.savedUnsendable', { old: _renderOrigin(held.origin) });
+        }
+        return QSDom.el('p', { class: 'key-set__state' + (_isKeptBack(keys, set) ? ' key-set__state--warning' : '') }, words);
+    }
+
+    /** Is a key saved that the calls to its API do not send, because it is for another address or theirs takes none? */
+    function _isKeptBack(keys, set) {
+        return keys.needed && keys[set]?.saved === true && !keys[set].sent;
+    }
+
+    /**
+     * Saves a key typed on an API's card, for the server the card shows: the command refuses it when the API's address is
+     * another by then, and the card, read again, says both. Answers why nothing was saved, or ''.
+     */
+    async function _saveKey(apiId, set, typed) {
+        // A paste often brings a space or the end of a line along: no key starts or ends with one.
+        const key = typed.trim();
+        if (key === '') return QSPanelWords.t('apis.keys.empty');
+        const response = await QuickSiteAdmin.apiRequest('setApiKey', 'POST', { apiId: apiId, set: set, key: key, origin: apisData[apiId].keys.origin });
+        if (response.ok) return _holdKey(apiId, set, response.data.data);
+        const answer = response.data || {};
+        const field = answer.errors?.[0]?.field;
+        if (field === 'key') return QSPanelWords.t('apis.keys.badKey');
+        const moved = answer.code === 'api.key.address_changed';
+        if (!moved && field !== 'apiId') return answer.message || QSPanelWords.t('apis.keys.failed');
+        const why = moved
+            ? QSPanelWords.t('apis.keys.addressChanged', { new: answer.data.origin, old: answer.data.sent })
+            : QSPanelWords.t('apis.keys.apiChanged');
+        await _readCardAgain(apiId, set, why);
+        return why;
+    }
+
+    /** The question before a key is removed: what stops with it, and that it cannot be read back. */
+    function _askRemoveKey(apiId, set) {
+        const api = apisData[apiId];
+        return QuickSiteUtils.confirm(QSPanelWords.t('apis.keys.removeText.' + (api.keys[set].sent ? set : 'unused')), {
+            title: QSPanelWords.t('apis.keys.removeTitle.' + set, { name: api.name || apiId }),
+            type: 'danger',
+            confirmText: QSPanelWords.t('apis.keys.removeConfirm')
+        });
+    }
+
+    /** Removes a saved key. Answers why it was not, or ''. */
+    async function _removeKey(apiId, set) {
+        const response = await QuickSiteAdmin.apiRequest('setApiKey', 'POST', { apiId: apiId, set: set, clear: true });
+        if (!response.ok) return response.data?.message || QSPanelWords.t('apis.keys.failed');
+        return _holdKey(apiId, set, response.data.data);
+    }
+
+    /** Keeps what setApiKey answers of a key it saved or removed, which is all a card says of it. @returns {string} '' */
+    function _holdKey(apiId, set, answer) {
+        const saved = answer.key_set === true;
+        apisData[apiId].keys[set] = { saved: saved, origin: answer.origin, sent: saved };
+        return '';
+    }
+
+    /** Says that a key is saved or removed, and draws its form again. The other form keeps what is typed in it. */
+    function _keyChanged(apiId, set, word) {
+        showToast(QSPanelWords.t(word), 'success');
+        _closeSettledWarnings();
+        const block = _cardOf(apiId)?.querySelector('.api-keys');
+        if (!block) return;
+        const old = block.querySelector('[data-key-set="' + set + '"]');
+        const focusIsFree = document.activeElement === document.body || old?.contains(document.activeElement);
+        const fresh = _renderKeys(apiId, apisData[apiId]);
+        const form = fresh?.querySelector('[data-key-set="' + set + '"]');
+        if (old && form) old.replaceWith(form);
+        else if (fresh) block.replaceWith(fresh);
+        else block.remove();
+        if (focusIsFree) _focusKeySet(apiId, set);
+    }
+
+    /**
+     * An API's card read again and left open, when the API differs from what the card shows; `said`, why a key is not saved,
+     * stands in the form it is typed in. A key is typed for the API the card shows, so the card read again keeps none.
+     */
+    async function _readCardAgain(apiId, set, said) {
+        const response = await QuickSiteAdmin.apiRequest('listApiEndpoints', 'GET', null, [QuickSiteAdmin.urlSegments(apiId)]);
+        const answer = response.ok ? response.data.data : null;
+        const old = _cardOf(apiId);
+        if (!answer?.apis?.[0] || !old) {
+            showToast(said, 'error');
+            await loadApis();
+            return;
+        }
+        apisData[apiId] = answer.apis[0];
+        canSetKeys = answer.can_set_keys === true;
+        const card = _bindCard(renderApiCard(apiId, apisData[apiId]));
+        card.classList.add('api-card--expanded');
+        _drawFold(card);
+        old.replaceWith(card);
+        const status = card.querySelector('[data-key-set="' + set + '"] .key-set__status');
+        if (status) status.textContent = said;
+        else showToast(said, 'error');
+        _focusKeySet(apiId, set);
+    }
+
+    /** Gives the focus to a key's form drawn again: to its first button, else to the card's. */
+    function _focusKeySet(apiId, set) {
+        const card = _cardOf(apiId);
+        const target = card?.querySelector('[data-key-set="' + set + '"] button') || card?.querySelector('button');
+        if (target) target.focus();
+    }
+
+    /**
+     * Warns that keys of an API are saved for another address than its own (editApi's keysForAnotherAddress). The warning
+     * stays until it is closed, or until every saved key of the API is sent. Nothing is said of keys no call sends.
+     */
+    function _tellMovedKeys(apiId, sets) {
+        const api = apisData[apiId];
+        if (!Array.isArray(sets) || sets.length === 0 || !api?.keys.needed) return;
+        _closeWarning(apiId);
+        const word = sets.length > 1 ? 'both' : sets[0];
+        movedKeysTold.set(apiId, showToast(QSPanelWords.t('apis.keys.moved.' + word, { name: api.name || apiId }), 'warning', 0));
+    }
+
+    /** Closes the warnings of the APIs that are gone, or whose saved keys are all sent. */
+    function _closeSettledWarnings() {
+        Array.from(movedKeysTold.keys())
+            .filter((apiId) => !apisData[apiId] || !KEY_SETS.some((set) => _isKeptBack(apisData[apiId].keys, set)))
+            .forEach(_closeWarning);
+    }
+
+    function _closeWarning(apiId) {
+        movedKeysTold.get(apiId)?.remove();
+        movedKeysTold.delete(apiId);
     }
 
     /** Does this account see any action on an endpoint's row? */
@@ -379,7 +606,7 @@
     }
 
     /**
-     * The saved-token row shown on an API that declares authentication.
+     * The saved-token row of an API a test of which is sent with a token (_tokenRowType).
      * @returns {HTMLElement} one .api-auth-token
      */
     function _renderAuthTokenRow(apiId, authType) {
@@ -878,11 +1105,14 @@
             }
 
             if (response.ok) {
-                showToast(response.data?.message || QSPanelWords.t('apis.toast.apiSaved'), 'success');
+                // Saved keys that are for another address: the page says them itself, in place of the answer's sentence.
+                const moved = response.data?.data?.keysForAnotherAddress || [];
+                showToast((moved.length === 0 && response.data?.message) || QSPanelWords.t('apis.toast.apiSaved'), 'success');
                 const gone = _authKeysLeft(savedAuth).filter((key) => !(key in auth));
                 if (gone.length > 0) showToast(QSPanelWords.t('apis.toast.authKeysDropped', { list: QSPanelWords.list(gone, 'unit') }), 'warning');
                 closeApiModal();
-                loadApis();
+                await loadApis();
+                _tellMovedKeys(apiId, moved);
             } else {
                 showToast(response.data?.message || QSPanelWords.t('apis.toast.apiSaveFailed'), 'error');
             }
@@ -1246,15 +1476,26 @@
     // Delete Operations
     // =========================================================================
 
-    /** An API's delete, asked first: the question names the API and its endpoints, the red button says the verb. */
-    function promptDeleteApi(apiId) {
+    /**
+     * An API's delete, asked first: the question names the API, its endpoints and the keys that go with it, the red button
+     * says the verb. Keys the server could not remove are said, until the warning is closed.
+     */
+    async function promptDeleteApi(apiId) {
         const api = apisData[apiId];
+        const name = api?.name || apiId;
         const endpointCount = (api?.endpoints || []).length;
-        const message = endpointCount > 0
-            ? QSPanelWords.count('apis.confirm.deleteApiEndpoints', endpointCount)
-            : '';
-        return _askDelete(QSPanelWords.t('apis.confirm.deleteApi', { name: api?.name || apiId }), message,
-            () => QuickSiteAdmin.apiRequest('deleteApi', 'DELETE', { apiId: apiId }));
+        const message = [
+            endpointCount > 0 ? QSPanelWords.count('apis.confirm.deleteApiEndpoints', endpointCount) : '',
+            KEY_SETS.some((set) => api?.keys[set]?.saved) ? QSPanelWords.t('apis.confirm.deleteApiKeys') : ''
+        ].filter(Boolean).join(' ');
+        let keysLeft = false;
+        await _askDelete(QSPanelWords.t('apis.confirm.deleteApi', { name: name }), message,
+            () => QuickSiteAdmin.apiRequest('deleteApi', 'DELETE', { apiId: apiId }),
+            (answer) => {
+                keysLeft = answer?.data?.keysNotRemoved === true;
+                return keysLeft ? '' : answer?.message;
+            });
+        if (keysLeft) showToast(QSPanelWords.t('apis.keys.notRemoved', { name: name }), 'warning', 0);
     }
 
     /** An endpoint's delete, asked first. */
@@ -1267,9 +1508,10 @@
 
     /**
      * A delete in the panel's one confirm: `send` runs on the verb, the dialog open; a refusal stays in it in the server's
-     * words, and the list is drawn again before it closes, so the focus goes to the next one of its kind.
+     * words, and the list is drawn again before it closes, so the focus goes to the next one of its kind. `words` reads what
+     * to say from the answer, '' for the page's own words.
      */
-    async function _askDelete(title, message, send) {
+    async function _askDelete(title, message, send, words = (answer) => answer?.message) {
         let said = '';
         const done = await QuickSiteUtils.confirm(message, {
             title: title,
@@ -1278,7 +1520,7 @@
             action: async () => {
                 const response = await send();
                 if (!response.ok) return { ok: false, message: response.data?.message || QSPanelWords.t('apis.toast.deleteFailed') };
-                said = response.data?.message || QSPanelWords.t('apis.toast.deleted');
+                said = words(response.data) || QSPanelWords.t('apis.toast.deleted');
                 await loadApis();
                 return true;
             }
@@ -1330,6 +1572,7 @@
         // Generate inputs for :placeholders in the path, plus form fields from schema
         generateTestPathParams(endpoint);
         generateTestForm(endpoint, hasBody);
+        _renderTestKey(api, endpoint);
 
         // Pre-fill raw JSON with example from schema
         if (endpoint.requestSchema) {
@@ -1344,6 +1587,7 @@
         // Reset response
         QSDom.clear(document.getElementById('test-response-status'));
         document.getElementById('test-response-time').textContent = '';
+        _setResponseKey('');
         _setResponseBody(QSDom.el('span', {
             text: QSPanelWords.t('apis.test.noResponse')
         }));
@@ -1356,12 +1600,45 @@
         testDialog = _openDialog(box, first, closeTestModal);
     }
 
-    /** Close the Test dialog (its ×, Escape, the backdrop, a draft taken to the endpoint form). */
+    /** Close the Test dialog (its ×, Escape, the backdrop, a draft taken to the endpoint form). A key typed for a test goes with it. */
     function closeTestModal() {
         if (!testDialog) return;
         const shown = testDialog;
         testDialog = null;
         _closeDialog(shown);
+        QSDom.clear(document.getElementById('test-key'));
+    }
+
+    /**
+     * The API key a test goes with, for an endpoint that asks for one: whether the project's saved preview key does, then a
+     * fold to type one for this test alone, which the dialog keeps nowhere but in its field. A test that has none is not
+     * sent, and its answer says why.
+     */
+    function _renderTestKey(api, endpoint) {
+        const box = document.getElementById('test-key');
+        QSDom.clear(box);
+        if (_endpointAuthType(api, endpoint) !== 'apiKey') return;
+        const sent = api.keys.preview.sent;
+        box.appendChild(QSDom.el('p', {
+            class: 'admin-hint' + (sent ? '' : ' admin-hint--warning'), text: QSPanelWords.t(sent ? 'apis.test.key.used' : 'apis.test.key.none')
+        }));
+        box.appendChild(QSDom.el('details', { class: 'admin-details apis-test-details' }, [
+            QSDom.el('summary', { class: 'admin-details__summary', text: QSPanelWords.t('apis.test.key.type') }),
+            QSDom.el('div', { class: 'apis-test-details-content' }, [
+                QSDom.el('input', {
+                    type: 'password', class: 'admin-input', id: 'test-key-typed', autocomplete: 'new-password',
+                    placeholder: QSPanelWords.t('apis.keys.paste'), 'aria-label': QSPanelWords.t('apis.test.key.type')
+                }),
+                QSDom.el('p', { class: 'admin-hint', text: QSPanelWords.t('apis.test.key.typeHint') })
+            ])
+        ]));
+    }
+
+
+    /** Why a test that asks for an API key is not sent, by the reason testApiEndpoint gives; '' for one with no words here. */
+    function _noKeyWords(reason, addresses) {
+        const word = 'apis.test.noKey.' + reason;
+        return QSPanelWords.has(word) ? QSPanelWords.t(word, addresses) : '';
     }
     
     /**
@@ -1632,9 +1909,42 @@
             const key = _authTokensKey();
             if (!key) return '';
             const tokens = JSON.parse(localStorage.getItem(key) || '{}');
-            return Object.prototype.hasOwnProperty.call(tokens, apiId) ? (tokens[apiId] || '') : '';
+            const name = _tokenName(apiId, apisData[apiId]);
+            return Object.prototype.hasOwnProperty.call(tokens, name) ? (tokens[name] || '') : '';
         } catch (e) {
             return '';
+        }
+    }
+
+    /**
+     * The name an API's token is kept under: its id for the API's own auth, and its id with the type for the auth of an
+     * endpoint of its own, so that one is never read as the other.
+     */
+    function _tokenName(apiId, api) {
+        return _takesToken(api.auth?.type || 'none') ? apiId : apiId + '/' + _tokenRowType(api);
+    }
+
+    /**
+     * This browser keeps the tokens of the rows the list shows and nothing else: one under another name is removed, of an API
+     * that takes none here or that is gone. An API key is the project's, kept by the server: one lying here is read by nothing.
+     */
+    function _forgetTokens(apis) {
+        try {
+            const key = _authTokensKey();
+            const text = key ? localStorage.getItem(key) : null;
+            if (text === null) return;
+            const names = Object.keys(apis).filter((apiId) => _tokenRowType(apis[apiId])).map((apiId) => _tokenName(apiId, apis[apiId]));
+            let tokens = {};
+            try {
+                tokens = JSON.parse(text) || {};
+            } catch (e) {
+                // No list of tokens: nothing in it can be read, so nothing of it is kept.
+            }
+            const kept = Object.entries(tokens).filter(([name]) => names.includes(name));
+            if (kept.length === 0) localStorage.removeItem(key);
+            else if (kept.length < Object.keys(tokens).length) localStorage.setItem(key, JSON.stringify(Object.fromEntries(kept)));
+        } catch (e) {
+            // A browser that refuses its storage to the page keeps no token either.
         }
     }
     
@@ -1689,10 +1999,11 @@
                 return;
             }
             const tokens = JSON.parse(localStorage.getItem(key) || '{}');
+            const name = _tokenName(apiId, apisData[apiId]);
             if (token) {
-                tokens[apiId] = token;
+                tokens[name] = token;
             } else {
-                delete tokens[apiId];
+                delete tokens[name];
             }
             localStorage.setItem(key, JSON.stringify(tokens));
             showToast(QSPanelWords.t(token ? 'apis.toast.tokenSaved' : 'apis.toast.tokenCleared'), 'success');
@@ -1713,10 +2024,14 @@
 
         // Send one only if a call to this endpoint would carry one
         let authToken = null;
-        if (_carriesToken(_endpointAuthType(api, endpoint))) {
+        const authType = _endpointAuthType(api, endpoint);
+        if (_takesToken(authType)) {
             // Get token from API card's token input (if visible)
             const apiCardTokenInput = document.querySelector('.api-auth-token__input[data-api="' + _cssEscape(apiId) + '"]');
             authToken = apiCardTokenInput?.value.trim() || loadAuthToken(apiId) || '';
+        } else if (authType === 'apiKey') {
+            // The one typed for this test; with none, the server sends the project's own.
+            authToken = document.getElementById('test-key-typed')?.value.trim() || '';
         }
 
         // Parse body if present
@@ -1748,6 +2063,7 @@
         _renderDraftOffer(null);
         QSDom.clear(document.getElementById('test-response-status'));
         document.getElementById('test-response-time').textContent = QSPanelWords.t('apis.test.executing');
+        _setResponseKey('');
         _setResponseBody(QSDom.el('span', {
             text: QSPanelWords.t('apis.test.waiting')
         }));
@@ -1762,7 +2078,9 @@
                 testData: body,
                 queryParams: queryParams,
                 pathParams: Object.keys(pathParams).length > 0 ? pathParams : undefined,
-                authToken: authToken || undefined
+                authToken: authToken || undefined,
+                // An API key typed here is for the server this page shows, and the command sends it to no other.
+                origin: (authType === 'apiKey' && authToken && api.keys.origin) || undefined
             };
 
             const response = await QuickSiteAdmin.apiRequest('testApiEndpoint', 'POST', params);
@@ -1777,6 +2095,7 @@
                 _setResponseStatus(String(statusCode || QSPanelWords.t('apis.test.noStatus')), statusClass);
                 document.getElementById('test-response-time').textContent =
                     testResult.timing?.duration_ms ? `${testResult.timing.duration_ms}ms` : '';
+                _setResponseKey(testResult.request?.key);
 
                 // Format response body
                 const responseBody = testResult.response?.body;
@@ -1795,6 +2114,10 @@
                     }));
                 }
                 _renderDraftOffer(testResult);
+            } else if (response.data?.code === 'api.error.no_key' && _noKeyWords(response.data.data?.reason)) {
+                document.getElementById('test-response-time').textContent = '';
+                _setResponseStatus(QSPanelWords.t('apis.test.notSent'), 'admin-badge--warning');
+                _setResponseBody(QSDom.el('p', { text: _noKeyWords(response.data.data.reason, response.data.data) }));
             } else {
                 _setResponseStatus(QSPanelWords.t('apis.test.errorBadge'), 'admin-badge--danger');
                 _setResponseBody(QSDom.el('pre', {
@@ -1946,6 +2269,12 @@
         if (!box) return;
         QSDom.clear(box);
         box.appendChild(element);
+    }
+
+    /** Says which API key the test was sent with: 'stored', the project's saved one, or 'typed'; nothing for any other test. */
+    function _setResponseKey(from) {
+        const words = { stored: 'apis.test.key.stored', typed: 'apis.test.key.typed' };
+        document.getElementById('test-response-key').textContent = words[from] ? QSPanelWords.t(words[from]) : '';
     }
 
     /** Replace the test modal's status badge. */
@@ -2835,6 +3164,7 @@
         let imported = 0;
         let errors = 0;
         const refusals = [];
+        const moved = [];   // the APIs with keys saved for another address than theirs: [id, sets]
 
         // Strip any optional `privacy` block so it never lands in api-endpoints.json:
         // it is applied to the privacy registry below.
@@ -2865,6 +3195,7 @@
                         refusals.push(QSPanelWords.t('apis.toast.importRefused', { api: apiId, message: answer.data?.message || '' }));
                         continue;
                     }
+                    moved.push([apiId, answer.data?.data?.keysForAnotherAddress]);
                 } else {
                     // Add the API shell (without endpoints — addApi rejects unknown fields).
                     const addRes = await QuickSiteAdmin.apiRequest('addApi', 'POST', replaced);
@@ -2901,6 +3232,7 @@
         btn.textContent = origLabel;
         closeImportModal();
         await loadApis();
+        moved.forEach(([apiId, sets]) => _tellMovedKeys(apiId, sets));
 
         if (errors === 0) {
             showToast(QSPanelWords.count('apis.toast.importedOk', imported), 'success');
@@ -2917,7 +3249,8 @@
     }
 
     function exportApis() {
-        const exportData = { apis: apisData };
+        // Which keys this project has saved is no part of an API's definition: the file leaves it out.
+        const exportData = { apis: Object.fromEntries(Object.entries(apisData).map(([apiId, { keys, ...api }]) => [apiId, api])) };
         const json = JSON.stringify(exportData, null, 2);
         
         // Download as file
@@ -3123,9 +3456,9 @@
         }
     }
 
-    /** A toast, the panel's own (QuickSiteAdmin.showToast). */
-    function showToast(message, type = 'info') {
-        QuickSiteAdmin.showToast(message, type);
+    /** A toast, the panel's own (QuickSiteAdmin.showToast), returned; a duration of 0 leaves it until it is closed. */
+    function showToast(message, type = 'info', duration = null) {
+        return QuickSiteAdmin.showToast(message, type, duration);
     }
 
 })();

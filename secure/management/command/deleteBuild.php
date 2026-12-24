@@ -13,9 +13,9 @@
  * whose own cleanup failed) is removed by this command too — that is how the
  * user recovers without touching the filesystem.
  *
- * A finished build that carries the OAuth secrets is removed only by a role that
- * may set the project's keys: any other role could neither fetch it nor make it
- * again, so it does not destroy the only copy. It asks one who can.
+ * A finished build that carries the project's real keys is removed only by somebody
+ * who may set each kind it holds: anybody else could neither fetch it nor make it
+ * again, so they do not destroy the only copy. They ask one who can.
  */
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php';
@@ -33,10 +33,11 @@ if ($buildName === null) {
 $buildFolder = qs_build_path($buildName);
 $wasComplete = qs_build_is_complete($buildName);
 
-if ($wasComplete && qs_build_holds_secrets($buildName) && !qs_caller_may_set_oauth_keys()) {
+$beyond = $wasComplete ? qs_key_kinds_not_callers(qs_build_secret_kinds($buildName)) : [];
+if ($beyond !== []) {
     ApiResponse::create(403, 'auth.forbidden')
-        ->withMessage('This build carries the project\'s OAuth secrets: only someone who may set the project\'s OAuth keys may delete it. Ask somebody who may.')
-        ->withData(['command' => 'deleteBuild', 'build' => $buildName])
+        ->withMessage('This build carries the project\'s real ' . qs_key_kinds_named($beyond) . ': only someone who may set them may delete it. Ask somebody who may.')
+        ->withData(['command' => 'deleteBuild', 'build' => $buildName, 'kinds' => $beyond])
         ->send();
 }
 

@@ -13,11 +13,16 @@
  * folder, so a restore never changes it. Builds, exports and earlier backups are
  * never part of one.
  *
+ * A backup keeps the project's keys (the files of QS_PROJECT_KEY_FILES in `data/`),
+ * each readable by the server's own user only, as in the project; what a write leaves
+ * beside one, its lock and a temporary file, belongs to the project and is left out.
+ *
  * A link is never followed (FileSystem.php): an item that is itself a link is
  * left out, as one inside an item is.
  */
 
-require_once __DIR__ . '/FileSystem.php'; // qs_copy_tree, qs_delete_entry, qs_tree_measure
+require_once __DIR__ . '/FileSystem.php';      // qs_copy_tree, qs_delete_entry, qs_tree_measure
+require_once __DIR__ . '/projectKeyFiles.php'; // qs_project_key_names_in, qs_project_key_files_protect
 
 /** The top-level entries of a project a backup holds, in the order backups and restore responses list them. */
 const QS_BACKUP_ITEMS = ['config.php', 'routes.php', 'config', 'templates', 'translate', 'data', 'snippets', 'public'];
@@ -86,12 +91,12 @@ function qs_backup_copy_item(string $fromRoot, string $toRoot, string $item): ar
         $ok = @copy($from, $to);
         return ['ok' => $ok, 'files' => $ok ? 1 : 0, 'failed' => $ok ? [] : [$item]];
     }
-    $copy = qs_copy_tree($from, $to, $item === 'config' ? QS_BACKUP_CONFIG_KEPT : []);
+    $leftOut = $item === 'config' ? QS_BACKUP_CONFIG_KEPT : ($item === 'data' ? qs_project_key_names_in($from, true) : []);
+    $copy = qs_copy_tree($from, $to, $leftOut);
     if ($item === 'data') {
-        // The OAuth key file a copy wrote is readable by the server's own user only, as
-        // its writer leaves it: a backup, the copy kept before a restore and a restore.
-        require_once __DIR__ . '/oauthProviderHelpers.php';
-        qs_oauth_keys_protect($toRoot);
+        // The key files a copy wrote are readable by the server's own user only, as
+        // their writer leaves them: a backup, the copy kept before a restore and a restore.
+        qs_project_key_files_protect($toRoot);
     }
     return [
         'ok' => $copy['ok'],

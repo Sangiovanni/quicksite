@@ -111,6 +111,18 @@ if (!function_exists('qs_api_get_endpoint')) {
     }
 }
 
+if (!function_exists('qs_api_endpoint_named')) {
+    /**
+     * The endpoint a reference names, as a resolver writes one: `@api/endpoint`, or the endpoint alone,
+     * looked for in every API, the first that has it. Flattened as qs_api_get_endpoint() answers it.
+     */
+    function qs_api_endpoint_named(string $ref): ?array
+    {
+        $parts = explode('/', ltrim($ref, '@'), 2);
+        return isset($parts[1]) ? qs_api_get_endpoint($parts[1], $parts[0]) : qs_api_get_endpoint($parts[0]);
+    }
+}
+
 if (!function_exists('qs_api_derive_callable_from')) {
     /**
      * Where an endpoint may be called from, inferred from its auth type.
@@ -179,6 +191,26 @@ if (!defined('QS_API_AUTH_TYPES')) {
      * travels in every export.
      */
     define('QS_API_RESERVED_HEADERS', ['host', 'content-length', 'transfer-encoding', 'connection', 'authorization', 'cookie']);
+    /**
+     * The methods an endpoint may have. A method is written at the head of the request as it is, so a call
+     * is made with one of these and no other (qs_api_method()).
+     */
+    define('QS_API_METHODS', ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+}
+
+if (!function_exists('qs_api_method')) {
+    /**
+     * The method a call to an endpoint is made with, in capitals (GET when it names none), or null for one
+     * that is not among QS_API_METHODS: checked where a request is built, because a registry also arrives by
+     * import or by hand.
+     *
+     * @param mixed $method The endpoint's `method` as stored.
+     */
+    function qs_api_method($method): ?string
+    {
+        $method = $method === null ? 'GET' : (is_string($method) ? strtoupper($method) : '');
+        return in_array($method, QS_API_METHODS, true) ? $method : null;
+    }
 }
 
 if (!defined('QS_API_AUTH_KEYS')) {
@@ -219,7 +251,7 @@ if (!function_exists('qs_api_auth_known')) {
 
 if (!function_exists('qs_http_header_value_is_safe')) {
     /** May a header carry this value? A CR or an LF would end its line and start another, a NUL cuts it short. */
-    function qs_http_header_value_is_safe(string $value): bool
+    function qs_http_header_value_is_safe(#[\SensitiveParameter] string $value): bool
     {
         return strpbrk($value, "\r\n\0") === false;
     }
@@ -402,6 +434,27 @@ if (!function_exists('qs_api_effective_auth')) {
     }
 }
 
+if (!function_exists('qs_api_takes_key')) {
+    /**
+     * Does a call to this API carry an API key? When its own authentication is `apiKey`, or one of its
+     * endpoints' is (qs_api_effective_auth()): what the project may save a key for (`setApiKey`), and what
+     * the APIs page shows the two keys of.
+     */
+    function qs_api_takes_key(array $api): bool
+    {
+        $own = $api['auth'] ?? null;
+        if (is_array($own) && ($own['type'] ?? null) === 'apiKey') {
+            return true;
+        }
+        foreach (is_array($api['endpoints'] ?? null) ? $api['endpoints'] : [] as $endpoint) {
+            if (is_array($endpoint) && (qs_api_effective_auth($own, $endpoint['auth'] ?? null)['type'] ?? null) === 'apiKey') {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
 if (!function_exists('qs_api_header_map_problem')) {
     /**
      * What is wrong with an endpoint's `headers` map, or null. Checked where a registry is saved and
@@ -440,6 +493,9 @@ if (!function_exists('qs_api_header_map_problem')) {
             }
             if (strtolower($name) === $keyHeader) {
                 return "An endpoint may not set the header '$name': it carries this API's key.";
+            }
+            if ($keyHeader !== null && strtolower($name) === 'range') {
+                return "An endpoint called with a key may not set the header '$name': a part of an answer can hold a part of the key.";
             }
         }
         return null;

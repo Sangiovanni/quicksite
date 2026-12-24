@@ -140,6 +140,10 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
     require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
     qs_invalidate_space_cache($projectName);
 
+    // So do the answers its pages kept from their sources, in a folder of the project's own.
+    require_once SECURE_FOLDER_PATH . '/src/functions/resolverCache.php';
+    qs_delete_tree(qs_resolver_cache_root() . '/' . $projectName);
+
     // Destroy this project's command log with it. The log lives in
     // secure/logs/p/<id>/ (deliberately OUTSIDE the project folder, so exports,
     // clones and backups never carry it): without this, a project made later

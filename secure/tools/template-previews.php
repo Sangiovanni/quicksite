@@ -617,7 +617,6 @@ try {
         qs_tp_copy("$public/$entry", "$temp/$publicName/$entry", ['assets/template-previews/']);
     }
     foreach (['admin', 'src', 'snippets', 'user-examples'] as $entry) qs_tp_copy(QS_TP_SECURE . "/$entry", "$temp/$secureName/$entry", ['config/']);
-    foreach (glob(QS_TP_SECURE . '/admin/config/*.example') ?: [] as $f) qs_tp_copy($f, "$temp/$secureName/admin/config/" . basename($f));
     qs_tp_copy(QS_TP_SECURE . '/management', "$temp/$secureName/management", ['config/']);
     foreach (glob(QS_TP_SECURE . '/management/config/*') ?: [] as $f) {
         $base = basename($f);
@@ -628,7 +627,10 @@ try {
     // One account runs every template here, and all of them together pass the default write rate (1,000 commands an hour):
     // the rate is off in this copy alone. Every other limit keeps its default, as quota.php names this key alone.
     file_put_contents("$temp/$secureName/management/config/quota.php", "<?php\nreturn ['write_rate' => []];\n");
-    qs_tp_copy(QS_TP_SECURE . '/projects/quicksite', "$temp/$secureName/projects/quicksite", ['backups/', 'qs_build/']);
+    // The starter's keys, should this installation hold some, stay where they are: a preview calls nothing.
+    require_once QS_TP_SECURE . '/src/functions/projectKeyFiles.php';
+    qs_tp_copy(QS_TP_SECURE . '/projects/quicksite', "$temp/$secureName/projects/quicksite",
+        ['backups/', 'qs_build/', ...array_map(static fn (string $name): string => "data/$name", qs_project_key_names_in(QS_TP_SECURE . '/projects/quicksite/data'))]);
     foreach (['.quicksite.conf', 'VERSION', 'LICENSE'] as $entry) qs_tp_copy(QS_TP_ROOT . "/$entry", "$temp/$entry");
     foreach (['logs', 'cache'] as $dir) @mkdir("$temp/$secureName/$dir", 0755, true);
 

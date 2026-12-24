@@ -3246,6 +3246,7 @@ window.PreviewAiTools = (function () {
         restoreBackup: { word: 'aiToolsEffectRestores', line: 'aiToolsEffectRestoresLine' },
         transferOwnership: { word: 'aiToolsEffectTransfers', line: 'aiToolsEffectTransfersLine' },
         setOAuthCredentials: { word: 'aiToolsEffectSetsKeys', line: 'aiToolsEffectSetsKeysLine' },
+        setApiKey: { word: 'aiToolsEffectSetsKeys', line: 'aiToolsEffectSetsApiKeyLine' },
         generateConsentLayer: { word: 'aiToolsEffectRegenerates', line: 'aiToolsEffectRegeneratesLine' },
         leaveProject: { word: 'aiToolsEffectLeaves', line: 'aiToolsEffectLeavesLine' },
         declineInvitation: { word: 'aiToolsEffectDeclines', line: 'aiToolsEffectDeclinesLine' }

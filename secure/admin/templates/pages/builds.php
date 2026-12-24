@@ -31,12 +31,15 @@ window.QS_BUILDS_CONFIG = {
     // than hardcoded in JS so the shape is visible to whoever tunes it: warn
     // once a build would eat more than this fraction of what is available.
     spaceWarnFraction: 0.5,
-    // Where a build's OAuth warning sends the reader to enter the missing build keys.
+    // Where a build's warnings send the reader to enter the missing build keys: the sign-in's, the APIs'.
     oauthPageUrl: <?= qs_inline_script_json($router->url('oauth-providers')) ?>,
+    apisPageUrl: <?= qs_inline_script_json($router->url('apis')) ?>,
 };
 </script>
 <?php // The words builds.js reads, at their own path (QSPanelWords); `common` comes with the layout. ?>
 <?= __adminWords(['builds']) ?>
+<?php // Who may ask a build for the real secrets, and touch one that holds them (QSProjectKeys). ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/project-keys.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/project-keys.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/builds.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/builds.js') ?>"></script>
 
 <div class="admin-page-header">

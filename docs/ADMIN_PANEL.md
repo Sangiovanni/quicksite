@@ -144,6 +144,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/template-picker.js` | `window.QSTemplatePicker`: the site templates as a page offers them (§8.12, *Start from a template*), in one copy: the kinds they are grouped under (`groupKinds()`), a template's card (`renderCard()`), its large preview in a dialog of its own (`openPreview()`) or as the parts another dialog places among its own (`previewInside()`), the languages it shares with a list (`languageOverlap()`), their search (`createSearch()`), and a workflow field's rules: whether it shows (`isVisible()`) and what is wrong with its value (`validateParam()`). The page hands it the templates (what `listSiteTemplates` answers), the words and the addresses. Loaded on every signed-in page. |
 | `js/core/workflow-runner.js` | `window.QSWorkflowRunner`: a workflow's run on one project (§8.12): `forProject(project, word)` gives a runner whose every request, and the place a stopped run's rest is kept in, name that project, whatever project the page is on. It resolves the phases as they are reached, counts the steps against the write rate, sends them one at a time, waits, retries and stops as the steps and the page say, and answers what stopped it: the step, its answer's status, code and words. Draws nothing: the page gives each phase its turn and shows what it is told. Loaded on every signed-in page. |
 | `js/core/sitemap-tree.js` | `window.QSSitemapTree`: what the Dashboard's site map card and the Sitemap page (§9.8) draw a site's routes with, in one copy: a translation coverage figure's badge (`coverageClass()`), a language's flag (`flagEmoji()`, 🌐 for a language it has none for) and the routes as a tree of their segments (`buildRouteTree()`). Draws nothing. Loaded by those two pages, before their own script. |
+| `js/core/project-keys.js` | `window.QSProjectKeys`: a project's secrets in the panel, in one copy: the form a set of keys is entered in (`renderSet()`, `renderSets()`), which the APIs page (§9.1) and the OAuth providers page (§9.22) draw; and what you may do with a build or an export that carries the real ones, which the Builds page and the Dashboard ask: whether you may ask for them (`mayInclude()`), the kinds a build says it holds (`kindsIn()`), and those that keep it out of your reach (`outOfReach()`, §9.16). It sends nothing itself. Loaded by those four pages, before their own script. |
 | `admin.js` | Singleton `QuickSiteAdmin`: what you may run, read from the page's list (§1): `canRun(command)` (a script's one answer to whether a page shows a control: you may run the command, and a project-scoped command has a project), `canRunIn(project, command)` (the same about another project of yours, on a page whose list says it: false on any other page, and for a project the page was drawn without) and `filterByPermissions()` (hides what scripts draw and you may not use); the header's menus and height, the menu's groups after a switch of mode (`applyMenuGroups()`), delegation. |
 
 **Tooltips: the panel's bubble.** A tooltip in the panel is a plain `title` attribute, in a
@@ -340,10 +341,10 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/command-form.js` | Dynamic per-command form, helper widgets, execution. |
 | `pages/history.js` | Command history listing, detail modal, CSV export, clear dialog (§9.18). |
 | `pages/settings.js` | User settings + AI config status. |
-| `pages/apis.js` | External API registry CRUD + endpoint test UI. |
+| `pages/apis.js` | External API registry CRUD, the keys its APIs ask for, and the endpoint test UI (§9.1). |
 | `pages/assets.js` | Asset browser, upload, edit, delete; a picture's alt text per language and its badge; a picture shown large (the viewer). |
 | `pages/sitemap.js` | Route tree + reachability graph + sitemap controls + resolver authoring. |
-| `pages/builds.js` | Builds page: the project's single build — create, download, delete — plus the space picture and the near-the-limit warning (§9.16). |
+| `pages/builds.js` | Builds page: the project's single build — create, download, delete — plus what it carries of the project's keys, the space picture and the near-the-limit warning (§9.16). |
 | `pages/social-previews.js` | Social previews page: the site's and a page's link-preview values, and each platform's card for a computer or a phone (§9.19). |
 | `pages/embed-security.js` | Read-only view of the install-wide iframe embed policy. |
 | `pages/optimize.js` | Admin shell for the CSS Refiner library. |
@@ -447,7 +448,7 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 |---|---|---|
 | `adminPrefs` | localStorage | `utils.js`, `admin.js`, `settings.js` |
 | `pendingMessage` | sessionStorage | `utils.js`, `admin.js` |
-| `apiAuthTokens` | localStorage, per project (the key gets `:<project>` appended): a panel key, which no page of any project reaches. The panel reads nothing under `qsp_`, so what a page keeps under the bare name `qs_api_auth_tokens` is the page's own | `apis.js` |
+| `apiAuthTokens` | localStorage, per project (the key gets `:<project>` appended): a panel key, which no page of any project reaches. The panel reads nothing under `qsp_`, so what a page keeps under the bare name `qs_api_auth_tokens` is the page's own | `apis.js` — the tokens typed for tests of Bearer and Basic APIs (§9.1): those of the rows the page shows, any other removed when it draws its list; never an API key, which the server keeps |
 | `aiConnectionsV3` | localStorage / sessionStorage: written to localStorage when `aiPersist` is `'true'`, to sessionStorage otherwise (the other copy removed); read from localStorage first | `connections-store.js` (canonical), `ai-connections.js` |
 | `aiKeysV2` | localStorage / sessionStorage | `connections-store.js` — read-only, for the v2 → v3 migration; `settings.js` — read-only, for the Settings page's AI status |
 | `aiDefaultProvider` | localStorage / sessionStorage | `connections-store.js`, `settings.js` — read-only: the v2 default provider, read by the migration and by the Settings page's AI status |
@@ -479,7 +480,7 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `templates/pages/settings.php` | `QUICKSITE_CONFIG`, before the layout's block, which merges its own keys into it + `QSPanelWords` | `aiSettingsUrl`, `quicksiteVersion` (`null` when the `VERSION` file cannot be read); the parts of `settings` its script reads |
 | `templates/pages/dashboard.php` | `QSPanelWords` | `dashboard.projects`, `dashboard.newProject`, `dashboard.storage`, `dashboard.sitemap`; for the New Project dialog, the name of *Start from a template* and, one by one, the words of `preview` that the shared picker and runner read |
 | `templates/pages/history.php` | `QUICKSITE_CONFIG`, before the layout's block, which merges its own keys into it + `QSPanelWords` | `commandUrl` (where a row's command links), `consoleEnabled`; the parts of `history` its script reads |
-| `templates/pages/builds.php` | `window.QS_BUILDS_CONFIG` + `QSPanelWords` | the edited project and its label; `builds` |
+| `templates/pages/builds.php` | `window.QS_BUILDS_CONFIG` + `QSPanelWords` | the edited project and its label, and the two pages a missing build key is entered on (`oauthPageUrl`, `apisPageUrl`); `builds` |
 | `templates/pages/apis.php` | `QSPanelWords` | `apis`, the storage-key picker's `complexWizard.storageKeyPicker`, and `storage.categories` |
 | `templates/pages/embed-security.php` | `QSPanelWords` | `embedSecurity.errors`, `.blockEverything`, `.noRules` |
 | `templates/pages/media.php` | `QSPanelWords` | `media` |
@@ -1394,7 +1395,7 @@ The AI call is browser-direct via `QSAiCall.call(...)` (see `public/admin/assets
 
 | Page | What it does |
 |---|---|
-| **Dashboard** (`dashboard.js`) | Stats cards (routes, pages, components, languages), the site map, and a memberships card. Calls `getRoutes`, `listPages`, `listComponents`, `getLangList`, `getSiteMap`, `validateTranslations`, `listProjects` (and the project and Manage Space commands named below). The page opens on the **edited project's line**: its ☆ where stars are kept (§8.0), "Name #id" with a button copying the id, *Editing* and your role on it in its colour, the whole name where a phone's header shows its first letters; for somebody in no project the line says so instead, in the words of §8.0, and **Clone**, **Rename**, **Backup**, **Restore** and **Export** are off. A list of projects that could not be read is not an empty one: the line says *Your projects could not be read.* and **Try again** reads it again. Under it are the project's buttons: **New Project** and **Import** make another project, and **Clone**, **Rename** (a pencil, whose tooltip says *Change the name of this project*), **Backup**, **Restore** and **Export** act on the edited project. Each is shown only to somebody who may run its command (**New Project** `createProject`, **Import** `importProject`; **Clone** takes `createProject` as well as `cloneProject`, its copy being a new project; **Rename** is, as shipped, the owner's). The backups label and the storage rows name every project the same way, reading names from `listProjects` and `/admin/api/space-usage`. ***My total space*** lists **five** of the projects you own: the ones you starred first, their ★ before their name, then the others, each group largest first; **Show all (N)** lists them all in that order (then reads **Show only 5**), and the search above the rows, shown when you own more than five, finds any of them by name or id (a leading `#` allowed) — the total, the bar and the legend always count every project you own. **Another project's name in a row switches to it**, after one question, the same write as the header's project list, which stays the way to a project you work on and do not own. **A row's bin deletes that project**, and it is the only place the panel does: a row has it where you may run `deleteProject` in that project, which as shipped its owner may, so every row does, and so does a project you made on this page since it was opened. One question names the project, says what goes with it and that it cannot be undone, and says so when it is the one you edit; then the page reloads, as a project gone leaves the header's list and the Members counts too. A project in use, one of its files held open, is not deleted at all: the message names it, says that nothing of it was deleted, and says to close what uses it (its preview, a download, a file open in another program), then to try again. **Manage Space**, at the foot of *My total space*, lists the edited project's build and backups, and its saved exports when it holds any, you own it and your role may run `clearExports` (their count and size are *My total space*'s own figures for that project): the panel's **Export** sends `POST`, streams its archive and keeps nothing on the server, so only `exportProject` with `save` leaves one to clear. The build and each backup there have their bin, and the exports a red **Clear All**: each asks first, naming what goes (*Delete the backup “…”?*); the build also has its download, and neither it nor its bin is offered when a finished build may carry the OAuth secrets and your role cannot set the project's keys. An account that owns no project but can read the build or the backups sees the card with Manage Space alone. A backup made or deleted, a build deleted or the exports cleared from this page re-measures the card. **New Project** makes a project left blank or started from one of the site templates, in a dialog of its own (§9.23). **Clone** opens prefilled with the source's name; **Import** reads the chosen archive's own name in the browser (its `config/project.json`, from the ZIP's directory, inflated with the browser's `DecompressionStream` — no library) and opens prefilled with it, or with the file name when the archive carries none. Each copy always gets a new id. **Export** opens a dialog first: its box *Include the OAuth build keys*, in the warning style and unticked each time the dialog opens, decides whether the archive carries the project's OAuth build keys, secrets included; unticked, the archive carries no key at all, and the preview keys never travel (an imported project gets a new id, so its preview addresses change). A clone never carries the source's OAuth keys, its build or its saved exports: when the source had keys, a warning that stays until it is closed — after the reload too, when the clone is switched to — names the providers whose keys must be created on the clone's OAuth providers page, for the clone's own addresses. **Rename** (`renameProject`) opens prefilled with the current name; it is enabled once `listProjects` has answered with the edited project. **Restore** lists the project's backups, the × at the list's top right closing it; each backup has its own **Restore** and its bin, each asking first, naming the backup. The restore's question holds the warning and two boxes (back up the current project first; delete this backup once it is restored), and the restore runs with it open: a refusal, such as the storage quota, stays in it in the server's words. **Clone** and **Import** each offer to switch to the new project, ticked by default, as **New Project** does. Deleting a project asks first, naming it. When an action reloads the page, its success message is shown after the reload. Each of these dialogs but **New Project**'s, which has pages, is the panel's one modal (§5.1) drawn the same way: it opens with the focus on its name field (Export's on its box, Restore's on its list, which the keyboard scrolls), its ×, its **Cancel**, Escape or a click beside it closes it, and the focus goes back to the button that opened it. On the site map card a language's line is a button, which a click or the keyboard opens and folds, and a route's ↗ shows when its link holds the keyboard's focus, as on hover; the card draws its routes, flags and coverage badges with the Sitemap page's own code (`core/sitemap-tree.js`). |
+| **Dashboard** (`dashboard.js`) | Stats cards (routes, pages, components, languages), the site map, and a memberships card. Calls `getRoutes`, `listPages`, `listComponents`, `getLangList`, `getSiteMap`, `validateTranslations`, `listProjects` (and the project and Manage Space commands named below). The page opens on the **edited project's line**: its ☆ where stars are kept (§8.0), "Name #id" with a button copying the id, *Editing* and your role on it in its colour, the whole name where a phone's header shows its first letters; for somebody in no project the line says so instead, in the words of §8.0, and **Clone**, **Rename**, **Backup**, **Restore** and **Export** are off. A list of projects that could not be read is not an empty one: the line says *Your projects could not be read.* and **Try again** reads it again. Under it are the project's buttons: **New Project** and **Import** make another project, and **Clone**, **Rename** (a pencil, whose tooltip says *Change the name of this project*), **Backup**, **Restore** and **Export** act on the edited project. Each is shown only to somebody who may run its command (**New Project** `createProject`, **Import** `importProject`; **Clone** takes `createProject` as well as `cloneProject`, its copy being a new project; **Rename** is, as shipped, the owner's). The backups label and the storage rows name every project the same way, reading names from `listProjects` and `/admin/api/space-usage`. ***My total space*** lists **five** of the projects you own: the ones you starred first, their ★ before their name, then the others, each group largest first; **Show all (N)** lists them all in that order (then reads **Show only 5**), and the search above the rows, shown when you own more than five, finds any of them by name or id (a leading `#` allowed) — the total, the bar and the legend always count every project you own. **Another project's name in a row switches to it**, after one question, the same write as the header's project list, which stays the way to a project you work on and do not own. **A row's bin deletes that project**, and it is the only place the panel does: a row has it where you may run `deleteProject` in that project, which as shipped its owner may, so every row does, and so does a project you made on this page since it was opened. One question names the project, says what goes with it and that it cannot be undone, and says so when it is the one you edit; then the page reloads, as a project gone leaves the header's list and the Members counts too. A project in use, one of its files held open, is not deleted at all: the message names it, says that nothing of it was deleted, and says to close what uses it (its preview, a download, a file open in another program), then to try again. **Manage Space**, at the foot of *My total space*, lists the edited project's build and backups, and its saved exports when it holds any, you own it and your role may run `clearExports` (their count and size are *My total space*'s own figures for that project): the panel's **Export** sends `POST`, streams its archive and keeps nothing on the server, so only `exportProject` with `save` leaves one to clear. The build and each backup there have their bin, and the exports a red **Clear All**: each asks first, naming what goes (*Delete the backup “…”?*); the build also has its download, and neither it nor its bin is offered when a finished build carries a kind of real key your role may not set, or does not say what it carries and your role may not set every kind (§9.16). An account that owns no project but can read the build or the backups sees the card with Manage Space alone. A backup made or deleted, a build deleted or the exports cleared from this page re-measures the card. **New Project** makes a project left blank or started from one of the site templates, in a dialog of its own (§9.23). **Clone** opens prefilled with the source's name; **Import** reads the chosen archive's own name in the browser (its `config/project.json`, from the ZIP's directory, inflated with the browser's `DecompressionStream` — no library) and opens prefilled with it, or with the file name when the archive carries none. Each copy always gets a new id. **Export** opens a dialog first: its box *Include the build keys*, in the warning style, unticked each time the dialog opens and shown to whoever may set the project's OAuth keys or its API keys, decides whether the archive carries the project's build keys, its sign-in's and its APIs', the secrets included; unticked, the archive carries no key at all, and the preview keys never travel. Whoever may set one kind alone is refused while the project holds build keys of the other. A clone never carries the source's keys, its sign-in's or its APIs', nor its build or its saved exports: when the source had keys, a warning that stays until it is closed — after the reload too, when the clone is switched to — names the providers whose keys must be created on the clone's OAuth providers page, for the clone's own addresses, and the APIs whose key must be entered again on its APIs page. An export and a clone also leave out any other file of the project's `data/` named for a kind of key, such as a copy somebody kept beside it (`api-keys.old.json`); a backup keeps it. **Rename** (`renameProject`) opens prefilled with the current name; it is enabled once `listProjects` has answered with the edited project. **Restore** lists the project's backups, the × at the list's top right closing it; each backup has its own **Restore** and its bin, each asking first, naming the backup. The restore's question holds the warning and two boxes (back up the current project first; delete this backup once it is restored), and the restore runs with it open: a refusal, such as the storage quota, stays in it in the server's words. **Clone** and **Import** each offer to switch to the new project, ticked by default, as **New Project** does. Deleting a project asks first, naming it. When an action reloads the page, its success message is shown after the reload. Each of these dialogs but **New Project**'s, which has pages, is the panel's one modal (§5.1) drawn the same way: it opens with the focus on its name field (Export's on its box, or on its **Export** button where the box is not shown; Restore's on its list, which the keyboard scrolls), its ×, its **Cancel**, Escape or a click beside it closes it, and the focus goes back to the button that opened it. On the site map card a language's line is a button, which a click or the keyboard opens and folds, and a route's ↗ shows when its link holds the keyboard's focus, as on hover; the card draws its routes, flags and coverage badges with the Sitemap page's own code (`core/sitemap-tree.js`). |
 | **Command** (`command.js`) | Permission-filtered command index. An installation can decline to offer the console at all — see §9.17. |
 | **Command form** (`command-form.js`) | Renders a dynamic form for any command you may run from `help` metadata, then executes it; a parameter `help` marks `secret` is a password field and never travels in an address (§9.17). The escape hatch into raw API. Withheld with the rest of the console when the installation turns it off (§9.17). |
 | **History** (`history.js`) | Its own page at `/admin/history` — see §9.18. Browses `getCommandHistory` for the **currently edited project**, exports what is on screen as CSV, and clears the stored trail. The command history is per-project, so switching projects switches the trail. Actions that belong to no project (creating or importing one, and what you do about your own memberships) are recorded server-side but are not shown here; see *Command history storage* in `COMMAND_API.md`. Signing out is recorded in the security log. As shipped, for an admin and the owner only. |
@@ -1403,7 +1404,7 @@ The AI call is browser-direct via `QSAiCall.call(...)` (see `public/admin/assets
 | **My account** (`account.js`) | The caller's own account — its sessions, change password, sign out everywhere, delete the account. See §9.13. No command: each is an operation of the account door. |
 | **My memberships** (`memberships.js`) | Your own memberships: the projects, the invitations, your join requests and proposals, the notices — see §9.12. |
 | **Project members** (`members.js`) | The edited project's roster, queue, invitations and join policy — see §9.12. |
-| **APIs** (`apis.js`) | External API registry — see §9.1. Commands: `listApiEndpoints`, `addApi`, `editApi`, `deleteApi`, `testApiEndpoint`; `listStorageItems` for the storage-key picker. |
+| **APIs** (`apis.js`) | External API registry, and the keys its APIs ask for — see §9.1. Commands: `listApiEndpoints`, `addApi`, `editApi`, `deleteApi`, `setApiKey`, `testApiEndpoint`; `listStorageItems` for the storage-key picker. |
 | **OAuth providers** (`oauth-providers.js`) | The sign-in providers the installation offers and this project's keys for them — see §9.22. Commands: `listOAuthProviders`, `setOAuthCredentials`. |
 | **Media** (`assets.js`) | Asset browser + uploader — see §9.15. Commands: `listAssets`, `uploadAsset`, `editAsset`, `deleteAsset`, `editFavicon`; for a picture's alt text, the one list of the site's words (§9.20), `setTranslationKeys`, `deleteTranslationKeys`. |
 | **Sitemap** (`sitemap.js`) | Route tree (add and delete a route, its layout, its resolvers), reachability, and the sitemap file — see §9.8. |
@@ -1436,7 +1437,7 @@ The location list offers each auth type what reads it, and the server refuses an
 | Auth type | Locations | Who reads it |
 |---|---|---|
 | `bearer`, `basic` | `localStorage`, `sessionStorage` | `QS.fetch` in the browser. The server's own call does not read a location: it sends the session's token, and a served page passes none. |
-| `apiKey` | `header` | The server, which sends the key from the secrets file in the named request header (`header:X-API-Key`). The browser sends no API key. |
+| `apiKey` | `header` | The server, which sends the project's saved key (*An API's key*, below) in the named request header (`header:X-API-Key`). The browser sends no API key. |
 | `cookie`, `none` | none | Nothing to read: the browser owns a cookie. What a server call forwards is in §9.5. |
 
 For **localStorage** and **sessionStorage** the name is a storage key, taken from the storage-key picker (§9.10) with the location
@@ -1452,16 +1453,58 @@ what went.
 **An API's id is fixed once it is saved.** Endpoints, pages and interactions refer to an API by its id, so the form shows it read-only on
 an edit. Another id is a new API.
 
-**The Auth Token row** on a card holds what the Test panel sends. A `cookie` call carries no token, so a cookie API shows no row, unless
-an endpoint of its own takes one, and then the row names that token.
+**A card opens and folds** on a click on its header, or with the chevron at its start, a button of its own for the keyboard.
+
+**An API's key** is typed on the API's card, by somebody who may set the project's API keys (`setApiKey`: as shipped, an admin and the
+owner). The card of an API whose calls carry one, because its own auth is an API key or one of its endpoints' is, opens on **API key**: two
+forms side by side, one under the other where the room runs out.
+
+| Form | Where its key goes |
+|---|---|
+| **Preview key** | Sent by the server for this project's pages on this installation, and for a test of an endpoint |
+| **Build key** | Carried by a build to the deployed site, when the build is asked to include the real secrets (§9.16) |
+
+A key is saved for one server, the scheme, the name and the port of the API's address, and is sent there and nowhere else, in the header
+the token source names. It goes as it was typed: when the API wants a word before the key (`Bearer`, `Token`), the word is typed too. Once
+saved it is never shown again, by the page or by any answer: **Save** puts another in its place, and the bin removes it, asked first. Each
+form says where its key stands:
+
+| The card says | It means |
+|---|---|
+| *Not saved: pages that call this API answer an error.* (the preview key), *Not saved.* (the build key) | There is none |
+| *Saved for* and a server | The calls to that server carry it |
+| *Saved for* one server, *so it is not sent to* another. *Save it again for this address.*, a warning | The API's address is on another server than the key's. The key is kept, and is sent again if the address comes back |
+| *Saved for* a server, *and not sent to this address.*, a warning | The API's address takes no key (below) |
+| *Saved, but no call to this API sends a key.* | The API's auth asks for none. The key stays there to be removed |
+
+**An address takes a key** when it is `https`, so that nobody on the way reads the key (plain `http` on a development installation), and when
+it names one server plainly, with no user name before the host for one. Where the address takes none, the card says why and has no field.
+
+**Moving an API to another server** moves no key. Once its address is saved, in the form or by an import, a warning names the API and the
+keys to save again: it stays until it is closed, or until no saved key is held back. A key typed while somebody else changes the address is
+not saved, and the card, read again, says so. The page's **Export** says nothing of the keys, and an import brings none.
+
+**The Auth Token row** on a card holds what a test of a `bearer` or a `basic` API sends in the place of a visitor's own credential, kept in
+this browser (§6). A `cookie` call carries no token and an API key is the project's, so an API of another type shows the row only for an
+endpoint of its own that takes a token, and the row names that token.
+
+**A test of an endpoint that asks for an API key** goes with the saved preview key, to the server it was saved for and to no other, as a
+page's call does: whoever may test an API uses a key they cannot read. **Type a key for this test**, in the dialog, takes another in its
+place, sent with that test alone and kept nowhere. It is for the server the page shows for the API: where the test goes to another one,
+because somebody changed the address meanwhile or because a path moves the call, or where the address takes no key (above), nothing is
+sent. The answer says which of the two keys went. With neither to send nothing goes out either: the dialog says *Not sent*, and why. A
+credential the API repeats in its answer, in a header or in the body, as it is or as JSON, HTML or an address spells it, is shown `***`
+(from eight characters).
 
 **What a rank sees.** The page opens for whoever may read the registry (`listApiEndpoints`, editor and up). **Add API**, **Import**, a
 card's add, pencil and bin, an endpoint's test, pencil and bin, and the token row show only to a rank that can run them (`addApi`,
-`editApi`, `deleteApi`, `testApiEndpoint`, admin and up), and with no action on a row there is no Actions column. This is what the page
-shows: the commands' own refusals stay the authority.
+`editApi`, `deleteApi`, `testApiEndpoint`, admin and up), and with no action on a row there is no Actions column. Somebody who may not set
+the keys reads where the preview key stands and nothing of the build's: *Only someone who may set the project's API keys can enter one.*
+This is what the page shows: the commands' own refusals stay the authority.
 
 **A bin asks first.** The question names the API or the endpoint (*Delete the API “Shop”?*, saying how many endpoints go with an
-API), and its red **Delete** deletes with the question open: a refusal stays in it, in the server's words.
+API, and that its saved keys do and cannot be read back), and its red **Delete** deletes with the question open: a refusal stays in it, in
+the server's words.
 
 **The page's dialogs** (an API, an endpoint, a test, the import) are the panel's one modal (§5.1), and the page behind does not scroll
 while one is open. Each opens with the focus on the first field a person fills: an API's id, or its name on an edit, the id being
@@ -1480,7 +1523,7 @@ project sends no token and stores none.
 |---|---|
 | `id` | Identifier: starts with a letter or digit, then letters, digits, hyphens or underscores, in either case. Ids are compared exactly, so `Get-Post` and `get-post` are two endpoints. The form can change an id, and every reference follows. |
 | `name` | Human label shown in the picker. |
-| `method` | `GET / POST / PUT / PATCH / DELETE`. |
+| `method` | `GET / POST / PUT / PATCH / DELETE`. The server makes a call with no other: another one, written by an import or by hand, is a wrong setting (§9.7). |
 | `path` | Relative to API `baseUrl`. May contain `:placeholders` (see below). |
 | `parameters` | Optional array of `{ name, type, required }` in the form; the server also accepts a `description` (an import writes one), which the form does not show and a save keeps: each row starts from the parameter it was opened with, its name, type and **Required** put over it. Type ∈ `string / number / integer / boolean`. |
 | `auth` | What a call to this endpoint carries (below): `none / inherit / required`, or an auth object. Inherits from API-level auth by default. |
@@ -1518,8 +1561,9 @@ Validation rules (`ApiEndpointManager::validateEndpoint`):
 - `auth` is one of the values above.
 - `headers`, a map set through `editApi` that the form does not show, sent by the server on a call and on a test: each name is an
   RFC 7230 token, each value text with no CR, LF or NUL, and no name may be `Host`, `Content-Length`, `Transfer-Encoding`,
-  `Connection`, `Authorization`, `Cookie` or the header that carries the API's key. The same check runs before any request is built,
-  because a registry can arrive by import or by hand, and a request that fails it is not sent.
+  `Connection`, `Authorization`, `Cookie` or the header that carries the API's key; nor `Range` on an endpoint called with a key, as a
+  part of an answer can hold a part of the key. The same check runs before any request is built, because a registry can arrive by import
+  or by hand, and a request that fails it is not sent.
 
 **A test response becomes a draft response schema.** Response Mapping needs a schema, so a test that answered 2xx with a JSON body
 offers **Draft a response schema from this** under the response. A failed call, an error's body and a non-JSON body offer nothing:
@@ -1632,7 +1676,7 @@ that need authoring on top:
 
 - **Response bindings** (which fields feed which DOM selectors / state stores) are project-specific and authored in the visual editor — the imported schemas drive the binding picker, but no bindings are emitted.
 - **OAuth handler config** — when a security scheme is `oauth2` or `openIdConnect`, the converter sets the API auth to `bearer` (oauth2 yields a bearer token at runtime). Set the token source, and the refresh endpoint if the API has one, in the API edit form.
-- **Auth token storage** — the converter sets sensible `tokenSource` defaults (`localStorage:token` for bearer, `localStorage:basicAuth` for basic, `header:<name>` for apiKey). The token the Test panel sends is entered per-API in the registry card's Auth Token field, and kept in the browser under the panel's own key, one per project (§6), where no page of any project reaches it. A storage key an import names is not declared by it: declaring one needs a category only the author can choose, so the preview's notes name each API whose source is an undeclared key, in every format, and say what to do, and the storage-key picker says so when the API is opened.
+- **Auth token storage** — the converter sets sensible `tokenSource` defaults (`localStorage:token` for bearer, `localStorage:basicAuth` for basic, `header:<name>` for apiKey). The token a test of a bearer or basic API sends is entered in the registry card's Auth Token field, and kept in the browser under the panel's own key, one per project (§6), where no page of any project reaches it; an API key is entered on the card once the API is there (*An API's key*, above). A storage key an import names is not declared by it: declaring one needs a category only the author can choose, so the preview's notes name each API whose source is an undeclared key, in every format, and say what to do, and the storage-key picker says so when the API is opened.
 - **Alternate security schemes** — endpoints flagged `auth: 'required'` (different scheme from the API default) carry the API's credential until refined, and nothing while the API has no auth. The preview's notes name which schemes were seen.
 - **What the server refuses** — a refused endpoint stays out of its API, and a toast names the API, the endpoint and why. An API that already exists is replaced in one `editApi` call, which the server takes whole or not at all: a refused import leaves the API as it was, and only what referred to an endpoint it leaves out goes with it.
 
@@ -2552,7 +2596,7 @@ hand.
   Often a second app: GitHub, for one, holds a single callback address per app.
 
 A build carries the build keys only, and of them each client id as it is and
-each secret only when the Builds page's **Include the OAuth secrets** box was
+each secret only when the Builds page's **Include the real secrets** box was
 ticked (§9.16); otherwise the secret is a placeholder the deployed site reads as
 not set. The preview keys never leave the installation. On the deployed server,
 `QS_OAUTH_<PROVIDER>_CLIENT_ID` and `QS_OAUTH_<PROVIDER>_CLIENT_SECRET` come first
@@ -2891,9 +2935,10 @@ splits).
 | Storage (per project, keyed by route) | `secure/projects/<project>/data/route-resolvers.json` |
 | Server-side execution | `secure/src/classes/DataResolver.php` → `resolveMany()` |
 | Server-side fetch (parallel) | `secure/src/functions/serverFetch.php` → `serverFetchMulti()` |
-| Outbound SSRF guard | `secure/src/classes/OutboundUrlPolicy.php` — a resolver endpoint must be a public `http`/`https` URL. In `production` a target resolving to a loopback / private / cloud-metadata address is refused (the fetch returns an error and the resolver's `onMiss` applies); set the environment to `development` (`secure/management/config/environment.php`) to reach `localhost` / a LAN API while building. |
+| An API's key | `secure/src/functions/apiKeys.php` — the preview key saved on the API's card (§9.1), sent only when the call goes to the server it was saved for. A built site reads its own (§9.16). |
+| Outbound SSRF guard | `secure/src/classes/OutboundUrlPolicy.php` — a resolver endpoint must be a public `http`/`https` URL. In `production` a target resolving to a loopback / private / cloud-metadata address is refused (a wrong setting, see *Failure modes*); set the environment to `development` (`secure/management/config/environment.php`) to reach `localhost` / a LAN API while building. |
 | Storage + validation helpers | `secure/src/functions/resolverHelpers.php` |
-| Cache layer | `secure/src/functions/resolverCache.php` + `cleanResolverCache` command |
+| Cache layer | `secure/src/functions/resolverCache.php` + `cleanResolverCache` command; a folder a project, `secure/cache/resolver/<projectId>/` |
 | Read / write commands | `setRouteResolver` (set / clear / patch / append / remove single slot) |
 | Page emit — flat namespace | `secure/src/functions/runtimePlaceholders.php` (`qs_resolved_value()`) performs the `{{resolved:NAME}}` / `{{resolved:NAME.dot.path}}` substitution for both the renderer (`JsonToHtmlRenderer.php`) and a compiled page (`JsonToPhpCompiler.php`); the values reach it through `secure/src/functions/resolverRegistry.php` (`qs_set_resolved_vars` / `qs_get_resolved_vars`) |
 | Page emit — `r0`/`r1` namespaced | Same substitution, with `secure/src/functions/runtimeHandoff.php` building the JS-side mirror |
@@ -2997,18 +3042,23 @@ schema in `/admin/apis` for autocomplete-driven authoring.
 
 #### Cache — TTL + auth gating
 
-The cache is keyed by `sha256(endpoint + canonicalised inputs)` — it
-is **route-agnostic**. Two routes hitting the same endpoint + inputs
+Each project keeps its own answers, in a folder of its own: no page shows
+another project's, and no clear reaches them. Within a project the cache is
+**route-agnostic**. Two routes hitting the same endpoint + inputs
 share the cached response. A route's `resolver` declaration is a
 *trigger* (fires the resolver when this route is requested), not a
-*cache scope*.
+*cache scope*. An answer is kept under all it depends on: the endpoint and its
+inputs, the API's address, the endpoint's path, method, parameters and headers,
+and its authentication. So an API or an endpoint changed by any way, a restored
+backup included, is asked again at once. It is never kept under the API's key:
+saving or removing the preview key drops the API's answers.
 
 The **auth-cacheable rule**:
 
 | Auth type | Cacheable? | Reason |
 |---|---|---|
 | `none` | yes | No per-user identity in the request — shared response is safe. |
-| `apiKey` | yes | Server-side shared secret, identical for every caller. |
+| `apiKey` | yes | The project's own key, which the server sends the same for every visitor. |
 | `bearer` | **no** | Per-user token. Sharing the cache would leak one user's data to others. Server forces no-cache regardless of TTL. |
 | `cookie` | **no** | Same: per-user session. |
 | `basic` | **no** | Same: per-user credentials. |
@@ -3020,7 +3070,24 @@ otherwise. When disabled, the TTL input is also greyed out — the typed
 value would be silently ignored by the server, so the form makes the
 constraint visible.
 
-Cache writes happen on **2xx** responses. If a cacheable source goes down, the last good copy can serve the page while QuickSite waits 60 seconds before trying that source again. The cache header reads `stale` in this case. A source is down when its host name does not resolve, when nothing answers, when it answers 429 or a 5xx, when its answer is cut short or passes the size a page with a repeat accepts, and when it stops answering JSON while the kept copy is JSON (a maintenance page sent with a 200). A 4xx is an answer, and an address the outbound guard refuses is a wrong setting: neither serves a copy. The `cleanResolverCache` housekeeping pass and `cache-prune` keep an expired response for 30 days. Clearing an endpoint, an API or the whole cache removes its entries immediately. Passing a timestamp removes every entry stored before that time, even while the response is fresh.
+Cache writes happen on **2xx** responses. If a cacheable source goes down, the last good copy can serve the page while QuickSite waits 60 seconds before trying that source again. The cache header reads `stale` in this case. A source is down when its host name does not resolve, when nothing answers, when it answers 429 or a 5xx, when its answer is cut short or passes the size a page with a repeat accepts, and when it stops answering JSON while the kept copy is JSON (a maintenance page sent with a 200). A 4xx is an answer, and an address the outbound guard refuses is a wrong setting: neither serves a copy. The `cleanResolverCache` housekeeping pass and `cache-prune` keep an expired response for 30 days. Clearing an endpoint, an API or everything the project keeps removes those entries immediately. Passing a timestamp removes every entry stored before that time, even while the response is fresh.
+
+**The name service is not waited for at each visit.** An answer that is still good,
+and came from a public address, is shown without looking the API's name up: the
+address was judged when the answer came. Any other one waits for the look-up. An
+answer that came from inside the server's own network, which only a development
+installation asks, is not shown in production. When the name leads nowhere the last
+good copy is shown, and the next look-up waits a minute. An API whose name moves
+inside the network goes on showing its last public answer until its TTL is over; in
+production it is then refused.
+
+**How many answers.** A page whose resolver takes a value from the address (`param:`,
+`query:`) keeps one for each value visitors send. A project keeps 2,000 at most: the
+operator can change the number (`max_kept_answers` in `quota.php`), and a built site has
+the default. At the limit nothing is refused: a new answer is shown as ever, and room is
+made for it among the answers whose time is over, the one over for the longest first;
+with none over, it is not kept. An answer removed so cannot stand in for its source when
+that is down.
 
 **Cache observability** — every response of a page whose resolvers fired carries an
 `X-QS-Resolver-Cache` header with one of `hit` / `miss` / `skip` /
@@ -3083,10 +3150,10 @@ namespaced form is also emitted for single-resolver routes (`r0` with
 the same data the template sees as flat), so authors who switch a
 route between single and multi don't have to rewrite anything.
 
-**Reorder is cache-safe.** The cache key is endpoint + inputs, not
-position. Drag-handle reorder in the list view changes the `r0` / `r1`
-addressing (and the render-time execution order) but never invalidates
-cache entries.
+**Reorder is cache-safe.** An answer is kept under what its call is
+made of (*Cache*, above), never under a position. Drag-handle reorder
+in the list view changes the `r0` / `r1` addressing (and the
+render-time execution order) but never invalidates cache entries.
 
 #### Hydration handoff — `window.QS_RESOLVED` + `window.QS_RESOLVED_BY_INDEX`
 
@@ -3145,16 +3212,22 @@ without `render-empty` short-circuits the whole page.
 | Resolver succeeds | All resolvers succeed | **200** — template renders with vars populated |
 | The source is down (*Cache* above) and a good copy is kept | Each resolver whose source is down has one | **200** — template renders with the last good copy; `X-QS-Resolver-Cache` reads `stale` |
 | The source is down, no copy is kept, no `onMiss`, **on a page with a `repeat`** | Every other resolver succeeds, or fails this way too | **200** — the page keeps its own words, and one sentence in the page's language says that the information cannot be read, where the source's first repeat would stand |
-| Resolver fails (any failure: upstream 4xx/5xx, a curl error, a config bug) + `onMiss: render-empty` | At least one resolver fails this way; all other failures are also `render-empty` | **200** — template renders with null vars for the failed resolver(s); a state store's `data-state-show-empty` (§10) drives the "no data" UI |
+| Resolver fails (any failure: upstream 4xx/5xx, a curl error, a wrong setting) + `onMiss: render-empty` | At least one resolver fails this way; all other failures are also `render-empty` | **200** — template renders with null vars for the failed resolver(s); a state store's `data-state-show-empty` (§10) drives the "no data" UI |
 | Resolver fails + no `onMiss` + upstream **4xx** | Any resolver fails this way | **404** — render the project's `templates/pages/404/404.php` (or a flat `templates/pages/404.php`; a plain page when it has neither) (the slug doesn't exist; matches the `/products/red-vase` not-found pattern) |
-| Resolver fails + no `onMiss` + upstream **5xx or curl error**, or an address the outbound guard refuses | Any resolver fails this way | **500** — render the project's `templates/pages/500/500.php` (or a flat `templates/pages/500.php`; a plain page when it has neither) (the upstream is down; the page can't render meaningfully) |
-| Resolver fails + **config bug** + no `onMiss`, or with it on a page with a `repeat` (endpoint missing from registry, `apiKey` not set, a refused `auth`, `headers` or token source, `callableFrom: client` server-side call, etc.) | Any resolver fails this way | **500** — verbose inline page surfacing the misconfig (route, error message, fix hint). |
+| Resolver fails + no `onMiss` + upstream **5xx or curl error** | Any resolver fails this way | **500** — the project's own 500 page, drawn from its structure whatever page was asked, else from its `templates/pages/500/500.php` (or a flat `templates/pages/500.php`); a plain sentence when it has none. A built site draws the compiled `500.php` alone, which its build writes when a page of the site reads data (the upstream is down; the page can't render meaningfully) |
+| The call cannot be made because of a **wrong setting** + no `onMiss`, or with it on a page with a `repeat` (endpoint missing from registry, an API key that is not saved or is for another address, a refused `method`, `auth`, `headers` or token source, `callableFrom: client` server-side call, an address the outbound guard refuses, etc.) | Any resolver fails this way | **500** — the same page: a visitor reads nothing of why (below). |
+
+**Where the reason of a wrong setting is read.** Always in the PHP error log, one
+line for each call that could not be made, with its route and resolver index, when
+`render-empty` lets the page be drawn too. In the place of the page, in two cases: in the
+Visual Editor with **Use Live Data**, for somebody who may read the project's APIs
+(`listApiEndpoints`), and for anybody on a development installation or a built site
+run in development (`QS_ENVIRONMENT=development`). A viewer who opens the page reads the
+site's own error page, as a visitor does: the reason names an API and its server.
 
 `$GLOBALS['__qs_resolver_failure']` is populated for `404` / `500`
 template branches with `{ route, status, error, resolverIndex }` so the
-template can log or surface the first unrecovered failure. A local configuration
-error covered by `render-empty` goes to the PHP error log with its route and
-resolver index.
+template can log the first unrecovered failure.
 
 #### Editor emulation panel
 
@@ -3168,9 +3241,10 @@ panel provides:
   pre-fill the expose inputs (text, number and boolean values) from the
   endpoint's `responseSchema` when one is declared, the first time, before
   anything is saved for the page.
-- **Live-data toggle** (`?_live=1`) — runs the REAL resolver instead
+- **Live-data toggle** (`?_live=1`, **Use Live Data**) — runs the REAL resolver instead
   of the emulation. Useful for validating the page against real API
-  responses while still using the editor's emulated routeParams.
+  responses while still using the editor's emulated routeParams. A call
+  that cannot be made says why there (*Failure modes*, above).
 
 #### Admin authoring — list view + per-config modal
 
@@ -4722,8 +4796,10 @@ Where a project becomes a site you can put on a server: build it, download the a
 | No build | An explanation of what a build is, a **Build now** button, and the folder-name / URL-space options behind a closed disclosure. |
 | A build | Its name, when it was made, its size, how many files and pages it carries, its languages, and the public / secure folder names and URL space it was built for. |
 | A build that did not finish | The same, marked **incomplete**, with a note saying it carries no manifest and can only be deleted. |
-| A build carrying OAuth client secrets | A warning that the archive is a credential, not just a website. To someone who may not set the project's OAuth keys (as shipped, a developer), no **Download** and no **Delete** — here or in the dashboard's Manage Space — but a line saying that only someone who may set the project's OAuth keys can download or delete this build, and to ask somebody who may to build again. |
-| A build whose sign-in is not ready | A warning naming the providers it carries without build keys (their sign-in fails on the deployed site until the server sets the keys or the project's build keys are entered and the project built again), the providers whose client secret it left out (their sign-in fails until the secret is written into its `<secure>/data/oauth-secrets.json` on the server, `QS_OAUTH_<PROVIDER>_CLIENT_SECRET` is set there, or the project is built again with the secrets included), any provider a sign-in route names that the installation does not offer, and a route that takes its provider from the address when no provider has build keys — with a link to the OAuth providers page for a role that can open it. |
+| A build carrying real keys | A warning that names the kinds it holds (*the project's OAuth client secrets*, *the project's API keys*) and says to treat the archive as a credential, not just a website. To someone who may not set each kind it holds (as shipped, a developer), no **Download** and no **Delete** — here or in the dashboard's Manage Space — but a line naming what is not theirs to set, saying that only someone who may set it can download or delete this build, and to ask somebody who may to build again. |
+| A build that does not say what it carries | Its manifest holds no `secrets_included`, so it counts as carrying every kind of key: the same warning and the same line, which say so. |
+| A build whose sign-in is not ready | A warning naming the providers it carries without build keys (their sign-in fails on the deployed site until the server sets the keys or the project's build keys are entered and the project built again), the providers whose client secret it left out (their sign-in fails until the secret is written into its `<secure>/data/oauth-secrets.json` on the server, `QS_OAUTH_<PROVIDER>_CLIENT_SECRET` is set there, or the project is built again with the real secrets included), any provider a sign-in route names that the installation does not offer, and a route that takes its provider from the address when no provider has build keys — with a link to the OAuth providers page for a role that can open it. |
+| A build whose pages cannot call some of their APIs | To whoever may read the project's APIs, a warning naming each API and what to do: correct an address that takes no key, then save the build key for it; save again a build key saved for another address; save a missing one, or write it on the server; for one left out, write it into its `<secure>/data/api-keys.json` on the server, set its variable there, or build again with the real secrets included. With a link to the APIs page when something is to be mended there. |
 | A build you may download | Under the buttons, a line saying how it reaches a server: download it, and follow `README.txt` inside the archive. |
 
 #### Choosing the folder names and the URL space
@@ -4742,20 +4818,33 @@ The **public folder name is read-only until you unlock it**, behind an explicit 
 
 A rejected name comes back **into the form** with what was typed still in it and the disclosure opened, since the reason is almost certainly one of the three fields. Names are validated before the one-build-at-a-time refusal, so a bad name is answered as a bad name rather than sending you off to delete a build first.
 
-#### Including the OAuth secrets
+#### Including the real secrets
 
-Beside **Build now**, the project's owner and admin — the roles that may set its OAuth keys — see a box **Include the OAuth secrets**, in the warning style, unticked each time the page loads and again after a build. Its explanation says what leaving it unticked does; the two choices are:
+Beside **Build now**, somebody who may set the project's OAuth keys or its API keys (as shipped, its owner and an admin) sees a box **Include the real secrets**, one for both kinds, in the warning style, unticked each time the page loads and again after a build. Its explanation says what leaving it unticked does; the two choices are:
 
-- **Unticked** (the default): better not to share real secrets. The build keeps each provider's **client id** as it is — it is public, every sign-in shows it to the browser — and writes a placeholder for its **secret** in its `<secure>/data/oauth-secrets.json`. The placeholder reads *REPLACE THIS VALUE with the client secret, or set QS_OAUTH_<PROVIDER>_CLIENT_SECRET on the server*; the deployed site reads it as not set, so its sign-in answers that it is not configured until the deployer writes the secret into that file on the server, or sets `QS_OAUTH_<PROVIDER>_CLIENT_SECRET` there (the sign-in reads the server first). The build's `README.txt` says the same, provider by provider.
+- **Unticked** (the default): better not to share real secrets. The build writes a placeholder in the place of each: words that start with *REPLACE THIS VALUE* and say what goes there, which the deployed site reads as not set. Whoever deploys puts the real one in, on the server, in the build's file or in a variable, which the site reads first; the build's `README.txt` names both, secret by secret.
 - **Ticked**: the real secrets go in, and the build is a credential (the warning above says so).
 
-A provider without a secret (a public client) carries none either way. The explanation names the build's own secure folder, as the folder-name field holds it. Another role does not see the box, and the server refuses the parameter from it.
+| | In the build's `<secure>/data/` | Or the server's variable | While it is not set |
+|---|---|---|---|
+| An OAuth client secret | `oauth-secrets.json`, beside its **client id**, which every build carries as it is: every sign-in shows it to the browser | `QS_OAUTH_<PROVIDER>_CLIENT_SECRET` | The sign-in answers that it is not configured |
+| An API's key | `api-keys.json`, beside the one server it goes to | `QS_API_<API>_KEY`, which holds the address of that server, a space, then the key (below) | A page that calls the API answers the site's 500 page |
 
-**A build made with the box downloads and deletes only for the roles that may tick it.** The secret leaves the installation only through someone who could have entered it, and a download is as much a way out as the box: `downloadBuild` refuses such a build to every other role that may build. `deleteBuild` refuses it too, because that role could neither fetch the build nor make it again and this is the only copy; until an owner or admin deletes it, that role cannot build either. The page shows that role the line above instead of the two buttons. A build whose manifest does not say it carries no secret is treated the same way. A build made without the box downloads and deletes for every role that may build, and one that did not finish deletes for every role that may build.
+`<PROVIDER>` and `<API>` are the id upper-cased, every run of other characters folded to `_`. Two APIs whose ids give the same variable are read from the file alone, and the `README.txt` says so.
+
+**An API's variable names its server.** It holds the address the key is for, a space, then the key, as one value: `https://api.example.com the-key`. The `README.txt` gives the line to copy, for Apache and for nginx, with the quotes a space needs. The key goes to that server and to no other. A value written otherwise is not used: nothing is sent, even when the build's file has a key, and the error log says the form. One set for another server than the build names is passed over when the build's file has a key of its own, and nothing is sent when it has none. So a site built again for another address, or two sites of one server, never send the key elsewhere. Set it for this site alone, as the `README.txt` says: a second site of that server, with an API of the same id at the same address, would send it too. The variable of an OAuth client secret holds the secret alone.
+
+**A build carries what its site uses.** Of the providers, those its sign-in routes use; of the APIs, those its pages call with a key, each with its place in the file even when no key was ever saved for it; and the build keys alone, never the preview ones. A provider without a secret (a public client) carries none either way. An API's key goes to the server the build names beside it, wherever the key comes from, and never over plain `http` unless the deployed site runs in development: one saved for such an address, on a development installation, stays out of a build made in production.
+
+The explanation names the build's own secure folder, as the folder-name field holds it. Nobody else sees the box, and the server refuses the parameter from them; it refuses it too from somebody who may set one kind while the project holds build keys of the other, and names that kind.
+
+**A build that holds real keys downloads and deletes only for who may set each kind it holds.** A secret leaves the installation only through someone who could have entered it, and a download is as much a way out as the box: `downloadBuild` refuses such a build to everybody else who may build. `deleteBuild` refuses it too, because they could neither fetch the build nor make it again and this is the only copy; until somebody who may set those keys deletes it, they cannot build either. The page shows them the line above instead of the two buttons. A build that holds none downloads and deletes for every role that may build, and one that did not finish deletes for every role that may build.
+
+**What a build holds is read in the build**, and not in its manifest alone. A build can be served where it was made, and a key written by hand into its files there counts as one that went in with the box: for the warning above, for the download, for the deletion, and for the answer to a second build. To find it wherever it was written, a file of keys counts as holding one unless it is empty or is, to the letter, what the build wrote with every key left out. A download is judged once more by the finished archive, before anything of it is sent.
 
 #### The second build is refused, and the page says what to do
 
-Building while a build exists does not overwrite it — the command answers 409 and nothing on disk changes. The page states that **before** you press anything: while a build is present it explains that a new one will be refused, and offers download and delete beside the explanation. If the refusal arrives anyway, the panel re-reads the build and shows the same two buttons rather than an error you cannot act on. A role that may use neither button on a build carrying the secrets is told who to ask instead, on the page and in the refusal.
+Building while a build exists does not overwrite it — the command answers 409 and nothing on disk changes. The page states that **before** you press anything: while a build is present it explains that a new one will be refused, and offers download and delete beside the explanation. If the refusal arrives anyway, the panel re-reads the build and shows the same two buttons rather than an error you cannot act on. A role that may use neither button, on a build carrying keys it may not set, is told who to ask instead, on the page and in the refusal.
 
 The reason it works this way: the build on disk is the only copy. Overwriting one silently would destroy something nobody asked to lose.
 
@@ -4849,6 +4938,7 @@ The flag is for a command whose name does not say so, and the test is what is lo
 | `generateConsentLayer` | Any edit made to the banner and popup, which it writes again, and inside the Cookies page's blocks, which it writes again when the page holds them; and no command turns the layer off afterwards. |
 | `leaveProject` | The caller's place in the project: they need a new invitation, or to be let in again. |
 | `restoreBackup` | The project's current state, with no snapshot unless `create_backup` asks for one. |
+| `setApiKey` | A stored key, when it puts another in its place or removes it. No answer gives it back. |
 | `setOAuthCredentials` | A stored secret, when it clears a key set. A provider will not show it again. |
 | `transferOwnership` | The caller's top role: only the new owner can give it back. |
 
@@ -5048,7 +5138,9 @@ Tier 4; this page holds the keys.
 |---|---|
 | A provider's card | Its pills: whether each set of keys is set, and whether the project's sign-in routes are ready, partly created or not there yet. **How to get the keys**: a link to the provider's console, the callback address to register for the preview keys, the path the deployed site's address ends with for the build keys, and the provider's own note. |
 | **Preview keys** | The client ID and secret the sign-in uses while the site is tested in the preview. |
-| **Build keys** | The set a build carries to the deployed site (§9.16, *Including the OAuth secrets*); preview keys never leave the installation. Shown to the project's owner and admin only. |
+| **Build keys** | The set a build carries to the deployed site (§9.16, *Including the real secrets*); preview keys never leave the installation. Shown to the project's owner and admin only. |
+
+Each set is entered in the panel's one form for a project's keys (`core/project-keys.js`, §5.1), which an API's card draws too (§9.1).
 
 The page reads `listOAuthProviders`: an editor and the roles above it reach it, a viewer does not. Saving a set is
 `setOAuthCredentials`, for the owner and an admin (another role reads the page and is told so): it sets or removes one set in the

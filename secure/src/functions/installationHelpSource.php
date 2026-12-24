@@ -16,12 +16,13 @@ function qs_prepare_installation_help(array $inputs, array $context): array {
             'error' => 'Installation help requires a registry endpoint on another server',
         ]];
     }
-    $cache = qs_server_fetch_cache_lookup(QS_INSTALLATION_HELP, $inputs, $context, 'none');
-    if (isset($cache['state'])) {
-        return $cache;
+    // No API, no address and no name to look up: each project that reads it keeps its own copy.
+    $cache = qs_server_fetch_cache(QS_INSTALLATION_HELP, $inputs, [], $context, 'none');
+    $kept = qs_server_fetch_kept($cache);
+    if ($kept !== null) {
+        return $kept;
     }
-    ['cacheTTL' => $ttl, 'cacheable' => $cacheable, 'cacheStatus' => $status,
-        'stale' => $stale, 'budget' => $budget] = $cache;
+    ['cacheTTL' => $ttl, 'cacheStatus' => $status, 'budget' => $budget] = $cache;
 
     $result = ['ok' => false, 'status' => 0, 'data' => null, 'down' => true,
         'error' => 'Installation help is unavailable'];
@@ -43,8 +44,8 @@ function qs_prepare_installation_help(array $inputs, array $context): array {
                 if ($budget !== null) {
                     $budget->finish($bytes, $result['ok']);
                 }
-                if ($cacheable && $result['ok']) {
-                    writeResolverCache(QS_INSTALLATION_HELP, $inputs, $result, $ttl, $bytes);
+                if ($cache['slot'] !== null && $result['ok']) {
+                    writeResolverCache($cache['slot'], $result, $ttl, $bytes);
                 }
             }
         } catch (Throwable $e) {
@@ -54,7 +55,7 @@ function qs_prepare_installation_help(array $inputs, array $context): array {
         }
     }
     if ($result['down'] ?? false) {
-        $copy = qs_server_fetch_last_copy(QS_INSTALLATION_HELP, $inputs, $stale, $budget);
+        $copy = qs_server_fetch_last_copy($cache);
         if ($copy !== null) {
             $result = $copy;
             $status = 'stale';

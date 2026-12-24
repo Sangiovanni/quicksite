@@ -18,8 +18,9 @@
  *   }
  *
  * Writes the project's own data/oauth-secrets.json and nothing else: the providers belong to the
- * installation (a file its operator edits, which no command writes), the keys to the project. The
- * answer never contains the secret, only whether one is stored.
+ * installation (a file its operator edits, which no command writes), the keys to the project. The file is
+ * read, changed and written under its lock (qs_oauth_keys_change()), so two people who save at once lose
+ * nothing. The answer never contains the secret, only whether one is stored.
  *
  * The secret must come in the request body: a value in the address would be written to the web
  * server's access log. `client_secret` is one of the engine's secret parameters
@@ -30,9 +31,9 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';      // qs_param_string
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refusal / _guard
+require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_refused, read by the shared refusal
 
-function __command_setOAuthCredentials(array $params = [], array $urlParams = []): ApiResponse {
+function __command_setOAuthCredentials(#[\SensitiveParameter] array $params = [], array $urlParams = []): ApiResponse {
     $provider = qs_param_string($params, 'provider');
     $set      = qs_param_string($params, 'set');
     $clear    = filter_var($params['clear'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -41,7 +42,7 @@ function __command_setOAuthCredentials(array $params = [], array $urlParams = []
     if ($provider === null || $provider === '') {
         $errors[] = ['field' => 'provider', 'reason' => 'required'];
     }
-    if ($set === null || !in_array($set, QS_OAUTH_KEY_SETS, true)) {
+    if ($set === null || !in_array($set, QS_PROJECT_KEY_SETS, true)) {
         $errors[] = ['field' => 'set', 'reason' => 'invalid_value', 'expected' => "'preview' or 'build'"];
     }
     if (!empty($errors)) {
@@ -55,25 +56,16 @@ function __command_setOAuthCredentials(array $params = [], array $urlParams = []
             ->withMessage("The installation does not offer the OAuth provider '" . substr($provider, 0, 64) . "'. listOAuthProviders lists the providers it offers.");
     }
 
-    // A key file that is not a JSON object is never written over: its content would be lost.
-    $keysPath = qs_oauth_keys_path();
-    if ($keysPath !== null && is_file($keysPath) && !is_array(json_decode((string) @file_get_contents($keysPath), true))) {
-        return ApiResponse::create(500, 'server.invalid_json')
-            ->withMessage("This project's data/oauth-secrets.json is not a JSON object, so it is not written over. Fix it or remove it, then try again.");
-    }
-    $keys = qs_oauth_keys_read();
-
     if ($clear) {
-        unset($keys[$provider][$set]);
-        if (empty($keys[$provider])) {
-            unset($keys[$provider]);
-        }
-        if (!qs_oauth_keys_write($keys)) {
-            if (qs_small_write_refused() !== null) {
-                return qs_small_write_refused();
+        $why = qs_oauth_keys_change(static function (#[\SensitiveParameter] array $keys) use ($provider, $set): array {
+            unset($keys[$provider][$set]);
+            if (empty($keys[$provider])) {
+                unset($keys[$provider]);
             }
-            return ApiResponse::create(500, 'server.file_write_failed')
-                ->withMessage("Could not write the project's OAuth keys.");
+            return $keys;
+        });
+        if ($why !== '') {
+            return qs_project_key_file_refusal(QS_OAUTH_KEY_FILE, $why);
         }
         return ApiResponse::create(200, 'oauth.credentials.cleared')
             ->withMessage("The $set keys for '$provider' were removed")
@@ -83,7 +75,6 @@ function __command_setOAuthCredentials(array $params = [], array $urlParams = []
     $clientId = qs_param_string($params, 'client_id');
     $secretGiven = array_key_exists('client_secret', $params) && $params['client_secret'] !== null && $params['client_secret'] !== '';
     $secret = $secretGiven ? qs_param_string($params, 'client_secret') : null;
-    $stored = $keys[$provider][$set] ?? null;
 
     if ($clientId === null || $clientId === '') {
         $errors[] = ['field' => 'client_id', 'reason' => 'required'];
@@ -95,26 +86,27 @@ function __command_setOAuthCredentials(array $params = [], array $urlParams = []
         $errors[] = ['field' => 'client_secret', 'reason' => 'invalid_format',
             'hint' => 'A string of at most ' . QS_OAUTH_CLIENT_SECRET_MAX . ' printable ASCII characters, with no space.'];
     }
-    if (!$secretGiven && ($stored === null || $stored['client_secret'] === null)) {
-        $errors[] = ['field' => 'client_secret', 'reason' => 'required',
-            'hint' => 'No secret is stored for this set yet. Copy it from the provider\'s console.'];
+
+    // With no secret sent, the one the file holds is kept: whether it holds one is asked under the lock.
+    $why = qs_oauth_keys_change(static function (#[\SensitiveParameter] array $keys) use ($provider, $set, $clientId, $secretGiven, $secret, &$errors): ?array {
+        $stored = $keys[$provider][$set]['client_secret'] ?? null;
+        if (!$secretGiven && $stored === null) {
+            $errors[] = ['field' => 'client_secret', 'reason' => 'required',
+                'hint' => 'No secret is stored for this set yet. Copy it from the provider\'s console.'];
+        }
+        if (!empty($errors)) {
+            return null;
+        }
+        $keys[$provider][$set] = ['client_id' => $clientId, 'client_secret' => $secretGiven ? $secret : $stored];
+        return $keys;
+    });
+    if ($why !== '') {
+        return qs_project_key_file_refusal(QS_OAUTH_KEY_FILE, $why);
     }
     if (!empty($errors)) {
         return ApiResponse::create(400, 'validation.failed')
             ->withMessage('Invalid OAuth credentials')
             ->withErrors($errors);
-    }
-
-    $keys[$provider][$set] = [
-        'client_id'     => $clientId,
-        'client_secret' => $secretGiven ? $secret : $stored['client_secret'],
-    ];
-    if (!qs_oauth_keys_write($keys)) {
-        if (qs_small_write_refused() !== null) {
-            return qs_small_write_refused();
-        }
-        return ApiResponse::create(500, 'server.file_write_failed')
-            ->withMessage("Could not write the project's OAuth keys.");
     }
 
     return ApiResponse::create(200, 'oauth.credentials.saved')

@@ -35,7 +35,7 @@ class ApiEndpointManager {
     private string $basePath;
     
     /** @var array Valid HTTP methods */
-    private array $validMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    private array $validMethods = QS_API_METHODS;
     
     /** @var array Valid auth types (one list, QS_API_AUTH_TYPES) */
     // 'cookie' = browser-managed session cookie (Pattern X). The
@@ -59,8 +59,8 @@ class ApiEndpointManager {
      * browser-managed, basic auth credentials usually come from a
      * client form, none means no secrets at all. Those default to
      * 'both'. apiKey is the one shape that implies a server-side
-     * secret (the key is meant to live in api-secrets.php, never in
-     * client config); it defaults to 'server' only.
+     * secret (the project keeps the key for one server, apiKeys.php,
+     * and never in client config); it defaults to 'server' only.
      *
      * Explicit `callableFrom` on the endpoint always wins over this
      * derived value (see effectiveCallableFrom() below). Use this
@@ -207,11 +207,15 @@ class ApiEndpointManager {
      * @param string $apiId Unique identifier
      * @param string $name Display name
      * @param string $baseUrl Base URL for all endpoints
-     * @param array $auth Authentication config (optional)
-     * @param string $description Optional description
+     * @param mixed $auth Authentication config (optional): an object, or nothing
+     * @param mixed $description Optional description: a text
      * @return array Result with success/error
      */
-    public function addApi(string $apiId, string $name, string $baseUrl, array $auth = [], string $description = ''): array {
+    public function addApi(string $apiId, string $name, string $baseUrl, $auth = [], $description = ''): array {
+        $shape = $this->shapeProblem(['description' => $description, 'auth' => $auth]);
+        if ($shape !== null) {
+            return ['success' => false, 'error' => $shape];
+        }
         // Validate apiId format (alphanumeric, dashes, underscores)
         if (!preg_match('/^[a-z0-9][a-z0-9\-_]*$/iD', $apiId)) {
             return [
@@ -299,6 +303,11 @@ class ApiEndpointManager {
         }
         
         $api = $config['apis'][$apiId];
+
+        $shape = $this->shapeProblem($updates);
+        if ($shape !== null) {
+            return ['success' => false, 'error' => $shape];
+        }
 
         // Tracks an endpoint id rename (['from'=>.., 'to'=>..]) so the caller
         // can run the reference cascade (interactions + page events). null
@@ -648,6 +657,35 @@ class ApiEndpointManager {
     // =========================================================================
     
     /**
+     * The first field sent in another shape than the one it is read in, as a sentence, or null.
+     * Asked before anything is read out of them: a list where a text is meant is the sender's
+     * mistake, and says so, rather than an error of the server's.
+     */
+    private function shapeProblem(array $fields): ?string {
+        $texts = static fn (array $of, array $names): ?string => array_values(array_filter($names,
+            static fn (string $name): bool => isset($of[$name]) && !is_string($of[$name])))[0] ?? null;
+        $wrong = $texts($fields, ['name', 'description', 'baseUrl', 'deleteEndpoint']);
+        if ($wrong !== null) {
+            return "'$wrong' must be text";
+        }
+        foreach (['auth', 'addEndpoint', 'editEndpoint', 'renameEndpoint'] as $name) {
+            if (isset($fields[$name]) && !is_array($fields[$name])) {
+                return "'$name' must be an object";
+            }
+        }
+        foreach (['editEndpoint' => ['id'], 'renameEndpoint' => ['from', 'to']] as $name => $inside) {
+            $wrong = $texts($fields[$name] ?? [], $inside);
+            if ($wrong !== null) {
+                return "'$name.$wrong' must be text";
+            }
+            if (isset($fields[$name]['updates']) && !is_array($fields[$name]['updates'])) {
+                return "'$name.updates' must be an object";
+            }
+        }
+        return null;
+    }
+
+    /**
      * Validate auth configuration
      *
      * ⚠ This is the AUTHOR'S API's auth, never QuickSite's own session.
@@ -843,7 +881,12 @@ class ApiEndpointManager {
      * @return array ['valid' => bool, 'error' => string|null]
      */
     private function validateEndpoint(array $endpoint, $apiAuth = []): array {
-        // Required fields
+        // Required fields, each a text
+        foreach (['id', 'name', 'path', 'method', 'description'] as $field) {
+            if (isset($endpoint[$field]) && !is_string($endpoint[$field])) {
+                return ['valid' => false, 'error' => "Endpoint $field must be text"];
+            }
+        }
         if (empty($endpoint['id'])) {
             return ['valid' => false, 'error' => 'Endpoint ID is required'];
         }

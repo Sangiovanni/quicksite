@@ -32,11 +32,12 @@
  * @param string   $source  Directory to copy.
  * @param string   $dest    Directory to copy into; made when missing.
  * @param string[] $skipTop Top-level entry names to leave out.
+ * @param callable|null $skipBelow handed each folder below the first, answers the names left out of it
  * @return array{ok: bool, files: int, dirs: int, failed: string[], links: string[]}
  *         `ok` is true only when every file and folder was copied. `failed` and
  *         `links` are capped at 50 entries each.
  */
-function qs_copy_tree(string $source, string $dest, array $skipTop = []): array {
+function qs_copy_tree(string $source, string $dest, array $skipTop = [], ?callable $skipBelow = null): array {
     $report = ['ok' => false, 'files' => 0, 'dirs' => 0, 'failed' => [], 'links' => []];
     if (is_link($source)) {
         qs_copy_tree_note($report['links'], '.');
@@ -45,12 +46,15 @@ function qs_copy_tree(string $source, string $dest, array $skipTop = []): array 
     if (!is_dir($source)) {
         return $report;
     }
-    $report['ok'] = qs_copy_tree_walk($source, $dest, '', $skipTop, $report);
+    $report['ok'] = qs_copy_tree_walk($source, $dest, '', $skipTop, $report, $skipBelow);
     return $report;
 }
 
-/** The recursion behind qs_copy_tree(). $rel is the path so far, for reporting. */
-function qs_copy_tree_walk(string $source, string $dest, string $rel, array $skip, array &$report): bool {
+/**
+ * The recursion behind qs_copy_tree(). $rel is the path so far, for reporting; $skipBelow, when given, is
+ * handed each folder below the first and answers the names left out of it.
+ */
+function qs_copy_tree_walk(string $source, string $dest, string $rel, array $skip, array &$report, ?callable $skipBelow = null): bool {
     if (!is_dir($dest) && !@mkdir($dest, 0755, true) && !is_dir($dest)) {
         qs_copy_tree_note($report['failed'], $rel === '' ? '.' : $rel);
         return false;
@@ -74,7 +78,7 @@ function qs_copy_tree_walk(string $source, string $dest, string $rel, array $ski
             continue;
         }
         if (is_dir($from)) {
-            if (qs_copy_tree_walk($from, $to, $childRel, [], $report)) {
+            if (qs_copy_tree_walk($from, $to, $childRel, $skipBelow === null ? [] : $skipBelow($from), $report, $skipBelow)) {
                 $report['dirs']++;
             } else {
                 $ok = false;

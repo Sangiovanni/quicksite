@@ -730,8 +730,8 @@
             "exportTooltip": "Export for sharing (secure JSON format)",
             "exportTitle": "Export project",
             "exportFrom": "Project",
-            "exportSecretsLabel": "Include the OAuth build keys",
-            "exportSecretsHint": "Unticked, the archive carries no OAuth keys: the owner of the imported project enters them again. Ticked, it carries the build keys, the secrets included, so treat the archive as a credential. The preview keys never leave this installation: an imported project gets a new id, so its preview addresses change.",
+            "exportSecretsLabel": "Include the build keys",
+            "exportSecretsHint": "Unticked, the archive carries no OAuth key and no API key: the owner of the imported project enters them again. Ticked, it carries the build keys, the secrets included, so treat the archive as a credential. The preview keys never leave this installation.",
             "import": "Import",
             "importing": "Importing project...",
             "imported": "Project imported successfully",
@@ -774,6 +774,7 @@
             "cloneNameHelp": "Up to 60 characters. The copy always gets an id of its own.",
             "cloned": "Project cloned: {name}",
             "cloneOAuthKeys": "The clone has no OAuth keys: its addresses differ from the source's, so its sign-in needs keys registered for them. Create keys for {providers} on the clone's OAuth providers page",
+            "cloneApiKeys": "The clone has no API keys. Enter the key of {apis} again on the clone's APIs page",
             "cloning": "Cloning...",
             "activateAfterClone": "Switch to the cloned project",
             "activateAfterImport": "Switch to the imported project",
@@ -1623,16 +1624,29 @@
         "fieldSecure": "Secure folder",
         "fieldSpace": "URL space",
         "spaceRoot": "(served from the root)",
-        "oauthWarn": "This build carries OAuth client secrets. Treat the archive as a credential, not just a website.",
-        "secretsRoleOnly": "This build carries the OAuth secrets: only someone who may set the project's OAuth keys can download or delete it. To build again, ask somebody who may.",
+        "secretsWarn": "This build carries {secrets}. Treat the archive as a credential, not just a website.",
+        "secretsRoleOnly": "This build carries {secrets}: only someone who may set them can download or delete it. To build again, ask somebody who may.",
+        "secretsUnsaidWarn": "This build does not say whether it carries the project's secrets, so it counts as if it did. Treat the archive as a credential, or delete it and build again.",
+        "secretsUnsaidRoleOnly": "This build does not say whether it carries the project's secrets, so only someone who may set all of them can download or delete it. To build again, ask somebody who may.",
+        "secretKinds": {
+            "oauth": "the project's OAuth client secrets",
+            "api": "the project's API keys"
+        },
         "oauthMissingTitle": "The deployed site's sign-in is not ready",
         "oauthMissingBody": "This build carries no build keys for: {providers}. On the deployed site, sign-in with them fails until the server sets QS_OAUTH_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET, or until you enter the build keys and build again.",
         "oauthNotOffered": "This project's sign-in routes name providers the installation does not offer: {providers}.",
         "oauthAddressNoKeys": "A sign-in route takes its provider from the address, and no provider has build keys.",
         "oauthKeysLink": "Open the OAuth providers page",
-        "oauthLeftOutBody": "The client secret of {providers} was left out of this build. On the deployed site, sign-in with them fails until you write the secret into {secure}/data/oauth-secrets.json on the server, set QS_OAUTH_<PROVIDER>_CLIENT_SECRET there, or build again with the OAuth secrets included.",
-        "secretsLabel": "Include the OAuth secrets",
-        "secretsHint": "Better not to share real secrets: unticked, the build keeps each provider's client id and replaces its secret with a placeholder. On the server, write the secret into {secure}/data/oauth-secrets.json or set QS_OAUTH_<PROVIDER>_CLIENT_SECRET.",
+        "oauthLeftOutBody": "The client secret of {providers} was left out of this build. On the deployed site, sign-in with them fails until you write the secret into {secure}/data/oauth-secrets.json on the server, set QS_OAUTH_<PROVIDER>_CLIENT_SECRET there, or build again with the real secrets included.",
+        "apiKeysTitle": "The deployed site cannot call some of its APIs",
+        "apiKeysIntro": "Its pages that call these APIs answer an error. What to do for each:",
+        "apiKeysUnsendable": "{apis}: the address is not https, or does not name one server plainly, so no key is sent to it. Correct it on the APIs page, save the build key for it, then build again.",
+        "apiKeysMissing": "{apis}: no build key is saved. Save it on the APIs page and build again, or write it on the server as the README says.",
+        "apiKeysOtherAddress": "{apis}: the build key was saved for another address than the API's. Save it again on the APIs page, then build again.",
+        "apiKeysLeftOut": "{apis}: the key was left out of this build. On the server, write it into {secure}/data/api-keys.json or set the variable the README names; or build again with the real secrets included.",
+        "apisLink": "Open the APIs page",
+        "secretsLabel": "Include the real secrets",
+        "secretsHint": "Better not to share them: unticked, the build holds a placeholder for each OAuth client secret and each API key. On the server, write them into {secure}/data/oauth-secrets.json and {secure}/data/api-keys.json, or set the variables the README names.",
         "serverHint": "To put this build on a server, download it and follow README.txt inside the archive: where each folder goes, what Apache and nginx need, and how to test the result.",
         "noControls": "Your role on this project can view builds but not create, download or delete them. Ask a project admin if you need one.",
         "spaceTitle": "Space",
@@ -3157,6 +3171,7 @@
         "aiToolsEffectTransfersLine": "Hands the project to another member, who becomes its owner",
         "aiToolsEffectSetsKeys": "Sets keys",
         "aiToolsEffectSetsKeysLine": "Sets or clears the project's keys for a sign-in provider",
+        "aiToolsEffectSetsApiKeyLine": "Sets or clears the project's key for an API",
         "aiToolsEffectRegenerates": "Regenerates",
         "aiToolsEffectRegeneratesLine": "Writes the cookie banner and popup again, over what is there",
         "aiToolsEffectLeaves": "Leaves",
@@ -4765,7 +4780,7 @@
             "storageSessionStorage": "sessionStorage (browser, cleared on close)",
             "storageHeader": "header (the server sends the API's key in this request header)",
             "headerName": "Header Name",
-            "headerNameHint": "Name of the request header that carries the API's key (e.g., 'X-API-Key').",
+            "headerNameHint": "Name of the request header that carries the API's key (e.g., 'X-API-Key'). The key itself is entered on the API's card, once the API is saved.",
             "endpointId": "Endpoint ID",
             "endpointName": "Endpoint Name",
             "method": "Method",
@@ -4867,7 +4882,25 @@
             "emptyResponse": "Empty response",
             "errorBadge": "Error",
             "requestFailed": "Request failed",
-            "noStatus": "N/A"
+            "noStatus": "N/A",
+            "notSent": "Not sent",
+            "key": {
+                "used": "The saved preview key is sent with this test, unless you type another here.",
+                "none": "No saved preview key can go with this test.",
+                "type": "Type a key for this test",
+                "typeHint": "It is sent with this test alone, and kept nowhere.",
+                "stored": "Sent with the saved preview key.",
+                "typed": "Sent with the key typed for this test."
+            },
+            "noKey": {
+                "missing": "No preview key is saved for this API, so the test is not sent. Save one on the API's card, or type one for this test.",
+                "left_out": "What is saved as this API's preview key is not a key a call can send, so the test is not sent. Save the key again on the API's card, or type one for this test.",
+                "other_origin": "The saved preview key is for {saved_for}, so the test is not sent to {origin}. Save the key again on the API's card, or type one for this test.",
+                "address_changed": "The test goes to {origin} and the key you typed is for {saved_for}, so it was not sent. Check the API's address and the endpoint's path, then open the test again.",
+                "address_not_https": "This test goes to {origin}, which is not https: the key would travel in clear, so the test is not sent.",
+                "address_unreadable": "The address this test goes to does not name one server plainly, so the test is not sent. Check the API's address and the endpoint's path.",
+                "unreadable": "This project's file of API keys, data/api-keys.json, cannot be read, so the test is not sent. Whoever runs the server can repair it."
+            }
         },
         "importModal": {
             "converter": {
@@ -4994,6 +5027,63 @@
         "authTokenLabel": "🔑 Auth Token:",
         "authTokenPlaceholder": "Enter your {type} token",
         "authBadgeTitle": "Auth: {type}",
+        "cardFold": "Details of “{name}”",
+        "keys": {
+            "title": "API key",
+            "sentTo": "Sent by the server to {origin} and nowhere else.",
+            "howTo": "Once saved, it is never shown again. If the API wants a word before the key (Bearer, Token), type it too.",
+            "why": {
+                "address_not_https": "This API's address is not https: a key would travel in clear, so none can be saved for it.",
+                "address_unreadable": "This API's address does not name one server plainly, so no key can be saved for it. Write it as https://api.example.com."
+            },
+            "preview": "Preview key",
+            "previewHint": "Used by this project's pages here, on this installation.",
+            "previewMissing": "Not saved: pages that call this API answer an error.",
+            "build": "Build key",
+            "buildHint": "Carried by a build to your own server, if you choose to include the real secrets.",
+            "buildMissing": "Not saved.",
+            "saved": "Saved for {origin}",
+            "savedElsewhere": "Saved for {old}, so it is not sent to {new}.",
+            "saveAgain": "Save it again for this address.",
+            "savedUnsendable": "Saved for {old}, and not sent to this address.",
+            "unused": "Saved, but no call to this API sends a key.",
+            "paste": "Paste the key",
+            "replace": "Replace the key",
+            "readOnly": "Only someone who may set the project's API keys can enter one.",
+            "empty": "Paste the key first.",
+            "badKey": "The key you typed was not saved: it is too long, or holds a character a key cannot have, such as an accent.",
+            "apiChanged": "The key you typed was not saved: this API has changed in the meantime. Its card shows it as it is now.",
+            "addressChanged": "The key you typed was not saved: this API's address is {new} now, not {old}. Paste it again if it is for this address.",
+            "failed": "The key could not be changed.",
+            "savedToast": {
+                "preview": "Preview key saved",
+                "build": "Build key saved"
+            },
+            "remove": {
+                "preview": "Remove the preview key",
+                "build": "Remove the build key"
+            },
+            "removeTitle": {
+                "preview": "Remove the preview key of “{name}”?",
+                "build": "Remove the build key of “{name}”?"
+            },
+            "removeText": {
+                "preview": "The pages of this project that call this API answer an error here until a key is saved again. This one cannot be read back.",
+                "build": "The next builds do not carry it. It cannot be read back.",
+                "unused": "No call sends it today. It cannot be read back."
+            },
+            "removeConfirm": "Remove",
+            "removedToast": {
+                "preview": "Preview key removed",
+                "build": "Build key removed"
+            },
+            "moved": {
+                "preview": "The address of “{name}” has changed. Its preview key was saved for the old one and is not sent to the new one: it has to be saved again, on the API's card.",
+                "build": "The address of “{name}” has changed. Its build key was saved for the old one and is not sent to the new one: it has to be saved again, on the API's card.",
+                "both": "The address of “{name}” has changed. Its preview key and its build key were saved for the old one and are not sent to the new one: they have to be saved again, on the API's card."
+            },
+            "notRemoved": "“{name}” is deleted, but its saved keys are still in this project's data/api-keys.json, which could not be changed. Whoever runs the server can remove them there."
+        },
         "columns": {
             "endpoint": "Endpoint",
             "actions": "Actions"
@@ -5072,7 +5162,8 @@
             "deleteApiEndpoints": {
                 "one": "This will also delete {count} endpoint.",
                 "other": "This will also delete {count} endpoints."
-            }
+            },
+            "deleteApiKeys": "Its saved keys go with it, and cannot be read back."
         },
         "apiCount": {
             "one": "{count} API",

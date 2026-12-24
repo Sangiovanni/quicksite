@@ -27,20 +27,20 @@
  * variables: on a server that hosts many projects they would sign every project in with one
  * registration.
  *
- * Installation or build is decided by the folders on disk, as IframeSandbox decides it: an
- * installation carries `<secure>/management/config`, a build does not. Never a request-scoped
- * signal — the build command reads a built site's parameters on the installation.
+ * What the project's key file shares with its other files of secrets — the two sets, the lock and the
+ * whole write, the file's mode, the words that stand for a key left out, the server's variables, and
+ * whether this is the installation or a built site — is projectKeyFiles.php.
  *
  * This file travels into every build, so it requires only files a build carries.
  */
 
-require_once __DIR__ . '/environment.php'; // qs_is_development
-require_once __DIR__ . '/jsonIo.php';      // qs_json_write
+require_once __DIR__ . '/environment.php';     // qs_is_development
+require_once __DIR__ . '/projectKeyFiles.php'; // the project's key files
 
 if (!function_exists('qs_oauth_on_installation')) {
 
-/** The two key sets a project keeps per provider. */
-define('QS_OAUTH_KEY_SETS', ['preview', 'build']);
+/** The project's file of OAuth keys, a name of QS_PROJECT_KEY_FILES. */
+define('QS_OAUTH_KEY_FILE', 'oauth-secrets.json');
 
 /** Authorize parameters the engine writes itself; a provider entry may not replace them. */
 define('QS_OAUTH_RESERVED_AUTHORIZE_PARAMS', [
@@ -51,10 +51,10 @@ define('QS_OAUTH_RESERVED_AUTHORIZE_PARAMS', [
 define('QS_OAUTH_CLIENT_ID_MAX', 512);
 define('QS_OAUTH_CLIENT_SECRET_MAX', 1024);
 
-/** True on the installation, false inside a built site. */
+/** True on the installation, false inside a built site (qs_on_installation()). */
 function qs_oauth_on_installation(): bool
 {
-    return is_dir(SECURE_FOLDER_PATH . '/management/config');
+    return qs_on_installation();
 }
 
 /**
@@ -256,18 +256,6 @@ function qs_oauth_provider_name(string $id, array $entry): string
 
 // ── a project's keys ───────────────────────────────────────────────────────────────────────
 
-/** The project's key file, or null when no project is bound. */
-function qs_oauth_keys_path(): ?string
-{
-    return defined('PROJECT_PATH') ? PROJECT_PATH . '/data/oauth-secrets.json' : null;
-}
-
-/** The key file's name as an operator reads it in a log line: the placeholder, never the real path. */
-function qs_oauth_keys_label(): string
-{
-    return qs_oauth_on_installation() ? "this project's data/oauth-secrets.json" : '<secure>/data/oauth-secrets.json';
-}
-
 /**
  * What a copy carried out of the project — a build, an export — writes for a client secret it
  * leaves out: words for the deployer who opens the file. They hold spaces, so they can never be a
@@ -276,8 +264,7 @@ function qs_oauth_keys_label(): string
  */
 function qs_oauth_secret_placeholder(string $provider): string
 {
-    return 'REPLACE THIS VALUE with the client secret, or set ' . qs_oauth_server_variable($provider)
-        . '_CLIENT_SECRET on the server';
+    return qs_key_placeholder('the client secret', qs_oauth_server_variable($provider) . '_CLIENT_SECRET');
 }
 
 /**
@@ -296,22 +283,18 @@ function qs_oauth_secret_placeholder(string $provider): string
  */
 function qs_oauth_keys_read(): array
 {
-    $path = qs_oauth_keys_path();
-    if ($path === null || !is_file($path)) {
-        return [];
-    }
-    $raw = @file_get_contents($path);
-    $data = $raw === false ? null : json_decode($raw, true);
-    if (!is_array($data)) {
-        error_log("QuickSite: this project's data/oauth-secrets.json is not a JSON object — its OAuth keys are not read.");
-        return [];
-    }
+    return qs_oauth_keys_well_formed(qs_project_key_file_read(QS_OAUTH_KEY_FILE) ?? []);
+}
+
+/** The well-formed sets of a key file's content: what qs_oauth_keys_read() answers. */
+function qs_oauth_keys_well_formed(#[\SensitiveParameter] array $data): array
+{
     $out = [];
     foreach ($data as $provider => $sets) {
         if (!is_string($provider) || !is_array($sets)) {
             continue;
         }
-        foreach (QS_OAUTH_KEY_SETS as $set) {
+        foreach (QS_PROJECT_KEY_SETS as $set) {
             $s = $sets[$set] ?? null;
             if (is_array($s) && isset($s['client_id']) && is_string($s['client_id']) && $s['client_id'] !== '') {
                 $secret = $s['client_secret'] ?? null;
@@ -329,7 +312,7 @@ function qs_oauth_keys_read(): array
  * A set as a key file holds it: its client id, and its secret, or the placeholder for one the read
  * found left out. What every writer of a key file writes, so a left-out secret stays left out.
  */
-function qs_oauth_stored_set(string $provider, array $set): array
+function qs_oauth_stored_set(string $provider, #[\SensitiveParameter] array $set): array
 {
     return [
         'client_id'     => (string) ($set['client_id'] ?? ''),
@@ -345,7 +328,7 @@ function qs_oauth_stored_set(string $provider, array $set): array
  * @return array{0: array{client_id: string, client_secret: ?string}, 1: bool} the set, and whether
  *         its secret was left out
  */
-function qs_oauth_carried_set(string $provider, array $set, bool $withSecret): array
+function qs_oauth_carried_set(string $provider, #[\SensitiveParameter] array $set, bool $withSecret): array
 {
     $leftOut = !empty($set['secret_left_out']);
     if (($set['client_secret'] ?? null) === null && !$leftOut) {
@@ -361,59 +344,35 @@ function qs_oauth_carried_set(string $provider, array $set, bool $withSecret): a
  * True for a client id or secret a project may store: printable ASCII, no space, at most $max
  * bytes. Every provider issues them in that alphabet; anything else is a paste gone wrong.
  */
-function qs_oauth_key_value_ok(string $value, int $max): bool
+function qs_oauth_key_value_ok(#[\SensitiveParameter] string $value, int $max): bool
 {
     return $value !== '' && strlen($value) <= $max && preg_match('/^[\x21-\x7E]+$/D', $value) === 1;
 }
 
 /**
- * Write the project's key file, every set as a key file holds it (qs_oauth_stored_set()). Readable by
- * the server's own user only, on systems that honour file modes.
+ * Change the project's OAuth keys, under the key file's lock (qs_project_key_file_change(), whose answer
+ * this gives): every set is written as a key file holds it (qs_oauth_stored_set()).
+ *
+ * @param callable(array): ?array $change is handed the sets qs_oauth_keys_read() answers, and answers what
+ *                                        they become, or null to leave the file as it is
  */
-function qs_oauth_keys_write(array $keys): bool
+function qs_oauth_keys_change(callable $change): string
 {
-    $path = qs_oauth_keys_path();
-    if ($path === null) {
-        return false;
-    }
-    $stored = [];
-    foreach ($keys as $provider => $sets) {
-        foreach (is_array($sets) ? $sets : [] as $set => $value) {
-            if (is_array($value)) {
-                $stored[(string) $provider][(string) $set] = qs_oauth_stored_set((string) $provider, $value);
+    return qs_project_key_file_change(QS_OAUTH_KEY_FILE, static function (#[\SensitiveParameter] array $held) use ($change): ?array {
+        $keys = $change(qs_oauth_keys_well_formed($held));
+        if ($keys === null) {
+            return null;
+        }
+        $stored = [];
+        foreach ($keys as $provider => $sets) {
+            foreach (is_array($sets) ? $sets : [] as $set => $value) {
+                if (is_array($value)) {
+                    $stored[(string) $provider][(string) $set] = qs_oauth_stored_set((string) $provider, $value);
+                }
             }
         }
-    }
-    // The size check (qs_small_write_guard): false when refused, and the command
-    // answers qs_small_write_refused().
-    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-    require_once __DIR__ . '/quota.php';
-    if (!qs_small_write_guard($path, qs_json_size((object) $stored, $flags, "\n"))) {
-        return false;
-    }
-    if (!is_dir(dirname($path)) && !@mkdir(dirname($path), 0755, true)) {
-        return false;
-    }
-    if (!qs_json_write($path, (object) $stored, $flags, LOCK_EX, "\n")) {
-        return false;
-    }
-    @chmod($path, 0600);
-    return true;
-}
-
-/**
- * Make the key file of a project-shaped folder ($root: a project, a backup) readable by the
- * server's own user only, on systems that honour file modes, as qs_oauth_keys_write() leaves it.
- * Every copy that writes a key file calls it once the file is written — a backup, the copy kept
- * before a restore, a restore (qs_backup_copy_item()), and an import — since a copy is made at the
- * default mode. A link is left alone: its mode is its target's.
- */
-function qs_oauth_keys_protect(string $root): void
-{
-    $path = $root . '/data/oauth-secrets.json';
-    if (is_file($path) && !is_link($path)) {
-        @chmod($path, 0600);
-    }
+        return $stored;
+    });
 }
 
 /**
@@ -445,37 +404,25 @@ function qs_oauth_sign_in_keys(string $provider): ?array
     }
     $variable = qs_oauth_server_variable($provider) . '_CLIENT_SECRET';
     if (!$installation) {
-        $secret = qs_oauth_server_value($variable);
+        $secret = qs_server_value($variable);
         if ($secret !== null) {
             return ['client_id' => $set['client_id'], 'client_secret' => $secret];
         }
     }
     error_log("QuickSite: OAuth provider '" . substr((string) preg_replace('/[^a-z0-9-]/', '?', $provider), 0, 64)
-        . "' has no client secret in " . qs_oauth_keys_label()
+        . "' has no client secret in " . qs_project_key_file_label(QS_OAUTH_KEY_FILE)
         . ($installation ? '' : ": write it there, or set $variable on the server")
         . ' — its sign-in is not configured.');
     return null;
 }
 
 /**
- * The name of a provider's server variables, before `_CLIENT_ID` / `_CLIENT_SECRET`: QS_OAUTH_ and
- * the provider id upper-cased with every run of other characters folded to `_` (`my-sso` reads
- * QS_OAUTH_MY_SSO_CLIENT_ID).
+ * The name of a provider's server variables, before `_CLIENT_ID` / `_CLIENT_SECRET`: `my-sso` reads
+ * QS_OAUTH_MY_SSO_CLIENT_ID (qs_server_variable()).
  */
 function qs_oauth_server_variable(string $provider): string
 {
-    return 'QS_OAUTH_' . strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', '_', $provider));
-}
-
-/**
- * One server variable, or null when it is not set or empty. `REDIRECT_` is checked too: Apache
- * prefixes environment variables with it once a request has been through an internal redirect,
- * which a build's FallbackResource does to every page request.
- */
-function qs_oauth_server_value(string $key): ?string
-{
-    $raw = $_SERVER[$key] ?? $_SERVER['REDIRECT_' . $key] ?? getenv($key);
-    return is_string($raw) && $raw !== '' ? $raw : null;
+    return qs_server_variable('QS_OAUTH_', $provider);
 }
 
 /**
@@ -487,11 +434,11 @@ function qs_oauth_server_value(string $key): ?string
 function qs_oauth_server_keys(string $provider): ?array
 {
     $name = qs_oauth_server_variable($provider);
-    $id = qs_oauth_server_value($name . '_CLIENT_ID');
+    $id = qs_server_value($name . '_CLIENT_ID');
     if ($id === null) {
         return null;
     }
-    return ['client_id' => $id, 'client_secret' => qs_oauth_server_value($name . '_CLIENT_SECRET')];
+    return ['client_id' => $id, 'client_secret' => qs_server_value($name . '_CLIENT_SECRET')];
 }
 
 // ── what a project's routes use ────────────────────────────────────────────────────────────

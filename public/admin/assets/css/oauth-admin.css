@@ -1,11 +1,13 @@
 /*
- * OAuth admin surfaces.
+ * OAuth admin surfaces, and the forms a project's keys are entered in.
  *
- * Two consumers:
+ * Three consumers:
  *   - The oauth-button Complex Element wizard (cookie note panel,
  *     provider picker status panel — runs inside the visual editor)
  *   - The /admin/oauth-providers page (provider cards, the how-to,
  *     the preview and build key forms)
+ *   - The /admin/apis page (the same forms, at the head of an API's
+ *     card): js/core/project-keys.js draws them for both pages
  *
  * All colors use the --admin-* CSS variables defined in admin.css so
  * the surfaces theme correctly (admin is dark-themed; light-themed
@@ -206,39 +208,70 @@
 .oauth-address__copy { padding: 4px 8px; flex-shrink: 0; }
 
 
-/* The two key sets */
+/* The two key sets, of a provider or of an API (js/core/project-keys.js) */
 
-.oauth-keysets {
+.key-sets {
     margin-top: 12px;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
     gap: 12px;
 }
-.oauth-keyset {
+.key-set {
     border: 0.5px solid var(--admin-border);
     border-radius: 6px;
     padding: 10px 12px;
 }
-.oauth-keyset__title {
+.key-set__title {
     margin: 0 0 4px 0;
     font-size: 13px;
     font-weight: var(--font-weight-semibold);
     color: var(--admin-text);
 }
-.oauth-keyset .admin-input { margin-bottom: 8px; }
-.oauth-keyset__readonly {
+.key-set .admin-input { margin-bottom: 8px; }
+/* What is saved: read as it is, or above the field that replaces it */
+.key-set__state {
     margin: 6px 0 0 0;
     font-size: 13px;
     color: var(--admin-text-muted);
     overflow-wrap: anywhere;
 }
-.oauth-keyset__actions {
+.key-set__state--warning { color: var(--admin-warning); }
+.key-set__state + .admin-input,
+.key-set__state + .key-set__actions { margin-top: 8px; }
+.key-set__actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
 }
-.oauth-keyset__status {
+.key-set__status {
     font-size: 12px;
     color: var(--admin-error);
+}
+
+
+/* An API's card: its chevron, a button for the keyboard with nothing drawn around it */
+
+.api-card__fold {
+    display: flex;
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+
+/* An API's keys, at the head of its card: what holds for both sets, then the two */
+
+.api-keys {
+    margin-bottom: var(--space-md);
+    overflow-wrap: anywhere;
+}
+.api-keys__title {
+    margin: 0;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--admin-text);
 }

@@ -3,7 +3,8 @@
  * API Registry Page - External API Endpoint Management
  * 
  * Manage external API definitions (REST endpoints) for use in the visual editor.
- * APIs are stored per-project in data/api-endpoints.json.
+ * APIs are stored per-project in data/api-endpoints.json, the keys they ask for in data/api-keys.json,
+ * which no page reads: a card says whether one is saved, and for which server.
  */
 
 $baseUrl = rtrim(BASE_URL, '/');
@@ -22,6 +23,8 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/preview/contextual-complex/storage-key-picker.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/contextual-complex/storage-key-picker.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/api-import/openapi-converter.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/api-import/openapi-converter.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/api-import/response-draft.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/api-import/response-draft.js') ?>"></script>
+<?php // The form a set of keys is entered in, shared with the OAuth providers page (QSProjectKeys). ?>
+<script src="<?= $baseUrl ?>/admin/assets/js/core/project-keys.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/project-keys.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/apis.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/apis.js') ?>"></script>
 
 <div class="admin-page-header">
@@ -433,6 +436,9 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
                     </div>
                 </details>
                 
+                <!-- The API key the test goes with, and a fold to type one for this test, where the endpoint asks for one (apis.js). -->
+                <div id="test-key"></div>
+
                 <button type="button" class="admin-btn admin-btn--primary apis-test-run-btn" id="btn-run-test">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                         <polygon points="5 3 19 12 5 21 5 3"/>
@@ -446,6 +452,7 @@ $qsLocationTypes = static fn(string $location): string => implode(' ', array_key
                 <h4 class="apis-test-section-title"><?= adminEscape(__admin('apis.test.response')) ?></h4>
                 <div id="test-response-status" class="apis-test-response-status"></div>
                 <div id="test-response-time" class="apis-test-response-time"></div>
+                <div id="test-response-key" class="apis-test-response-time"></div>
                 <div id="test-response-body" class="apis-test-response-body">
                     <span><?= adminEscape(__admin('apis.test.noResponse')) ?></span>
                 </div>

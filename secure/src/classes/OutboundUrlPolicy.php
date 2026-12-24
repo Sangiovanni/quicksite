@@ -19,6 +19,12 @@
  *      answer the second lookup with an internal IP — there is no second
  *      lookup).
  *
+ * read() is what an address says by itself, before any name is looked up: its
+ * shape, its scheme, and the judgement of a host that is an address and no name.
+ * check() starts there. The resolver asks read() alone before it shows an answer
+ * kept from a public address (serverFetch.php), so that a slow name service is
+ * waited for once an answer, not at each visit.
+ *
  * ENVIRONMENT gate: in 'development' the internal-range block (layer 2) is
  * lifted so a local author can call http://localhost:3000 / a LAN API; the
  * scheme allowlist (layer 1) and IP pinning (layer 3) stay on. The answer comes
@@ -41,17 +47,15 @@ class OutboundUrlPolicy
     private const ALLOWED_SCHEMES = ['http', 'https'];
 
     /**
-     * Validate an outbound URL.
+     * What an outbound URL says by itself: no name is looked up.
      *
      * @param string $url The fully-built destination URL.
-     * @return array{ok:true,scheme:string,host:string,port:int,ip:string,resolve:array<int,string>}
-     *              |array{ok:false,error:string,unresolved?:true}
-     *              `unresolved` marks a host no address was found for: nothing was judged, so a
-     *              caller holding an earlier answer may treat it as a server that does not answer.
-     *              On success `resolve` is a CURLOPT_RESOLVE array (empty when
-     *              the host was already an IP literal — nothing to pin).
+     * @return array{ok:true,scheme:string,host:string,port:int,ips:?array<int,string>}
+     *              |array{ok:false,error:string}
+     *              `ips` holds the address of a host written as one, already judged; null for a
+     *              name, of which nothing was judged.
      */
-    public static function check(string $url): array
+    public static function read(string $url): array
     {
         if (filter_var($url, FILTER_VALIDATE_URL) === false) {
             return ['ok' => false, 'error' => 'Malformed URL'];
@@ -83,33 +87,77 @@ class OutboundUrlPolicy
             ? (int) $parts['port']
             : ($scheme === 'https' ? 443 : 80);
 
-        $isLiteralIp = filter_var($bareHost, FILTER_VALIDATE_IP) !== false;
-        $ips = self::resolveHost($bareHost, $isLiteralIp);
-        if (empty($ips)) {
-            return ['ok' => false, 'unresolved' => true, 'error' => "Could not resolve host '{$bareHost}'"];
+        // An address, or a number that stands for one (`2130706433`, `127.1`), is no name: the
+        // system reads it without asking anybody, so it is judged here.
+        $ips = null;
+        if (self::isLiteralIp($bareHost) || preg_match('/^(?:0x[0-9a-f]*|[0-9]+)(?:\.(?:0x[0-9a-f]*|[0-9]*))*$/iD', $bareHost) === 1) {
+            $ips = self::resolveHost($bareHost) ?: null;
+            $blocked = self::blocked($bareHost, $ips ?? []);
+            if ($blocked !== null) {
+                return $blocked;
+            }
         }
 
-        if (!self::isDevelopment()) {
-            foreach ($ips as $ip) {
-                if (self::isInternalIp($ip)) {
-                    return ['ok' => false, 'error' => "Host '{$bareHost}' resolves to a blocked internal address ({$ip})"];
-                }
-            }
+        return ['ok' => true, 'scheme' => $scheme, 'host' => $bareHost, 'port' => $port, 'ips' => $ips];
+    }
+
+    /**
+     * Validate an outbound URL.
+     *
+     * @param string $url The fully-built destination URL.
+     * @return array{ok:true,scheme:string,host:string,port:int,ip:string,internal:bool,resolve:array<int,string>}
+     *              |array{ok:false,error:string,unresolved?:true}
+     *              `unresolved` marks a host no address was found for: nothing was judged, so a
+     *              caller holding an earlier answer may treat it as a server that does not answer.
+     *              On success `internal` says whether the host is, or may be, inside the server's own
+     *              network (let through in development alone), and `resolve` is a CURLOPT_RESOLVE array
+     *              (empty when the host was already an IP literal — nothing to pin).
+     */
+    public static function check(string $url): array
+    {
+        $read = self::read($url);
+        if (!$read['ok']) {
+            return $read;
+        }
+        $host = $read['host'];
+        $ips = $read['ips'] ?? self::resolveHost($host);
+        if (empty($ips)) {
+            return ['ok' => false, 'unresolved' => true, 'error' => "Could not resolve host '{$host}'"];
+        }
+        $blocked = self::blocked($host, $ips);
+        if ($blocked !== null) {
+            return $blocked;
         }
 
         // Pin the first validated IP so curl doesn't re-resolve (rebind guard).
         // No pinning needed when the host was already a literal IP.
         $pinnedIp = $ips[0];
-        $resolve = $isLiteralIp ? [] : [$bareHost . ':' . $port . ':' . $pinnedIp];
 
         return [
-            'ok'      => true,
-            'scheme'  => $scheme,
-            'host'    => $bareHost,
-            'port'    => $port,
-            'ip'      => $pinnedIp,
-            'resolve' => $resolve,
+            'ok'       => true,
+            'scheme'   => $read['scheme'],
+            'host'     => $host,
+            'port'     => $read['port'],
+            'ip'       => $pinnedIp,
+            'internal' => array_filter($ips, self::isInternalIp(...)) !== [],
+            'resolve'  => self::isLiteralIp($host) ? [] : [$host . ':' . $read['port'] . ':' . $pinnedIp],
         ];
+    }
+
+    /** The refusal of a host one of whose addresses is internal, or null: in development none is refused. */
+    private static function blocked(string $host, array $ips): ?array
+    {
+        foreach (self::isDevelopment() ? [] : $ips as $ip) {
+            if (self::isInternalIp($ip)) {
+                return ['ok' => false, 'error' => "Host '{$host}' resolves to a blocked internal address ({$ip})"];
+            }
+        }
+        return null;
+    }
+
+    private static function isLiteralIp(string $host): bool
+    {
+        return filter_var($host, FILTER_VALIDATE_IP) !== false;
     }
 
     /**
@@ -185,9 +233,9 @@ class OutboundUrlPolicy
      *
      * @return array<int,string>
      */
-    private static function resolveHost(string $host, bool $isLiteralIp): array
+    private static function resolveHost(string $host): array
     {
-        if ($isLiteralIp) {
+        if (self::isLiteralIp($host)) {
             return [$host];
         }
         $ips = @gethostbynamel($host);   // A records; false on failure (not the input)

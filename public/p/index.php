@@ -371,7 +371,12 @@ if (!empty($__resolverConfigs)) {
             exit;
         }
     }
-    qs_resolve_route_data($__resolverConfigs, $routePath, $trimParameters->routeParams(), $repeatPage);
+    // A setting that stops a call is told to a visitor as the site's own error page. In the editor's
+    // live-data mode the page says why, to somebody who may read the project's APIs: the reason names
+    // an API and its server, and opening a page is not reading those.
+    require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_may
+    qs_resolve_route_data($__resolverConfigs, $routePath, $trimParameters->routeParams(), $repeatPage,
+        $__editorLiveMode && qs_caller_may('listApiEndpoints', (string) QS_SURFACE_B_PROJECT));
 }
 
 try {

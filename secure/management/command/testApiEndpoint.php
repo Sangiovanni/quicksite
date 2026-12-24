@@ -13,13 +13,23 @@
  *     "testData": { ... },               // Optional: Request body for POST/PUT/PATCH
  *     "queryParams": { ... },            // Optional: Query parameters for GET
  *     "headers": { ... },                // Optional: Additional headers
- *     "authToken": "...",                // Optional: Override auth token for testing
+ *     "authToken": "...",                // Optional: the credential of this test alone
+ *     "origin": "https://api.example.com", // Optional: the address an API key typed as authToken is for
  *     "timeout": 30                      // Optional: Request timeout in seconds, 1 to 60 (default: 30)
  * }
  * 
  * Makes an actual HTTP request to the external API endpoint.
  * Returns the response status, headers, and body. The request it reports shows the
- * credential it sent masked, and every extra header's value masked with it.
+ * credential it sent masked, and every extra header's value masked with it; the
+ * response shows it masked too, where the server repeats it.
+ *
+ * AN ENDPOINT THAT ASKS FOR AN API KEY is called with the key a real call sends: the
+ * project's preview key, read by the same function, so for the server it was saved for
+ * and no other (qs_api_key_for()); `authToken` takes its place for one test, and goes to
+ * the server its sender names in `origin`, else to that of the API's address, and to no
+ * other. With neither, nothing is sent and the answer says why. Whoever may test an API so uses a
+ * key they cannot read: a page's resolver already does, for whoever may write one, and
+ * what is asked of that server is the registry's to say either way.
  *
  * `authToken`, `headers` and `testData` are secret parameters (secretParameters.php):
  * they are read from the body alone, a request that carries one in its address is
@@ -32,6 +42,8 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/OutboundUrlPolicy.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
 
 /** The longest a test call may wait, in seconds. The help entry states the value. */
 const QS_API_TEST_TIMEOUT_MAX = 60;
@@ -43,7 +55,7 @@ const QS_API_TEST_TIMEOUT_MAX = 60;
  * @param array $urlParams URL segments (unused)
  * @return ApiResponse
  */
-function __command_testApiEndpoint(array $params = [], array $urlParams = []): ApiResponse {
+function __command_testApiEndpoint(#[\SensitiveParameter] array $params = [], array $urlParams = []): ApiResponse {
     $endpointId = $params['endpointId'] ?? null;
     $apiId = $params['apiId'] ?? null;
     $testData = $params['testData'] ?? null;
@@ -56,6 +68,14 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
     if (!$endpointId || !is_string($endpointId)) {
         return ApiResponse::create(400, 'api.error.missing_parameter')
             ->withMessage('Missing "endpointId" parameter');
+    }
+    if ($apiId !== null && !is_string($apiId)) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage('apiId must be text: the id of an API.');
+    }
+    if (!is_array($queryParams) || !is_array($pathParams)) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage('queryParams and pathParams are objects: a value by its name.');
     }
 
     // Curl reads a timeout of 0 as no limit at all, and (int) reads text as 0, so anything
@@ -99,10 +119,9 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
     // a test panel, and seeing `:nameContains` in the URL it reports is how the
     // omission surfaces. The names are reported alongside, so the response says
     // it rather than only showing it.
-    require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php';
     $substitution = qs_api_substitute_path(
         (string) ($endpoint['path'] ?? ''),
-        is_array($pathParams) ? $pathParams : [],
+        $pathParams,
         $endpoint['parameters'] ?? []
     );
     $url = rtrim((string) ($endpoint['baseUrl'] ?? ''), '/') . $substitution['path'];
@@ -131,7 +150,11 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
     $maskedHeaders = [];
     
     // Add Content-Type for requests with body
-    $method = strtoupper($endpoint['method']);
+    $method = qs_api_method($endpoint['method'] ?? null);
+    if ($method === null) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage("Endpoint '$endpointId' is not called: its method is none of " . implode(', ', QS_API_METHODS) . '.');
+    }
     if (in_array($method, ['POST', 'PUT', 'PATCH']) && $testData !== null) {
         $headers['Content-Type'] = 'application/json';
     }
@@ -143,36 +166,64 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
             ->withMessage("Invalid auth on endpoint '$endpointId': it is inherit, none, required or an auth object.");
     }
 
-    // Add auth header
+    // The credential of this test: the one typed for it, else, for an API key, the project's own.
     $authType = $auth['type'] ?? 'none';
-    if ($authType !== 'none' && $authToken) {
-        // Every value below is sent verbatim, so it is checked as a real call checks it.
-        if (!is_string($authToken) || !qs_http_header_value_is_safe($authToken)) {
-            return ApiResponse::create(400, 'api.error.invalid_parameter')
-                ->withMessage('authToken must be text with no line break or NUL.');
-        }
-        // Use provided test token
-        if ($authType === 'bearer') {
-            $headers['Authorization'] = 'Bearer ' . $authToken;
-            $maskedHeaders['Authorization'] = 'Bearer ***';
-        } elseif ($authType === 'apiKey') {
-            // Extract header name from tokenSource (format: header:X-API-Key)
-            $tokenSource = $auth['tokenSource'] ?? '';
-            if (is_string($tokenSource) && strpos($tokenSource, 'header:') === 0) {
-                $headerName = substr($tokenSource, 7);
-                if (!qs_http_header_name_is_token($headerName)) {
-                    return ApiResponse::create(400, 'api.error.invalid_parameter')
-                        ->withMessage("Invalid header name in the tokenSource of API '{$endpoint['apiId']}'.");
-                }
-                $headers[$headerName] = $authToken;
-                $maskedHeaders[$headerName] = '***';
-            }
-        } elseif ($authType === 'basic') {
-            $headers['Authorization'] = 'Basic ' . base64_encode($authToken);
-            $maskedHeaders['Authorization'] = 'Basic ***';
-        }
+    // Every value below is sent verbatim, so it is checked as a real call checks it.
+    if ($authType !== 'none' && $authToken && (!is_string($authToken) || !qs_http_header_value_is_safe($authToken))) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage('authToken must be text with no line break or NUL.');
     }
-    // If no authToken provided, we skip auth - the test will likely fail but that's informative
+    // What was sent as a credential, header value whole: an answer that repeats it is masked.
+    $credential = null;
+    // Where the API key of this test came from: 'typed' or 'stored'.
+    $keyFrom = null;
+    if ($authType === 'apiKey') {
+        $tokenSource = $auth['tokenSource'] ?? null;
+        $headerName = is_string($tokenSource) && strpos($tokenSource, 'header:') === 0 ? substr($tokenSource, 7) : '';
+        if (!qs_http_header_name_is_token($headerName)) {
+            return ApiResponse::create(400, 'api.error.invalid_parameter')
+                ->withMessage("Invalid header name in the tokenSource of API '{$endpoint['apiId']}': it is header:<name>.");
+        }
+        $keyFrom = $authToken ? 'typed' : 'stored';
+        $credential = $authToken ?: null;
+        if ($credential !== null) {
+            // The server a typed key is for: the one its sender names, the page's, else the API's own.
+            $for = isset($params['origin']) ? (is_string($params['origin']) ? qs_url_origin($params['origin']) : null) : qs_api_own_origin($endpoint);
+            $origin = qs_url_origin($url);
+            $problem = qs_api_key_origin_problem($origin) ?? ($origin === $for ? null : 'address_changed');
+            if ($problem !== null) {
+                return ApiResponse::create(400, 'api.error.no_key')
+                    ->withMessage(($problem === 'address_changed'
+                        ? "The key typed for this test is for " . ($for ?? 'an address that names no server plainly') . ", and the test goes to $origin."
+                        : ($origin === null ? 'The address of this test does not name one server plainly.' : "This test goes to $origin, which is not https: the key would travel in clear."))
+                        . ' Nothing was sent.')
+                    ->withData(['apiId' => $endpoint['apiId'], 'reason' => $problem, 'origin' => $origin, 'saved_for' => $for]);
+            }
+        } else {
+            $found = qs_api_key_for((string) $endpoint['apiId'], $url);
+            if ($found['key'] === null) {
+                return ApiResponse::create(400, 'api.error.no_key')
+                    ->withMessage($found['error'] . ' Nothing was sent.')
+                    ->withData([
+                        'apiId' => $endpoint['apiId'],
+                        'reason' => $found['code'],
+                        'origin' => $found['origin'],
+                        'saved_for' => $found['saved_for'],
+                    ]);
+            }
+            $credential = $found['key'];
+        }
+        $headers[$headerName] = $credential;
+        $maskedHeaders[$headerName] = '***';
+    } elseif ($authType === 'bearer' && $authToken) {
+        $credential = $headers['Authorization'] = 'Bearer ' . $authToken;
+        $maskedHeaders['Authorization'] = 'Bearer ***';
+    } elseif ($authType === 'basic' && $authToken) {
+        $credential = $headers['Authorization'] = 'Basic ' . base64_encode($authToken);
+        $maskedHeaders['Authorization'] = 'Basic ***';
+    }
+    // A bearer, basic or cookie endpoint with no token typed is called without one: its credential is
+    // a visitor's, and the server's own refusal is what the author wants to see.
 
     // Add the endpoint's own headers and the request's, each held to the rule a real call is held to.
     // A header the request itself adds may carry a key (it is a secret parameter of this command,
@@ -276,6 +327,14 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
         // Try to decode JSON response
         $decodedBody = json_decode($responseBody, true);
         $isJson = (json_last_error() === JSON_ERROR_NONE);
+        $body = $isJson ? $decodedBody : $responseBody;
+
+        // A server that repeats the headers it received would show the credential: it is masked, in the
+        // answer's headers and in its body, before the answer goes anywhere.
+        if ($credential !== null) {
+            $parsedHeaders = qs_api_key_masked($parsedHeaders, $credential);
+            $body = qs_api_key_masked($body, $credential);
+        }
         
         // Determine success based on HTTP code
         $isSuccess = $httpCode >= 200 && $httpCode < 300;
@@ -300,11 +359,11 @@ function __command_testApiEndpoint(array $params = [], array $urlParams = []): A
                     'url' => $url,
                     'headers' => array_replace($headers, $maskedHeaders),
                     'body' => $testData
-                ],
+                ] + ($keyFrom === null ? [] : ['key' => $keyFrom]),
                 'response' => [
                     'status' => $httpCode,
                     'headers' => $parsedHeaders,
-                    'body' => $isJson ? $decodedBody : $responseBody,
+                    'body' => $body,
                     'isJson' => $isJson,
                     'bodyLength' => strlen($responseBody)
                 ],

@@ -28,11 +28,13 @@
  * Auth handling:
  *
  *   - `none`   → no auth header.
- *   - `apiKey` → read the key from secure/admin/config/api-secrets.php
- *                (gitignored — copy from .example to set up). The key
- *                is looked up by the endpoint's apiId. The tokenSource
- *                names the header it is sent in (`header:<name>`); any
- *                other source is refused, with nothing sent.
+ *   - `apiKey` → the project's own key for the API, and only when the
+ *                finished address of the call is on the server the key was
+ *                saved for: qs_api_key_for() (apiKeys.php) answers it, or
+ *                why nothing is sent. The tokenSource names the header it
+ *                is sent in (`header:<name>`); any other source is refused,
+ *                with nothing sent. An answer that repeats the key is
+ *                masked before anything reads it.
  *   - `bearer` → uses the user's session token from $context['session']
  *                ['token']. Without that, the call goes auth-less and
  *                will likely 401 — Tier 3 server-side session wiring
@@ -68,7 +70,22 @@
  *       'status'   => int,     // HTTP status (0 on transport failure)
  *       'data'     => mixed,   // decoded JSON, or raw string when not JSON
  *       'error'    => string,  // present only on ok=false
+ *       'misconfigured' => true, // present only when nothing was sent because
+ *                              // of a setting of the site (_serverFetchRefused())
+ *       'down'     => true,    // present only when the source did not answer
  *   ]
+ *
+ *
+ * The order of a call:
+ *
+ *   1. What needs nobody: the registry, the shape of the address and a host
+ *      written as an address (OutboundUrlPolicy::read()), the authentication
+ *      and its key, the headers.
+ *   2. An answer kept from a public address and still good is shown, and the
+ *      name service is not asked: it was judged when that answer came.
+ *   3. The host's name is looked up and judged (OutboundUrlPolicy::check()).
+ *      An internal address is refused, whatever is kept of it.
+ *   4. The source is asked, or, when it cannot be, its last good copy shown.
  *
  *
  * What a call takes:
@@ -82,18 +99,33 @@
  *                                    bearer token for the user
  *                  'cookieHeader' => string  the request's Cookie
  *                                    header, read as above
- *                  'apiSecrets'   => array  inject for testing
- *                                    (default: require the
- *                                    gitignored file).
  */
 
 // The API registry READ half only — this file runs on every served page,
 // including a built one, and must not drag the authoring class (and its
 // utilsManagement dependency) along with it.
 require_once __DIR__ . '/apiRegistry.php';
+require_once __DIR__ . '/apiKeys.php';
+require_once __DIR__ . '/resolverCache.php';
 require_once __DIR__ . '/resolverRegistry.php';
 require_once __DIR__ . '/installationHelpSource.php';
 require_once __DIR__ . '/../classes/OutboundUrlPolicy.php';
+
+/**
+ * A call that cannot be made because of a setting of the site: nothing was
+ * sent. `misconfigured` is what tells it from a source that failed, for
+ * whoever reads the answer (DataResolver, qs_resolve_route_data()); $why is
+ * for the person who can mend it, never for a visitor.
+ */
+function _serverFetchRefused(string $why): array {
+    return ['state' => 'error', 'result' => [
+        'ok' => false,
+        'status' => 0,
+        'data' => null,
+        'misconfigured' => true,
+        'error' => $why,
+    ]];
+}
 
 /**
  * Internal — build a curl handle + bookkeeping for one call. Holds all
@@ -108,31 +140,18 @@ require_once __DIR__ . '/../classes/OutboundUrlPolicy.php';
  *                            'cacheStatus' => 'hit']
  *   ['state' => 'prepared', 'handle' => <curl handle>,
  *                            'endpointRef' => '<apiId/endpointId without leading @>',
- *                            'inputs' => <canonicalised inputs for cache key>,
- *                            'cacheable' => <bool>,
- *                            'cacheTTL' => <int>,
- *                            'cacheStatus' => 'miss'|'skip'|'disabled']
+ *                            'cache' => <qs_server_fetch_cache()'s answer>,
+ *                            'internal' => <bool: the address is inside the server's network>,
+ *                            'apiKey' => <the API key it sends, or null>]
  */
 function _serverFetchPrepare(string $endpointRef, array $inputs, array $context): array {
     // Strip leading '@' if present (registry-mode convention from QS.fetch).
     $endpointRef = ltrim($endpointRef, '@');
 
-    // Parse 'apiId/endpointId' vs bare 'endpointId'.
-    $apiId = null;
-    $endpointId = $endpointRef;
-    if (strpos($endpointRef, '/') !== false) {
-        [$apiId, $endpointId] = explode('/', $endpointRef, 2);
-    }
-
-    // Resolve the endpoint via the project's registry.
-    $endpoint = qs_api_get_endpoint($endpointId, $apiId);
+    // Resolve the endpoint via the project's registry: 'apiId/endpointId', or a bare 'endpointId'.
+    $endpoint = qs_api_endpoint_named($endpointRef);
     if ($endpoint === null) {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => "Endpoint not found in registry: @{$endpointRef}",
-        ]];
+        return _serverFetchRefused("Endpoint not found in registry: @{$endpointRef}");
     }
 
     // callableFrom enforcement. Need the merged API config for
@@ -140,30 +159,15 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // the full $api array, so re-fetch via getApi.
     $api = qs_api_get($endpoint['apiId']);
     if ($api === null) {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => "API not found for resolved endpoint: {$endpoint['apiId']}",
-        ]];
+        return _serverFetchRefused("API not found for resolved endpoint: {$endpoint['apiId']}");
     }
     $callableFrom = qs_api_effective_callable_from($api, $endpoint);
     if ($callableFrom === 'client') {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => "Endpoint @{$endpointRef} is marked callableFrom='client' and cannot be invoked server-side. Either change its callableFrom to 'server' / 'both' in /admin/apis, or call it from the browser via QS.fetch.",
-        ]];
+        return _serverFetchRefused("Endpoint @{$endpointRef} is marked callableFrom='client' and cannot be invoked server-side. Either change its callableFrom to 'server' / 'both' in /admin/apis, or call it from the browser via QS.fetch.");
     }
 
     if (!empty($context['remoteHelp']) && !qs_is_remote_help_endpoint($api, $endpoint)) {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => 'Remote help requires an anonymous server-callable HTTPS GET endpoint',
-        ]];
+        return _serverFetchRefused('Remote help requires an anonymous server-callable HTTPS GET endpoint');
     }
 
     // Identify which inputs map to path :placeholders so they don't
@@ -190,8 +194,11 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     $url = rtrim($endpoint['baseUrl'] ?? '', '/') . $path;
 
     // Method.
-    $method = strtoupper($endpoint['method'] ?? 'GET');
-    $isBodyless = in_array($method, ['GET', 'HEAD'], true);
+    $method = qs_api_method($endpoint['method'] ?? null);
+    if ($method === null) {
+        return _serverFetchRefused("Endpoint @{$endpointRef} not called: its method is none of " . implode(', ', QS_API_METHODS) . '.');
+    }
+    $isBodyless = $method === 'GET';
 
     // Split the non-path inputs into either body (POST/PUT/PATCH) or
     // query string (GET/HEAD).
@@ -220,22 +227,14 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         }
     }
 
-    // SSRF guard: baseUrl comes from the project's API
-    // registry (author-controlled), so validate the final URL before fetching
-    // — block non-http(s) schemes + loopback/private/metadata addresses and
-    // pin the resolved IP so DNS can't rebind. Checked before the cache read
-    // so an internal URL is refused outright, cached or not. A host that does
-    // not resolve is not refused: it gives no answer, like a server that is
-    // down, and its last good copy is looked for below.
-    $ssrf = OutboundUrlPolicy::check($url);
-    $unresolved = $ssrf['unresolved'] ?? false;
-    if (!$ssrf['ok'] && !$unresolved) {
-        return ['state' => 'error', 'result' => [
-            'ok'     => false,
-            'status' => 0,
-            'data'   => null,
-            'error'  => "Endpoint @{$endpointRef} blocked by SSRF policy: {$ssrf['error']}",
-        ]];
+    // SSRF guard, first half: baseUrl comes from the project's API
+    // registry (author-controlled), so the final URL is judged before
+    // anything else is done with it — a scheme that is not http(s), a
+    // malformed address, a host written as a loopback / private / metadata
+    // address. The second half, a host's name, is below.
+    $address = OutboundUrlPolicy::read($url);
+    if (!$address['ok']) {
+        return _serverFetchRefused("Endpoint @{$endpointRef} blocked by SSRF policy: {$address['error']}");
     }
 
     // Build headers.
@@ -248,14 +247,10 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // refused here as it is when saved: a registry can arrive by import or by hand.
     $auth = qs_api_effective_auth(($endpoint['apiAuth'] ?? []) ?: ['type' => 'none'], $endpoint['auth'] ?? null);
     if ($auth === null) {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => "Invalid auth on endpoint @{$endpointRef}: it is inherit, none, required or an auth object.",
-        ]];
+        return _serverFetchRefused("Invalid auth on endpoint @{$endpointRef}: it is inherit, none, required or an auth object.");
     }
     $authType = $auth['type'] ?? 'none';
+    $apiKey = null;
 
     if ($authType === 'apiKey') {
         // The key goes in a request header and nowhere else: refused rather than
@@ -263,54 +258,22 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         $tokenSource = $auth['tokenSource'] ?? null;
         $headerName = is_string($tokenSource) && strpos($tokenSource, 'header:') === 0 ? substr($tokenSource, 7) : null;
         if ($headerName === null) {
-            return ['state' => 'error', 'result' => [
-                'ok' => false,
-                'status' => 0,
-                'data' => null,
-                'error' => "The tokenSource of API '{$endpoint['apiId']}' must be header:<name>: an API key is sent in a request header.",
-            ]];
+            return _serverFetchRefused("The tokenSource of API '{$endpoint['apiId']}' must be header:<name>: an API key is sent in a request header.");
         }
         // The name is sent verbatim, so it must be an RFC 7230 token. Saving an
         // API refuses any other name, but an imported registry reaches this point
         // without that check.
         if (!qs_http_header_name_is_token($headerName)) {
-            return ['state' => 'error', 'result' => [
-                'ok' => false,
-                'status' => 0,
-                'data' => null,
-                'error' => "Invalid header name in the tokenSource of API '{$endpoint['apiId']}'.",
-            ]];
+            return _serverFetchRefused("Invalid header name in the tokenSource of API '{$endpoint['apiId']}'.");
         }
-        // Pull the secret from secure/admin/config/api-secrets.php. The
-        // file is gitignored — see api-secrets.php.example for the format
-        // + the security disclosure. $context['apiSecrets'] allows tests
-        // to inject without touching disk.
-        $apiSecrets = $context['apiSecrets'] ?? null;
-        if ($apiSecrets === null) {
-            $secretsPath = defined('SECURE_FOLDER_PATH')
-                ? SECURE_FOLDER_PATH . '/admin/config/api-secrets.php'
-                : __DIR__ . '/../../admin/config/api-secrets.php';
-            $apiSecrets = file_exists($secretsPath) ? require $secretsPath : [];
+        // The project's key, asked with the finished address: it is answered only
+        // for the server it was saved for.
+        $found = qs_api_key_for((string) $endpoint['apiId'], $url);
+        if ($found['key'] === null) {
+            return _serverFetchRefused("Endpoint @{$endpointRef} not called: {$found['error']}");
         }
-        $apiIdForSecret = $endpoint['apiId'];
-        if (!isset($apiSecrets[$apiIdForSecret]) || $apiSecrets[$apiIdForSecret] === '') {
-            return ['state' => 'error', 'result' => [
-                'ok' => false,
-                'status' => 0,
-                'data' => null,
-                'error' => "apiKey not configured for API '{$apiIdForSecret}' in <secure>/admin/config/api-secrets.php (see .example template).",
-            ]];
-        }
-        $keyValue = $apiSecrets[$apiIdForSecret];
-        if (!is_string($keyValue) || !qs_http_header_value_is_safe($keyValue)) {
-            return ['state' => 'error', 'result' => [
-                'ok' => false,
-                'status' => 0,
-                'data' => null,
-                'error' => "The apiKey of API '{$apiIdForSecret}' must be text with no line break or NUL.",
-            ]];
-        }
-        $headers[] = $headerName . ': ' . $keyValue;
+        $apiKey = $found['key'];
+        $headers[] = $headerName . ': ' . $apiKey;
     } elseif ($authType === 'bearer') {
         // The user's session bearer token. Provided by the caller via
         // $context['session']['token'] — Tier 3 server-side session
@@ -326,8 +289,8 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         // cookies, as the one function leaves them. Nothing left, no header.
         $cookieHeader = qs_api_forwarded_cookies(
             $context['cookieHeader'] ?? ($_SERVER['HTTP_COOKIE'] ?? null),
-            (string) ($ssrf['host'] ?? ''),
-            (string) ($ssrf['scheme'] ?? '')
+            $address['host'],
+            $address['scheme']
         );
         if ($cookieHeader !== null) {
             $headers[] = 'Cookie: ' . $cookieHeader;
@@ -347,12 +310,7 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // map is checked as it is when saved: a registry can arrive by import or by hand.
     $headerProblem = qs_api_header_map_problem($endpoint['headers'] ?? null, $auth);
     if ($headerProblem !== null) {
-        return ['state' => 'error', 'result' => [
-            'ok' => false,
-            'status' => 0,
-            'data' => null,
-            'error' => "Endpoint @{$endpointRef} not called: {$headerProblem}",
-        ]];
+        return _serverFetchRefused("Endpoint @{$endpointRef} not called: {$headerProblem}");
     }
     foreach ($endpoint['headers'] ?? [] as $key => $value) {
         $headers[] = $key . ': ' . $value;
@@ -362,15 +320,49 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
     // The right place for a per-call observe(start, endpoint, callableFrom)
     // before curl_exec + observe(end, status, durationMs, cacheHit) after.
 
-    $cache = qs_server_fetch_cache_lookup('@' . $endpointRef, $inputs, $context, $authType);
-    if (isset($cache['state'])) {
-        return $cache;
+    // What an earlier call kept of this one's answer: the endpoint by its whole
+    // name, and all the request is made of, so that a registry changed by any way
+    // does not show the answer of the server it named before.
+    $cache = qs_server_fetch_cache('@' . $endpoint['apiId'] . '/' . $endpoint['id'], $inputs, [
+        'address' => $endpoint['baseUrl'] ?? '', 'path' => $rawPath, 'method' => $method,
+        'parameters' => $endpoint['parameters'] ?? [], 'headers' => $endpoint['headers'] ?? [],
+        'auth' => [$authType, $auth['tokenSource'] ?? null],
+    ], $context, $authType);
+    $budget = $cache['budget'];
+
+    // An answer that came from a public address, and is still good, is shown
+    // without asking the name service: nothing is sent, and it came from no
+    // internal address.
+    $public = ($cache['entry']['internal'] ?? null) === false;
+    $kept = $public ? qs_server_fetch_kept($cache) : null;
+    if ($kept !== null) {
+        return $kept;
     }
-    ['cacheTTL' => $cacheTTL, 'cacheable' => $cacheable, 'cacheStatus' => $cacheStatus,
-        'stale' => $stale, 'budget' => $budget] = $cache;
+
+    // SSRF guard, second half: the host's name is looked up and judged, and the
+    // address found is pinned below, so DNS can't rebind. An internal address is
+    // refused, cached or not. A host that does not resolve is not refused: it
+    // gives no answer, like a server that is down, and its last good copy is
+    // looked for.
+    $ssrf = OutboundUrlPolicy::check($url);
+    $unresolved = $ssrf['unresolved'] ?? false;
+    if (!$ssrf['ok'] && !$unresolved) {
+        return _serverFetchRefused("Endpoint @{$endpointRef} blocked by SSRF policy: {$ssrf['error']}");
+    }
+    if (!$public) {
+        // An answer that came from inside the server's network, or from nobody
+        // knows where: shown on a development installation alone.
+        if (!qs_is_development()) {
+            $cache['entry'] = null;
+        }
+        $kept = qs_server_fetch_kept($cache);
+        if ($kept !== null) {
+            return $kept;
+        }
+    }
 
     if ($unresolved) {
-        $copy = qs_server_fetch_last_copy('@' . $endpointRef, $inputs, $stale, $budget);
+        $copy = qs_server_fetch_last_copy($cache);
         if ($copy !== null) {
             return ['state' => 'hit', 'result' => $copy, 'cacheStatus' => 'stale'];
         }
@@ -420,13 +412,10 @@ function _serverFetchPrepare(string $endpointRef, array $inputs, array $context)
         'state'       => 'prepared',
         'handle'      => $ch,
         'transfer'    => $transfer,
-        'stale'       => $stale,
-        'budget'      => $budget,
         'endpointRef' => $endpointRef,   // stripped of leading '@'
-        'inputs'      => $inputs,        // for cache key on write
-        'cacheable'   => $cacheable,
-        'cacheTTL'    => $cacheTTL,
-        'cacheStatus' => $cacheStatus,
+        'cache'       => $cache,
+        'internal'    => $ssrf['internal'],
+        'apiKey'      => $apiKey,
     ];
 }
 
@@ -449,42 +438,46 @@ function _serverFetchParseResponse(string $responseBody, int $httpCode): array {
     ];
 }
 
-function qs_server_fetch_cache_lookup(string $cacheRef, array $inputs, array $context, string $authType): array {
-    require_once __DIR__ . '/resolverCache.php';
+/**
+ * What is kept of an earlier answer to this call, and whether this one may be kept: its place in the
+ * cache (`slot`, null when nothing is kept: no cacheTTL, an authentication of one person, no project),
+ * and the entry found there, whatever its age.
+ *
+ * @param array $asked what the request is made of (qs_resolver_cache_slot())
+ * @return array{slot: ?array, entry: ?array, cacheTTL: int, cacheStatus: string, budget: ?QsRepeatAnswerBudget}
+ */
+function qs_server_fetch_cache(string $endpoint, array $inputs, array $asked, array $context, string $authType): array {
     $cacheTTL = (int) ($context['cacheTTL'] ?? 0);
-    $cacheable = false;
-    $cacheStatus = 'skip';
-    $stale = null;
     $budget = $context['answerBudget'] ?? null;
-    if ($cacheTTL <= 0) {
-        $cacheStatus = 'skip';
-    } elseif (!isResolverAuthCacheable($authType)) {
-        $cacheStatus = 'disabled';
-    } else {
-        $cacheable = true;
-        $cached = qs_read_resolver_cache_entry($cacheRef, $inputs, $budget);
-        if ($cached !== null) {
-            $fresh = $cached['expires_at'] >= time();
-            if ($fresh || ($cached['retry_at'] ?? 0) > time()) {
-                if (qs_resolver_cache_take($cached, $budget)) {
-                    return ['state' => 'hit', 'result' => $cached['response'], 'cacheStatus' => $fresh ? 'hit' : 'stale'];
-                }
-                return ['state' => 'error', 'result' => qs_server_fetch_size_error()];
-            }
-            $stale = $cached;
-        }
-        $cacheStatus = 'miss';
-    }
+    $slot = $cacheTTL > 0 && isResolverAuthCacheable($authType) ? qs_resolver_cache_slot($endpoint, $inputs, $asked) : null;
+    return [
+        'slot'        => $slot,
+        'entry'       => $slot === null ? null : qs_read_resolver_cache_entry($slot, $budget),
+        'cacheTTL'    => $cacheTTL,
+        'cacheStatus' => $cacheTTL <= 0 ? 'skip' : ($slot === null ? 'disabled' : 'miss'),
+        'budget'      => $budget,
+    ];
+}
 
-    return compact('cacheTTL', 'cacheable', 'cacheStatus', 'stale', 'budget');
+/** The answer kept (qs_server_fetch_cache()) while it is good: fresh, or of a source that is down and whose next call was put off. Else null. */
+function qs_server_fetch_kept(array $cache): ?array {
+    $entry = $cache['entry'];
+    $fresh = $entry !== null && $entry['expires_at'] >= time();
+    if ($entry === null || (!$fresh && ($entry['retry_at'] ?? 0) <= time())) {
+        return null;
+    }
+    return qs_resolver_cache_take($entry, $cache['budget'])
+        ? ['state' => 'hit', 'result' => $entry['response'], 'cacheStatus' => $fresh ? 'hit' : 'stale']
+        : ['state' => 'error', 'result' => qs_server_fetch_size_error()];
 }
 
 /** The last good copy of a source that is down, its next call put off. Null with none, or with none the page has room for. */
-function qs_server_fetch_last_copy(string $endpointRef, array $inputs, ?array $stale, ?QsRepeatAnswerBudget $budget): ?array {
+function qs_server_fetch_last_copy(array $cache): ?array {
+    ['entry' => $stale, 'budget' => $budget] = $cache;
     if ($stale === null || ($budget !== null && !$budget->fits($stale['body_bytes'], $stale['body_bytes']))) {
         return null;
     }
-    qs_resolver_cache_defer($endpointRef, $inputs, $stale, $budget);
+    qs_resolver_cache_defer($cache['slot'], $stale, $budget);
     return qs_resolver_cache_take($stale, $budget) ? $stale['response'] : null;
 }
 
@@ -515,7 +508,7 @@ function qs_server_fetch_size_error(): array {
  *                      merged on top of the outer `$context` so callers
  *                      can per-spec-override cacheTTL etc.
  * @param array $context Default execution context applied to every spec
- *                       (session, cookieHeader, apiSecrets test-injection).
+ *                       (session, cookieHeader).
  * @return array Indexed array of result envelopes (same order as $specs).
  */
 function serverFetchMulti(array $specs, array $context = []): array {
@@ -553,7 +546,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
             continue;
         }
         // prepared — needs curl
-        $statuses[$idx]  = $prep['cacheStatus'];
+        $statuses[$idx]  = $prep['cache']['cacheStatus'];
         $prepared[$idx]  = $prep;
     }
 
@@ -606,9 +599,13 @@ function serverFetchMulti(array $specs, array $context = []): array {
             } else {
                 $result = _serverFetchParseResponse($responseBody, $httpCode);
                 $unreadable = $result['ok'] && json_last_error() !== JSON_ERROR_NONE;
+                if ($prep['apiKey'] !== null) {
+                    // A server that repeats the headers it received would show the key on the page.
+                    $result['data'] = qs_api_key_masked($result['data'], $prep['apiKey']);
+                }
                 if ($httpCode === 429 || $httpCode >= 500) {
                     $result['down'] = true;
-                } elseif ($unreadable && ($transfer !== null || is_array($prep['stale']['response']['data'] ?? null))) {
+                } elseif ($unreadable && ($transfer !== null || is_array($prep['cache']['entry']['response']['data'] ?? null))) {
                     // A source that answered JSON and now answers something else (a maintenance page, an
                     // answer cut short) is down, whichever page asks. With no such copy, a page with no
                     // repeat takes the text, as it takes a source that only ever answers text.
@@ -619,7 +616,7 @@ function serverFetchMulti(array $specs, array $context = []): array {
 
             $bodyBytes = is_string($responseBody) ? strlen($responseBody) : 0;
             if ($transfer !== null) {
-                $prep['budget']->finish($bodyBytes, $result['ok']);
+                $prep['cache']['budget']->finish($bodyBytes, $result['ok']);
                 $transfer->body = '';
             }
             $collected[$idx] = [$result, $bodyBytes, $unreadable];
@@ -628,17 +625,16 @@ function serverFetchMulti(array $specs, array $context = []): array {
         // All discarded transfers have released their bytes before any copy can claim them.
         foreach ($collected as $idx => [$result, $bodyBytes, $unreadable]) {
             $prep = $prepared[$idx];
-            $copy = ($result['down'] ?? false)
-                ? qs_server_fetch_last_copy('@' . $prep['endpointRef'], $prep['inputs'], $prep['stale'], $prep['budget']) : null;
+            $cache = $prep['cache'];
+            $copy = ($result['down'] ?? false) ? qs_server_fetch_last_copy($cache) : null;
             if ($copy !== null) {
                 $results[$idx] = $copy;
                 $statuses[$idx] = 'stale';
                 continue;
             }
-            if ($prep['cacheable'] && $result['ok']) {
+            if ($cache['slot'] !== null && $result['ok']) {
                 // An entry with no length is one a page with a repeat does not read: it asks the source itself.
-                writeResolverCache('@' . $prep['endpointRef'], $prep['inputs'], $result, $prep['cacheTTL'],
-                    $unreadable ? null : $bodyBytes);
+                writeResolverCache($cache['slot'], $result, $cache['cacheTTL'], $unreadable ? null : $bodyBytes, $prep['internal']);
             }
             $results[$idx] = $result;
         }

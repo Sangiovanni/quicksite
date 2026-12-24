@@ -3,7 +3,7 @@
  * cache-prune.php — removes from QuickSite's three caches what each one already
  * ignores, each by its own rule: the write-rate files whose windows are over,
  * and the resolver's and the space measurement's entries past their expiry (and
- * a measurement of a project that is gone). One of the deployer's tools in this folder (see its README.md);
+ * those of a project that is gone). One of the deployer's tools in this folder (see its README.md);
  * the launcher, tools.php, lists it by the three lines below.
  *
  * @qs-tool   cache-prune
@@ -19,10 +19,11 @@
  *     (quota.php, qs_rate_file_ended()), under the lock the store's writer takes;
  *     a lock left without its file too. The writer checks, once it holds its
  *     lock, that the lock is still the file at its path (qs_rate_store_mutate()).
- *   - resolver/: an entry past its expiry (resolverCache.php,
+ *   - resolver/<projectId>/: an entry past its expiry (resolverCache.php,
  *     qs_resolver_cache_entry_state()), under the entry's own lock, which its writer
- *     takes. A malformed or unreadable entry is reported and left (the
- *     cleanResolverCache command deletes those).
+ *     takes, in every project's folder; and every entry of a project that is gone, its
+ *     folder with them. A malformed or unreadable entry of a project that is there is
+ *     reported and left (the cleanResolverCache command deletes those).
  *   - space/: a measurement past its expiry, or of a project that is gone
  *     (spaceUsage.php, qs_space_cache_entry_state(), qs_space_cache_project_gone()),
  *     under its own lock.
@@ -54,9 +55,8 @@ $opts = qs_tool_options($argv ?? [], [
     . '  php ' . basename(__FILE__) . " --dry-run    list what would go; remove nothing\n"
     . '  php ' . basename(__FILE__) . " --quiet      exit code only (for cron)\n\n"
     . "Removes from the caches what each one already ignores: write-rate files\n"
-    . "whose windows are over, resolver entries past their expiry, and space\n"
-    . "measurements past theirs or of a project that is gone. Never a file a\n"
-    . "writer holds.\n"
+    . "whose windows are over, resolver entries and space measurements past their\n"
+    . "expiry, and those of a project that is gone. Never a file a writer holds.\n"
     . "Exit code: 0 ran, 1 refused to run, 2 left something that needs a look.\n");
 
 $dryRun = $opts['dry-run'];
@@ -93,21 +93,34 @@ if (($dir = cp_store($report, 'cache/rate')) !== null) {
 
 // ── resolver/ ─────────────────────────────────────────────────────────────────
 if (($dir = cp_store($report, 'cache/resolver')) !== null) {
-    foreach (qs_tool_names($dir) as $name) {
-        if (!qs_resolver_cache_file_is_ours($name)) {
+    foreach (qs_tool_names($dir) as $project) {
+        // A folder a project, named by its id: anything else here is nobody's entry, and is left.
+        if (!is_valid_project_name($project) || ($folder = cp_store($report, 'cache/resolver/' . $project)) === null) {
             continue;
         }
-        $path = $dir . DIRECTORY_SEPARATOR . $name;
-        $report->add(qs_tool_rel($path), qs_tool_remove_self_locked($path, static function ($content) use ($now) {
-            $state = qs_resolver_cache_entry_state($content, $now);
-            if ($state === 'expired') {
-                return [true, 'past the resolver retention window'];
+        $gone = qs_space_cache_project_gone($project);
+        foreach (qs_tool_names($folder) as $name) {
+            if (!qs_resolver_cache_file_is_ours($name)) {
+                continue;
             }
-            if ($state === 'retained') {
-                return [false, 'within the resolver retention window'];
-            }
-            return $state === 'fresh' ? [false, 'not expired'] : null;
-        }, $dryRun));
+            $path = $folder . DIRECTORY_SEPARATOR . $name;
+            $report->add(qs_tool_rel($path), qs_tool_remove_self_locked($path, static function ($content) use ($now, $gone) {
+                if ($gone) {
+                    return [true, 'its project is gone'];
+                }
+                $state = qs_resolver_cache_entry_state($content, $now);
+                if ($state === 'expired') {
+                    return [true, 'past the resolver retention window'];
+                }
+                if ($state === 'retained') {
+                    return [false, 'within the resolver retention window'];
+                }
+                return $state === 'fresh' ? [false, 'not expired'] : null;
+            }, $dryRun));
+        }
+        if ($gone && !$dryRun) {
+            @rmdir($folder); // only an empty folder goes
+        }
     }
 }
 

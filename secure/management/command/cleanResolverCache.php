@@ -1,10 +1,13 @@
 <?php
 /**
- * cleanResolverCache Command — Manual cleanup for the server-side
- * data-resolver response cache.
+ * cleanResolverCache Command — Manual cleanup of the answers this
+ * project's pages kept from the sources they read on the server.
+ *
+ * Whatever is asked, it reaches this project's own folder and no other's
+ * (resolverCache.php).
  *
  * @method DELETE
- * @route /management/cleanResolverCache
+ * @route /management/p/<projectId>/cleanResolverCache
  * @auth required (write permission)
  *
  * @param bool        $all              Optional. true = delete every
@@ -37,7 +40,7 @@
  *
  * @example
  *   {}                                 → housekeeping (expired for 30 days)
- *   {"all": true}                      → nuclear (drop everything)
+ *   {"all": true}                      → drop all of this project's
  *   {"before": 1717900000}             → drop entries stored before timestamp
  *   {"apiId": "auth-api"}              → drop all entries for an API
  *   {"endpoint": "@auth-api/me"}       → drop all entries for one endpoint
@@ -53,7 +56,25 @@ $apiId       = $params['apiId'] ?? null;
 $before      = $params['before'] ?? null;
 $all         = filter_var($params['all'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-if ($endpointRef !== null && is_string($endpointRef) && $endpointRef !== '') {
+// A value of another shape is refused, never passed over: the next mode of the list would run in its
+// place, and clear what nobody asked to clear. An empty text is a field left empty.
+$malformed = [];
+foreach (['endpoint' => $endpointRef, 'apiId' => $apiId] as $field => $value) {
+    if ($value !== null && !is_string($value)) {
+        $malformed[] = ['field' => $field, 'reason' => 'invalid_type', 'expected' => 'text'];
+    }
+}
+if ($before !== null && $before !== '' && !is_int($before) && !(is_string($before) && preg_match('/^-?[0-9]+$/D', $before) === 1)) {
+    $malformed[] = ['field' => 'before', 'reason' => 'invalid_type', 'expected' => 'positive integer (unix timestamp)'];
+}
+if ($malformed !== []) {
+    ApiResponse::create(400, 'validation.invalid_value')
+        ->withMessage("Parameter '{$malformed[0]['field']}' must be a {$malformed[0]['expected']}")
+        ->withErrors($malformed)
+        ->send();
+}
+
+if ($endpointRef !== null && $endpointRef !== '') {
     $deleted = clearResolverCacheForEndpoint($endpointRef);
     ApiResponse::create(200, 'cache.cleared')
         ->withMessage("Resolver cache cleared for endpoint {$endpointRef}")
@@ -61,7 +82,7 @@ if ($endpointRef !== null && is_string($endpointRef) && $endpointRef !== '') {
         ->send();
 }
 
-if ($apiId !== null && is_string($apiId) && $apiId !== '') {
+if ($apiId !== null && $apiId !== '') {
     $deleted = clearResolverCacheForApi($apiId);
     ApiResponse::create(200, 'cache.cleared')
         ->withMessage("Resolver cache cleared for API {$apiId}")
@@ -77,7 +98,7 @@ if ($all) {
         ->send();
 }
 
-if ($before !== null) {
+if ($before !== null && $before !== '') {
     $beforeTs = (int) $before;
     if ($beforeTs <= 0) {
         ApiResponse::create(400, 'validation.invalid_value')

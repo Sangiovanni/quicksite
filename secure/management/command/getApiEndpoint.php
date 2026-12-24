@@ -14,11 +14,14 @@
  * 
  * Returns full endpoint definition including the parent API's auth config.
  * If the same endpoint ID exists in multiple APIs, returns the first match
- * unless apiId is specified.
+ * unless apiId is specified. `keys` says of its API what listApiEndpoints does:
+ * whether its keys are saved, and for which server, never a key.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_caller_api_key_sets
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
 
 /**
  * Command function for internal execution
@@ -49,6 +52,10 @@ function __command_getApiEndpoint(array $params = [], array $urlParams = []): Ap
         return ApiResponse::create(400, 'api.error.missing_parameter')
             ->withMessage('Missing endpoint ID. Use: GET /management/p/<projectId>/getApiEndpoint/{endpointId}');
     }
+    if ($apiId !== null && !is_string($apiId)) {
+        return ApiResponse::create(400, 'api.error.invalid_parameter')
+            ->withMessage('apiId must be text: the id of an API.');
+    }
     
     $manager = new ApiEndpointManager();
     $endpoint = $manager->getEndpoint($endpointId, $apiId);
@@ -69,6 +76,8 @@ function __command_getApiEndpoint(array $params = [], array $urlParams = []): Ap
         ->withMessage("Endpoint '$endpointId' retrieved successfully")
         ->withData([
             'endpoint' => $endpoint,
+            'keys' => qs_api_keys_state((string) $endpoint['apiId'], $manager->getApi((string) $endpoint['apiId']) ?? [],
+                qs_api_keys_read(), qs_caller_api_key_sets()),
             'hasDuplicates' => $hasDuplicates,
             'duplicateCount' => count($duplicates)
         ]);

@@ -909,10 +909,10 @@
             }));
         }
 
-        // A finished build that may carry the OAuth secrets is only for a role that may set
-        // the project's keys: downloadBuild and deleteBuild refuse any other, so neither
-        // button is offered. The builds page, linked above this list, says why.
-        const outOfReach = build.complete !== false && build.oauth_secrets_included !== false && !canRun('setOAuthCredentials');
+        // A finished build that holds secrets of the project this role may not set is out of its
+        // reach: downloadBuild and deleteBuild refuse it, so neither button is offered. The
+        // builds page, linked above this list, says why.
+        const outOfReach = QSProjectKeys.outOfReach(build).length > 0;
 
         // An incomplete build cannot be downloaded - the command refuses it, so
         // the button would only ever produce an error toast.
@@ -1324,11 +1324,14 @@
                     const msg = d.files_copied
                         ? QSPanelWords.count('dashboard.projects.clonedFiles', d.files_copied, { name: label })
                         : QSPanelWords.t('dashboard.projects.cloned', { name: label });
-                    // A clone never carries the source's OAuth keys: say which to create again.
-                    // The warning stays until closed, and survives the reload.
-                    const keysLeft = Array.isArray(d.oauth_keys_not_copied) ? d.oauth_keys_not_copied : [];
-                    const keysMsg = keysLeft.length
-                        ? QSPanelWords.t('dashboard.projects.cloneOAuthKeys', { providers: QSPanelWords.list(keysLeft) }) : '';
+                    // A clone carries none of the source's keys, its sign-in's or its APIs': say which to
+                    // enter again. The warning stays until closed, and survives the reload.
+                    const signIn = Array.isArray(d.oauth_keys_not_copied) ? d.oauth_keys_not_copied : [];
+                    const apis = Array.isArray(d.api_keys_not_copied) ? d.api_keys_not_copied : [];
+                    const keysMsg = [
+                        signIn.length ? QSPanelWords.t('dashboard.projects.cloneOAuthKeys', { providers: QSPanelWords.list(signIn) }) : '',
+                        apis.length ? QSPanelWords.t('dashboard.projects.cloneApiKeys', { apis: QSPanelWords.list(apis) }) : ''
+                    ].filter(Boolean).join('. ');
                     closeDialog('modal-clone-project');
                     if (activateCheckbox.checked) {
                         if (keysMsg) {
@@ -1355,13 +1358,14 @@
             }
         });
         
-        // Export project: its dialog first, which asks whether the archive carries the
-        // project's OAuth build keys (unticked each time it opens, and the focus on it).
+        // Export project: its dialog first, which asks whoever may set some of the project's
+        // keys whether the archive carries its build keys (unticked each time it opens, and
+        // the focus on it; on Export where the box is not theirs, which the page then hides).
         document.getElementById('btn-export-project').addEventListener('click', function() {
             if (dialogsShown.has('modal-export-project')) return;
             document.getElementById('export-source-name').textContent = labelOf(currentProject);
             document.getElementById('export-include-secrets').checked = false;
-            openDialog('modal-export-project', document.getElementById('export-include-secrets'));
+            openDialog('modal-export-project', document.getElementById(QSProjectKeys.mayInclude() ? 'export-include-secrets' : 'btn-confirm-export'));
         });
 
         document.getElementById('btn-confirm-export').addEventListener('click', async function() {
@@ -1378,7 +1382,7 @@
                 const withKeys = document.getElementById('export-include-secrets').checked;
                 const res = await QuickSiteAdmin.downloadFile('exportProject', [], {}, {
                     method: 'POST',
-                    body: withKeys ? { include_oauth_secrets: true } : {},
+                    body: withKeys ? { include_secrets: true } : {},
                     project: target,
                     filename: target + '_export.zip'
                 });

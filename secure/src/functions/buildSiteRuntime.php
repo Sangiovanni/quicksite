@@ -622,6 +622,8 @@ if (!function_exists('qs_site_verify_servable')) {
             'src/functions/resolverRegistry.php',
             'src/functions/resolverRuntime.php',
             'src/functions/apiRegistry.php',
+            'src/functions/projectKeyFiles.php',
+            'src/functions/apiKeys.php',
             'src/functions/serverFetch.php',
             'src/functions/resolverCache.php',
             'src/functions/environment.php',

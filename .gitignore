@@ -150,30 +150,27 @@ secure/management/config/registration-throttle.json.*
 secure/management/config/upload-throttle.json.*
 secure/admin/config/api-secrets.php.*
 secure/admin/config/oauth-secrets.php.*
-secure/projects/quicksite/data/oauth-secrets.json.*
+secure/projects/quicksite/data/*oauth-secrets*
+secure/projects/quicksite/data/*api-keys*
 
 # ...but the shipped TEMPLATES are a suffix of the same names and must stay
 # tracked. This re-include has to come after the patterns above, and it works
 # because only files are excluded here, never a parent directory.
 !secure/management/config/*.example
-!secure/admin/config/*.example
 
-# Admin config - server-side secrets for the data resolver.
-# Gitignored by design — anyone with filesystem access to secure/ can
-# read these. Ship the .example sibling as the template; deployments
-# copy + rename to the live filename and populate.
-# oauth-secrets.php is no longer read (OAuth keys belong to each project),
-# but an installation may still hold one: it stays ignored so that copy is
-# never committed.
+# Two files of keys nothing reads: OAuth keys and API keys belong to each
+# project. An installation may still hold one, so both stay ignored and
+# neither is ever committed.
 secure/admin/config/api-secrets.php
 secure/admin/config/oauth-secrets.php
 
-# Per-project OAuth keys (the preview and build sets a project's owner or
-# admin enters on the OAuth providers page). The secure/projects/* tree is
+# A project's keys (the preview and build sets entered on the OAuth
+# providers page and on the APIs page). The secure/projects/* tree is
 # already gitignored EXCEPT the quicksite starter template; this re-ignores
-# the keys file inside the template explicitly so the template's keys can't
-# accidentally leak at commit time.
+# the files of keys inside the template explicitly so the template's keys
+# can't accidentally leak at commit time.
 secure/projects/quicksite/data/oauth-secrets.json
+secure/projects/quicksite/data/api-keys.json
 
 # Local settings written into the starter project by the panel.
 secure/projects/quicksite/config/
@@ -185,10 +182,9 @@ secure/projects/quicksite/data/api-endpoints.json
 secure/projects/quicksite/config.php.lock
 secure/projects/quicksite/routes.php.lock
 
-# Resolver response cache. File-based TTL cache for
-# the server-side data resolver. Per-deployment runtime state — never
-# committed. cleanResolverCache command handles housekeeping; editApi
-# auto-clears on endpoint config change.
+# The answers each project keeps from the sources its pages read on the
+# server, a folder a project. Per-deployment runtime state — never
+# committed. cleanResolverCache and cache-prune handle housekeeping.
 secure/cache/resolver/
 
 # Owner space-usage cache. Measured per-project disk sizes

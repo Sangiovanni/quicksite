@@ -55,14 +55,15 @@ return [
         'style.write', 'build', 'resolver.manage', 'project.propose',
         'project.roster',
     ],
-    // Also sets the APIs and the sign-in keys, makes the backups and the
-    // exports, reads the history, and manages the members below it.
+    // Also sets the APIs, their keys and the sign-in keys, makes the backups
+    // and the exports, reads the history, and manages the members below it.
     'admin' => [
         'content.read', 'config.read', 'content.write', 'translation.write',
         'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
         'style.write', 'build', 'resolver.manage', 'api.manage',
-        'oauth.manage', 'project.data', 'history', 'project.settings',
-        'project.members', 'project.propose', 'project.roster',
+        'api.keys', 'oauth.manage', 'project.data', 'history',
+        'project.settings', 'project.members', 'project.propose',
+        'project.roster',
     ],
     // Everything in the project, a category added later included. It is always
     // '*', and no other key takes it.
