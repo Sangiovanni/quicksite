@@ -537,7 +537,8 @@ class AdminRouter {
     /**
      * The absolute URL a project's own site is served at — its surface-B view `/p/<id>`.
      *
-     * THE single answer to "where does this project live, as a URL?"
+     * THE single answer to "where does this project live, as a URL?": on the installation's
+     * one address, or on the project's own host where it declares its hosts (qs_project_base()).
      *
      * Returned WITHOUT a trailing slash so callers append '/assets/...' the way they do
      * with baseUrl. Callers that navigate a browser there add the slash themselves.
@@ -546,12 +547,11 @@ class AdminRouter {
      * @return string e.g. 'http://host/p/test', or the bare install base when no project.
      */
     public function projectSiteBase(?string $project = null): string {
-        $base    = rtrim(BASE_URL, '/');
         $project = $project ?? $this->getCurrentProject();
         if ($project === null || $project === '') {
-            return $base;
+            return rtrim(BASE_URL, '/');
         }
-        return $base . '/p/' . rawurlencode($project);
+        return qs_project_base($project) . '/p/' . rawurlencode($project);
     }
 
     /**
@@ -718,6 +718,20 @@ class AdminRouter {
             $this->redirect('login');
         }
 
+        // A PREVIEW OPENED WITH NO PASS. Where the installation declares its hosts
+        // (previewHosts.php), a project's own host sends here whoever opens a page of it in
+        // a tab and carries no pass. Nobody signed in gets the sign-in page at this very
+        // address, which the page then asks again (login.js); somebody signed in goes back
+        // with a ticket, or gets the previews' own 404 (openPreview()). On one address no
+        // page has this name.
+        if ($this->page === 'open' && qs_hosts() !== null) {
+            if ($this->isAuthenticated()) {
+                $this->openPreview();
+            }
+            $this->page = 'login';
+            $this->comesBack = true;
+        }
+
         // Check authentication for protected pages
         if (!in_array($this->page, ['login', 'register', 'setup']) && !$this->isAuthenticated()) {
             $this->redirect('login');
@@ -799,6 +813,104 @@ class AdminRouter {
         // Load the appropriate template
         $this->render();
     }
+
+    /** Whether the sign-in page is drawn at another address than its own, to be asked again once signed in (comesBack()). */
+    private bool $comesBack = false;
+
+    /**
+     * Whether a sign-in on this page leads back to the address the page is at, rather than to the
+     * Dashboard: somebody not signed in followed a link to a preview (dispatch()).
+     */
+    public function comesBack(): bool {
+        return $this->comesBack;
+    }
+
+    /**
+     * The panel's half of the way to a page of a project on its own host, for somebody signed in:
+     * a ticket (previewPass.php), taken there in the address asked for. The host spends it, gives the browser a pass
+     * and shows the page, with nothing to see of the way.
+     *
+     *   GET /admin/open?project=<the host's name for it>&by=<the asking browser's digest>&to=<the path and query asked there>
+     *
+     * The digest is the project's host's, for the browser that began the way (qs_ask_begin()): the ticket serves in that one alone.
+     * Asked with none, by a link somebody kept, the way begins at the project's host. The ticket is the first thing of the
+     * query it goes back in, so that nothing asked for by the address stands before it.
+     *
+     * A project that is not among theirs gets the previews' gate's own 404, the same whether a
+     * project has the name or none does. Both values come in an address anybody can write: the
+     * project is compared with their list, and `to` is kept only when it is an address of that
+     * project, then composed against the project's own host. A frame, a picture or a script of
+     * another page gets no ticket, where the browser says what it asks for.
+     *
+     * A browser that keeps no cookie of the project's host would come back here without end: the
+     * same page asked a third time in a few seconds is answered by a page of the panel that says so.
+     */
+    private function openPreview(): never {
+        require_once SECURE_FOLDER_PATH . '/src/functions/surfaceB.php';
+        require_once SECURE_FOLDER_PATH . '/src/functions/previewPass.php';
+        $project = $_GET['project'] ?? null;
+        if (!in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET', 'HEAD'], true)
+            || ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') !== 'document'
+            || !is_string($project)
+            || !in_array($project, qs_caller_projects()['projects'], true)
+            || !qs_project_has_host($project)) {
+            qs_sb_deny(404, 'This site is not available.');
+        }
+
+        $space = PUBLIC_FOLDER_SPACE === '' ? '' : '/' . PUBLIC_FOLDER_SPACE;
+        $home  = $space . '/p/' . $project;
+        [$path, $query] = array_pad(explode('?', qs_site_path($_GET['to'] ?? null) ?? '', 2), 2, '');
+        // An address of this project, in the characters a browser sends, and with no part a browser would step out of it by
+        // (`..`, a dot written %2e too, a backslash read as a slash): anything else leads to its first page.
+        if (preg_match('#^' . preg_quote($home, '#') . '(?:/[^\x00-\x20\x7f\#\\\\]*)?\z#', $path) !== 1 || preg_match('#/(?:\.|%2e){1,2}(?:/|\z)#i', $path) === 1
+            || preg_match('/[\x00-\x20\x7f\#]/', $query) === 1) {
+            [$path, $query] = [$home . '/', ''];
+        }
+
+        // A ticket is a file in tmp/: one the server closed to PHP is said as such, and by nothing below, which speaks of the browser.
+        require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+        qs_data_folders_stop_panel(QS_FATAL_SHAPE_HTML, 'tmp');
+
+        $browser = $_GET['by'] ?? null;
+        if (!is_string($browser) || preg_match('/^[0-9a-f]{64}\z/', $browser) !== 1) {
+            header('Cache-Control: no-store');
+            header('Referrer-Policy: no-referrer');
+            header('Location: ' . qs_project_origin($project) . $path . ($query === '' ? '' : '?' . $query), true, 302);
+            exit;
+        }
+
+        // How many times in a row this browser came for this page: a name and a number, kept a few seconds.
+        $page  = substr(hash('sha256', $project . "\n" . $path . '?' . $query), 0, 16);
+        $kept  = $_COOKIE[self::OPENED_COOKIE] ?? null;
+        $times = is_string($kept) && preg_match('/^' . $page . '\.([1-9])\z/', $kept, $seen) === 1 ? (int) $seen[1] + 1 : 1;
+        $again = $times < self::OPENED_TIMES;
+        $ticket = $again ? qs_ticket_make(\QuickSite\Caller::current(), $project, 'tab', $browser) : null;
+        // A time the browser was sent there, and no other: one with no ticket to give says nothing of its cookies.
+        if (!$again || $ticket !== null) {
+            header('Set-Cookie: ' . self::OPENED_COOKIE . '=' . ($again ? "$page.$times" : '') . '; Max-Age=' . ($again ? self::OPENED_SECONDS : 0)
+                . '; Path=' . $space . '/admin; HttpOnly; SameSite=Lax' . (qs_request_is_https() ? '; Secure' : ''), false);
+        }
+        if (!$again) {
+            $this->page = 'open';
+            $this->render();
+            exit;
+        }
+        if ($ticket === null) {
+            // PHP's error log says why it could not be kept.
+            require_once SECURE_FOLDER_PATH . '/src/functions/errorHygiene.php';
+            qs_fatal_respond(QS_FATAL_SHAPE_HTML, 'preview', 'A preview\'s reader could not be kept in <secure>/' . QS_PASS_FOLDER . '.', __FILE__, __LINE__);
+            exit;
+        }
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . qs_project_origin($project) . $path . '?_qs_ticket=' . $ticket . ($query === '' ? '' : '&' . $query), true, 302);
+        exit;
+    }
+
+    /** openPreview()'s count: its cookie, how long it is kept, and the time that is one too many. */
+    private const OPENED_COOKIE = 'qs_open';
+    private const OPENED_SECONDS = 15;
+    private const OPENED_TIMES = 3;
 
     /**
      * The routes page (dispatch() says when): its own document, outside the

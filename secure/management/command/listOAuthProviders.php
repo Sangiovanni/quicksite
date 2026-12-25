@@ -26,7 +26,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthStateStore.php';  // _oauthIsHttps
-require_once SECURE_FOLDER_PATH . '/src/functions/requestRuntime.php';  // qs_request_host
+require_once SECURE_FOLDER_PATH . '/src/functions/previewHosts.php';    // qs_site_origin
 require_once SECURE_FOLDER_PATH . '/src/functions/renderBootstrap.php'; // qs_render_public_base
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_caller_may_set_oauth_keys
 
@@ -61,8 +61,8 @@ function __command_listOAuthProviders(array $params = [], array $urlParams = [])
             $usedBy[$r['provider']][] = $r['route'];
         }
     }
-    $previewBase = (_oauthIsHttps() ? 'https' : 'http') . '://' . qs_request_host()
-        . rtrim(qs_render_public_base(), '/');
+    // The project's own host where the installation declares its hosts: this command runs on the panel's.
+    $previewBase = qs_site_origin() . rtrim(qs_render_public_base(), '/');
 
     $providers = [];
     foreach (qs_oauth_providers() as $id => $entry) {

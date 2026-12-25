@@ -314,23 +314,55 @@ if (!function_exists('qs_account_door_operation')) {
     /**
      * Any other name: what the user interface answers the operation, once checked, with the cookies it asks for, Retry-After from its retry_after, and the challenge HTTP requires with a 401. An implementation with no operation at all answers as for a name nobody answers.
      *
+     * Where the installation declares its hosts, an answer that takes back
+     * a cookie of somebody the engine had recognized, or puts another value
+     * in it, ends their passes to the previews too (previewPass.php): it is
+     * how a sign-out and a password change, of any name, are told here,
+     * since the door knows none of the operations. The same value sent
+     * again, for a longer time, ends nothing. One that fails half way may
+     * have ended their session already, and says nothing of it: it ends
+     * their passes too, and is then the fault it is. A pass ended for
+     * nothing is taken again, unseen.
+     *
      * @param array<array-key, mixed> $fields
      */
     function qs_account_door_operation(\QuickSite\Caller $caller, string $name, #[\SensitiveParameter] array $fields): never
     {
         // identify()'s cookies went out as the user interface was asked: the operation's follow them.
         $sent = count($caller->people->cookies($caller->userRequest));
-        $answer = $caller->people->operation($name, $fields, $caller->userId, $caller->userRequest);
+        try {
+            $answer = $caller->people->operation($name, $fields, $caller->userId, $caller->userRequest);
+        } catch (\Throwable $fault) {
+            qs_account_door_ends_previews($caller);
+            throw $fault;
+        }
         if ($answer === null) {
             qs_account_door_unknown();
         }
-        foreach (array_slice($caller->people->cookies($caller->userRequest), $sent) as $cookie) {
+        $asked = array_slice($caller->people->cookies($caller->userRequest), $sent);
+        foreach ($asked as $cookie) {
             header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
+        }
+        $held = $caller->userRequest->cookies;
+        $gone = array_filter($asked, static fn (array $cookie): bool => $cookie['max_age'] === 0 || (isset($held[$cookie['name']]) && $held[$cookie['name']] !== $cookie['value']));
+        if ($gone !== []) {
+            qs_account_door_ends_previews($caller);
         }
         if (isset($answer['retry_after'])) {
             header('Retry-After: ' . $answer['retry_after']);
         }
         qs_account_door_answer($answer['status'], $answer['code'], $answer['message'], $answer['data'] ?? [], $answer['errors'] ?? []);
+    }
+}
+
+if (!function_exists('qs_account_door_ends_previews')) {
+    /** End the passes to the previews of somebody the engine had recognized, where the installation declares its hosts (previewPass.php). */
+    function qs_account_door_ends_previews(\QuickSite\Caller $caller): void
+    {
+        if ($caller->userId !== null && qs_hosts() !== null) {
+            require_once __DIR__ . '/previewPass.php';
+            qs_passes_end($caller->userId);
+        }
     }
 }
 

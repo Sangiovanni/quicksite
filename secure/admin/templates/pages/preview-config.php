@@ -142,6 +142,11 @@ window.PreviewConfig = {
     // '/p/<id>' view. buildUrl() must use THIS (not baseUrl) or picking a page in the
     // toolbar silently navigates the iframe out of the project being edited.
     previewBase: <?= qs_inline_script_json($router->projectSiteBase($__previewProject)) ?>,
+<?php if (qs_hosts() !== null): ?>
+    // Its pages have a host of their own, which the browser reads by a pass (core/preview-pass.js): whether the project's
+    // ID can be that host's name. When it cannot, they are shown to nobody.
+    previewHost: <?= qs_inline_script_json(qs_project_has_host((string) $__previewProject)) ?>,
+<?php endif; ?>
     adminUrl: <?= qs_inline_script_json($router->url('')) ?>,
     currentProject: <?= qs_inline_script_json($__previewProject) ?>,
     // The servers that are the site itself: an address on one of them is not outside (QSAddress.outside()).
@@ -194,6 +199,10 @@ window.PreviewConfig = {
 <!-- Preview JavaScript Modules (load order matters) -->
 <!-- The one channel to the page the frame shows (EditorBridge): before every script that sends, asks or hears through it -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/editor-bridge.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/editor-bridge.js') ?>"></script>
+<?php if (qs_hosts() !== null): ?>
+<!-- What lets the browser read the project's pages on their own host (PreviewPass): the bridge asks it before each address of the frame -->
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/preview-pass.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/preview-pass.js') ?>"></script>
+<?php endif; ?>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-state.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-state.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-navigation.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-navigation.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-style-theme.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-style-theme.js') ?>"></script>

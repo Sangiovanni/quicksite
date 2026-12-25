@@ -1444,7 +1444,40 @@
             "title": "Page Not Found",
             "message": "The page you're looking for doesn't exist.",
             "backToDashboard": "Back to Dashboard"
+        },
+        "previewCookie": {
+            "title": "This browser does not keep the preview's cookie",
+            "message": "This project's pages answer at an address of their own, {host}, where the browser keeps one cookie that says who you are. This one has not kept it. Allow cookies for that address, then try again.",
+            "retry": "Try again"
         }
+    },
+    "previewNotice": {
+        "address": {
+            "title": "The preview's address does not answer",
+            "message": "This project's pages answer at an address of their own, {host}, and QuickSite does not answer there. Whoever runs the server can check:",
+            "name": "that the name leads to this server;",
+            "server": "that the web server answers this name from the same folder as the panel;",
+            "certificate": "that its certificate covers this name, when the address starts with https.",
+            "check": "This address, opened in a new tab, shows what is wrong, or an empty page when all is well:"
+        },
+        "browser": {
+            "title": "This browser does not let the preview be recognized inside the editor",
+            "message": "This project's pages answer at an address of their own, {host}, and this browser holds back the cookie that says who you are when the editor shows them. Open the page in a tab, use another browser, or allow cookies for that address and try again."
+        },
+        "id": {
+            "title": "This project's id cannot be the name of an address",
+            "message": "Here each project's pages answer at an address that starts with its id: lowercase letters, digits and hyphens, a letter first. The id {id} is not written so, and its pages are shown to nobody. Clone the project from the Dashboard: the copy gets an id that can."
+        },
+        "notYours": {
+            "title": "This project is not among yours any more",
+            "message": "You were taken out of it, or it was deleted. Choose another project at the top of the panel."
+        },
+        "refused": {
+            "title": "The preview cannot be opened",
+            "message": "The server did not recognize you at the address of this project's pages. Try again; if it says so once more, its error log may say why."
+        },
+        "again": "Try again",
+        "tab": "Open in a tab"
     },
     "account": {
         "title": "My account",
@@ -2626,7 +2659,7 @@
             "noConsent": "no consent",
             "keeps": "keeps: {retention}",
             "storedAs": "stored as {key}",
-            "storedAsTitle": "Every project on this host shares one browser-storage origin, so qs.js prefixes each key with the project id. This is the name you will find in the browser’s developer tools."
+            "storedAsTitle": "Projects served at one address share one browser-storage origin, so qs.js prefixes each key with the project id. This is the name you will find in the browser’s developer tools."
         },
         "keyDialog": {
             "setBy": "Set by",
@@ -2637,7 +2670,7 @@
             "titleDeclare": "Declare \"{id}\"",
             "keyName": "Key name",
             "keyPlaceholder": "key name, e.g. cartSession",
-            "prefixTitle": "Added automatically. Every project on this host shares one browser-storage origin, so qs.js prefixes each key with the project id. You do not type this part, and the registry does not store it.",
+            "prefixTitle": "Added automatically. Projects served at one address share one browser-storage origin, so qs.js prefixes each key with the project id. You do not type this part, and the registry does not store it.",
             "keyHint": {
                 "prefixed": "The storage key as written in code. No spaces. The greyed prefix is added by qs.js and is what you will find in devtools; you type only the part after it, and only that part is stored here. The value is provided by the visitor at runtime — never stored here.",
                 "cookie": "QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. Enter that exact name. No spaces. The value comes from the visitor at runtime and is never stored here.",
@@ -5503,7 +5536,7 @@
             "otherScopeHint": "Declared for {scope}, but this uses {here}: it finds only what was stored in {here}.",
             "cookie": "(declared as a cookie)",
             "cookieHint": "Declared as a cookie. This uses local or session storage, so it never sees the cookie.",
-            "prefixTitle": "Added automatically. Every project on this host shares one browser-storage origin, so qs.js prefixes each key with the project id. You do not pick this part, and it is not stored."
+            "prefixTitle": "Added automatically. Projects served at one address share one browser-storage origin, so qs.js prefixes each key with the project id. You do not pick this part, and it is not stored."
         },
         "pagedNavigator": {
             "label": "Paged navigator (numbered)",
@@ -5886,6 +5919,7 @@
             "specIdMissing": "Missing spec ID",
             "specNotFound": "Spec not found: {id}",
             "methodNotAllowed": "Method not allowed",
+            "previewTicketFailed": "The preview cannot be opened: the server could not keep who reads it. Its error log says why.",
             "bodyUnread": "The request did not arrive whole, so nothing was done. Try again.",
             "workflowIdMissing": "Missing workflowId",
             "paramsNotObject": "params must be an object of parameters",

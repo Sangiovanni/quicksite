@@ -4632,7 +4632,8 @@ kbd {
 
 /* What the frame holds takes its corners, as the frame no longer clips */
 .preview-container--device .preview-iframe,
-.preview-container--device .preview-loading {
+.preview-container--device .preview-loading,
+.preview-container--device .preview-notice {
     border-radius: inherit;
 }
 
@@ -4842,6 +4843,45 @@ kbd {
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+/* Why no page can be shown, in the frame's place: it scrolls where the frame is smaller than it */
+.preview-notice {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    padding: var(--space-lg);
+    overflow: auto;
+    background: var(--admin-bg-secondary);
+    color: var(--admin-text);
+}
+
+/* Its buttons' own class says how they are drawn, hidden or not */
+.preview-notice[hidden],
+.preview-notice [hidden] {
+    display: none;
+}
+
+/* Auto margins centre it, and leave its start in reach when it is taller than the frame */
+.preview-notice__box {
+    width: min(36rem, 100%);
+    margin: auto;
+    overflow-wrap: anywhere;
+}
+
+.preview-notice__box p,
+.preview-notice__box ul {
+    margin: 0 0 var(--space-md);
+}
+
+.preview-notice__box ul {
+    padding-left: var(--space-lg);
+}
+
+.preview-notice__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
 }
 
 .preview-loading__spinner {

@@ -167,11 +167,12 @@
         <div class="preview-frame-wrapper" id="preview-frame-wrapper">
             <!-- The page shown runs its scripts at its own origin, and never sends the whole tab elsewhere: the tokens
                  IframeSandbox refuses to an author's own frames (NEVER_ALLOWED) are none of these. -->
+<?php // On a host of the project's own, core/editor-bridge.js sends the frame there once the browser holds a pass: its address waits beside it. ?>
             <iframe
                 id="preview-iframe"
                 class="preview-iframe"
                 sandbox="allow-scripts allow-same-origin allow-forms"
-                src="<?= $siteUrl ?>"
+                <?= qs_hosts() === null ? 'src' : 'data-src' ?>="<?= $siteUrl ?>"
                 title="<?= adminAttr(__admin('preview.iframeTitle')) ?>"
             ></iframe>
             
@@ -180,6 +181,7 @@
                 <div class="preview-loading__spinner"></div>
                 <span><?= adminEscape(__admin('common.loading')) ?></span>
             </div>
+<?php if (qs_hosts() !== null) { include __DIR__ . '/frame-notice.php'; } ?>
 
             <!-- The frame's handles, shown with the bar: its right edge, its bottom edge and its corner -->
             <div class="preview-frame-handle preview-frame-handle--right" data-edge="right" title="<?= adminAttr(__admin('preview.frameDragWidth')) ?>"></div>

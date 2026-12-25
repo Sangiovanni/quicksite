@@ -69,7 +69,7 @@ $baseUrl = rtrim(BASE_URL, '/');
                     <label class="sitemap-generator__label" for="sitemap-base-url"><?= adminEscape(__admin('sitemapPage.baseUrl')) ?></label>
                     <div class="sitemap-generator__row">
                         <input type="url" class="admin-input sitemap-generator__input" id="sitemap-base-url"
-                               value="<?= htmlspecialchars(rtrim(BASE_URL, '/')) ?>"
+                               value="<?= htmlspecialchars(qs_hosts() === null ? rtrim(BASE_URL, '/') : $router->projectSiteBase()) ?>"
                                placeholder="https://example.com" />
                     </div>
                 </div>

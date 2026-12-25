@@ -103,7 +103,7 @@ Give a new tool its section in this file.
 
 ### What it does
 
-It sweeps two stores, each by its own rule.
+It sweeps three stores, each by its own rule.
 
 **The panel's sessions.** With the shipped example of the user interface, every
 sign-in leaves a small session file in `secure/data/user-examples/sessions/`. A
@@ -120,6 +120,11 @@ keeps its own sessions: the sweep reads and touches nothing of them, and says so
 
 **The visitors' sessions** of the sites previewed on the installation, in
 `secure/tmp/visitor-sessions/`: a file not written for thirty days goes.
+
+**The passes to the previews**, on an installation that declares its hosts
+(`secure/management/config/hosts.php`), in `secure/tmp/preview-passes/`: a pass past its
+end goes, a ticket past its minute, and what a stopped request left half written. QuickSite
+also does this by itself, for one ticket spent in twenty.
 
 ### When you need it
 
@@ -160,6 +165,8 @@ QuickSite session sweep (dry run)
              would remove 3 (past a limit, of an account gone, or of a generation passed)
   visitors   2 session files in <secure>/tmp/visitor-sessions
              would remove 0 (not written for 30 days)
+  previews   5 passes or tickets in <secure>/tmp/preview-passes
+             would remove 2 (past their time, or left half written)
 ```
 
 A line pair per store: how many files it holds, then how many went (or would go)
@@ -542,4 +549,6 @@ Every other store keeps itself small, so no tool prunes it:
 - **exports**: a project keeps its last five; the next export removes the oldest;
 - **backups**: each backup removes the oldest beyond the number it is told to keep
   (`max_backups`, five by default);
-- **sessions**: `session-sweep.php`, above, which a sign-in also runs now and then.
+- **sessions**: `session-sweep.php`, above, which a sign-in also runs now and then;
+- **the passes to the previews**: the same tool, whose work one ticket spent in twenty
+  does too.

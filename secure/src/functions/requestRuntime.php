@@ -35,12 +35,22 @@ if (!function_exists('qs_request_host')) {
      *      instead of the request being refused over a config mismatch, and the
      *      spoofed value never reaches any output either way.
      *
+     * WHERE THE INSTALLATION DECLARES ITS HOSTS (previewHosts.php, which its front
+     * door loads and no build carries), that file is the pin and neither stage is
+     * read: the answer is the panel's host or a project's. A list of exact names
+     * could not say a project's host, and would turn each one into the panel's.
+     *
      * PRE-INIT SAFE: touches no constants.
      *
      * @return string "host" or "host:port" — never empty, never attacker-shaped.
      */
     function qs_request_host(): string
     {
+        $declared = function_exists('qs_hosts_request_host') ? qs_hosts_request_host() : null;
+        if ($declared !== null) {
+            return $declared;
+        }
+
         $shapeOk = static function ($host): bool {
             if (!is_string($host) || $host === '' || strlen($host) > 255) {
                 return false;
@@ -301,7 +311,9 @@ if (!function_exists('qs_full_address')) {
      *
      * The scheme is qs_request_is_https()'s (a proxy's `X-Forwarded-Proto: https` counts only under
      * `QS_HTTPS_ONLY`), the host qs_request_host()'s (its shape check and `QS_TRUSTED_HOSTS`): no request
-     * header reaches the address any other way. A declared absolute address is the deployer's word and
+     * header reaches the address any other way. Where the installation declares its hosts, a command that
+     * composes a project's address runs on the panel's host, and the project's is written (qs_site_origin(),
+     * previewHosts.php, which no build carries). A declared absolute address is the deployer's word and
      * is taken whole, its scheme included.
      *
      * @param string      $sitePath    a path relative to the site's base, already encoded, no leading
@@ -324,7 +336,7 @@ if (!function_exists('qs_full_address')) {
             $norm = qs_public_base_normalize($derived !== '' ? $derived : '/');
             $base = $norm !== null ? $norm['path'] : '/';
         }
-        return (qs_request_is_https() ? 'https://' : 'http://') . qs_request_host() . $base . $sitePath;
+        return (function_exists('qs_site_origin') ? qs_site_origin() : qs_request_origin()) . $base . $sitePath;
     }
 }
 

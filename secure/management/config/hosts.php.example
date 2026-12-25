@@ -1,0 +1,89 @@
+<?php
+/**
+ * The hosts of this installation
+ *
+ * Copy this file to hosts.php to give each project's pages a host of their own,
+ * apart from the panel's. Without it the installation has one address: the
+ * panel, the commands and every project's pages answer there together.
+ *
+ * WHAT IT IS FOR
+ *   On one address, a browser takes the panel and every project's pages for one
+ *   site: a script that ran in a page could act in the panel as the person who
+ *   opened it, and read what any other project keeps in the browser. With this
+ *   file, a project's pages answer on that project's host and nowhere else, and
+ *   the panel and the commands on the panel's host and nowhere else: the browser
+ *   keeps each apart from the others, as it keeps two sites apart. Have it
+ *   wherever the people of an installation do not all trust each other as
+ *   themselves.
+ *
+ * WHAT IT NEEDS FIRST
+ *   The names. Every host below must reach this installation's public folder:
+ *     - a record for the names (a wildcard one, *.preview.example.com, holds
+ *       every project's);
+ *     - the web server answering them (Apache: ServerAlias, nginx: server_name);
+ *     - over HTTPS, a certificate that covers them. The panel and the projects
+ *       answer under one scheme: an HTTPS panel cannot show a plain HTTP page.
+ *   On your own computer, a name that ends in .localhost needs no record and no
+ *   certificate: a browser finds it by itself.
+ *
+ *   To know that a name answers, open <a project's host>/p/qs_routes_check in a
+ *   new tab (/<your URL space>/p/qs_routes_check when the installation has one):
+ *   the tab stays empty, with no warning. A tab that shows a page already goes
+ *   on showing it, since this answer holds nothing.
+ *
+ * panel
+ *   The panel's host, as a browser's address bar shows it, with its port when it
+ *   shows one, and nothing else of the address: no https://, no path. One name.
+ *   A name in letters outside ASCII is written as the browser sends it (xn--…).
+ *
+ * projects
+ *   A project's host, with one star in the place of the project's id: alone in
+ *   the first part of the name, or at that part's end, after a start of yours
+ *   (p-*.example.com), of 54 characters at most. It has the panel's port, and
+ *   the panel's own host is not one of the names it stands for.
+ *
+ *   ON ANOTHER DOMAIN THAN THE PANEL'S (*.example-preview.net), everything is
+ *   apart. This is the kind to have for people you do not know.
+ *   UNDER THE PANEL'S DOMAIN (quicksite.example.com and *.preview.example.com),
+ *   the pages are apart too, but a page can write a cookie for the domain both
+ *   share, which the panel then receives beside its own. This is for people of
+ *   your own.
+ *
+ *   A project answers there when its id can be a host's name: lowercase letters,
+ *   digits, and hyphens between them, a letter first. Every id QuickSite draws is
+ *   one. A project whose folder was named by hand otherwise is shown to nobody.
+ *
+ * pass_minutes
+ *   How long a browser may go on reading a project's pages before QuickSite asks
+ *   again who is there: a whole number from 1 to 60, 15 when the line is left
+ *   out. The asking is not seen. Somebody taken out of a project stops reading at
+ *   once whatever this says, and so does every browser of somebody who signs out
+ *   in the panel or changes their password; a session that ends in another way
+ *   (its time runs out, an account switched off by hand) stops within these
+ *   minutes, one more at most.
+ *   Nothing else is to be set. What carries a person from the panel to a project's
+ *   host serves once, within a minute, and gives the browser a pass. For each
+ *   person QuickSite keeps twenty of the first at most, and fifty passes: one for
+ *   each project in each browser, the visual editor's apart, and one that is
+ *   renewed stays until its end. One more, and the oldest goes.
+ *
+ * WHAT CHANGES FOR WHOEVER USES IT
+ *   An address of a project's page on the panel's host leads to that project's
+ *   host. A sign-in provider's return address, registered for a project's pages,
+ *   is registered again with the project's host; so is an outside API's list of
+ *   the origins it accepts.
+ *
+ * WHAT A BROKEN FILE MEANS
+ *   Every request is stopped, the panel included, and PHP's error log says which
+ *   key is wrong. A file that is there and cannot be read is never taken for no
+ *   file: that would put everything back on one address without a word. On a
+ *   Linux server the account PHP runs as must be able to read the one you made:
+ *   sudo ./setup.sh sees to it. A key this file does not name is wrong too. To go
+ *   back to one address, remove the file.
+ */
+
+return [
+    'panel'        => 'quicksite.example.com',
+    'projects'     => '*.preview.example.com',
+    'pass_minutes' => 15,
+];

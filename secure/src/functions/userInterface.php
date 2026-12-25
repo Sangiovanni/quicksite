@@ -14,6 +14,9 @@
  *                    asks what it offers the request and who calls, and sends
  *                    the cookies the answer asks for. A fault of the
  *                    implementation answers the crash answer, there and then.
+ *   qs_user_boot_by_pass()
+ *                    the same on a project's own host, where the user interface
+ *                    is never asked who calls: a pass of the engine's says it.
  *   qs_caller_id()   who calls: the user id identify() answered, or null.
  *                    Never a value a client sent.
  *   qs_user_ask()    what every question after that goes through, but the
@@ -81,8 +84,9 @@ if (!function_exists('qs_user_request')) {
      * cookies of one name, the first.
      *
      * @param string $surface api for a command and the panel's JSON endpoint, page for a panel page and a project's preview
+     * @param bool $credentials false hands over neither its cookies nor its Authorization, wherever they stand: on a project's own host both are the site's visitor's, and none of the user interface's business
      */
-    function qs_user_request(string $surface): \QuickSite\UserRequest
+    function qs_user_request(string $surface, bool $credentials = true): \QuickSite\UserRequest
     {
         $headers = [];
         foreach ($_SERVER as $key => $value) {
@@ -119,6 +123,11 @@ if (!function_exists('qs_user_request')) {
             }
         }
 
+        if (!$credentials) {
+            unset($headers['authorization'], $headers['cookie']);
+            $cookies = [];
+        }
+
         $address = $_SERVER['REMOTE_ADDR'] ?? '';
         return new \QuickSite\UserRequest($surface, qs_request_is_https(), $headers, $cookies, is_string($address) ? $address : '');
     }
@@ -153,6 +162,30 @@ if (!function_exists('qs_user_boot')) {
         }
         foreach ($caller->people->cookies($caller->userRequest) as $cookie) {
             header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
+        }
+    }
+}
+
+if (!function_exists('qs_user_boot_by_pass')) {
+    /**
+     * As qs_user_boot(), for a request at a project's own host: finds the implementation and checks it, asks what it offers the request, then takes the caller from the pass the request carries (QuickSite\Caller::fromPass()).
+     *
+     * The user interface is not asked who calls there: its session is a
+     * cookie of the panel's host, and it could write none on this one that
+     * would mean anything. It is handed neither the request's cookies nor its
+     * Authorization, which are the site's own there, and no cookie of its is
+     * written.
+     *
+     * @param \Closure(): (string|null) $holder the user id of the request's pass, or null
+     * @param string $crashShape the shape of the entry's crash answer, one of the QS_FATAL_SHAPE_* constants
+     */
+    function qs_user_boot_by_pass(\Closure $holder, string $crashShape): void
+    {
+        qs_user_crash_shape($crashShape);
+        try {
+            \QuickSite\Caller::fromPass(qs_people(), qs_user_request('page', false), $holder);
+        } catch (\Throwable $fault) {
+            qs_user_crash($fault, $crashShape);
         }
     }
 }

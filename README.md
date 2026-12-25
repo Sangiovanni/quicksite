@@ -503,8 +503,8 @@ Open `http://localhost:8000/admin/`. Clean URLs (`/about`, `/en/contact`) won't 
 ### Putting a project on its own domain
 
 **A project goes to production as a build.** One install can hold any number of
-projects, each edited and previewed at `/p/<projectId>/` on the install's own
-hostname for as long as it exists. When a site is ready for the public you
+projects, each edited and previewed at `/p/<projectId>/` on the install itself
+for as long as it exists. When a site is ready for the public you
 **build** it (the `build` command, or **Builds** in the admin panel), download
 it, and put that build on its own domain, with its own web root and its own
 vhost. The `README.txt` inside the archive says how, for Apache and for nginx.
@@ -515,10 +515,27 @@ exactly one site, with resolvers, param routes, server-side auth and
 `serverFetch` all working as they did in development. What it removes is the
 work of re-reading the page structure on every request, not what the site can do.
 
-> **Who should share an installation.** Every project's preview is served from
-> the installation's own host, at `/p/<projectId>/`, so a project's scripts run
-> on the same origin as every other project's pages and as the admin panel.
-> Share an installation only among people who trust each other.
+> **Who should share an installation.** As installed, QuickSite has one address:
+> every project's preview is served from the installation's own host, at
+> `/p/<projectId>/`, so a project's scripts run on the same origin as every other
+> project's pages and as the admin panel. Share such an installation only among
+> people who trust each other.
+>
+> Each project's preview can have a host of its own instead, which the browser
+> keeps apart from the panel and from the other projects. Copy
+> `secure/management/config/hosts.php.example` to `hosts.php` and write your names
+> in it; the file says what they need first (a record, your web server, a
+> certificate). There are two kinds:
+>
+> - **On another domain than the panel's** (`quicksite.example.com` and
+>   `*.example-preview.net`), everything is apart: for people you do not know.
+> - **On names under the panel's domain** (`quicksite.example.com` and
+>   `*.preview.example.com`), the pages are apart, but one can still write a
+>   cookie that the panel receives: for people of your own. On your own computer,
+>   names that end in `.localhost` need no record and no certificate.
+>
+> Your web server answers the files of the web root on every one of these hosts.
+> If you keep a site of your own there, give it a virtual host of its own.
 
 > **Why the install does not serve production directly.** Pointing a domain at
 > the install and declaring which project it serves would put uncompiled pages on
@@ -537,7 +554,8 @@ Three per-vhost variables remain on the authoring install, and none picks a
 project. `QS_PUBLIC_BASE_URL` declares the public base your `sitemap.txt` is
 generated against — a sitemap has to name the URL the built site will live at,
 which the authoring install cannot work out from the request in front of it.
-`QS_TRUSTED_HOSTS` optionally pins the Host header. `QS_HTTPS_ONLY` declares the
+`QS_TRUSTED_HOSTS` optionally pins the Host header (an install with a `hosts.php`
+does not read it: that file says its hosts). `QS_HTTPS_ONLY` declares the
 install served over HTTPS only (below). Complete vhosts for both servers are in
 `secure/deploy/apache-vhosts.conf.example` and
 `secure/deploy/nginx-vhosts.conf.example`.
@@ -605,7 +623,9 @@ The account files are **not** created then, because they have no subject yet:
 
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you
-choose, and you can edit or delete it by hand at any time.
+choose, and you can edit or delete it by hand at any time. `hosts.php` is never
+created automatically either: with no file, the installation has one address
+(*Who should share an installation*, above).
 
 Nor are the two files that settle accounts and roles: with none, the shipped
 settings apply. Write one to change something, with only the keys you change:
@@ -678,7 +698,7 @@ own.
 **What it never touches.** Your own files are not in the repository, so an update
 has nothing to overwrite them with: everything under
 `secure/management/config/` that is yours rather than shipped (`cors.php`,
-`environment.php`, `quota.php`, `console.php`,
+`environment.php`, `hosts.php`, `quota.php`, `console.php`,
 `embed-security.php`, `import-policy.php`), `secure/user/` (your settings of the shipped
 implementation of the user interface, `accounts.php` and `roles.php`, and your
 own implementation when you have one), the accounts, the

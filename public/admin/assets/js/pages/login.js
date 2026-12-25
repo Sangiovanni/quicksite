@@ -2,7 +2,8 @@
  * Sign-in page: sends the username and the password to the account door (signIn) and shows its answer in place.
  *
  * A success has set the session's cookie: the browser forgets the username it kept for this sign-in and goes to the
- * dashboard. A refusal shows the door's sentence (QuickSiteAPI.doorSays) in the page's alert, keeps the username and
+ * dashboard, or asks this address again when somebody was sent here on their way to a preview (`data-comes-back` on the
+ * form: AdminRouter::comesBack()). A refusal shows the door's sentence (QuickSiteAPI.doorSays) in the page's alert, keeps the username and
  * empties the password.
  *
  * The username a registration or the first run just assigned (QuickSiteAPI.assignedLogin) is shown in the page's
@@ -106,7 +107,11 @@
                 var envelope = (result && result.data) || {};
                 if (result && result.ok && envelope.code === 'account.signed_in') {
                     window.QuickSiteAPI.assignedLogin.forget();
-                    window.location.href = window.QUICKSITE_CONFIG.adminBase + '/dashboard';
+                    if (form.hasAttribute('data-comes-back')) {
+                        window.location.reload();
+                    } else {
+                        window.location.href = window.QUICKSITE_CONFIG.adminBase + '/dashboard';
+                    }
                     return;
                 }
                 refused(window.QuickSiteAPI.doorSays(result));

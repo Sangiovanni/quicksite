@@ -370,6 +370,10 @@
     // The base the preview iframe navigates under: the edited project's own
     // '/p/<id>' view (surface B).
     const previewBase = PreviewConfig.previewBase || PreviewConfig.baseUrl;
+    // Where that view has a host of its own, what lets the browser read it; null on one address, where the session does.
+    const pass = window.PreviewPass || null;
+    if (pass) pass.start({ project: PreviewConfig.currentProject, base: previewBase, hasHost: PreviewConfig.previewHost });
+    const frameNotice = document.getElementById('preview-notice');
     // Both follow a run that changes the project's languages (rebuildLanguageList()).
     let multilingual = PreviewConfig.multilingual;
     let defaultLang = PreviewConfig.defaultLang;
@@ -1500,6 +1504,7 @@
     // ==================== Loading ====================
     
     function showLoading() {
+        if (frameNotice) frameNotice.hidden = true;
         loading.classList.add('preview-loading--visible');
     }
     
@@ -1515,6 +1520,29 @@
     
     // ==================== Navigation ====================
     
+    /**
+     * Why no page can be shown, in the frame's place (preview/frame-notice.php, there where the site has a host of its own).
+     * why: as EditorBridge's host.blocked gives it; said: the server's own sentence, or ''. A session that has ended goes to
+     * the sign-in page, as any request of the panel's does.
+     */
+    function showFrameNotice(why, said) {
+        if (why === 'signedOut') {
+            window.location.href = window.QUICKSITE_CONFIG.adminBase + '/login';
+            return;
+        }
+        pageShown();
+        frameNotice.querySelectorAll('[data-why]').forEach(part => {
+            part.hidden = !part.dataset.why.split(' ').includes(why);
+        });
+        const sentence = document.getElementById('preview-notice-said');
+        sentence.textContent = said || sentence.dataset.otherwise;
+        // The page's own address, without what only the editor's frame asks for
+        document.getElementById('preview-notice-tab').href = buildUrl(currentEditType, currentEditName).split('?')[0];
+        frameNotice.hidden = false;
+    }
+
+    if (frameNotice) document.getElementById('preview-notice-again').addEventListener('click', () => reloadPreview());
+
     function reloadPreview() {
         showLoading();
         startLoadingTimeout();
@@ -6522,9 +6550,13 @@
             if (previewPanel) previewPanel.style.display = 'block';
             if (previewTitle) previewTitle.textContent = componentName;
             
-            // Reuse the server-side component renderer (same as main editor preview)
-            // `_look`: it is looked at, and nothing in it is selected.
-            previewFrame.src = (PreviewConfig.previewBase || PreviewConfig.baseUrl) + '/?_component=' + encodeURIComponent(componentName) + '&_editor=1&_look=1';
+            // Reuse the server-side component renderer (same as main editor preview), by the same pass; without one, the
+            // editor's own frame says why. `_look`: it is looked at, and nothing in it is selected.
+            const show = () => {
+                previewFrame.src = previewBase + '/?_component=' + encodeURIComponent(componentName) + '&_editor=1&_look=1';
+            };
+            if (pass) pass.ready().then(show, () => {});
+            else show();
         }
         
         function renderComponentVars(comp) {
@@ -11356,7 +11388,13 @@
         tooManySaves: (limit) => {
             showToast(QSPanelWords.t('preview.tooManyPageSaves', { count: limit }), 'warning');
             reloadPreview();
-        }
+        },
+        pass: pass,
+        waits: () => {
+            showLoading();
+            startLoadingTimeout();
+        },
+        blocked: showFrameNotice
     });
     
     // Check for deep-link target from URL parameter (e.g., ?target=page-home)

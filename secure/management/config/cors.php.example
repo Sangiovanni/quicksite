@@ -6,10 +6,11 @@
  * a setting, copy it to cors.php and edit the copy: cors.php then replaces this
  * file whole, and an update never touches it.
  *
- * Cross-origin access to /management. Same-origin calls, the admin panel's and
- * those of any page served by this installation, never consult this list: they
- * are recognised as same-origin and allowed before it is read. It governs OTHER
- * sites calling this API from a browser.
+ * Cross-origin access to /management. Same-origin calls, those of the admin
+ * panel's own pages, never consult this list: they are recognised as
+ * same-origin and allowed before it is read. It governs OTHER sites calling
+ * this API from a browser. A project's page is one of those where it has a host
+ * of its own (hosts.php), and none has to be listed: it calls nothing here.
  *
  * 'allowed_origins' ships EMPTY on purpose: name the origins you actually
  * serve, 'https://app.example.com', one per entry. A '*' entry is honoured if

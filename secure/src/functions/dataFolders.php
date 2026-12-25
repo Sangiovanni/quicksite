@@ -265,16 +265,23 @@ function qs_data_folders_sentence(array $names): string
 /**
  * The panel's own surfaces, once somebody is recognized: a page or an arm that looks for
  * the caller's projects ends here with a 500 when projects/ cannot be searched, instead of
- * showing somebody who has none. Any other closed folder is noted for the log.
+ * showing somebody who has none; one that also has to write in another folder names it, and
+ * ends here when that one is closed. Any other closed folder is noted for the log.
  *
- * @param string $shape QS_FATAL_SHAPE_HTML for a page, QS_FATAL_SHAPE_ERROR for /admin/api
+ * @param string $shape     QS_FATAL_SHAPE_HTML for a page, QS_FATAL_SHAPE_ERROR for /admin/api
+ * @param string ...$writes the folders it writes in, as QS_ASKED_DATA_FOLDERS names them
  */
-function qs_data_folders_stop_panel(string $shape): void
+function qs_data_folders_stop_panel(string $shape, string ...$writes): void
 {
-    if (!in_array('projects', qs_data_folders_closed(), true) || qs_data_folder_is_open('projects', false) || !qs_data_folders_refuse()) {
+    $closed = qs_data_folders_closed();
+    $needed = array_values(array_intersect($closed, $writes));
+    if (in_array('projects', $closed, true) && !in_array('projects', $needed, true) && !qs_data_folder_is_open('projects', false)) {
+        $needed[] = 'projects';
+    }
+    if ($needed === [] || !qs_data_folders_refuse()) {
         return;
     }
-    $sentence = qs_data_folders_sentence([qs_data_folder_name('projects')]);
+    $sentence = qs_data_folders_sentence(array_map('qs_data_folder_name', $needed));
     http_response_code(500);
     header('Cache-Control: no-store');
     if ($shape === QS_FATAL_SHAPE_HTML) {

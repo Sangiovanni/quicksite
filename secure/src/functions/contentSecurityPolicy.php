@@ -80,8 +80,11 @@ if (!function_exists('qs_content_security_policy')) {
      * @param string|null $projectPath The project being served. Defaults to
      *                                 PROJECT_PATH. A built site's project IS
      *                                 its secure root, so the two agree there.
+     * @param string $ancestors        Who may show the page in a frame: the
+     *                                 page's own origin, and a preview on a host
+     *                                 of its own names the panel's beside it.
      */
-    function qs_content_security_policy(?string $projectPath = null): string
+    function qs_content_security_policy(?string $projectPath = null, string $ancestors = "'self'"): string
     {
         // 'self' plus whatever this project registered. Empty is normal: a
         // project with no APIs gets a valid policy with a bare 'self'.
@@ -113,17 +116,19 @@ if (!function_exists('qs_content_security_policy')) {
             // contradict the header sitting beside it, and tightening a
             // deployed site's embeddability is a decision for whoever deploys
             // it, not a side effect of adding a policy. The two agree instead.
-            "frame-ancestors 'self'",
+            // A preview on a host of its own sends no X-Frame-Options, which
+            // can name no other origin: there this directive says it alone.
+            "frame-ancestors {$ancestors}",
         ]);
     }
 }
 
 if (!function_exists('qs_send_content_security_policy')) {
     /** Send it, if nothing has flushed yet. */
-    function qs_send_content_security_policy(?string $projectPath = null): void
+    function qs_send_content_security_policy(?string $projectPath = null, string $ancestors = "'self'"): void
     {
         if (!headers_sent()) {
-            header('Content-Security-Policy: ' . qs_content_security_policy($projectPath));
+            header('Content-Security-Policy: ' . qs_content_security_policy($projectPath, $ancestors));
         }
     }
 }

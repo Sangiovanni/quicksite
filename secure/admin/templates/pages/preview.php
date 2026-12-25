@@ -28,9 +28,10 @@ $languages = $isMultilingual ? qs_project_language_codes($editConfig) : [$defaul
 
 // Get site URL for iframe (start with default language) + ?_editor=1 for editor mode.
 // The project you EDIT is getCurrentProject() (the one the person selected); every project
-// previews at its own /p/<id>/ from its own folder. A PRIVATE project's iframe is a plain
-// browser navigation with no headers of its own; it authenticates on the session cookie,
-// which the browser sends because surface B shares this origin.
+// previews at its own /p/<id>/ from its own folder. The iframe is a plain browser navigation
+// with no headers of its own. On one address it is recognized by the session cookie, which the
+// browser sends because surface B shares this origin; on a host of the project's own, by a pass
+// this page takes there first (core/preview-pass.js), so the frame has no address until then.
 $previewProject = $router->getCurrentProject();          // what you EDIT
 $siteUrl = $router->projectSiteBase($previewProject) . '/';
 if ($isMultilingual) {

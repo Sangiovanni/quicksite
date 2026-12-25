@@ -12,6 +12,10 @@
  * installation. (When an address to sign in elsewhere exists the router has
  * already sent the browser there.)
  *
+ * Somebody not signed in who follows a link to a preview gets this page at
+ * the address they were sent to (AdminRouter::comesBack()): the form says so,
+ * and a sign-in asks that address again.
+ *
  * The username a registration or the first run just assigned is kept by the
  * browser (QuickSiteAPI.assignedLogin), not by the server: login.js shows it in
  * the hidden note below, with the warning to save it, and pre-fills the field.
@@ -48,7 +52,7 @@ $registerOffered = qs_user_offered('register');
 
             <?php /* method="post" so a submit no script caught never puts the password in the
                      address; this page reads no post (login.js sends the fields). */ ?>
-            <form id="admin-login-form" method="post" action="">
+            <form id="admin-login-form" method="post" action=""<?= $router->comesBack() ? ' data-comes-back' : '' ?>>
                 <div class="admin-form-group">
                     <label class="admin-label admin-label--required" for="username">
                         <?= adminEscape(__admin('login.usernameLabel')) ?>

@@ -32,6 +32,7 @@
  * derived base — a config typo degrades a sitemap, it never takes a render down.
  */
 
+require_once __DIR__ . '/previewHosts.php';   // qs_project_base, qs_site_origin: a project's own host
 require_once __DIR__ . '/projectContext.php'; // qs_request_origin, and through it requestRuntime.php:
                                               // qs_public_base_normalize, qs_declared_public_base
 
@@ -58,7 +59,12 @@ if (!function_exists('qs_resolve_public_base')) {
             // Management path (the editor's fragment render, getSiteMap's
             // default): the install base + this project's /p/ mount. BASE_URL
             // ends with '/'.
+            // Where the installation declares its hosts, BASE_URL is the panel's, and a
+            // project's site is on its own host (qs_project_base()).
             $install = defined('BASE_URL') ? BASE_URL : (qs_request_origin() . '/');
+            if (defined('PROJECT_NAME') && PROJECT_NAME !== '' && defined('BASE_URL')) {
+                $install = qs_project_base((string) PROJECT_NAME) . '/';
+            }
             $project = (defined('PROJECT_NAME') && PROJECT_NAME !== '')
                 ? 'p/' . PROJECT_NAME . '/'
                 : '';
@@ -75,7 +81,7 @@ if (!function_exists('qs_resolve_public_base')) {
         $declared = qs_declared_public_base();
         if ($declared !== null) {
             return [
-                'abs'  => $declared['abs'] ?? (qs_request_origin() . $declared['path']),
+                'abs'  => $declared['abs'] ?? (qs_site_origin() . $declared['path']),
                 'path' => $norm['path'],
             ];
         }

@@ -117,19 +117,10 @@ if (!is_dir(SECURE_FOLDER_PATH)) {
 }
 
 // ============================================================================
-// HTTPS ONLY: where the deployment declares QS_HTTPS_ONLY, a request that did not
-// arrive over HTTPS is turned away before anything else runs (httpsOnly.php): a GET or
-// HEAD redirected to https, any other method refused. Every entry point passes here,
-// /p/ included, and a refused request writes nothing.
-// ============================================================================
-require_once SECURE_FOLDER_PATH . '/src/functions/httpsOnly.php';
-qs_https_only_enforce();
-
-// ============================================================================
 // THE ROUTES CHECK: does the route of this entry point answer?
 // ============================================================================
 // One fixed answer, the same on every installation and on every server, sent
-// before anything else runs and writing nothing. A GET of
+// below, before anything else runs, and writing nothing. A GET of
 //
 //     <URL space><namespace>qs_routes_check      e.g. /admin/api/qs_routes_check
 //
@@ -153,33 +144,63 @@ if (!defined('QS_ROUTES_CHECK_SEGMENT')) {
     define('QS_ROUTES_CHECK_FILE', QS_ROUTES_CHECK_SEGMENT . '.css');
     define('QS_ROUTES_CHECK_HEADER', 'X-QuickSite-Routes');
 }
-(static function (): void {
+$__qsRoutesCheck = (static function (): bool {
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     if ($method !== 'GET' && $method !== 'HEAD') {
-        return;
+        return false;
     }
     $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
     if (!is_string($path)) {
-        return;
+        return false;
     }
     $tail = '/' . QS_ROUTES_CHECK_SEGMENT;
     if (!str_ends_with($path, $tail)) {
         $tail = '/' . QS_ROUTES_CHECK_FILE;
         if (!str_ends_with($path, $tail)) {
-            return;
+            return false;
         }
     }
     // "/admin/api", with the URL space before it when there is one.
     $asked = substr($path, 0, -strlen($tail));
     $entry = dirname(str_replace('\\', '/', (string) ($_SERVER['SCRIPT_FILENAME'] ?? '')));
-    if ($asked === '' || !str_ends_with($entry, $asked)) {
-        return;
-    }
+    return $asked !== '' && str_ends_with($entry, $asked);
+})();
+
+// ============================================================================
+// THE HOSTS: does this host answer this address?
+// ============================================================================
+// Where the installation declares its hosts (management/config/hosts.php), a
+// project's pages answer on that project's own host and nowhere else, the panel,
+// the commands and the account door on the panel's host and nowhere else. Every
+// entry point passes here, before anything of the request is read or anybody
+// asked: what is refused writes nothing. With no such file, this does nothing.
+// ============================================================================
+require_once SECURE_FOLDER_PATH . '/src/functions/previewHosts.php';
+qs_hosts_bind($__qsRoutesCheck);
+
+// ============================================================================
+// HTTPS ONLY: where the deployment declares QS_HTTPS_ONLY, a request that did not
+// arrive over HTTPS is turned away before anything else runs (httpsOnly.php): a GET or
+// HEAD redirected to https, any other method refused. Every entry point passes here,
+// /p/ included, and a refused request writes nothing.
+// ============================================================================
+require_once SECURE_FOLDER_PATH . '/src/functions/httpsOnly.php';
+qs_https_only_enforce();
+
+// The routes check's answer. On a project's host it also says that the panel's
+// pages may read it: the editor asks it there, to tell a name that does not answer
+// from a browser that does not recognize its reader. It carries nothing else.
+if ($__qsRoutesCheck) {
     header(QS_ROUTES_CHECK_HEADER . ': 1');
     header('Cache-Control: no-store');
+    if (qs_at_project_host()) {
+        header('Access-Control-Allow-Origin: ' . qs_panel_origin());
+        header('Access-Control-Expose-Headers: ' . QS_ROUTES_CHECK_HEADER);
+    }
     http_response_code(204);
     exit;
-})();
+}
+unset($__qsRoutesCheck);
 
 // ============================================================================
 // SURFACE B: the /p/<projectId>/ gate
@@ -189,8 +210,9 @@ if (!defined('QS_ROUTES_CHECK_SEGMENT')) {
 // however deep a URL space nests the install — while BASE_URL is not derived until far
 // below, and the gate defines its own project-scoped BASE_URL that must win. A REFUSED
 // request writes nothing: this file holds constant definitions, one is_dir() check, the
-// HTTPS-only refusal and the routes check's answer, and none of them writes. The engine
-// writes in its data folders alone: neither the public folder nor the settings' is one.
+// hosts read and held to, the HTTPS-only refusal and the routes check's answer, and none
+// of them writes. The engine writes in its data folders alone: neither the public folder
+// nor the settings' is one.
 //
 // The guard is the ENTRY POINT, never the URL: '/management/p/<projectId>/<command>' also
 // carries a '/p/' segment, and gating on that would refuse every project-scoped API call.
@@ -265,4 +287,4 @@ require_once SECURE_FOLDER_PATH . '/src/functions/oauthStateStore.php';
 // SECURITY HEADERS - Applied to all PHP-served responses
 // ============================================================================
 header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
+qs_send_framing(); // X-Frame-Options, or on a project's host the policy that names the panel beside it

@@ -102,6 +102,9 @@ interface UserRecognition
      * The engine asks it on every request, a page's and the API's, and hands it
      * what it passes on of the request, a UserRequest: its surface, whether it
      * came over HTTPS, its headers, its cookies and the client's address.
+     * One place differs, a project's own host, where the installation declares
+     * its hosts: a pass the engine made of an earlier answer says there who
+     * reads, and this is not asked (Caller::fromPass()).
      *
      * ends_in, for someone recognized, is the seconds left before they stop
      * being recognized if no other request comes, an integer from 0, in
@@ -128,6 +131,10 @@ interface UserRecognition
 
     /**
      * Returns the public face of the people asked about whom the implementation knows, as DESCRIBE says: each one's user id and display name, once; an id it doesn't know is left out.
+     *
+     * It answers from the ids alone: on a project's own host it is asked in a
+     * request whose identify() was never asked, and somebody it leaves out
+     * there reads nothing.
      *
      * @param list<string> $userIds
      * @return list<array<string, string>>

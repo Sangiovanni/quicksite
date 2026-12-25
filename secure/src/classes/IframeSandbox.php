@@ -18,13 +18,14 @@ require_once __DIR__ . '/../functions/requestRuntime.php'; // qs_request_host() 
  *     <secure>/management/config/embed-policy.json
  *
  * It is set only by whoever deploys QuickSite and cannot be changed from the
- * panel. That is the point: the panel and every project are served from ONE
- * origin and share one localStorage namespace, so a policy a project owner or
- * admin could edit would let them grant an iframe allow-scripts +
+ * panel. That is the point: on one address the panel and every project are served
+ * from ONE origin and share one localStorage namespace, so a policy a project
+ * owner or admin could edit would let them grant an iframe allow-scripts +
  * allow-same-origin pointing back at our own origin — which switches the sandbox
  * off for a frame that can then read every project's storage and act on /admin/.
  * A per-project, panel-writable policy cannot be trusted with that, so the policy
- * is install-wide. getIframeSandbox still READS it (an agent needs to know which
+ * is install-wide, and is so too where each project has a host of its own
+ * (previewHosts.php). getIframeSandbox still READS it (an agent needs to know which
  * hosts embed cleanly); nothing writes it at runtime.
  *
  * A BUILT SITE carries a copy, bundled by build.php at <secure>/data/embed-policy.json,
@@ -189,7 +190,8 @@ class IframeSandbox
             }
             // Own-host guard: a rule for this install's own host would grant a
             // same-origin frame whatever it lists — refuse it here, and say so.
-            if ($ownHost !== null && self::matchesDomain($ownHost, $name)) {
+            // Its other hosts, where it declares them, are its own as much.
+            if (($ownHost !== null && self::matchesDomain($ownHost, $name)) || self::isDeclaredHost($name) || self::coversDeclaredHost($name)) {
                 error_log("IframeSandbox: ignoring embed-policy host '{$name}' — it names this install's own host, which cannot be granted embed permissions (same-origin escape).");
                 continue;
             }
@@ -352,7 +354,38 @@ class IframeSandbox
     private static function isOwnHost(string $hostname): bool
     {
         $own = self::ownHost();
-        return $own !== null && self::matchesDomain($hostname, $own);
+        return ($own !== null && self::matchesDomain($hostname, $own)) || self::isDeclaredHost($hostname);
+    }
+
+    /**
+     * Is this one of the hosts the installation declares (previewHosts.php), the panel's or any project's? They are its
+     * own on every page, whichever of them serves it: a frame an author points at one is treated as a relative one. A
+     * build carries no such file and declares none.
+     */
+    private static function isDeclaredHost(string $hostname): bool
+    {
+        $hosts = self::declaredHosts();
+        return $hosts !== null && (self::matchesDomain($hostname, $hosts['panel']) || qs_host_label(strtolower($hostname), $hosts['start'], $hosts['end']) !== null);
+    }
+
+    /** Is this name a domain one of those hosts is under? A policy's name stands for every name under it. */
+    private static function coversDeclaredHost(string $name): bool
+    {
+        $hosts = self::declaredHosts();
+        return $hosts !== null && (self::matchesDomain($hosts['panel'], $name) || self::matchesDomain($hosts['start'] . 'x' . $hosts['end'], $name));
+    }
+
+    /**
+     * The panel's host, and what stands before and after a project's id in its own, without their port: a policy's
+     * names never carry one.
+     *
+     * @return array{panel: string, start: string, end: string}|null
+     */
+    private static function declaredHosts(): ?array
+    {
+        $hosts = function_exists('qs_hosts') ? qs_hosts() : null;
+        $bare = static fn (string $host): string => (string) preg_replace('/:\d+\z/', '', $host);
+        return $hosts === null ? null : ['panel' => $bare($hosts['panel']), 'start' => $hosts['start'], 'end' => $bare($hosts['end'])];
     }
 
     /**

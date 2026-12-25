@@ -1444,7 +1444,40 @@
             "title": "Page non trouvée",
             "message": "La page que vous recherchez n'existe pas.",
             "backToDashboard": "Retour au tableau de bord"
+        },
+        "previewCookie": {
+            "title": "Ce navigateur ne garde pas le cookie de l'aperçu",
+            "message": "Les pages de ce projet répondent à une adresse à elles, {host}, où le navigateur garde un cookie qui dit qui vous êtes. Celui-ci ne l'a pas gardé. Autorisez les cookies pour cette adresse, puis réessayez.",
+            "retry": "Réessayer"
         }
+    },
+    "previewNotice": {
+        "address": {
+            "title": "L'adresse de l'aperçu ne répond pas",
+            "message": "Les pages de ce projet répondent à une adresse à elles, {host}, et QuickSite n'y répond pas. La personne qui gère le serveur peut vérifier\u00a0:",
+            "name": "que ce nom mène à ce serveur\u00a0;",
+            "server": "que le serveur web répond à ce nom depuis le même dossier que le panneau\u00a0;",
+            "certificate": "que son certificat couvre ce nom, quand l'adresse commence par https.",
+            "check": "Cette adresse, ouverte dans un nouvel onglet, montre ce qui ne va pas, ou une page vide quand tout va bien\u00a0:"
+        },
+        "browser": {
+            "title": "Ce navigateur ne laisse pas l'aperçu vous reconnaître dans l'éditeur",
+            "message": "Les pages de ce projet répondent à une adresse à elles, {host}, et ce navigateur retient le cookie qui dit qui vous êtes quand l'éditeur les montre. Ouvrez la page dans un onglet, prenez un autre navigateur, ou autorisez les cookies pour cette adresse et réessayez."
+        },
+        "id": {
+            "title": "L'identifiant de ce projet ne peut pas être le nom d'une adresse",
+            "message": "Ici, les pages de chaque projet répondent à une adresse qui commence par son identifiant\u00a0: des lettres minuscules, des chiffres et des traits d'union, une lettre en premier. L'identifiant {id} ne s'écrit pas ainsi, et ses pages ne sont montrées à personne. Clonez le projet depuis le tableau de bord\u00a0: la copie reçoit un identifiant qui convient."
+        },
+        "notYours": {
+            "title": "Ce projet n'est plus parmi les vôtres",
+            "message": "On vous en a retiré, ou il a été supprimé. Choisissez un autre projet en haut du panneau."
+        },
+        "refused": {
+            "title": "L'aperçu ne peut pas s'ouvrir",
+            "message": "Le serveur ne vous a pas reconnu à l'adresse des pages de ce projet. Réessayez\u00a0; s'il le dit encore, son journal d'erreurs peut dire pourquoi."
+        },
+        "again": "Réessayer",
+        "tab": "Ouvrir dans un onglet"
     },
     "account": {
         "title": "Mon compte",
@@ -2626,7 +2659,7 @@
             "noConsent": "sans consentement",
             "keeps": "durée\u00a0: {retention}",
             "storedAs": "enregistrée sous {key}",
-            "storedAsTitle": "Tous les projets de cet hôte partagent une même origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. C'est le nom que vous trouverez dans les outils de développement du navigateur."
+            "storedAsTitle": "Les projets servis à une même adresse partagent une seule origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. C'est le nom que vous trouverez dans les outils de développement du navigateur."
         },
         "keyDialog": {
             "setBy": "Défini par",
@@ -2637,7 +2670,7 @@
             "titleDeclare": "Déclarer «\u00a0{id}\u00a0»",
             "keyName": "Nom de la clé",
             "keyPlaceholder": "nom de la clé, ex.\u00a0: cartSession",
-            "prefixTitle": "Ajouté automatiquement. Tous les projets de cet hôte partagent une même origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne saisissez pas cette partie, et le registre ne l'enregistre pas.",
+            "prefixTitle": "Ajouté automatiquement. Les projets servis à une même adresse partagent une seule origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne saisissez pas cette partie, et le registre ne l'enregistre pas.",
             "keyHint": {
                 "prefixed": "La clé de stockage telle qu'elle est écrite dans le code. Sans espaces. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; vous ne saisissez que la partie qui suit, et seule cette partie est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
                 "cookie": "QuickSite n’écrit pas ce cookie. Le déclarer l’ajoute à la page Cookies du site et, sauf s’il est essentiel, demande aux visiteurs d’accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d’espaces. La valeur est fournie par le visiteur lors de l’utilisation du site et n’est jamais enregistrée ici.",
@@ -5503,7 +5536,7 @@
             "otherScopeHint": "Clé déclarée pour {scope}, mais ce réglage utilise {here}\u00a0: il ne trouve que ce qui a été stocké dans {here}.",
             "cookie": "(déclarée comme cookie)",
             "cookieHint": "Clé déclarée comme cookie. Ce réglage utilise le stockage local ou de session\u00a0: il ne voit jamais le cookie.",
-            "prefixTitle": "Préfixe ajouté automatiquement. Tous les projets de cet hôte partagent une même origine de stockage du navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne choisissez pas cette partie, et elle n'est pas stockée."
+            "prefixTitle": "Préfixe ajouté automatiquement. Les projets servis à une même adresse partagent une seule origine de stockage du navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne choisissez pas cette partie, et elle n'est pas stockée."
         },
         "pagedNavigator": {
             "label": "Pagination (numérotée)",
@@ -5886,6 +5919,7 @@
             "specIdMissing": "Identifiant de spec manquant",
             "specNotFound": "Spec introuvable\u00a0: {id}",
             "methodNotAllowed": "Méthode non autorisée",
+            "previewTicketFailed": "L'aperçu ne peut pas s'ouvrir\u00a0: le serveur n'a pas pu garder qui le lit. Son journal d'erreurs dit pourquoi.",
             "bodyUnread": "La requête n'est pas arrivée entière\u00a0: rien n'a été fait. Réessayez.",
             "workflowIdMissing": "Paramètre workflowId manquant",
             "paramsNotObject": "Le paramètre params doit être un objet de paramètres",

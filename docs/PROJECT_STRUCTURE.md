@@ -36,6 +36,7 @@ quicksite/
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
 │   │   │   │                     #   person is granted: categories, never a command by its name
 │   │   │   ├── environment.php   # production | development — SSRF/error gate (gitignored; default production)
+│   │   │   ├── hosts.php         # The panel's host and each project's, where the previews have hosts of their own — the operator writes it, no command does (gitignored; optional, ABSENT MEANS one address for all)
 │   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps; and the most answers a project's pages keep (gitignored; optional — absent: no storage ceiling or upload rate, the shipped values of the others)
 │   │   │   ├── console.php       # Is the /admin/command console offered here (optional; ABSENT MEANS OFFERED)
 │   │   │   ├── embed-security.php # Is the Embed Security page shown in the panel (optional; ABSENT MEANS SHOWN; hides a page, never the policy)
@@ -174,10 +175,13 @@ quicksite/
 │   │   │                         #     read on the server
 │   │   └── space/                #   measured per-project disk sizes
 │   ├── tmp/                      # Scratch space (gitignored)
-│   │   └── visitor-sessions/     #   the sessions of a previewed site's visitors (its Sign in
-│   │                             #   with OAuth element) — kept here, not in the shared
-│   │                             #   system path, so another application on the same
-│   │                             #   host cannot expire them
+│   │   ├── visitor-sessions/     #   the sessions of a previewed site's visitors (its Sign in
+│   │   │                         #   with OAuth element) — kept here, not in the shared
+│   │   │                         #   system path, so another application on the same
+│   │   │                         #   host cannot expire them
+│   │   └── preview-passes/       #   what tells a project's own host who reads its pages, where
+│   │                             #   the installation declares its hosts: a small file for each
+│   │                             #   ticket and each pass, never their value
 │   └── logs/                     # Command history and the security trail (gitignored)
 │       ├── p/<projectId>/        #   one bucket per project — the commands run against it
 │       ├── _global/              #   commands that target no project
@@ -232,7 +236,7 @@ The engine writes in these folders of the secure folder, and nowhere else in the
 | `secure/data/` | what the shipped user interface keeps: the accounts, the sessions, who belongs to each project |
 | `secure/logs/` | the command history and the security trail |
 | `secure/cache/` | the caches, each of which can be deleted |
-| `secure/tmp/` | scratch files: a picture being fetched, a build's lock, the sessions of a previewed site's visitors |
+| `secure/tmp/` | scratch files: a picture being fetched, a build's lock, the sessions of a previewed site's visitors, and what tells a project's own host who reads its pages |
 | `secure/snippets/custom/` | each author's own library of snippets |
 
 It also uses PHP's own temporary folder, outside the installation, for an archive being made. **Everything else is the code**, which no request changes: the engine, the settings under `secure/management/config/` and `secure/user/`, the workflows and the site templates, the shipped snippets, the public folder. On a Linux server, `setup.sh` run as root makes that a rule of the server's: the account PHP runs as owns the data folders, and reads the rest without being able to change it ([ARCHITECTURE.md](ARCHITECTURE.md) §8, *Who writes the installation*). A command that needs a data folder PHP cannot use is refused before it begins ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*).
@@ -276,7 +280,7 @@ Every file is JSON you can read as it is. To find a person's file, search `peopl
 
 The next panel page anybody signed in opens brings every person's file in line with that roster, then removes the file you made. Do the second step alone, for each of their projects, when a person's file is lost: their projects come back, not their notices, their selection, their stars nor their preferences, which no roster holds. A person's file that is wrong stops the pages of that person and nobody else's, with a line in PHP's error log that names it: remove it, then do the same.
 
-**A project's folder you put there by hand** belongs to nobody until it has a roster. Its folder's name is its id: a letter first, then letters, digits and `-`, 50 characters at most. Write its roster, then do the second step; on an installation that has had no project yet, create the folders first. An owner, and a member with the role `owner`, are enough:
+**A project's folder you put there by hand** belongs to nobody until it has a roster. Its folder's name is its id: a letter first, then letters, digits and `-`, 50 characters at most. Where the installation declares its hosts, write it in lowercase letters, with no `-` at its end: it is then a part of the project's host, and the pages of an id that cannot be one are shown to nobody ([ARCHITECTURE.md](ARCHITECTURE.md) §7). Write its roster, then do the second step; on an installation that has had no project yet, create the folders first. An owner, and a member with the role `owner`, are enough:
 
 ```json
 {

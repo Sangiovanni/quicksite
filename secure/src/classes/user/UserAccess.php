@@ -31,6 +31,10 @@ interface UserAccess
      * project commands, with none only global ones. It names only commands
      * that need a grant.
      *
+     * It answers from the user id alone, as projects() does: on a project's own
+     * host, where the installation declares its hosts, both are asked in a
+     * request whose identify() was never asked (Caller::fromPass()).
+     *
      * @param array<string, string> $commands each command's name, with its category's name
      * @return list<string>
      */
@@ -71,6 +75,8 @@ interface UserAccess
 
     /**
      * Returns every project a person belongs to, unpaged, with the one they selected, or null, as PROJECTS says: a project's name is the engine's, so the engine sorts and cuts the page.
+     *
+     * It answers from the user id alone, as allowed() does, and for the same reason.
      *
      * @return array{projects: list<string>, selected: string|null}
      */

@@ -138,7 +138,8 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/site-words.js` | `window.QSSiteWords`: the one list of a site's words (§9.20) — the languages, every language's words read under that language, and on request where the site names each key and each key's state per language (by the rule of the `translation-keys-grouped` helper). A surface reads it when it opens: one cache per page and project, a failed read keeping the last list and saying so, a read older than a write never replacing what the write put in. Every write of the site's words answered on the page, made through it or by any other script (`quicksite:command-answered`), marks it stale and announces `quicksite:translations-changed`, to the page and to the project's other tabs in this browser. Holds the engine's test of a translated attribute's key (`isAttributeKey()`, the twin of `Translator::isAttributeKey()`: Media and the editor's snippet preview read it), and the panel's one **Create** (the word typed, in the language being edited alone; never over a text any language holds; a word required), the language calls (`addLang`, `deleteLang`, `setDefaultLang`: one language to two and back, the engine carries the words), and the editing language remembered per project (`editorLanguage`, §6). Loaded in `<head>`. |
 | `js/core/srcset.js` | `window.QSSrcset`: a `srcset` read and written as the engine reads it: each file's address split by the HTML standard's rules, the same as `UrlPolicy::srcsetAddresses()` and the site runtime's copy in `qs.js`, with its descriptors; whether rows of one kind can hold a value, and the first reason they cannot; rows written back into a line, sorted by their descriptor; each row's problem; a picture's format by its extension. Draws nothing. Loaded by the visual editor: its srcset field (§8.1, *A srcset's field*) and the Workflows tool's outside pictures (§8.12). |
 | `js/core/address.js` | `window.QSAddress`: where an address leads, read as the engine reads it: an address read once into its form (empty, a fragment, absolute with its server, another scheme, starting with one `/`, relative), the same as `qs_address_form()` in `siteSources.php`; whether it leaves the site (absolute, its server not one of the site's own: the twin of `qs_address_outside()`); an attribute's address trimmed at both ends as a browser trims it. Draws nothing. Loaded by the visual editor: the Workflows tool's outside pictures (§8.12) and the route picker, which reads a saved address not starting with one `/` as one typed in full. |
-| `js/core/editor-bridge.js` | `window.EditorBridge`: the one channel between the visual editor and the page its frame shows. It sends, asks and hears, checks every message of the page before a tool sees it, and is the only script of the panel that names the frame's window (§8.5). |
+| `js/core/editor-bridge.js` | `window.EditorBridge`: the one channel between the visual editor and the page its frame shows. It sends, asks and hears, checks every message of the page before a tool sees it, and is the only script of the panel that names the frame's window. Where the project has a host of its own, it sends the frame there only once the browser holds a pass (§8.5). |
+| `js/core/preview-pass.js` | `window.PreviewPass`: what lets the browser read the edited project's pages on their own host. It takes the pass before the frame asks for a page, renews it while the person is there, and says why none can be had (§8.5). Loaded by the visual editor where the installation declares its hosts, and nowhere else. |
 | `js/core/text-markers.js` | `window.QSTextMarkers`: formatting inside one translated sentence, the editor's side of the grammar whose engine side is `textMarkers.php`, read from the one list of markers the editor's payload carries (`TagRegistry::editorPayload()`): a word's parts, the word as nodes, the word where formatting cannot show, a sentence written back as one word. Holds no list of its own. Loaded by the visual editor and the Social previews page. |
 | `js/core/social-figures.js` | `window.QSSocialFigures`: a shared link's texts judged by `getSocialPreview`'s platform table — a text's length in characters or bytes, its cut at a platform's length, the platforms that draw a page's card (X by its card type), the platforms a text is longer than. Holds no figure of its own. Loaded by the Social previews page and the visual editor (the Description field's mark, §8.2). |
 | `js/core/template-picker.js` | `window.QSTemplatePicker`: the site templates as a page offers them (§8.12, *Start from a template*), in one copy: the kinds they are grouped under (`groupKinds()`), a template's card (`renderCard()`), its large preview in a dialog of its own (`openPreview()`) or as the parts another dialog places among its own (`previewInside()`), the languages it shares with a list (`languageOverlap()`), their search (`createSearch()`), and a workflow field's rules: whether it shows (`isVisible()`) and what is wrong with its value (`validateParam()`). The page hands it the templates (what `listSiteTemplates` answers), the words and the addresses. Loaded on every signed-in page. |
@@ -333,7 +334,7 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/memberships.js` | My Memberships page: my projects / invitation inbox / my join requests / my proposals / notices / request-to-join, on commands open to anyone signed in: `listProjects`, `listMyInvitations`, `listMyProposals`, and one for each action (§9.12). |
 | `pages/members.js` | Project Members page: roster, pending queue, invite + propose (each naming somebody by a search, by their account id or from the people you have worked with), join-policy toggle, ownership transfer for the edited project. It draws the answer the page came with, and asks the same one command again only after a change (§9.12). |
 | `pages/account.js` | My Account page: the account's sessions, change password, sign out everywhere, delete account, each an operation of the account door (§9.13). |
-| `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned (§9.14). |
+| `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned; on the way to a preview, a sign-in asks the same address again (§9.14). |
 | `pages/register.js` | Registration page: sends the display name and the password to the account door, keeps the assigned username in this browser, and goes to the sign-in page (§9.14). |
 | `pages/setup.js` | First-run page: asks the account door for the setup key's file, then sends the key, the display name and the password (§9.14). |
 | `pages/routes-check.js` | The routes page (nginx, the panel's entry, nobody signed in): asks each address the page lists, goes on when every one answers, and shows which do not. Every word is drawn by the template; the script only asks, shows and hides (§9.14). |
@@ -424,9 +425,12 @@ Public API: `QSEasingPicker.open({ value, onConfirm, onCancel })` → on confirm
 
 Almost every localStorage / sessionStorage key is declared as a constant in `js/core/storage-keys.js`. The exception is the admin language, which `layout.php` reads and writes directly as `quicksite_admin_lang`: it is needed by the language bootstrap that runs before any script loads, including the registry itself.
 
-The panel and every project on the install share **one browser-storage origin** —
-a path is not part of an origin, so `/admin/` and `/p/<id>/` address the same
-store. One rule keeps the three parties apart in it:
+On an installation of one address, the panel and every project share **one
+browser-storage origin** — a path is not part of an origin, so `/admin/` and
+`/p/<id>/` address the same store. Where each project has a host of its own
+([ARCHITECTURE.md](ARCHITECTURE.md) §7, *Previews on hosts of their own*), the panel has a
+store of its own and so has each project, kept apart by the browser. One rule keeps the
+three parties apart in a shared store, and holds in either case:
 
 - **A site's keys are namespaced by project.** `qs.js` writes, reads and removes every
   author key as `qsp_<projectId>_<key>`, so two projects on one host cannot collide on
@@ -442,7 +446,7 @@ key — see §9.10.
 
 Authentication keeps one thing in browser storage, and no password or token: the username a registration or the first run just assigned (`assignedLogin`, below), until the first sign-in in this browser. The session lives in an HttpOnly cookie the page cannot read, and the per-session token is page-embedded and held in memory (`api.js`).
 
-The panel's pages set one cookie of their own: `qs_admin_lang`, the language picked in the panel's menu, a language code and nothing about anyone. It is the browser's choice, kept whether or not someone is signed in, so the sign-in page speaks the language picked before it: HttpOnly, `SameSite=Lax`, `Secure` when the page came over HTTPS, scoped to the panel's path, for a year from the last pick. The session's cookie is the user interface's, written by the engine at the account door: with the shipped implementation `__Host-qs_session` over HTTPS and `qs_session` over plain HTTP (ARCHITECTURE.md §3, *The shipped implementation*). Every cookie QuickSite sets has a name starting `qs_` or `qsp_` (§9.5, *A server call*), so an author may not give a cookie such a name: an API's CSRF cookie (§9.5) and a storage item of scope cookie (§9.10) refuse one, in any letter case. No page posts a form: a page's script sends its request to the account door, and signing out is an operation there too, never a link.
+The panel's pages set one cookie of their own: `qs_admin_lang`, the language picked in the panel's menu, a language code and nothing about anyone. It is the browser's choice, kept whether or not someone is signed in, so the sign-in page speaks the language picked before it: HttpOnly, `SameSite=Lax`, `Secure` when the page came over HTTPS, scoped to the panel's path, for a year from the last pick. Where the installation declares its hosts, the way to a preview sets another, `qs_open`, `HttpOnly` and scoped to the panel's path too: which page this browser was last sent on to, as a hash, and how many times in a row, for fifteen seconds (§9.14). The session's cookie is the user interface's, written by the engine at the account door: with the shipped implementation `__Host-qs_session` over HTTPS and `qs_session` over plain HTTP (ARCHITECTURE.md §3, *The shipped implementation*). Every cookie QuickSite sets has a name starting `qs_` or `qsp_` (§9.5, *A server call*), so an author may not give a cookie such a name: an API's CSRF cookie (§9.5) and a storage item of scope cookie (§9.10) refuse one, in any letter case. No page posts a form: a page's script sends its request to the account door, and signing out is an operation there too, never a link.
 
 | Constant | Storage | Used by |
 |---|---|---|
@@ -486,7 +490,7 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `templates/pages/media.php` | `QSPanelWords` | `media` |
 | `templates/pages/privacy.php` / `storage.php` | `QSPanelWords` | `privacy` / `storage`: every word the page shows, its dialogs' and toasts' included |
 | `templates/pages/sitemap.php` | `QSPanelWords` | `sitemapPage`, and the counted `dashboard.sitemap.urlCount` / `routeCount` the Dashboard's card shares |
-| `templates/pages/preview-config.php` | `window.PreviewConfig` + `QSPanelWords` | the editor's data — its addresses (`baseUrl`, `previewBase`, `adminUrl`, `structureUrl`), the edited project, the special pages, the routes' resolvers and their sample defaults, the theme-mode settings and the languages (`multilingual`, `defaultLang`), plus `tagInfo` (`TagRegistry::editorPayload()` — the tag classification, mandatory params, per-tag defaults and translation-key params the editor works from), `controls` (the names of the editor's controls your commands allow, §8.1), the Workflows list's rows and groups (their words resolved by PHP in the panel's language, from the workflow files' keys); its words: the `preview` and `complexWizard` sections, the `socialPreviews` and `translations` sections its description field and Translation tool share with those pages, `aiConnections.call` (the AI library's messages) and `storage.categories` |
+| `templates/pages/preview-config.php` | `window.PreviewConfig` + `QSPanelWords` | the editor's data — its addresses (`baseUrl`, `previewBase`, `adminUrl`, `structureUrl`), where the installation declares its hosts whether the project's id can be a host's name (`previewHost`, §8.5), the edited project, the special pages, the routes' resolvers and their sample defaults, the theme-mode settings and the languages (`multilingual`, `defaultLang`), plus `tagInfo` (`TagRegistry::editorPayload()` — the tag classification, mandatory params, per-tag defaults and translation-key params the editor works from), `controls` (the names of the editor's controls your commands allow, §8.1), the Workflows list's rows and groups (their words resolved by PHP in the panel's language, from the workflow files' keys); its words: the `preview` and `complexWizard` sections, the `socialPreviews` and `translations` sections its description field and Translation tool share with those pages, `aiConnections.call` (the AI library's messages) and `storage.categories` |
 | `templates/pages/ai-connections.php` | `window.QSAC_ASSET_BASE` + `QSPanelWords` | the asset base the provider logos load from, so they resolve when the panel is not served from the domain root; `aiConnections` |
 | `templates/pages/optimize.php` | `data-lib-ready` on `.optimize-page` + `window.CSSRefiner.t` / `.count` + `QSPanelWords` | `data-lib-ready` is `"true"` only when the CSS Refiner library is installed, and `optimize.js` does nothing otherwise; `CSSRefiner.t(name, params)` and `CSSRefiner.count(name, n, params)` are one-line callers of `QSPanelWords` with the prefix `optimize.cssRefiner.`, the words the Refiner's analyzers write; `optimize.cssRefiner` |
 | `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `editedProject`, `buildsUrl`, `createUrl` (the Dashboard's *New Project* dialog; `null` for someone who may not run `createProject`); the parts of `memberships` its script reads, `members.trust` and `membershipAnswers` (a member command's refusals, below) |
@@ -530,7 +534,7 @@ This pointer is **not** a command. Which project a person has open is theirs, no
 
 An account that is a member of no project has nothing to edit. `/admin/preview` sends it to the dashboard with a note saying the editor needs a project and pointing at creating one or being invited to one — the editor is never opened bound to nothing, and the header's "Back to site" button is hidden, since there is no site to go back to. This applies only when there is no membership at all; asking for a project you are simply not a member of is refused by the usual gates. The note, and the dashboard's own line for an account in no project, speak of creating one only to somebody who may (`createProject`); anyone else is told to ask a project's owner for an invitation, or to ask to join a project. On the dashboard that line is *You have no project yet.*, then *Create your first one: start blank, or from a template.*, for somebody who may create one, which the first person of an installation sees first; anyone else reads *You are not a member of any project yet.*, then that ask. The New Project dialog opens when its button is pressed, never by itself.
 
-The preview iframe loads the edited project in editor mode through its per-project live view (`/p/<id>/?_editor=1`) — the same way for every project, since none is privileged. That view registers the shared fatal handler (ARCHITECTURE §8), so a PHP fatal inside the previewed project shows a neutral error page under a `500` rather than a stack trace, and the details go to the PHP error log — or into the page too, if the install declares itself development. "Back to site" resolves to that same view. Every project authenticates on the panel's own session cookie — the iframe is a plain browser navigation with no headers of its own, and the cookie covers the whole origin. A project mapped to its own domain is a different origin and does not receive it, so a project is previewed at `/p/<id>/` on the panel's hostname. The iframe URL carries a per-load cache-buster so a switch always loads the new project fresh — the editor's command target and the iframe DOM can never drift onto different projects.
+The preview iframe loads the edited project in editor mode through its per-project live view (`/p/<id>/?_editor=1`) — the same way for every project, since none is privileged. That view registers the shared fatal handler (ARCHITECTURE §8), so a PHP fatal inside the previewed project shows a neutral error page under a `500` rather than a stack trace, and the details go to the PHP error log — or into the page too, if the install declares itself development. "Back to site" resolves to that same view. On an installation of one address, every project authenticates on the panel's own session cookie — the iframe is a plain browser navigation with no headers of its own, and the cookie covers the whole origin. Where each project has a host of its own, that cookie never reaches it: the browser reads the project's pages by a pass, which the editor takes before it sends the iframe there (*How it works*, below). The iframe URL carries a per-load cache-buster so a switch always loads the new project fresh — the editor's command target and the iframe DOM can never drift onto different projects.
 
 ### 8.1 Modes
 
@@ -669,6 +673,42 @@ the page's word. No project can put a script of its own in a page (ARCHITECTURE 
 
 The frame carries `sandbox="allow-scripts allow-same-origin allow-forms"`: a page shown in the editor cannot send the
 whole tab to another address, nor open a window.
+
+**Where each project has a host of its own** ([ARCHITECTURE.md](ARCHITECTURE.md) §7, *Previews on hosts of their own*),
+the browser reads the project's pages by a pass, and the frame is sent nowhere before the browser holds one.
+`PreviewPass` (`core/preview-pass.js`) takes it. It asks the panel for a ticket
+(`POST /admin/api/p/<projectId>/preview-ticket`), which serves once, within a minute. It then takes the ticket to the
+project's host itself, as the body of one request, and the answer gives the browser the pass, a cookie sent with
+everything the frame asks there. No address ever holds the ticket, and no script of the project's pages sees it. The
+frame that shows a component alone waits for the same pass.
+
+**The pass is renewed at half its time, for somebody who is there:** when they have done something in the panel since the
+last one was asked for (a key, a press, the pointer over it, its tab shown again), else at the next thing they do. A
+renewal uses their session, so by a timer alone an editor left open would never let that session end. What they do is
+what the panel's own page sees; nothing the page in the frame says or does counts.
+
+**When no page can be shown, the panel says why in the frame's place** (`preview/frame-notice.php`):
+
+| What happened | What it says, and offers |
+|---|---|
+| Nothing answers at the project's address, or something that is not this installation | The address, what whoever runs the server can check (the name, the web server, the certificate), and an address to open in a new tab, which shows what is wrong, or nothing at all when all is well. **Try again** |
+| The browser holds back the pass in the frame | To open the page in a tab, use another browser, or allow cookies for that address. **Try again**, **Open in a tab** |
+| The project's id can be no host's name | How such an id is written, and that a clone gets one that can |
+| The project is not the person's any more | That they were taken out of it, or that it was deleted |
+| The server gave no pass | The server's own sentence (that its folder `<secure>/tmp/` is closed to QuickSite, for one: ARCHITECTURE.md §8), or that it did not recognize them. **Try again** |
+
+A session that has ended leads to the sign-in page. A page that left for another address is said as on one address
+(*Silence*, above), once the project's host has answered that it is there.
+
+A page asked for with no pass gets the `404` of the project's host, which says so to the panel by one word, `nopass`: the
+panel asks for another pass once and loads the page again; said again, the notice is the second one above. Any page can say
+that word, so it brings another pass once in half a minute at most, and only when the person has done something in the
+panel since the last one.
+
+**A consent choice and a visitor's sign-in are tried in a tab** (**Back to site**), not in the frame. Where the previews
+are on another domain than the panel's, a browser gives the frame none of the site's own cookies, and a `localStorage` of
+its own, which is not the one a tab of the same site has. The **Cookie banner** and **Cookie popup** toggles (§9.10) work
+in the frame everywhere, as they only show the two layers.
 
 A duplicate's copy keeps its words in every language: each new key takes the original's word in
 each language that holds one (`duplicateNode`). A key the editor makes for a new text (a component
@@ -2195,7 +2235,9 @@ and the action's `path` arg is `data.accessToken`.
 The API form's auth type offers **`cookie`** —
 **Cookie (browser-managed)**. Use when the API and the web app
 share an origin and the API sets a session cookie on login
-(legacy PHP/Rails/Django apps, internal admin tools).
+(legacy PHP/Rails/Django apps, internal admin tools). The web app's origin
+is the one its pages answer on: the deployed site's, and in a preview the
+installation's, or the project's own host's where it has one (ARCHITECTURE.md §7).
 
 What it does: `QS.fetch` adds `credentials: 'include'` to the
 underlying browser `fetch()` call. The browser owns the cookie;
@@ -2205,7 +2247,8 @@ self-contained.
 
 `credentials: 'include'` also works cross-origin if the server sets
 the right CORS headers (`Access-Control-Allow-Credentials: true`
-plus a concrete `Access-Control-Allow-Origin` — not `*`).
+plus a concrete `Access-Control-Allow-Origin` — not `*`). A server that lists
+the origins it accepts lists that same one, for the site and for its preview.
 
 **A server call — what a route's resolver forwards**
 
@@ -2215,7 +2258,9 @@ brought them, within four limits. The Test panel's call carries none.
 - **The engine's own cookies never leave**, on any surface and whatever the
   registry says: every name starting `qs_` or `qsp_` — the panel's language
   (`qs_admin_lang`), the shipped user interface's session (`qs_session`), the
-  OAuth state store's session (`qs_oauth_session`) and each project's own
+  OAuth state store's session (`qs_oauth_session`), a preview's pass on a
+  project's own host (`qs_preview`, `qs_preview_e`), what answers for a browser on
+  its way to one (`qs_preview_ask_…`) and each project's own
   (`qsp_<projectId>_…`). Outside a build a name starting `__Host-` or
   `__Secure-` never leaves either (the shipped session's `__Host-qs_session`
   among them); in a build those are the site's own and the registry decides. A
@@ -2232,8 +2277,9 @@ brought them, within four limits. The Test panel's call carries none.
   deployment declares `QS_HTTPS_ONLY` (ARCHITECTURE.md §7). The
   call goes with no `Cookie` header.
 - **On `/p/<projectId>/` the cookies go only to the host of the page being
-  served.** There they belong to the installation and not to the project: the
-  panel, every project and whatever else lives on that host share them. The port
+  served.** On an installation of one address they belong to the installation and
+  not to the project: the panel, every project and whatever else lives on that host
+  share them. The rule is the same on a project's own host. The port
   does not count, as it does not for a cookie. An API on another host is called
   with no `Cookie` header, as a visitor with no cookies would be. In a build they
   are the site's own, so they go to the API's host wherever it is.
@@ -2594,7 +2640,10 @@ hand.
 
 - **preview keys** — what the sign-in uses on this installation, while the
   site is tested in the preview. Their app must know the preview's callback
-  address, `<origin>/p/<projectId>/auth/oauth/<provider>/callback`.
+  address, `<origin>/p/<projectId>/auth/oauth/<provider>/callback`, where the
+  origin is the installation's, or the project's own host's where it has one
+  (ARCHITECTURE.md §7). An installation that comes to declare its hosts changes
+  that address: it is registered again.
 - **build keys** — what a build carries to the deployed site. Their app must
   know the deployed site's callback, `https://<your-site>/auth/oauth/<provider>/callback`.
   Often a second app: GitHub, for one, holds a single callback address per app.
@@ -2707,7 +2756,8 @@ is read from the state record it could not find. The author owns the UX layer on
 in the standard flow are FIRST-PARTY (user navigates directly to your
 site for start + callback). The edge case where this breaks: your
 site is EMBEDDED in a cross-origin iframe on another domain (partner
-portal, embedded preview, etc.). Browsers may treat the cookies as
+portal, embedded preview, the visual editor's frame where the previews are on
+another domain, §8.5). Browsers may treat the cookies as
 third-party and block them — user appears to log in but the callback
 drops their session. Workarounds when embedding:
 
@@ -3372,8 +3422,9 @@ dialogs (§9.7).
 with a hint, the global menu + footer links, and a per-route link graph
 table. The banner takes the warning colour when any orphan is detected, and the success colour when every route is reachable.
 
-**Sitemap File**. At the bottom, under a base-URL input: **Select your
-links**, one row per route showing its first URL (and ×N langs when
+**Sitemap File**. At the bottom, under a base-URL input, filled in with the
+installation's address, or with the project's own, `/p/<projectId>` included,
+where it has a host of its own: **Select your links**, one row per route showing its first URL (and ×N langs when
 multilingual), listed when the page opens by `getSiteMap` with that base. A
 click strikes a route out of the sitemap and a second brings it back; the
 header counts the pages kept. Another base URL (on Enter, or on leaving the
@@ -4632,7 +4683,9 @@ while it is offered: *Sign out* (`signOut`) and *Sign out everywhere*
 (`signOutEverywhere`). `admin.js` (`initAccountSignOut()`) sends them as a POST with
 the page's token — never a link, which any foreign page could follow. The page goes to
 the sign-in page when the door signed the person out, or already recognizes nobody;
-any other answer keeps the page and says the refusal. Both stay offered while signing
+any other answer keeps the page and says the refusal. Where each project has a host of
+its own, either also ends the person's previews, in every browser, as a password change
+does ([ARCHITECTURE.md](ARCHITECTURE.md) §7). Both stay offered while signing
 in is not: a session opened before lives until one of its limits ends it, and ending
 it is always allowed.
 
@@ -4649,7 +4702,8 @@ asks to wait says how long, in the largest unit that fits, rounded up (*try agai
 *Sign-in attempts are counted twice*).
 
 **Sign-in** (`/admin/login`, `signIn`): the username and the password. A success goes
-to the Dashboard; a refusal keeps the username and empties the password. The page
+to the Dashboard, or to the preview somebody was on their way to (below); a refusal keeps
+the username and empties the password. The page
 offers signing in only while the user interface does: with the shipped
 implementation, while its `sign_in` setting is on. Off, the browser is sent to the
 address the user interface names (`sign_in_elsewhere`), or, with none, the page says
@@ -4658,6 +4712,21 @@ offered. Under the card, *No account?* says what is true of this page: creating 
 here (or, while it is, to use that link), and a lost password cannot be reset here. The page states no session length: how long one lasts is the user
 interface's (with the shipped implementation, a day without a request and thirty days
 in all, ARCHITECTURE.md §3).
+
+**On the way to a preview** (`/admin/open`). Where each project has a host of its own
+([ARCHITECTURE.md](ARCHITECTURE.md) §7, *Previews on hosts of their own*), a page of a project
+opened in a tab that carries no pass leads to this address of the panel, for every name alike,
+with a digest that stands for the browser: what the panel gives for it serves in that one alone.
+Somebody signed in whose project it is goes back to the page at once, with nothing to see.
+Nobody signed in gets the sign-in page there, and a sign-in asks the same address again; where
+the user interface names an address to sign in elsewhere, the browser goes there, and the
+person follows the link again once signed in. Somebody signed in whose project it is not gets
+*This site is not available*, the same `404` as for a name no project has. A browser that keeps
+no cookie of the project's host would come back without end: after two tries, a page of the
+panel says so, names the address whose cookies to allow, and offers to try again. Where the
+server closed `<secure>/tmp/` to QuickSite, which writes there what the browser takes to the
+project's host, the page names that folder and what repairs it. On an installation of one
+address, no page has this name.
 
 **Registration** (`/admin/register`, `register`): a public name and the password, typed
 twice — the two are compared before anything is sent. The page exists **only** while
@@ -4781,11 +4850,11 @@ A click on a picture's thumbnail — a raster or an SVG — shows it in the pane
 
 #### Where the panel draws a project's files from
 
-A project's pages are at `/p/<projectId>/`. What the panel itself draws of a project's files (Media's cards, viewer and details; the visual editor's pickers, its snippet preview and the starred pictures of a workflow with their **Download**; the Social previews' cards) comes from an address of the panel's own:
+A project's pages are at `/p/<projectId>/`, on the project's own host where it has one. What the panel itself draws of a project's files (Media's cards, viewer and details; the visual editor's pickers, its snippet preview and the starred pictures of a workflow with their **Download**; the Social previews' cards) comes from an address of the panel's own:
 
 `/admin/files/<projectId>/<path in the project's public/>.file`
 
-It answers the people the project belongs to, whatever their role, by the same check as the project's pages, and only files a browser cannot run: pictures, fonts, sounds, videos and stylesheets, of the formats Media accepts as shipped. Anything else (a script, a JSON or a text file, a hidden name, a folder), any other method than `GET` and `HEAD`, and anybody else get one and the same `404`. A format an installation adds to its import settings enters a project and is not drawn here. Each answer carries a policy that keeps the file from running anything if it is opened by itself, and is for the panel's own pages alone ([ARCHITECTURE.md](ARCHITECTURE.md) §8).
+It answers on the panel's host, by the panel's session: a pass to a project's pages opens nothing here. It answers the people the project belongs to, whatever their role, by the same check as the project's pages, and only files a browser cannot run: pictures, fonts, sounds, videos and stylesheets, of the formats Media accepts as shipped. Anything else (a script, a JSON or a text file, a hidden name, a folder), any other method than `GET` and `HEAD`, and anybody else get one and the same `404`. A format an installation adds to its import settings enters a project and is not drawn here. Each answer carries a policy that keeps the file from running anything if it is opened by itself, and is for the panel's own pages alone ([ARCHITECTURE.md](ARCHITECTURE.md) §8).
 
 The address ends in `.file` so that a web server which answers pictures and stylesheets itself, as many hosting panels set nginx up, hands it to QuickSite all the same. The ending may be left out, and a stylesheet's own relative addresses do without it: on such a server alone, the pictures and fonts that the project's stylesheet names are missing from the snippet preview.
 

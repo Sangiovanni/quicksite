@@ -129,11 +129,22 @@ const QS_API_PERSON_ARMS = [
     'space-usage',
 ];
 
+// Arms about ONE project of the caller's that run no command: what they ask is whether it is theirs
+// (qs_caller_projects()), as the previews' gate does, since reading a project's preview is what everybody it
+// belongs to may do, whatever their role, and no command stands for it. They are there only where the
+// installation declares its hosts (previewHosts.php): on one address the session opens the previews, and the
+// name is one nobody wrote. Each with the data folders it writes in (dataFolders.php).
+const QS_API_MEMBER_ARMS = [
+    'preview-ticket' => ['tmp'],
+];
+$__qsMemberArm = isset(QS_API_MEMBER_ARMS[$action]) && qs_hosts() !== null;
+
 // A projects/ the server closed to PHP is said before the rights are asked for, to an arm that
-// looks for a project: it would read as "you may not", or as no project (dataFolders.php).
-if (isset(QS_API_ARM_COMMANDS[$action]) || in_array($action, QS_API_PERSON_ARMS, true)) {
+// looks for a project: it would read as "you may not", or as no project (dataFolders.php). So is
+// another folder, to an arm that writes there.
+if (isset(QS_API_ARM_COMMANDS[$action]) || in_array($action, QS_API_PERSON_ARMS, true) || $__qsMemberArm) {
     require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
-    qs_data_folders_stop_panel(QS_FATAL_SHAPE_ERROR);
+    qs_data_folders_stop_panel(QS_FATAL_SHAPE_ERROR, ...(QS_API_MEMBER_ARMS[$action] ?? []));
 }
 
 if (isset(QS_API_ARM_COMMANDS[$action])) {
@@ -158,6 +169,20 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
         exit;
     }
     qs_load_project_context($__qsApiProject, true);
+} elseif ($__qsMemberArm) {
+    if ($__qsApiProject === null) {
+        http_response_code(400);
+        echo json_encode(['error' => __admin('answers.api.projectScoped', ['action' => $action])]);
+        exit;
+    }
+    // The one 403 again: a misshapen id, an id no project has and somebody else's project are not among theirs.
+    if (!in_array($__qsApiProject, qs_caller_projects()['projects'], true)) {
+        http_response_code(403);
+        echo json_encode(['error' => __admin('answers.api.forbidden')]);
+        exit;
+    }
+    // Nothing of the project is read here.
+    qs_load_project_context('', false);
 } elseif (in_array($action, QS_API_STATIC_ARMS, true) || in_array($action, QS_API_PERSON_ARMS, true)) {
     // It concerns no project of the address, and is given none. Its context is the
     // empty one, defined so that nothing it loads meets a missing constant.
@@ -171,6 +196,25 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
 
 // Handle different actions
 switch ($action) {
+    case 'preview-ticket':
+        // What the editor takes to the project's own host, itself and before it sends its frame there: the host
+        // gives a pass for it (surfaceB.php, qs_surface_b_host_gate()), which the browser then sends with
+        // everything the frame asks. It serves once, within a minute, and is never in an address.
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => __admin('answers.api.methodNotAllowed')]);
+            break;
+        }
+        require_once SECURE_FOLDER_PATH . '/src/functions/previewPass.php';
+        $ticket = qs_ticket_make(\QuickSite\Caller::current(), $__qsApiProject, 'editor');
+        if ($ticket === null) {
+            http_response_code(500);
+            echo json_encode(['error' => __admin('answers.api.previewTicketFailed')]);
+            break;
+        }
+        echo json_encode(['success' => true, 'data' => ['ticket' => $ticket]]);
+        break;
+
     case 'structure-types':
         // Return available structure types for editStructure
         echo json_encode([

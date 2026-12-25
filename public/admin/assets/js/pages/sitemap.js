@@ -1120,8 +1120,9 @@
                 break;
             case 'open-page': {
                 const routeData = sitemapData?.routes?.find(r => r.name === route);
-                const url = routeData?.urls?.[sitemapData.defaultLang] || routeData?.urls?.['default'] || '/' + route;
-                window.open(url, '_blank');
+                const url = routeData?.urls?.[sitemapData.defaultLang] || routeData?.urls?.['default'];
+                // The page has no hold on this one. A route with no address has no page to open.
+                if (url) window.open(url, '_blank', 'noopener');
                 break;
             }
             case 'delete':

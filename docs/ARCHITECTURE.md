@@ -14,7 +14,7 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 |---|---|---|---|
 | **Project** | `public/p/` + `secure/projects/<projectId>/` | Site owner | The actual website data: routes, page structures (JSON), translations, components, interactions, styles, assets. The public half is a single entry point, `index.php`, through which every project is served. |
 | **Management** | `public/management/` + `secure/management/` | API client (admin panel, scripts) | The 158 commands that read or mutate project data, or say and change who belongs to a project, and the account door (`/management/account/<name>`), where a person signs in and manages their own account. The public half is again a single entry point: every command and the door enter through it. Who calls, and whether they may run the command, is checked before any command but `help` runs. AI calls bypass this layer entirely (browser-direct). |
-| **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the lookups that give its forms their options, and the storage total of the signed-in account — which are served from a JSON endpoint of its own (`/admin/api`) rather than being commands. What a person chose of the panel (the project it edits, their stars, their menu) is no command either, nor are the search for somebody to invite and the list of the people one works with: they are the user interface's, and the panel asks for them at the account door (§3). |
+| **Admin** | `public/admin/` + `secure/admin/` | Human operator | The browser UI that calls Management commands. Includes the visual editor, sitemap, theme editor, AI workspace, workflow runner. It also owns the things that are **not** about developing a project — the lookups that give its forms their options, the storage total of the signed-in account, and, where each project's pages have a host of their own, what lets the visual editor show them (§7) — which are served from a JSON endpoint of its own (`/admin/api`) rather than being commands. What a person chose of the panel (the project it edits, their stars, their menu) is no command either, nor are the search for somebody to invite and the list of the people one works with: they are the user interface's, and the panel asks for them at the account door (§3). |
 
 ```
             ┌──────────────────────────────────────────────┐
@@ -51,13 +51,16 @@ QuickSite separates concerns into three top-level layers. Each one has a clear b
 ```
 
 Each of the three surfaces answers on more than one HTTP method, so the paths
-above name no verb; §3 and §6.2 give the Management API's.
+above name no verb; §3 and §6.2 give the Management API's. All three answer on the
+installation's one address, or, where it declares its hosts, the panel and the API on
+the panel's host and each project's pages on a host of the project's own (§7,
+*Previews on hosts of their own*).
 
 The split between `public/` and `secure/` is the **security boundary** (see §8). `public/` is the document root and the only thing a web server ever serves — Apache and nginx alike, the difference being that Apache reads the `.htaccess` each namespace carries while nginx is handed the equivalent as **routes**: `location` blocks that the operator's setup script generates (`generate_nginx_config()`, the one generator) and, run as root, installs in a file only root writes, outside the installation, or prints to paste into the server block. No request writes them, and the account PHP runs as writes no file nginx loads: nginx loads its configuration as root. Everything in `secure/` is reached only through PHP `require_once` from inside `public/`.
 
-`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/` and `tmp/` (the sessions of a previewed site's visitors, `tmp/visitor-sessions/`). A deployer's own implementation of the user interface lives in `user/`, with the settings of the shipped one (`user/settings/`), and what an implementation writes in `data/` (the shipped one's accounts, sessions, limits, lists of contacts and who belongs to each project, in `data/user-examples/`): neither ships, and git ignores `user/` and `data/user-examples/` (§3, *The user interface*).
+`secure/` also gains directories as the engine runs that ship with nothing in them: `logs/`, `cache/` and `tmp/` (the sessions of a previewed site's visitors, `tmp/visitor-sessions/`, and what tells a project's own host who reads its pages, `tmp/preview-passes/`, §7). A deployer's own implementation of the user interface lives in `user/`, with the settings of the shipped one (`user/settings/`), and what an implementation writes in `data/` (the shipped one's accounts, sessions, limits, lists of contacts and who belongs to each project, in `data/user-examples/`): neither ships, and git ignores `user/` and `data/user-examples/` (§3, *The user interface*).
 
-`secure/tools/` holds the operator's tools, run from a shell on the server and never through the API, because each acts on the whole installation and no project role could authorise it: `php secure/tools/tools.php` lists them, by the header each one carries, and runs one. Three keep the stores above small, each removing only what its store already ignores, under the store's own lock: `log-prune` (log days past an age, 90 days for the command log and 365 for the security trail by default), `cache-prune` (each cache by its own expiry rule) and `session-sweep` (§3). The folder's `README.md` gives each one's options and cron line.
+`secure/tools/` holds the operator's tools, run from a shell on the server and never through the API, because each acts on the whole installation and no project role could authorise it: `php secure/tools/tools.php` lists them, by the header each one carries, and runs one. Three keep the stores above small, each removing only what its store already ignores, under the store's own lock where it has one: `log-prune` (log days past an age, 90 days for the command log and 365 for the security trail by default), `cache-prune` (each cache by its own expiry rule) and `session-sweep` (§3). The folder's `README.md` gives each one's options and cron line.
 
 ---
 
@@ -261,6 +264,7 @@ Everything true of the **installation** rather than of one project lives in one 
 | `cors.php` | which other sites may call the API from a browser (absent: the shipped `cors.php.example`, as it stands) | by hand |
 | `categories.php` | every command's category, each category's scope, and which categories are asked of the user interface (*Roles and permissions*, below) | ships fixed |
 | `environment.php` | `production` or `development` | setup |
+| `hosts.php` | the panel's host and each project's, where the previews have hosts of their own (absent: one address; §7) | by hand |
 | `quota.php` | per-account disk ceiling, upload and write rates, small-file caps; and how many answers a project's pages keep (§9.4) | setup |
 | `console.php` | whether the raw command runner is offered at `/admin/command` | setup |
 | `embed-security.php` | whether the panel shows the Embed Security page (absent: shown); it hides a page, never the policy | setup |
@@ -288,10 +292,10 @@ Everything the engine knows about who calls, it asks of **the user interface**: 
 
 - **Which implementation runs.** `<secure>/user/implementation.php` when it is there, whatever it is, and nothing of the example then; otherwise the example's entry, `<secure>/user-examples/implementation.php`, which an installation runs as shipped. No setting chooses: the file being there is the choice. A deployer's folder that cannot be searched is never taken for one without an entry.
 - **The one caller.** `QuickSite\People` is the only code that talks to an implementation. On every request it checks that the entry loads and returns an object keeping the three required interfaces and the engine's version of the contract; it then checks every answer against the schema declared beside its method. A wrong answer is never repaired: the request answers the crash answer of its surface (§8, *Error + path disclosure*), a public command included, and one line in the PHP error log names the method, each error's code and its place in the answer, never a value of it.
-- **What every entry asks.** Each entry point asks `offers()`, then `identify()`, once, before it reads anything else of the request (`qs_user_boot()`); only what reads nothing about the caller comes before: the HTTPS-only refusal, a CORS preflight and a refused origin, the refusal of another site's request at the panel's JSON endpoint (§8, *CSRF on admin*), and, at the account door, the door's own checks (*The account door*, below). It hands the implementation a read-only `UserRequest`: the surface (`api` for a command and the panel's JSON endpoint, `page` for a panel page and a project's view), whether the request came over HTTPS, its headers, its cookies and the client's address.
+- **What every entry asks.** Each entry point asks `offers()`, then `identify()`, once, before it reads anything else of the request (`qs_user_boot()`); only what reads nothing about the caller comes before: the host the request is at, where the installation declares its hosts (§7), the HTTPS-only refusal, a CORS preflight and a refused origin, the refusal of another site's request at the panel's JSON endpoint (§8, *CSRF on admin*), and, at the account door, the door's own checks (*The account door*, below). It hands the implementation a read-only `UserRequest`: the surface (`api` for a command and the panel's JSON endpoint, `page` for a panel page and a project's view), whether the request came over HTTPS, its headers, its cookies and the client's address. One place differs, a project's own host: `identify()` is never asked there, a pass the engine made of its answer says who reads, and the `UserRequest` holds neither the cookies nor the `Authorization` sent there (§7, *Previews on hosts of their own*).
 - **Who calls.** The user id `identify()` answered, or nobody (`qs_caller_id()`). No user id, role or category a client sends is read for it, and a command is handed that id, never the account's record.
 - **What they may run.** `allowed()`, asked through the engine's one access check, each command with its category (*Roles and permissions*, below). The engine decides it from no role.
-- **Which projects are theirs.** `projects()`: the projects a person belongs to, and the one they selected. It is asked once a request (`qs_caller_projects()`), an id whose folder is not on the disk is left out, and everything that lists, opens or shows a project reads that answer: a project's own view (§6.1), the door's `selectProject` and `starProject`, `listProjects`, the panel's header and the project it edits (§7).
+- **Which projects are theirs.** `projects()`: the projects a person belongs to, and the one they selected. It is asked once a request (`qs_caller_projects()`), an id whose folder is not on the disk is left out, and everything that lists, opens or shows a project reads that answer: a project's own view (§6.1), the door's `selectProject` and `starProject`, `listProjects`, the panel's header and the project it edits (§7). On a project's own host it is asked, at every request, about the person the pass names.
 - **Who belongs to a project.** An optional part, `UserMemberships`, answers the member commands whole, by one method, `membership()`, handed the command's name, its fields, who calls and the project: eleven act on a project's people, nine are a person's own, about the projects they belong to, are invited to or ask to join. Who belongs and with which role, who may change it, what a person must agree to and what they are told are the implementation's; so are its refusals. A member command is a name, a scope and the fields it takes (`QS_MEMBER_VERBS`, `secure/src/functions/memberVerbs.php`): once `allowed()` has let the caller run it, the engine checks that a required field is there and that each is of its kind, adds the project's name (`project_name`), hands them on, and sends the answer as the command's own. For a person's own, open to anyone signed in, `allowed()` is asked nothing and the method is handed no project: the one it is about is a field, checked for the shape of an id and never for whether it exists, which is the implementation's to say or to keep. Of that answer it checks the general shape alone, as of an operation's at the account door (below): a `status`, a `code` and a `message`, with `data`, `errors` or a wait (`retry_after`, sent as `Retry-After`) when it has any, and no cookie, since a command sets none; a status of 204, 205 or from 300 to 399, or `data` that is a list, is a wrong answer. The *Project members* page draws who is there, who waits and what it offers from the `data` of `listMembers` and `getProjectRoster`, as `help` describes them: what an implementation leaves out of them, the page does not offer. The panel asks `listMyMemberships` once for each page, before its first byte (`AdminRouter::myMemberships()`), and draws from its `data` the person's role and the menu's counts; a page is drawn all the same when that answer is a refusal, with neither. **Without the part**, each of the twenty answers `404 memberships.not_kept`, and the panel draws no menu entry, no count and no block on the Dashboard about members; the *Project members* and *My memberships* pages, opened at their address, say that this installation does not manage who belongs to a project.
 - **What they chose of the panel.** Two optional parts keep what is a person's alone and grants nothing. `UserStars` keeps the projects they starred: `stars()` is read among the person's `projects()`, and a star on any other project is dropped. `UserPreferences` keeps what they chose of the panel itself, a list of `{name, value}`: the engine declares every name and the values it takes (`QS_PANEL_PREFERENCES`, `secure/admin/functions/panelMenu.php`: one, `menu_mode`, the menu the panel draws, `simple` or `advanced`), and the implementation stores short text under a short name and holds no rule. A name the engine does not declare, or a value its name does not take, in an answer is dropped and reads as not chosen; a name twice is a wrong answer. A panel page asks both once, before its first byte (`AdminRouter::panelChoices()`), and the door's `starProject` and `setPreference` write them. Without `UserStars` no page draws a star; without `UserPreferences` the panel draws its whole menu, with no Mode row and no chooser. Every command and every page asks `allowed()`, whatever is chosen.
 - **What it is told.** `projectCreated()`, once every file of a new project is written; `projectDeleted()`, once the folder of a deleted one is set aside and before its files are removed. That says the id alone, so an implementation that keeps members is handed `deleteProject` by `membership()` just before, with the project's name and who deletes it, to tell the project's people; its answer changes nothing. Who belongs to a project is the implementation's to keep: nothing in the project's folder says it. When the implementation faults there, the engine undoes what it did on the disk, the new folder removed or the one set aside put back, and the request ends on the crash answer (`qs_user_tell()`).
@@ -326,9 +330,9 @@ POST /management/account/<name>   (GET for whoAmI and accountOptions)
 | **The implementation of the user interface** (`UserAccounts::operation()`) | every other name: which it offers, what it takes, what it keeps, what each refusal says. Refusing a name it does not offer is its own answer. |
 | **The shipped implementation** (`<secure>/user-examples/`) | the thirteen names the panel's pages ask (*The shipped implementation*, below). A deployer's own implementation answers its own. |
 
-**A POST from a page of another origin is refused by the door, whatever the CORS settings allow** (an `Origin` naming another origin than the installation's own, or `Sec-Fetch-Site` saying `cross-site` or `same-site`). An origin `cors.php` lists may call commands, which also need the session's token; the door is where a session's cookie is set, and every name takes POST so that this refusal covers every call an implementation gets. A script or another server sends neither header and passes; an operation meant for one authenticates it itself. Because nothing of the implementation is loaded before these checks, a request they refuse answers the same on an installation whose implementation cannot be used, sets no cookie and names nobody.
+**A POST from a page of another origin is refused by the door, whatever the CORS settings allow** (an `Origin` naming another origin than the panel's, or `Sec-Fetch-Site` saying `cross-site` or `same-site`). An origin `cors.php` lists may call commands, which also need the session's token; the door is where a session's cookie is set, and every name takes POST so that this refusal covers every call an implementation gets. A script or another server sends neither header and passes; an operation meant for one authenticates it itself. Because nothing of the implementation is loaded before these checks, a request they refuse answers the same on an installation whose implementation cannot be used, sets no cookie and names nobody.
 
-The door writes no entry in the command log. No command may be named `account` or `p`: those two path segments are the door's and a project's marker. [COMMAND_API.md](COMMAND_API.md) (*Authentication*) gives every name and answer a client meets; `help`'s `authentication` entry says the same to a caller.
+The door writes no entry in the command log. No command may be named `account` or `p`: those two path segments are the door's and a project's marker. Where the installation declares its hosts, an answer that clears a cookie of somebody the engine had recognized, as a sign-out's does, or replaces its value, as a password change's does, also ends their previews (§7). So does an operation of theirs that fails half way, which may have ended their session first. [COMMAND_API.md](COMMAND_API.md) (*Authentication*) gives every name and answer a client meets; `help`'s `authentication` entry says the same to a caller.
 
 ### The shipped implementation
 
@@ -375,7 +379,7 @@ A credential is the username and the password; public identity is the display na
 - **Two limits**, each a setting: `session_idle_minutes` without a request (a day as shipped) and `session_lifetime_hours` from the sign-in (thirty days), however active the person is. There is no "remember me": every session survives a browser restart within them. A request writes the last use, and sends the cookie again, at most once a minute (or once in half the idle limit when that is shorter).
 - **A page is recognized by the cookie alone, a call to the API by the cookie and the token together**: a page of another site can make a browser send the cookie, but can neither read nor send the token, which is what keeps a cookie-authenticated API safe from cross-site request forgery.
 - **A password change** keeps the session that asked under a new id, given the new generation, so whoever had taken its cookie loses it, and every other session of the account ends. **Signing out everywhere** raises the generation and ends this session too.
-- **The sweep** removes the files of the sessions already refused, a thousand at most a pass: on one sign-in in `sweep_one_in`, once that sign-in is answered, where the server lets PHP answer first (PHP-FPM), and otherwise on demand from `php secure/tools/session-sweep.php`. It is a script rather than a command on purpose — clearing the session store is installation-wide, and authority in QuickSite is per project, so no principal could authorize it. The credential is filesystem access to the server. The same tool sweeps the sessions of a previewed site's visitors (`<secure>/tmp/visitor-sessions/`, ADMIN_PANEL.md §9.5).
+- **The sweep** removes the files of the sessions already refused, a thousand at most a pass: on one sign-in in `sweep_one_in`, once that sign-in is answered, where the server lets PHP answer first (PHP-FPM), and otherwise on demand from `php secure/tools/session-sweep.php`. It is a script rather than a command on purpose — clearing the session store is installation-wide, and authority in QuickSite is per project, so no principal could authorize it. The credential is filesystem access to the server. The same tool sweeps the sessions of a previewed site's visitors (`<secure>/tmp/visitor-sessions/`, ADMIN_PANEL.md §9.5), and the tickets and passes to the previews (`<secure>/tmp/preview-passes/`, §7).
 
 **The settings.** The shipped values are `<secure>/user-examples/settings/accounts.php.example`, read as the defaults; a deployer changes a key in `<secure>/user/settings/accounts.php`, which returns only the keys it changes. A key unknown, of the wrong type or out of its range, in either file, stops every request with a line in PHP's error log naming the file and the key, never the value.
 
@@ -805,7 +809,9 @@ Key-format validation lives in `secure/src/functions/translationHelpers.php`'s `
 ### 6.1 Public site request
 
 Every project is served under `/p/<projectId>/`, from its own folder — in development and
-for preview, which is the whole of a project's life on the authoring install. The web root is
+for preview, which is the whole of a project's life on the authoring install. The path is the same
+on every installation; the host is the installation's one address, or a host of the project's own
+where the installation declares its hosts (§7, *Previews on hosts of their own*). The web root is
 deliberately **free**: QuickSite installs no fallback there, so an operator can put their own
 site at the domain root. Production is a **build** (§11): a project reaches the public as a
 self-contained deliverable with its own deployment, never by pointing a domain at the
@@ -818,6 +824,8 @@ GET /p/mysite/fr/about
      (Apache: the .htaccess there; nginx: the routes the setup script wrote)
 init.php  (install-wide constants — shared by every entry point)
   ├── defines PUBLIC_FOLDER_ROOT, SECURE_FOLDER_PATH, ADMIN_ASSET_ROOT
+  ├── holds the request to its host, where the installation declares its
+  │     hosts (§7): one that does not answer this address refuses it here
   ├── answers the routes check and ends there, when the address asks it
   │     (<namespace>qs_routes_check — below the diagram)
   └── project context is deferred; the request binds its own project
@@ -828,7 +836,7 @@ fatal handler  (registered as soon as SECURE_FOLDER_PATH resolves, so the
 surfaceB  (runs before the rest of init.php)
   ├── binds the project from the /p/<projectId>/ URL marker
   ├── asks the user interface who calls, then whether the project is among
-  │     theirs (§3)
+  │     theirs (§3); on a project's own host, a pass says who reads (§7)
   └── sets BASE_URL from the validated request origin
   │
 qs_load_project_context(<projectId>)
@@ -879,10 +887,13 @@ namespace, and neither answers it. The same address under a stylesheet's name
 project's stylesheets, scripts and pictures are served through PHP and a server block that
 answers such files itself never hands that request over. The name carries an underscore, so
 no project id, panel page or command can ever have it. The page that asks is the panel's
-routes page ([ADMIN_PANEL.md §9.14](ADMIN_PANEL.md)).
+routes page ([ADMIN_PANEL.md §9.14](ADMIN_PANEL.md)). Where the installation declares its hosts
+(§7), the panel's host answers it for each namespace and a project's host for `/p/` alone, where the
+panel's pages may read the answer: the visual editor asks it there to tell an address that does not
+answer from a browser that holds back a cookie ([ADMIN_PANEL.md §8.5](ADMIN_PANEL.md)).
 
-Emitted URLs are **root-relative**: a page links to `/p/mysite/about` on the install's own
-hostname and to `/about` once built and deployed — the same rendered HTML carries no scheme or
+Emitted URLs are **root-relative**: a page links to `/p/mysite/about` on the authoring
+install and to `/about` once built and deployed — the same rendered HTML carries no scheme or
 host, so it survives domain moves, HTTPS switches, and reverse proxies. The absolute base
 exists only where a spec demands one (`sitemap.txt`, and the link-preview tags of a page's head,
 which Open Graph asks to be full addresses: §6.4).
@@ -1065,10 +1076,12 @@ build alike:
 
 - the scheme: `https` when the server says so (`HTTPS`, or port 443), or, where the deployment
   declares `QS_HTTPS_ONLY` (§7), when a proxy in front says `X-Forwarded-Proto: https`;
-- the host: the validated one (`qs_request_host()`: its shape check and `QS_TRUSTED_HOSTS`, §7);
+- the host: the validated one (`qs_request_host()`: its shape check and `QS_TRUSTED_HOSTS`, §7),
+  or, where the installation declares its hosts, the project's own (§7, *Previews on hosts of their
+  own*);
 - the base: the address the deployment declares in `QS_PUBLIC_BASE_URL` (§7) when it declares one
-  (an absolute address is taken whole, its scheme included; a path is completed with the request's
-  scheme and host), otherwise the base the request derives: `/p/<projectId>/`, or a build's `/` or
+  (an absolute address is taken whole, its scheme included; a path is completed with the scheme and
+  the host above), otherwise the base the request derives: `/p/<projectId>/`, or a build's `/` or
   `/<space>/`;
 - the path.
 
@@ -1094,9 +1107,9 @@ Who may change a membership, and how, is the user interface's to answer, each me
 
 Membership can also start from the **other side**. With the project's `join_policy` set to `open` (`setJoinPolicy`, default `closed`), an authenticated outsider may knock (`requestToJoin`) — a mandatory-note ask, fixed at the lowest role, `viewer` — that a member granted `project.members` answers with `approveJoinRequest` (for the role asked for or another the approver names, below the approver's own either way; joins immediately: both consents now exist; a dismissable notice names the role given) or `denyJoinRequest` (mandatory reason, dismissable `refused` notice; re-asking is blocked until the notice is dismissed). Separately, a member granted `project.propose` (as shipped, every one) may `proposeMember` — vouch an outsider with a mandatory note, at a role no higher than the sponsor's own rank (a viewer proposes viewers, an editor up to editors); the proposal grants nothing, the person is told nothing, a refusal is told with its reason to the sponsor alone (one notice for each person they proposed), and on validation it *converts into a normal invitation* carried by the approver's rank (`sponsored_by` preserved), which the person accepts or declines like any invite — membership always materializes on exactly two consents: the person's and a ranking authority's. Enumeration posture: a project with a closed policy answers a knock identically to a nonexistent one; opening the policy deliberately makes it knockable-by-id (flagged by the command). A requester's own inbox shows the project's *id*, never its name, until they are a member. Two read surfaces complete the picture: `getProjectRoster`, in a category of its own which every shipped role grants (`project.roster`), answers the active members (no pending queue — adjudication data is `listMembers`', in `project.members`), and a sponsor reads their own outgoing proposals with `listMyProposals` (pending validation, or approved and awaiting the person's answer).
 
-**Project visibility.** Every project's `/p/<projectId>/` view requires membership, whatever the role: a site reaches anyone else as a deployed build (§11). The gate asks one thing, whether the project is among the caller's (§3, *Which projects are theirs*), at every request, for a page and for each of its files: somebody taken out of a project is refused from the next one. Identity is the user interface's answer on a page's surface (§3), where the example reads the panel's own session cookie and nothing else: a preview iframe is a plain browser navigation and can carry no header of its own, and the cookie is scoped to the whole origin so `/p/<projectId>/` receives it. Every request this gate sees is therefore same-origin with the panel, since `/p/<projectId>/` is the only way a project is served here — the credential that is available is the credential that is required.
+**Project visibility.** Every project's `/p/<projectId>/` view requires membership, whatever the role: a site reaches anyone else as a deployed build (§11). The gate asks one thing, whether the project is among the caller's (§3, *Which projects are theirs*), at every request, for a page and for each of its files: somebody taken out of a project is refused from the next one. On an installation of one address, identity is the user interface's answer on a page's surface (§3), where the example reads the panel's own session cookie and nothing else: a preview iframe is a plain browser navigation and can carry no header of its own, and the cookie is scoped to the whole origin so `/p/<projectId>/` receives it. Every request this gate sees is therefore same-origin with the panel, since `/p/<projectId>/` is the only way a project is served here — the credential that is available is the credential that is required. Where each project has a host of its own, the panel's session never reaches it: a pass says who reads, and the same question is asked about them (*Previews on hosts of their own*, below).
 
-A refused `/p/<projectId>/` request answers `404` with a plain, engine-owned status page — the **same status, headers and bytes** an id that names no project at all gets. Whether the visitor is anonymous or signed in as a non-member makes no difference: a project is indistinguishable from one that does not exist, so `/p/` cannot be used to discover which project ids are real. (The cost is deliberate: a signed-out member of a project also sees `404` rather than a prompt to sign in.) The page borrows no project's templates — rendering the requested project's own error page would hand a non-member that project's styling — and it names nothing. A deployment can substitute its own static pages for these engine-owned statuses by declaring `QS_ERROR_PAGE_<status>` (e.g. `SetEnv QS_ERROR_PAGE_404 /404.html`): the value must be a root-relative `.html`/`.htm` file inside the document root, is served with the real status code, and an invalid value is logged and ignored. (A missing *page* inside a project that did resolve is different — that renders the project's own 404 template, no configuration involved.)
+A refused `/p/<projectId>/` request answers `404` with a plain, engine-owned status page — the **same status, headers and bytes** an id that names no project at all gets. Whether the visitor is anonymous or signed in as a non-member makes no difference: a project is indistinguishable from one that does not exist, so `/p/` cannot be used to discover which project ids are real. (The cost is deliberate: on one address, a signed-out member of a project also sees `404` rather than a prompt to sign in. On hosts of their own, a page opened in a tab leads to the sign-in page, for every name alike.) The page borrows no project's templates — rendering the requested project's own error page would hand a non-member that project's styling — and it names nothing. A deployment can substitute its own static pages for these engine-owned statuses by declaring `QS_ERROR_PAGE_<status>` (e.g. `SetEnv QS_ERROR_PAGE_404 /404.html`): the value must be a root-relative `.html`/`.htm` file inside the document root, is served with the real status code, and an invalid value is logged and ignored. (A missing *page* inside a project that did resolve is different — that renders the project's own 404 template, no configuration involved.)
 
 **Reaching a project, and choosing one to edit — two different questions.** Every project is live-rendered at its own `/p/<projectId>/`, out of its own `secure/projects/<projectId>/public/` folder. No project is privileged: they are served the same way, from their own folder, with nothing materialised elsewhere. Whether a given visitor gets in is decided by the membership rule above and by nothing else.
 
@@ -1107,7 +1120,8 @@ Static sub-resources under `/p/<projectId>/` are served by PHP through a jail th
 **Production is a build.** The authoring install serves projects at `/p/<projectId>/` and
 nowhere else; a project reaches the public by being **built** (§11) and deployed as a
 self-contained site with its own web root and its own vhost. A domain is never pointed at the
-authoring install to serve a project directly out of it. That means the public gets compiled
+authoring install to serve a project directly out of it (a project's own host, below, shows it to
+its members alone). That means the public gets compiled
 pages rather than JSON re-parsed on every request, and it means the authoring install's other
 projects are not reachable from a production domain at all — there is no path between them to
 secure.
@@ -1123,7 +1137,8 @@ Three per-vhost variables remain, and none selects a project:
   addresses of a page's link-preview tags (§6.4) are composed against it too, on
   `/p/<projectId>/` and in a build, which reads it from its own vhost.
 - `QS_TRUSTED_HOSTS` (optional) pins the Host header: a request presenting any other host has
-  its URLs composed against the first listed host instead.
+  its URLs composed against the first listed host instead. Where the installation declares its hosts
+  it is not read: their file is the pin, and any other host is refused (below).
 - `QS_HTTPS_ONLY` (optional, off by default) declares the site served over HTTPS only: `1`, `on`,
   `true` or `yes` turn it on; `0`, `off`, `false`, `no` or nothing leave it off; any other value
   reads as on, logged.
@@ -1146,20 +1161,168 @@ a project's `/p/<projectId>/` base, a sitemap's default base, and the origin the
 the refusal of another site's request (§8) compare a browser's `Origin` with. The full addresses
 of a page's link-preview tags (§6.4), OAuth's `redirect_uri` and the `Secure` attribute of every
 cookie QuickSite sets ask the same test. A build carries the test and reads the same variable; the
-HTTPS-only refusal is the installation's alone.
+HTTPS-only refusal is the installation's alone. Where the installation declares its hosts, every
+address of a project is under that scheme too, on the project's own host (below).
 
 Copy-paste vhosts for both servers ship in `secure/deploy/apache-vhosts.conf.example` and
 `secure/deploy/nginx-vhosts.conf.example` (shared hosting can put the same `SetEnv` lines in a
-`.htaccess`). A misdeclared value never takes a site down: the engine logs it and degrades to
+`.htaccess`). A misdeclared variable never takes a site down: the engine logs it and degrades to
 the derived base.
 
 The **web root carries no QuickSite fallback**: it serves real files only. Nothing is rendered
 there, so an operator can place their own hand-made site at the domain root without QuickSite
-squatting it (the shipped `.htaccess` also disables directory listings there).
+squatting it (the shipped `.htaccess` also disables directory listings there). Where the
+installation declares its hosts, those files are answered on every one of them (below).
 
 **Generated client artifacts are per-project.** The compiled `qs-api-config.js` / `qs-enums.js` / `qs-route-schema.js` are written into each project's own `public/scripts/` when its API / enums / routes change — one copy, in the folder that project is served from. Serving `/p/<projectId>/` regenerates any missing or stale artifact on demand, and an import makes all three from the imported data (an archive carries none).
 
 The accounts and what each role grants (the user interface's, §3), the command categories, command code, interaction schemas, and the admin panel are shared across all projects.
+
+### Previews on hosts of their own
+
+On one address, the panel and every project's pages are one origin to a browser: a script that ran
+in a page could act in the panel as the person who opened it, and read what any other project keeps
+in the browser. No project can put a script of its own in a page (§8). An installation that declares
+its hosts has the browser's own wall behind that rule: a project's pages answer on that project's
+host and nowhere else, the panel and the API on the panel's host and nowhere else.
+
+The hosts are declared in one file, `<secure>/management/config/hosts.php`, written by hand from the
+example beside it:
+
+| Key | Holds |
+|---|---|
+| `panel` | the panel's host as a browser's address bar shows it, with its port when it shows one: `quicksite.example.com` |
+| `projects` | a project's host, with one star in the place of the project's id, alone in the first part of the name or at that part's end: `*.preview.example.com`, `p-*.example.com`, 54 characters at most before the star. It has the panel's port, and the panel's own host is none of the names it stands for |
+| `pass_minutes` | how long a pass lasts (*How a project's host knows its reader*, below): a whole number from 1 to 60, 15 when left out |
+
+- **With no such file the installation has one address**, and everything is as the rest of this
+  document says it.
+- **A file that is there and wrong stops every request**, the panel's included: one that cannot be
+  read, or where a key is missing, unknown or holds something else. One line in PHP's error log names
+  the file and the key, never the value. Read as absent, a typing error would put everything back on
+  one address without a word.
+- **The file is the installation's.** No command writes it, and no archive, export or build carries
+  it: a built site answers on whatever host serves it.
+
+**What each host answers.** Every entry point holds the request to its host (`qs_hosts_bind()`,
+`previewHosts.php`), before the HTTPS-only refusal, before anybody is asked and before anything is
+written. The host is the request's own `Host` header, compared without its capitals, a dot at its end
+or a port an address does not show. No header about another host (`X-Forwarded-Host` and its kind) is
+read, and neither is `QS_TRUSTED_HOSTS`.
+
+| The request is at | What is answered |
+|---|---|
+| the panel's host | the panel, `/admin/api/`, `/management/` and the account door. A `GET` or a `HEAD` of `/p/<projectId>/…` is redirected (302) to that project's host, its path and its query as they came, for every id a host's name can hold, whether a project has it or not |
+| a project's host | that project's pages and files, at `/p/<projectId>/…`, and the routes check of `/p/` (§6.1), which says nothing of anybody; nothing else |
+| any other host | nothing; one line in PHP's error log names it |
+
+What a host does not answer gets the `404` of *Project visibility* (above), the same page whatever
+the reason. **A real file under the document root never reaches QuickSite, so the web server answers
+it on every host:** the panel's scripts and stylesheets, which say nothing of anybody, and an
+operator's own site placed at the web root, its PHP included. That site is then at the same origin as
+every project's pages: give it a virtual host of its own.
+
+**Three kinds of installation**, by the names its operator has:
+
+| The previews are | For instance | What the browser keeps apart | For |
+|---|---|---|---|
+| on another domain than the panel's | `quicksite.example.com` and `*.example-preview.net` | everything | people one does not know |
+| on names under the panel's domain | `quicksite.example.com` and `*.preview.example.com` | the pages, and what each keeps in the browser. A page can still write a cookie for the domain they share, which the panel then receives beside its own | one's own people |
+| on the installation's one address | `example.com/admin/` and `example.com/p/<projectId>/` | nothing | people one would give one's own password |
+
+The names need a record (a wildcard one holds every project's), a web server that answers them from
+the installation's public folder, and over HTTPS a certificate that covers them; no route of the web
+server changes. The panel and the projects answer under one scheme. On one's own computer, names that
+end in `.localhost` need no record and no certificate.
+
+**How a project's host knows its reader.** The panel's session is a cookie of the panel's host, which
+no other host receives. So the engine carries what `identify()` answered there to one project's host,
+for a short time (`previewPass.php`):
+
+1. A **ticket** is made at the panel's host, for somebody `identify()` has just named and a project of
+   theirs. It opens nothing. It serves once, within a minute, at that project's host alone; and a tab's,
+   which travels in an address, in the browser that began the way alone. The project's host gives that
+   browser a short cookie before it sends it to the panel, and the panel a digest of it, which the
+   ticket keeps.
+2. There it becomes a **pass**, a cookie of that host. It opens that one project's pages and files, to
+   read, for `pass_minutes`, and never past the end of the session it came from, when `identify()`
+   gave one (`ends_in`). A ticket that serves no more gives none: a tab goes round again, and the
+   editor is answered a `403`.
+
+| The pass of | Over HTTPS, and on `localhost` names | Over plain HTTP on any other name |
+|---|---|---|
+| a page opened in a tab | `__Host-qs_preview`: `Secure`, `SameSite=Lax` | `qs_preview`: `SameSite=Lax` |
+| the visual editor and its frame | `__Host-qs_preview_e`: `Secure`, `SameSite=None`, `Partitioned` | `qs_preview_e`: `SameSite=Lax`, which reaches the frame only between names of one domain |
+
+What answers for a browser on its way to the panel is `qs_preview_ask_…`, kept ten minutes at most, with
+the prefix and the attributes of a tab's pass; its name ends with the start of its digest, so that tabs
+opened at once have one each, and a browser holds ten at most. All are `HttpOnly`, with `Path=/` and no `Domain`. They are cookies of the engine's, which no call to
+an outside API carries (§9.4).
+
+**Nothing of a project is shown under an address that holds a ticket.** The panel puts it first in the
+query. The project's host looks for one in the query as it came, not in what PHP read of it, whatever the
+address names, a page, a file or an address of the editor's; it is spent before anybody is asked, and the
+answer is a redirect to the same address without it. That is the wall against whoever wrote the link
+that is followed. The short cookie ties a ticket to a browser and not to a person, since its digest
+travels in an address too: it is a second wall, against everybody else who reads the ticket's address,
+and the redirect is never loosened on its account.
+
+**What the user interface is asked there:** `offers()`, then `projects()` and `describe()` about the
+user id the pass names, at every request, a page's and each of its files'. Somebody taken out of the
+project is refused from the next one, and an id nobody has any more reads nothing. One page asks a
+fourth question about that id: the visual editor's, shown with live data on a route that reads an API,
+asks `allowed()` whether they may be told why an answer did not come, since the reason names the API.
+`identify()` is never asked. The implementation is handed a request with no cookie and no
+`Authorization`, both being the site's own there, and no cookie it asks for is written. So it answers
+`projects()`, `describe()` and `allowed()` from the user id alone, never from what `identify()`
+remembered in the same request.
+
+**A page opened in a tab with no pass** leads to an address of the panel's host, `/admin/open`, for
+every name alike, so that no answer says which ids are real:
+
+| Who opens it | What they get |
+|---|---|
+| somebody signed in whose project it is | the page, with nothing to see of the way |
+| nobody signed in | the sign-in page, whatever the name, then what somebody signed in gets. Where people sign in elsewhere (`sign_in_elsewhere`, §3), they sign in there, then follow the link again |
+| somebody signed in whose project it is not, or who asks for a name no project has | the `404` |
+| a browser that keeps no cookie of the project's host | after two tries, a page of the panel's that says so |
+
+A tab's pass past half its time takes the same way at the next page, unseen while the session lasts.
+Whatever is no page opened in a tab gets the `404`: a picture, a stylesheet, a form sent, and what a
+script asks for, where the browser says what it asks for (over HTTPS, and on `localhost` names; over
+plain HTTP on any other name it does not, and a page a script asks for is taken for a tab's). The
+visual editor takes its pass itself, before its frame asks for a page
+([ADMIN_PANEL.md](ADMIN_PANEL.md) §8.5): an address of its frame's (`_editor`, `_component`) with no pass
+never leads to the panel, and gets a `404` that also says so to the editor.
+
+**When a preview ends:**
+
+| What happens | It ends |
+|---|---|
+| the person is taken out of the project or leaves it, or the project or the account is deleted | at once |
+| they sign out in the panel, or change their password, here or in another browser: an answer of the account door that clears or replaces a cookie of somebody recognized, or an operation of theirs that failed half way (§3) | at once, in every browser of theirs; one where they are still signed in takes another pass, unseen |
+| their session ends another way: one of its limits, an account disabled | within `pass_minutes`, one minute more at most: a ticket made just before may still become a pass |
+
+**What is kept** is one small file for each ticket and each pass, in `<secure>/tmp/preview-passes/`,
+never their value: reading the folder opens nothing. A person has twenty tickets and fifty passes at
+most, and the oldest goes first; a pass is for one project in one browser, the editor's apart from a
+tab's, and one that is renewed stays until its own end. A sign-out or a password change also leaves one
+mark for the person, whether or not they ever opened a preview, kept five minutes, so that a request under
+way beside it makes no pass. One
+ticket spent in twenty also removes what is past its time, and so does
+`php secure/tools/session-sweep.php` (§3). With `<secure>/tmp/` closed to PHP no preview can be opened
+there, and whoever asks is told so (§8, *A data folder that is closed*).
+
+**A project's own address is composed in one place** (`qs_project_origin()` and `qs_project_base()`).
+The panel's links and the editor's frame, a sitemap's default base, a page's full addresses (§6.4) and
+the return address shown for a sign-in provider all follow it. A project answers on its host when its
+id can be a host's label: lowercase letters, digits and inner hyphens, a letter first, and no more than
+63 characters with what the pattern has before its star. Every id the engine draws is one. A folder
+named by hand may not be, and its pages are then shown to nobody.
+
+**For whoever declares the hosts of an installation in use:** each sign-in provider's return address,
+registered for a project's pages, is registered again with the project's host, and an outside API that
+lists the origins it accepts is told the project's.
 
 ---
 
@@ -1180,16 +1343,17 @@ Other layered protections:
 | Inline JS injection | `on*` attributes only accept the `{{call:fn:args}}` syntax (see §9), transformed to allowlisted `QS.*()` calls (`CallTransformer`); raw JS is rejected. The tag policy is also enforced by the commands that take a tag or a whole structure from the request (`addNode`, `editNode`, `editStructure`, `addComplexElement`, `createSnippet`) and by `importProject` over every structure in an archive, and the attribute-name, URL-scheme and `on*` policies by every command that writes a structure file, so unsafe values are refused on write, not just dropped at render. The write-side check is a second layer, never the only one: projects can already hold structures written before a rule existed, and only the render/compile gate protects a page built from those. The same structure writers refuse a `data-bind-attr` that names what a binding cannot write, and `editApi` refuses a response binding's attribute by the same rule; the browser refuses both again, as the row above says. A `meta` refresh is judged on its `http-equiv` and its `content` together, by the same writers. |
 | File upload | MIME sniffed from content. For a `.svg` upload MIME sniffing misses, the XML root must be `svg` in the SVG namespace. Every file stored under `.svg` is cleaned before it enters the project's public folder, and so is a drawing sent under another picture's name (next row). Per-category size caps apply and JS uploads are disallowed. A file fetched by link comes over HTTPS only, its certificate always checked: against the list `php.ini` names (`curl.cainfo`, else `openssl.cafile`), else the system's own (on Windows, its certificate store). |
 | Drawings (SVG) | A drawing opened by itself is a document, and a document can run script. What an SVG may keep is one class's rule (`secure/src/classes/SvgSanitizer.php`), applied where one enters a project (an upload, a template's drawing, an import) and again where a build publishes it. **Removed:** script, `foreignObject`, `set` and `handler` elements; every element of the web page's language (XHTML), whatever its name and wherever it stands; `on*` attributes; a link's address whose scheme could run something, or that carries data other than a raster image; an animation of a link's address or of a handler, and any animation whose `attributeName` is not a plain word (letters, digits, hyphens); a `<use>`, an `<image>` or a `<style>` that loads from another site. **Kept:** the shapes and their styles, the animations of every other attribute, `<animateMotion>`, and what a drawing program writes beside the drawing (its own elements, the licence, the author). A file is refused when it does not read as XML, when its cleaned text would not read by itself (it uses an entity its own DTD defines, as some older drawing programs write), or when its root is one of the elements removed: an upload answers `400`, an import skips it and names it, a build leaves it out and names it. One that lost something says so: an upload's answer (`cleaned`), a build's (`cleaned_drawings`). A clone and a restored backup copy a drawing as the project holds it; the build cleans it. On `/p/<projectId>/` and at the panel's address for a project's files a drawing is also answered with the sandbox policy of the rows below. |
-| AuthN / AuthZ | Who calls is asked of the user interface on every request, and nothing a client sends is taken for it (§3, *The user interface*). Signing in is no command: it is answered at the account door, whose POSTs a page of another origin cannot send whatever the CORS settings allow (§3, *The account door*). As shipped: a username and a password → a session the shipped implementation keeps in a file of its own (an HttpOnly cookie) plus a per-session token; both are required on every Management call. What a caller may run is asked of the user interface too, for each command that needs a grant, in the project the call names (§3, *Roles and permissions*): as shipped, the role they hold there decides. A refusal is logged. A generation counter on the account ends every session of it at once. Failed sign-ins are limited per username and per address, each attempt counted before its password is checked (§3, *The shipped implementation*). The panel's own JSON endpoint (`/admin/api`) demands the same pair, through the one gate such an endpoint has (`secure/admin/functions/adminJsonEndpoint.php`): it runs engine code on the caller's behalf, so it must not be reachable on a weaker credential than the commands themselves. A request from nobody gets a `401` with `WWW-Authenticate: Bearer`, the scheme alone, on a command, at the account door and on that endpoint. |
+| AuthN / AuthZ | Who calls is asked of the user interface on every request, and nothing a client sends is taken for it (§3, *The user interface*); a project's own host alone reads instead a pass the engine made of that answer (§7). Signing in is no command: it is answered at the account door, whose POSTs a page of another origin cannot send whatever the CORS settings allow (§3, *The account door*). As shipped: a username and a password → a session the shipped implementation keeps in a file of its own (an HttpOnly cookie) plus a per-session token; both are required on every Management call. What a caller may run is asked of the user interface too, for each command that needs a grant, in the project the call names (§3, *Roles and permissions*): as shipped, the role they hold there decides. A refusal is logged. A generation counter on the account ends every session of it at once. Failed sign-ins are limited per username and per address, each attempt counted before its password is checked (§3, *The shipped implementation*). The panel's own JSON endpoint (`/admin/api`) demands the same pair, through the one gate such an endpoint has (`secure/admin/functions/adminJsonEndpoint.php`): it runs engine code on the caller's behalf, so it must not be reachable on a weaker credential than the commands themselves. A request from nobody gets a `401` with `WWW-Authenticate: Bearer`, the scheme alone, on a command, at the account door and on that endpoint. |
 | A project's keys | The keys of its sign-in (§11.2) and those its APIs ask for (§9.4) are in two files of its `data/`, each written whole under a lock and, where the system keeps file modes, readable by the account PHP runs as alone. **No command answers one**, only whether it is saved. A clone copies neither file; an export and a build carry the build keys alone, the real ones only when somebody who may set each kind the project holds asks for them. An export and a clone also leave out any other file of `data/` named for one of the two, such as a copy somebody kept beside it (`api-keys.old.json`); a backup keeps it. What carries real keys goes only to somebody who may set each kind it holds, judged by what its own files of keys hold (§11.2), and nobody else deletes such a build. An API's key goes to the one server it was saved for, whatever the registry says at the moment of the call. |
-| CSRF on admin | **The engine refuses a request another site's page sent, whatever the implementation of the user interface checks.** A browser says so itself: an `Origin` that is not the installation's own, or a `Sec-Fetch-Site` of `cross-site` or `same-site`. A command refuses such a request under any method, `403 request.cross_site`, unless its `Origin` is one the CORS settings (below), read first, allow; `help`, which reads nothing of anybody, never does; the panel's JSON endpoint refuses every one, and the account door every POST. A script or another server sends neither header, and passes. Over plain HTTP to a real host, a browser sends neither with a followed link or a picture's address: there the implementation alone refuses it. **The shipped one does, by the token**: the session cookie alone never authorizes, a call must also carry the per-session token, which is page-embedded and unreadable to another origin. A cross-site request can make the browser send the cookie but cannot supply the token. The panel posts no form: its sign-in, registration, first-run and account pages, and the menu's two sign-outs, send their requests by script to the account door, which refuses a POST a page of another origin sent, and an operation for someone signed in needs the token there too. |
+| CSRF on admin | **The engine refuses a request another site's page sent, whatever the implementation of the user interface checks.** A browser says so itself: an `Origin` that is not the panel's (a project's own host is another, §7), or a `Sec-Fetch-Site` of `cross-site` or `same-site`. A command refuses such a request under any method, `403 request.cross_site`, unless its `Origin` is one the CORS settings (below), read first, allow; `help`, which reads nothing of anybody, never does; the panel's JSON endpoint refuses every one, and the account door every POST. A script or another server sends neither header, and passes. Over plain HTTP to a real host, a browser sends neither with a followed link or a picture's address: there the implementation alone refuses it. **The shipped one does, by the token**: the session cookie alone never authorizes, a call must also carry the per-session token, which is page-embedded and unreadable to another origin. A cross-site request can make the browser send the cookie but cannot supply the token. The panel posts no form: its sign-in, registration, first-run and account pages, and the menu's two sign-outs, send their requests by script to the account door, which refuses a POST a page of another origin sent, and an operation for someone signed in needs the token there too. |
 | CORS | Configurable per deployment, in `<secure>/management/config/cors.php`; the account door refuses a cross-origin POST, and the panel's JSON endpoint any cross-origin request, whatever it says. Turned off, it allows no origin. A refused origin gets the API's ordinary envelope, `403 cors.origin_not_allowed`, which repeats nothing of its `Origin` header. |
 | What the panel shows | The panel's mode (simple or advanced) and the setup switches (`console.php`, `embed-security.php`) decide which entries the menu draws and whether two pages are offered. **None is a permission:** a page left out of the menu opens at its address for anyone who may run what it needs, a page switched off says so, and every command answers on `/management/` exactly as before. They remove reach, never access, and nothing that authorizes reads them. |
-| Per-project serving (`/p/<projectId>/`) | Static sub-resources are served **only** from the project's own `public/` subtree via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/`, `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, and that decision is taken before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
+| Previews on hosts of their own | **Where the installation declares its hosts (§7), the browser keeps a project's page apart from the panel and from every other project's.** The page is of another origin: it can read neither the panel's pages nor what the panel keeps in the browser (the keys of the AI providers), nor what another project's pages hold or keep, and it can call no command with the person's session, its request being another site's (*CSRF on admin*, above). The engine holds each request to its host before anybody is asked, so no panel page and no command is ever answered at a project's origin. On a project's host the policy's `frame-ancestors` names that host and the panel's, whose editor shows its pages; `X-Frame-Options`, which can name no other origin, is not sent; and `Cross-Origin-Resource-Policy: same-origin` keeps another project's page from drawing its files with the reader's cookie. The panel's host keeps `X-Frame-Options: SAMEORIGIN`. **On one address there is no such wall:** what holds is that no project can put a script of its own in a page (the rows above), and such an installation is for people one would give one's own password. |
+| Per-project serving (`/p/<projectId>/`) | Static sub-resources are served **only** from the project's own `public/` subtree via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/`, `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, asked of the session on an installation of one address and of a pass on a project's own host (§7), and that decision is taken before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
 | A project's files in the panel (`/admin/files/<projectId>/`) | The panel draws a project's files at an address of its own, answered through the row above: the same gate, asked first, the same jail, the same sender. These answers are on the panel's origin, so they are fewer and more closed. **The kinds are a list fixed in the code** (`QS_PANEL_FILE_KINDS`: the pictures, fonts, sounds and videos Media accepts as shipped, and stylesheets), never the installation's import policy, which may be wider; the kind judged is the found file's own. **Every answer**, a `206`, a `304` and a `416` included, carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: same-origin`: opened by itself, a file has an origin of its own and runs nothing, and no page of another origin can draw it. A sound's and a video's policy differs by two words, `media-src 'self'` and `sandbox allow-same-origin`: opened by itself, one is a document that asks its own file again, which a browser refuses to a document of another origin. It runs no script either: `allow-scripts` is given to none. Every refusal, whatever its reason, is the gate's own `404`, the same bytes and headers. |
 | Error + path disclosure | A PHP fatal happens outside every `try` a program can write, so all four entry points (`/management`, `/admin/api`, `/admin`, and the per-project view at `/p/<projectId>/`) register a shared shutdown handler (`secure/src/functions/errorHygiene.php`) that discards the partial output and answers `500` — as a JSON envelope on the API surfaces, as a plain page on the panel and on the per-project view. An implementation of the user interface that cannot be used, or an answer of it that does not keep the contract, is answered the same way on every one of them (§3). The error's type, message, file and line reach the response **only** on an install that declares itself development (`environment.php`); otherwise they go to the PHP error log. The project view registers it inside `init.php`'s `/p/` block rather than in its own entry file, because that entry file cannot name `secure/` until `SECURE_FOLDER_PATH` has been resolved; registering there also puts the membership gate itself inside the handler's reach. Separately, no response publishes where the installation lives: paths in a response body are rewritten before the envelope is assembled (`secure/src/functions/publicPaths.php`): relative to the project or to the installation, the secure and the public folder written `<secure>` and `<public>` whatever a deployment named them and however it is reached, so neither the disk layout nor the folders' names are disclosed by an ordinary success either. See the note below on `display_errors`. |
 | Who writes the installation | On a Linux server set up by `setup.sh` run as root, **the account PHP runs as writes in six folders of the secure folder and nowhere else**: `projects/`, `data/`, `logs/`, `cache/`, `tmp/` and `snippets/custom/`. Everything else is the code, the top folder's owner's (root, when root cloned): the engine, the settings, `<secure>/user/`, the workflows, the starter project, what QuickSite ships in the public folder, the setup scripts, `.git`. That account reads it, through its group, and cannot change it. So whoever makes PHP write a file where it should not changes nothing of the engine or its settings, nor anything root, the web server or the next update reads or runs. **It is no wall around the data:** that account still writes every project, whose pages, `config.php` and `routes.php` are PHP it runs itself, the accounts and the logs. `projects/` is the code owner's, open to that account's group with the sticky bit, so that it makes and removes its projects there and cannot move the starter, which an update writes. `./setup.sh check`, as root, asks that account itself what it can read and write, and changes nothing. What stays open is said rather than hidden: a folder above the installation that belongs to that account (a hosting panel's site folder) lets it move the whole installation aside, and where one account does everything nothing can be separated ([README](../README.md), *Linux servers: who owns the files*). |
-| A data folder that is closed | A folder PHP cannot use (a copy put back as root, a tool run as root) is met before the work, not in the middle of it: `<secure>/src/functions/dataFolders.php` asks for the installation's folders once the caller is recognized and before their rights, since a `projects/` that cannot be searched would read as "you may not"; and for the project's own folder after their rights, since the answer would otherwise tell which projects exist. A command that needs a closed one is refused, one that does not goes on, and PHP's error log has one line a request, with the folder and what repairs it ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*). A panel page, and a list of `/admin/api` about a project, answer their own 500 with the same words when `projects/` cannot be searched. `data/` closed, nobody can be recognized: every request gets the crash answer, which says nothing of the server, and the shipped user interface says the file and the repair in the log. On Windows the log says it and nothing is refused. A project's own site at `/p/` and the account door do not ask |
+| A data folder that is closed | A folder PHP cannot use (a copy put back as root, a tool run as root) is met before the work, not in the middle of it: `<secure>/src/functions/dataFolders.php` asks for the installation's folders once the caller is recognized and before their rights, since a `projects/` that cannot be searched would read as "you may not"; and for the project's own folder after their rights, since the answer would otherwise tell which projects exist. A command that needs a closed one is refused, one that does not goes on, and PHP's error log has one line a request, with the folder and what repairs it ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*). A panel page, and a list of `/admin/api` about a project, answer their own 500 with the same words when `projects/` cannot be searched; so do, when `tmp/` is closed, the two that write there what opens a page on a project's own host (`/admin/open` and `preview-ticket`, §7), and the editor shows the words in the page's place. `data/` closed, nobody can be recognized: every request gets the crash answer, which says nothing of the server, and the shipped user interface says the file and the repair in the log. On Windows the log says it and nothing is refused beforehand. A project's own site at `/p/` and the account door do not ask: a pass that could not be written, or taken away at a sign-out, is said in the log |
 | What root loads and runs | **The account PHP runs as writes no file the web server loads as root:** on nginx the routes are generated and installed by the operator's `setup.sh`, in a file only root writes, outside the installation (refused inside it, or wherever another account could replace it), or printed to paste; no request writes them, and nothing in the engine reloads a server. **And `setup.sh`, run as root, never acts on what that account controls:** `.quicksite.conf` is read as settings, each value held to its shape, never run, and the account it names is not taken from a file that account could have written; nothing is given before the folders that file names are known to hold QuickSite, and to be the only ones; ownership is changed from the top folder down, each folder closed before what it holds is named, through no link, and each file taken back is put back as a copy of itself, so that neither a second name nor a process keeps hold of the code's; every file the script writes, and every shipped example it copies, is reached as the code's owner, and only where no folder on the way to it is a link or can be written by anybody else; the routes generator, the engine's PHP, runs as the web account, cut off from root's terminal, and what it prints is installed only when every line is a comment, a blank or one of the routes' own directive lines for the URL space and the body size the script passed. **Nor do the operator's tools:** the three that tidy a store refuse root, and the two for the site templates, which run a project's PHP, refuse a project of another account's. The panel's routes page checks the routes from the browser and writes nothing ([ADMIN_PANEL.md §9.14](ADMIN_PANEL.md)). |
 
 ### 8.1 Content-Security-Policy — one policy, every surface that serves a page
@@ -1206,11 +1370,11 @@ The line is drawn by what a resource can **do**, not by where it comes from.
 | `script-src` | `'self' 'unsafe-inline'` | `script` is a blocked tag, so a project ships no JavaScript of its own; the inline allowance is for the engine's own output (theme toggle, state-store hydration, compiled page-event handlers) |
 | `style-src` | `'self' 'unsafe-inline'` | an external stylesheet can exfiltrate through selectors |
 | `img-src` / `font-src` / `media-src` | `'self' data: https: http:` | passive, and `UrlPolicy` permits http/https in URL attributes — an author referencing an external image is doing something the engine supports |
-| `frame-src` | `'self' https: http:` | external embeds are a shipped feature; `IframeSandbox` exists to give them per-domain sandbox rules |
+| `frame-src` | `'self' https: http:` | external embeds are a shipped feature; `IframeSandbox` exists to give them per-domain sandbox rules, none of which ever covers a host of the installation's own, each one it declares included (§7) |
 | `connect-src` | `'self'` + registered API origins | **derived** — see below |
 | `object-src` | `'none'` | free: `object`, `embed` and `applet` are blocked tags |
 | `base-uri` | `'self'` | an injected `<base>` silently re-points every relative URL |
-| `frame-ancestors` | `'self'` | agrees with the `X-Frame-Options: SAMEORIGIN` both surfaces already send |
+| `frame-ancestors` | `'self'`, and the panel's origin beside it on a project's own host (§7) | agrees with the `X-Frame-Options: SAMEORIGIN` both surfaces already send; a project's own host sends none, as it could not name the panel, and this directive says it alone |
 
 `form-action` is deliberately **not** set: a form posting to an external endpoint
 is something an author can legitimately build, and the directive does not fall
@@ -1286,7 +1450,7 @@ Beyond the `{{call:…}}` verbs, the auth-flows runtime adds **declarative bindi
 
 A project clone or import updates the copied Cookies page's generated key cells to use its own browser-storage names. The recorded fingerprint still compares the settings of the last generation.
 
-**Browser storage is namespaced per project.** Storage is scoped by origin and a path is not part of an origin, so every project served at `/p/<projectId>/` on one host shares a single `localStorage`. `qs.js` therefore writes and reads each key as `qsp_<projectId>_<key>` — the storage verbs, the `data-storage-*` / `data-auth-source` bindings and a state store's `localStorage:` / `sessionStorage:` init source all resolve through the same helper, so they always address the same slot. Everything an author writes names the bare key; the prefix exists only inside `qs.js`. The project id arrives from the server as `window.QS_PROJECT`, emitted before `qs.js` by `PageManagement::render()` (live) and `Page::render()` (built): at `/p/<projectId>/` the id is a URL segment, but a deployed build is served from its own root and the path carries no id at all, so deriving it client-side would give development and production different prefixes. The prefix is never stripped at build time — the two must agree on key names. Because every key goes through that helper, a project page cannot address panel state whatever a key is called: `qs_x` on a page is `qsp_<projectId>_qs_x` in the browser.
+**Browser storage is namespaced per project.** Storage is scoped by origin and a path is not part of an origin, so on an installation of one address every project served at `/p/<projectId>/` shares a single `localStorage`; where each project has a host of its own (§7), each has a store of its own. On either, `qs.js` writes and reads each key as `qsp_<projectId>_<key>` — the storage verbs, the `data-storage-*` / `data-auth-source` bindings and a state store's `localStorage:` / `sessionStorage:` init source all resolve through the same helper, so they always address the same slot. Everything an author writes names the bare key; the prefix exists only inside `qs.js`. The project id arrives from the server as `window.QS_PROJECT`, emitted before `qs.js` by `PageManagement::render()` (live) and `Page::render()` (built): at `/p/<projectId>/` the id is a URL segment, but a deployed build is served from its own root and the path carries no id at all, so deriving it client-side would give development and production different prefixes. The prefix is never stripped at build time — the two must agree on key names. Because every key goes through that helper, a project page cannot address panel state whatever a key is called: `qs_x` on a page is `qsp_<projectId>_qs_x` in the browser.
 
 **`QS.redirect` enforces a scheme allowlist** (`http`, `https`, `mailto`, `tel` — the same set as the server-side `UrlPolicy` that guards URL *attributes*), refusing anything else with a `console.warn`. Assigning a `javascript:` URL to `location.href` executes in the page's own origin, and the surface-B CSP cannot prevent it because engine pages require `script-src 'unsafe-inline'` for their own handlers. Three callers reach the sink with values the page did not choose: the `redirect` verb, the magic-link verbs' `returnTo` argument, and the `?return=` query parameter they fall back to. That `?return=` value is followed only when it is a path on this site, and it is composed as a site address is: the base the page is served under and, on a multilingual site, the page's language. A binding's URL attribute is held to the same allowlist by the same check (§8, the *XSS in JSON content* row). In an attribute the server composes a written address in (`href`, `src`, `srcset`, `poster`, `action`, `formaction`, `cite`, `data`), a bound value starting with one `/` (in a `srcset`, each file) is then composed as a written one is: the base the page is served under and, on a multilingual site, the page's language, from what `window.QS_ROUTE` hands `qs.js`. Anything else a binding writes there (`https://…`, `//…`, `#…`, a relative path) is written as it comes, as a call target is (below).
 
@@ -1797,8 +1961,9 @@ editor machinery around it. It does not remove features, and anything a built
 site cannot do is a defect in the build rather than a property of builds.
 
 Development and production are the two ends of one project's life: a project is
-authored and previewed at `/p/<projectId>/` on the install's own hostname for as
-long as it exists, and reaches the public as a build with its own deployment.
+authored and previewed at `/p/<projectId>/` on the authoring install, at its one
+address or on the project's own host there (§7), for as long as it exists, and
+reaches the public as a build with its own deployment.
 
 ### 11.1 What a built site is made of
 

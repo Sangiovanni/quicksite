@@ -50,10 +50,10 @@ $currentProject = $isLoginPage ? null : $router->getCurrentProject();   // the p
 // The header picker lists the caller's projects so they can switch what they edit, in the router's
 // order: by name, then by id.
 // "Back to site" + the preview always target /p/<id>/ — every project is reached that way.
-// A PRIVATE project's /p/<id>/ preview iframe is a plain browser navigation with
-// no headers of its own; it authenticates on the session cookie, which the
-// browser already sends because the panel and surface B share an origin and the
-// cookie's path is '/'. Nothing extra is emitted here.
+// A project's /p/<id>/ is a plain browser navigation with no headers of its own. On one
+// address it is recognized by the session cookie, which the browser already sends because
+// the panel and surface B share an origin and the cookie's path is '/'; on a host of the
+// project's own, by a pass (previewPass.php). Nothing extra is emitted here.
 $myProjectIds = $router->myProjectIds();
 // What the person chose of the panel, as the user interface keeps it for them (AdminRouter::panelChoices(), asked
 // before the page's first byte). Their stars come first in every project list, which the page orders
@@ -82,8 +82,9 @@ if (!$isLoginPage && !empty($__pkUserId)) {
     $writeRatePanel = qs_write_rate_panel($__pkUserId);
 }
 
-// The page's title: its nav.<page> word, which every page the router knows has (a page without one shows the key).
-$pageTitle = __admin('nav.' . $currentPage);
+// The page's title: its nav.<page> word, which every page the router knows has (a page without one shows the key). What a
+// browser that keeps no cookie of a preview's host is told (open.php) is no page of the panel's: its title is its own.
+$pageTitle = __admin($currentPage === 'open' ? 'errors.previewCookie.title' : 'nav.' . $currentPage);
 
 // Who the page is drawn for: their name, or the panel's word when the user interface knows none, and their role in the project
 // they edit, null for a member of nothing (AdminRouter::access()).
@@ -302,7 +303,7 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
             if ($editingProject):
                 $siteUrl = $router->projectSiteBase() . '/';
             ?>
-            <a href="<?= $siteUrl ?>" id="back-to-site-btn" class="admin-btn admin-btn--ghost admin-header__back" target="_blank"
+            <a href="<?= $siteUrl ?>" id="back-to-site-btn" class="admin-btn admin-btn--ghost admin-header__back" target="_blank" rel="noopener"
                title="<?= adminAttr(__admin('common.backToSite')) ?>">
                 <svg class="admin-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>

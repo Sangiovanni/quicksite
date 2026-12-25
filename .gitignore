@@ -93,6 +93,7 @@ secure/management/config/deploy-roots.php
 secure/management/config/deploy.php
 secure/management/config/import-policy.php
 secure/management/config/environment.php
+secure/management/config/hosts.php
 # The engine reads no operator.php. Its line stays for an installation that
 # still holds one: it names an account's id.
 secure/management/config/operator.php
@@ -143,6 +144,7 @@ secure/management/config/import-policy.php.*
 secure/management/config/setup-token.txt.*
 secure/management/config/deploy-roots.php.*
 secure/management/config/environment.php.*
+secure/management/config/hosts.php.*
 secure/management/config/operator.php.*
 secure/management/config/quota.php.*
 secure/management/config/login-throttle.json.*

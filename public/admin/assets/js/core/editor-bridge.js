@@ -15,7 +15,7 @@
  *                               kept here and given to every page that starts, so a load never drops it
  *   go(address)                 the frame on another address, with no entry in the browser's history
  *   reload()                    the page loaded again where it stands, its scroll kept
- *   state()                     loading | ready | silent
+ *   state()                     loading | ready | silent | nopass
  *   start(host)                 preview.js, once: the frame, and what the checks and a page's start ask the editor
  *
  * ONE SHAPE BOTH WAYS: { qs: 'editor', v: 1, epoch, type, id?, re?, data }. A question carries an id, its answer the same
@@ -25,6 +25,12 @@
  * bridge gives it a new epoch in `hello`, with the tool in use, the lists its script needs, the mode to show and the
  * previews. A page already started is known by its token. No `ready` three seconds after a load: the frame shows something
  * that is no page of the editor (state `silent`).
+ *
+ * WHERE THE SITE HAS A HOST OF ITS OWN (host.pass: core/preview-pass.js), the browser reads its pages by a pass, and the frame
+ * is sent nowhere before the browser holds one, the first time as every other. A page asked for without it is the host's own
+ * refusal (surfaceB.php, qs_sb_no_pass()), which says `nopass` and never `ready`: a new pass is asked for once and the frame
+ * loaded again; said again, the editor tells it in the frame's place (host.blocked). A page can say the word as well, so it is
+ * never answered twice in half a minute, nor again before the person has done something in the panel.
  *
  * WHAT THE PANEL MAY BELIEVE. The page's script shares its document with the site's own: a message proves that the page said
  * it, nothing more. So every message passes these rules here, in one place, and a tool behind them keeps to the last:
@@ -51,6 +57,8 @@ window.EditorBridge = (function () {
     const ANSWER_WAIT_MS = 1000;
     /** How many pages may start between two loads: an address left for another gives two, a page that never stops, no more. */
     const STARTS_A_LOAD = 5;
+    /** How long a page's word that it holds no pass, once answered by a new one, is not answered so again. */
+    const NO_PASS_AGAIN_MS = 30000;
     const SAVES_A_MINUTE = 30;
     const MINUTE_MS = 60000;
     /** A text whose edit ended as the person left the Text tool arrives a moment after the tool has changed. */
@@ -245,6 +253,10 @@ window.EditorBridge = (function () {
     let heard = false;          // a page has spoken since the last load
     let starts = 0;
     let readyTimer = null;
+    let listening = false;      // the panel's scripts are all there, and the page is heard
+    let sent = false;           // the frame has been sent to the site by a pass; before, it is blank
+    let loading = false;        // it goes to `address` as soon as the browser holds one
+    let noPassAt = 0;           // when a page's word that it holds none was last answered by a new one
     let lastId = 0;
     let saves = [];             // when each save of the last minute was let through
     let stoppedAt = -Infinity;  // when the saves were last stopped
@@ -259,20 +271,36 @@ window.EditorBridge = (function () {
         host.frame.contentWindow.postMessage(message, siteOrigin);
     }
 
+    /**
+     * Runs fn at once; or, while a pass that has ended is being renewed, right after, in turn: a picture or a stylesheet the
+     * page would load meanwhile would be refused.
+     */
+    function inPass(fn) {
+        const renewal = host.pass && !host.pass.held() ? host.pass.underWay() : null;
+        if (renewal) renewal.then(fn, fn);
+        else fn();
+    }
+
     function send(type, data) {
-        if (current === 'ready') post(type, data);
+        if (current !== 'ready') return;
+        const to = epoch;
+        inPass(() => { if (current === 'ready' && epoch === to) post(type, data); });
     }
 
     function ask(type, data, ms = ANSWER_WAIT_MS) {
         if (current !== 'ready') return Promise.reject(new Error('[EditorBridge] no page to ask: ' + type));
         const id = ++lastId;
         return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
-                waiting.delete(id);
-                reject(new Error('[EditorBridge] no answer: ' + type));
-            }, ms);
-            waiting.set(id, { type, resolve, reject, timer });
-            post(type, data, { id: id });
+            const asked = { type, resolve, reject, timer: null };
+            waiting.set(id, asked);
+            inPass(() => {
+                if (waiting.get(id) !== asked) return; // the page has gone meanwhile
+                asked.timer = setTimeout(() => {
+                    waiting.delete(id);
+                    reject(new Error('[EditorBridge] no answer: ' + type));
+                }, ms);
+                post(type, data, { id: id });
+            });
         });
     }
 
@@ -305,11 +333,36 @@ window.EditorBridge = (function () {
     function go(to) {
         address = to;
         expectPage();
-        host.frame.contentWindow.location.replace(to);
+        load();
+    }
+
+    /**
+     * The frame sent to its address: at once, or where the site has a host of its own, once the browser holds a pass to it.
+     * An address given meanwhile takes the place of the one before.
+     */
+    function load() {
+        const send = () => host.frame.contentWindow.location.replace(address);
+        if (!host.pass) {
+            send();
+            return;
+        }
+        if (!listening || loading) return;
+        loading = true;
+        host.pass.ready().then(() => {
+            loading = false;
+            sent = true;
+            current = 'loading';
+            send();
+        }, (e) => {
+            loading = false;
+            current = 'nopass';
+            host.blocked(e.why, e.message);
+        });
     }
 
     function reload() {
-        if (current !== 'ready') {
+        // A page whose pass has ended cannot load itself again: the frame is sent to its address, by a new one
+        if (current !== 'ready' || (host.pass && !host.pass.held())) {
             go(address);
             return;
         }
@@ -319,6 +372,7 @@ window.EditorBridge = (function () {
 
     /** A document has loaded in the frame. A page of the editor's answers the ping, started already or not. */
     function onFrameLoad() {
+        if (host.pass && !sent) return;
         heard = false;
         starts = 0;
         clearTimeout(readyTimer);
@@ -326,9 +380,40 @@ window.EditorBridge = (function () {
             if (heard) return;
             current = 'silent';
             dropWaiting();
-            host.silent();
+            tellSilence();
         }, READY_WAIT_MS);
         post('ping');
+    }
+
+    /** The frame shows no page of the editor's: it left for another address, or the site's own host has stopped answering. */
+    function tellSilence() {
+        if (!host.pass) {
+            host.silent();
+            return;
+        }
+        host.pass.answers().then((answers) => {
+            if (current !== 'silent') return;
+            if (answers) host.silent();
+            else host.blocked('address');
+        });
+    }
+
+    /** The site's host has refused the frame its page: said by its own page, at once and at each ping. */
+    function onNoPass() {
+        heard = true;
+        clearTimeout(readyTimer);
+        if (current === 'nopass') return;
+        expectPage();
+        current = 'nopass';
+        host.pass.lost();
+        const now = Date.now();
+        if (noPassAt > 0 && (now - noPassAt < NO_PASS_AGAIN_MS || !host.pass.doneSince(noPassAt))) {
+            host.blocked('browser');
+            return;
+        }
+        noPassAt = now;
+        host.waits();
+        load();
     }
 
     function onReady(data) {
@@ -430,6 +515,13 @@ window.EditorBridge = (function () {
         if (event.source !== host.frame.contentWindow || event.origin !== siteOrigin) return;
         const message = event.data;
         if (!message || typeof message !== 'object' || message.qs !== CHANNEL || message.v !== VERSION) return;
+        // Where a pass comes first, nothing is heard from a frame not sent yet, and the refusal of the site's own host, which is
+        // no page of the editor's, is heard with no epoch
+        if (host.pass && !sent) return;
+        if (message.type === 'nopass') {
+            if (host.pass) onNoPass();
+            return;
+        }
         if (message.type !== 'ready' && message.epoch !== epoch) return;
         if (message.type === 'answer') {
             onAnswer(message);
@@ -472,14 +564,27 @@ window.EditorBridge = (function () {
      * host.shown()        the page has taken its start (or did not say so in time): the loading veil may lift
      * host.silent()       what the frame loaded is no page of the editor
      * host.tooManySaves(limit)      rule 4 stopped the page's saves
+     *
+     * Where the site has a host of its own, and nowhere else:
+     * host.pass           PreviewPass, started; null on one address
+     * host.waits()        the bridge itself sends the frame to its address: the loading veil
+     * host.blocked(why, message)    no page can be shown: why, as PreviewPass names it, or `browser`, when the browser holds back
+     *                     the pass it was given; message: the server's sentence, or ''
      */
     function start(given) {
         host = given;
         siteOrigin = new URL(host.address, window.location.href).origin;
-        address = host.frame.src;
+        // Where a pass comes first, the frame's own `src` would ask for the page without it: the address is beside it
+        address = host.frame.src || host.frame.dataset.src;
         const listen = () => {
             window.addEventListener('message', onMessage);
             host.frame.addEventListener('load', onFrameLoad);
+            listening = true;
+            if (host.pass) {
+                host.waits();
+                load();
+                return;
+            }
             // The frame's page may have loaded, and spoken, before this: it is asked now, and once the panel itself has
             // loaded, which waits for its frames.
             post('ping');

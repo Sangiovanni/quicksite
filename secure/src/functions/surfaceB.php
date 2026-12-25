@@ -37,6 +37,7 @@
 require_once __DIR__ . '/projectPublicArtifacts.php'; // QS_RESERVED_BASE + regen helpers
 require_once __DIR__ . '/projectContext.php';         // qs_request_origin — pre-init-safe
 require_once __DIR__ . '/PathManagement.php';         // is_valid_project_name — pre-init-safe (functions only)
+require_once __DIR__ . '/previewHosts.php';           // which host this is, and who may show its answers in a frame
 
 /**
  * How big a file may be before its ETag stops being a content hash.
@@ -92,11 +93,16 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * ONE GATE, TWO SURFACES. The panel's reader of a project's files (`/admin/files/<id>/…`,
  * secure/admin/functions/projectFiles.php) asks this same function, after init.php.
  *
+ * WHERE THE INSTALLATION DECLARES ITS HOSTS (previewHosts.php) the reader is the only one
+ * that asks it: a project's pages answer on the project's own host, where the session never
+ * comes and a pass is read instead (qs_surface_b_host_gate()). This gate knows no pass: what
+ * opens a project's pages on its own host opens nothing on the panel's.
+ *
  * A PAGE'S IDENTITY. The gate asks the user interface who calls on the page's
  * surface, where the example recognizes the panel's session cookie and
  * nothing else. A preview iframe is a plain browser navigation and can carry no
  * header of its own, and every request this gate sees is same-origin with the
- * panel, `/p/<id>/` and the panel's reader being the only ways in, so the cookie is always the
+ * panel, `/p/<id>/` on an installation of one address and the panel's reader being the only ways in, so the cookie is always the
  * credential that is available. An `Authorization` header is not read here:
  * Apache forwards none to this surface unless the deployment configures it, and
  * nginx does, so the same code would decide access differently on the two.
@@ -146,6 +152,237 @@ function qs_surface_b_gate(string $id, string $secure): ?int {
 }
 
 /**
+ * The gate on a project's own host, where the installation declares its hosts (previewHosts.php): the binding let through the
+ * addresses of the project that host names, and nothing else (qs_hosts_bind()).
+ *
+ * WHO READS IS SAID BY A PASS (previewPass.php), a cookie of this host. The panel's session never comes here, and the user
+ * interface is not asked who calls; it is asked whose the project is, at every request, a page's and each of its files', as the
+ * other gate asks it: somebody taken out of the project, and an account that is gone, are refused from the next one.
+ *
+ * THE POSTURE IS THE OTHER GATE'S: no answer says whether the name is a project's. Without a pass that opens the project, what is
+ * answered depends on what was asked alone, and is the same for every name:
+ *
+ *   a page, asked for a tab       a redirect to the panel's host, which knows who is there (AdminRouter::openPreview()): nobody
+ *                                 gets its sign-in page and then the page, somebody whose project it is gets a ticket and comes
+ *                                 back, anybody else gets the 404 there
+ *   a page the editor asked for   the 404, with a word to the panel that its frame holds no pass (qs_sb_no_pass()); never the
+ *   its frame (`_editor`,         redirect, which would show the panel inside itself
+ *   `_component`)
+ *   anything else                 the 404: a picture, a stylesheet, a form sent, what a page's own script asks for
+ *
+ * A pass whose person has lost the project is removed, and gets the 404. A tab's pass past half its time takes the redirect too,
+ * unseen by somebody still signed in: what they read never ends in the middle, and a session that ended is found out sooner.
+ *
+ * A TICKET COMES IN BY TWO DOORS, one for each kind, and is spent there before anything is answered:
+ *
+ *   POST ?_qs_pass=1, the ticket as the whole body   the panel's page itself asks it, from its own origin, before it sends its
+ *                                                    frame here. Answered {ok, ends_in}, which only that origin may read
+ *   GET  ?_qs_ticket=…, whatever the address names   answered by a redirect to the same address without the ticket, whatever
+ *                                                    became of it: nothing of a project is shown under an address that holds one.
+ *                                                    It is looked for in the query as it came, since PHP reads so many names and
+ *                                                    no more, and serves in the browser that began the way alone (qs_ask_begin())
+ *
+ * It returns for a reader admitted; for anybody else it answers, and ends the request.
+ *
+ * @param array{id: string, before: list<string>, after: list<string>} $address qs_surface_b_address()'s
+ */
+function qs_surface_b_host_gate(array $address): void {
+    require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
+    require_once __DIR__ . '/previewPass.php';
+
+    $id     = $address['id'];
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    // What is asked, told by the request alone.
+    $taking = $method === 'POST' && ($_GET['_qs_pass'] ?? null) === '1';
+    $page   = in_array($method, ['GET', 'HEAD'], true) && !qs_sb_looks_static(implode('/', $address['after']));
+    $framed = isset($_GET['_editor']) || isset($_GET['_component']);
+    // A browser says what it will do with the answer wherever it can: a tab's page is a document of its own.
+    $forTab = $page && !$framed && ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document';
+    // Every ticket the address holds is spent here, before anybody is asked and whatever comes of it; the first that serves counts.
+    $carried = in_array($method, ['GET', 'HEAD'], true) ? qs_sb_query_values('_qs_ticket') : [];
+    $spent   = array_values(array_filter(array_map(static fn (mixed $value): ?array => qs_ticket_spend($value, $id, 'tab'), $carried)));
+
+    if ($taking) {
+        // The panel's page reads the answer, whichever it is, and no other page can.
+        header('Access-Control-Allow-Origin: ' . qs_panel_origin());
+        header('Access-Control-Allow-Credentials: true');
+        header('Vary: Origin');
+    }
+
+    // For a document of its own alone: no frame and no picture brings a browser its pass.
+    $ticket = ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document' ? $spent[0] ?? null : null;
+    $pass   = null;
+    qs_user_boot_by_pass(static function () use ($id, $taking, $carried, &$ticket, &$pass): ?string {
+        if ($taking) {
+            // The panel's page alone, where the browser says whose request it is: it says so of every POST a page sends.
+            $ticket = in_array($_SERVER['HTTP_ORIGIN'] ?? null, [null, qs_panel_origin()], true)
+                ? qs_ticket_spend((string) file_get_contents('php://input', false, null, 0, 65), $id, 'editor') : null;
+            return $ticket['user_id'] ?? null;
+        }
+        if ($carried !== []) {
+            return $ticket['user_id'] ?? null;
+        }
+        // Of several passes that live, the one that lasts the longest.
+        foreach (qs_pass_cookies() as $sent) {
+            $found = qs_pass_read($sent['value'], $id, $sent['kind']);
+            if ($found !== null && ($pass === null || $found['ends'] > $pass['ends'])) {
+                $pass = $found;
+            }
+        }
+        return $pass['user_id'] ?? null;
+    }, QS_FATAL_SHAPE_HTML);
+
+    // As the other gate: one person's view of a project of theirs, never kept, and the same lines for every name.
+    header('Expires: Thu, 19 Nov 1981 08:52:00 GMT');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+
+    $callerId = qs_caller_id();
+    $theirs = $callerId !== null
+        && in_array($id, qs_caller_projects()['projects'], true)
+        // Somebody nobody is any more reads nothing, whatever the user interface still says of their projects.
+        && qs_person_names([$callerId])[$callerId] !== null;
+
+    if ($taking || $carried !== []) {
+        $made = $theirs && $ticket !== null ? qs_pass_make($ticket) : null;
+        if ($made !== null) {
+            header('Set-Cookie: ' . qs_pass_cookie_line($ticket['kind'], $made['value'], $made['seconds']), false);
+        }
+        if ($taking) {
+            http_response_code($made !== null ? 200 : 403);
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => $made !== null, 'ends_in' => $made['seconds'] ?? 0]);
+            exit;
+        }
+        if ($ticket !== null) {
+            header('Set-Cookie: ' . qs_ask_cookie_line($ticket['browser'], '', 0), false);
+        }
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . qs_request_origin() . qs_sb_target('_qs_ticket'), true, 302);
+        exit;
+    }
+
+    if ($theirs) {
+        if ($forTab && $pass['kind'] === 'tab' && time() - $pass['made'] >= ($pass['ends'] - $pass['made']) / 2) {
+            qs_sb_ask_panel($id);
+        }
+        return;
+    }
+    if ($pass !== null) {
+        qs_pass_remove($pass);
+    }
+    if ($page && $framed) {
+        qs_sb_no_pass();
+    }
+    if ($forTab && $pass === null) {
+        qs_sb_ask_panel($id);
+    }
+    qs_sb_deny(404, 'This site is not available.');
+}
+
+/**
+ * The values a name has in this request's query as it came, one for each time PHP would read a parameter of that name there:
+ * $_GET holds the last alone, and none past the names PHP reads of one request (`max_input_vars`).
+ *
+ * @return list<mixed>
+ */
+function qs_sb_query_values(string $name): array {
+    $values = [];
+    foreach (explode('&', explode('?', (string) ($_SERVER['REQUEST_URI'] ?? ''), 2)[1] ?? '') as $part) {
+        parse_str($part, $read);
+        if (array_key_exists($name, $read)) {
+            $values[] = $read[$name];
+        }
+    }
+    return $values;
+}
+
+/**
+ * The path and the query of this request, as they came; '/' when they are none a browser sends. A parameter named is left out,
+ * wherever PHP reads one of that name.
+ */
+function qs_sb_target(?string $without = null): string {
+    $target = (string) ($_SERVER['REQUEST_URI'] ?? '');
+    if (!str_starts_with($target, '/') || preg_match('/[\x00-\x20\x7f]/', $target) === 1) {
+        return '/';
+    }
+    if ($without === null) {
+        return $target;
+    }
+    [$path, $query] = array_pad(explode('?', $target, 2), 2, '');
+    $kept = array_filter(explode('&', $query), static function (string $part) use ($without): bool {
+        parse_str($part, $read);
+        return $part !== '' && !array_key_exists($without, $read);
+    });
+    return $path . ($kept === [] ? '' : '?' . implode('&', $kept));
+}
+
+/**
+ * Send a page asked on a project's host with no pass to the panel's host, which knows who is there, with the name asked for, the
+ * address to come back to, and what the ticket is to serve this browser alone by (qs_ask_begin()). The same for every name,
+ * whether or not a project has it.
+ */
+function qs_sb_ask_panel(string $name): never {
+    $begun = qs_ask_begin();
+    foreach ($begun['lines'] as $line) {
+        header('Set-Cookie: ' . $line, false);
+    }
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    header('Location: ' . qs_panel_origin() . (PUBLIC_FOLDER_SPACE === '' ? '' : '/' . PUBLIC_FOLDER_SPACE)
+        . '/admin/open?project=' . rawurlencode($name) . '&by=' . $begun['digest'] . '&to=' . rawurlencode(qs_sb_target()), true, 302);
+    exit;
+}
+
+/**
+ * The 404 a frame of the editor gets when its request carries no pass that opens the page: the refusal's own page, with one
+ * script that says so to the panel's page, now and each time that page asks (core/editor-bridge.js: `nopass`, `ping`). It is said
+ * to the panel's origin by name, and a page of the panel alone may show it.
+ */
+function qs_sb_no_pass(): never {
+    $panel  = qs_panel_origin();
+    $script = '(function(){var to=' . json_encode($panel, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ',say=function(){parent.postMessage({qs:"editor",v:1,epoch:0,type:"nopass",data:{}},to)};'
+        . 'addEventListener("message",function(e){if(e.source===parent&&e.origin===to)say()});say()})()';
+    http_response_code(404);
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" . base64_encode(hash('sha256', $script, true)) . "'; frame-ancestors " . $panel);
+    header('Content-Type: text/html; charset=utf-8');
+    echo qs_sb_page(404, 'This site is not available.', '<script>' . $script . '</script>');
+    exit;
+}
+
+/**
+ * What an address of the `/p/` entry names: the project's id, the segment after the FIRST 'p' marker, decoded; and the
+ * segments before it (an optional URL space, the marker, the id as it came) and after it (a page's or a file's, still
+ * encoded). Null when it names no id: a bare `/p/`, or a path that carries no marker.
+ *
+ * The marker is anchored rather than searched for, so an optional space prefix (`/<space>/p/<id>/…`) still resolves, and a
+ * project's own route that happens to contain a 'p' segment cannot pull the id off its place.
+ *
+ * ⚠ THIS LOOKUP IS DELIBERATELY FILESYSTEM-FREE. Accepting only a 'p' whose next segment is an EXISTING project directory would
+ * make "does this project exist?" a ROUTING decision taken BEFORE the gate: a real id would run the gate and a ghost id would
+ * not, and what the gate sends on the way would tell the two apart to anyone holding any cookie at all. The gate settles it,
+ * inside the caller's own list of projects. Adding an is_dir() here reopens the oracle (see qs_surface_b_gate).
+ *
+ * @return array{id: string, before: list<string>, after: list<string>}|null
+ */
+function qs_surface_b_address(): ?array {
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    if (!is_string($path) || $path === '') {
+        return null;
+    }
+    $segs = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
+    for ($i = 0, $last = count($segs) - 1; $i < $last; $i++) {
+        if ($segs[$i] === 'p') {
+            return ['id' => rawurldecode($segs[$i + 1]), 'before' => array_slice($segs, 0, $i + 2), 'after' => array_slice($segs, $i + 2)];
+        }
+    }
+    return null;
+}
+
+/**
  * Detect a `/p/<id>/` request and set up the surface-B constant overrides.
  * No-op (returns) for every non-surface-B request.
  *
@@ -160,33 +397,8 @@ function qs_surface_b_maybe_handle(): void {
     $secure     = dirname(__DIR__, 2);
     $serverRoot = dirname(__DIR__, 3);
 
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    if (!is_string($path) || $path === '') {
-        return;
-    }
-    $segs = array_values(array_filter(explode('/', $path), fn($s) => $s !== ''));
-
-    // The id this request NAMES: the segment after the FIRST 'p' marker. The
-    // marker is anchored rather than searched for, so an optional space prefix
-    // (`/<space>/p/<id>/…`) still resolves, and a project's own route that
-    // happens to contain a 'p' segment cannot pull the binding off the id.
-    //
-    // ⚠ THIS LOOKUP IS DELIBERATELY FILESYSTEM-FREE. Accepting only a 'p' whose
-    // next segment is an EXISTING project directory would make "does this project
-    // exist?" a ROUTING decision taken BEFORE the gate: a real id would run the
-    // gate and a ghost id would not, and what the gate sends on the way would tell
-    // the two apart to anyone holding any cookie at all. The gate settles it, inside
-    // the caller's own list of projects. Adding an is_dir() here reopens the oracle.
-    // (see qs_surface_b_gate)
-    $idIndex = -1;
-    $count = count($segs);
-    for ($i = 0; $i < $count - 1; $i++) {
-        if ($segs[$i] === 'p') {
-            $idIndex = $i;
-            break;
-        }
-    }
-    if ($idIndex < 0) {
+    $address = qs_surface_b_address();
+    if ($address === null) {
         // No id named at all — a bare `/p/`, or a path funnelled here by a
         // deployment's own FallbackResource / try_files that carries no marker.
         // Nothing to gate, and no id whose existence could leak: public/p/index.php
@@ -194,8 +406,7 @@ function qs_surface_b_maybe_handle(): void {
         // privileged project to fall back to.
         return;
     }
-
-    $id = rawurldecode($segs[$idIndex + 1]);
+    $id = $address['id'];
 
     // ---- membership gate — PRE-INIT deliberately ---------------------------------
     // THE single decision point for every id this surface is asked about: a project,
@@ -209,20 +420,24 @@ function qs_surface_b_maybe_handle(): void {
     // non-member that project's styling and branding.
     // The generic page is byte-identical whatever the reason, so it adds no oracle.
     // The gate needs the user interface alone, and none of the init constants.
-    $denyStatus = qs_surface_b_gate($id, $secure);
-    if ($denyStatus !== null) {
-        qs_sb_deny($denyStatus, 'This site is not available.');
+    // On a project's own host the reader is known by a pass, and what is refused has
+    // answers of its own there, as alike for every id.
+    if (qs_at_project_host()) {
+        qs_surface_b_host_gate($address);
+    } else {
+        $denyStatus = qs_surface_b_gate($id, $secure);
+        if ($denyStatus !== null) {
+            qs_sb_deny($denyStatus, 'This site is not available.');
+        }
     }
     // Admitted ⇒ the project is among the caller's, and the function that lists them
     // left out any whose folder is not there. Binding below needs no existence test
-    // of its own (and must not grow one — see the lookup note above).
+    // of its own (and must not grow one — see qs_surface_b_address()).
 
-    $prefixSegs = array_slice($segs, 0, $idIndex + 2);       // [optional space] + p + id
-    $subSegs    = array_slice($segs, $idIndex + 2);          // the rest (route or asset)
-    $subpath    = implode('/', $subSegs);                    // RAW (kept encoded for the resolver)
+    $subpath = implode('/', $address['after']);              // the rest (route or asset), RAW: kept encoded for the resolver
 
     // Validated origin, never the raw Host header.
-    $baseUrl = qs_request_origin() . '/' . implode('/', $prefixSegs) . '/';
+    $baseUrl = qs_request_origin() . '/' . implode('/', $address['before']) . '/';
 
     $GLOBALS['__qs_sb'] = [
         'id'         => $id,
@@ -319,7 +534,7 @@ const QS_SB_EDITOR_FILES = [
  * The three tags the editor's version of a page (`_editor=1`) ends its <head> with, and no other page has: the overlay's
  * stylesheet, the grammar of a text's markers, the editor's script. The script is a plain one, in the <head>, so that it
  * holds the page's links before one can be clicked. Its own tag tells it where the panel is, by an address on the panel's
- * origin: the only one it obeys. The panel and the site's pages answer on one origin, so that address is the root of theirs.
+ * origin: the only one it obeys. On one address that is the root of the page's own; on a project's host it names the panel's.
  *
  * @param string $base The page's own base address, a slash at its end.
  */
@@ -328,7 +543,7 @@ function qs_surface_b_editor_tags(string $base): string {
         $base . $name . '?v=' . qs_asset_version(ADMIN_ASSET_ROOT . QS_SB_EDITOR_FILES[$name]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     return '<link rel="stylesheet" href="' . $href('scripts/qs-editor.css') . '">'
         . '<script src="' . $href('scripts/qs-editor-markers.js') . '"></script>'
-        . '<script src="' . $href('scripts/qs-editor.js') . '" data-qs-panel="/"></script>';
+        . '<script src="' . $href('scripts/qs-editor.js') . '" data-qs-panel="' . (qs_at_project_host() ? qs_panel_origin() : '') . '/"></script>';
 }
 
 /**
@@ -499,10 +714,13 @@ function qs_sb_send_file(string $file, bool $policyOnEveryKind = false): void {
     // So theirs lets the document load media of this origin and keep its origin. It still runs no
     // script: `allow-scripts` is not given, here or below.
     $played = in_array($ext, ['mp4', 'webm', 'ogv', 'ogg', 'mp3', 'wav'], true);
+    // On a project's host the policy also says who may show the file in a frame, which X-Frame-Options says elsewhere: this
+    // policy takes the place of the one init.php sent there for that (qs_send_framing()).
+    $framing = qs_at_project_host() ? '; frame-ancestors ' . qs_frame_ancestors() : '';
     if ($played && $policyOnEveryKind) {
-        header('Content-Security-Policy: default-src \'none\'; media-src \'self\'; style-src \'unsafe-inline\'; sandbox allow-same-origin');
+        header('Content-Security-Policy: default-src \'none\'; media-src \'self\'; style-src \'unsafe-inline\'; sandbox allow-same-origin' . $framing);
     } elseif ($policyOnEveryKind || !($played || in_array($ext, $sandboxExemptExts, true))) {
-        header('Content-Security-Policy: default-src \'none\'; style-src \'unsafe-inline\'; sandbox');
+        header('Content-Security-Policy: default-src \'none\'; style-src \'unsafe-inline\'; sandbox' . $framing);
     }
 
     // ---- conditional request: is what the caller already has still current? ----
@@ -711,7 +929,9 @@ function qs_sb_emit_range(string $file, int $start, int $length): void {
  * directive is the value it is, and in particular for why `connect-src` is
  * derived from the project's API registry rather than fixed at `'self'`.
  *
- * init.php already sends X-Frame-Options; `frame-ancestors` agrees with it.
+ * init.php already says who may show the answer in a frame (qs_send_framing());
+ * `frame-ancestors` agrees with it, and on a project's own host, where no
+ * X-Frame-Options is sent, it says it alone: the page's own origin and the panel's.
  * The install's own public/.htaccess adds X-Content-Type-Options.
  *
  * ⚠ Referrer-Policy is sent HERE, from PHP, for the reason a built site sends
@@ -724,7 +944,7 @@ function qs_sb_emit_range(string $file, int $start, int $length): void {
  */
 function qs_surface_b_send_headers(?string $projectPath = null): void {
     require_once SECURE_FOLDER_PATH . '/src/functions/contentSecurityPolicy.php';
-    qs_send_content_security_policy($projectPath);
+    qs_send_content_security_policy($projectPath, qs_frame_ancestors());
     if (!headers_sent()) {
         header('Referrer-Policy: strict-origin-when-cross-origin');
     }
@@ -831,7 +1051,7 @@ function qs_sb_deny(int $status, string $message): void {
         // up with the same header ORDER as a pre-init deny that sends them
         // here. Same status, same body, same headers, same order.
         header('X-Content-Type-Options: nosniff');
-        header('X-Frame-Options: SAMEORIGIN');
+        qs_send_framing();
         header('Content-Type: text/html; charset=utf-8');
     }
     $custom = qs_sb_error_page_file($status);
@@ -839,10 +1059,15 @@ function qs_sb_deny(int $status, string $message): void {
         readfile($custom);
         exit;
     }
+    echo qs_sb_page($status, $message);
+    exit;
+}
+
+/** The engine's own page for a refusal: its number and one sentence, then $more, markup of the engine's own, when there is some. */
+function qs_sb_page(int $status, string $message, string $more = ''): string {
     $safe = htmlspecialchars($message, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    echo "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+    return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
        . "<title>{$status}</title></head><body style=\"font-family:system-ui,sans-serif;"
        . "max-width:32rem;margin:15vh auto;text-align:center;color:#333\">"
-       . "<h1 style=\"font-size:3rem;margin:0\">{$status}</h1><p>{$safe}</p></body></html>";
-    exit;
+       . "<h1 style=\"font-size:3rem;margin:0\">{$status}</h1><p>{$safe}</p>{$more}</body></html>";
 }

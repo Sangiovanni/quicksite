@@ -52,6 +52,7 @@
         const a = QSDom.el('a', {
             href: url,
             target: '_blank',
+            rel: 'noopener', // the page it opens has no hold on this one
             class: cls,
             title: url,
             style: '--depth: ' + depth

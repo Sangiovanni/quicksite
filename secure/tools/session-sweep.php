@@ -5,7 +5,7 @@
  * lists it by the three lines below.
  *
  * @qs-tool   session-sweep
- * @qs-line   Remove the sessions the installation already refuses, and its sites' visitor sessions past their time
+ * @qs-line   Remove the sessions the installation already refuses, its sites' visitor sessions and its previews' passes past their time
  * @qs-usage  [--dry-run] [--quiet]
  *
  *   php secure/tools/session-sweep.php              sweep now
@@ -22,7 +22,7 @@
  * here is "you can run PHP on this box", enforced by living outside the web
  * root and refusing to run under a web SAPI.
  *
- * TWO STORES, each swept by its own rule:
+ * THREE STORES, each swept by its own rule:
  *
  *   1. The sessions of the people who sign in to the panel, kept by the
  *      shipped example of the user interface (<secure>/data/user-examples/sessions/).
@@ -42,6 +42,12 @@
  *      a file not written for QS_OAUTH_STORE_KEEP_SECONDS goes. PHP's own
  *      collector does the same on servers that run it; many run none in a
  *      folder that is not PHP's own.
+ *
+ *   3. The passes to the previews, where the installation declares its hosts
+ *      (<secure>/tmp/preview-passes/, previewPass.php): a pass past its end, a
+ *      ticket past its minute, and what a stopped request left half written.
+ *      The engine also does it by itself, for one ticket spent in
+ *      QS_PASS_SWEEP_ONE_IN.
  *
  * Exit codes: 0 = swept (or nothing to do), 1 = refused to run (a web request,
  * root), or a store could not be swept.
@@ -68,8 +74,9 @@ if (in_array('--help', $argvList, true) || in_array('-h', $argvList, true)) {
        . "  php " . basename(__FILE__) . " --dry-run    report only, delete nothing\n"
        . "  php " . basename(__FILE__) . " --quiet      exit code only\n\n"
        . "Removes the panel sessions the shipped example of the user interface\n"
-       . "already refuses, and the session files of previewed sites' visitors\n"
-       . "that were not written for thirty days. Leaves everything else alone.\n"
+       . "already refuses, the session files of previewed sites' visitors that\n"
+       . "were not written for thirty days, and the passes to the previews past\n"
+       . "their time. Leaves everything else alone.\n"
        . "Run it as the account PHP runs as, never as root.\n";
     exit(0);
 }
@@ -133,6 +140,20 @@ if (!is_dir($folder)) {
     $say(sprintf('             %s %d (not written for %d days)', $verb, $removed, intdiv(QS_OAUTH_STORE_KEEP_SECONDS, 86400)));
     if ($failed) {
         $say('             a file could not be removed: check the folder\'s permissions');
+    }
+}
+
+// 3. The passes to the previews, where the installation declares its hosts; without, there is no folder.
+require_once SECURE_FOLDER_PATH . '/src/functions/previewPass.php';
+if (!is_dir(SECURE_FOLDER_PATH . '/' . QS_PASS_FOLDER)) {
+    $say('  previews   no pass: <secure>/' . QS_PASS_FOLDER . ' does not exist');
+} else {
+    $swept = qs_passes_sweep($dryRun);
+    $say(sprintf('  previews   %d pass%s or ticket%s in <secure>/%s', $swept['held'], $swept['held'] === 1 ? '' : 'es', $swept['held'] === 1 ? '' : 's', QS_PASS_FOLDER));
+    $say(sprintf('             %s %d (past their time, or left half written)', $verb, $swept['removed']));
+    if ($swept['left'] > 0) {
+        $failed = true;
+        $say('             ' . $swept['left'] . ' could not be removed: check the folder\'s permissions');
     }
 }
 
