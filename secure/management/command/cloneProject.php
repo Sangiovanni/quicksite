@@ -121,8 +121,9 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     // answer names them, so the clone's owner knows it needs keys of its own.
     require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
     require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
-    $keysNotCopied = array_map('strval', array_keys(qs_oauth_keys_read()));
-    $apiKeysNotCopied = array_map('strval', array_keys(qs_api_keys_read() ?? []));
+    $keysNotCopied = array_map('strval', array_keys(qs_oauth_keys_read($oauthWhy)));
+    $apiKeysNotCopied = array_map('strval', array_keys(qs_api_keys_read($apiWhy) ?? []));
+    $keysWhy = $oauthWhy ?? $apiWhy;
 
     // A new id, drawn, its folder created exclusively; then the recursive copy
     // into it: everything but what a clone never carries, and data/ without the
@@ -191,11 +192,12 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         'cloned' => true,
         'owner_user_id' => $clonerId,
         'switched_to' => false,
-        // The providers the source had OAuth keys for, none of them copied: [] when it had none.
-        'oauth_keys_not_copied' => $keysNotCopied,
+        // The providers the source had OAuth keys for, none of them copied: [] when it had none, null when they
+        // could not be read, which keys_unreadable says.
+        'oauth_keys_not_copied' => $oauthWhy === null ? $keysNotCopied : null,
         // The APIs the source had keys for, the same.
-        'api_keys_not_copied' => $apiKeysNotCopied,
-    ];
+        'api_keys_not_copied' => $apiWhy === null ? $apiKeysNotCopied : null,
+    ] + qs_project_keys_unreadable($keysWhy);
     
     // With switch_to, the project the cloner edits in the panel becomes the clone, and
     // nobody else's, as in createProject.
@@ -213,6 +215,10 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             . ($apiKeysNotCopied !== []
                 ? ($keysNotCopied === [] ? '.' : '') . ' Its API keys were not copied: enter the keys of ' . implode(', ', $apiKeysNotCopied)
                     . ' on the clone\'s APIs page.'
+                : '')
+            . ($keysWhy !== null
+                ? ($keysNotCopied === [] && $apiKeysNotCopied === [] ? '.' : '') . ' Keys were left behind that this answer cannot name: '
+                    . lcfirst(qs_project_key_file_problem($oauthWhy !== null ? QS_OAUTH_KEY_FILE : QS_API_KEY_FILE, $keysWhy)) . '.'
                 : ''))
         ->withData($result);
 }

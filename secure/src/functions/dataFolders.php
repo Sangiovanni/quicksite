@@ -33,7 +33,8 @@
  * recognize the caller, before any of this, and says its own faults in the log.
  *
  * What stands deeper is not looked at: a file that is another account's in a
- * folder that is open is met by the command that needs it.
+ * folder that is open is met by the command that needs it. But for a project's
+ * data/, asked for by the commands that carry the project away.
  */
 
 require_once __DIR__ . '/../classes/ApiResponse.php';
@@ -53,6 +54,12 @@ const QS_PROJECTS_FOLDER_COMMANDS = ['createProject', 'importProject', 'clonePro
  * who belongs to a project is the user interface's to keep.
  */
 const QS_COMMANDS_BESIDE_THE_PROJECT = ['cleanResolverCache', 'clearCommandHistory', 'cloneProject', 'deleteSnippet', 'testApiEndpoint'];
+
+/**
+ * The commands that carry a project away whole. With its data/ closed they would leave its APIs, its aliases, its
+ * consent rule and its keys behind and answer a success, so they ask for that folder too.
+ */
+const QS_COMMANDS_OF_A_WHOLE_PROJECT = ['build', 'exportProject'];
 
 /** The starter project the download ships: code to setup.sh, which an update writes and PHP reads alone. */
 const QS_STARTER_PROJECT = 'quicksite';
@@ -171,7 +178,11 @@ function qs_command_writes_in_project(string $command, array $params): bool
 function qs_project_folder_admit(string $command, string $project, array $params): ?ApiResponse
 {
     $writes = qs_command_writes_in_project($command, $params);
-    return qs_data_folder_is_open('projects/' . $project, $writes) ? null : qs_project_folder_refusal($project);
+    if (!qs_data_folder_is_open('projects/' . $project, $writes)) {
+        return qs_project_folder_refusal($project);
+    }
+    $data = 'projects/' . $project . '/data';
+    return in_array($command, QS_COMMANDS_OF_A_WHOLE_PROJECT, true) && !qs_data_folder_is_open($data, false) ? qs_data_folders_refusal([$data]) : null;
 }
 
 /**
@@ -215,7 +226,7 @@ function qs_data_folder_note(string $place): void
             error_log('QuickSite: the account PHP runs as cannot use ' . implode(', ', array_keys($noted)) . ' as it needs to. '
                 . (qs_data_folders_refuse()
                     ? 'On the server, sudo ./setup.sh gives it its data folders, and sudo ./setup.sh check says what is wrong.'
-                    : 'Give the account the web server runs as the right to write there. On Windows this is said, and nothing is refused for it.'));
+                    : 'Give the account the web server runs as the right to write there. On Windows this is said, and nothing is refused for it beforehand.'));
         });
     }
     $noted[qs_data_folder_name($place)] = true;

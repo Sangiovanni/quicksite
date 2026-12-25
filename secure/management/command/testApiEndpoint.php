@@ -205,6 +205,10 @@ function __command_testApiEndpoint(#[\SensitiveParameter] array $params = [], ar
             }
         } else {
             $found = qs_api_key_for((string) $endpoint['apiId'], $url);
+            // A file of keys the server does not let PHP read is no fault of the key's.
+            if (($found['code'] ?? null) === 'unreadable' && qs_api_keys_read($why) === null && $why === 'closed') {
+                return qs_project_key_file_refusal(QS_API_KEY_FILE, $why);
+            }
             if ($found['key'] === null) {
                 return ApiResponse::create(400, 'api.error.no_key')
                     ->withMessage($found['error'] . ' Nothing was sent.')

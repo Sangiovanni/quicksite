@@ -429,6 +429,10 @@ if ($hasFileUpload) {
             ->send();
     }
 
+    if (str_ends_with($templatePhoto, '.svg')) {
+        qs_extension_refusal('dom')?->send();
+    }
+
     // The same photo already in the project (a template run again on it) is answered as it
     // is: nothing written, no quota spent, no second copy under another name.
     $photoCategory = $metaManager->resolveCategory($templatePhoto);
@@ -598,6 +602,11 @@ if ($quotaBreach !== null) {
 // exactly how .ttf and .otf uploads were silently impossible.
 $allowedMimes = qs_asset_mime_types();
 
+// A drawing PHP cannot clean here is not kept, and is no bad drawing. Told by its name first: finding its type reads it.
+if ($extension === 'svg') {
+    qs_extension_refusal('dom')?->send();
+}
+
 // Get actual MIME type (server-side detection, not client-provided)
 $mimeType = qs_asset_detect_mime($file['tmp_name'], $originalName);
 
@@ -627,6 +636,7 @@ if (!in_array($mimeType, $allowedMimes[$category], true)) {
 // sent under another picture's name is cleaned as well.
 $drawingLost = false;
 if ($extension === 'svg' || $mimeType === 'image/svg+xml') {
+    qs_extension_refusal('dom')?->send();
     if (!SvgSanitizer::sanitizeFile($file['tmp_name'], $drawingLost)) {
         ApiResponse::create(400, 'validation.invalid_file')
             ->withMessage('This SVG was not kept, because it cannot be cleaned: ' . SvgSanitizer::WHY_REFUSED . '. Save it again as plain SVG from a drawing program, and upload that file.')

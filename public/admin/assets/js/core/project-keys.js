@@ -10,6 +10,7 @@
  *              outOfReach(build)  the kinds that keep this person from downloading or deleting it
  *   THE FORM   renderSet(o)       one set: what it is for, what is saved, its fields, Save and the bin
  *              renderSets(sets)   the sets of one thing side by side, one under the other where the room runs out
+ *              renderUnreadable(why, file)   what a page says once when the project's keys cannot be read
  *
  * Who may do what decides what a page offers and nothing else: each command checks its caller.
  * Each builder returns ONE element, made with createElement (HTML-in-JS hygiene, CLAUDE.md). Its style is the last part
@@ -135,10 +136,19 @@ window.QSProjectKeys = (function () {
         return input;
     }
 
+    /**
+     * Why the project's keys cannot be read, said once at the head of a page of theirs: `why` is what the page's command
+     * answers in `keys_unreadable`, 'closed' or 'not_json'; `file`, the project's file they are kept in.
+     */
+    function renderUnreadable(why, file) {
+        const word = 'common.keysUnreadable.' + (why === 'not_json' ? 'not_json' : 'closed');
+        return window.QSDom.el('p', { class: 'admin-hint admin-hint--warning', role: 'alert', text: window.QSPanelWords.t(word, { file: file }) });
+    }
+
     /** The sets of one provider or one API, side by side. */
     function renderSets(sets) {
         return window.QSDom.el('div', { class: 'key-sets' }, sets);
     }
 
-    return { mayInclude: mayInclude, kindsIn: kindsIn, outOfReach: outOfReach, renderSet: renderSet, renderSets: renderSets };
+    return { mayInclude: mayInclude, kindsIn: kindsIn, outOfReach: outOfReach, renderSet: renderSet, renderSets: renderSets, renderUnreadable: renderUnreadable };
 })();

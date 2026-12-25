@@ -15,7 +15,7 @@
  * Returns full endpoint definition including the parent API's auth config.
  * If the same endpoint ID exists in multiple APIs, returns the first match
  * unless apiId is specified. `keys` says of its API what listApiEndpoints does:
- * whether its keys are saved, and for which server, never a key.
+ * whether its keys are saved, and for which server, never a key; `keys_unreadable` too.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -68,6 +68,8 @@ function __command_getApiEndpoint(array $params = [], array $urlParams = []): Ap
             ->withMessage($msg);
     }
     
+    $keys = qs_api_keys_read($why);
+
     // Check if there are duplicates (same endpointId in multiple APIs)
     $duplicates = $manager->findEndpoints($endpointId);
     $hasDuplicates = count($duplicates) > 1;
@@ -77,10 +79,10 @@ function __command_getApiEndpoint(array $params = [], array $urlParams = []): Ap
         ->withData([
             'endpoint' => $endpoint,
             'keys' => qs_api_keys_state((string) $endpoint['apiId'], $manager->getApi((string) $endpoint['apiId']) ?? [],
-                qs_api_keys_read(), qs_caller_api_key_sets()),
+                $keys, qs_caller_api_key_sets()),
             'hasDuplicates' => $hasDuplicates,
             'duplicateCount' => count($duplicates)
-        ]);
+        ] + qs_project_keys_unreadable($why));
 }
 
 // Execute via HTTP

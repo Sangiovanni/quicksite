@@ -145,36 +145,9 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
             ->withMessage("Component has invalid JSON: " . json_last_error_msg());
     }
     
-    // Extract variables with type detection
-    $variables = [];
-    qs_component_variables($componentStructure, $variables);
-    
-    // Extract __enums__ from component definition
-    $enums = $componentStructure['__enums__'] ?? [];
-    $enumDerivedVars = [];  // Variable names auto-resolved by enums (not stored in data)
-    $enumSourceKeys = [];   // Source keys that need user input
-    
-    if (is_array($enums) && !empty($enums)) {
-        foreach ($enums as $varName => $enumDef) {
-            if (!is_array($enumDef) || !isset($enumDef['source']) || !isset($enumDef['map']) || !is_array($enumDef['map'])) {
-                continue;
-            }
-            
-            $enumDerivedVars[] = $varName;
-            $sourceKey = $enumDef['source'];
-            $mapKeys = array_keys($enumDef['map']);
-            $defaultKey = $enumDef['default'] ?? ($mapKeys[0] ?? null);
-            
-            if (!isset($enumSourceKeys[$sourceKey])) {
-                $enumSourceKeys[$sourceKey] = $defaultKey;
-            }
-        }
-        
-        // Remove enum-derived variables (they're auto-resolved, not stored in data)
-        foreach ($enumDerivedVars as $derived) {
-            unset($variables[$derived]);
-        }
-    }
+    // What the component takes: its open slots, each with its type, and the sources of its choices
+    $fields = qs_component_fields($componentStructure);
+    $variables = $fields['slots'];
     
     // Build JSON file path
     if ($type === 'page') {
@@ -228,6 +201,28 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
             ->withErrors([['field' => 'targetNodeId', 'reason' => 'not_found', 'value' => $targetNodeId]]);
     }
     
+    // Each value under the key the component reads. A name it does not take is refused, never dropped in silence; one that
+    // holds a value of a repeated row goes on, for the placement gate to say what is wrong with it.
+    require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
+    $given = [];
+    $unknown = [];
+    foreach ($userData as $field => $value) {
+        $key = qs_component_field_key((string) $field, $fields, $given);
+        if ($key !== null) {
+            $given[$key] = $value;
+        } elseif (qs_repeat_token_error($value, [], false) !== null) {
+            $given[$field] = $value;
+        } else {
+            $unknown[] = qs_component_field_error((string) $field, $componentName);
+        }
+    }
+    if ($unknown !== []) {
+        return ApiResponse::create(400, 'validation.failed')
+            ->withMessage('Some of the data is for no variable of the component, so it was not added')
+            ->withErrors($unknown);
+    }
+    $userData = $given;
+
     // Get structure name for translation key prefix
     $structureName = $name ?? $type;
     
@@ -253,7 +248,7 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
     }
     
     // Add enum source keys to data
-    foreach ($enumSourceKeys as $sourceKey => $defaultKey) {
+    foreach ($fields['sources'] as $sourceKey => $defaultKey) {
         if (isset($userData[$sourceKey])) {
             $finalData[$sourceKey] = $userData[$sourceKey];
         } elseif ($defaultKey !== null) {
@@ -262,7 +257,6 @@ function __command_addComponentToNode(array $params = [], array $urlParams = [])
     }
     
     // Let the placement gate report a row binding whose slot does not exist.
-    require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
     foreach (array_diff_key($userData, $finalData) as $slot => $value) {
         if (qs_repeat_token_error($value, [], false) !== null) {
             $finalData[$slot] = $value;

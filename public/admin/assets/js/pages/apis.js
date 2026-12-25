@@ -19,6 +19,7 @@
     // State
     let apisData = {};
     let canSetKeys = false;         // may this account set the project's API keys: listApiEndpoints' can_set_keys
+    let keysUnreadable = null;      // why the project's keys cannot be read, or null when they can: its keys_unreadable
     let currentTestEndpoint = null;
     // The page's dialogs while open: each its handle from the panel's one modal (_openDialog), else null.
     let apiDialog = null;
@@ -159,6 +160,7 @@
                 const apisList = response.data.data?.apis || response.data.apis || [];
                 const totalEndpoints = response.data.data?.totalEndpoints || response.data.totalEndpoints || 0;
                 canSetKeys = response.data.data?.can_set_keys === true;
+                keysUnreadable = response.data.data?.keys_unreadable || null;
                 
                 // Convert array to object keyed by apiId for easy lookups
                 apisData = {};
@@ -222,15 +224,11 @@
         // last API leaves the previous markup behind when we early-return.
         container.replaceChildren();
 
-        if (apiIds.length === 0) {
-            container.style.display = 'none';
-            document.getElementById('apis-empty').style.display = 'block';
-            return;
-        }
+        // The warning stands above an empty list too: what closes the keys may hide the APIs.
+        container.style.display = apiIds.length > 0 || keysUnreadable ? 'block' : 'none';
+        document.getElementById('apis-empty').style.display = apiIds.length > 0 || keysUnreadable ? 'none' : 'block';
 
-        document.getElementById('apis-empty').style.display = 'none';
-        container.style.display = 'block';
-
+        if (keysUnreadable) container.appendChild(QSProjectKeys.renderUnreadable(keysUnreadable, 'data/api-keys.json'));
         apiIds.forEach(apiId => container.appendChild(_bindCard(renderApiCard(apiId, apis[apiId]))));
     }
 
@@ -406,7 +404,7 @@
             return QSDom.el('p', { class: 'admin-hint admin-hint--warning', text: QSPanelWords.t('apis.keys.why.' + keys.why) });
         }
         const words = QSPanelWords.parts('apis.keys.sentTo', { origin: _renderOrigin(keys.origin) });
-        return QSDom.el('p', { class: 'admin-hint' }, canSetKeys ? words.concat(' ' + QSPanelWords.t('apis.keys.howTo')) : words);
+        return QSDom.el('p', { class: 'admin-hint' }, canSetKeys && !keysUnreadable ? words.concat(' ' + QSPanelWords.t('apis.keys.howTo')) : words);
     }
 
     /** The address of a server, as a sentence of the card holds it. */
@@ -418,7 +416,8 @@
     function _renderKeySet(apiId, api, set) {
         const keys = api.keys;
         const title = QSPanelWords.t('apis.keys.' + set);
-        const offered = canSetKeys && keys.needed && keys.origin !== null;
+        // A key is not saved over a file that cannot be read: no form is offered then.
+        const offered = canSetKeys && keys.needed && keys.origin !== null && keys[set].saved !== null;
         const form = QSProjectKeys.renderSet({
             title: title,
             heading: 'h5',
@@ -450,7 +449,9 @@
     function _renderKeyState(keys, set) {
         const held = keys[set];
         let words;
-        if (!held.saved) {
+        if (held.saved === null) {
+            words = [QSPanelWords.t('apis.keys.unknown')];
+        } else if (!held.saved) {
             words = [QSPanelWords.t('apis.keys.' + set + 'Missing')];
         } else if (!keys.needed) {
             words = [QSPanelWords.t('apis.keys.unused')];
@@ -1489,13 +1490,15 @@
             KEY_SETS.some((set) => api?.keys[set]?.saved) ? QSPanelWords.t('apis.confirm.deleteApiKeys') : ''
         ].filter(Boolean).join(' ');
         let keysLeft = false;
+        let unread = false;
         await _askDelete(QSPanelWords.t('apis.confirm.deleteApi', { name: name }), message,
             () => QuickSiteAdmin.apiRequest('deleteApi', 'DELETE', { apiId: apiId }),
             (answer) => {
-                keysLeft = answer?.data?.keysNotRemoved === true;
+                unread = !!answer?.data?.keys_unreadable;
+                keysLeft = unread || answer?.data?.keysNotRemoved === true;
                 return keysLeft ? '' : answer?.message;
             });
-        if (keysLeft) showToast(QSPanelWords.t('apis.keys.notRemoved', { name: name }), 'warning', 0);
+        if (keysLeft) showToast(QSPanelWords.t(unread ? 'apis.keys.notRemovedUnknown' : 'apis.keys.notRemoved', { name: name }), 'warning', 0);
     }
 
     /** An endpoint's delete, asked first. */

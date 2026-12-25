@@ -20,6 +20,15 @@ class Translator {
     }
 
     /**
+     * Whether a value a translation file holds is a word: a text, or a number, which is drawn as it is written. A yes, a
+     * no and a null are none: a key that holds one is a missing word. What writes a word asks it too
+     * (qs_translation_keep_words()).
+     */
+    public static function isWord(mixed $value): bool {
+        return is_string($value) || is_int($value) || is_float($value);
+    }
+
+    /**
      * Whether a translated attribute's value (an `alt`, a `title`, a `placeholder`…) is a translation
      * key: segments of letters, digits and underscores joined by dots, two at least (`menu.home`).
      * Any other value is text, shown as written. THE ONE TEST: the renderer and the compiler read a
@@ -49,7 +58,7 @@ class Translator {
             }
             $current = $current[$segment];
         }
-        if (!is_scalar($current) || (string) $current === '') {
+        if (!self::isWord($current) || (string) $current === '') {
             return null;
         }
         return (string) $current;
@@ -139,18 +148,18 @@ class Translator {
             $current = $current[$segment];
         }
 
-        // Defensive: path resolved to a NON-scalar (array of nested keys,
-        // or some other shape). Most i18n systems disallow a key being
+        // Defensive: path resolved to no word (an array of nested keys, a yes
+        // or a no). Most i18n systems disallow a key being
         // both a leaf and a branch; setTranslationKeys rejects writes
         // that would create the collision, but we can't assume the file
         // is well-formed — older data + manual edits + foreign imports
         // can all leave the collision in place. Return missing-marker
         // so the renderer stays safe (no `(string) $array` → "Array"
         // crashes, no leaked subtree of keys in the page output).
-        if (!is_scalar($current)) {
+        if (!self::isWord($current)) {
             error_log(
-                "Translator: key '{$key}' resolves to a non-scalar value "
-                . "(likely a string-vs-nested collision in the translation file). "
+                "Translator: key '{$key}' holds " . get_debug_type($current) . ", which is no word "
+                . "(an array is likely a string-vs-nested collision in the translation file). "
                 . "Lang: " . self::$lang
             );
             return self::MISSING_PREFIX . $key . '}';

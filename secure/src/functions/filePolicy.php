@@ -628,6 +628,25 @@ function qs_import_validate_content(string $path, string $content, bool $neverSe
     return ['ok' => true, 'reason' => '', 'content' => $content];
 }
 
+/** Whether qs_copy_publishable_directory() would meet a drawing (.svg) in a folder: the same walk, that copies nothing. */
+function qs_publish_holds_drawing(string $source, ?string $jailRoot = null): bool {
+    $root = $jailRoot ?? realpath($source);
+    if ($root === false || !is_dir($source)) {
+        return false;
+    }
+    foreach (scandir($source) ?: [] as $item) {
+        $path = $source . '/' . $item;
+        // What starts with a dot is not published, the folder itself and the one above among them.
+        if ($item[0] === '.' || !qs_path_is_within($path, $root)) {
+            continue;
+        }
+        if (is_dir($path) ? qs_publish_holds_drawing($path, $root) : qs_policy_extension($item) === 'svg') {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** One file qs_copy_publishable_directory() left out, as a text: its path, and why where its type is not the reason. */
 function qs_publish_skipped_text(array $skipped): string {
     require_once __DIR__ . '/../classes/SvgSanitizer.php';

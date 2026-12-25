@@ -6,7 +6,7 @@
  * 
  * Body (JSON): {
  *     "alias": "/old-url",        // The alias URL path (with leading /)
- *     "target": "/actual-route",  // The target route to redirect to
+ *     "target": "/actual-route",  // The target route to redirect to; "/" is stored as "/home", the first page
  *     "type": "redirect"          // Optional: "redirect" (301) or "internal" (transparent). Default: "redirect"
  * }
  * 
@@ -53,9 +53,9 @@ if (!in_array($type, QS_ALIAS_TYPES, true)) {
         ->send();
 }
 
-// Normalize paths (ensure leading slash, remove trailing slash)
+// Both as they are stored: a leading slash, no trailing one, and for the target "/" the first page's name
 $alias = qs_alias_path($alias);
-$target = qs_alias_path($target);
+$target = qs_alias_target($target);
 
 // Cannot alias to itself
 if ($alias === $target) {
@@ -110,7 +110,7 @@ $targetIsPage = resolvePageJsonPath($targetPath) !== null;
 
 $targetIsAlias = isset($aliases[$target]);
 
-if (!$targetIsRoute && !$targetIsPage && !$targetIsAlias && $target !== '/') {
+if (!$targetIsRoute && !$targetIsPage && !$targetIsAlias) {
     ApiResponse::create(400, 'api.error.invalid_parameter')
         ->withMessage("Target '$target' does not exist as a route or page")
         ->withData(['available_routes' => flattenRoutes($routes)])

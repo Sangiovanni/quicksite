@@ -147,6 +147,10 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
     // Y" to anyone who can guess an id — an existence oracle.
     $existingSnippet = findSnippetInPath($snippetId, getProjectSnippetsPath($projectName), 'project');
     if ($existingSnippet === null) {
+        $refusal = qs_personal_snippets_refusal();
+        if ($refusal !== null) {
+            return $refusal;
+        }
         $personalSnippetsPath = getPersonalSnippetsPath();
         if ($personalSnippetsPath !== null) {
             $existingSnippet = findSnippetInPath($snippetId, $personalSnippetsPath, 'personal');

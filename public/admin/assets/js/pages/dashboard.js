@@ -1331,7 +1331,8 @@
                     const apis = Array.isArray(d.api_keys_not_copied) ? d.api_keys_not_copied : [];
                     const keysMsg = [
                         signIn.length ? QSPanelWords.t('dashboard.projects.cloneOAuthKeys', { providers: QSPanelWords.list(signIn) }) : '',
-                        apis.length ? QSPanelWords.t('dashboard.projects.cloneApiKeys', { apis: QSPanelWords.list(apis) }) : ''
+                        apis.length ? QSPanelWords.t('dashboard.projects.cloneApiKeys', { apis: QSPanelWords.list(apis) }) : '',
+                        d.keys_unreadable ? QSPanelWords.t('dashboard.projects.cloneKeysUnreadable') : ''
                     ].filter(Boolean).join('. ');
                     closeDialog('modal-clone-project');
                     if (activateCheckbox.checked) {

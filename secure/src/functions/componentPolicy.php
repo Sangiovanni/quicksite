@@ -181,57 +181,102 @@ if (!function_exists('qs_resolve_component_placeholders')) {
      * renderer prints it, and the CSS extractor drops it, because a class name
      * containing braces cannot match a rule.
      *
-     * A NON-SCALAR VALUE ALSO KEEPS ITS PLACEHOLDER. This is the one place the
-     * shared function does not copy the old behaviour: `data: {"class": []}`
-     * used to substitute PHP's literal string "Array" (plus an array-to-string
-     * warning) into the attribute. Scalars still bind and still stringify —
-     * `3` binds as "3", `false` as "" — so nothing an author can reasonably
-     * write behaves differently.
+     * A SLOT GIVEN A VALUE THAT IS NO TEXT NEVER SHOWS ITS PLACEHOLDER. A number
+     * is drawn as itself. A null, a list or an object draws nothing. Neither does
+     * a yes or a no where words are drawn, a text or an attribute that holds one;
+     * in any other attribute a yes is "1" and a no is empty, so `required` and
+     * its like are written or left out. What drew nothing is said in the log.
      *
      * @param string $template a single string from a component structure
      * @param array  $data     the referencing node's `data` map
+     * @param string $place    where the string stands: `textKey`, an attribute's name, '' when not known
      * @return string the same string with every bound slot substituted
      */
-    function qs_resolve_component_placeholders(string $template, array $data, ?callable $onBind = null): string {
+    function qs_resolve_component_placeholders(string $template, array $data, ?callable $onBind = null, string $place = ''): string {
         if ($data === [] || strpos($template, '{{') === false) {
             return $template;
         }
 
         return preg_replace_callback(
             '/\{\{(\$?[\w-]+)\}\}/',
-            static function (array $matches) use ($data, $onBind): string {
-                $name = $matches[1];
-                if (!array_key_exists($name, $data) && $name[0] === '$') {
-                    $name = substr($name, 1);
-                }
-                $value = $data[$name] ?? null;
-                if (!is_scalar($value)) {
+            static function (array $matches) use ($data, $onBind, $place): string {
+                $name = qs_component_slot_key($matches[1], $data);
+                if ($name === null) {
                     return $matches[0];
                 }
                 if ($onBind !== null) {
                     $onBind($name);
                 }
-                return (string) $value;
+                $value = $data[$name];
+                if (is_scalar($value) && !(is_bool($value) && qs_component_place_holds_words($place))) {
+                    return (string) $value;
+                }
+                qs_component_slot_drew_nothing($name, $value);
+                return '';
             },
             $template
         );
     }
+
+    /** The key of the data a slot's name reads (WHICH KEY BINDS, above), or null when the data gives it none. */
+    function qs_component_slot_key(string $name, array $data): ?string {
+        if (!array_key_exists($name, $data) && $name[0] === '$') {
+            $name = substr($name, 1);
+        }
+        return array_key_exists($name, $data) ? $name : null;
+    }
+
+    /** Whether words are drawn at a place of a component: its text, or an attribute whose value can be a translation key. */
+    function qs_component_place_holds_words(string $place): bool {
+        return $place === 'textKey' || in_array($place, TagRegistry::TRANSLATABLE_ATTRIBUTES, true);
+    }
+
+    /** Says in the log, once a request, that a slot was given what cannot be drawn. */
+    function qs_component_slot_drew_nothing(string $slot, mixed $value): void {
+        static $said = [];
+        $kind = get_debug_type($value);
+        if (!isset($said["$slot $kind"])) {
+            $said["$slot $kind"] = true;
+            error_log("Component data: '{$slot}' is neither a text nor a number ({$kind}): nothing is drawn for it.");
+        }
+    }
 }
 
-/** Bind a component tree without reading any value the replacement brings in. */
-function qs_bind_component_template($template, array $data, ?callable $onBind = null)
+/**
+ * Bind a component tree without reading any value the replacement brings in.
+ *
+ * What a slot alone is given keeps its kind in two places. In the data of a nested component it goes on as it is, for
+ * the slot it reaches there to be judged where it is drawn. Where words are drawn, a number is marked as a raw text:
+ * without the mark it would be looked for among the translations.
+ *
+ * @param string $place where $template stands (qs_resolve_component_placeholders()), or QS_COMPONENT_CALL_DATA
+ */
+function qs_bind_component_template($template, array $data, ?callable $onBind = null, string $place = '')
 {
     if (is_string($template)) {
-        return qs_resolve_component_placeholders($template, $data, $onBind);
+        if (preg_match('/^\{\{(\$?[\w-]+)\}\}$/D', $template, $slot) === 1 && ($name = qs_component_slot_key($slot[1], $data)) !== null && !is_string($data[$name])) {
+            if ($place === QS_COMPONENT_CALL_DATA || (!is_bool($data[$name]) && is_scalar($data[$name]) && qs_component_place_holds_words($place))) {
+                if ($onBind !== null) {
+                    $onBind($name);
+                }
+                return $place === QS_COMPONENT_CALL_DATA ? $data[$name] : '__RAW__' . $data[$name];
+            }
+        }
+        return qs_resolve_component_placeholders($template, $data, $onBind, $place);
     }
     if (is_array($template)) {
-        foreach ($template as &$value) {
-            $value = qs_bind_component_template($value, $data, $onBind);
+        $isCall = isset($template['component']);
+        foreach ($template as $key => &$value) {
+            $value = qs_bind_component_template($value, $data, $onBind,
+                $place === QS_COMPONENT_CALL_DATA || ($isCall && $key === 'data') ? QS_COMPONENT_CALL_DATA : (string) $key);
         }
         unset($value);
     }
     return $template;
 }
+
+/** Where a string of a component stands: in the data it gives a component of its own. */
+const QS_COMPONENT_CALL_DATA = 'component data';
 
 if (!function_exists('qs_component_is_lone_slot')) {
     /**
@@ -331,6 +376,7 @@ if (!function_exists('qs_component_enum_data')) {
             }
             $map = $enum['map'];
             $chosen = is_scalar($enum['source']) ? ($data[$enum['source']] ?? null) : null;
+            $chosen = is_float($chosen) ? (string) $chosen : $chosen;   // a fraction names no option by its whole part
             $default = $enum['default'] ?? array_key_first($map);
             $deferred = $defer === null ? null : $defer($variable, $chosen, $map, $default);
             if ($deferred !== null) {
@@ -368,8 +414,9 @@ if (!function_exists('qs_component_variables')) {
      *   paramName is the attribute and parentTag the node's tag.
      * - In a textKey: a text slot.
      * - In the data of a nested component call (`"key": "{{name}}"`): the slot that
-     *   component gives `key`, read from its file (its type, paramName and parentTag); a
-     *   text slot when the file cannot be read, gives `key` no slot, or sits more than
+     *   component gives `key`, with its `$` or without it, read from its file (its type,
+     *   paramName and parentTag); a "param" when `key` is what one of its choices is read
+     *   from; a text slot when the file cannot be read, gives `key` no slot, or sits more than
      *   ten calls deep or inside a call of itself.
      *
      * Left out: system placeholders (starting with __, e.g. __current_page) and
@@ -387,6 +434,58 @@ if (!function_exists('qs_component_variables')) {
         }
         qs_component_slots_walk($structure, $variables, $componentsDir, []);
         return $variables;
+    }
+}
+
+if (!function_exists('qs_component_fields')) {
+    /**
+     * What a call may give a component: `slots`, those it leaves open (qs_component_variables()), less the ones its own
+     * choices fill; `sources`, the names its choices are read from (`__enums__`), each with the option taken when the
+     * call gives none. addComponentToNode and editComponentToNode ask it, and qs_component_field_key() for each name.
+     *
+     * @param mixed $structure a component structure as stored
+     * @return array{slots: array<string, array>, sources: array<string, int|string|null>}
+     */
+    function qs_component_fields($structure): array {
+        $slots = [];
+        qs_component_variables($structure, $slots);
+        $sources = [];
+        $enums = is_array($structure) ? ($structure['__enums__'] ?? []) : [];
+        foreach (is_array($enums) ? $enums : [] as $name => $enum) {
+            if (!is_array($enum) || !is_scalar($enum['source'] ?? null) || !is_array($enum['map'] ?? null)) {
+                continue;
+            }
+            unset($slots[$name]);
+            $sources[$enum['source']] ??= $enum['default'] ?? array_key_first($enum['map']);
+        }
+        return ['slots' => $slots, 'sources' => $sources];
+    }
+
+    /**
+     * The key a name is stored under in a call's data, or null when the component takes no such name: a slot, named with
+     * its `$` or without it, or the source of a choice, as it is. The slot's own name is the key, or the one the call
+     * holds already without the `$`, which the slot reads too.
+     *
+     * @param array{slots: array, sources: array} $fields  qs_component_fields()
+     * @param array                               $current the call's data as it stands
+     */
+    function qs_component_field_key(string $name, array $fields, array $current = []): ?string {
+        if (isset($fields['slots'][$name]) || array_key_exists($name, $fields['sources'])) {
+            $key = $name;
+        } else {
+            $key = $name !== '' && $name[0] === '$' ? substr($name, 1) : '$' . $name;
+            if (!isset($fields['slots'][$key])) {
+                return null;
+            }
+        }
+        $bare = ltrim($key, '$');
+        return isset($fields['slots'][$key]) && $key !== $bare && !array_key_exists($key, $current) && array_key_exists($bare, $current) ? $bare : $key;
+    }
+
+    /** What both commands answer for a name the component does not take. */
+    function qs_component_field_error(string $name, string $component): array {
+        return ['field' => "data.{$name}", 'reason' => 'unknown_variable',
+            'message' => "Variable '{$name}' does not exist in component '{$component}'"];
     }
 }
 
@@ -435,7 +534,7 @@ if (!function_exists('qs_component_slots_walk')) {
                         continue;
                     }
                     $called ??= qs_component_called_slots($node['component'] ?? null, $componentsDir, $reading);
-                    $slot = $called[$key] ?? null;
+                    $slot = $called[$key] ?? $called['$' . $key] ?? null;   // `{{$href}}` reads `href` too
                     $variables[$name] = $slot === null
                         ? ['name' => $name, 'type' => 'textKey', 'paramName' => null, 'parentTag' => null]
                         : ['name' => $name, 'type' => $slot['type'], 'paramName' => $slot['paramName'],
@@ -473,7 +572,8 @@ if (!function_exists('qs_component_slot_names')) {
 
 if (!function_exists('qs_component_called_slots')) {
     /**
-     * The slots of the component a nested call names, read from its file: none when the
+     * The slots of the component a nested call names, and what its choices are read from, each a
+     * param, read from its file: none when the
      * reference resolves to no file (qs_resolve_component_path()), the file is not a
      * structure, the walk is already inside that file, or ten files deep.
      *
@@ -495,6 +595,11 @@ if (!function_exists('qs_component_called_slots')) {
         $slots = [];
         $reading[] = $path;
         qs_component_slots_walk($structure, $slots, $componentsDir, $reading);
+        foreach (is_array($structure['__enums__'] ?? null) ? $structure['__enums__'] : [] as $enum) {
+            if (is_array($enum) && is_scalar($enum['source'] ?? null) && is_array($enum['map'] ?? null)) {
+                $slots[$enum['source']] ??= ['name' => (string) $enum['source'], 'type' => 'param', 'paramName' => null, 'parentTag' => null];
+            }
+        }
         return $slots;
     }
 }

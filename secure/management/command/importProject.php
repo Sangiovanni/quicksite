@@ -71,11 +71,10 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             ->withData(['retry_after' => $rateWait]);
     }
 
-    // Check ZipArchive is available
-    if (!class_exists('ZipArchive')) {
-        return ApiResponse::create(500, 'server.missing_extension')
-            ->withMessage('ZIP extension not available')
-            ->withData(['hint' => 'Install php-zip extension']);
+    // Without its extension PHP opens no archive.
+    $refusal = qs_extension_refusal('zip');
+    if ($refusal !== null) {
+        return $refusal;
     }
     
     // Check for uploaded file
@@ -185,6 +184,13 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
         return ApiResponse::create(400, 'validation.invalid_structure')
             ->withMessage('Invalid project structure in ZIP')
             ->withErrors(['structure' => 'ZIP must contain a project folder with config.json, routes.json, or templates/model/json/']);
+    }
+
+    // A drawing is written as it is cleaned: with one in the archive, and nothing to clean it with, no project is made.
+    $refusal = qs_extension_refusal('dom');
+    if ($refusal !== null && importHoldsDrawing($zip, $projectFolder['prefix'])) {
+        $zip->close();
+        return $refusal;
     }
     
     // Every entry's name, and every file the site is read from — pages,
@@ -370,6 +376,12 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             qs_delete_tree_rollback($projectPath, 'importProject');
         }
     );
+    // The words that were none (a yes, a no, a null), each by its language and its key: an answer without the field left none out.
+    $wordsLeftOut = $stats['words_left_out'] ?? [];
+    if ($wordsLeftOut !== []) {
+        $result['words_left_out'] = $wordsLeftOut;
+    }
+
     // With switch_to, the project the importer edits in the panel becomes this one, and
     // nobody else's, as in createProject.
     if ($switchTo) {
@@ -384,7 +396,8 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
     qs_quota_record_upload($quotaUserId);
 
     return ApiResponse::create(201, 'resource.imported')
-        ->withMessage("Project '$projectDisplayName #$projectName' imported successfully (secure rebuild)")
+        ->withMessage("Project '$projectDisplayName #$projectName' imported successfully (secure rebuild)"
+            . ($wordsLeftOut === [] ? '' : ', but for ' . count($wordsLeftOut) . ' translation(s) whose value is neither a text nor a number (words_left_out)'))
         ->withData($result);
 }
 
@@ -620,6 +633,23 @@ function extractProjectFromZipSecure(ZipArchive $zip, string $prefix, string $de
             return ['success' => false, 'error' => "$relativePath: invalid component reference '$badRef'"];
         }
 
+        // A language's words, held to what setTranslationKeys holds them to: what is no word is left out, and named.
+        require_once SECURE_FOLDER_PATH . '/src/functions/translationHelpers.php'; // qs_translation_keep_words
+        if (preg_match('#^translate/([^/]+)\.json$#Di', $relativePath, $words) === 1) {
+            $noWords = [];
+            $kept = qs_translation_keep_words((array) json_decode($content, true), $noWords);
+            if ($noWords !== []) {
+                $content = (string) json_encode($kept === [] ? new stdClass() : $kept, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                foreach ($noWords as $one) {
+                    $stats['words_left_out'][] = ['language' => $words[1]] + $one;
+                }
+            }
+        }
+
+        if (strtolower($relativePath) === 'data/aliases.json') {
+            $content = importAliasesAsStored($content);
+        }
+
         if (file_put_contents($destFilePath, $content) === false) {
             return ['success' => false, 'error' => "Failed to write file: $relativePath"];
         }
@@ -825,8 +855,8 @@ function importFirstInvalidAlias(array $aliases, array $routes): ?array {
         $target = is_array($info) ? ($info['target'] ?? null) : null;
         $problem = qs_alias_path($alias) !== $alias ? "The alias '{$alias}' is not written as an address: one slash before it, none after"
             : (qs_alias_name_problem($alias, $routes)['message'] ?? null);
-        if ($problem === null && (!is_string($target) || qs_alias_path($target) !== $target || $target === $alias
-            || ($target !== '/' && qs_page_name_shape_error(trim($target, '/')) !== null && !RegexPatterns::match('url_alias', $target)))) {
+        if ($problem === null && (!is_string($target) || qs_alias_path($target) !== $target || qs_alias_target($target) === $alias
+            || (qs_page_name_shape_error(trim(qs_alias_target($target), '/')) !== null && !RegexPatterns::match('url_alias', $target)))) {
             $problem = "The alias '{$alias}' has no target that is another address of the site";
         }
         if ($problem === null && !in_array($info['type'] ?? 'redirect', QS_ALIAS_TYPES, true)) {
@@ -837,6 +867,22 @@ function importFirstInvalidAlias(array $aliases, array $routes): ?array {
         }
     }
     return null;
+}
+
+/**
+ * An archive's data/aliases.json as createAlias stores one: each target as qs_alias_target() gives it. The archive's own
+ * text when that changes none.
+ *
+ * @param string $content the entry's text, which importFirstInvalidAlias() accepted
+ */
+function importAliasesAsStored(string $content): string {
+    require_once SECURE_FOLDER_PATH . '/src/functions/aliasPolicy.php';
+    $aliases = json_decode($content, true);
+    $stored = $aliases;
+    foreach ($aliases as $alias => $info) {
+        $stored[$alias]['target'] = qs_alias_target($info['target']);
+    }
+    return $stored === $aliases ? $content : json_encode($stored, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 }
 
 /**
@@ -1426,6 +1472,18 @@ function rebuildPhpFromJson(string $projectPath): array {
     $stats['footer_rebuilt'] = true;
     
     return ['success' => true, 'stats' => $stats];
+}
+
+/** Whether an archive holds a drawing (.svg) the import would write, and so clean. */
+function importHoldsDrawing(ZipArchive $zip, string $prefix): bool {
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        $relativePath = $name === false ? null : importEntryRelativePath($name, $prefix);
+        if ($relativePath !== null && qs_policy_extension($relativePath) === 'svg' && qs_import_allows_extension($relativePath)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

@@ -5,6 +5,10 @@
         "custom": "Custom...",
         "saving": "Saving...",
         "error": "Error",
+        "keysUnreadable": {
+            "closed": "This server does not let QuickSite read the project's keys ({file}), so this page cannot say which are saved. Whoever runs the server repairs it: on Linux, QuickSite's setup script, setup.sh, does it.",
+            "not_json": "The project's file of keys ({file}) is not valid JSON, so this page cannot say which are saved. Whoever runs the server mends the file or removes it."
+        },
         "confirm": "Confirm",
         "cancel": "Cancel",
         "save": "Save",
@@ -774,6 +778,7 @@
             "cloned": "Project cloned: {name}",
             "cloneOAuthKeys": "The clone has no OAuth keys: its addresses differ from the source's, so its sign-in needs keys registered for them. Create keys for {providers} on the clone's OAuth providers page",
             "cloneApiKeys": "The clone has no API keys. Enter the key of {apis} again on the clone's APIs page",
+            "cloneKeysUnreadable": "The keys of the project it was made from could not be read, so which ones the clone is without is not known: look at its OAuth providers and APIs pages",
             "cloning": "Cloning...",
             "activateAfterClone": "Switch to the cloned project",
             "activateAfterImport": "Switch to the imported project",
@@ -1754,6 +1759,7 @@
         "keysBuildHint": "Carried by a build to the deployed site. Preview keys never leave this installation.",
         "statusSet": "set",
         "statusMissing": "not set",
+        "statusUnknown": "not known",
         "routesReady": "sign-in routes ready",
         "routesPartial": "sign-in routes partly created",
         "routesNone": "no sign-in routes yet",
@@ -5119,6 +5125,7 @@
             "saveAgain": "Save it again for this address.",
             "savedUnsendable": "Saved for {old}, and not sent to this address.",
             "unused": "Saved, but no call to this API sends a key.",
+            "unknown": "Not known: the project's keys cannot be read.",
             "paste": "Paste the key",
             "replace": "Replace the key",
             "readOnly": "Only someone who may set the project's API keys can enter one.",
@@ -5154,7 +5161,8 @@
                 "build": "The address of “{name}” has changed. Its build key was saved for the old one and is not sent to the new one: it has to be saved again, on the API's card.",
                 "both": "The address of “{name}” has changed. Its preview key and its build key were saved for the old one and are not sent to the new one: they have to be saved again, on the API's card."
             },
-            "notRemoved": "“{name}” is deleted, but its saved keys are still in this project's data/api-keys.json, which could not be changed. Whoever runs the server can remove them there."
+            "notRemoved": "“{name}” is deleted, but its saved keys are still in this project's data/api-keys.json, which could not be changed. Whoever runs the server can remove them there.",
+            "notRemovedUnknown": "“{name}” is deleted. The project's keys cannot be read, so whether one of its own is still in data/api-keys.json is not known. Whoever runs the server can look there."
         },
         "columns": {
             "endpoint": "Endpoint",
@@ -5793,6 +5801,7 @@
             "labelKey": "Button label key",
             "labelPlaceholder": "e.g. form.signin.google",
             "noPreviewKeys": "This project has no preview keys for {provider} yet: enter them on the OAuth providers page before testing the button.",
+            "keysUnreadable": "The project's keys cannot be read, so nobody can say whether {provider} has its preview keys: the OAuth providers page says why.",
             "noProviders": "(no providers configured)",
             "noProvidersStatus": "This installation offers no OAuth provider.",
             "pickProvider": "Pick a provider…",

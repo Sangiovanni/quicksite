@@ -155,6 +155,12 @@ function _showCenteredHint(container, text, isError) {
     container.appendChild(_renderCenteredHint(text, isError));
 }
 
+/** Empties the hidden field that holds a component's data as JSON, which the rows drawn for a component fill. */
+function _emptyComponentData(form) {
+    const dataField = form.querySelector('[name="data"]');
+    if (dataField) dataField.value = '';
+}
+
 /**
  * One editable row per component variable, shared by addComponentToNode and
  * editComponentToNode — the two differ only in the id prefix and in whether
@@ -3900,6 +3906,8 @@ async function initAddComponentToNodeForm() {
     // Function to build dynamic data fields based on component variables
     async function buildDataFields(componentName) {
         const fieldsContainer = document.getElementById('component-data-fields');
+        // What was typed for the component chosen before is not this one's: the command refuses a name it does not take.
+        _emptyComponentData(form);
         if (!fieldsContainer || !componentName) {
             _showCenteredHint(fieldsContainer, QSPanelWords.t('commandForm.addComponent.dataEmpty'));
             return;
@@ -3907,6 +3915,8 @@ async function initAddComponentToNodeForm() {
 
         try {
             const componentData = await QuickSiteAdmin.fetchHelperData('component-variables', [componentName]);
+            if (componentSelect && componentSelect.value !== componentName) return;   // another was chosen meanwhile: its fields come
+            _emptyComponentData(form);   // the fields of the one before could be typed in until now
             const variables = componentData.variables || [];
 
             if (variables.length === 0) {
@@ -4137,6 +4147,7 @@ async function initEditComponentToNodeForm() {
         }
         
         // Clear data fields
+        _emptyComponentData(form);
         _showCenteredHint(document.getElementById('edit-component-data-fields'),
             QSPanelWords.t('commandForm.editComponent.dataEmpty'));
     }
@@ -4153,6 +4164,8 @@ async function initEditComponentToNodeForm() {
     // Build dynamic data fields for the component
     async function buildDataFields(componentName, currentData = {}) {
         const fieldsContainer = document.getElementById('edit-component-data-fields');
+        const nodeId = nodeIdSelect?.value;
+        _emptyComponentData(form);
         if (!fieldsContainer || !componentName) {
             _showCenteredHint(fieldsContainer, QSPanelWords.t('commandForm.editComponent.dataEmpty'));
             return;
@@ -4160,6 +4173,8 @@ async function initEditComponentToNodeForm() {
 
         try {
             const componentData = await QuickSiteAdmin.fetchHelperData('component-variables', [componentName]);
+            if (nodeIdSelect?.value !== nodeId) return;   // another was chosen meanwhile: its fields come
+            _emptyComponentData(form);   // the fields of the one before could be typed in until now
             const variables = componentData.variables || [];
 
             if (variables.length === 0) {
@@ -4235,9 +4250,9 @@ async function initEditComponentToNodeForm() {
         const dataField = form.querySelector('[name="data"]');
         if (!dataField) return;
         
-        // Only the param slots are sent: the command refuses a text slot (textKey_not_editable).
+        // The param slots and the choices are sent, never a text slot: the command refuses it (textKey_not_editable).
         const varInputs = Array.from(document.querySelectorAll('[data-var-input]'))
-            .filter(inp => inp.closest('.admin-data-row')?.dataset.varType === 'param');
+            .filter(inp => inp.closest('.admin-data-row')?.dataset.varType !== 'textKey');
         
         // Initial sync
         const data = {};
@@ -4276,6 +4291,7 @@ async function initEditComponentToNodeForm() {
             return;
         }
         
+        _emptyComponentData(form);   // the values of the node chosen before are not this one's
         try {
             // Fetch the node to get current data
             const params = [type];
@@ -4286,6 +4302,7 @@ async function initEditComponentToNodeForm() {
             
             const result = await QuickSiteAdmin.apiRequest('getStructure', 'GET', null, params);
             const currentData = result.data?.data?.node?.data || {};
+            if (nodeIdSelect.value !== nodeId) return;
             
             await buildDataFields(componentName, currentData);
         } catch (error) {

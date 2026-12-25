@@ -3588,6 +3588,9 @@ window.PreviewAiTools = (function () {
                 _updateStepRow(rows[index], state, detail);
             },
             afterStep: function (index, result) {
+                // A drawing something was taken out of: its row says that, in the place of the server's own message.
+                var answer = result && result.data && result.data.data;
+                if (answer && answer.cleaned === true) _updateStepRow(rows[index], 'ok', QSPanelWords.t('media.uploadCleaned'));
                 if (opts.swaps) _swapAfterDownload(steps, effects, rows, index, result, opts.swaps);
             }
         });

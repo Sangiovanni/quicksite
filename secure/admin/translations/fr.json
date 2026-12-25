@@ -5,6 +5,10 @@
         "custom": "Personnalisé…",
         "saving": "Enregistrement…",
         "error": "Erreur",
+        "keysUnreadable": {
+            "closed": "Ce serveur ne laisse pas QuickSite lire les clés du projet ({file})\u00a0: cette page ne peut pas dire lesquelles sont enregistrées. C'est à la personne qui administre le serveur de le réparer\u00a0: sous Linux, le script d'installation de QuickSite, setup.sh, s'en charge.",
+            "not_json": "Le fichier de clés du projet ({file}) n'est pas du JSON valide\u00a0: cette page ne peut pas dire lesquelles sont enregistrées. C'est à la personne qui administre le serveur de corriger le fichier ou de le supprimer."
+        },
         "confirm": "Confirmer",
         "cancel": "Annuler",
         "save": "Enregistrer",
@@ -774,6 +778,7 @@
             "cloned": "Projet dupliqué\u00a0: {name}",
             "cloneOAuthKeys": "La copie n'a pas de clés OAuth\u00a0: ses adresses diffèrent de celles de la source, sa connexion a donc besoin de clés enregistrées pour elles. Créez des clés pour {providers} sur la page des fournisseurs OAuth de la copie",
             "cloneApiKeys": "La copie n'a pas de clés API. Saisissez de nouveau la clé de {apis} sur la page des APIs de la copie",
+            "cloneKeysUnreadable": "Les clés du projet d'origine n'ont pas pu être lues, on ne sait donc pas lesquelles manquent à la copie\u00a0: voyez ses pages Fournisseurs OAuth et APIs",
             "cloning": "Duplication en cours…",
             "activateAfterClone": "Basculer vers le projet dupliqué",
             "activateAfterImport": "Basculer vers le projet importé",
@@ -1754,6 +1759,7 @@
         "keysBuildHint": "Emportées par une compilation vers le site déployé. Les clés d'aperçu ne quittent jamais cette installation.",
         "statusSet": "définies",
         "statusMissing": "non définies",
+        "statusUnknown": "état inconnu",
         "routesReady": "routes de connexion prêtes",
         "routesPartial": "routes de connexion en partie créées",
         "routesNone": "aucune route de connexion",
@@ -4764,8 +4770,8 @@
         "repeatedCount": "Répété ({count})",
         "repeatNearLimit": "Limite de répétition proche",
         "repeatTextEditBlocked": "Modifiez ce texte répété dans la structure de la page.",
-        "textEditUnknownKey": "Ce texte n'est aucun des mots du site : il n'a pas été enregistré.",
-        "textEditNotThere": "Le site ne contient pas ce texte à cet endroit : il n'a pas été enregistré.",
+        "textEditUnknownKey": "Ce texte n'est aucun des mots du site\u00a0: il n'a pas été enregistré.",
+        "textEditNotThere": "Le site ne contient pas ce texte à cet endroit\u00a0: il n'a pas été enregistré.",
         "tooManyPageSaves": "Plus de {count} changements ont été faits dans la page en une minute. Le dernier n'a pas été enregistré et la page a été rechargée. Attendez un instant avant de continuer.",
         "pageNotShown": "L'aperçu ne montre pas la page en cours de modification. Rechargez-le pour y revenir.",
         "componentRowBindings": "Valeurs de la ligne pour {component}",
@@ -5119,6 +5125,7 @@
             "saveAgain": "Enregistrez-la de nouveau pour cette adresse.",
             "savedUnsendable": "Enregistrée pour {old}, et non envoyée à cette adresse.",
             "unused": "Enregistrée, mais aucun appel à cette API n'envoie de clé.",
+            "unknown": "Inconnu\u00a0: les clés du projet ne peuvent pas être lues.",
             "paste": "Collez la clé",
             "replace": "Remplacez la clé",
             "readOnly": "Seule une personne autorisée à définir les clés API du projet peut en saisir une.",
@@ -5154,7 +5161,8 @@
                 "build": "L'adresse de «\u00a0{name}\u00a0» a changé. Sa clé de compilation a été enregistrée pour l'ancienne et n'est pas envoyée à la nouvelle\u00a0: elle est à enregistrer de nouveau, sur la carte de l'API.",
                 "both": "L'adresse de «\u00a0{name}\u00a0» a changé. Sa clé d'aperçu et sa clé de compilation ont été enregistrées pour l'ancienne et ne sont pas envoyées à la nouvelle\u00a0: elles sont à enregistrer de nouveau, sur la carte de l'API."
             },
-            "notRemoved": "«\u00a0{name}\u00a0» est supprimée, mais ses clés enregistrées sont toujours dans le fichier data/api-keys.json de ce projet, qui n'a pas pu être modifié. La personne qui gère le serveur peut les y supprimer."
+            "notRemoved": "«\u00a0{name}\u00a0» est supprimée, mais ses clés enregistrées sont toujours dans le fichier data/api-keys.json de ce projet, qui n'a pas pu être modifié. La personne qui gère le serveur peut les y supprimer.",
+            "notRemovedUnknown": "«\u00a0{name}\u00a0» est supprimée. Les clés du projet ne peuvent pas être lues\u00a0: on ne sait donc pas si l'une des siennes est encore dans le fichier data/api-keys.json. La personne qui gère le serveur peut y regarder."
         },
         "columns": {
             "endpoint": "Endpoint",
@@ -5793,6 +5801,7 @@
             "labelKey": "Clé du libellé du bouton",
             "labelPlaceholder": "ex.\u00a0: form.signin.google",
             "noPreviewKeys": "Ce projet n'a pas encore de clés d'aperçu pour {provider}\u00a0: saisissez-les sur la page Fournisseurs OAuth avant de tester le bouton.",
+            "keysUnreadable": "Les clés du projet ne peuvent pas être lues, on ne sait donc pas si {provider} a ses clés d'aperçu\u00a0: la page Fournisseurs OAuth dit pourquoi.",
             "noProviders": "(aucun fournisseur configuré)",
             "noProvidersStatus": "Cette installation ne propose aucun fournisseur OAuth.",
             "pickProvider": "Choisir un fournisseur…",

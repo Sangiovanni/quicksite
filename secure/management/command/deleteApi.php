@@ -64,7 +64,10 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
     qs_emit_api_config($manager);
     
     // Its keys go once the registry is saved: an API that could not be deleted keeps them.
-    $keysLeft = qs_api_key_forget($apiId, QS_PROJECT_KEY_SETS, $keysRemoved) !== '';
+    $keysLeft = qs_api_key_forget($apiId, QS_PROJECT_KEY_SETS, $keysRemoved);
+    // A file that cannot be read does not say whether it holds a key of this API.
+    $keysWhy = in_array($keysLeft, ['closed', 'not_json'], true) ? $keysLeft : null;
+    $keysLeft = $keysLeft !== '';
     $resolverCacheCleared = clearResolverCacheForApi($apiId);
 
     // Cascade cleanup: remove orphaned references to this API
@@ -78,7 +81,10 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
             . ' structure file(s) were left unchanged because an attribute in them fails the write check'
             . ' (see cascadeCleanup.refusedFiles)';
     }
-    if ($keysLeft) {
+    if ($keysWhy !== null) {
+        $message .= ' — ' . lcfirst(qs_project_key_file_problem(QS_API_KEY_FILE, $keysWhy))
+            . ', so whether a key saved for it is still there is not known';
+    } elseif ($keysLeft) {
         $message .= " — the keys saved for it could not be removed: this project's data/" . QS_API_KEY_FILE
             . ' could not be changed. Remove them with setApiKey and clear';
     }
@@ -88,9 +94,10 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
         ->withData([
             'apiId' => $result['apiId'],
             'deletedEndpoints' => $result['deletedEndpoints'],
-            // The saved keys that went with it, of those this caller is told of, and whether any could not.
+            // The saved keys that went with it, of those this caller is told of, and whether any could not: null when
+            // the file of keys cannot be read, which keys_unreadable says.
             'keysRemoved' => $keysLeft ? [] : array_values(array_intersect(qs_caller_api_key_sets(), $keysRemoved)),
-            'keysNotRemoved' => $keysLeft,
+            'keysNotRemoved' => $keysWhy !== null ? null : $keysLeft,
             'resolverCacheCleared' => $resolverCacheCleared,
             'cascadeCleanup' => [
                 'pageEventsRemoved' => count($pageEventsCleanup['removedCalls']),
@@ -98,7 +105,7 @@ function __command_deleteApi(array $params = [], array $urlParams = []): ApiResp
                 'modifiedFiles' => $interactionsCleanup['modifiedFiles'],
                 'refusedFiles' => $interactionsCleanup['refusedFiles']
             ]
-        ]);
+        ] + qs_project_keys_unreadable($keysWhy));
 }
 
 // Execute via HTTP

@@ -58,7 +58,7 @@ function __command_deleteSnippet(array $params = [], array $urlParams = []): Api
             return ($result['source'] === 'personal' ? qs_data_folders_refusal(['snippets/custom']) : qs_project_folder_refusal($projectName))
                 ?? ApiResponse::create(500, 'server.delete_failed')->withMessage($result['error']);
         }
-        $refusal = qs_data_folder_is_open('snippets/custom', false) ? null : qs_data_folders_refusal(['snippets/custom']);
+        $refusal = qs_personal_snippets_refusal();
         if ($refusal !== null) {
             return $refusal;
         }

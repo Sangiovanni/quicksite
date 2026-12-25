@@ -65,10 +65,11 @@ require_once __DIR__ . '/../functions/projectLanguage.php'; // qs_is_project_lan
 class OAuthHandler
 {
     /**
-     * Default post-auth session lifetime (14 days), a common SaaS-app
-     * default. A
-     * hardcoded constant, by design (DESIGN_DECISIONS.md "OAuth handleCallback
-     * shape", which names the 14d TTL).
+     * The longest a visitor stays signed in (14 days), the server's bound on the
+     * record of their sign-in: a sign-in ends with the browser, as the cookie
+     * that points at the record does, or at this bound in a browser left open.
+     * A hardcoded constant, by design (DESIGN_DECISIONS.md, "A visitor's sign-in
+     * ends with the browser").
      */
     private const SESSION_TTL_SECONDS = 14 * 86400;
 
@@ -194,7 +195,7 @@ class OAuthHandler
      *      the preset's dot-paths.
      *   5. Generate an opaque 32-byte session id (64 hex chars), store
      *      the session record server-side via `storeOAuthSession` with
-     *      a 14-day TTL.
+     *      a 14-day TTL; the cookie that names it ends with the browser.
      *   6. Return `['redirect' => <the page returnTo names, on this site>,
      *      'cookie' => [name: qs_oauth_user, value: sessionId, options: ...]]`.
      *
@@ -295,7 +296,7 @@ class OAuthHandler
                 'name'    => qs_project_cookie_name(QS_OAUTH_COOKIE),
                 'value'   => $sessionId,
                 'options' => [
-                    'expires'  => $now + self::SESSION_TTL_SECONDS,
+                    'expires'  => 0,   // with the browser, as the session that holds the record does
                     'path'     => '/',
                     'secure'   => _oauthIsHttps(),
                     'httponly' => true,
@@ -534,7 +535,12 @@ class OAuthHandler
     /** The keys this request's sign-in uses for the provider. */
     private static function loadSecret(string $providerId): array
     {
-        $keys = qs_oauth_sign_in_keys($providerId);
+        $keys = qs_oauth_sign_in_keys($providerId, $why);
+        if ($why !== null) {
+            // Nobody knows whether there are any: not told as keys nobody entered.
+            throw new RuntimeException(qs_project_key_file_problem(QS_OAUTH_KEY_FILE, $why)
+                . ", so the keys of OAuth provider '$providerId' cannot be read.");
+        }
         if ($keys === null) {
             throw new RuntimeException(qs_oauth_on_installation()
                 ? "This project has no preview keys for OAuth provider '$providerId'. Someone who may set them enters them on the OAuth providers page."

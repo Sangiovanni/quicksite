@@ -201,8 +201,9 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
     // A key is saved for the server of the address the API had that day: moved to another server,
     // the API is called without it until it is saved again.
     $keysForAnotherAddress = [];
+    $keysWhy = null;
     if (isset($updates['baseUrl'])) {
-        $held = qs_api_keys_read()[$apiId] ?? [];
+        $held = qs_api_keys_read($keysWhy)[$apiId] ?? [];
         $origin = qs_api_own_origin($result['api']);
         foreach (qs_caller_api_key_sets() as $set) {
             if (($held[$set]['key'] ?? null) !== null && $held[$set]['origin'] !== $origin) {
@@ -223,7 +224,7 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
         ],
         'resolverCacheCleared' => $resolverCacheCleared,
         'keysForAnotherAddress' => $keysForAnotherAddress,
-    ];
+    ] + qs_project_keys_unreadable($keysWhy);
     if ($cascadeCleanup) {
         $responseData['cascadeCleanup'] = $cascadeCleanup;
     }
@@ -239,6 +240,10 @@ function __command_editApi(array $params = [], array $urlParams = []): ApiRespon
     if ($keysForAnotherAddress !== []) {
         $message .= ' — its ' . implode(' and ', $keysForAnotherAddress) . ' key(s) were saved for the address it had before, '
             . 'and are not sent to this one: save them again with setApiKey';
+    }
+    if ($keysWhy !== null) {
+        $message .= ' — ' . lcfirst(qs_project_key_file_problem(QS_API_KEY_FILE, $keysWhy))
+            . ', so whether a key was saved for the address it had before is not known';
     }
     // A structure file the write gate refused keeps its old reference; say so.
     $refusedFiles = array_merge($cascadeCleanup['refusedFiles'] ?? [], $cascadeRename['refusedFiles'] ?? []);

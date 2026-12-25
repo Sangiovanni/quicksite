@@ -268,6 +268,19 @@ if ($buildCustomName !== '') {
 }
 $buildFullPath = $buildPath . '/' . $buildFolderName;
 
+// A site whose pages need a key is never built without it in silence: a file of keys that cannot be
+// read is told now, before anything is made. A project whose pages need none is built as it is.
+require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/apiKeys.php';
+$signInRoutes = array_intersect(array_map('strval', array_column(qs_oauth_project_routes(), 'route')), qs_project_pages());
+qs_project_keys_refusal([...($signInRoutes !== [] ? [QS_OAUTH_KEY_FILE] : []), ...(qs_api_keyed_by_pages() !== [] ? [QS_API_KEY_FILE] : [])])?->send();
+
+// Every drawing is cleaned on its way into the build: a project that holds one waits for what cleans it.
+$noDom = qs_extension_refusal('dom');
+if ($noDom !== null && (qs_publish_holds_drawing(PUBLIC_CONTENT_PATH . '/style') || qs_publish_holds_drawing(PUBLIC_CONTENT_PATH . '/assets'))) {
+    $noDom->send();
+}
+
 // === CRITICAL SECTION: Use file lock to prevent concurrent builds ===
 // The lock is the project's, because a project holds one build: scoped to the build's
 // name, two requests under two names could both pass the refusal above before either

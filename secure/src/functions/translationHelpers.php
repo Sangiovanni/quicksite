@@ -108,6 +108,31 @@ function sanitizePlaceholderKeys(array $data): array {
 }
 
 /**
+ * A translation tree's words alone: what is neither a word (Translator::isWord()) nor a group is left out, so it is
+ * never written over the word a file holds. A group left with nothing goes with what it held. A list is a group whose
+ * words are named by their place (`steps.0`), as a file stores keys that are numbers.
+ *
+ * @param list<array{key: string, reason: string, type: string}> $leftOut OUT: each one left out, by its dotted key
+ */
+function qs_translation_keep_words(array $tree, array &$leftOut, string $prefix = ''): array {
+    require_once __DIR__ . '/../classes/Translator.php'; // isWord
+    $words = [];
+    foreach ($tree as $key => $value) {
+        if (is_array($value)) {
+            $group = qs_translation_keep_words($value, $leftOut, $prefix . $key . '.');
+            if ($group !== [] || $value === []) {
+                $words[$key] = $group;
+            }
+        } elseif (Translator::isWord($value)) {
+            $words[$key] = $value;
+        } else {
+            $leftOut[] = ['key' => $prefix . $key, 'reason' => 'not_text', 'type' => $value === null ? 'null' : gettype($value)];
+        }
+    }
+    return $words;
+}
+
+/**
  * Walk the incoming payload against the existing tree to detect
  * string-vs-branch collisions at the same path. Returns an array of
  * collision descriptors; [] = clean.
@@ -319,10 +344,13 @@ function qs_translation_prune_replaced(array $fallback, array $current, array $r
  * validation (language code format, payload depth/size) — this function
  * assumes both inputs are already trusted.
  *
+ * What is no word is left out (qs_translation_keep_words()), and what the file
+ * holds under its key stays, in a replace too.
+ *
  * Return shape:
  *   success: ['ok' => true, 'file' => string, 'keysAdded' => int,
  *             'keysUpdated' => int, 'defaultSynced' => bool,
- *             'merged' => array]
+ *             'merged' => array, 'leftOut' => list (qs_translation_keep_words())]
  *   collision: ['ok' => false, 'reason' => 'collisions',
  *               'collisions' => array]
  *   io / encode failure: ['ok' => false,
@@ -335,6 +363,12 @@ function qs_translation_prune_replaced(array $fallback, array $current, array $r
  */
 function writeTranslationsToFile(string $language, array $newNested, bool $replaceMode = false, array $keep = []): array {
     $translationsFile = PROJECT_PATH . '/translate/' . $language . '.json';
+
+    $leftOut = [];
+    $newNested = qs_translation_keep_words($newNested, $leftOut);
+    if ($replaceMode) {
+        $keep = [...$keep, ...array_column($leftOut, 'key')];
+    }
 
     $current = is_file($translationsFile) ? json_decode((string) @file_get_contents($translationsFile), true) : null;
     $current = is_array($current) ? $current : null;
@@ -477,6 +511,7 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
         'keysUpdated' => $keysUpdated,
         'defaultSynced' => $defaultUpdated,
         'merged' => $mergedTranslations,
+        'leftOut' => $leftOut,
     ];
 }
 
@@ -666,7 +701,7 @@ function qs_translation_write_empty_words(array $keys): array {
 
 /**
  * Read a single dot-notation key from translate/<lang>.json. Returns null if the
- * file is missing/invalid, the key is absent, or the value isn't a string. Reads
+ * file is missing/invalid, the key is absent, or the value is no word (Translator::isWord()). Reads
  * ONLY that language file (no fallback) — callers layer their own fallback.
  */
 function translationGetKey(string $lang, string $dotKey): ?string {
@@ -684,7 +719,8 @@ function qs_translation_tree_text(array $tree, string $dotKey): ?string {
         if (!is_array($cur) || !array_key_exists($part, $cur)) return null;
         $cur = $cur[$part];
     }
-    return is_string($cur) ? $cur : null;
+    require_once __DIR__ . '/../classes/Translator.php'; // isWord
+    return Translator::isWord($cur) ? (string) $cur : null;
 }
 
 /**
@@ -1199,8 +1235,9 @@ function qs_translation_tree_holds(array $tree, string $key): bool {
     return !is_array($current);
 }
 
-/** Whether a word tree gives a key a word a page shows: a text that is not empty (Translator::lookup()'s rule). */
+/** Whether a word tree gives a key a word a page shows: one that is not empty (Translator::lookup()'s rule). */
 function qs_translation_tree_has_word(array $tree, string $key): bool {
+    require_once __DIR__ . '/../classes/Translator.php'; // isWord
     $current = $tree;
     foreach (explode('.', $key) as $segment) {
         if (!is_array($current) || !isset($current[$segment])) {
@@ -1208,7 +1245,7 @@ function qs_translation_tree_has_word(array $tree, string $key): bool {
         }
         $current = $current[$segment];
     }
-    return is_scalar($current) && (string) $current !== '';
+    return Translator::isWord($current) && (string) $current !== '';
 }
 
 /** Every key a word tree holds as a word, in dot notation (`{"menu": {"home": "Home"}}` → `menu.home`). */

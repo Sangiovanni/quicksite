@@ -16,7 +16,8 @@
  *            set them, and left out for everyone else.
  *
  * A secret is never answered, only whether one is stored. The client id is answered: it is not a
- * secret, every sign-in sends it to the visitor's browser.
+ * secret, every sign-in sends it to the visitor's browser. When the file of keys cannot be read,
+ * `keys_unreadable` says why, and no key is said to be stored or not.
  *
  * Each provider also carries the callback addresses its console must know (the preview's, in full;
  * the deployed site's, as a path on that site), and whether the routes the oauth-button wizard
@@ -42,11 +43,11 @@ function __listOAuthProviders_routeExists(array $routes, array $segments): bool 
     return true;
 }
 
-/** One key set as the panel shows it: the client id and whether a secret is stored. */
-function __listOAuthProviders_keySet(?array $set): array {
+/** One key set as the panel shows it: the client id and whether a secret is stored, null when the keys cannot be read. */
+function __listOAuthProviders_keySet(?array $set, bool $readable): array {
     return [
         'client_id'  => $set['client_id'] ?? null,
-        'secret_set' => isset($set['client_secret']) && $set['client_secret'] !== null,
+        'secret_set' => $readable ? isset($set['client_secret']) && $set['client_secret'] !== null : null,
     ];
 }
 
@@ -54,7 +55,7 @@ function __command_listOAuthProviders(array $params = [], array $urlParams = [])
     $canManage = qs_caller_may_set_oauth_keys();
 
     $routes  = defined('ROUTES') ? ROUTES : [];
-    $keys    = qs_oauth_keys_read();
+    $keys    = qs_oauth_keys_read($why);
     $usedBy  = [];
     foreach (qs_oauth_project_routes() as $r) {
         if ($r['provider'] !== null) {
@@ -69,9 +70,9 @@ function __command_listOAuthProviders(array $params = [], array $urlParams = [])
         $startExists    = __listOAuthProviders_routeExists($routes, ['auth', 'oauth', $id, 'start']);
         $callbackExists = __listOAuthProviders_routeExists($routes, ['auth', 'oauth', $id, 'callback']);
         $callbackPath   = '/auth/oauth/' . $id . '/callback';
-        $credentials = ['preview' => __listOAuthProviders_keySet($keys[$id]['preview'] ?? null)];
+        $credentials = ['preview' => __listOAuthProviders_keySet($keys[$id]['preview'] ?? null, $why === null)];
         if ($canManage) {
-            $credentials['build'] = __listOAuthProviders_keySet($keys[$id]['build'] ?? null);
+            $credentials['build'] = __listOAuthProviders_keySet($keys[$id]['build'] ?? null, $why === null);
         }
 
         $providers[] = [
@@ -83,7 +84,7 @@ function __command_listOAuthProviders(array $params = [], array $urlParams = [])
             'refresh_token_supported' => (bool) ($entry['refresh_token_supported'] ?? false),
             'has_revoke_url'          => isset($entry['revoke_url']),
             'credentials'             => $credentials,
-            'credentials_status'      => $credentials['preview']['secret_set'] ? 'set' : 'missing',
+            'credentials_status'      => $why !== null ? 'unreadable' : ($credentials['preview']['secret_set'] ? 'set' : 'missing'),
             'callback' => [
                 'preview_url' => $previewBase . $callbackPath,
                 'path'        => $callbackPath,
@@ -107,7 +108,7 @@ function __command_listOAuthProviders(array $params = [], array $urlParams = [])
             'providers'  => $providers,
             'count'      => count($providers),
             'can_manage' => $canManage,
-        ]);
+        ] + qs_project_keys_unreadable($why));
 }
 
 if (!defined('COMMAND_INTERNAL_CALL')) {

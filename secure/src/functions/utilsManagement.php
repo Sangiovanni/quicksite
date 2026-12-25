@@ -248,11 +248,39 @@ function qs_key_kinds_named(array $kinds): string
 }
 
 /**
+ * The PHP extensions some commands cannot do without: a class of each, by which it is found, its name, what it is
+ * needed for, and the package a Debian server installs it with.
+ */
+const QS_NEEDED_EXTENSIONS = [
+    'zip' => ['class' => 'ZipArchive', 'name' => 'ZIP', 'for' => 'to read or make an archive', 'package' => 'php-zip'],
+    'dom' => ['class' => 'DOMDocument', 'name' => 'DOM', 'for' => 'to clean a drawing (SVG)', 'package' => 'php-xml'],
+];
+
+/**
+ * The refusal of a command that needs a PHP extension this server has not, or null when it is there: 500
+ * server.missing_extension, the extension named. Asked before anything begins, and by whoever has work for it: an
+ * upload that is a drawing, a build of a project that holds one. A drawing nobody can clean here is no bad drawing.
+ *
+ * @param key-of<QS_NEEDED_EXTENSIONS> $extension
+ */
+function qs_extension_refusal(string $extension): ?ApiResponse
+{
+    $needed = QS_NEEDED_EXTENSIONS[$extension];
+    if (class_exists($needed['class'])) {
+        return null;
+    }
+    return ApiResponse::create(500, 'server.missing_extension')
+        ->withMessage("PHP's {$needed['name']} extension is not there on this server, and this needs it {$needed['for']}: nothing was done. Whoever runs the server installs it.")
+        ->withData(['extension' => $extension, 'hint' => "Install the PHP extension {$extension} ({$needed['package']} on Debian and Ubuntu), then restart PHP"]);
+}
+
+/**
  * The refusal of `include_secrets`, or null when this request's caller may ask for it. The one answer of
  * `build` and `exportProject`:
  *   - somebody who may set neither kind of key is refused, always, and told nothing of what is stored;
  *   - somebody who may set one kind is refused when the project holds build keys of the other, which the
- *     answer names (`kinds`): what is carried is never half of the project's secrets without a word.
+ *     answer names (`kinds`): what is carried is never half of the project's secrets without a word;
+ *   - nobody carries keys from a file that cannot be read: which kinds it holds is not known.
  */
 function qs_include_secrets_refusal(string $command): ?ApiResponse
 {
@@ -261,6 +289,11 @@ function qs_include_secrets_refusal(string $command): ?ApiResponse
         return ApiResponse::create(403, 'auth.forbidden')
             ->withMessage('Only someone who may set the project\'s OAuth keys or its API keys may include its real secrets')
             ->withData($data);
+    }
+    require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php';
+    $unread = qs_project_keys_refusal(array_values(QS_PROJECT_KEY_FILES));
+    if ($unread !== null) {
+        return $unread;
     }
     $beyond = qs_key_kinds_not_callers(qs_project_build_key_kinds());
     if ($beyond === []) {

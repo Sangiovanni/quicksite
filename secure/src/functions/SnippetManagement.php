@@ -111,6 +111,22 @@ function getPersonalSnippetsPath(?string $userId = null): ?string {
 }
 
 /**
+ * The refusal of a command whose answer hangs on the caller's own snippets, when their folder cannot be
+ * searched: one of them would be "not found", a list would be without them, and a second one could be made
+ * under an id one of them has. Null when it can be, when nobody has a library here, and on Windows, where
+ * the log alone says it.
+ */
+function qs_personal_snippets_refusal(): ?ApiResponse {
+    $path = getPersonalSnippetsPath();
+    if ($path === null) {
+        return null;
+    }
+    require_once __DIR__ . '/dataFolders.php';
+    $open = qs_data_folder_is_open(substr($path, strlen(SECURE_FOLDER_PATH) + 1), false) && (!is_dir($path) || is_readable($path));
+    return $open ? null : qs_data_folders_refusal(['snippets/custom']);
+}
+
+/**
  * Get path to project snippets directory
  * 
  * @param string $projectName Project name

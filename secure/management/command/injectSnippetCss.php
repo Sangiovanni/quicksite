@@ -63,7 +63,7 @@ function __command_injectSnippetCss(array $params = [], array $urlParams = []): 
     // Load snippet
     $snippet = getSnippetById($snippetId, $projectName);
     if ($snippet === null) {
-        return ApiResponse::create(404, 'snippets.not_found')
+        return qs_personal_snippets_refusal() ?? ApiResponse::create(404, 'snippets.not_found')
             ->withMessage('Snippet not found: ' . $snippetId);
     }
 

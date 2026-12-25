@@ -23,6 +23,17 @@ function qs_alias_path(string $path): string
 }
 
 /**
+ * An alias's target, as it is stored. The site's first address, '/', is stored as the page it shows, '/home': an alias
+ * leads to a page by the page's name, and '/' holds none. Whatever is asked of a target (is it there, is it the alias
+ * itself) is asked of this.
+ */
+function qs_alias_target(string $target): string
+{
+    $target = qs_alias_path($target);
+    return $target === '/' ? '/home' : $target;
+}
+
+/**
  * The alias that has the address of a page about to be made, or of a parent made on the way, with that page; null when none
  * has. Such a page would never be shown, and an import refuses a project that holds one. Asked by whatever makes a page:
  * addRoute, and the pages QuickSite generates (policyPlanGeneration()).
@@ -60,7 +71,11 @@ function qs_alias_name_problem(string $alias, array $routes): ?array
                 'errors' => [RegexPatterns::validationError('url_alias', 'alias', $alias)]];
     }
     $route = trim($alias, '/');
-    if ($route !== '' && (routeExists($route, $routes) || in_array($route, SPECIAL_PAGES, true))) {
+    if ($route === '') {
+        return ['status' => 409, 'code' => 'api.error.conflict',
+                'message' => "Alias '/' is the site's first address, which shows the first page: no alias is looked for there"];
+    }
+    if (routeExists($route, $routes) || in_array($route, SPECIAL_PAGES, true)) {
         return ['status' => 409, 'code' => 'api.error.conflict',
                 'message' => "Alias '$alias' is the address of the page '$route', which it would hide"];
     }

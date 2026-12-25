@@ -168,22 +168,58 @@ function qs_project_key_files_protect(string $root): void
 
 /**
  * What a key file of the bound project holds: its JSON object as an array, [] when there is no file or no
- * project. Null when the file is there and is no JSON object: it is logged, its keys are not read, and
- * nothing writes over it (qs_project_key_file_change()).
+ * project. Null when its keys cannot be read, which is not the same as none being saved: it is logged,
+ * nothing writes over the file (qs_project_key_file_change()), and an answer that speaks of keys says it.
+ *
+ * @param string|null $why OUT, with null: 'closed', the account PHP runs as cannot read the file, or look in
+ *                         the folder it is kept in; 'not_json', the file is no JSON object
  */
-function qs_project_key_file_read(string $file): ?array
+function qs_project_key_file_read(string $file, ?string &$why = null): ?array
 {
+    $why = null;
     $path = qs_project_key_file_path($file);
-    if ($path === null || !is_file($path)) {
+    if ($path === null) {
         return [];
     }
-    $raw = @file_get_contents($path);
-    $data = $raw === false ? null : json_decode($raw);
+    if (!is_file($path)) {
+        // A folder ending in /. answers only when it may be searched: a file in one that may not looks missing.
+        if (!is_dir(dirname($path)) || is_dir(dirname($path) . '/.')) {
+            return [];
+        }
+        $raw = false;
+    } else {
+        $raw = @file_get_contents($path);
+    }
+    if ($raw === false) {
+        $why = 'closed';
+        qs_project_key_file_closed($file);
+        return null;
+    }
+    $data = json_decode($raw);
     if (!($data instanceof stdClass) && $data !== []) {
+        $why = 'not_json';
         error_log('QuickSite: ' . qs_project_key_file_label($file) . ' is not a JSON object: the keys it holds are not read.');
         return null;
     }
     return json_decode($raw, true);
+}
+
+/** Says in PHP's error log that PHP's account cannot read a key file. */
+function qs_project_key_file_closed(string $file): void
+{
+    if (qs_on_installation()) {
+        require_once __DIR__ . '/dataFolders.php'; // qs_data_folder_note, which a build does not carry
+        qs_data_folder_note((string) qs_project_key_file_path($file));
+        return;
+    }
+    error_log('QuickSite: the account PHP runs as cannot read ' . qs_project_key_file_label($file) . ': the keys it holds are not used.');
+}
+
+/** Why the keys of a file cannot be read, as a sentence says it: $why is qs_project_key_file_read()'s. */
+function qs_project_key_file_problem(string $file, string $why): string
+{
+    $label = qs_project_key_file_label($file);
+    return $why === 'closed' ? "The account PHP runs as cannot read $label" : ucfirst($label) . ' is not a JSON object';
 }
 
 /**
@@ -194,7 +230,7 @@ function qs_project_key_file_read(string $file): ?array
  * @param callable(array): ?array $change is handed what the file holds and answers what it must hold, or
  *                                        null to leave it as it is
  * @return string '' when it is done or left as it is, else why it is not: 'no_project', 'locked',
- *                'not_json', 'refused' (the size check) or 'not_written' (qs_project_key_file_refusal())
+ *                'closed', 'not_json', 'refused' (the size check) or 'not_written' (qs_project_key_file_refusal())
  */
 function qs_project_key_file_change(string $file, callable $change): string
 {
@@ -213,9 +249,9 @@ function qs_project_key_file_change(string $file, callable $change): string
     }
     try {
         clearstatcache(true, $path);
-        $held = qs_project_key_file_read($file);
+        $held = qs_project_key_file_read($file, $why);
         if ($held === null) {
-            return 'not_json';
+            return (string) $why;
         }
         $wanted = $change($held);
         if ($wanted === null) {
@@ -249,12 +285,54 @@ function qs_project_key_file_refusal(string $file, string $why): ApiResponse
         return ApiResponse::create(500, 'server.invalid_json')
             ->withMessage(ucfirst($label) . ' is not a JSON object, so it is not written over. Fix it or remove it, then try again.');
     }
+    // A lock that is not taken, or a file not written, in a folder closed to PHP: that is the reason.
+    if (defined('PROJECT_PATH')) {
+        require_once __DIR__ . '/dataFolders.php';
+        $folder = 'projects/' . basename(PROJECT_PATH) . '/data';
+        $refusal = $why === 'closed' || !qs_data_folder_is_open($folder) ? qs_data_folders_refusal([$folder]) : null;
+        if ($refusal !== null) {
+            return $refusal;
+        }
+    }
+    if ($why === 'closed') {
+        return ApiResponse::create(500, 'server.file_read_failed')
+            ->withMessage(ucfirst($label) . ' could not be read, so nothing was done with the keys it holds.');
+    }
     if ($why === 'locked') {
         return ApiResponse::create(500, 'server.internal_error')
             ->withMessage("The lock of $label could not be taken, so nothing was saved. Try again.");
     }
     return ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Could not write $label.");
+}
+
+/**
+ * The refusal of what cannot do without the keys of these files, when one cannot be read: a build whose
+ * pages use them, an export asked to carry them. Null when every one can be, or is not there.
+ *
+ * @param list<string> $files names of QS_PROJECT_KEY_FILES
+ */
+function qs_project_keys_refusal(array $files): ?ApiResponse
+{
+    foreach ($files as $file) {
+        if (qs_project_key_file_read($file, $why) === null) {
+            return $why === 'closed' ? qs_project_key_file_refusal($file, $why) : ApiResponse::create(500, 'server.invalid_json')
+                ->withMessage(qs_project_key_file_problem($file, (string) $why) . ', so the keys it holds cannot be read: nothing was done. Fix it or remove it, then try again.');
+        }
+    }
+    return null;
+}
+
+/**
+ * The one field an answer that speaks of a project's keys has more when they cannot be read: `keys_unreadable`,
+ * 'closed' or 'not_json' (qs_project_key_file_read()). Nothing when they can be. Of no key does such an answer
+ * say that it is saved or is not: nobody knows.
+ *
+ * @return array{keys_unreadable?: string}
+ */
+function qs_project_keys_unreadable(?string $why): array
+{
+    return $why === null ? [] : ['keys_unreadable' => $why];
 }
 
 /**

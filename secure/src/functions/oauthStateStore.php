@@ -64,10 +64,13 @@ if (!function_exists('storeOAuthState')) {
  *
  * The session name is namespaced (`qs_oauth_session`) so we don't
  * collide with any other session usage on the same host.
+ *
+ * Answers whether the store is open. It is not when PHP cannot open the session's
+ * file: what is written in it then is kept nowhere (qs_oauth_store_open()).
  */
-function _oauthEnsureSession(): void {
+function _oauthEnsureSession(): bool {
     if (session_status() === PHP_SESSION_ACTIVE) {
-        return;
+        return true;
     }
     // Inside an installation (a project previewed at /p/<id>/) the files go to the store's own folder, with the
     // rules a session id is taken under pinned here: PHP's shared folder is collected at another application's
@@ -80,6 +83,9 @@ function _oauthEnsureSession(): void {
         if (is_dir($folder)) {
             session_save_path($folder);
             ini_set('session.gc_maxlifetime', (string) QS_OAUTH_STORE_KEEP_SECONDS);
+        } else {
+            // Kept in PHP's own folder then, where a sign-in still works: said in the log.
+            _oauthStoreClosed();
         }
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
@@ -94,7 +100,10 @@ function _oauthEnsureSession(): void {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    session_start();
+    $open = session_start();
+    if (!$open) {
+        _oauthStoreClosed();
+    }
     // Initialise the two top-level buckets so callers can blind-write.
     if (!isset($_SESSION['oauth_state']) || !is_array($_SESSION['oauth_state'])) {
         $_SESSION['oauth_state'] = [];
@@ -102,6 +111,26 @@ function _oauthEnsureSession(): void {
     if (!isset($_SESSION['oauth_session']) || !is_array($_SESSION['oauth_session'])) {
         $_SESSION['oauth_session'] = [];
     }
+    return $open;
+}
+
+/**
+ * Whether the store can keep a record: asked before a visitor is sent to a provider, whose
+ * answer is checked against what the store kept, and when they come back.
+ */
+function qs_oauth_store_open(): bool {
+    return _oauthEnsureSession();
+}
+
+/** Says in PHP's error log that PHP's account cannot use the folder the store is kept in. */
+function _oauthStoreClosed(): void {
+    // A build carries no dataFolders.php, and has no setup script to name.
+    if (defined('SECURE_FOLDER_PATH') && !defined('QS_BUILD_VERSION')) {
+        require_once __DIR__ . '/dataFolders.php'; // qs_data_folder_note
+        qs_data_folder_note(QS_OAUTH_STORE_FOLDER);
+        return;
+    }
+    error_log('QuickSite: PHP could not open a session for a visitor\'s sign-in, so nothing of it can be kept: give the account PHP runs as the right to write in the folder PHP keeps its sessions in (session.save_path).');
 }
 
 /**

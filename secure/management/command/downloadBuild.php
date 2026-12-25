@@ -96,6 +96,8 @@ $refuseKinds = static function (array $held) use ($buildName): void {
 };
 $refuseKinds(qs_build_secret_kinds($buildName));
 
+qs_extension_refusal('zip')?->send();
+
 qs_build_sweep_stale_downloads();
 
 // The temporary archive lives in qs_build/ — the same volume as its source (no

@@ -79,7 +79,7 @@
             "record_description": "Mémorise les choix que vous avez faits au sujet des cookies, pour que le site les respecte et ne vous les redemande pas.",
             "oauth_session_retention": "Jusqu'à la fermeture de votre navigateur",
             "oauth_session_description": "Sécurise une connexion pendant son passage par le fournisseur, et conserve votre session de connexion sur le serveur.",
-            "oauth_user_retention": "14 jours, ou jusqu'à votre déconnexion",
+            "oauth_user_retention": "Jusqu'à la fermeture de votre navigateur ou votre déconnexion",
             "oauth_user_description": "Vous garde connecté après une connexion via un fournisseur. Il n'est enregistré que lorsque vous vous connectez.",
             "none": "Le registre de stockage de ce site ne déclare aucune donnée de stockage."
         }

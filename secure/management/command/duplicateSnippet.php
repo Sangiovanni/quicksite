@@ -58,6 +58,12 @@ function __command_duplicateSnippet(array $params = [], array $urlParams = []): 
     // Get source snippet
     $sourceSnippet = getSnippetById($sourceId, $projectName);
     
+    // The caller's own library is asked twice: for the source, and for the new id.
+    $refusal = qs_personal_snippets_refusal();
+    if ($refusal !== null) {
+        return $refusal;
+    }
+
     if ($sourceSnippet === null) {
         return ApiResponse::create(404, 'snippets.source_not_found')
             ->withMessage('Source snippet not found: ' . $sourceId);

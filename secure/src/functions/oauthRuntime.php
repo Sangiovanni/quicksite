@@ -38,6 +38,7 @@
 require_once __DIR__ . '/routeHelpers.php';      // substituteRouteParams
 require_once __DIR__ . '/requestRuntime.php';    // qs_project_cookie_name
 require_once __DIR__ . '/environment.php';       // qs_is_development
+require_once __DIR__ . '/resolverRuntime.php';   // qs_resolver_render_error_page
 
 if (!function_exists('qs_run_oauth_route')) {
     /**
@@ -168,6 +169,14 @@ if (!function_exists('qs_run_oauth_route')) {
                     echo '<p>Error: ' . htmlspecialchars($__oauthSafe) . "</p>\n";
                     echo "<p><small>Check the installation's OAuth provider list and this project's keys on the OAuth providers page, then reload.</small></p>\n";
                 }
+                exit;
+            }
+
+            // Nothing of a sign-in can be kept: the visitor stays here, with the site's own error page,
+            // where the provider would only send them back to be refused. The log says why.
+            if ($firstKind !== 'oauth-logout' && !qs_oauth_store_open()) {
+                http_response_code(500);
+                qs_resolver_render_error_page('500', "<h1>500 — Server Error</h1>\n<p>This sign-in is not available for now. Please try again later.</p>\n");
                 exit;
             }
 

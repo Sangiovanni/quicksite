@@ -69,7 +69,7 @@ function resolveComponentPlaceholdersForPreview(array $node, array $data): array
     $result = [];
 
     if (isset($node['textKey']) && is_string($node['textKey'])) {
-        $result['textKey'] = qs_resolve_component_placeholders($node['textKey'], $data);
+        $result['textKey'] = qs_bind_component_template($node['textKey'], $data, null, 'textKey');
         if (!isset($node['tag'])) return $result;
     }
 
@@ -79,7 +79,7 @@ function resolveComponentPlaceholdersForPreview(array $node, array $data): array
         $result['params'] = [];
         foreach ($node['params'] as $key => $value) {
             $result['params'][$key] = is_string($value)
-                ? qs_resolve_component_placeholders($value, $data)
+                ? qs_bind_component_template($value, $data, null, (string) $key)
                 : $value;
         }
     }

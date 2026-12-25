@@ -18,7 +18,7 @@
 (function () {
     'use strict';
 
-    const state = { providers: [], canManage: false, failed: false };
+    const state = { providers: [], canManage: false, failed: false, unreadable: null };
 
     const ICON_CHECK = 'M5 12l5 5L20 7';
     const ICON_WARN  = 'M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z';
@@ -44,6 +44,7 @@
     }
 
     function _renderKeyPill(label, set) {
+        if (set && set.secret_set === null) return _renderPill(label + ' · ' + t('statusUnknown'), 'warning', ICON_WARN);
         const ok = !!(set && set.secret_set);
         return _renderPill(label + ' · ' + (ok ? t('statusSet') : t('statusMissing')), ok ? 'success' : 'danger', ok ? ICON_CHECK : ICON_WARN);
     }
@@ -122,15 +123,16 @@
         return details;
     }
 
-    /** One key set: a form for whoever may set keys, its status otherwise. */
+    /** One key set: a form for whoever may set keys, its status otherwise, or when the keys cannot be read: nothing is saved over them. */
     function _renderKeySet(p, setName, title, hint) {
         const current = (p.credentials && p.credentials[setName]) || { client_id: null, secret_set: false };
-        if (!state.canManage) {
+        const unknown = current.secret_set === null;
+        if (!state.canManage || unknown) {
             return QSProjectKeys.renderSet({
                 title: title,
                 hint: hint,
                 state: QSDom.el('p', { class: 'key-set__state' }, [
-                    QSDom.el('strong', { text: current.secret_set ? t('statusSet') : t('statusMissing') }),
+                    QSDom.el('strong', { text: t(unknown ? 'statusUnknown' : (current.secret_set ? 'statusSet' : 'statusMissing')) }),
                     current.client_id ? ' · ' + t('clientIdValue', { id: current.client_id }) : '',
                 ]),
             });
@@ -185,6 +187,7 @@
             root.appendChild(QSDom.el('div', { class: 'oauth-providers-list__empty', text: t('none') }));
             return;
         }
+        if (state.unreadable) root.appendChild(QSProjectKeys.renderUnreadable(state.unreadable, 'data/oauth-secrets.json'));
         state.providers.forEach(function (p) { root.appendChild(_renderCard(p)); });
     }
 
@@ -195,6 +198,7 @@
             state.failed = !(r && r.ok);
             state.providers = Array.isArray(payload.providers) ? payload.providers : [];
             state.canManage = payload.can_manage === true;
+            state.unreadable = payload.keys_unreadable || null;
         } catch (e) {
             console.warn('[oauth-providers] load failed:', e);
             state.failed = true;

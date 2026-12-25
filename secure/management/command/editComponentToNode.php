@@ -148,41 +148,30 @@ function __command_editComponentToNode(array $params = [], array $urlParams = []
             ->withMessage("Component has invalid JSON: " . json_last_error_msg());
     }
     
-    // Extract variables from component definition
-    $variables = [];
-    qs_component_variables($componentStructure, $variables);
+    // What the component takes: its open slots, each with its type, and the sources of its choices
+    $fields = qs_component_fields($componentStructure);
+    $variables = $fields['slots'];
     
     require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
-    $enumSources = [];
-    $enums = $componentStructure['__enums__'] ?? [];
-    foreach (is_array($enums) ? $enums : [] as $enum) {
-        if (is_array($enum) && is_string($enum['source'] ?? null)) {
-            $enumSources[$enum['source']] = true;
-        }
-    }
 
     // Validate user data before checking the prospective page.
     $errors = [];
     $updatedData = $currentData;
     $changedVariables = [];
     
-    foreach ($userData as $varName => $value) {
-        $oldValue = $currentData[$varName] ?? null;
-        $rowValue = is_string($value) && qs_repeat_token_error($value, [], false) !== null;
-        $oldRowValue = is_string($oldValue) && qs_repeat_token_error($oldValue, [], false) !== null;
-        $enumSource = isset($enumSources[$varName]) && ($rowValue || $oldRowValue);
-        if (!isset($variables[$varName]) && !$enumSource) {
-            $errors[] = [
-                'field' => "data.{$varName}",
-                'reason' => 'unknown_variable',
-                'message' => "Variable '{$varName}' does not exist in component '{$componentName}'"
-            ];
+    foreach ($userData as $field => $value) {
+        $varName = qs_component_field_key((string) $field, $fields, $currentData);
+        if ($varName === null) {
+            $errors[] = qs_component_field_error((string) $field, $componentName);
             continue;
         }
+        $oldValue = $currentData[$varName] ?? null;
+        $rowValue = is_string($value) && qs_repeat_token_error($value, [], false) !== null;
         
-        $varInfo = $variables[$varName] ?? ['type' => 'param'];
+        // A choice's source is no slot, but where a slot has its name
+        $varInfo = $variables[$varName] ?? $variables['$' . $varName] ?? ['type' => 'param'];
         
-        if ($varInfo['type'] === 'textKey' && !$rowValue && !$enumSource) {
+        if ($varInfo['type'] === 'textKey' && !$rowValue && !array_key_exists($varName, $fields['sources'])) {
             $errors[] = [
                 'field' => "data.{$varName}",
                 'reason' => 'textKey_not_editable',

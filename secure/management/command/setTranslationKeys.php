@@ -147,8 +147,11 @@ if (!$writeResult['ok']) {
     qs_translation_write_refusal_response($writeResult)->send();
 }
 
+// A value that is no word is named, and what its key held stays: one of them never stops the others.
+$leftOut = $writeResult['leftOut'];
 ApiResponse::create(200, 'operation.success')
-    ->withMessage('Translation keys updated successfully')
+    ->withMessage('Translation keys updated successfully' . ($leftOut === [] ? ''
+        : ', but for ' . count($leftOut) . ' whose value is neither a text nor a number (left_out): what they held is still there'))
     ->withData([
         'language' => $language,
         'file' => $writeResult['file'],
@@ -156,5 +159,5 @@ ApiResponse::create(200, 'operation.success')
         'keys_updated' => $writeResult['keysUpdated'],
         'keys_unchanged' => 'preserved',
         'default_synced' => $writeResult['defaultSynced']
-    ])
+    ] + ($leftOut === [] ? [] : ['left_out' => $leftOut]))
     ->send();

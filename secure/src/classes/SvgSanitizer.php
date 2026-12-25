@@ -144,10 +144,14 @@ class SvgSanitizer
     }
 
     /**
-     * Whether an XML document has an SVG root in the SVG namespace.
+     * Whether an XML document has an SVG root in the SVG namespace. Not known, so no, where PHP has no DOM extension:
+     * what must clean a drawing asks for it first (qs_extension_refusal()).
      */
     public static function hasSvgRoot(string $content): bool
     {
+        if (!class_exists('DOMDocument')) {
+            return false;
+        }
         $root = self::parseXml($content)?->documentElement;
         return $root !== null && $root->localName === 'svg' && $root->namespaceURI === 'http://www.w3.org/2000/svg';
     }

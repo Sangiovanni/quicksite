@@ -33,7 +33,8 @@
  *      a JSON body that is no object                            400 request.malformed_body
  *   4. the address: one name, of an operation's shape           404 account.unknown
  *   5. the user interface: its check, offers(), identify()      the crash answer
- *   6. the five names the engine answers
+ *   6. the five names the engine answers; the two about a
+ *      project, where the server closed projects/              500 server.data_folder_closed
  *   7. any other name: operation()                              the crash answer, for a wrong answer
  *
  * Every name takes POST, so that the refusal of step 1 covers every call an
@@ -230,6 +231,26 @@ if (!function_exists('qs_account_door_options')) {
     }
 }
 
+if (!function_exists('qs_account_door_project')) {
+    /**
+     * Ends the request unless a project is among the caller's: 403, the same whole answer whether it exists or not; or 500 where projects/ cannot be searched, since nobody's projects are found then.
+     *
+     * @return list<string> the caller's projects
+     */
+    function qs_account_door_project(string $project): array
+    {
+        $projects = qs_caller_projects()['projects'];
+        if (in_array($project, $projects, true)) {
+            return $projects;
+        }
+        require_once __DIR__ . '/dataFolders.php';
+        if (!qs_data_folder_is_open('projects', false)) {
+            qs_data_folders_refusal(['projects'])?->send();
+        }
+        qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
+    }
+}
+
 if (!function_exists('qs_account_door_select')) {
     /**
      * selectProject: saves the project a person selects. 401 for nobody; 400 for fields other than `project` alone; 403 for a project not among theirs, the same whole answer whether it exists or not.
@@ -242,9 +263,7 @@ if (!function_exists('qs_account_door_select')) {
             qs_account_door_nobody();
         }
         $taken = qs_account_door_takes(['project' => 'project'], $fields);
-        if (!in_array($taken['project'], qs_caller_projects()['projects'], true)) {
-            qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
-        }
+        qs_account_door_project($taken['project']);
         $caller->people->selectProject($caller->userId, $taken['project']);
         qs_account_door_answer(200, 'account.project_selected', 'The project is selected.', ['project' => $taken['project']]);
     }
@@ -265,10 +284,7 @@ if (!function_exists('qs_account_door_star')) {
             qs_account_door_nobody();
         }
         $taken = qs_account_door_takes(['project' => 'project', 'starred' => 'boolean'], $fields);
-        $projects = qs_caller_projects()['projects'];
-        if (!in_array($taken['project'], $projects, true)) {
-            qs_account_door_answer(403, 'account.project_not_yours', 'The project is not among the caller\'s projects.');
-        }
+        $projects = qs_account_door_project($taken['project']);
         $caller->people->starProject($caller->userId, $taken['project'], $taken['starred']);
         qs_account_door_answer(200, 'account.star_saved', $taken['starred'] ? 'The project is starred.' : 'The project is no longer starred.', [
             'project' => $taken['project'],

@@ -18,7 +18,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_pa
  * Each API carries `keys`: whether a call to it sends an API key, and which of the
  * project's keys are saved for it and for which server (qs_api_keys_state()). Never a
  * key. The build key's state is told only to somebody who may set the project's API
- * keys, which `can_set_keys` says of this caller.
+ * keys, which `can_set_keys` says of this caller. When the file of keys cannot be read,
+ * `keys_unreadable` says why, and no key is said to be saved or not.
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
@@ -52,7 +53,7 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
     }
     
     // Build response
-    $keys = qs_api_keys_read();
+    $keys = qs_api_keys_read($why);
     $keySets = qs_caller_api_key_sets();
     $apiList = [];
     $totalEndpoints = 0;
@@ -122,7 +123,7 @@ function __command_listApiEndpoints(array $params = [], array $urlParams = []): 
             'totalEndpoints' => $totalEndpoints,
             'byMethod' => $endpointsByMethod,
             'can_set_keys' => qs_caller_may_set_api_keys()
-        ]);
+        ] + qs_project_keys_unreadable($why));
 }
 
 // Execute via HTTP

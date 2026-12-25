@@ -73,7 +73,7 @@ function resolveComponentPlaceholders(array $node, array $data): array {
     $result = [];
 
     if (isset($node['textKey']) && is_string($node['textKey'])) {
-        $result['textKey'] = qs_resolve_component_placeholders($node['textKey'], $data);
+        $result['textKey'] = qs_bind_component_template($node['textKey'], $data, null, 'textKey');
         if (!isset($node['tag'])) return $result;
     }
 
@@ -83,7 +83,7 @@ function resolveComponentPlaceholders(array $node, array $data): array {
         $result['params'] = [];
         foreach ($node['params'] as $key => $value) {
             $result['params'][$key] = is_string($value)
-                ? qs_resolve_component_placeholders($value, $data)
+                ? qs_bind_component_template($value, $data, null, (string) $key)
                 : $value;
         }
     }
@@ -199,7 +199,7 @@ function __command_getSnippet(array $params = [], array $urlParams = []): ApiRes
     $snippet = getSnippetById($snippetId, $projectName);
     
     if ($snippet === null) {
-        return ApiResponse::create(404, 'snippets.not_found')
+        return qs_personal_snippets_refusal() ?? ApiResponse::create(404, 'snippets.not_found')
             ->withMessage('Snippet not found: ' . $snippetId);
     }
     

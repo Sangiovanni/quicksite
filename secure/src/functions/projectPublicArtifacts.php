@@ -143,7 +143,8 @@ function qs_emit_enums(?string $projectPath = null): array {
 
 /**
  * (Re)generate all three qs-*.js into a project's OWN public/scripts/ from its own data.
- * Idempotent. Serve-time freshness / backfill net for /p/<id>/.
+ * Idempotent. Serve-time freshness / backfill net for /p/<id>/. A script that cannot be written is said in
+ * PHP's error log, its folder named: the page goes on with the one it has, or without it.
  *
  * @return array{api:bool,enums:bool,routes:bool,scriptsDir:string}
  */
@@ -168,7 +169,13 @@ function qs_regenerate_project_scripts(string $projectPath, string $projectName)
         $routes = require $routesFile;
         if (is_array($routes)) {
             $res['routes'] = writeRoutesMetaFile($routes, $scriptsDir . '/qs-route-schema.js');
+            $failed = !$res['routes'];
         }
+    }
+    require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
+    // The starter's folder is closed to a write by the setup itself: no fault to repair.
+    if ((!$res['api'] || !($enum['ok'] ?? true) || ($failed ?? false)) && $projectName !== QS_STARTER_PROJECT) {
+        qs_data_folder_note('projects/' . $projectName . '/public/scripts');
     }
     return $res;
 }

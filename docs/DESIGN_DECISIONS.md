@@ -18073,3 +18073,53 @@ The accounts' file is read by every request, and a list of two hundred people th
 **Alternatives considered**: a command for the ticket (one more in `help` and in a category, for what is a person's access and no work on a project). The browser's own permission prompt for a frame's cookies (a press inside the frame, a question to the person, and still a cookie the browser may refuse). The reader's right in every address of the page (a second way of knowing a reader, in addresses that are logged, kept and passed on). `identify()` asked there with an emptied request (a question whose answer is always nobody). A ticket that serves once and nothing more (whoever sees the address first has it). One cookie for a tab and the editor (in a frame of another domain a browser keeps none but one made for frames, and between names of one domain the two would be one cookie with two sets of attributes). A pass that ends by its time alone (whoever signs out on a shared computer would leave the preview open behind them). The `404` kept for a page opened with no pass (a member who is signed in would meet it too, in a browser that holds no pass yet).
 
 **Source**: Sangio, 2026-12-24 ("agree to all five"), in the 1.0.0 line. Code: `secure/src/functions/previewPass.php`, `secure/src/functions/surfaceB.php` (`qs_surface_b_host_gate()`), `secure/src/classes/user/Caller.php` (`fromPass()`), `secure/src/functions/accountDoor.php` (`qs_account_door_operation()`), `secure/admin/AdminRouter.php` (`openPreview()`), `public/admin/api/index.php` (`preview-ticket`), `public/admin/assets/js/core/preview-pass.js`, `public/admin/assets/js/core/editor-bridge.js`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §7 (*Previews on hosts of their own*), [ADMIN_PANEL.md](ADMIN_PANEL.md) §8.5 and §9.14.
+
+---
+
+### A visitor's sign-in ends with the browser (locked 2026-12-25)
+
+**Decision**: The cookie that points at a visitor's sign-in (`qs_oauth_user`, named for its project) is a cookie of the browser's session: it has no date, and goes when the browser closes, as the cookie of the PHP session that holds the record already does. The fourteen days stay the longest the server keeps the record in a browser left open.
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *OAuth handleCallback shape — Basic client auth + dedicated cURL helper + sessionId cookie + 14d TTL + ?oauth_error redirects* (locked 2026-06-15), for the fourteen-day life it gave that cookie.
+
+**Reasoning**: The two cookies said two things. The record was in a session that ended with the browser, and its pointer lasted two weeks: a visitor who closed their browser came back signed out, with a cookie left that led nowhere, while the site's cookie policy promised them fourteen days. One of the two had to move. Ending both together is what visitors get already, keeps nothing of them longer than their visit, and lets the policy say what happens: until you close your browser or sign out.
+
+**Alternatives considered**: keeping the record as long as its pointer (it needs a store of its own outside PHP's session, holding visitors' identities for two weeks: more to secure, and a line more in every site's privacy notice). A setting for each project (nobody asked for one, and it would need that store). Leaving it (the policy was untrue).
+
+**Source**: the 1.0.0 line, agreed by Sangio on 2026-12-25. Code: `secure/src/classes/OAuthHandler.php` (`handleCallback()`), `secure/src/translations/`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.5.
+
+---
+
+### A built site's web server sends its drawings and its XML files with a sandbox policy (locked 2026-12-25)
+
+**Decision**: The `.htaccess` and the nginx file a build ships send every `.svg` and `.xml` file of the site with the `Content-Security-Policy` the installation sends for a project's files: nothing loaded from outside, no script, a sandbox. A page is not concerned, and draws a drawing in an `<img>`, a `<use>` or a background as before.
+
+**Reasoning**: Opened by itself, a drawing or an XML file is a document of the site's own address. A build cleans the drawings it publishes, and that is the first line; this one holds for a file somebody adds on the server, for an XML file, which nobody can clean without knowing what it is, and for whatever a browser learns to run later. It also covers a drawing that would load something from another server when it is opened by itself, so no second rule about addresses inside a drawing was written.
+
+**Alternatives considered**: the cleaning alone (it never sees a file added on the server). Refusing `.xml` files (a feed is one, and is wanted). Sending the policy from PHP (these files never reach it). In the nginx file, a location for the two kinds inside the site's own (nginx tries it before the patterns an operator wrote, so a file in a folder they closed would have been served): the policy is a value there, set beside the location. What it takes away is accepted: a page's own script can no longer reach into a drawing shown in an `<object>` or an `<iframe>`; a picture kept inside a drawing is not shown when the drawing is opened by itself, though it is in a page's `<img>`; and an XML file's stylesheet is not applied when a browser opens it by itself.
+
+**Source**: the 1.0.0 line, agreed by Sangio on 2026-12-25. Code: `secure/src/functions/buildSiteRuntime.php` (`QS_SITE_DOCUMENT_POLICY`, `qs_site_htaccess()`, `qs_site_nginx_config()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §8 and §11.1.
+
+---
+
+### What cannot be read is never told as what is not there (locked 2026-12-25)
+
+**Decision**: An answer that depends on a file or a folder PHP cannot read says so. The lists that tell whether a project's keys are saved answer "not known" (`keys_unreadable`, and null where they said yes or no); what needs a key, or would write over the file, is refused; a search of a person's own snippets that could not be made is refused rather than "not found"; a visitor is not sent to a sign-in provider when nothing of their sign-in could be kept. A site's page goes on wherever it can, with the reason in the log.
+
+**Reasoning**: Each of these said that a thing did not exist. The person then did what one does about a missing thing: typed the key again over the others, made a second snippet under the same id, published a site whose pages could not call their API, or came back from the provider to be refused. The fault was the server's, and one sentence repairs it.
+
+**Alternatives considered**: refusing every list (somebody who cannot see the page cannot see what is wrong with it). Saying it in the log alone (whoever reads the page is seldom whoever reads the log). Building the site with its keys marked as missing (the report was read as "enter them", and entering them would have been refused). A build is refused only when its pages use the keys.
+
+**Source**: the 1.0.0 line, after *A command that needs a data folder the server closed is refused before it begins* (locked 2026-12-24). Code: `secure/src/functions/projectKeyFiles.php` (`qs_project_key_file_read()`, `qs_project_keys_refusal()`), `secure/src/functions/oauthStateStore.php` (`qs_oauth_store_open()`), `secure/src/functions/SnippetManagement.php` (`qs_personal_snippets_refusal()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*A folder the server closed*).
+
+---
+
+### A value that is no word is left out, a name a component does not take is refused (locked 2026-12-25)
+
+**Decision**: `setTranslationKeys` and an import take texts, numbers and groups of them. A yes, a no or a null is left out, the word its key held stays, and the answer names it; the rest of the call goes on. In a component's data, `addComponentToNode` refuses a name the component does not take, as `editComponentToNode` does, by one rule for both; what a name holds is not refused, and where words are drawn, what is neither a text nor a number draws nothing.
+
+**Reasoning**: A null sent for a word erased it and was counted as an update, and a yes was drawn as `1`. One wrong value among two hundred translations is an accident of whoever wrote the list, often a model: refusing the two hundred would lose the good ones, and saying nothing would lose the bad one. A wrong name in a component's data is another case: it is alone, the caller is told at once, and dropping it in silence answered a success for a component without its link. A list given to a component may be meant for something that is no text, so its value is judged where it is drawn and not where it enters.
+
+**Alternatives considered**: refusing the whole call for one value (above). Turning the value into a text (`true` is no word of any language). Refusing a list of words (keys that are numbers are stored as one, `steps.0`, so an export would not come back whole).
+
+**Source**: the 1.0.0 line, agreed by Sangio on 2026-12-24. Code: `secure/src/functions/translationHelpers.php` (`qs_translation_keep_words()`), `secure/src/classes/Translator.php` (`isWord()`), `secure/src/functions/componentPolicy.php` (`qs_component_field_key()`, `qs_bind_component_template()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §4 and §5, [COMMAND_API.md](COMMAND_API.md).

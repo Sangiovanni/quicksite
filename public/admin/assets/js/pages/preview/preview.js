@@ -322,8 +322,19 @@
         const radio = addPositionPicker?.querySelector(`input[name="add-position"][value="${value}"]`);
         if (radio) radio.checked = true;
     };
+
+    // The position the person picked in the Add form, or null: theirs from tab to tab, until the form opens again or
+    // another element is selected. A tab that does not offer it shows one it offers, and theirs is back on the next.
+    let addPositionPicked = null;
+
+    /** Puts the Add form on the position picked, else on its tab's own: Inside for the Text tab, After for the others. */
+    function _startAddPosition() {
+        setAddPosition(addPositionPicked || (sidebarAddNodeType === 'text' ? 'inside' : 'after'));
+    }
+
     // The simple Add's hints follow the position the person picks (a Button inside a form sends it).
     addPositionPicker?.addEventListener('change', function() {
+        addPositionPicked = getAddPosition();
         if (window.PreviewSimpleAdd) PreviewSimpleAdd.refresh();
     });
     const addCustomParamsList = document.getElementById('add-custom-params-list');
@@ -3386,9 +3397,14 @@
         setPanelOpen(true);
 
         // Store selection info for edit/copy actions
+        const [structBefore, nodeBefore] = [selectedStruct, selectedNode];
         holdSelection(data);
-        // An Add form left open follows the new selection's positions.
+        // An Add form left open follows the new selection's positions; one picked was for the element selected then.
         if (contextualAddMode === 'add' && contextualAddForm && contextualAddForm.style.display !== 'none') {
+            if ((selectedStruct !== structBefore || selectedNode !== nodeBefore) && sidebarAddNodeType !== 'simple') {
+                addPositionPicked = null;
+                _startAddPosition();
+            }
             _syncAddPositionOptions();
             if (window.PreviewSimpleAdd) PreviewSimpleAdd.refresh();
         }
@@ -5064,8 +5080,8 @@
         } else if (addTagSelect) {
             addTagSelect.value = 'div';
         }
-        // The Text tab starts on Inside, the other tabs on After, as a click on the tab does
-        setAddPosition(sidebarAddNodeType === 'text' ? 'inside' : 'after');
+        addPositionPicked = null;
+        _startAddPosition();
         if (classCombobox) classCombobox.reset();
         else if (addClassInput) addClassInput.value = '';
         if (addIdInput) addIdInput.value = '';
@@ -6132,6 +6148,8 @@
                 const path = res && res.ok && res.data && res.data.data ? res.data.data.path : '';
                 if (!path) throw new Error((res && res.data && res.data.message) || QSPanelWords.t('preview.simpleAdd.uploadFailed'));
                 onPicked(path, picked.type || '');
+                // The picker is closed by then: what was taken out of a drawing is said over the editor, until it is closed.
+                if (res.data.data.cleaned === true) QuickSiteAdmin.showToast(QSPanelWords.t('media.uploadCleaned'), 'warning', 0);
             } catch (err) {
                 showToast(err.message || QSPanelWords.t('preview.simpleAdd.uploadFailed'), 'error');
                 btn.disabled = false;
@@ -6322,8 +6340,7 @@
             try { localStorage.setItem(QuickSiteStorageKeys.addLastTab, sidebarAddNodeType); } catch (e) { /* not kept: the next form opens on the default tab */ }
             updateSidebarAddTypeTabs(sidebarAddNodeType);
             updateSidebarAddNodeTypeUI();
-            // The Text tab starts on Inside, the other tabs on After (as the form opens)
-            setAddPosition(sidebarAddNodeType === 'text' ? 'inside' : 'after');
+            _startAddPosition();
             _syncAddPositionOptions();
             if (sidebarAddNodeType === 'component') {
                 loadSidebarComponentsList();
@@ -11337,8 +11354,9 @@
         }
         // An Add form open at the switch starts again in the new mode, on the same element and position.
         if (currentMode === 'add' && contextualAddMode === 'add' && contextualAddForm && contextualAddForm.style.display !== 'none') {
-            const position = getAddPosition();
+            const [position, picked] = [getAddPosition(), addPositionPicked];
             showSidebarAddForm();
+            addPositionPicked = picked;
             setAddPosition(position);
             _syncAddPositionOptions();
             if (window.PreviewSimpleAdd) PreviewSimpleAdd.refresh();

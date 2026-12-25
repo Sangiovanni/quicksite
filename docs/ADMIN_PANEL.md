@@ -591,7 +591,7 @@ There is no class, no ID and no key-or-literal choice: each text gets a translat
 
 **A slider's number.** A property the editor sets with a slider (`opacity`, from 0 to 1) has a number field beside it, and the two move together: a number typed within the slider's bounds moves it at once; on leaving the field, a number outside them becomes the nearest bound, and anything that is not a number goes back to the last value. In a narrow sidebar the slider gives way and the number field keeps its width. The slider shows in the style editor's new property row (Selectors → **Edit Styles** → **Add Property**) and in the State & Animation Editor's add rows; a property the style editor already holds is a text field.
 
-**Add-Element conveniences.** The advanced Add form's five tabs are HTML Tag, Component, Snippet, Complex and Text; it opens on the tab last used in this browser (`addLastTab`, §6), HTML Tag the first time; the Text tab starts on **Inside**, the others on **After**. The HTML Tag flow carries an optional **ID** field beside CSS Class — validated against CSS-safe id rules (starts with a letter or underscore; then letters, digits, hyphens, underscores; no spaces), flagged red on blur and hard-blocked at add time. A **Save & add another** button (beside Add) keeps the form open for repeated adds — available for HTML Tag, Component, and Complex (not Text or Snippet). For **Tag** it clears the id + params but keeps the tag + class; for **Component** and **Complex** it leaves the previous values in place so the next instance starts pre-filled. In all three the target selection is preserved, so repeated adds land at the same anchor.
+**Add-Element conveniences.** The advanced Add form's five tabs are HTML Tag, Component, Snippet, Complex and Text; it opens on the tab last used in this browser (`addLastTab`, §6), HTML Tag the first time; the Text tab starts on **Inside**, the others on **After**. A position you pick is kept from tab to tab, until the form opens again or another element is selected; a tab that does not offer it shows one it does, and yours is back on the next. At the root there is **Inside** alone. The HTML Tag flow carries an optional **ID** field beside CSS Class — validated against CSS-safe id rules (starts with a letter or underscore; then letters, digits, hyphens, underscores; no spaces), flagged red on blur and hard-blocked at add time. A **Save & add another** button (beside Add) keeps the form open for repeated adds — available for HTML Tag, Component, and Complex (not Text or Snippet). For **Tag** it clears the id + params but keeps the tag + class; for **Component** and **Complex** it leaves the previous values in place so the next instance starts pre-filled. In all three the target selection is preserved, so repeated adds land at the same anchor.
 
 ### 8.2 Context selectors
 
@@ -1516,6 +1516,7 @@ form says where its key stands:
 | *Saved for* one server, *so it is not sent to* another. *Save it again for this address.*, a warning | The API's address is on another server than the key's. The key is kept, and is sent again if the address comes back |
 | *Saved for* a server, *and not sent to this address.*, a warning | The API's address takes no key (below) |
 | *Saved, but no call to this API sends a key.* | The API's auth asks for none. The key stays there to be removed |
+| *Not known: the project's keys cannot be read.* | The project's file of keys is closed to PHP, or is no valid JSON. A warning above the cards says which, and no key can be entered until it is mended |
 
 **An address takes a key** when it is `https`, so that nobody on the way reads the key (plain `http` on a development installation), and when
 it names one server plainly, with no user name before the host for one. Where the address takes none, the card says why and has no field.
@@ -2579,7 +2580,7 @@ others). Server-side token custody — provider tokens never reach the browser.
 
 - **OAuth** when you want "Sign in with Google / GitHub / Meta / Amazon"
   branded buttons backed by the provider's identity. Lets users sign in
-  with accounts they already have. Server-side session of 14 days at most (a fixed length, no setting): the record lives in a PHP session whose own cookie ends with the browser session. While a site is previewed on the installation its visitors' session files are kept in a folder of their own, `<secure>/tmp/visitor-sessions/`, each removed after 30 days unused (by PHP's collector, or by the installation's `session-sweep` tool); a built site keeps them where its PHP keeps sessions, and PHP may collect an idle file sooner (`session.gc_maxlifetime`).
+  with accounts they already have. A sign-in ends with the browser, as its two cookies do, or after 14 days in a browser left open (a fixed length, no setting). The record is kept on the server, in a PHP session. While a site is previewed on the installation its visitors' session files are kept in a folder of their own, `<secure>/tmp/visitor-sessions/`, each removed after 30 days unused (by PHP's collector, or by the installation's `session-sweep` tool); a built site keeps them where its PHP keeps sessions, and PHP may collect an idle file sooner (`session.gc_maxlifetime`).
 - **Magic-link (Tier 3)** when you own the identity store (your own
   user database, your own email sender). Browser-side token, you
   control everything end-to-end.
@@ -2701,7 +2702,11 @@ registered for them.
    a session id, stores `{provider, sub, email, name, tokens}`
    server-side, returns a 302 to the site's home (or to the page the
    `?return=/path` query param names) + sets the `qs_oauth_user`
-   cookie
+   cookie, which ends with the browser
+
+Where nothing of a sign-in could be kept (PHP can open no session on the
+server), the visitor does not leave: they get the site's 500 page, and the
+server's error log says why.
 
 Authors customise the post-login landing by setting the wizard's
 "Redirect after login" field — appends `?return=/path` to the button's
@@ -4844,7 +4849,7 @@ The upload queue and the address import have no alt field: a picture's alt text 
 
 #### A picture shown large
 
-Media accepts SVG files that begin with an XML comment, including files without an XML declaration. Uploads are sanitized before Media can display them. When something was removed from a drawing (a script, an event, another server's file), a sentence under the uploaded file says so, and asks to see that it still looks right.
+Media accepts SVG files that begin with an XML comment, including files without an XML declaration. Uploads are sanitized before Media can display them. When something was removed from a drawing (a script, an event, another server's file), a sentence under the uploaded file says so, and asks to see that it still looks right. The editor's own picture picker says the same in a message that stays until it is closed, and a workflow's run in the row of the step that brought the drawing in.
 
 A click on a picture's thumbnail — a raster or an SVG — shows it in the panel's dialog: the picture, its file name, and an × at the top right; Escape, the × or a click beside it closes it, and the focus goes back to the thumbnail. The thumbnail is a button, so Tab reaches it and Enter or Space opens it. The picture shows at its own size, or smaller to fit the window, sized by the stylesheet alone; an SVG, which has no size in pixels, shows 24rem wide, or the window's width when that is narrower. A video and a sound keep their play buttons, a font its specimen. In **Select** mode a click selects the card and nothing opens: the pencils, the bin, the star and the favicon button are not drawn, and only a video's or a sound's play button still acts. Outside it the pencil opens the details. The details are a part of the page, not a dialog, and the page stays usable around them. Opened from a card, their first field takes the focus; Escape inside them or their × closes them and gives the focus back to the pencil that opened them, or to the one drawn in its place.
 
@@ -5216,7 +5221,7 @@ Tier 4; this page holds the keys.
 
 | Part | What it shows |
 |---|---|
-| A provider's card | Its pills: whether each set of keys is set, and whether the project's sign-in routes are ready, partly created or not there yet. **How to get the keys**: a link to the provider's console, the callback address to register for the preview keys, the path the deployed site's address ends with for the build keys, and the provider's own note. |
+| A provider's card | Its pills: whether each set of keys is set (*not known* while the project's file of keys cannot be read: a warning above the cards says why, and no set can be entered until it is mended), and whether the project's sign-in routes are ready, partly created or not there yet. **How to get the keys**: a link to the provider's console, the callback address to register for the preview keys, the path the deployed site's address ends with for the build keys, and the provider's own note. |
 | **Preview keys** | The client ID and secret the sign-in uses while the site is tested in the preview. |
 | **Build keys** | The set a build carries to the deployed site (§9.16, *Including the real secrets*); preview keys never leave the installation. Shown to the project's owner and admin only. |
 

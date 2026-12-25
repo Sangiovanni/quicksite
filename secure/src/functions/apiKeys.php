@@ -152,12 +152,13 @@ function qs_api_variable_how(string $variable, string $origin): string
  * qs_url_origin() writes it, and a key. A set with its origin and no key a call can send — the words a
  * build writes for one it left out, a paste gone wrong — answers key null, and is never sent.
  *
- * @return array<string, array<string, array{origin: string, key: ?string}>>|null null when the file is no
- *         JSON object (qs_project_key_file_read())
+ * @param string|null $why OUT, with null: why (qs_project_key_file_read())
+ * @return array<string, array<string, array{origin: string, key: ?string}>>|null null when the file cannot
+ *         be read, or is no JSON object
  */
-function qs_api_keys_read(): ?array
+function qs_api_keys_read(?string &$why = null): ?array
 {
-    $data = qs_project_key_file_read(QS_API_KEY_FILE);
+    $data = qs_project_key_file_read(QS_API_KEY_FILE, $why);
     return $data === null ? null : qs_api_keys_well_formed($data);
 }
 
@@ -263,9 +264,9 @@ function qs_api_key_for(string $apiId, string $url): array
     }
 
     $file = qs_project_key_file_label(QS_API_KEY_FILE);
-    $keys = qs_api_keys_read();
+    $keys = qs_api_keys_read($why);
     if ($keys === null) {
-        return $no('unreadable', ucfirst($file) . " is not a JSON object, so the key of the API '$api' cannot be read.");
+        return $no('unreadable', qs_project_key_file_problem(QS_API_KEY_FILE, (string) $why) . ", so the key of the API '$api' cannot be read.");
     }
 
     $installation = qs_on_installation();
@@ -391,7 +392,7 @@ function qs_api_build_keys(bool $withKeys): array
  * the server a key saved now would be for (null, and why, when none can be saved), and each set: whether a
  * key is saved, for which server, and whether calls carry it today.
  *
- * @param ?array       $keys what qs_api_keys_read() answers
+ * @param ?array       $keys what qs_api_keys_read() answers: with null, `saved` and `sent` are null too, not known
  * @param list<string> $sets the sets to tell of: what qs_caller_api_key_sets() answers
  */
 function qs_api_keys_state(string $apiId, array $api, #[\SensitiveParameter] ?array $keys, array $sets): array
@@ -403,7 +404,7 @@ function qs_api_keys_state(string $apiId, array $api, #[\SensitiveParameter] ?ar
     foreach ($sets as $set) {
         $held = $keys[$apiId][$set] ?? null;
         $saved = $held !== null && $held['key'] !== null;
-        $state[$set] = [
+        $state[$set] = $keys === null ? ['saved' => null, 'origin' => null, 'sent' => null] : [
             'saved'  => $saved,
             'origin' => $saved ? $held['origin'] : null,
             'sent'   => $saved && $state['needed'] && $why === null && $held['origin'] === $origin,

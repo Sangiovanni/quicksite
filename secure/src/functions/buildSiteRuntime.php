@@ -140,6 +140,14 @@ PHP;
 
 if (!function_exists('qs_site_htaccess')) {
     /**
+     * The policy a built site's `.svg` and `.xml` files are sent with: opened by itself, one of them runs nothing and
+     * loads nothing from outside, whatever it holds and however it came there. A page that shows a drawing as a picture
+     * draws it as before. It is what a project's own files carry on the installation (qs_sb_send_file(), which adds
+     * who may show them in a frame where the project has a host of its own).
+     */
+    define('QS_SITE_DOCUMENT_POLICY', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+
+    /**
      * The `.htaccess` that sits WITH the site's content and funnels every
      * request that is not a real file into the front controller.
      *
@@ -147,6 +155,7 @@ if (!function_exists('qs_site_htaccess')) {
      */
     function qs_site_htaccess(string $space): string
     {
+        $policy   = QS_SITE_DOCUMENT_POLICY;
         $space    = trim($space, '/');
         $fallback = '/' . ($space !== '' ? $space . '/' : '') . 'index.php';
 
@@ -168,10 +177,17 @@ Options -Indexes
 # Security headers. A built site is a public website, so these are its own
 # defaults rather than the install's: nothing here is served into an admin
 # frame, and a site that wants to be embedded can relax X-Frame-Options.
+#
+# A drawing (.svg) or an .xml file a browser opens by itself is a document: the
+# policy lets it run nothing and load nothing from outside. In a page's <img>
+# it draws as it did.
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
+    <FilesMatch "\.(?i:svg|xml)$">
+        Header set Content-Security-Policy "{$policy}"
+    </FilesMatch>
 </IfModule>
 
 HTACCESS;
@@ -281,6 +297,7 @@ if (!function_exists('qs_site_nginx_config')) {
         $space  = trim($space, '/');
         $prefix = $space !== '' ? '/' . $space : '';
         $entry  = $prefix . '/index.php';
+        $policy = QS_SITE_DOCUMENT_POLICY;
         $home   = $prefix . '/';
         $notFnd = $prefix . '/nope';
         $date   = date('Y-m-d H:i:s');
@@ -387,7 +404,7 @@ if (!function_exists('qs_site_nginx_config')) {
 #   - A directory URL — /assets/, /style/ — answers with the SITE's 404 page.
 #     Without it those give nginx's grey "403 Forbidden", because the panel's
 #     `\$uri/` resolves the directory, finds no index file in it, and refuses.
-#   - The three headers below reach your static files.
+#   - The four headers below reach your static files.
 #   - `autoindex off` is stated rather than left to nginx's default.
 #   - The routing is declared by the build instead of inherited from a template
 #     the panel may regenerate.
@@ -472,13 +489,26 @@ if (!function_exists('qs_site_nginx_config')) {
 #   - Both blocks share a root (what a panel normally generates): assets are
 #     answered from disk by the public block and the site looks right. The only
 #     difference is that those files get the public block's headers instead of
-#     the three below — worth knowing, not worth chasing.
+#     the four below — worth knowing, not worth chasing.
 #   - The roots differ: every stylesheet, script and image 404s while pages are
 #     fine, and you get a site with no styling. The fix is in the public block
 #     and has to be made by hand — point it at this build's document root, or
 #     exclude this site's paths from its asset regex. Nothing in an included
 #     file can do it for you.
 # ==========================================================
+
+# A drawing (.svg) or an .xml file a browser opens by itself is a document: the
+# policy lets it run nothing and load nothing from outside. Empty for any other
+# address, and nginx then sends no such header. It is a value and no location of
+# its own, so that your own blocks still win: a folder you closed stays closed.
+# A block of yours in this same server { } that serves these files sends it with
+#     add_header Content-Security-Policy \$qs_document_policy always;
+# In another server { } the variable is empty: write there the policy's own
+# words, set just below, in a location for .svg and .xml files alone.
+set \$qs_document_policy "";
+if (\$uri ~* \.(svg|xml)\$) {
+    set \$qs_document_policy "{$policy}";
+}
 
 location {$prefix}/ {
     # Real files (style/, assets/, scripts/, sitemap.txt) are served directly;
@@ -498,18 +528,20 @@ location {$prefix}/ {
 
     # Static files served by THIS location. Pages do not pass through here —
     # they leave through your PHP handler, and nginx does not carry add_header
-    # across that boundary — so the front controller sends these three itself
-    # on every page. Nothing is missing from a page if you delete them.
+    # across that boundary — so the front controller sends the first three itself
+    # on every page, and a policy of the page's own. Nothing is missing from a
+    # page if you delete them.
     #
     # If your vhost has its own `location ~* \.(css|js|png|...)$` block, that
     # regex outranks this prefix and those files get whatever it sets. To cover
-    # them too, move these three lines OUT of this location, up into the
+    # them too, move these four lines OUT of this location, up into the
     # server { } block: at that level nginx inherits them into every location
     # that does not set its own. Measured: inside the location they reach
     # sitemap.txt only; at server level they reach every response.
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy \$qs_document_policy always;
 }
 
 NGINX;

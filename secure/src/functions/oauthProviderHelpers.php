@@ -279,11 +279,12 @@ function qs_oauth_secret_placeholder(string $provider): string
  * a public client. Every writer of a key file writes a set through qs_oauth_stored_set(), so the
  * flag never reaches a file.
  *
+ * @param string|null $why OUT: why the file cannot be read (qs_project_key_file_read()), or null when it can
  * @return array<string, array<string, array{client_id: string, client_secret: ?string, secret_left_out?: bool}>>
  */
-function qs_oauth_keys_read(): array
+function qs_oauth_keys_read(?string &$why = null): array
 {
-    return qs_oauth_keys_well_formed(qs_project_key_file_read(QS_OAUTH_KEY_FILE) ?? []);
+    return qs_oauth_keys_well_formed(qs_project_key_file_read(QS_OAUTH_KEY_FILE, $why) ?? []);
 }
 
 /** The well-formed sets of a key file's content: what qs_oauth_keys_read() answers. */
@@ -387,10 +388,13 @@ function qs_oauth_keys_change(callable $change): string
  * that it is not configured, nothing is sent to the provider, and the log names the file and the
  * variable.
  *
+ * @param string|null $why OUT, with null: why the project's file of keys cannot be read
+ *                         (qs_project_key_file_read()), null when it can: there are none for this provider then
  * @return array{client_id: string, client_secret: ?string}|null
  */
-function qs_oauth_sign_in_keys(string $provider): ?array
+function qs_oauth_sign_in_keys(string $provider, ?string &$why = null): ?array
 {
+    $why = null;
     $installation = qs_oauth_on_installation();
     if (!$installation) {
         $server = qs_oauth_server_keys($provider);
@@ -398,7 +402,7 @@ function qs_oauth_sign_in_keys(string $provider): ?array
             return $server;
         }
     }
-    $set = qs_oauth_keys_read()[$provider][$installation ? 'preview' : 'build'] ?? null;
+    $set = qs_oauth_keys_read($why)[$provider][$installation ? 'preview' : 'build'] ?? null;
     if ($set === null || empty($set['secret_left_out'])) {
         return $set;
     }

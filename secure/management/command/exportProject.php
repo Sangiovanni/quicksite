@@ -100,11 +100,10 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
             ->withData(['searched_path' => QS_PATH_SECURE . '/projects/' . $projectName]);
     }
     
-    // Check ZipArchive is available
-    if (!class_exists('ZipArchive')) {
-        return ApiResponse::create(500, 'server.missing_extension')
-            ->withMessage('ZIP extension not available')
-            ->withData(['hint' => 'Install php-zip extension']);
+    // Without its extension PHP opens no archive.
+    $refusal = qs_extension_refusal('zip');
+    if ($refusal !== null) {
+        return $refusal;
     }
     
     // No pre-export "pull the live public/ into the project folder" step. The

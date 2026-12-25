@@ -41,7 +41,11 @@ function __command_listSnippets(array $params = [], array $urlParams = []): ApiR
     $coreSnippets = listSnippetsFromPath($coreSnippetsPath, 'core');
     
     // Load the CALLER'S OWN personal snippets. A flat layout would list every
-    // user's, from any project marker.
+    // user's, from any project marker. A list without them would say they have none.
+    $refusal = qs_personal_snippets_refusal();
+    if ($refusal !== null) {
+        return $refusal;
+    }
     $personalSnippets = [];
     $personalSnippetsPath = getPersonalSnippetsPath();
     if ($personalSnippetsPath !== null) {
