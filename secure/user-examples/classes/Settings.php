@@ -42,6 +42,7 @@ final class Settings
         'delete_account' => ['type' => 'bool'],
         'password_min_length' => ['type' => 'int', 'min' => 1, 'max' => Passwords::MAX_BYTES],
         'max_accounts' => ['type' => 'int', 'min' => 0],
+        'storage_bytes' => ['type' => 'int', 'min' => 0],
         'register_per_address_per_minute' => ['type' => 'int', 'min' => 0],
         'register_per_hour' => ['type' => 'int', 'min' => 0],
         'sign_in_failures_per_address' => ['type' => 'int', 'min' => 0],
@@ -57,7 +58,7 @@ final class Settings
     /**
      * Returns every setting, by key, in the order of KEYS: the deployer's file's value when it gives one, the shipped file's otherwise.
      *
-     * @return array{sign_in: bool, sign_in_elsewhere: string|null, account_elsewhere: string|null, register: bool, change_password: bool, delete_account: bool, password_min_length: int, max_accounts: int, register_per_address_per_minute: int, register_per_hour: int, sign_in_failures_per_address: int, sign_in_window_minutes: int, find_people: bool, find_people_limit: int, find_people_window_minutes: int, session_idle_minutes: int, session_lifetime_hours: int, sweep_one_in: int}
+     * @return array{sign_in: bool, sign_in_elsewhere: string|null, account_elsewhere: string|null, register: bool, change_password: bool, delete_account: bool, password_min_length: int, max_accounts: int, storage_bytes: int, register_per_address_per_minute: int, register_per_hour: int, sign_in_failures_per_address: int, sign_in_window_minutes: int, find_people: bool, find_people_limit: int, find_people_window_minutes: int, session_idle_minutes: int, session_lifetime_hours: int, sweep_one_in: int}
      * @throws RuntimeException when a file is wrong, or can't be read, or whether the deployer's is there can't be told
      */
     public static function read(string $shippedFile, string $deployerFile): array

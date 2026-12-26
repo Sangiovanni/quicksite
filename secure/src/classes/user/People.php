@@ -64,7 +64,7 @@ final class People
     /** The scopes a command has: global, or a project's. */
     private const SCOPES = ['global', 'project'];
 
-    /** The interfaces every implementation implements; UserAccounts, UserStars, UserPreferences and UserMemberships are optional. */
+    /** The interfaces every implementation implements; UserAccounts, UserStars, UserPreferences, UserMemberships and UserStorage are optional. */
     private const REQUIRED = [UserCapabilities::class, UserRecognition::class, UserAccess::class];
 
     /** The most errors the message of a wrong answer names; the exception holds them all. */
@@ -73,7 +73,7 @@ final class People
     /** The prefixes of a cookie's name that a browser takes only over HTTPS, compared without regard to case. */
     private const HTTPS_PREFIXES = ['__host-', '__secure-'];
 
-    /** The schema of the answer of each method of the three required interfaces, of UserStars and of UserPreferences, by the method's name. */
+    /** The schema of the answer of each method of the three required interfaces, of UserStars, of UserPreferences and of UserStorage, by the method's name. */
     private const ANSWERS = [
         'offers' => UserCapabilities::OFFERS,
         'identify' => UserRecognition::IDENTIFY,
@@ -82,6 +82,8 @@ final class People
         'projects' => UserAccess::PROJECTS,
         'stars' => UserStars::STARS,
         'preferences' => UserPreferences::PREFERENCES,
+        'storage' => UserStorage::STORAGE,
+        'mayGrow' => UserStorage::GROWTH,
     ];
 
     /** The implementation, once loaded and checked. */
@@ -492,6 +494,103 @@ final class People
         $implementation = $this->implementation();
         self::expect($implementation instanceof UserPreferences, 'setPreference() is asked only of an implementation that keeps preferences');
         self::ask('setPreference', static fn () => $implementation->setPreference($userId, $name, $value));
+    }
+
+    /**
+     * Tells whether the implementation keeps a person's storage: whether it implements UserStorage.
+     *
+     * @throws UserContractException when the implementation can't be used
+     */
+    public function keepsStorage(): bool
+    {
+        return $this->implementation() instanceof UserStorage;
+    }
+
+    /**
+     * Returns a person's storage figure and the projects charged to them, once checked: each project once, sorted; null when the implementation keeps no storage, which is no wrong answer.
+     *
+     * Beyond its schema, UserStorage::STORAGE: a figure whose used is empty,
+     * this installation's own entry being always there.
+     *
+     * @return array{total: int|null, used: non-empty-list<array{label: string, amount: int}>, charged: list<string>}|null
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the user id is not one
+     */
+    public function storage(string $userId): ?array
+    {
+        self::expect(self::isUserId($userId), 'storage() is asked about a user id');
+        $implementation = $this->implementation();
+        if (!$implementation instanceof UserStorage) {
+            return null;
+        }
+        $answer = self::ask('storage', static fn (): array => $implementation->storage($userId));
+        self::refuse('storage', self::shapeErrors('storage', self::ANSWERS['storage'], $answer) ?: self::figureErrors($answer, ''));
+        $charged = array_values(array_unique($answer['charged']));
+        sort($charged, SORT_STRING);
+        return ['total' => $answer['total'], 'used' => $answer['used'], 'charged' => $charged];
+    }
+
+    /**
+     * Returns whether a write may add bytes to a project, or with null to what the caller holds outside any or is about to make, once checked; null when the implementation keeps no storage: there is no limit then.
+     *
+     * Beyond its schema, UserStorage::GROWTH: a figure whose used is empty.
+     *
+     * @return array{allowed: bool, figure: array{total: int|null, used: non-empty-list<array{label: string, amount: int}>}|null}|null
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the user id or the project's id is not one, or the bytes are under 0
+     */
+    public function mayGrow(string $userId, ?string $project, int $bytes): ?array
+    {
+        self::expect(self::isUserId($userId), 'mayGrow() is asked for a user id');
+        self::expect($project === null || self::isProject($project), 'mayGrow() is handed a project\'s id, or none');
+        self::expect($bytes >= 0, 'mayGrow() is handed a number of bytes from 0');
+        $implementation = $this->implementation();
+        if (!$implementation instanceof UserStorage) {
+            return null;
+        }
+        $answer = self::ask('mayGrow', static fn (): array => $implementation->mayGrow($userId, $project, $bytes));
+        $errors = self::shapeErrors('mayGrow', self::ANSWERS['mayGrow'], $answer);
+        self::refuse('mayGrow', $errors ?: ($answer['figure'] === null ? [] : self::figureErrors($answer['figure'], '/figure')));
+        return $answer;
+    }
+
+    /**
+     * Tells the implementation what a project holds now.
+     *
+     * @throws UserContractException when the implementation can't be used, or it throws
+     * @throws LogicException when the implementation keeps no storage, the project's id is not one, or the bytes are under 0
+     */
+    public function projectHolds(string $project, int $bytes): void
+    {
+        self::expect(self::isProject($project) && $bytes >= 0, 'projectHolds() is handed a project\'s id and a number of bytes from 0');
+        $implementation = $this->implementation();
+        self::expect($implementation instanceof UserStorage, 'projectHolds() is told only to an implementation that keeps storage');
+        self::ask('projectHolds', static fn () => $implementation->projectHolds($project, $bytes));
+    }
+
+    /**
+     * Tells the implementation what a person holds outside any project.
+     *
+     * @throws UserContractException when the implementation can't be used, or it throws
+     * @throws LogicException when the implementation keeps no storage, the user id is not one, or the bytes are under 0
+     */
+    public function personHolds(string $userId, int $bytes): void
+    {
+        self::expect(self::isUserId($userId) && $bytes >= 0, 'personHolds() is handed a user id and a number of bytes from 0');
+        $implementation = $this->implementation();
+        self::expect($implementation instanceof UserStorage, 'personHolds() is told only to an implementation that keeps storage');
+        self::ask('personHolds', static fn () => $implementation->personHolds($userId, $bytes));
+    }
+
+    /**
+     * Returns the errors of a figure whose shape is checked: a used with no entry, which holds this installation's own first.
+     *
+     * @param array{used: list<array{label: string, amount: int}>} $figure
+     * @return list<array{field: string, code: string}>
+     */
+    private static function figureErrors(array $figure, string $field): array
+    {
+        return $figure['used'] === [] ? [self::error($field . '/used', 'contract.no_own_entry')] : [];
     }
 
     /**
@@ -967,7 +1066,7 @@ final class People
     }
 
     /**
-     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, a project's id, the ids describe() is asked about, the commands allowed() is asked about, the projects stars() is answered among, a member command's name, a star asked of an implementation that keeps none.
+     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, a project's id, the ids describe() is asked about, the commands allowed() is asked about, the projects stars() is answered among, a member command's name, a number of bytes, a star or a storage asked of an implementation that keeps none.
      *
      * @throws LogicException when the condition is false
      */

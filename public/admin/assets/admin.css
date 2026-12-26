@@ -2361,6 +2361,17 @@ kbd {
     background: var(--admin-warning);
 }
 
+/* What another app holds of the same total: none on an installation as shipped. */
+.storage-overview__segment--other,
+.storage-overview__legend-color--other {
+    background: var(--admin-text-muted);
+}
+
+/* Two apps side by side stay told apart. */
+.storage-overview__segment--other + .storage-overview__segment--other {
+    border-left: 1px solid var(--admin-bg-tertiary);
+}
+
 /* Free space is the one legend entry with no segment of its own: it names the
    UNFILLED remainder of the bar. The swatch therefore takes the bar's own track
    colour, so the legend points at something visibly present rather than at a
@@ -2389,7 +2400,7 @@ kbd {
     color: var(--admin-text);
 }
 
-/* Owner Space Usage — aggregate across every project the caller owns, in the
+/* My total space — aggregate across every project charged to the caller, in the
    .storage-overview shell above, with its per-project list. */
 .owner-space__count {
     font-size: var(--font-size-sm);

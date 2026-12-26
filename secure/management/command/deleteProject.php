@@ -120,6 +120,9 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
             $people->projectDeleted($projectName);
         },
         static function () use ($projectPath, $hiddenPath, $projectName): void {
+            // A measure taken while the folder was away holds nothing of it.
+            require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
+            qs_space_changed($projectName);
             if (!@rename($hiddenPath, $projectPath)) {
                 error_log("deleteProject: '{$projectName}' is whole, and could not be put back from {$hiddenPath}: rename it by hand.");
             }
@@ -135,10 +138,10 @@ function __command_deleteProject(array $params = [], array $urlParams = []): Api
             . " path(s) of it could not be removed from {$hiddenPath}");
     }
 
-    // The project's cached space measurement goes too: a project made or imported
-    // later under the same id measures itself.
+    // The project's kept measure goes too: a project made or imported later under the
+    // same id measures itself. The user interface was told of the deletion above.
     require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
-    qs_invalidate_space_cache($projectName);
+    qs_space_forget($projectName);
 
     // So do the answers its pages kept from their sources, in a folder of the project's own.
     require_once SECURE_FOLDER_PATH . '/src/functions/resolverCache.php';

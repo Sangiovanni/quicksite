@@ -11,7 +11,7 @@
  * Useful for audit trails, debugging, and AI context.
  * 
  * Query Parameters (for HTTP) / Body Parameters (for internal):
- *   - start_date: Filter from date (YYYY-MM-DD), default: 7 days ago
+ *   - start_date: Filter from date (YYYY-MM-DD), default: 7 days ago. At most 366 days of history are read at a time
  *   - end_date: Filter to date (YYYY-MM-DD), default: today
  *   - command: Filter by specific command name
  *   - status: Filter by result status (success, error)
@@ -94,6 +94,27 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
         return ApiResponse::create(400, 'validation.invalid_date')
             ->withMessage('Invalid end_date format')
             ->withErrors([RegexPatterns::validationError('date_iso', 'end_date', $filters['end_date'])]);
+    }
+
+    // Each date given is a day of the calendar.
+    foreach (['start_date', 'end_date'] as $field) {
+        if (isset($filters[$field])) {
+            [$year, $month, $dayOfMonth] = array_map('intval', explode('-', $filters[$field]));
+            if (!checkdate($month, $dayOfMonth, $year)) {
+                return ApiResponse::create(400, 'validation.invalid_date')
+                    ->withMessage("$field is no day of the calendar")
+                    ->withErrors([['field' => $field, 'reason' => 'no_such_day']]);
+            }
+        }
+    }
+    // Every day's file is read whole, and this read is neither counted by the write rate nor logged, so a
+    // question reads so many files and no more. The days counted are those that have one: a long range over
+    // a short history is answered.
+    $days = count(qs_log_history_days($filters, $project));
+    if ($days > QS_LOG_HISTORY_MAX_DAYS) {
+        return ApiResponse::create(400, 'validation.invalid_date')
+            ->withMessage("This range holds $days days of history, and " . QS_LOG_HISTORY_MAX_DAYS . ' are read at a time at most. Ask for a shorter range, one after another.')
+            ->withErrors([['field' => 'start_date', 'reason' => 'too_many_days', 'days' => $days, 'max_days' => QS_LOG_HISTORY_MAX_DAYS]]);
     }
 
     // Get command history — scoped to the authorized project

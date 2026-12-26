@@ -618,6 +618,11 @@
         return name;
     }
 
+    /** A size as it reads, or that it was not measured: null, where the server could not read a folder. */
+    function _measuredSize(bytes) {
+        return bytes === null ? QSPanelWords.t('dashboard.storage.notMeasured') : QuickSiteUtils.formatSize(bytes);
+    }
+
     /**
      * One row in the owner-space project list. Returns ONE element.
      * Built with createElement + textContent: project names are user-authored.
@@ -639,7 +644,7 @@
 
         const size = document.createElement('span');
         size.className = 'owner-space__project-size';
-        size.textContent = QuickSiteUtils.formatSize(project.total);
+        size.textContent = _measuredSize(project.total);
         row.appendChild(size);
         // Whether they may delete this one is the user interface's to say: owning it does not settle it. The page was drawn
         // with no answer about one made since: whoever just made it is offered the bin, and the command checks its caller.
@@ -727,7 +732,34 @@
     }
 
     /**
-     * Owner-wide space usage — every project the caller OWNS, above the
+     * What other apps hold of the same total, as the installation's user interface names them: one segment and one
+     * line of the legend each, before the free space. None as shipped. A name is that app's own, drawn as text.
+     */
+    function renderOtherApps(others, denom) {
+        const bar = document.getElementById('owner-space-bar');
+        const freeRow = document.getElementById('owner-space-legend-free');
+        if (!bar || !freeRow) return;
+        document.querySelectorAll('[data-owner-space-other]').forEach(node => node.remove());
+        others.forEach(app => {
+            const size = QuickSiteUtils.formatSize(app.size);
+            const pct = denom > 0 ? (app.size / denom) * 100 : 0;
+            const segment = QSDom.el('div', {
+                class: 'storage-overview__segment storage-overview__segment--other',
+                title: app.label + ' · ' + size,
+                dataset: { ownerSpaceOther: '' }
+            });
+            segment.style.width = pct > 0 ? Math.max(pct, 1) + '%' : '0%';
+            bar.appendChild(segment);
+            freeRow.before(QSDom.el('div', { class: 'storage-overview__legend-item', dataset: { ownerSpaceOther: '' } }, [
+                QSDom.el('span', { class: 'storage-overview__legend-color storage-overview__legend-color--other' }),
+                QSDom.el('span', { class: 'storage-overview__legend-label', text: app.label }),
+                QSDom.el('span', { class: 'storage-overview__legend-value', text: size }),
+            ]));
+        });
+    }
+
+    /**
+     * My total space — every project charged to the caller, above the
      * per-project overview. Loaded independently so a slow disk walk never
      * blocks the rest of the dashboard.
      */
@@ -738,9 +770,11 @@
         try {
             const data = await QuickSiteAPI.fetchSpaceUsage(refresh);
 
-            // Owning nothing is a normal state, not an error: the card shows only
+            // Being charged nothing is a normal state, not an error, and so is an
+            // installation whose user interface keeps no storage: the card shows only
             // Manage Space, or nothing.
-            if (!data || !data.project_count) {
+            const others = (data && data.others) || [];
+            if (!data || (!data.project_count && others.length === 0)) {
                 ownerSpaceRows = [];
                 syncManageSpaceExports();
                 showOwnerSpace(section, false);
@@ -769,19 +803,20 @@
                 : total;
 
             ['content', 'backups', 'builds', 'exports', 'snippets'].forEach(cat => {
-                const bytes = cats[cat]?.size || 0;
+                const bytes = cats[cat]?.size ?? null;
                 const seg = document.getElementById('owner-space-seg-' + cat);
                 const val = document.getElementById('owner-space-val-' + cat);
                 if (seg) {
                     const pct = denom > 0 ? (bytes / denom) * 100 : 0;
                     seg.style.width = pct > 0 ? Math.max(pct, 1) + '%' : '0%';
                 }
-                if (val) val.textContent = QuickSiteUtils.formatSize(bytes);
+                if (val) val.textContent = _measuredSize(bytes);
             });
+            renderOtherApps(others, denom);
 
-            // Free space: shown only when a quota is actually configured. On the
-            // default install there is no ceiling, so there is no "remaining" to
-            // report and the row stays hidden rather than reading 0 or Unlimited.
+            // Free space: shown only to somebody who has a limit. As shipped there is
+            // none, so there is no "remaining" to report and the row stays hidden
+            // rather than reading 0 or Unlimited.
             const freeRow = document.getElementById('owner-space-legend-free');
             const freeVal = document.getElementById('owner-space-val-free');
             if (freeRow) freeRow.style.display = quota.configured ? '' : 'none';
@@ -801,11 +836,13 @@
             renderOwnerSpaceRows();
             syncManageSpaceExports();
 
+            // What could not be read is said before the age of what was.
+            const unread = cats.snippets?.size === null || ownerSpaceRows.some(p => p.unread);
             const hint = document.getElementById('owner-space-hint');
             if (hint) {
-                hint.textContent = data.cache?.from_cache
-                    ? QSPanelWords.t('dashboard.storage.cachedHint')
-                    : '';
+                hint.textContent = unread
+                    ? QSPanelWords.t('dashboard.storage.notMeasuredHint')
+                    : (data.cache?.from_cache ? QSPanelWords.t('dashboard.storage.cachedHint') : '');
             }
         } catch (error) {
             console.error('Failed to load owner space usage:', error);
@@ -989,7 +1026,7 @@
 
     /**
      * Manage Space's exports: the edited project's saved export files, from My total
-     * space's own answer, which measures each project you own (its row's `exports`).
+     * space's own answer, which measures each project charged to you (its row's `exports`).
      * So the section shows only when you own the project you edit, can clear its
      * exports, and it holds one: the panel's Export keeps none on the server, and an
      * API caller's save=true is what leaves one. Called when Manage Space opens and

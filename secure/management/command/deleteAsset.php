@@ -9,6 +9,8 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
 // This command only removes content: neither the size cap nor the over-quota rule refuses
 // its writes, even when a re-save makes a file larger (qs_small_write_removal_only()).
 qs_small_write_removal_only();
+// The files it removes no longer count: the project is measured again as the request ends.
+qs_space_changed(defined('PROJECT_NAME') ? (string) PROJECT_NAME : '');
 
 /**
  * Delete Asset Command

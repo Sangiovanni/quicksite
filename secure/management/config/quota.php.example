@@ -2,91 +2,48 @@
 /**
  * Per-user resource limits — OPTIONAL override
  *
- * Copy this file to `quota.php` to cap how much disk one account may consume,
- * how large each small file may grow, and how often an account may upload or
- * change its sites.
+ * Copy this file to `quota.php` to change how large each small file may grow,
+ * and how often an account may upload or change its sites.
  *
- * You do NOT need this file. Without it, the storage ceiling and the upload
- * rate are OFF — updating QuickSite never turns them on, so an existing install
- * cannot start refusing uploads because it was upgraded — and the file caps and
- * the write rate apply at the defaults shown below, which no real editing
- * session meets, as does the number of answers a project keeps. A malformed file
- * is ignored (with a line in the error log) and the same defaults apply: a typo
- * here must not lock every author out of their own site.
+ * You do NOT need this file. Without it the upload rate is OFF — updating
+ * QuickSite never turns it on, so an existing install cannot start refusing
+ * uploads because it was upgraded — and the file caps and the write rate apply at
+ * the defaults shown below, which no real editing session meets, as does the
+ * number of answers a project keeps. A malformed file is ignored (with a line in
+ * the error log) and the same defaults apply: a typo here must not lock every
+ * author out of their own site.
  *
- * ⚠ On a SHARED install this file is the difference between "an ordinary signed-
- * in account can fill the disk" and "it cannot". Creating a project and
- * uploading into it are open to every authenticated user by design; nothing
- * else bounds the total.
+ * Every limit is an integer. For upload_rate, 0 (or a missing key) means
+ * UNLIMITED — the same convention PHP uses for post_max_size. For the file caps,
+ * the write rate and the kept answers, a missing key keeps the default, and 0 (or
+ * a write_rate with no window) turns that limit off. The axes are independent.
  *
- * Every limit is an integer. For max_total_bytes and upload_rate, 0 (or a missing
- * key) means UNLIMITED — the same convention PHP uses for post_max_size. For the
- * file caps, the write rate and the kept answers, a missing key keeps the default,
- * and 0 (or a write_rate with no window) turns that limit off. The axes are
- * independent.
+ * ── HOW MUCH DISK ONE PERSON MAY KEEP IS NOT HERE ────────────────────────────
  *
- * ── WHAT "PER USER" MEANS ────────────────────────────────────────────────────
+ * Whom a project's bytes are charged to, and how much that person may hold, is
+ * the user interface's to answer. The one QuickSite ships holds everybody to one
+ * figure, none as shipped: `storage_bytes`, in
+ * <secure>/user/settings/accounts.php (setup's item 7 writes it).
  *
- * Storage is measured across the projects an account OWNS and its personal
- * snippets — the same figure the dashboard shows under "space usage" and the
- * account space report returns, including each project's content, backups,
- * exports and builds.
+ * ⚠ On a SHARED install that setting is the difference between "an ordinary
+ * signed-in account can fill the disk" and "it cannot". Creating a project and
+ * uploading into it are open to every authenticated user by design; nothing else
+ * bounds the total.
  *
- * Two things follow, and neither is a bug:
- *
- *   - A project with two owners counts in FULL against both. Ownership is a
- *     set, not a share, and this is the direction that cannot be gamed.
- *   - Bytes are attributed to the project they land in, so an invited member's
- *     upload counts against the project's OWNER, not the member. An account
- *     that owns nothing has no storage total to exceed beyond its personal
- *     snippets; it can still only write into projects it was invited to, and
- *     the rates below apply to it normally.
- *
- * ── DELETING SPACE AND RETRYING ──────────────────────────────────────────────
- *
- * The project a write lands in is measured afresh by the check, and deleting a
- * backup re-measures its project at once. Other sizes come from a 5-minute
- * measurement cache, so right after deleting an export, a build or a project
- * the total can still read high and a refusal can outlive the problem. The
- * dashboard's refresh control re-measures on the spot; the upload refusal tells
- * the user this.
+ * A `max_total_bytes` left in a quota.php of before limits nobody: PHP's error
+ * log says so while it is there. Set `storage_bytes`, then take the line out.
  */
 
 return [
 
-    // ── Axis 1: total bytes ──────────────────────────────────────────────────
-    // Ceiling on the combined size of everything an account owns. An upload is
-    // refused when current usage PLUS the incoming file would cross it, so the
-    // number is a ceiling and not a threshold that gets overshot. The same check
-    // runs for every write that adds a copy's worth of bytes: an import, a
-    // backup, a restore, a clone, a build and a saved export; and an account
-    // already over the ceiling cannot create a project. A backup, a restore
-    // and a saved export are charged their NET growth (what they add less what
-    // they remove), so while one runs the total can pass the ceiling by what it
-    // is about to remove.
-    //
-    // Small edits (a structure, the stylesheet, a translation, a setting) are
-    // too small to measure the disk for: while the account is ALREADY over the
-    // ceiling, an edit that makes its files larger is refused, and one that
-    // keeps their size or shrinks them still passes, so the owner can clean up.
-    // The figure is cached, so an edit can take an account a few bytes over —
-    // keep a margin between this number and your disk.
-    //
-    // Refusal: HTTP 507, code `quota.storage_exceeded`, with the used / quota /
-    // remaining figures in the response data.
-    //
-    // 0 = unlimited (the default). 2 GB shown as an example of the shape:
-    // 'max_total_bytes' => 2 * 1024 * 1024 * 1024,
-    'max_total_bytes' => 0,
-
-    // ── Axis 2: upload rate ──────────────────────────────────────────────────
+    // ── Axis 1: upload rate ──────────────────────────────────────────────────
     // How many uploads one account may perform per period. Counts both
     // `uploadAsset` (file or URL) and `importProject`, and counts only uploads
     // that actually WROTE something — a refused upload does not spend an
     // allowance.
     //
     // This axis is a COUNT rather than a byte rate on purpose. Volume is
-    // already bounded by max_total_bytes above; what this bounds is churn —
+    // bounded by how much a person may keep (see above); what this bounds is churn —
     // upload, delete, upload again, which never grows the total but does keep
     // the server busy indefinitely.
     //
@@ -109,7 +66,7 @@ return [
         'period_seconds' => 3600,
     ],
 
-    // ── Axis 3: file caps ────────────────────────────────────────────────────
+    // ── Axis 2: file caps ────────────────────────────────────────────────────
     // The most bytes one small file of each kind may hold, checked on the bytes
     // a command is about to write. Over its cap the write is refused and nothing
     // is written. A file already over a cap you lowered may still shrink or keep
@@ -143,7 +100,7 @@ return [
         'settings'    => 1024 * 1024,
     ],
 
-    // ── Axis 4: write rate ───────────────────────────────────────────────────
+    // ── Axis 3: write rate ───────────────────────────────────────────────────
     // How many commands one account may run in a window. Every command counts
     // but a read (the content.read and config.read categories, and the reads
     // that share a category with writes: listBackups, downloadExport,
@@ -181,7 +138,7 @@ return [
         'wait_seconds' => 60,
     ],
 
-    // ── Axis 5: kept answers ─────────────────────────────────────────────────
+    // ── Axis 4: kept answers ─────────────────────────────────────────────────
     // How many answers one project keeps from the sources its pages read on the
     // server (a page's data resolver with a cacheTTL). An answer is kept for each
     // set of values a page is asked with, and a value taken from the address is

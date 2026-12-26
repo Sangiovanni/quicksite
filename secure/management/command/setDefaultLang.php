@@ -138,6 +138,8 @@ if ($oneLanguage) {
     if (file_exists($oldFile)) {
         qs_small_write_keep($oldFile);
         qs_small_write_keep($newFile);
+        // Said before it moves: a measure taken meanwhile may see it under neither name.
+        qs_space_writes((string) PROJECT_NAME);
         if (!@rename($oldFile, $newFile)) {
             $stop(ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage("Failed to rename the language's translation file"));

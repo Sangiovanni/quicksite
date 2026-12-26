@@ -12,8 +12,8 @@
  * its general shape and its cookies (QuickSite\People::operation()). The
  * door knows none of the operations and compares a name with no list:
  * refusing a name an implementation does not offer is that implementation's
- * answer. Five names the engine answers itself, from what the user
- * interface answers about the request: whoAmI, accountOptions,
+ * answer. Six names the engine answers itself, from what the user
+ * interface answers about the request: whoAmI, accountOptions, allowance,
  * selectProject, starProject and setPreference; operation() never receives
  * them. The last three are a person's own state of the panel: the project
  * their panel edits, the projects they starred, the preferences the engine
@@ -25,7 +25,8 @@
  * sets no cookie and names nobody:
  *
  *   1. a POST a page of another origin sent                     403 request.cross_site
- *   2. the method: POST, or GET for whoAmI and accountOptions   405 request.method_not_allowed
+ *   2. the method: POST, or GET for whoAmI, accountOptions and
+ *      allowance                                                405 request.method_not_allowed
  *   3. a POST that carries fields in its address                400 request.fields_in_address
  *      a body PHP dropped                                       413 request.body_too_large
  *      a body that is neither JSON nor a form                   415 request.unsupported_media_type
@@ -33,7 +34,7 @@
  *      a JSON body that is no object                            400 request.malformed_body
  *   4. the address: one name, of an operation's shape           404 account.unknown
  *   5. the user interface: its check, offers(), identify()      the crash answer
- *   6. the five names the engine answers; the two about a
+ *   6. the six names the engine answers; the two about a
  *      project, where the server closed projects/              500 server.data_folder_closed
  *   7. any other name: operation()                              the crash answer, for a wrong answer
  *
@@ -59,7 +60,7 @@ require_once __DIR__ . '/requestRuntime.php';
 require_once dirname(__DIR__) . '/classes/ApiResponse.php';
 
 /** The names the engine answers that write nothing: they answer GET alone. */
-const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions'];
+const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions', 'allowance'];
 
 /** The media type of a JSON body, and those of a body read as a form's fields. */
 const QS_ACCOUNT_DOOR_JSON = 'application/json';
@@ -119,6 +120,7 @@ if (!function_exists('qs_account_door')) {
             match ($name) {
                 'whoAmI' => qs_account_door_who($caller, $fields),
                 'accountOptions' => qs_account_door_options($caller, $fields),
+                'allowance' => qs_account_door_allowance($caller, $fields),
                 'selectProject' => qs_account_door_select($caller, $fields),
                 'starProject' => qs_account_door_star($caller, $fields),
                 'setPreference' => qs_account_door_prefer($caller, $fields),
@@ -228,6 +230,29 @@ if (!function_exists('qs_account_door_options')) {
     {
         qs_account_door_takes([], $fields);
         qs_account_door_answer(200, 'account.options', 'What the user interface offers is listed.', $caller->offers);
+    }
+}
+
+if (!function_exists('qs_account_door_allowance')) {
+    /**
+     * allowance: the caller's figures, as the user interface answers them: `storage`, how many bytes they may hold and what counts against it, or null while it keeps no storage; `credits`, null, no part keeping any. 401 for nobody.
+     *
+     * The projects charged to them are left out: they are what the engine
+     * draws its rows from, and may name one it doesn't hold.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_allowance(\QuickSite\Caller $caller, array $fields): never
+    {
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        qs_account_door_takes([], $fields);
+        $storage = $caller->people->storage($caller->userId);
+        qs_account_door_answer(200, 'account.allowance', 'The caller\'s allowance is listed.', [
+            'storage' => $storage === null ? null : ['total' => $storage['total'], 'used' => $storage['used']],
+            'credits' => null,
+        ]);
     }
 }
 

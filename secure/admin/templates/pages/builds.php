@@ -36,8 +36,8 @@ window.QS_BUILDS_CONFIG = {
     apisPageUrl: <?= qs_inline_script_json($router->url('apis')) ?>,
 };
 </script>
-<?php // The words builds.js reads, at their own path (QSPanelWords); `common` comes with the layout. ?>
-<?= __adminWords(['builds']) ?>
+<?php // The words builds.js reads, at their own path (QSPanelWords), two of them shared with the Dashboard's My total space; `common` comes with the layout. ?>
+<?= __adminWords(['builds', 'dashboard.storage.notMeasured', 'dashboard.storage.notMeasuredHint']) ?>
 <?php // Who may ask a build for the real secrets, and touch one that holds them (QSProjectKeys). ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/core/project-keys.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/project-keys.js') ?>"></script>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/builds.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/builds.js') ?>"></script>
@@ -66,6 +66,8 @@ window.QS_BUILDS_CONFIG = {
     </div>
 </section>
 
+<?php // Its figures are the storage part's: an installation whose user interface keeps none has no such section. ?>
+<?php if (qs_user_ask(static fn (\QuickSite\People $people): bool => $people->keepsStorage())): ?>
 <section class="admin-section" id="builds-space-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('builds.spaceTitle')) ?></h2>
     <div class="admin-card">
@@ -74,3 +76,4 @@ window.QS_BUILDS_CONFIG = {
         </div>
     </div>
 </section>
+<?php endif; ?>

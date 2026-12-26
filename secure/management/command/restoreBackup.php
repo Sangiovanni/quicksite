@@ -23,7 +23,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree, getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_lock, qs_config_write
 
@@ -103,19 +103,15 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     // What the backup brings back: only the items it holds replace the project's.
     $items = qs_backup_items_in($backupPath);
 
-    // The storage quota, before anything is touched: what comes back and the
+    // The storage question, before anything is touched: what comes back and the
     // snapshot, less what they replace and, when asked, the backup itself. A
     // restore that does not fit is refused, and the refusal names both ways out.
-    if (qs_quota_storage_limited()) {
-        $callerId = (string) qs_caller_id();
+    if (qs_storage_kept()) {
         $incoming = qs_backup_measure($backupPath, $items) + ($createBackup ? qs_backup_measure($projectPath) : 0);
         $freed = qs_backup_measure($projectPath, $items) + ($deleteBackup ? getDirectorySize($backupPath) : 0);
-        $breach = qs_quota_check_storage(qs_quota_storage_owner($projectName, $callerId), $incoming, $callerId,
-            ['project' => $projectName, 'kind' => 'restore', 'freed' => $freed]);
-        if ($breach !== null) {
-            return ApiResponse::create(507, 'quota.storage_exceeded')
-                ->withMessage($breach['message'])
-                ->withData($breach['data']);
+        $refusal = qs_storage_refusal($projectName, $incoming, ['kind' => 'restore', 'freed' => $freed]);
+        if ($refusal !== null) {
+            return $refusal;
         }
     }
 
@@ -142,6 +138,9 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         return qs_config_lock_refused($lockFailure);
     }
 
+    // Said before the first byte: a restore cut short is measured too.
+    qs_space_changed($projectName);
+
     if ($createBackup) {
         // The snapshot is the user's way back: a restore that cannot make it whole
         // does not go on, and leaves nothing of it behind.
@@ -157,7 +156,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $snapshot = qs_backup_copy($projectPath, $preRestorePath);
         if ($snapshot['failed'] !== []) {
             qs_delete_tree($preRestorePath);
-            qs_invalidate_space_cache($projectName);
             qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('The copy of the current state could not be made completely: '
@@ -227,7 +225,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     }
     qs_config_unlock($lockHandle);
     qs_config_unlock($routesLock);
-    qs_invalidate_space_cache($projectName);
 
     // Keep the response in the backup's item order.
     $restoredItems = array_values(array_intersect($items, $restoredItems));
@@ -267,7 +264,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $deleteNote = '';
     if ($deleteBackup) {
         $backupDeleted = qs_delete_tree($backupPath)['ok'];
-        qs_invalidate_space_cache($projectName);
         $deleteNote = $backupDeleted
             ? '. The backup was deleted'
             : '. The backup could not be fully deleted; delete it from the backup list';

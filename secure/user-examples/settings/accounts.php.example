@@ -1,6 +1,6 @@
 <?php
 /**
- * The settings of the example's accounts and sessions, as shipped. The example
+ * The settings of the example's accounts, sessions and storage, as shipped. The example
  * reads this file itself: these are the values that apply.
  *
  * A deployer changes one by writing <secure>/user/settings/accounts.php, which
@@ -46,6 +46,18 @@ return [
     'password_min_length' => 12,
     // The most accounts there may be; 0 for no limit.
     'max_accounts' => 0,
+    // How much one person may keep on the disk, in bytes: every project they
+    // own, with its backups, exports and build, and their own snippets. The
+    // same figure for everybody; 0 for no limit. On a server open to people
+    // who don't know each other, set one: whoever signs in may make projects
+    // and upload into them, and nothing else bounds the total. What a member
+    // adds to somebody else's project counts for its owner.
+    // Past it, a write that adds a file or a copy is refused, and so is an
+    // edit that makes a file larger; one that shrinks a file is always saved.
+    // The size of an edit is not weighed, so an edit may pass the figure by a
+    // little: leave room between it and the disk. 2 GB, for the shape:
+    // 2 * 1024 * 1024 * 1024.
+    'storage_bytes' => 0,
     // How many times one address may try to register in a minute; 0 for no
     // limit. Every attempt counts.
     'register_per_address_per_minute' => 3,

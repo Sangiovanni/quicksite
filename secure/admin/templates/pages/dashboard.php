@@ -150,7 +150,7 @@ if (isset($_GET['denied'])): ?>
     </div>
 </div>
 
-<!-- Owner Space Usage — every project the caller OWNS, above the per-project view -->
+<!-- My total space — every project charged to the caller, as the user interface says, above the per-project view -->
 <section class="admin-section" id="owner-space-section" style="display: none;">
     <div class="storage-overview owner-space">
         <div class="storage-overview__header">
@@ -199,8 +199,10 @@ if (isset($_GET['denied'])): ?>
                 <span class="storage-overview__legend-label"><?= adminEscape(__admin('dashboard.storage.personalSnippets')) ?></span>
                 <span class="storage-overview__legend-value" id="owner-space-val-snippets">--</span>
             </div>
-            <!-- What is LEFT of this account's quota. Hidden on an install with no
-                 quota.php (the default), where there is no ceiling to have room in. -->
+            <!-- What other apps hold of the same total: one line each, before this one, and
+                 one segment (dashboard.js). None as shipped. -->
+            <!-- What is LEFT of this account's quota. Hidden for somebody with no limit,
+                 as shipped, where there is no ceiling to have room in. -->
             <div class="storage-overview__legend-item" id="owner-space-legend-free" style="display: none;">
                 <span class="storage-overview__legend-color storage-overview__legend-color--free"></span>
                 <span class="storage-overview__legend-label"><?= adminEscape(__admin('dashboard.storage.free')) ?></span>

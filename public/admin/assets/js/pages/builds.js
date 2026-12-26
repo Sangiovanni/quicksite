@@ -627,10 +627,13 @@
      * made, so its bytes come back. The warning fires once the projected build
      * would take more than `spaceWarnFraction` of that.
      *
-     * A caller who does not OWN this project gets no figure at all: the quota
-     * that applies belongs to the owner, and this command reports only what the
-     * caller owns. Saying "no warning" there would be a claim; saying whose
+     * A caller this project is not charged to gets no figure at all: the quota
+     * that applies is its owner's, and the report holds only what is charged to
+     * the caller. Saying "no warning" there would be a claim; saying whose
      * quota it is, is the truth.
+     *
+     * Where the installation's user interface keeps no storage, the page has no
+     * such section (builds.php).
      */
     async function loadSpace(refresh) {
         var panel = document.getElementById('builds-space');
@@ -651,6 +654,7 @@
         }
 
         clearNode(panel);
+        if (!data) return;
         var row = null;
         (data.projects || []).forEach(function (p) {
             if (p.project === CFG.project) row = p;
@@ -665,16 +669,21 @@
         var buildBytes = (row.builds && row.builds.size) || 0;
 
         panel.appendChild(el('div', { class: 'builds-facts' }, [
-            _renderField(QSPanelWords.t('builds.spaceProject'), window.QuickSiteUtils.formatSize(row.total)),
-            _renderField(QSPanelWords.t('builds.spaceOfWhich'), window.QuickSiteUtils.formatSize(buildBytes)),
+            _renderField(QSPanelWords.t('builds.spaceProject'), row.unread
+                ? QSPanelWords.t('dashboard.storage.notMeasured') : window.QuickSiteUtils.formatSize(row.total)),
+            row.unread ? null
+                : _renderField(QSPanelWords.t('builds.spaceOfWhich'), window.QuickSiteUtils.formatSize(buildBytes)),
             quota.configured
                 ? _renderField(QSPanelWords.t('builds.spaceFree'), window.QuickSiteUtils.formatSize(quota.free))
                 : null,
         ]));
 
+        if (row.unread) {
+            panel.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('dashboard.storage.notMeasuredHint') }));
+        }
         if (!quota.configured) {
             panel.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('builds.spaceNoQuota') }));
-        } else {
+        } else if (!row.unread) {
             var need = Number(row.content) || 0;
             var available = (Number(quota.free) || 0) + buildBytes;
             var fraction = typeof CFG.spaceWarnFraction === 'number' ? CFG.spaceWarnFraction : 0.5;

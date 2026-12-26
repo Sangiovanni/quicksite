@@ -365,6 +365,12 @@ $__qsRateRefusal = qs_write_rate_admit($callerId, $command);
 if ($__qsRateRefusal !== null) {
     $__qsRateRefusal->send();
 }
+// A command that is no read may write files of its project: as the request ends their
+// growth joins the project's kept measure, or the project is measured again when that
+// one is past its time, and the user interface told (spaceUsage.php, qs_space_settle()).
+if ($commandScope === 'project' && qs_write_rate_counts($command)) {
+    qs_space_edited((string) $requestedProject);
+}
 
 // ============================================================================
 // Execute Command

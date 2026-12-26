@@ -37,7 +37,7 @@ use RuntimeException;
  * What it tells the rest of an installation goes through the functions it
  * is built with, each doing nothing by default: the journal's line of an
  * account's event, what blocks a deletion, what a deleted account leaves
- * behind, and what runs once an answer is out. A test builds it on throwaway
+ * behind here and elsewhere, and what runs once an answer is out. A test builds it on throwaway
  * folders with a clock of its own.
  */
 final class AccountsAndSessions implements UserCapabilities, UserRecognition, UserAccounts
@@ -74,6 +74,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly Closure $forget;
 
+    private readonly Closure $gone;
+
     private readonly Closure $afterAnswer;
 
     /** The settings, read once per request. */
@@ -90,6 +92,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, and the account's user id when known
      * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person alone owns, which block their account's deletion
      * @param (Closure(string, bool=): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes, and with true once it is gone
+     * @param (Closure(string): void)|null $gone is told of a person whose account is gone, for what the installation keeps of theirs elsewhere: nothing by default
      * @param (Closure(Closure): void)|null $afterAnswer runs a piece of work once the request's answer is out, or never when the server can't
      */
     public function __construct(
@@ -103,6 +106,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ?Closure $trail = null,
         ?Closure $owned = null,
         ?Closure $forget = null,
+        ?Closure $gone = null,
         ?Closure $afterAnswer = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
@@ -123,6 +127,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         };
         $this->owned = $owned ?? static fn (string $userId): array => [];
         $this->forget = $forget ?? static fn (string $userId, bool $gone = false): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
+        $this->gone = $gone ?? static function (string $userId): void {
+        };
         $this->afterAnswer = $afterAnswer ?? self::onceAnswered(...);
     }
 
@@ -530,7 +536,9 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * account just before it went: from the account's end on, a change finds
      * nobody under its id. Then their own list of contacts goes, and their
      * line in everybody else's; a file that can't be written then is said in
-     * PHP's error log, and the account is deleted all the same.
+     * PHP's error log, and the account is deleted all the same. So is what
+     * the installation keeps of the person elsewhere, their own snippets,
+     * told that they are gone.
      *
      * @return array<string, mixed>
      */
@@ -590,6 +598,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             $late = ['memberships' => 0, 'invitations' => 0];
         }
         $this->contacts->forget($userId);
+        ($this->gone)($userId);
         ($this->trail)('account.deleted', [
             'memberships_removed' => $forgotten['memberships'] + $late['memberships'],
             'invitations_removed' => $forgotten['invitations'] + $late['invitations'],
@@ -878,6 +887,14 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     {
         $settings = $this->settings();
         return new SignInLimit($this->folder, $settings['sign_in_failures_per_address'], $settings['sign_in_window_minutes'] * 60, $this->clock, $this->limitBroken(...));
+    }
+
+    /**
+     * Returns how many bytes one person may keep, as the settings say: 0 for no limit.
+     */
+    public function storageBytes(): int
+    {
+        return $this->settings()['storage_bytes'];
     }
 
     /**

@@ -637,15 +637,16 @@ function qs_log_count_lines(string $file): int {
 
 /**
  * The day files of one kind in a log folder, by date, oldest first: each name
- * qs_log_day_of() reads as a day of `$kind`, and nothing else in the folder.
+ * qs_log_day_of() reads as a day of `$kind`, and nothing else in the folder. From
+ * one date to another, both included, when they are given.
  *
  * @return array<string, string> date => absolute path
  */
-function qs_log_day_files(string $dir, string $kind): array {
+function qs_log_day_files(string $dir, string $kind, ?string $from = null, ?string $to = null): array {
     $days = [];
     foreach (@scandir($dir) ?: [] as $name) {
         $date = qs_log_day_of($name, $kind);
-        if ($date !== null && is_file($dir . '/' . $name)) {
+        if ($date !== null && $date >= ($from ?? $date) && $date <= ($to ?? $date) && is_file($dir . '/' . $name)) {
             $days[$date] = $dir . '/' . $name;
         }
     }
@@ -719,11 +720,34 @@ function logCommand(
 }
 
 /**
+ * The most day files one question of the history reads, a leap year's: each is read
+ * whole to count what the filters keep, so a question's time grows with them. The days
+ * of its range that have no file cost nothing and count for nothing.
+ */
+const QS_LOG_HISTORY_MAX_DAYS = 366;
+
+/**
+ * The day files one question of a project's history reads, by date, oldest first: of
+ * the days from start_date (seven days ago when it is not given) to end_date (today),
+ * those a file is there for.
+ *
+ * @return array<string, string> date => absolute path
+ */
+function qs_log_history_days(array $filters, string $project): array {
+    $dir = qs_log_dir($project);
+    return $dir === null ? [] : qs_log_day_files($dir, 'commands',
+        $filters['start_date'] ?? date('Y-m-d', strtotime('-7 days')), $filters['end_date'] ?? date('Y-m-d'));
+}
+
+/**
  * Get command history for ONE project, with optional filters.
  *
- * Each day's file is read line by line (qs_log_read_day()), and only the entries
- * the filters keep are held. Newest first: by time, and within one second the
- * line written later first.
+ * The days read are those a file is there for (qs_log_history_days()), never every day
+ * of the range, and one day at a time, the newest first: each is read line by line
+ * (qs_log_read_day()), only the entries the filters keep are held, and only until the
+ * page asked for is full. How many days one question may read is the command's to hold
+ * (QS_LOG_HISTORY_MAX_DAYS). Newest first: by time, and within one second the line
+ * written later first.
  *
  * Who ran each is answered as `{user_id, name}`: the line keeps the id alone, and
  * the user interface is asked once for the names the people of the page answered
@@ -747,10 +771,6 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
         ];
     }
 
-    // Date range
-    $startDate = $filters['start_date'] ?? date('Y-m-d', strtotime('-7 days'));
-    $endDate = $filters['end_date'] ?? date('Y-m-d');
-
     $command = (string) ($filters['command'] ?? '');
     $status = strtolower((string) ($filters['status'] ?? ''));
     $publisher = (string) ($filters['user_id'] ?? '');
@@ -771,35 +791,36 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
         return true;
     };
 
-    // Every day of the range, in the order written.
-    $logs = [];
-    $current = new DateTime($startDate);
-    $end = new DateTime($endDate);
-    $end->modify('+1 day'); // Include end date
-    while ($current < $end) {
-        $logFile = getLogFilePath($current->format('Y-m-d'), $project);
-        if ($logFile !== null && is_file($logFile)) {
-            foreach (qs_log_read_day($logFile) as $entry) {
-                if ($keep($entry)) {
-                    $logs[] = $entry;
-                }
-            }
-        }
-        $current->modify('+1 day');
-    }
-
-    // Newest first. Reversed, then sorted by time: the sort keeps the order of
-    // equal times, so within one second the later line stays first.
-    $logs = array_reverse($logs);
-    usort($logs, static fn($a, $b) => strcmp((string) ($b['timestamp'] ?? ''), (string) ($a['timestamp'] ?? '')));
-
     // Pagination
     $page = max(1, intval($filters['page'] ?? 1));
     $limit = min(500, max(1, intval($filters['limit'] ?? 100)));
     $offset = ($page - 1) * $limit;
 
-    $total = count($logs);
-    $logs = array_slice($logs, $offset, $limit);
+    // The newest day first, each in the order written. Past the page, a day is counted
+    // and nothing of it held.
+    $logs = [];
+    $total = 0;
+    foreach (array_reverse(qs_log_history_days($filters, $project)) as $logFile) {
+        $day = [];
+        $kept = 0;
+        $holding = count($logs) < $limit;
+        foreach (qs_log_read_day($logFile) as $entry) {
+            if ($keep($entry)) {
+                $kept++;
+                if ($holding) {
+                    $day[] = $entry;
+                }
+            }
+        }
+        if ($holding && $total + $kept > $offset) {
+            // Newest first. Reversed, then sorted by time: the sort keeps the order of
+            // equal times, so within one second the later line stays first.
+            $day = array_reverse($day);
+            usort($day, static fn($a, $b) => strcmp((string) ($b['timestamp'] ?? ''), (string) ($a['timestamp'] ?? '')));
+            array_push($logs, ...array_slice($day, max(0, $offset - $total), $limit - count($logs)));
+        }
+        $total += $kept;
+    }
 
     // Who ran each, by the name they have now.
     require_once __DIR__ . '/userInterface.php';

@@ -47,8 +47,8 @@
 #                             from the panel's
 #
 # Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5 and
-# 7-11 write config files under the secure folder: items 5 and 10 the account
-# settings, user/settings/accounts.php. Item 6 only reads. Item 12 writes
+# 7-11 write config files under the secure folder: items 5 and 10, and item 7 for
+# the storage ceiling, the account settings, user/settings/accounts.php. Item 6 only reads. Item 12 writes
 # nothing inside the QuickSite folder. Item 13 gives the data folders to the
 # account named. Item 14 writes hosts.php, beside the files of items 7 to 9.
 #
@@ -1707,11 +1707,11 @@ idle_label() {
     fi
 }
 
-# Quota is the one config whose ABSENCE is a real setting: no quota.php means the
-# defaults — no storage ceiling and no upload rate, while the size caps and the write
-# rate apply at the values the engine ships — and a fresh install has none. So the
-# label tells "no file" from "a file that sets no ceiling": they behave the same
-# today, but the second is a deliberate choice somebody made.
+# The limits stand in two files. The storage ceiling is the shipped user
+# interface's: storage_bytes in accounts.php, 0 for none, as shipped. The upload
+# rate is quota.php's, beside the size caps and the write rate, and the ABSENCE of
+# that file is a real setting: no upload rate, the others at the values the engine
+# ships, which is what a fresh install has.
 #
 # A setting is read from its own line, which starts with the key: the .example
 # carries a commented example above each setting (// 'max_uploads' => 60, a
@@ -1730,22 +1730,47 @@ quota_setting() {
     fi
 }
 
-quota_bytes_current() { quota_setting max_total_bytes; }
-
 quota_uploads_current() { quota_setting max_uploads; }
 
-quota_label() {
-    if [ ! -f "$(CONFIG_DIR)/quota.php" ]; then
-        echo -e "size caps + write rate (defaults)  ${DIM}(quota.php not created yet; no storage ceiling, no upload rate)${NC}"
+# The storage ceiling the deployer's accounts.php sets, as written, or '' when it
+# sets none. This script writes it as a number of MB, `500 * 1024 * 1024`.
+storage_current() { setting_in "$(SETTINGS_FILE)" storage_bytes; }
+
+# The ceiling that applies, in words, or '' for none.
+storage_words() {
+    local v; v="$(setting_applies storage_bytes 0)"
+    if [[ "$v" =~ ^([0-9]{1,9})\ \*\ 1024\ \*\ 1024$ ]]; then
+        v=$((10#${BASH_REMATCH[1]} * 1024 * 1024))
+    elif [[ ! "$v" =~ ^[0-9]{1,18}$ ]]; then
+        echo "a storage ceiling"
         return
     fi
-    local b u parts=""
-    b="$(quota_bytes_current)"; u="$(quota_uploads_current)"
-    if [ "$b" = "?" ]; then
-        parts="a storage ceiling"
-    elif [ -n "$b" ] && [ "$b" != "0" ]; then
-        parts="$(( b / 1024 / 1024 )) MB per user"
-    fi
+    v=$((10#$v))
+    if [ "$v" -eq 0 ]; then return; fi
+    if [ "$v" -lt 1048576 ]; then echo "$v bytes per user"; else echo "$((v / 1024 / 1024)) MB per user"; fi
+}
+
+# Whether the deployer's own user interface answers in the shipped one's place, as the
+# engine finds it: the settings of accounts.php are the shipped one's.
+own_users() { [ -f "$SECURE_DIR/user/implementation.php" ]; }
+
+# Said by an item that writes one of those settings, when such a file is there.
+say_own_users() {
+    own_users || return 0
+    echo -e "  ${YELLOW}⚠${NC} A user interface of your own is in place (user/implementation.php). This"
+    echo "    setting is the shipped one's: it counts only if yours reads accounts.php."
+    echo ""
+}
+
+# A storage ceiling left in quota.php, where nothing reads it any more, or ''.
+quota_moved() {
+    local v; v="$(quota_setting max_total_bytes)"
+    if [ "$v" != 0 ]; then echo "$v"; fi
+}
+
+quota_label() {
+    local u parts moved=""
+    parts="$(storage_words)"; u="$(quota_uploads_current)"
     if [ "$u" = "?" ]; then
         [ -n "$parts" ] && parts="$parts, "
         parts="${parts}an upload rate"
@@ -1753,10 +1778,12 @@ quota_label() {
         [ -n "$parts" ] && parts="$parts, "
         parts="${parts}${u} uploads per period"
     fi
+    if [ -n "$(quota_moved)" ]; then moved="  ${YELLOW}(quota.php still holds max_total_bytes, which limits nobody: item 7)${NC}"; fi
+    if own_users; then moved="  ${YELLOW}(the storage is your own user interface's to say)${NC}$moved"; fi
     if [ -z "$parts" ]; then
-        echo -e "no storage ceiling, no upload rate  ${DIM}(quota.php present; it also holds the size caps and the write rate)${NC}"
+        echo -e "no storage ceiling, no upload rate  ${DIM}(the size caps and the write rate apply)${NC}$moved"
     else
-        echo -e "${YELLOW}${parts}${NC}  ${DIM}(quota.php also holds the size caps and the write rate)${NC}"
+        echo -e "${YELLOW}${parts}${NC}  ${DIM}(the size caps and the write rate apply too)${NC}$moved"
     fi
 }
 
@@ -2371,6 +2398,7 @@ item_selfreg() {
     echo -e "  ${DIM}using the setup key — self-registration never bootstraps an${NC}"
     echo -e "  ${DIM}install.${NC}"
     echo ""
+    say_own_users
 
     # Said before the question where registration is on already, after it where this turns it on.
     local SAID=no
@@ -2517,13 +2545,14 @@ item_token() {
 # ==========================================================
 # Item 7 — storage quotas
 # ==========================================================
-# ⚠ ABSENT MEANS THE DEFAULTS, AND THAT IS A REAL SETTING, NOT A MISSING ONE: no
-# storage ceiling and no upload rate, with the size caps and the write rate at the
-# values the engine ships. A fresh install has no quota.php and must not refuse
-# uploads out of the box, so declining every prompt here LEAVES THE FILE ABSENT
-# rather than writing zeros. The two are equivalent to the engine today, but writing
-# a file for "no ceiling" would turn an install that opted out into one that opted in
-# to nothing, and the next person to read the folder could not tell them apart.
+# The two limits stand in two files: the storage ceiling is the shipped user
+# interface's (storage_bytes in accounts.php, as items 5 and 10 write theirs), the
+# upload rate is quota.php's. Each is asked for alone: Enter keeps what is there, 0
+# is no limit.
+#
+# ⚠ ABSENT MEANS THE DEFAULTS, AND THAT IS A REAL SETTING, NOT A MISSING ONE: a
+# fresh install has neither key nor quota.php and must not refuse uploads out of the
+# box, so choosing no limit where none is set writes nothing.
 item_quota() {
     local cfg_dir; cfg_dir="$(CONFIG_DIR)"
     local live="$cfg_dir/quota.php"
@@ -2542,10 +2571,14 @@ item_quota() {
     echo ""
     echo -e "  Currently: $(quota_label)"
     echo ""
-    echo -e "  ${DIM}Leave both blank for no storage ceiling and no upload rate; the size${NC}"
-    echo -e "  ${DIM}caps and the write rate still apply. Full documentation of every${NC}"
-    echo -e "  ${DIM}option lives in quota.php.example, which is never modified.${NC}"
+    echo -e "  ${DIM}The size caps and the write rate apply whatever you answer. The total${NC}"
+    echo -e "  ${DIM}is written in user/settings/accounts.php, the upload rate in quota.php,${NC}"
+    echo -e "  ${DIM}each documented in its .example, which is never modified.${NC}"
     echo ""
+    if own_users; then
+        echo "  Of the total alone:"
+        say_own_users
+    fi
 
     if [ ! -d "$cfg_dir" ]; then
         echo -e "  ${RED}✗ Error: config folder not found:${NC} $cfg_dir"
@@ -2553,74 +2586,92 @@ item_quota() {
     fi
 
     local MB UPLOADS HOURS
-    read -r -p "  Max total size per user, in MB [blank = unlimited]: " MB || true
-    read -r -p "  Max uploads per period       [blank = unlimited]: " UPLOADS || true
+    read -r -p "  Max total size per user, in MB [Enter = keep, 0 = unlimited]: " MB || true
+    read -r -p "  Max uploads per period       [Enter = keep, 0 = unlimited]: " UPLOADS || true
 
     # Non-numeric input is refused rather than silently coerced: "2GB" would
     # otherwise become 0, i.e. unlimited, which is the opposite of the intent.
-    case "${MB:-}" in
-        "") ;;
-        *[!0-9]*) echo -e "  ${RED}✗ Not a whole number of MB: $MB${NC}"; return 0 ;;
-    esac
-    case "${UPLOADS:-}" in
-        "") ;;
-        *[!0-9]*) echo -e "  ${RED}✗ Not a whole number: $UPLOADS${NC}"; return 0 ;;
-    esac
+    # Nine digits: a million GB, and never more than PHP counts in one integer.
+    if [ -n "${MB:-}" ] && [[ ! "$MB" =~ ^[0-9]{1,9}$ ]]; then
+        echo -e "  ${RED}✗ Not a whole number of MB: $MB${NC}"; return 0
+    fi
+    if [ -n "${UPLOADS:-}" ] && [[ ! "$UPLOADS" =~ ^[0-9]{1,9}$ ]]; then
+        echo -e "  ${RED}✗ Not a whole number: $UPLOADS${NC}"; return 0
+    fi
+    # 10#: a leading zero is a decimal digit here, not octal, for this shell and for PHP
+    if [ -n "${MB:-}" ]; then MB=$((10#$MB)); fi
+    if [ -n "${UPLOADS:-}" ]; then UPLOADS=$((10#$UPLOADS)); fi
 
     HOURS=""
-    if [ -n "$UPLOADS" ] && [ "$UPLOADS" != "0" ]; then
+    if [ -n "${UPLOADS:-}" ] && [ "$UPLOADS" != "0" ]; then
         read -r -p "  ...per how many hours [1]: " HOURS || true
         [ -z "$HOURS" ] && HOURS=1
-        case "$HOURS" in
-            *[!0-9]*|0) echo -e "  ${RED}✗ Not a whole number of hours: $HOURS${NC}"; return 0 ;;
-        esac
-    fi
-
-    local BYTES=0 MAXUP=0 PERIOD=3600
-    [ -n "$MB" ]      && BYTES=$(( MB * 1024 * 1024 ))
-    [ -n "$UPLOADS" ] && MAXUP="$UPLOADS"
-    [ -n "$HOURS" ]   && PERIOD=$(( HOURS * 3600 ))
-
-    # Both axes unlimited — do NOT write a file to say so.
-    if [ "$BYTES" = "0" ] && [ "$MAXUP" = "0" ]; then
-        if [ ! -f "$live" ]; then
-            echo ""
-            echo -e "  ${GREEN}✓${NC} No storage ceiling or upload rate — quota.php left absent, which"
-            echo "    is what a fresh install has. The size caps and the write rate apply at"
-            echo "    their defaults."
-            return 0
+        if [[ ! "$HOURS" =~ ^[0-9]{1,6}$ ]] || [ "$((10#$HOURS))" -eq 0 ]; then
+            echo -e "  ${RED}✗ Not a whole number of hours: $HOURS${NC}"; return 0
         fi
-        echo ""
-        echo -e "  ${DIM}quota.php already exists. To go back to the defaults, delete it:${NC}"
-        echo -e "  ${DIM}$live${NC}"
-        echo -e "  ${DIM}Setup does not delete a config file you wrote.${NC}"
-        return 0
+        HOURS=$((10#$HOURS))
     fi
-
-    # quota.php.example is the shipped documentation and is never edited: the
-    # live file is a COPY with the numbers patched, so every explanatory comment
-    # survives into the file the deployer will actually read later.
-    can_write_code "$live" || return 0
-    if [ ! -f "$live" ]; then
-        if [ ! -f "$example" ]; then
-            echo -e "  ${RED}✗ Error: quota.php.example is missing${NC}"
-            return 0
-        fi
-        from_example "$example" "$live" || true
-    fi
-
-    # Anchored to start-of-line so the COMMENTED example value above each
-    # setting (those lines begin with //) is left alone.
-    in_code "$live" sed -i "s|^\( *\)'max_total_bytes'[[:space:]]*=>.*|\1'max_total_bytes' => ${BYTES},|" "$live" || true
-    in_code "$live" sed -i "s|^\( *\)'max_uploads'[[:space:]]*=>.*|\1'max_uploads'    => ${MAXUP},|" "$live" || true
-    in_code "$live" sed -i "s|^\( *\)'period_seconds'[[:space:]]*=>.*|\1'period_seconds' => ${PERIOD},|" "$live" || true
 
     echo ""
-    if [ "$(quota_setting max_total_bytes)" = "$BYTES" ] && [ "$(quota_setting max_uploads)" = "$MAXUP" ]; then
-        echo -e "  ${GREEN}✓${NC} Quotas written to quota.php"
-        echo -e "     $(quota_label)"
-    else
-        by_hand "$live"
+    if [ -z "${MB:-}" ] && [ -z "${UPLOADS:-}" ]; then
+        echo -e "  ${DIM}Unchanged.${NC}"
+    fi
+
+    # The storage ceiling, in accounts.php. No limit where none is set needs no line.
+    if [ -n "${MB:-}" ]; then
+        local VALUE="$MB * 1024 * 1024"
+        if [ "$MB" = "0" ]; then VALUE=0; fi
+        if [ "$MB" = "0" ] && [ -z "$(storage_current)" ]; then
+            echo -e "  ${GREEN}✓${NC} No storage ceiling, which is what a fresh install has."
+        else
+            setting_write storage_bytes "$VALUE" || true
+            if [ "$(storage_current)" = "$VALUE" ]; then
+                if [ "$MB" = "0" ]; then
+                    echo -e "  ${GREEN}✓${NC} No storage ceiling, written to user/settings/accounts.php"
+                else
+                    echo -e "  ${GREEN}✓${NC} Storage ceiling: ${BOLD}$MB MB per user${NC}, written to user/settings/accounts.php"
+                fi
+            else
+                by_hand "$(SETTINGS_FILE)" "'storage_bytes' => $VALUE"
+            fi
+        fi
+    fi
+
+    # The upload rate, in quota.php. No limit where there is no such file needs none.
+    if [ -n "${UPLOADS:-}" ]; then
+        if [ "$UPLOADS" = "0" ] && [ ! -f "$live" ]; then
+            echo -e "  ${GREEN}✓${NC} No upload rate: quota.php left absent, which is what a fresh install has."
+        else
+            # quota.php.example is the shipped documentation and is never edited: the
+            # live file is a COPY with the numbers patched, so every explanatory comment
+            # survives into the file the deployer will actually read later.
+            can_write_code "$live" || return 0
+            if [ ! -f "$live" ]; then
+                if [ ! -f "$example" ]; then
+                    echo -e "  ${RED}✗ Error: quota.php.example is missing${NC}"
+                    return 0
+                fi
+                from_example "$example" "$live" || true
+            fi
+            # Anchored to start-of-line so the COMMENTED example value above each
+            # setting (those lines begin with //) is left alone.
+            in_code "$live" sed -i "s|^\( *\)'max_uploads'[[:space:]]*=>.*|\1'max_uploads'    => ${UPLOADS},|" "$live" || true
+            if [ -n "$HOURS" ]; then
+                in_code "$live" sed -i "s|^\( *\)'period_seconds'[[:space:]]*=>.*|\1'period_seconds' => $((HOURS * 3600)),|" "$live" || true
+            fi
+            if [ "$(quota_setting max_uploads)" = "$UPLOADS" ]; then
+                echo -e "  ${GREEN}✓${NC} Upload rate written to quota.php"
+            else
+                by_hand "$live" "'max_uploads' => $UPLOADS"
+            fi
+        fi
+    fi
+
+    echo -e "     $(quota_label)"
+    if [ -n "$(quota_moved)" ]; then
+        echo -e "  ${YELLOW}⚠${NC} quota.php still holds max_total_bytes. Nothing reads it any more: the ceiling"
+        echo "    is the one above. Take that line out of quota.php:"
+        echo "    $live"
     fi
 }
 
@@ -2829,6 +2880,7 @@ item_idle() {
     echo ""
     echo -e "  Currently: $(idle_label)"
     echo ""
+    say_own_users
 
     local ANSWER
     read -r -p "  Sign out after how long without using the panel? A number and m, h or d (Enter keeps $(idle_words $(( $(idle_effective) * 60 )))): " ANSWER || true
@@ -4322,6 +4374,10 @@ item_check() {
     other="$(php_runs_as_others)"
     if [ -n "$other" ]; then
         check_note "PHP-FPM runs here as ${other% }, not as $WEB_USER. If QuickSite is served by it, name it: item 13."
+    fi
+    if [ -n "$(quota_moved)" ]; then
+        check_note "quota.php still holds max_total_bytes, which limits nobody: how much a person may keep is"
+        echo "      storage_bytes, in user/settings/accounts.php (item 7). Take the line out of quota.php."
     fi
     if web_group_shared; then
         check_note "The group of $WEB_USER is other accounts' group too: they read what it reads through it, the"

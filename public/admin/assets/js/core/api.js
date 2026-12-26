@@ -455,6 +455,7 @@ window.QuickSiteAPI = (function() {
             const response = await watchedFetch(url, options);
             const result = await readResponseBody(response);
 
+            noteWait(response, result);
             // What is left of the write rate, and its refusal in the panel's language
             noteWriteRate(response);
             localizeRateRefusal(result, response.status);
@@ -783,12 +784,14 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * What the projects this person OWNS take on the disk, one by one and all together, and what is left of their
-     * quota: the dashboard's My total space and the Builds page read it. A fact about an account, so no command: the
-     * panel's own endpoint answers it, whatever project is edited. Throws as fetchHelper() does.
+     * What the projects charged to this person take on the disk, one by one and all together, what other apps hold of
+     * the same total, and what is left of it: the dashboard's My total space and the Builds page read it. A fact about
+     * an account, so no command: the panel's own endpoint answers it, whatever project is edited. Throws as
+     * fetchHelper() does.
      *
      * @param {boolean} [refresh] - measure the projects again instead of taking figures a few minutes old
-     * @returns {Promise<Object>} total, by_category, quota, projects, project_count, cache
+     * @returns {Promise<?Object>} total, by_category, others, quota, projects, project_count, cache; null where the
+     *   installation's user interface keeps no storage
      */
     async function fetchSpaceUsage(refresh) {
         return fetchHelper('space-usage', [], refresh ? { refresh: 1 } : null);
@@ -942,6 +945,7 @@ window.QuickSiteAPI = (function() {
             if (response.ok && !fromDoor) {
                 return clientError('client.unexpected_response', QSPanelWords.t('common.request.notAccount'), response.status);
             }
+            noteWait(response, body);
             return { ok: response.ok, status: response.status, data: body };
         } catch (error) {
             logRequestError('Account door request error:', error);
@@ -1171,6 +1175,22 @@ window.QuickSiteAPI = (function() {
             : QSPanelWords.t('writeRate.waitMinutes', { n: QSPanelWords.number(Math.ceil(seconds / 60)) });
     }
 
+    /**
+     * The wait of a refusal, in seconds, put where every reader of an answer looks for it, `data.retry_after`, when
+     * the answer gives it as the Retry-After header alone: how the server sends the wait of an answer the
+     * installation's user interface writes. One the answer's data gives stands; a header that is no number of seconds
+     * is none.
+     */
+    function noteWait(response, answer) {
+        if (response.ok || !answer || typeof answer.code !== 'string' || (answer.data && answer.data.retry_after !== undefined)) {
+            return;
+        }
+        const wait = Number(response.headers.get('Retry-After'));
+        if (Number.isInteger(wait) && wait > 0) {
+            answer.data = { ...answer.data, retry_after: wait };
+        }
+    }
+
     /** A clock time, in the panel's language, for a moment in milliseconds. */
     function clockText(ms) {
         return QSPanelWords.date(ms, { hour: '2-digit', minute: '2-digit' });
@@ -1248,7 +1268,7 @@ window.QuickSiteAPI = (function() {
         setProjectStar,
         setPanelMode,
 
-        // What the caller's own projects take on the disk — not a command either.
+        // What the projects charged to the caller take on the disk — not a command either.
         fetchSpaceUsage,
 
         // The account door (/management/account/<name>): signing in and out,

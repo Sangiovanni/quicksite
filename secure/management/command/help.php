@@ -525,7 +525,7 @@ $GLOBALS['__help_commands'] = [
             'start_date' => [
                 'type' => 'string',
                 'required' => false,
-                'description' => 'Filter from date (inclusive). If omitted, starts seven days before today.',
+                'description' => 'Filter from date (inclusive). If omitted, starts seven days before today. One question reads 366 days of history at most, counting the days that have an entry.',
                 'format' => 'YYYY-MM-DD',
                 'example' => '2025-12-01',
                 'ui_type' => 'date' // Renders date picker in admin UI
@@ -620,7 +620,7 @@ $GLOBALS['__help_commands'] = [
             ]
         ],
         'error_responses' => [
-            '400.validation.invalid_date' => 'Invalid date format (expected YYYY-MM-DD)',
+            '400.validation.invalid_date' => 'start_date or end_date is not written YYYY-MM-DD, or is no day of the calendar (errors[0].reason no_such_day); or the range holds more than 366 days of history, counting only the days that have an entry (too_many_days, with days and max_days): ask for one range after another',
             '400.validation.invalid_type' => 'command, status or user_id is neither a string nor a number. errors[0].field names it.',
             '400.project.required' => 'No project marker on the request. This command is project-scoped: target a project with /management/p/<projectId>/.'
         ],
@@ -8117,28 +8117,55 @@ function __help_command_scopes(): array {
 }
 
 /**
- * What the shipped implementation's roles grant, as its own shipped file says it: the
- * roles in order, the lowest first, each with its categories, and what everyone signed in
- * is given that concerns no project. A caller finds the least role a command takes by
- * reading its category down the list.
+ * What the shipped implementation's roles grant, written out here as every answer of its
+ * is: the lists of <secure>/user-examples/settings/roles.php.example, the roles in order,
+ * the lowest first. `help` reads no file of an implementation, so it says the same on an
+ * installation whose deployer took the example away. A category that joins a role's list
+ * there joins it here.
+ */
+const HELP_SHIPPED_SIGNED_IN = ['projects.create'];
+const HELP_SHIPPED_ROLES = [
+    'viewer' => ['content.read', 'project.propose', 'project.roster'],
+    'editor' => [
+        'content.read', 'config.read', 'content.write', 'translation.write', 'route.write',
+        'asset.write', 'interaction.write', 'privacy.manage', 'project.propose', 'project.roster',
+    ],
+    'designer' => [
+        'content.read', 'config.read', 'content.write', 'translation.write', 'route.write',
+        'asset.write', 'interaction.write', 'privacy.manage', 'style.write', 'project.propose',
+        'project.roster',
+    ],
+    'developer' => [
+        'content.read', 'config.read', 'content.write', 'translation.write', 'route.write',
+        'asset.write', 'interaction.write', 'privacy.manage', 'style.write', 'build',
+        'resolver.manage', 'project.propose', 'project.roster',
+    ],
+    'admin' => [
+        'content.read', 'config.read', 'content.write', 'translation.write', 'route.write',
+        'asset.write', 'interaction.write', 'privacy.manage', 'style.write', 'build',
+        'resolver.manage', 'api.manage', 'api.keys', 'oauth.manage', 'project.data', 'history',
+        'project.settings', 'project.members', 'project.propose', 'project.roster',
+    ],
+    'owner' => '*',
+];
+
+/**
+ * What the shipped implementation's roles grant: the roles in order, the lowest first,
+ * each with its categories, and what everyone signed in is given that concerns no project.
+ * A caller finds the least role a command takes by reading its category down the list.
  *
  * The same on every installation: a deployer's own file is named, never read.
  *
  * @return array{note:string, signed_in:string[], roles:array<int, array{role:string, grants:string[]|string}>, settings_file:string}
  */
 function __help_role_system(): array {
-    require_once dirname(__DIR__, 2) . '/src/classes/user/People.php';
-    require_once dirname(__DIR__, 2) . '/user-examples/engineAccess.php';
-    $given = qs_example_shipped_roles();
-    $signedIn = $given[\QuickSite\UserExamples\Roles::SIGNED_IN];
-    unset($given[\QuickSite\UserExamples\Roles::SIGNED_IN]);
     $roles = [];
-    foreach ($given as $role => $grants) {
+    foreach (HELP_SHIPPED_ROLES as $role => $grants) {
         $roles[] = ['role' => $role, 'grants' => $grants];
     }
     return [
         'note' => 'Who may run a command is asked of the installation\'s implementation of the user interface, with the command\'s category, on every call but those of a command whose access is any. The shipped one answers by role: a person holds one role in each of their projects, and this is what each role grants as shipped, the lowest role first. To find the least role a project\'s command takes, read its category down the list; * is every category of a project. signed_in is no role: it is what everyone signed in is granted of the commands that concern no project, those whose access is grant. The roles are fixed, and no command changes what one grants: a deployer does, in settings_file. An installation with an implementation of its own may know none of them.',
-        'signed_in' => $signedIn,
+        'signed_in' => HELP_SHIPPED_SIGNED_IN,
         'roles' => $roles,
         'settings_file' => '<secure>/user/settings/roles.php: what a deployer changes of these lists; each key left out keeps the shipped list of <secure>/user-examples/settings/roles.php.example',
     ];
@@ -8281,9 +8308,10 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
             'command_categories' => $surface['categories'],
             'authentication' => [
                 'required' => true,
-                'account_door' => 'What is about a person alone is no command: it is answered at /management/account/<name> by the installation\'s implementation of the user interface. Every name takes POST, with a JSON object or a form as its body; whoAmI and accountOptions answer GET. A POST from a page of another origin is refused: 403 request.cross_site even when the CORS settings allow that origin (an origin they do not allow is refused before, as at every /management/ address, 403 cors.origin_not_allowed). The fields of a POST are read from its body alone: a POST whose address carries a query string is refused 400 request.fields_in_address, after the origin and the method, each field named in errors[] and no value repeated. This reference lists no operation: GET /management/account/accountOptions answers what the installation offers (operations, first_run, sign_in_elsewhere, login_chosen, account_elsewhere)',
+                'account_door' => 'What is about a person alone is no command: it is answered at /management/account/<name> by the installation\'s implementation of the user interface. Every name takes POST, with a JSON object or a form as its body; whoAmI, accountOptions and allowance answer GET. A POST from a page of another origin is refused: 403 request.cross_site even when the CORS settings allow that origin (an origin they do not allow is refused before, as at every /management/ address, 403 cors.origin_not_allowed). The fields of a POST are read from its body alone: a POST whose address carries a query string is refused 400 request.fields_in_address, after the origin and the method, each field named in errors[] and no value repeated. This reference lists no operation: GET /management/account/accountOptions answers what the installation offers (operations, first_run, sign_in_elsewhere, login_chosen, account_elsewhere)',
                 'sign_in' => 'With the shipped implementation: POST /management/account/signIn with {login, password} answers 200 account.signed_in, sets the session cookie and returns the session\'s token as data.token; POST /management/account/signOut ends the session, /management/account/signOutEverywhere every session of the account. An installation whose accountOptions lists no signIn signs people in elsewhere: sign_in_elsewhere says where, when it gives an address',
                 'who_am_i' => 'GET /management/account/whoAmI answers the caller\'s user id, display name and the seconds left before the session ends; 401 access.not_recognized for nobody',
+                'allowance' => 'GET /management/account/allowance answers 200 account.allowance with the caller\'s own figures: data.storage is {total, used}, total the bytes they may hold or null for no limit, used a list of {label, amount}, this installation\'s own entry first, then what other apps hold of the same total; or null where the installation\'s implementation keeps no storage. data.credits is null. 401 access.not_recognized for nobody',
                 'cookie' => 'The session cookie a sign-in sets is the credential - a command-line client needs a cookie jar (curl -c jar -b jar). Its name is the implementation\'s',
                 'header' => 'Authorization: Bearer <token> - required alongside the cookie; it proves the caller is the one the session was handed to, which is what keeps a cookie-authenticated API safe from cross-site request forgery',
                 'session_token_format' => 'With the shipped implementation, 64 hex characters; it grants nothing on its own, and lives exactly as long as the session',
@@ -8321,8 +8349,9 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 ],
                 'removals' => 'A command that only removes content is refused by neither the file caps nor the storage quota, even when its re-save makes a file larger (a file stored compact, as an import keeps it, is saved indented): deleteAlias, deleteApi, deleteAsset, deleteCollectedDatum, deleteCookiePolicy, deleteInteraction, deleteKeyframes, deleteLang, deleteNode, deletePageEvent, deletePrivacyPolicy, deleteRoute, deleteStorageItem, deleteStyleRule, deleteTranslationKeys. A file a removal takes over its cap may then shrink or keep its size until it is back under. No setting changes this.',
                 'storage' => [
-                    'setting' => 'max_total_bytes: the storage quota per account (0 by default, which turns it off), measured over the projects it owns and its personal snippets.',
-                    'small_writes' => '507 quota.storage_exceeded: while the owner is already over the quota, a change that makes files larger is refused; one that keeps their size or shrinks them is accepted, so an owner can always clean up. The figure is cached, so a change can take an owner a few bytes over.'
+                    'setting' => 'Whom a project\'s bytes are charged to, and how much that person may hold, is answered by the installation\'s implementation of the user interface, not by quota.php; the engine measures and asks. The shipped one charges a project to its owner, counts the projects a person owns and their personal snippets, and holds everybody to one figure: storage_bytes in <secure>/user/settings/accounts.php (0 as shipped: no limit). An installation with an implementation of its own may keep another figure for each person, or none. GET /management/account/allowance answers the caller\'s own.',
+                    'refusal' => '507 quota.storage_exceeded. To somebody who may read the figures, data gives used_bytes, quota_bytes, remaining_bytes and what the write adds (incoming_bytes, with freed_bytes and net_bytes when it frees some), each with its _human text; used_by lists what each app holds, only where another app counts against the same total. To anybody else, what the write adds, with owner_scoped true when it lands in a project.',
+                    'small_writes' => '507 quota.storage_exceeded: while the owner is already over the quota, a change that makes files larger is refused; one that keeps their size or shrinks them is accepted, so an owner can always clean up. The size of the change is not weighed, so a change can take an owner a few bytes over. Its data gives used_bytes, growth_bytes and quota_bytes.'
                 ]
             ],
             'refusals' => 'A refused command answers with status, code, message and errors: a list, empty when there is nothing to add to the message. Each of its entries is an object. field names the parameter it is about; an entry about a file, a language or a translation key can name it in file, language or path instead. reason says why; where it is absent, the entry\'s other members do (value with expected or allowed, a length with its limit, a suggestion). A command that did only part of its work lists what failed the same way. A refusal at the account door gives each entry field, code and message. The optional data object carries command-specific information.',

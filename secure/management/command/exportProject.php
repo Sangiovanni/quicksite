@@ -39,7 +39,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/errorHygiene.php'; // qs_safe_
 require_once SECURE_FOLDER_PATH . '/src/functions/projectSettings.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php'; // qs_project_language_codes
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php'; // qs_project_name_in
 require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_project_key_names_in
 require_once SECURE_FOLDER_PATH . '/src/functions/ZipUtilities.php';    // qs_temp_file_arm, qs_temp_archive_send
@@ -264,25 +264,22 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
                 ->withMessage('Failed to create the export directory');
         }
 
-        // The storage quota: a saved archive is kept in the project, so it is charged
-        // to the project's owner, less the oldest archive the five-export limit drops
-        // for it. A refused archive is not kept. (A streamed export lives in the
-        // system's temporary folder for the download only, and is not charged.)
-        if (qs_quota_storage_limited()) {
-            $quotaCallerId = (string) qs_caller_id();
-            $freed = 0;
-            foreach (exportsBeyondLimit($exportDir, $projectName, 1) as $oldExport) {
-                $freed += (int) @filesize($oldExport);
-            }
-            $quotaBreach = qs_quota_check_storage(qs_quota_storage_owner($projectName, $quotaCallerId), (int) $zipSize,
-                $quotaCallerId, ['project' => $projectName, 'kind' => 'export', 'freed' => $freed]);
-            if ($quotaBreach !== null) {
-                unlink($zipPath);
-                return ApiResponse::create(507, 'quota.storage_exceeded')
-                    ->withMessage($quotaBreach['message'])
-                    ->withData($quotaBreach['data']);
-            }
+        // The storage question: a saved archive is kept in the project, less the oldest
+        // archive the five-export limit drops for it. A refused archive is not kept.
+        // (A streamed export lives in the system's temporary folder for the download
+        // only, and is nobody's.)
+        $freed = 0;
+        foreach (exportsBeyondLimit($exportDir, $projectName, 1) as $oldExport) {
+            $freed += (int) @filesize($oldExport);
         }
+        $refusal = qs_storage_refusal($projectName, (int) $zipSize, ['kind' => 'export', 'freed' => $freed]);
+        if ($refusal !== null) {
+            unlink($zipPath);
+            return $refusal;
+        }
+
+        // Said before the first byte: an archive half moved is measured too.
+        qs_space_changed($projectName);
 
         // A saved archive never replaces another: its name is claimed first (a second
         // archive saved in the same second takes `_2`, then `_3`…), and the archive is
@@ -311,7 +308,6 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
         
         // Clean up old exports (keep last 5 per project)
         cleanupOldExports($exportDir, $projectName);
-        qs_invalidate_space_cache($projectName);
 
         return ApiResponse::create(200, 'resource.exported')
             ->withMessage("Project '$projectName' exported and saved")

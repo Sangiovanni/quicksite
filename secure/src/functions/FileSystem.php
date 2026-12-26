@@ -344,12 +344,12 @@ function countDirectoryFiles(string $dir): int {
 }
 
 /**
- * The files under a directory and their total size, read once.
+ * The files under a directory and their total size, read once; and the first folder in it, itself included, that is there and could not be read, or null: with one, the size is that of the rest.
  *
- * @return array{files: int, bytes: int}
+ * @return array{files: int, bytes: int, unread: string|null}
  */
 function qs_tree_measure(string $dir, array $skipTop = []): array {
-    $measure = ['files' => 0, 'bytes' => 0];
+    $measure = ['files' => 0, 'bytes' => 0, 'unread' => null];
     if (!is_link($dir) && is_dir($dir)) {
         qs_tree_measure_walk($dir, $measure, $skipTop);
     }
@@ -359,7 +359,13 @@ function qs_tree_measure(string $dir, array $skipTop = []): array {
 /** The recursion behind qs_tree_measure(). */
 function qs_tree_measure_walk(string $dir, array &$measure, array $skipTop = []): void {
     $items = @scandir($dir);
-    if ($items === false) {
+    // Listed, a folder may still be closed to a search: nothing it names can be reached then. One that is
+    // no more there since its parent was listed holds nothing.
+    if ($items === false || !is_dir($dir . '/.')) {
+        clearstatcache(true, $dir);
+        if (is_dir($dir)) {
+            $measure['unread'] ??= $dir;
+        }
         return;
     }
     $realDir = realpath($dir);

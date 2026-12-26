@@ -30,7 +30,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectSettings.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
@@ -75,15 +75,11 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
         return $refusal;
     }
 
-    // The storage quota: a new project is the caller's, and an owner already over
-    // the ceiling cannot start another. Checked before anything is written.
-    if (qs_quota_storage_limited()) {
-        $breach = qs_quota_check_storage((string) qs_caller_id(), 0, null, ['kind' => 'create']);
-        if ($breach !== null) {
-            return ApiResponse::create(507, 'quota.storage_exceeded')
-                ->withMessage($breach['message'])
-                ->withData($breach['data']);
-        }
+    // The storage question: a new project is the caller's, and somebody already over
+    // their total cannot start another. Asked before anything is written.
+    $refusal = qs_storage_refusal(null, 0, ['kind' => 'create']);
+    if ($refusal !== null) {
+        return $refusal;
     }
 
     // The id is drawn and its folder created exclusively, so two creates cannot
@@ -100,8 +96,6 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
         qs_delete_tree($projectPath);
         return $response;
     };
-    // A measurement left under the same id is not this project's.
-    qs_invalidate_space_cache($projectName);
 
     // Create project structure
     $folders = [
@@ -186,6 +180,8 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
             qs_delete_tree($projectPath);
         }
     );
+    // Its size is told once the request ends, after its creation; a measure left under the same id is not this project's.
+    qs_space_changed($projectName);
     // With switch_to, the project the creator edits in the panel becomes this one,
     // and nobody else's: a command never repoints what a deployment serves. A fault
     // here leaves the project made, and its creator finds it in their list.

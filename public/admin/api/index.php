@@ -433,8 +433,9 @@ switch ($action) {
         break;
 
     case 'space-usage':
-        // What the caller's own projects take on the disk, and what is left of
-        // their quota; ?refresh=1 measures them again. A reading: GET alone.
+        // What the projects charged to the caller take on the disk, and what is left of
+        // their total; null while the user interface keeps no storage. ?refresh=1
+        // measures them again. A reading: GET alone.
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
             http_response_code(405);
             header('Allow: GET');
@@ -442,7 +443,7 @@ switch ($action) {
             break;
         }
         require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
-        echo json_encode(['success' => true, 'data' => qs_owner_space_report(
+        echo json_encode(['success' => true, 'data' => qs_person_space_report(
             $callerId,
             filter_var($_GET['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN)
         )]);

@@ -199,7 +199,8 @@ function __command_renameComponent(array $params = [], array $urlParams = []): A
         return qs_unsafe_structure_param_response($unsafeStructureParam);
     }
 
-    // Rename the file first
+    // Rename the file first, said before it moves: a measure taken meanwhile may see it under neither name
+    qs_space_writes((string) PROJECT_NAME);
     if (!rename($oldFile, $newFile)) {
         return ApiResponse::create(500, 'server.file_rename_failed')
             ->withMessage("Failed to rename component file")

@@ -15,15 +15,17 @@ use QuickSite\UserPreferences;
 use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 use QuickSite\UserStars;
+use QuickSite\UserStorage;
 
 /**
- * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the memberships, the stars and the preferences by handing each question to the part that answers it, and decides nothing itself.
+ * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the memberships, the stars, the preferences and the storage by handing each question to the part that answers it, and decides nothing itself.
  *
- * Two parts, each a class a deployer's entry can build alone:
+ * Three parts, each a class a deployer's entry can build alone:
  * AccountsAndSessions (what is offered, who calls, the display names, the
- * operations at the account door) and RolesAndMemberships (which commands a
+ * operations at the account door), RolesAndMemberships (which commands a
  * person may run, their projects, who belongs to each, the one they selected,
- * their stars and their preferences).
+ * their stars and their preferences) and Storage (whether a write may add
+ * bytes, and a person's figure).
  *
  * Where a part needs another, or the installation, it is given a function
  * for it here and nothing else crosses: both write their events in the
@@ -31,13 +33,18 @@ use QuickSite\UserStars;
  * blocks an account's deletion and has it take the person out of every
  * project; roles and memberships asks accounts and sessions whether a user id
  * is an account's and what the accounts' names are, and the engine a project's
- * name.
+ * name; accounts and sessions tells the engine of a person whose account is
+ * gone, whose own snippets it then removes; storage asks accounts and sessions
+ * for the figure its settings give, roles and memberships who owns a project and
+ * which ones a person owns, and the engine what each takes on the disk.
  */
-final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences, UserMemberships
+final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences, UserMemberships, UserStorage
 {
     private readonly AccountsAndSessions $accounts;
 
     private readonly RolesAndMemberships $roles;
+
+    private readonly Storage $storage;
 
     public function __construct()
     {
@@ -59,6 +66,24 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
             trail: $trail,
             owned: $this->roles->owned(...),
             forget: $this->roles->forget(...),
+            gone: static function (string $userId): void {
+                require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
+                \qs_person_gone($userId);
+            },
+        );
+        $this->storage = new Storage(
+            limit: fn (): int => $this->accounts->storageBytes(),
+            owner: $this->roles->ownerOf(...),
+            owned: $this->roles->ownedIds(...),
+            projectSize: static function (string $project, bool $lastKnown): int {
+                require_once dirname(__DIR__, 2) . '/src/functions/spaceUsage.php';
+                return \qs_project_size($project, $lastKnown);
+            },
+            personSize: static function (string $userId): int {
+                require_once dirname(__DIR__, 2) . '/src/functions/spaceUsage.php';
+                // Snippets that cannot be read count for nothing here: the panel and PHP's error log say so.
+                return \qs_personal_snippets_space($userId) ?? 0;
+            },
         );
     }
 
@@ -137,6 +162,26 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     public function setPreference(string $userId, string $name, string $value): void
     {
         $this->roles->setPreference($userId, $name, $value);
+    }
+
+    public function storage(string $userId): array
+    {
+        return $this->storage->storage($userId);
+    }
+
+    public function mayGrow(string $userId, ?string $project, int $bytes): array
+    {
+        return $this->storage->mayGrow($userId, $project, $bytes);
+    }
+
+    public function projectHolds(string $project, int $bytes): void
+    {
+        $this->storage->projectHolds($project, $bytes);
+    }
+
+    public function personHolds(string $userId, int $bytes): void
+    {
+        $this->storage->personHolds($userId, $bytes);
     }
 
     /**

@@ -1,27 +1,37 @@
 <?php
 
 require_once __DIR__ . '/utilsManagement.php'; // qs_format_size
-require_once __DIR__ . '/spaceUsage.php';      // qs_owned_projects, qs_project_space
+require_once __DIR__ . '/spaceUsage.php';      // qs_project_space, qs_space_writes
 require_once __DIR__ . '/userInterface.php';
 
 /**
- * Per-user resource limits — how much disk one account may consume, and how
- * often it may add to it.
+ * What a write is held to: how much disk the person charged for it may hold,
+ * which the user interface answers; how large one small file may grow, and how
+ * often a person may add, which this file holds to.
  *
  * ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
  *
  * Creating a project and uploading into it are both open to any authenticated
  * account (`projects.create` is a global `access:'any'` category). Without a
  * ceiling, an ordinary signed-in user can fill the disk of a shared install —
- * not by exploiting anything, just by using the product as designed. That is a
- * missing control on a deployment surface rather than a missing feature, which
- * is why it ships with the deployment work.
+ * not by exploiting anything, just by using the product as designed.
  *
- * The ceiling is checked by every write that adds a copy's worth of bytes: an
- * upload, an import, a backup, a restore, a clone, a build and a saved export.
- * Each passes its own kind, so the refusal names the write and the way out. A new
- * project is refused to an owner already over the ceiling: what it writes is a few
- * kilobytes, so it is the owner's standing, not its size, that decides.
+ * ── THE STORAGE: ASKED, NEVER DECIDED HERE ───────────────────────────────────
+ *
+ * The engine measures; whom a project's bytes are charged to and how much that
+ * person may hold are the user interface's alone (QuickSite\UserStorage). ONE
+ * function asks it, for every write: qs_storage_refusal(). It hands over who
+ * calls, the project the bytes land in and how many there are, follows the
+ * answer, and says a refusal in the words of that kind of write, with the figures
+ * the answer lets this caller read and without any when it gives none. No owner,
+ * no role and no count of somebody's projects is known here. An implementation
+ * that keeps no storage has no limit: nothing is asked.
+ *
+ * It is asked by every write that adds a copy's worth of bytes: an upload, an
+ * import, a backup, a restore, a clone, a build and a saved export. Each passes
+ * its own kind, so the refusal names the write and the way out. A new project is
+ * refused to somebody already over their total: what it writes is a few
+ * kilobytes, so it is their standing, not its size, that decides.
  *
  * ── SMALL WRITES ─────────────────────────────────────────────────────────────
  *
@@ -31,29 +41,31 @@ require_once __DIR__ . '/userInterface.php';
  *
  *   1. A size cap per kind of file (`max_file_bytes`), checked on the bytes about
  *      to be written. Over it the write is refused (413) and nothing is written.
- *   2. While the owner is already over the storage ceiling (the cached figure), a
- *      write that makes its files bigger is refused (507); one that keeps their
- *      size or shrinks them passes, so the owner can clean up. A write that takes
- *      an owner from under the ceiling to a few bytes over it passes: the figure
- *      is cached, and the deployer keeps a margin.
+ *   2. While the person charged is already over their total, a write that makes
+ *      its files bigger is refused (507); one that keeps their size or shrinks
+ *      them passes, so they can clean up. The question carries no size, and a
+ *      write that takes somebody from under their total to a few bytes over it
+ *      passes: the limit is soft, and whoever sets it keeps a margin.
  *   3. A rate of commands per account (`write_rate`), checked by the management
  *      dispatcher before a command runs (429). Every command but a read counts.
  *
  * Nothing caps how many pages, components or snippets an account makes: the file
- * caps and the storage ceiling already bound them. Every command that writes such
- * a file calls qs_small_write_refusal() before its first write.
+ * caps and the storage already bound them. Every command that writes such a file
+ * calls qs_small_write_refusal() before its first write.
  *
  * ── DEFAULTS ─────────────────────────────────────────────────────────────────
  *
- * With no `secure/management/config/quota.php`, the storage ceiling and the
- * upload rate are OFF: an existing install must not start refusing uploads
- * because it was updated, and only the deployer knows the size of their disk.
- * The file caps and the write rate are ON, at values measured on real projects
- * and real editing sessions with a wide margin, so that no real session meets
- * them; each is the deployer's to change, and 0 (or an empty `write_rate`)
- * turns it off. The deployer copies the shipped `.example` and sets numbers that
- * suit their disk — the same shape (and the same fail-safe posture on a
- * malformed file) as `import-policy.php`.
+ * With no `secure/management/config/quota.php`, the upload rate is OFF: an
+ * existing install must not start refusing uploads because it was updated. The
+ * file caps and the write rate are ON, at values measured on real projects and
+ * real editing sessions with a wide margin, so that no real session meets them;
+ * each is the deployer's to change, and 0 (or an empty `write_rate`) turns it
+ * off. The deployer copies the shipped `.example` and sets numbers that suit
+ * their server — the same shape (and the same fail-safe posture on a malformed
+ * file) as `import-policy.php`. The storage is no key of that file: the shipped
+ * user interface's settings hold it (`storage_bytes`, in accounts.php), one
+ * figure for everybody and none as shipped, and a deployer's own implementation
+ * keeps whatever it keeps.
  *
  * Note the asymmetry with `filePolicy.php`, and that it is intentional: a
  * malformed import policy falls back to the SAFE built-in allowlists, because
@@ -63,48 +75,40 @@ require_once __DIR__ . '/userInterface.php';
  * install; that just points in opposite directions for a deny-list and an
  * allow-budget.
  *
- * ── WHAT "PER USER" MEANS, PRECISELY ─────────────────────────────────────────
+ * ── WHOSE BYTES, AND WHOSE RATE ──────────────────────────────────────────────
  *
- * Usage is the total disk of the projects the CALLER OWNS plus their personal
- * snippets (which live outside every project), measured by `spaceUsage.php` —
- * the same measurement the account space report shows, so the number the panel
- * shows an author IS the number this code enforces against. There is no second
- * measurer.
- *
- * Two consequences worth stating rather than discovering:
- *
- *   1. **Co-owners each carry the full weight of a shared project.** A 1 GB
- *      project owned by two accounts counts 1 GB against BOTH. That is the
- *      conservative direction — neither can park bytes behind the other — and
- *      it falls out of ownership being a set, not a share.
- *
- *   2. **A non-owner member's uploads count against the OWNER, not the
- *      uploader.** Bytes are attributed by the project they land in, and
- *      QuickSite records no per-file uploader. So an account that owns nothing
- *      has an empty usage total and is not bounded by the byte axis at all — it
- *      can only write into projects someone invited it to, which is a trust
- *      relationship an owner established deliberately, and the bytes still land
- *      in that owner's total. The rate axis below is keyed on the CALLER and
- *      does bound such an account.
+ * Bytes are attributed to the project they land in, and QuickSite records no
+ * per-file uploader. So the question names the CALLER and the project, and never
+ * who is charged: a member's upload into somebody else's project is charged to
+ * whoever that project is charged to, as the user interface says, and spends
+ * nothing of the member's own. A write into no project yet (a clone, an import, a
+ * new project) and a person's own snippets are the caller's. The rates below are
+ * the opposite case: they bound what one actor does, so they are the caller's
+ * wherever the bytes land.
  *
  * ── STALENESS, AND WHY IT IS SAFE ────────────────────────────────────────────
  *
- * `qs_project_space()` caches a measurement for `QS_SPACE_CACHE_TTL` (300 s).
- * A ceiling read from a stale-LOW number would be a ceiling a burst walks
- * straight through, so growth is never read from the cache where it matters:
+ * A project's last measure is kept (`spaceUsage.php`), and a limit read from a
+ * figure under the disk's would be a limit a burst walks straight through. So
+ * growth is never read from an old figure:
  *
- *   1. The project a write lands in is MEASURED AFRESH by the check itself, so
- *      the figure that decides is the disk's, whatever any earlier write did.
- *   2. The owner's other projects come from the cache, and every write that grows
- *      a project calls `qs_invalidate_space_cache()` after it writes, so those
- *      entries are exact for growth too, and the overview moves at once.
+ *   1. The project a write with a size lands in is MEASURED AFRESH when the user
+ *      interface asks for its size to answer (qs_project_size()), as the shipped
+ *      one does where there is a limit: the figure that decides is the disk's,
+ *      whatever any earlier write did. Nobody asks where there is none, and no
+ *      folder is walked before the write.
+ *   2. Every command that adds or frees a copy's worth of bytes has its project
+ *      measured again as its request ends; an upload and a small edit, whose bytes
+ *      are known, add them to the measure kept. The user interface is told either way:
+ *      the other projects' figures hold what was added to them, and an implementation
+ *      that keeps figures of its own answers from what it was told last.
  *
- * What can still age is a SHRINK in another project — deleting an export, a
- * build or a whole project. That leaves the total stale-HIGH, i.e. the quota is
- * briefly stricter than reality, never looser. The dashboard's refresh control
- * calls GET /admin/api/space-usage?refresh=1, which re-measures AND rewrites the
- * cache entries, so a user who frees space and is refused can make the number
- * move immediately. The upload refusal says so.
+ * What can still age errs on the strict side: a small edit that SHRINKS a file
+ * leaves a figure over the disk's until the next measure. What the engine derives
+ * from an edit (a page's wrapper, a generated script), and a file a removal saves
+ * larger, are counted at that measure too, five minutes of editing later at most:
+ * the few bytes the margin above is for. The dashboard's refresh control measures
+ * every project again.
  */
 
 /**
@@ -122,6 +126,9 @@ const QS_FILE_CAP_DEFAULTS = [
     'settings'    => 1024 * 1024,
 ];
 
+/** The key a quota.php of before may still hold: the storage total, which the user interface keeps now. */
+const QS_QUOTA_MOVED_KEY = 'max_total_bytes';
+
 /** The write rate when quota.php names none: one window of an hour. */
 const QS_WRITE_RATE_DEFAULT = [['max_commands' => 1000, 'period_seconds' => 3600]];
 
@@ -131,12 +138,11 @@ const QS_WRITE_RATE_WAIT_DEFAULT = 60;
 /**
  * The effective quota: the defaults, overridden by the optional config file.
  *
- * `max_total_bytes` and the upload rate are "0 = unlimited", matching how PHP
- * itself reads `post_max_size` — a caller must never treat 0 as "zero bytes
- * allowed". A file cap of 0
- * turns that cap off; a write rate with no window turns the rate off.
+ * The upload rate is "0 = unlimited", matching how PHP itself reads
+ * `post_max_size`. A file cap of 0 turns that cap off; a write rate with no
+ * window turns the rate off.
  *
- * @return array{max_total_bytes:int, rate_max_uploads:int, rate_period:int,
+ * @return array{rate_max_uploads:int, rate_period:int,
  *               max_file_bytes:array<string,int>, write_rate:list<array{max_commands:int, period_seconds:int}>,
  *               write_rate_wait:int, max_kept_answers:int, configured:bool}
  */
@@ -149,7 +155,6 @@ function qs_quota_config(): array
 
     require_once __DIR__ . '/resolverCache.php'; // QS_RESOLVER_ANSWERS_MAX
     $quota = [
-        'max_total_bytes'  => 0,
         'rate_max_uploads' => 0,
         'rate_period'      => 3600,
         'max_file_bytes'   => QS_FILE_CAP_DEFAULTS,
@@ -183,14 +188,16 @@ function qs_quota_config(): array
 
     $quota['configured'] = true;
 
-    // Read defensively: for the storage ceiling and the upload rate, a non-int,
-    // a negative, or a missing key all mean "leave this axis unlimited" rather
-    // than "refuse everything".
-    $bytes = $configured['max_total_bytes'] ?? null;
-    if (is_int($bytes) && $bytes > 0) {
-        $quota['max_total_bytes'] = $bytes;
+    // The storage total is no longer this file's: a figure left here limits nobody,
+    // and is said, never dropped without a word. 0 was no limit, and loses nothing.
+    if (!in_array($configured[QS_QUOTA_MOVED_KEY] ?? 0, [0, null, false], true)) {
+        error_log('quota: ' . QS_QUOTA_MOVED_KEY . ' is no longer read from quota.php and limits nobody: how much a person may hold '
+            . 'is the user interface\'s. For the one shipped, set storage_bytes in <secure>/user/settings/accounts.php, '
+            . 'then take ' . QS_QUOTA_MOVED_KEY . ' out of quota.php');
     }
 
+    // Read defensively: for the upload rate, a non-int, a negative, or a missing
+    // key all mean "leave it unlimited" rather than "refuse everything".
     $rate = is_array($configured['upload_rate'] ?? null) ? $configured['upload_rate'] : [];
 
     $maxUploads = $rate['max_uploads'] ?? null;
@@ -280,149 +287,152 @@ function qs_quota_config(): array
 }
 
 /**
- * Whether a storage ceiling is configured. A write that has to measure what it
- * adds asks this first, so an install with no quota file never pays for the walk.
- */
-function qs_quota_storage_limited(): bool
-{
-    return qs_quota_config()['max_total_bytes'] > 0;
-}
-
-/**
- * Total bytes the given user's owned projects occupy right now.
+ * THE question before a write that adds bytes: may the person charged for them hold that many more? Null to go on; otherwise the refusal the command answers, once it has undone what it did.
  *
- * Consumes `spaceUsage.php` directly rather than running the account report in
- * process: that report's job is to SHAPE the answer for the dashboard (sorted
- * rows, formatted sizes, per-category splits) and all this needs is the sum.
- * The measurement underneath is the same one, so the two can never disagree.
- *
- * @param string      $userId       Resolved caller id ('' → 0, fail-open like listProjects)
- * @param string|null $freshProject A project to measure afresh rather than read from
- *                                  the cache: the one a write is about to land in
- * @return array{bytes:int, projects:int}
- */
-function qs_quota_usage(string $userId, ?string $freshProject = null): array
-{
-    if ($userId === '') {
-        return ['bytes' => 0, 'projects' => 0];
-    }
-
-    $owned = qs_owned_projects($userId);
-    $total = qs_personal_snippets_space($userId);
-    foreach ($owned as $project) {
-        $space  = qs_project_space($project, $project === $freshProject);
-        $total += (int)($space['total'] ?? 0);
-    }
-
-    return ['bytes' => $total, 'projects' => count($owned)];
-}
-
-/**
- * Would a write of $incomingBytes for this owner cross the storage ceiling?
- *
- * Returns null when the write is allowed — including for every install with no
- * quota file, which is the common case and costs no disk walk at all: the
- * unlimited check short-circuits BEFORE the measurement.
- *
- * ⚠ $ownerId IS THE ACCOUNT THAT RECEIVES THE BYTES, not the one sending them.
- * An asset uploaded into a project is charged to that project's OWNER, because
- * that is whose disk grows (qs_quota_storage_owner()). Charging the caller
- * instead let any member with upload rights push an owner past their quota while
- * spending none of their own — the caller's own projects were measured, found
- * small, and waved through. The upload RATE limit is the opposite case and stays
- * on the caller: it bounds what one actor does, not where the bytes land.
+ * It asks the user interface alone (UserStorage::mayGrow()), for the caller.
+ * Null as well, and nothing asked, where nobody was recognized (an operator's
+ * tool) and from an implementation that keeps no storage.
  *
  * `$write` describes the write; every key is optional:
- *   - `project` — the existing project the bytes land in. It is measured afresh,
- *     never read from the cache (see STALENESS above). A new project has none.
  *   - `kind` — `upload` (the default; an import shares its words), `backup`,
- *     `restore`, `clone`, `build`, `export` or `create` (a new project, checked
- *     with nothing incoming): the refusal names the write and says what to do.
+ *     `restore`, `clone`, `build`, `export`, `create` (a new project, asked with
+ *     nothing incoming) or `edit` (qs_small_write_growth_refusal()): the refusal
+ *     names the write and says what to do.
  *   - `freed` — bytes the same write removes: the older backups max_backups
  *     prunes, the archive the five-export limit drops, what a restore replaces.
- *     Only the net growth is charged. Such a write crosses the ceiling only while
+ *     Only the net growth is asked about. Such a write passes the total only while
  *     it runs, because it makes its copy before it removes what the copy replaces.
- *   - `landed` — the bytes are already on disk in `project` (a build is checked
- *     once it is made), so the fresh measurement holds them already.
+ *   - `landed` — the bytes are already on disk in the project (a build is asked
+ *     about once it is made): the project is measured with them, and the question
+ *     is whether the person is over.
  *
- * @param string      $ownerId  Account whose disk receives the bytes
- * @param int         $incomingBytes
- * @param string|null $callerId Who is asking, when that is not the owner.
- *                              Null means caller === owner (the usual case).
- * @param array       $write    project / kind / freed / landed, as above
- * @return array{message:string, data:array}|null
+ * Nothing is measured before the question. A project the bytes land in is measured
+ * afresh if the user interface asks for its size to answer, never read from a figure
+ * of before (see STALENESS above). A build alone is measured first, and the user
+ * interface told: its bytes are on the disk, and the question is about a figure that
+ * holds them. An `edit` needs no fresh size, and is asked about only while the
+ * request has no yes for that project yet: a command that writes ten files, or lists
+ * the file it has just stored, asks once.
+ *
+ * A fault of the user interface is answered as a refusal too, which is the crash
+ * answer (qs_user_crash_refusal()): a command asks late, a build made or a file
+ * written, and ending the request there would leave that half on the disk.
+ *
+ * @param string|null $project  the project the bytes land in; null for the caller's own snippets, and for a project about to be made
+ * @param int         $incoming what the write brings in; for an `edit`, by how much its files grow
+ * @param array{kind?:string, freed?:int, landed?:bool} $write
  */
-function qs_quota_check_storage(string $ownerId, int $incomingBytes, ?string $callerId = null, array $write = []): ?array
+function qs_storage_refusal(?string $project, int $incoming, array $write = []): ?ApiResponse
 {
-    $quota = qs_quota_config();
-    if ($quota['max_total_bytes'] <= 0) {
-        return null; // unlimited — do not pay for a measurement nobody reads
+    static $asked = [];
+    $callerId = qs_caller_id();
+    if ($callerId === null || !qs_storage_kept()) {
+        return null;
+    }
+    $project  = $project === '' ? null : $project;
+    $kind     = (string) ($write['kind'] ?? 'upload');
+    $edit     = $kind === 'edit';
+    $incoming = max(0, $incoming);
+    $freed    = max(0, (int) ($write['freed'] ?? 0));
+    $landed   = !empty($write['landed']);
+    if ($edit && isset($asked[$project ?? ''])) {
+        return null;
+    }
+    $onDisk = null;
+    if ($landed && $project !== null) {
+        $space  = qs_project_space($project, true);
+        $onDisk = (int) $space['total'];
+        if ($space['overtaken'] && $space['unread'] === null) {
+            qs_space_tell($project, $onDisk);    // the question is about a figure that holds them, whoever writes beside
+        }
     }
 
-    $kind     = (string)($write['kind'] ?? 'upload');
-    $incoming = max(0, $incomingBytes);
-    $freed    = max(0, (int)($write['freed'] ?? 0));
-    $net      = max(0, $incoming - $freed);
-    $usage    = qs_quota_usage($ownerId, isset($write['project']) ? (string)$write['project'] : null);
-    $used     = empty($write['landed']) ? $usage['bytes'] : max(0, $usage['bytes'] - $incoming);
-    if ($used + $net <= $quota['max_total_bytes']) {
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+    $afresh = &qs_space_afresh();
+    $afresh = $edit || $project === null ? null : ['project' => $project, 'total' => $onDisk];
+    try {
+        $people = \QuickSite\Caller::current()->people;
+        $answer = $people->mayGrow($callerId, $project, $edit || $landed ? 0 : max(0, $incoming - $freed));
+    } catch (\Throwable $fault) {
+        return qs_user_crash_refusal($fault);
+    } finally {
+        $afresh = null;
+    }
+    if ($answer === null || $answer['allowed']) {
+        $asked[$project ?? ''] = true;
         return null;
     }
 
-    $remaining = max(0, $quota['max_total_bytes'] - $used);
-
-    // A caller who is NOT the owner is told the outcome and nothing else. The
-    // usage total and project count aggregate every project that owner has,
-    // including ones this caller is not a member of and cannot otherwise see,
-    // so spelling them out here would disclose them. The quota ceiling itself
-    // is install-wide and not owner-specific, so it may still be named.
-    if ($callerId !== null && $callerId !== $ownerId) {
-        return [
-            'message' => qs_quota_owner_scoped_message($kind, $quota['max_total_bytes']),
-            'data' => [
-                'incoming_bytes' => $incoming,
-                'incoming_human' => qs_format_size($incoming),
-                'quota_bytes'    => $quota['max_total_bytes'],
-                'quota_human'    => qs_format_size($quota['max_total_bytes']),
-                'owner_scoped'   => true,
-            ],
-        ];
-    }
-
-    $data = [
-        'used_bytes'        => $used,
-        'used_human'        => qs_format_size($used),
-        'incoming_bytes'    => $incoming,
-        'incoming_human'    => qs_format_size($incoming),
-        'quota_bytes'       => $quota['max_total_bytes'],
-        'quota_human'       => qs_format_size($quota['max_total_bytes']),
-        'remaining_bytes'   => $remaining,
-        'remaining_human'   => qs_format_size($remaining),
-        'owned_projects'    => $usage['projects'],
-    ];
-    if ($freed > 0) {
-        $data['freed_bytes'] = $freed;
-        $data['freed_human'] = qs_format_size($freed);
-        $data['net_bytes']   = $net;
-        $data['net_human']   = qs_format_size($net);
-    }
-
-    return [
-        'message' => qs_quota_refusal_message($kind, $used, $quota['max_total_bytes'], $incoming, $freed, $remaining),
-        'data'    => $data,
-    ];
+    [$message, $data] = qs_storage_refusal_words($kind, $project, $answer['figure'], $incoming, $freed, $landed);
+    return ApiResponse::create(507, 'quota.storage_exceeded')->withMessage($message)->withData($data);
 }
 
 /**
- * The refusal an owner reads: their figures, what this write adds, and what to do
- * for this kind of write.
+ * What a refused write reads: the figures of the person charged, when the user interface lets this caller read them, what this write adds, and what to do for its kind; the outcome alone when it does not.
+ *
+ * @param array{total: int|null, used: list<array{label: string, amount: int}>}|null $figure
+ * @return array{0: string, 1: array<string, mixed>} the sentence, and the answer's data
  */
-function qs_quota_refusal_message(string $kind, int $used, int $ceiling, int $incoming, int $freed, int $remaining): string
+function qs_storage_refusal_words(string $kind, ?string $project, ?array $figure, int $incoming, int $freed, bool $landed): array
 {
+    $adds = $kind === 'edit'
+        ? ['growth_bytes' => $incoming, 'growth_human' => qs_format_size($incoming)]
+        : ['incoming_bytes' => $incoming, 'incoming_human' => qs_format_size($incoming)];
+
+    // No figure, or a refusal that no total explains: the outcome, and nothing of
+    // whoever is charged. Their total counts projects this caller may not be a
+    // member of and cannot otherwise see.
+    if ($figure === null || $figure['total'] === null) {
+        return $project === null
+            ? [qs_storage_own_message($kind), $adds]
+            : [qs_storage_scoped_message($kind), $adds + ['owner_scoped' => true]];
+    }
+
+    $total = $figure['total'];
+    $used  = qs_storage_used($figure);
+    if ($landed) {
+        $used = max(0, $used - $incoming);
+    }
+    $data = ['used_bytes' => $used, 'used_human' => qs_format_size($used)] + $adds
+        + ['quota_bytes' => $total, 'quota_human' => qs_format_size($total)];
+    if ($kind !== 'edit') {
+        $remaining = max(0, $total - $used);
+        $data += ['remaining_bytes' => $remaining, 'remaining_human' => qs_format_size($remaining)];
+        if ($freed > 0) {
+            $net   = max(0, $incoming - $freed);
+            $data += ['freed_bytes' => $freed, 'freed_human' => qs_format_size($freed),
+                      'net_bytes' => $net, 'net_human' => qs_format_size($net)];
+        }
+    }
+    // Other apps count against the same total: each is named with what it holds.
+    $others = array_slice($figure['used'], 1);
+    if ($others !== []) {
+        $data['used_by'] = array_map(static fn (array $entry): array => [
+            'label' => $entry['label'], 'bytes' => $entry['amount'], 'human' => qs_format_size($entry['amount']),
+        ], $figure['used']);
+    }
+    return [qs_storage_figures_message($kind, $used, $total, $incoming, $freed, $others), $data];
+}
+
+/**
+ * The refusal somebody reads who may read the figures: what is used, what this write adds, and what to do for this kind of write.
+ *
+ * @param list<array{label: string, amount: int}> $others what other apps hold of the same total
+ */
+function qs_storage_figures_message(string $kind, int $used, int $total, int $incoming, int $freed, array $others): string
+{
+    $held = $others === [] ? '' : ' (' . implode(', ', array_map(
+        static fn (array $entry): string => qs_format_size($entry['amount']) . ' of it by ' . $entry['label'], $others)) . ')';
     if ($kind === 'create') {
-        return 'Your projects already use ' . qs_format_size($used) . ' of your ' . qs_format_size($ceiling)
+        return 'Your projects already use ' . qs_format_size($used) . $held . ' of your ' . qs_format_size($total)
             . ' storage quota, so no new project can be created. Delete backups, exports or unused projects '
             . 'to free space first.';
+    }
+    if ($kind === 'edit') {
+        return 'Your projects use ' . qs_format_size($used) . $held . ' of your ' . qs_format_size($total)
+            . ' storage quota, so a change that makes a file larger cannot be saved; this one adds '
+            . qs_format_size($incoming) . '. A change that keeps a file\'s size or makes it smaller is still saved. '
+            . 'Delete backups, exports or unused projects to free space.';
     }
     [$opening, $adds, $advice] = match ($kind) {
         'backup'  => ['This backup', 'this backup adds',
@@ -437,17 +447,16 @@ function qs_quota_refusal_message(string $kind, int $used, int $ceiling, int $in
         'export'  => ['Saving this export', 'the archive adds',
                       'The archive was not kept. Download the export without saving it, or free space first.'],
         default   => ['This', 'this upload adds',
-                      'Delete backups, exports or unused projects to free space — then refresh the '
-                      . 'storage figure on the dashboard, because a measurement can be up to '
-                      . QS_SPACE_CACHE_TTL . ' seconds old after a deletion.'],
+                      'Delete backups, exports or unused projects to free space first.'],
     };
     $amount = $freed > 0
         ? qs_format_size(max(0, $incoming - $freed)) . ' (it writes ' . qs_format_size($incoming)
             . ' and removes ' . qs_format_size($freed) . ')'
         : qs_format_size($incoming);
+    $remaining = max(0, $total - $used);
 
     return $opening . ' would put your projects over your storage quota. They currently use '
-        . qs_format_size($used) . ' of ' . qs_format_size($ceiling)
+        . qs_format_size($used) . $held . ' of ' . qs_format_size($total)
         . ', and ' . $adds . ' ' . $amount . '. '
         . ($remaining > 0
             ? 'You have ' . qs_format_size($remaining) . ' left. '
@@ -456,25 +465,37 @@ function qs_quota_refusal_message(string $kind, int $used, int $ceiling, int $in
 }
 
 /**
- * The refusal a caller who is not the project's owner reads: the outcome and the
- * install-wide ceiling, never the owner's figures.
+ * The refusal of a write into a project, for somebody who may not read the figures of whoever it is charged to: the outcome alone.
  */
-function qs_quota_owner_scoped_message(string $kind, int $ceiling): string
+function qs_storage_scoped_message(string $kind): string
 {
-    $tail = ' — the ceiling on this server is ' . qs_format_size($ceiling) . ' per account.';
     return match ($kind) {
         'backup'  => 'The owner of this project has no storage space left for this backup. '
-                     . 'Ask them to delete an older backup or free space' . $tail,
+                     . 'Ask them to delete an older backup or free space.',
         'restore' => 'The owner of this project has no storage space left for this restore. Ask them to free '
-                     . 'space, or restore it with "Delete this backup once it is restored" (delete_backup)' . $tail,
+                     . 'space, or restore it with "Delete this backup once it is restored" (delete_backup).',
         'build'   => 'The owner of this project has no storage space left for this build, so it was removed. '
-                     . 'Ask them to free space' . $tail,
+                     . 'Ask them to free space.',
         'export'  => 'The owner of this project has no storage space left to keep this export, so it was not '
-                     . 'kept. Download the export without saving it, or ask them to free space' . $tail,
+                     . 'kept. Download the export without saving it, or ask them to free space.',
         'edit'    => 'The owner of this project has no storage space left, so a change that makes a file larger '
-                     . 'cannot be saved (one that keeps a file\'s size or makes it smaller still is). Ask them to free space' . $tail,
+                     . 'cannot be saved (one that keeps a file\'s size or makes it smaller still is). Ask them to free space.',
         default   => 'The owner of this project has no storage space left, so nothing '
-                     . 'more can be added to it. Ask them to free space' . $tail,
+                     . 'more can be added to it. Ask them to free space.',
+    };
+}
+
+/**
+ * The refusal of a write that is the caller's own, when the user interface gives no figure with it: a clone, an import or a new project, and their own snippets.
+ */
+function qs_storage_own_message(string $kind): string
+{
+    return match ($kind) {
+        'clone'  => 'You have no storage space left for this clone. Free space first.',
+        'create' => 'You have no storage space left, so no new project can be created. Free space first.',
+        'edit'   => 'You have no storage space left, so a change that makes a file larger cannot be saved '
+                    . '(one that keeps a file\'s size or makes it smaller still is). Free space first.',
+        default  => 'You have no storage space left for this. Free space first.',
     };
 }
 
@@ -592,9 +613,10 @@ function qs_small_file_label(string $kind): string
  *   1. a file over the cap for its kind, and larger than it is now → 413
  *      `validation.size_limit_exceeded` (a file over a cap lowered after it was
  *      written may still shrink);
- *   2. the owner already over the storage ceiling (the cached figure) and the
- *      files growing in total → 507 `quota.storage_exceeded`. A write that keeps
- *      their size or shrinks them passes, so an owner can always clean up.
+ *   2. the files growing in total while the person charged for them is already
+ *      over their total, as the user interface says → 507
+ *      `quota.storage_exceeded`. A write that keeps their size or shrinks them
+ *      passes, so anybody can always clean up.
  *
  * A command that only removes content is refused by neither, even when its
  * re-save makes a file larger (qs_small_write_removal_only()).
@@ -614,6 +636,9 @@ function qs_small_write_refusal(array $writes): ?ApiResponse
 {
     // A command that only removes content is never refused (qs_small_write_removal_only()).
     if (qs_small_write_journal()['removal']) {
+        foreach (array_keys($writes) as $path) {
+            qs_small_write_said(qs_small_file_relative((string) $path));
+        }
         return null;
     }
 
@@ -636,7 +661,20 @@ function qs_small_write_refusal(array $writes): ?ApiResponse
         $growth += ($bytes ?? 0) - $current;
         $where ??= qs_small_file_relative($path);
     }
-    return qs_small_write_growth_refusal($growth, $where);
+    $refusal = qs_small_write_growth_refusal($growth, $where);
+    if ($refusal === null) {
+        qs_small_write_said($where, $growth);
+    }
+    return $refusal;
+}
+
+/** Say that small files are about to be written, before the first of them, for what is kept and told of sizes (spaceUsage.php): of a project, by how much they grow when it is known; or a person's own snippets. */
+function qs_small_write_said(?array $where, int $growth = 0): void
+{
+    if ($where === null) {
+        return;
+    }
+    $where['personal'] ? qs_space_person_changed((string) qs_caller_id()) : qs_space_writes((string) $where['project'], $growth);
 }
 
 /** A file's size on disk now (0 when it does not exist). */
@@ -677,24 +715,17 @@ function qs_small_write_cap_refusal(string $path, ?int $bytes, int $current): ?A
         ]);
 }
 
-/** The over-quota check for a write that grows its owner's files by $growth: the 507, or null. */
+/**
+ * The storage question for a small write whose files grow by $growth, once it has passed the caps: the 507, or null. The growth it lets through joins the project's kept measure as the request ends, and is told (qs_space_writes()), unless the journal counts it (qs_small_write_guard()).
+ */
 function qs_small_write_growth_refusal(int $growth, ?array $where): ?ApiResponse
 {
-    if ($growth <= 0 || $where === null || !qs_quota_storage_limited()) {
+    if ($growth <= 0 || $where === null) {
         return null;
     }
-    $callerId = (string) qs_caller_id();
     // A personal snippet is written by its own person alone, in their own folder (getPersonalSnippetsPath() of the
-    // caller), whose name is a hash of their id: they are whom it is charged to.
-    $ownerId  = $where['personal'] ? $callerId : qs_quota_storage_owner((string)$where['project'], $callerId);
-    $breach   = qs_quota_check_growth($ownerId, $growth, $callerId === '' ? null : $callerId);
-    if ($breach === null) {
-        return null;
-    }
-    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-    return ApiResponse::create(507, 'quota.storage_exceeded')
-        ->withMessage($breach['message'])
-        ->withData($breach['data']);
+    // caller): it is the caller's, and no project's.
+    return qs_storage_refusal($where['personal'] ? null : (string)$where['project'], $growth, ['kind' => 'edit']);
 }
 
 /**
@@ -720,10 +751,11 @@ function qs_small_write_guard(string $path, ?int $bytes): bool
     if ($journal['refused'] !== null) {
         return false;   // the command was refused already: nothing more is written
     }
+    $norm = str_replace('\\', '/', $path);
     if ($journal['removal']) {
+        qs_small_write_said(qs_small_file_relative($norm));
         return true;    // a command that only removes content (qs_small_write_removal_only())
     }
-    $norm = str_replace('\\', '/', $path);
     if (!array_key_exists($norm, $journal['files'])) {
         $journal['files'][$norm] = is_file($norm) ? (string)@file_get_contents($norm) : null;
         // The folders this write will create, deepest last, so a refusal can take
@@ -741,15 +773,18 @@ function qs_small_write_guard(string $path, ?int $bytes): bool
     }
 
     $refusal = qs_small_write_cap_refusal($norm, $bytes, qs_small_file_size($norm));
+    $where   = qs_small_file_relative($norm);
     if ($refusal === null) {
         $growth = 0;
         foreach ($journal['files'] as $file => $before) {
             $after   = $file === $norm ? ($bytes ?? 0) : qs_small_file_size($file);
             $growth += $after - ($before === null ? 0 : strlen($before));
         }
-        $refusal = qs_small_write_growth_refusal($growth, qs_small_file_relative($norm));
+        $refusal = qs_small_write_growth_refusal($growth, $where);
     }
     if ($refusal === null) {
+        // How much they grew is read from the journal as the request ends (qs_small_write_grown()).
+        qs_small_write_said($where);
         return true;
     }
 
@@ -810,7 +845,7 @@ function qs_small_write_on_rollback(callable $undo): void
  * A removal adds no content. It can still make a file larger: the engine saves JSON
  * indented, and an import keeps an archive's bytes, so a file stored compact grows when it is
  * re-saved without one of its nodes — several times larger, and past its cap when it was near
- * it. Refusing that would leave an owner over the storage ceiling, or a file near its cap, with
+ * it. Refusing that would leave somebody over their storage total, or a file near its cap, with
  * nothing that frees space or shrinks a page. The file then follows the rule for a file over a
  * cap: it may shrink or keep its size until it is back under.
  *
@@ -822,6 +857,24 @@ function qs_small_write_removal_only(): void
 {
     $journal = &qs_small_write_journal();
     $journal['removal'] = true;
+}
+
+/**
+ * By how much the journal's files have grown, for each project, as they are on the disk now: what a refused command put back counts for nothing.
+ *
+ * @return array<string, int>
+ */
+function qs_small_write_grown(): array
+{
+    $grown = [];
+    foreach (qs_small_write_journal()['files'] as $file => $before) {
+        $where = qs_small_file_relative((string) $file);
+        if ($where !== null && !$where['personal']) {
+            $project = (string) $where['project'];
+            $grown[$project] = ($grown[$project] ?? 0) + qs_small_file_size((string) $file) - ($before === null ? 0 : strlen($before));
+        }
+    }
+    return array_filter($grown, static fn (int $bytes): bool => $bytes > 0);
 }
 
 /** The command's journal of guarded files (one per request). */
@@ -873,56 +926,7 @@ function qs_small_write_rollback(array $journal): void
     }
 }
 
-/**
- * Is this owner already over the storage ceiling, for a write that grows their
- * files by $growth bytes? Reads the CACHED figure — a small write must not walk
- * the disk — so a few bytes over the ceiling get through by design: the check
- * refuses growth while the owner is over, it does not stop the crossing.
- *
- * @return array{message:string, data:array}|null
- */
-function qs_quota_check_growth(string $ownerId, int $growth, ?string $callerId = null): ?array
-{
-    $ceiling = qs_quota_config()['max_total_bytes'];
-    if ($ceiling <= 0 || $growth <= 0) {
-        return null;
-    }
-    $usage = qs_quota_usage($ownerId);
-    if ($usage['bytes'] <= $ceiling) {
-        return null;
-    }
-
-    if ($callerId !== null && $callerId !== $ownerId) {
-        return [
-            'message' => qs_quota_owner_scoped_message('edit', $ceiling),
-            'data'    => [
-                'growth_bytes' => $growth,
-                'growth_human' => qs_format_size($growth),
-                'quota_bytes'  => $ceiling,
-                'quota_human'  => qs_format_size($ceiling),
-                'owner_scoped' => true,
-            ],
-        ];
-    }
-    return [
-        'message' => 'Your projects use ' . qs_format_size($usage['bytes']) . ' of your ' . qs_format_size($ceiling)
-            . ' storage quota, so a change that makes a file larger cannot be saved; this one adds '
-            . qs_format_size($growth) . '. A change that keeps a file\'s size or makes it smaller is still saved. '
-            . 'Delete backups, exports or unused projects to free space.',
-        'data'    => [
-            'used_bytes'     => $usage['bytes'],
-            'used_human'     => qs_format_size($usage['bytes']),
-            'growth_bytes'   => $growth,
-            'growth_human'   => qs_format_size($growth),
-            'quota_bytes'    => $ceiling,
-            'quota_human'    => qs_format_size($ceiling),
-            'owned_projects' => $usage['projects'],
-        ],
-    ];
-}
-
 // ============================================================================
-/// ============================================================================
 // Rates — the upload rate and the write rate share ONE store and ONE window
 // rule. The store is a small file per account, under a lock with temp/rename
 // discipline, named by sha256 of the user id (the raw id never appears on disk):
@@ -1119,42 +1123,66 @@ function qs_rate_window_state(?array $counter, int $max, int $period, int $now):
 }
 
 /**
- * Seconds the caller must wait before another upload (0 = go ahead).
- * Read-only — recording an attempt is a separate call, so a request refused for
- * some OTHER reason does not spend the caller's allowance.
- */
-function qs_quota_rate_wait(string $userId): int
-{
-    $quota = qs_quota_config();
-    if ($quota['rate_max_uploads'] <= 0 || $userId === '') {
-        return 0; // unlimited
-    }
-    $state = qs_rate_window_state(qs_rate_store_read($userId)['upload'] ?? null,
-        $quota['rate_max_uploads'], $quota['rate_period'], time());
-    return $state['remaining'] > 0 ? 0 : $state['reset'];
-}
-
-/**
- * Record one upload against the caller's window. Called only on the paths that
- * actually consumed disk, AFTER the write succeeded — a refused upload has not
- * spent anything and must not spend an allowance either.
+ * Takes the caller's place for one upload in their window, under the store's lock, so that uploads made at once each count: 0 when it is taken, or the seconds to wait when the window is full, nothing counted.
  *
- * No-op when the upload rate is unlimited, so it never writes the store for it.
+ * The place is the upload's only once it has written: as the request ends, one
+ * that did not say so (qs_quota_upload_keep()) gives its place back, whatever
+ * ended it, since a refused upload has spent nothing.
+ *
+ * Nothing is taken while the upload rate is off, and a store that cannot be
+ * written refuses nobody.
  */
-function qs_quota_record_upload(string $userId): void
+function qs_quota_upload_admit(string $userId): int
 {
     $quota = qs_quota_config();
-    if ($quota['rate_max_uploads'] <= 0 || $userId === '') {
-        return;
+    $max   = $quota['rate_max_uploads'];
+    if ($max <= 0 || $userId === '') {
+        return 0;
     }
     $period = $quota['rate_period'];
-    $max    = $quota['rate_max_uploads'];
-    qs_rate_store_mutate($userId, function (array &$data) use ($period, $max) {
+    $placed = qs_rate_store_mutate($userId, static function (array &$data) use ($max, $period): array {
         $state = qs_rate_window_state($data['upload'] ?? null, $max, $period, time());
+        if ($state['remaining'] <= 0) {
+            return ['wait' => max(1, $state['reset'])];
+        }
         $data['upload'] = ['start' => $state['start'], 'count' => $state['used'] + 1];
-        return true;
+        return ['wait' => 0, 'start' => $state['start']];
     });
+    if (!is_array($placed) || $placed['wait'] > 0) {
+        return is_array($placed) ? $placed['wait'] : 0;
+    }
+    $landed = &qs_quota_upload_landed();
+    $landed = false;
+    register_shutdown_function(static function () use ($userId, $placed): void {
+        if (qs_quota_upload_landed() === false) {
+            qs_rate_store_mutate($userId, static function (array &$data) use ($placed): bool {
+                // The window the place was taken in, or nothing: a later window never held it.
+                if (($data['upload']['start'] ?? null) === $placed['start'] && is_int($data['upload']['count'] ?? null)) {
+                    if (--$data['upload']['count'] <= 0) {
+                        unset($data['upload']);
+                    }
+                }
+                return true;
+            });
+        }
+    });
+    return 0;
 }
+
+/** Whether the upload this request was admitted for has written: null while none was admitted. Said by qs_quota_upload_keep(). */
+function &qs_quota_upload_landed(): ?bool
+{
+    static $landed = null;
+    return $landed;
+}
+
+/** Say that the upload has written: its place in the window is spent. */
+function qs_quota_upload_keep(): void
+{
+    $landed = &qs_quota_upload_landed();
+    $landed = true;
+}
+
 /**
  * The sentence a caller gets when the rate limit refuses them.
  */

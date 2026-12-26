@@ -299,6 +299,35 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
+     * Returns a project's owner, or null while nobody is known to be: a project with no roster, or whose roster is wrong, which PHP's error log names.
+     */
+    public function ownerOf(string $project): ?string
+    {
+        try {
+            return $this->memberships->roster($project)['owner'] ?? null;
+        } catch (MembershipsFault) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the ids of the projects a person owns, sorted, from their own file, no roster read: whose bytes are charged to them.
+     *
+     * @return list<string>
+     * @throws RuntimeException when their file is wrong or can't be read
+     */
+    public function ownedIds(string $userId): array
+    {
+        $person = $this->memberships->person($userId);
+        $owned = array_values(array_filter(
+            $this->memberships->belongsTo($userId),
+            static fn (string $project): bool => ($person['projects'][$project]['role'] ?? null) === Roles::OWNER
+        ));
+        sort($owned, SORT_STRING);
+        return $owned;
+    }
+
+    /**
      * Returns the projects a person owns, each with its id, its name and how many members it has: what blocks the deletion of their account.
      *
      * A project has one owner, and only its owner may transfer or delete it:

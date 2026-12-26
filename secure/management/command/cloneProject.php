@@ -29,7 +29,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tree, qs_delete_tree_rollback, countDirectoryFiles
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectKeyFiles.php'; // qs_project_key_names_in
 require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php'; // qs_caller_may
@@ -101,19 +101,17 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS];
     $keyFiles = qs_project_key_names_in($sourcePath . '/data');
 
-    // The storage quota, before the clone exists: a clone is a new project, so it
-    // is charged to whoever makes it, who becomes its owner — as an import is.
-    if (qs_quota_storage_limited()) {
+    // The storage question, before the clone exists: a clone is a new project, so its
+    // bytes are whoever makes it's, as an import's are.
+    if (qs_storage_kept()) {
         $incoming = getDirectorySize($sourcePath, $notCarried);
         foreach ($keyFiles as $keyFile) {
             $incoming -= (int) @filesize($sourcePath . '/data/' . $keyFile);
         }
         $incoming = max(0, $incoming);
-        $breach = qs_quota_check_storage((string) qs_caller_id(), $incoming, null, ['kind' => 'clone']);
-        if ($breach !== null) {
-            return ApiResponse::create(507, 'quota.storage_exceeded')
-                ->withMessage($breach['message'])
-                ->withData($breach['data']);
+        $refusal = qs_storage_refusal(null, $incoming, ['kind' => 'clone']);
+        if ($refusal !== null) {
+            return $refusal;
         }
     }
 
@@ -177,8 +175,8 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         }
     );
 
-    // A measurement left under the same id is not this project's.
-    qs_invalidate_space_cache($newName);
+    // Its size is told once the request ends; a measure left under the same id is not this project's.
+    qs_space_changed($newName);
 
     // Count cloned files for the response
     $fileCount = countDirectoryFiles($targetPath);

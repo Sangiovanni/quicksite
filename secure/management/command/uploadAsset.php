@@ -235,29 +235,16 @@ $sourceType = null;
 $sizeLimits = qs_asset_size_limits();
 
 // ============================================================
-// Per-user resource limits (quota.php — absent file = no limits)
+// Per-user resource limits (quota.php)
 // ============================================================
 // The RATE axis is checked here, before either source is touched: a caller at
 // their limit should be refused before QuickSite dials out to a URL on their
-// behalf. Nothing is spent by this check — the counter is incremented only by a
-// write that actually succeeded, further down.
+// behalf. It is the CALLER's: it bounds what one actor does, wherever the bytes
+// land, while the storage question further down names the project, whose bytes the
+// user interface charges to whoever they are charged to. The place taken here is
+// given back as the request ends unless the file is stored (qs_quota_upload_keep()).
 $quotaUserId = (string) qs_caller_id();
-
-// ⚠ TWO DIFFERENT ACCOUNTS, DELIBERATELY.
-//   $quotaUserId  — the CALLER. Bounds the upload RATE, which is about what one
-//                   actor does, so it follows the actor.
-//   $quotaOwnerId — the OWNER of the project being written to. Bounds STORAGE,
-//                   which is about whose disk grows. These are the same account
-//                   most of the time and are NOT the same when a member uploads
-//                   into somebody else's project: charging the caller there
-//                   measured the caller's own projects, found them small, and
-//                   let the write through — so any member could push an owner
-//                   past their quota without spending any of their own.
-// Falls back to the caller for a project nobody owns, so that the limit always
-// holds somebody (qs_quota_storage_owner).
-$quotaOwnerId = qs_quota_storage_owner(defined('PROJECT_NAME') ? PROJECT_NAME : '', $quotaUserId);
-
-$rateWait = qs_quota_rate_wait($quotaUserId);
+$rateWait = qs_quota_upload_admit($quotaUserId);
 if ($rateWait > 0) {
     ApiResponse::create(429, 'quota.rate_limited')
         ->withMessage(qs_quota_rate_message($rateWait))
@@ -579,21 +566,10 @@ if ($file['size'] > $sizeLimits[$category]) {
         ->send();
 }
 
-// The STORAGE axis, once the incoming size is known. Checked as
-// "usage + this file", so the configured number is a ceiling the total never
-// crosses rather than a threshold it overshoots by one file. Costs nothing —
-// not even a disk walk — on an install with no quota file.
-// Storage is charged to the OWNER; the caller is passed so the refusal can be
-// generic when they are not that owner (see qs_quota_check_storage). The project
-// the file lands in is measured afresh.
-$quotaBreach = qs_quota_check_storage($quotaOwnerId, (int)$file['size'], $quotaUserId,
-    ['project' => defined('PROJECT_NAME') ? PROJECT_NAME : null]);
-if ($quotaBreach !== null) {
-    ApiResponse::create(507, 'quota.storage_exceeded')
-        ->withMessage($quotaBreach['message'])
-        ->withData($quotaBreach['data'])
-        ->send();
-}
+// The STORAGE axis, once the incoming size is known: asked with this file's bytes,
+// so a total is a ceiling never crossed rather than a threshold overshot by one
+// file (qs_storage_refusal()).
+qs_storage_refusal(defined('PROJECT_NAME') ? (string) PROJECT_NAME : null, (int)$file['size'])?->send();
 
 // Validate MIME type based on resolved category. The list lives with the
 // extension taxonomy in filePolicy.php so the two halves of the same decision
@@ -675,6 +651,9 @@ if (strlen($basename . '.' . $extension) > 100) {
         ])
         ->send();
 }
+
+// Said before the first byte: an upload cut short is measured, one that ends says how much it wrote (qs_space_wrote()).
+qs_space_changed(defined('PROJECT_NAME') ? (string) PROJECT_NAME : '');
 
 // Build target path (use PUBLIC_FOLDER_ROOT not PUBLIC_FOLDER_PATH)
 $targetDir = PUBLIC_CONTENT_PATH . '/assets/' . $category . '/';
@@ -823,16 +802,15 @@ if (!$metaManager->save()) {
 }
 
 // ============================================================
-// Per-user resource limits — record what this upload consumed
+// Per-user resource limits — what this upload consumed
 // ============================================================
 // AFTER the write, not before: an upload refused for any reason has consumed
-// nothing and must not spend the caller's allowance. The cache drop is what
-// keeps the NEXT quota check honest — without it a burst of uploads would all
-// compare against the same pre-burst measurement for five minutes. Both are
-// no-ops on an install with no quota file, except the cache drop, which is
-// wanted regardless: the dashboard's figure now moves as soon as you upload.
-qs_invalidate_space_cache(defined('PROJECT_NAME') ? PROJECT_NAME : '');
-qs_quota_record_upload($quotaUserId);
+// nothing, and its place in the caller's window goes back. Uploads come in series, and
+// each knows its bytes: they join the project's kept measure as the request ends, with
+// what the asset list grew by (its own size check counts it), and no folder is walked
+// while that measure is fresh.
+qs_space_wrote(defined('PROJECT_NAME') ? (string) PROJECT_NAME : '', (int) $actualSize);
+qs_quota_upload_keep();
 
 // Build response data
 $responseData = [

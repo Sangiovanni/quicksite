@@ -473,7 +473,8 @@ what that cache ignores, by that cache's own rule:
 - `resolver/`: in each project's own folder, a data-resolver response expired for at
   least 30 days; and the whole folder of a project that no longer exists;
 - `space/`: a project's measured disk size past its expiry, and the measurement of a
-  project that no longer exists.
+  project that no longer exists. Where a person's storage is limited, the check before
+  a small edit still reads an expired size; without it, that check measures the project.
 
 There is no age to choose: what goes is what the cache would not use. A file a
 writer is using at that moment is left for the next run. A file a cache's rule

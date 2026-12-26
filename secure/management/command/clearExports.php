@@ -90,6 +90,10 @@ function __command_clearExports(array $params = [], array $urlParams = []): ApiR
         }
     }
     
+    // What they took no longer counts: the project is measured again as the request ends.
+    require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
+    qs_space_changed($bound['project']);
+
     $forProject = $projectFilter ? " for project '$projectFilter'" : '';
     $payload = [
         'deleted_count' => count($deleted),

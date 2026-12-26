@@ -31,6 +31,11 @@
  *   qs_user_tell()   how the engine tells the user interface that a project
  *                    was created, or is gone: a fault undoes what was done on
  *                    the disk before the crash answer goes out.
+ *   qs_user_note()   how the engine tells it what changes no answer, whatever
+ *                    comes of it: what a project or a person holds on the disk.
+ *   qs_person_gone() how an implementation tells the engine that a person is
+ *                    gone, so that what the engine keeps of theirs outside any
+ *                    project goes too.
  *   qs_person_names(), qs_person_ref()
  *                    the display names the user interface answers for user
  *                    ids: how a page and an answer name somebody they hold
@@ -49,7 +54,7 @@ require_once __DIR__ . '/errorHygiene.php';
 // The one shape of a project's id (is_valid_project_name()), which holds no state of the installation.
 require_once __DIR__ . '/PathManagement.php';
 
-foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserPreferences', 'UserMemberships',
+foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserPreferences', 'UserMemberships', 'UserStorage',
           'UserRequest', 'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
     require_once __DIR__ . '/../classes/user/' . $__qsUserClass . '.php';
 }
@@ -298,6 +303,46 @@ if (!function_exists('qs_user_tell')) {
     }
 }
 
+if (!function_exists('qs_user_note')) {
+    /**
+     * Tells the user interface something that changes no answer: a fault leaves the request as it was, and one line in PHP's error log.
+     *
+     * @param callable(\QuickSite\People): void $tell
+     */
+    function qs_user_note(callable $tell): void
+    {
+        try {
+            $tell(\QuickSite\Caller::current()?->people ?? qs_people());
+        } catch (\Throwable $fault) {
+            error_log('QuickSite: ' . qs_user_fault_line($fault));
+        }
+    }
+}
+
+if (!function_exists('qs_person_gone')) {
+    /**
+     * Removes what the engine itself keeps of a person outside any project, their own snippets: what an implementation of the user interface calls once it has deleted them.
+     *
+     * The snippets' folder is named by the user id, and nothing else finds it
+     * once the person is gone. A project's snippets are the project's, and
+     * stay; a link in the folder is removed, never followed. It never throws:
+     * the person is gone whatever comes of it, and PHP's error log names a
+     * folder that could not be removed, or looked for.
+     */
+    function qs_person_gone(string $userId): void
+    {
+        require_once __DIR__ . '/SnippetManagement.php';
+        require_once __DIR__ . '/FileSystem.php';
+        $folder = getPersonalSnippetsPath($userId);
+        if ($folder === null) {
+            return;
+        }
+        if (is_dir($folder) || is_link($folder) ? !qs_delete_tree($folder)['ok'] : !qs_personal_snippets_open($folder)) {
+            error_log('QuickSite: a person is gone, and their own snippets could not all be removed: remove ' . $folder . ' by hand.');
+        }
+    }
+}
+
 if (!function_exists('qs_caller_projects')) {
     /**
      * The caller's projects, as ids, sorted, and the one they selected while it is among them; none for nobody, and where no request was asked about (a tool, a script).
@@ -384,6 +429,30 @@ if (!function_exists('qs_person_ref')) {
     }
 }
 
+if (!function_exists('qs_user_fault_line')) {
+    /**
+     * The line that says what is wrong with an implementation, for PHP's error log: a UserContractException's own message, and of anything else thrown its class and where, never its message.
+     */
+    function qs_user_fault_line(\Throwable $fault): string
+    {
+        return $fault instanceof \QuickSite\UserContractException
+            ? $fault->getMessage()
+            : 'The user interface could not be asked: ' . get_debug_type($fault) . ', thrown at ' . $fault->getFile() . ':' . $fault->getLine() . '; its message is not kept.';
+    }
+}
+
+if (!function_exists('qs_user_crash_refusal')) {
+    /**
+     * The crash answer for a fault of the user interface, as an answer a command gives: for a question asked once the command has begun, so that it undoes what it did as for any refusal, where qs_user_crash() would end the request with half of it left. The same status, code and message as qs_fatal_respond() writes, and the same line in PHP's error log.
+     */
+    function qs_user_crash_refusal(\Throwable $fault): \ApiResponse
+    {
+        require_once __DIR__ . '/../classes/ApiResponse.php';
+        error_log('QuickSite: ' . qs_user_fault_line($fault));
+        return \ApiResponse::create(500, 'server.internal_error')->withMessage('A fatal error occurred while processing the request');
+    }
+}
+
 if (!function_exists('qs_user_crash')) {
     /**
      * Answers the crash answer for a fault of the user interface, in the entry's own shape, and ends the request; the line that says what is wrong goes to PHP's error log.
@@ -398,9 +467,7 @@ if (!function_exists('qs_user_crash')) {
      */
     function qs_user_crash(\Throwable $fault, string $shape): never
     {
-        $line = $fault instanceof \QuickSite\UserContractException
-            ? $fault->getMessage()
-            : 'The user interface could not be asked: ' . get_debug_type($fault) . ', thrown at ' . $fault->getFile() . ':' . $fault->getLine() . '; its message is not kept.';
+        $line = qs_user_fault_line($fault);
         error_log('QuickSite: ' . $line);
         qs_fatal_respond($shape, get_debug_type($fault), $line, $fault->getFile(), $fault->getLine());
         exit;

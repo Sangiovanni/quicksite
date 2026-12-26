@@ -39,9 +39,9 @@ REM There is no 13 here: it is setup.sh's, the account PHP runs as on a Linux
 REM server. The same number is the same item in both scripts.
 REM
 REM Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5
-REM and 7-11 write config files under the secure folder: items 5 and 10 the
-REM account settings, user\settings\accounts.php. Item 6 only reads, and item
-REM 12 only prints. Item 14 writes hosts.php, beside the files of items 7 to 9.
+REM and 7-11 write config files under the secure folder: items 5 and 10, and
+REM item 7 for the storage ceiling, the account settings,
+REM user\settings\accounts.php. Item 6 only reads, and item 12 only prints. Item 14 writes hosts.php, beside the files of items 7 to 9.
 REM
 REM Before anything else, it checks the PHP version: older than 8.3, it stops.
 REM
@@ -344,12 +344,14 @@ REM ==========================================================
 REM ==========================================================
 REM Item 7 - storage quotas
 REM ==========================================================
+REM The two limits stand in two files: the storage ceiling is the shipped user
+REM interface's (storage_bytes in accounts.php, as items 5 and 10 write theirs),
+REM the upload rate is quota.php's. Each is asked for alone: Enter keeps what is
+REM there, 0 is no limit.
+REM
 REM Absent means THE DEFAULTS, and that is a real setting rather than a missing
-REM one: no storage ceiling and no upload rate, with the size caps and the write
-REM rate at the values the engine ships. A fresh install has no quota.php and must
-REM not refuse uploads out of the box. Leaving both prompts blank therefore
-REM leaves the file ABSENT — it does not write zeros. Setup also never deletes
-REM a quota.php somebody wrote; it says where the file is instead.
+REM one: a fresh install has neither key nor quota.php and must not refuse uploads
+REM out of the box, so choosing no limit where none is set writes nothing.
 :item_quota
 call :read_state
 echo.
@@ -365,65 +367,89 @@ echo                   churn (upload, delete, repeat) rather than volume.
 echo.
 echo   Currently: !QUOTA_LABEL!
 echo.
-echo   Leave both blank for no storage ceiling and no upload rate; the size
-echo   caps and the write rate still apply. Full documentation of every option
-echo   lives in quota.php.example, which is never modified.
+echo   The size caps and the write rate apply whatever you answer. The total is
+echo   written in user\settings\accounts.php, the upload rate in quota.php, each
+echo   documented in its .example, which is never modified.
 echo.
+if defined OWN_USERS (
+    echo   Of the total alone:
+    call :say_own_users
+)
 
 set "Q_MB="
-set /p "Q_MB=  Max total size per user, in MB [blank = unlimited]: "
+set /p "Q_MB=  Max total size per user, in MB [Enter = keep, 0 = unlimited]: "
 set "Q_UP="
-set /p "Q_UP=  Max uploads per period       [blank = unlimited]: "
+set /p "Q_UP=  Max uploads per period       [Enter = keep, 0 = unlimited]: "
 
 REM Reject non-numeric input rather than coercing it: "2GB" would otherwise
-REM become 0, i.e. unlimited, which is the opposite of what was asked for.
-if not "!Q_MB!"=="" (
-    for /f "delims=0123456789" %%A in ("!Q_MB!") do (
-        echo   X Not a whole number of MB: !Q_MB!
-        goto :eof
-    )
+REM become 0, i.e. unlimited, which is the opposite of what was asked for. Nine
+REM digits at most: never more than PHP counts in one integer. Leading zeros go,
+REM or PHP would read the number as octal.
+set "Q_NUM=!Q_MB!"
+call :quota_number
+if "!Q_OK!"=="0" (
+    echo   X Not a whole number of MB: !Q_MB!
+    goto :eof
 )
-if not "!Q_UP!"=="" (
-    for /f "delims=0123456789" %%A in ("!Q_UP!") do (
-        echo   X Not a whole number: !Q_UP!
-        goto :eof
-    )
+set "Q_MB=!Q_NUM!"
+set "Q_NUM=!Q_UP!"
+call :quota_number
+if "!Q_OK!"=="0" (
+    echo   X Not a whole number: !Q_UP!
+    goto :eof
 )
+set "Q_UP=!Q_NUM!"
 
 set "Q_HOURS="
-if not "!Q_UP!"=="" if not "!Q_UP!"=="0" (
-    set /p "Q_HOURS=  ...per how many hours [1]: "
-    if "!Q_HOURS!"=="" set "Q_HOURS=1"
-    for /f "delims=0123456789" %%A in ("!Q_HOURS!") do (
-        echo   X Not a whole number of hours: !Q_HOURS!
-        goto :eof
-    )
-    if "!Q_HOURS!"=="0" (
-        echo   X Not a whole number of hours: 0
-        goto :eof
-    )
+set "Q_PERIOD="
+if "!Q_UP!"=="" goto :quota_asked
+if "!Q_UP!"=="0" goto :quota_asked
+set /p "Q_HOURS=  ...per how many hours [1]: "
+if "!Q_HOURS!"=="" set "Q_HOURS=1"
+set "Q_NUM=!Q_HOURS!"
+call :quota_number
+if not "!Q_NUM:~5!"=="" set "Q_OK=0"
+if "!Q_NUM!"=="0" set "Q_OK=0"
+if "!Q_OK!"=="0" (
+    echo   X Not a whole number of hours: !Q_HOURS!
+    goto :eof
+)
+set /a Q_PERIOD=Q_NUM * 3600
+:quota_asked
+echo.
+if "!Q_MB!!Q_UP!"=="" echo   Unchanged.
+
+REM The storage ceiling, in accounts.php, written as a number of MB: cmd's own
+REM arithmetic stops at 2 GB. No limit where none is set needs no line.
+if "!Q_MB!"=="" goto :quota_uploads
+if "!Q_MB!"=="0" if not defined STORAGE_SET (
+    echo   + No storage ceiling, which is what a fresh install has.
+    goto :quota_uploads
+)
+set "SW_KEY=storage_bytes"
+set "SW_VALUE=!Q_MB! * 1024 * 1024"
+if "!Q_MB!"=="0" set "SW_VALUE=0"
+set "Q_WANTED=!SW_VALUE: =!"
+call :setting_write
+call :read_state
+if not "!STORAGE_SET!"=="!Q_WANTED!" (
+    echo   X Could not set the value automatically.
+    echo     Edit this file by hand and set 'storage_bytes' =^> !SW_VALUE!:
+    echo     !SETTINGS_FILE!
+    goto :quota_uploads
+)
+if "!Q_MB!"=="0" (
+    echo   + No storage ceiling, written to user\settings\accounts.php
+) else (
+    echo   + Storage ceiling: !Q_MB! MB per user, written to user\settings\accounts.php
 )
 
-set "Q_BYTES=0"
-set "Q_MAXUP=0"
-set "Q_PERIOD=3600"
-if not "!Q_MB!"==""    set /a Q_BYTES=!Q_MB! * 1024 * 1024
-if not "!Q_UP!"==""    set "Q_MAXUP=!Q_UP!"
-if not "!Q_HOURS!"=="" set /a Q_PERIOD=!Q_HOURS! * 3600
-
-if "!Q_BYTES!"=="0" if "!Q_MAXUP!"=="0" (
-    if not exist "!QUOTA_FILE!" (
-        echo.
-        echo   + No storage ceiling or upload rate - quota.php left absent, which
-        echo     is what a fresh install has. The size caps and the write rate apply at
-        echo     their defaults.
-        goto :eof
-    )
-    echo.
-    echo   quota.php already exists. To go back to the defaults, delete it:
-    echo   !QUOTA_FILE!
-    echo   Setup does not remove a config file you wrote.
-    goto :eof
+REM The upload rate, in quota.php. No limit where there is no such file needs none.
+:quota_uploads
+if "!Q_UP!"=="" goto :quota_done
+if "!Q_UP!"=="0" if not exist "!QUOTA_FILE!" (
+    echo   + No upload rate: quota.php left absent, which is what a fresh install has.
+    goto :quota_done
 )
 
 REM quota.php.example is the shipped documentation and is never edited: the
@@ -439,23 +465,53 @@ if not exist "!QUOTA_FILE!" (
 
 set "PS_Q_TEMP=%TEMP%\qs_setup_quota.ps1"
 echo $f = '!QUOTA_FILE!' > "%PS_Q_TEMP%"
-echo $b = '!Q_BYTES!' >> "%PS_Q_TEMP%"
-echo $u = '!Q_MAXUP!' >> "%PS_Q_TEMP%"
+echo $u = '!Q_UP!' >> "%PS_Q_TEMP%"
 echo $p = '!Q_PERIOD!' >> "%PS_Q_TEMP%"
 echo $c = Get-Content $f -Raw -Encoding UTF8 >> "%PS_Q_TEMP%"
 REM Anchored per-line so the COMMENTED example value above each setting (those
 REM lines begin with //) is left alone. The '>' characters sit inside double
 REM quotes, which is what stops cmd reading them as redirects - no caret.
-echo $c = $c -replace "(?m)^(\s*)'max_total_bytes'\s*=>.*", ("${1}'max_total_bytes' => " + $b + ",") >> "%PS_Q_TEMP%"
-echo $c = $c -replace "(?m)^(\s*)'max_uploads'\s*=>.*", ("${1}'max_uploads'    => " + $u + ",") >> "%PS_Q_TEMP%"
-echo $c = $c -replace "(?m)^(\s*)'period_seconds'\s*=>.*", ("${1}'period_seconds' => " + $p + ",") >> "%PS_Q_TEMP%"
+REM No exclamation mark on either: with one, cmd would drop the ^ of the pattern.
+echo $c = $c -replace "(?m)^([ \t]*)'max_uploads'\s*=>.*", ('${1}' + "'max_uploads'    => " + $u + ",") >> "%PS_Q_TEMP%"
+if defined Q_HOURS echo $c = $c -replace "(?m)^([ \t]*)'period_seconds'\s*=>.*", ('${1}' + "'period_seconds' => " + $p + ",") >> "%PS_Q_TEMP%"
 echo [IO.File]::WriteAllText($f, $c, (New-Object System.Text.UTF8Encoding $false)) >> "%PS_Q_TEMP%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_Q_TEMP%" >nul 2>&1
 
+del "%PS_Q_TEMP%" 2>nul
+echo   + Upload rate written to quota.php
+
+:quota_done
 call :read_state
-echo.
-echo   + Quotas written to quota.php
 echo     !QUOTA_LABEL!
+if defined QUOTA_MOVED (
+    echo   Note: quota.php still holds max_total_bytes. Nothing reads it any more: the
+    echo     ceiling is the one above. Take that line out of quota.php:
+    echo     !QUOTA_FILE!
+)
+goto :eof
+
+REM Said by an item that writes a setting of accounts.php, when the deployer's own
+REM user interface answers in the shipped one's place (OWN_USERS).
+:say_own_users
+if not defined OWN_USERS goto :eof
+echo   Note: a user interface of your own is in place ^(user\implementation.php^). This
+echo     setting is the shipped one's: it counts only if yours reads accounts.php.
+echo.
+goto :eof
+
+REM Q_OK=1 when Q_NUM is empty or a whole number of nine digits at most, whose
+REM leading zeros go; 0 otherwise.
+:quota_number
+set "Q_OK=1"
+if not defined Q_NUM goto :eof
+for /f "delims=0123456789" %%A in ("!Q_NUM!") do set "Q_OK=0"
+if not "!Q_NUM:~9!"=="" set "Q_OK=0"
+if "!Q_OK!"=="0" goto :eof
+:quota_number_strip
+if "!Q_NUM:~0,1!"=="0" if not "!Q_NUM!"=="0" (
+    set "Q_NUM=!Q_NUM:~1!"
+    goto :quota_number_strip
+)
 goto :eof
 
 :read_state
@@ -467,6 +523,10 @@ REM accounts.php.example, which is never edited.
 set "SETTINGS_FILE=!SECURE_DIR!\user\settings\accounts.php"
 set "SETTINGS_SHIPPED=!SECURE_DIR!\user-examples\settings\accounts.php.example"
 set "KEY_FILE=!SECURE_DIR!\data\user-examples\setup-key.txt"
+REM Set while the deployer's own user interface answers in the shipped one's place, as
+REM the engine finds it: the settings of accounts.php are the shipped one's.
+set "OWN_USERS="
+if exist "!SECURE_DIR!\user\implementation.php" set "OWN_USERS=1"
 set "ACCOUNTS_FILE=!SECURE_DIR!\data\user-examples\accounts.json"
 
 if "!PUBLIC_SPACE!"=="" (
@@ -486,11 +546,7 @@ if exist "!ENV_FILE!" (
 )
 
 set "QUOTA_FILE=!CONFIG_DIR!\quota.php"
-set "QUOTA_LABEL=size caps + write rate (defaults)  (quota.php not created yet; no storage ceiling, no upload rate)"
-if exist "!QUOTA_FILE!" (
-    set "QUOTA_LABEL=storage or upload limits set  (see quota.php, which also holds the size caps and the write rate)"
-    findstr /c:"'max_total_bytes' => 0," "!QUOTA_FILE!" >nul 2>&1 && findstr /c:"'max_uploads'    => 0," "!QUOTA_FILE!" >nul 2>&1 && set "QUOTA_LABEL=no storage ceiling, no upload rate  (quota.php present; it also holds the size caps and the write rate)"
-)
+call :quota_read
 
 call :selfreg_read
 
@@ -583,6 +639,47 @@ set "SI_VALUE="
 if not exist "!SI_FILE!" goto :eof
 for /f "tokens=2 delims=>," %%a in ('findstr /b /r /c:" *.!SI_KEY!. *=>.*," "!SI_FILE!" 2^>nul') do if not defined SI_VALUE set "SI_VALUE=%%a"
 if defined SI_VALUE set "SI_VALUE=!SI_VALUE: =!"
+goto :eof
+
+REM The two limits of item 7. STORAGE_SET: the ceiling the deployer's accounts.php
+REM sets, its spaces taken out, or empty, and the shipped one applies then; this
+REM script writes it as a number of MB, 500 * 1024 * 1024. QUOTA_MOVED: set while
+REM quota.php holds a ceiling of its own, which nothing reads any more.
+:quota_read
+set "SI_KEY=storage_bytes"
+set "SI_FILE=!SETTINGS_FILE!"
+call :setting_in
+set "STORAGE_SET=!SI_VALUE!"
+set "QL_PARTS="
+if not defined SI_VALUE (
+    set "SI_FILE=!SETTINGS_SHIPPED!"
+    call :setting_in
+)
+set "QL_BYTES=!SI_VALUE!"
+if defined QL_BYTES if not "!QL_BYTES!"=="0" (
+    set "QL_PARTS=a storage ceiling"
+    for /f "tokens=1-4 delims=*" %%a in ("!QL_BYTES!") do if "%%b%%c%%d"=="10241024" set "QL_PARTS=%%a MB per user"
+)
+set "QL_UP="
+set "QUOTA_MOVED="
+if exist "!QUOTA_FILE!" (
+    set "SI_FILE=!QUOTA_FILE!"
+    set "SI_KEY=max_uploads"
+    call :setting_in
+    if defined SI_VALUE if not "!SI_VALUE!"=="0" set "QL_UP=!SI_VALUE! uploads per period"
+    set "SI_KEY=max_total_bytes"
+    call :setting_in
+    if defined SI_VALUE if not "!SI_VALUE!"=="0" set "QUOTA_MOVED=1"
+)
+if defined QL_PARTS if defined QL_UP set "QL_PARTS=!QL_PARTS!, "
+set "QL_PARTS=!QL_PARTS!!QL_UP!"
+if defined QL_PARTS (
+    set "QUOTA_LABEL=!QL_PARTS!  (the size caps and the write rate apply too)"
+) else (
+    set "QUOTA_LABEL=no storage ceiling, no upload rate  (the size caps and the write rate apply)"
+)
+if defined OWN_USERS set "QUOTA_LABEL=!QUOTA_LABEL!  (the storage is your own user interface's to say)"
+if defined QUOTA_MOVED set "QUOTA_LABEL=!QUOTA_LABEL!  (quota.php still holds max_total_bytes, which limits nobody: item 7)"
 goto :eof
 
 REM Self-registration as it applies: the deployer's line when it has one, the
@@ -1904,6 +2001,7 @@ echo   Either way, the FIRST account is created from the first-run page
 echo   using the setup key - self-registration never bootstraps an
 echo   install.
 echo.
+call :say_own_users
 
 REM Said before the question where registration is on already, after it where
 REM this turns it on.
@@ -2170,6 +2268,7 @@ echo   survives a browser restart, never this limit.
 echo.
 echo   Currently: !IDLE_LABEL!
 echo.
+call :say_own_users
 set /a IW_SECS=IDLE_EFFECTIVE * 60
 call :idle_words
 

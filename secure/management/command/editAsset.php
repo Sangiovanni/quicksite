@@ -247,6 +247,8 @@ $configLock = null;
 
 // 1. Rename file if requested
 if ($newFilename !== null) {
+    // Said before it moves: a measure taken meanwhile may see it under neither name.
+    qs_space_writes((string) PROJECT_NAME);
     if (!@rename($sourcePath, $categoryDir . '/' . $newFilename)) {
         ApiResponse::create(500, 'asset.rename_failed')
             ->withMessage('Failed to rename file')

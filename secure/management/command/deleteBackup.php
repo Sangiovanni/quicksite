@@ -17,7 +17,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree, getDirectorySize
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -80,9 +80,9 @@ function __command_deleteBackup(array $params = [], array $urlParams = []): ApiR
     $backupSize = getDirectorySize($backupPath);
 
     $removed = qs_delete_tree($backupPath)['ok'];
-    // The space it took no longer counts: the overview and the storage quota
-    // measure the project again at once.
-    qs_invalidate_space_cache($projectName);
+    // The space it took no longer counts: the project is measured again as the
+    // request ends, for the overview and the storage question.
+    qs_space_changed($projectName);
     if (!$removed) {
         return ApiResponse::create(500, 'backup.delete_failed')
             ->withMessage('Failed to delete backup directory');

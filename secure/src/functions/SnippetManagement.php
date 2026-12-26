@@ -118,12 +118,17 @@ function getPersonalSnippetsPath(?string $userId = null): ?string {
  */
 function qs_personal_snippets_refusal(): ?ApiResponse {
     $path = getPersonalSnippetsPath();
-    if ($path === null) {
+    if ($path === null || qs_personal_snippets_open($path)) {
         return null;
     }
     require_once __DIR__ . '/dataFolders.php';
-    $open = qs_data_folder_is_open(substr($path, strlen(SECURE_FOLDER_PATH) + 1), false) && (!is_dir($path) || is_readable($path));
-    return $open ? null : qs_data_folders_refusal(['snippets/custom']);
+    return qs_data_folders_refusal(['snippets/custom']);
+}
+
+/** Whether a person's own snippets can be searched, their folder's path given: one that is not there yet can, while the folder above it is open. */
+function qs_personal_snippets_open(string $path): bool {
+    require_once __DIR__ . '/dataFolders.php';
+    return qs_data_folder_is_open(substr($path, strlen(SECURE_FOLDER_PATH) + 1), false) && (!is_dir($path) || is_readable($path));
 }
 
 /**
@@ -480,7 +485,7 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
     $filePath = $categoryPath . '/' . $snippetId . '.json';
 
     // The size check (qs_small_write_guard): the snippet cap, and growth while
-    // the owner — the caller, for a personal snippet — is over quota. A refusal
+    // whoever is charged — the caller, for a personal snippet — is over their total. A refusal
     // is answered by the command (qs_small_write_refused).
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE;
     require_once __DIR__ . '/quota.php';
@@ -525,6 +530,11 @@ function deleteProjectSnippet(string $snippetId, string $projectName): array {
     
     if (!unlink($filePath)) {
         return ['success' => false, 'error' => 'Failed to delete snippet file', 'source' => $snippet['source'] ?? 'project'];
+    }
+    if (($snippet['source'] ?? null) === 'personal') {
+        // What the person holds outside every project is told as the request ends.
+        require_once __DIR__ . '/spaceUsage.php';
+        qs_space_person_changed((string) qs_caller_id());
     }
     
     return ['success' => true, 'error' => null, 'source' => $snippet['source'] ?? 'project'];

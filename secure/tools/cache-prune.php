@@ -143,6 +143,9 @@ if (($dir = cp_store($report, 'cache/space')) !== null) {
             if ($state === 'expired') {
                 return [true, 'past its expiry'];
             }
+            if ($state === 'none') {
+                return [false, 'no measure in it for now'];
+            }
             return $state === 'fresh' ? [false, 'not expired'] : null;
         }, $dryRun));
     }

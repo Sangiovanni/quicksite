@@ -50,6 +50,11 @@ foreach ($iterator as $file) {
     $folderSize += $file->getSize();
 }
 
+// What goes no longer counts, all of the build or a part of it: the project is
+// measured again as the request ends.
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php';
+qs_space_changed((string) PROJECT_NAME);
+
 if (!deleteDirectory($buildFolder) || is_dir($buildFolder)) {
     ApiResponse::create(500, 'server.file_delete_failed')
         ->withMessage('Failed to delete the build')

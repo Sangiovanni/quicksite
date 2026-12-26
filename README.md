@@ -153,7 +153,7 @@ re-run, so changing one setting later never means answering the others again:
 | **4** | Switch environment | `production` (default) or `development` — see below |
 | **5** | Self-registration on / off | may visitors create their own accounts at `/admin/register`? Default off |
 | **6** | Show my setup key | reads the first-run credential off disk once it exists |
-| **7** | Storage quotas | per-account ceilings on total size and upload rate. Leave both blank for none, which is the default. The size cap on each kind of file, the write rate (1,000 commands an hour per account) and the number of answers a project's pages keep from the APIs they read (2,000) apply either way, at the defaults `quota.php.example` documents |
+| **7** | Storage quotas | per-account ceilings on total size and upload rate, each asked alone: Enter keeps what is set, and `0` is no limit, which is the default. The total is written in `secure/user/settings/accounts.php` (`storage_bytes`), the upload rate in `quota.php`. Where a user interface of your own is in place (`secure/user/implementation.php`), the total is its to decide, and the item says so. A `max_total_bytes` in `quota.php` limits nobody, and the menu says so while there is one. The size cap on each kind of file, the write rate (1,000 commands an hour per account) and the number of answers a project's pages keep from the APIs they read (2,000) apply either way, at the defaults `quota.php.example` documents |
 | **8** | Command console on / off | should the panel offer the raw command runner at `/admin/command`? **Default on.** Turning it off removes reach and discoverability, not access — every command stays reachable at `/management/` to whoever may run it, and the command history stays either way |
 | **9** | Default language for new projects | the language a new project starts in when nobody chooses one: the New Project dialog preselects it, and an imported archive that names none gets it. A code from the installation's language list; default `en` |
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
@@ -182,7 +182,7 @@ see *Create your first account* below for the order.
 
 Items 1–3 update `init.php` constants and the `.htaccess` routing; item 3 also
 writes the nginx routes again when setup installed them (item 12), since they
-carry the URL space. Item 4 writes `environment.php`, and items 5 and 10 edit
+carry the URL space. Item 4 writes `environment.php`, and items 5 and 10, and item 7 for the total size, edit
 the account settings, `secure/user/settings/accounts.php`. Items 7 to 9 and 11 write a config file only when you ask for something
 other than the default — accept the default and the file stays absent, which is
 already what it means, so an install that never opted out never looks as though
@@ -657,7 +657,7 @@ Setup item 14 writes it when you give it your names, and `none` there removes it
 Nor are the two files that settle accounts and roles: with none, the shipped
 settings apply. Write one to change something, with only the keys you change:
 
-- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits, the search for somebody by their name; setup items 5 and 10 write it too.
+- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits, the search for somebody by their name, how much one person may keep on the disk; setup items 5, 7 and 10 write it too.
 - `secure/user/settings/roles.php` — what a role may run, by category of commands: each role you name there, with its whole list. `secure/user-examples/settings/roles.php.example` lists what each role grants as shipped, and says how to change it.
 
 ## Keeping QuickSite up to date

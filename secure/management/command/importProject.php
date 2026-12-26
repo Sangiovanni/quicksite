@@ -30,6 +30,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/filePolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/uploadLimits.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 // The keys an import takes from config.json (security: an allowlist) are
 // QS_PROJECT_SETTING_KEYS — the list exportProject exports — and each value is
@@ -63,8 +64,10 @@ const IMPORT_ALIAS_WAY_OUT = 'Delete it in the project it comes from (deleteAlia
 function __command_importProject(array $params = [], array $urlParams = []): ApiResponse {
     
     require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
+    // The upload's place in the caller's window is taken here, and given back as the
+    // request ends unless the import is made (qs_quota_upload_keep(), below).
     $quotaUserId = (string) qs_caller_id();
-    $rateWait = qs_quota_rate_wait($quotaUserId);
+    $rateWait = qs_quota_upload_admit($quotaUserId);
     if ($rateWait > 0) {
         return ApiResponse::create(429, 'quota.rate_limited')
             ->withMessage(qs_quota_rate_message($rateWait))
@@ -168,12 +171,10 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
     // disk, and checkArchiveLimits has just walked the central directory to
     // compute it — so this costs nothing beyond the comparison. Checked before
     // the project directory is created, so a refusal leaves nothing behind.
-    $quotaBreach = qs_quota_check_storage($quotaUserId, $archiveBytes);
-    if ($quotaBreach !== null) {
+    $refusal = qs_storage_refusal(null, $archiveBytes);
+    if ($refusal !== null) {
         $zip->close();
-        return ApiResponse::create(507, 'quota.storage_exceeded')
-            ->withMessage($quotaBreach['message'])
-            ->withData($quotaBreach['data']);
+        return $refusal;
     }
 
     // Find project folder in ZIP
@@ -376,6 +377,10 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             qs_delete_tree_rollback($projectPath, 'importProject');
         }
     );
+    // Its size is told once the request ends; a measure left under the same id is not this project's.
+    qs_space_changed($projectName);
+    // The import is on disk, so it counts in the caller's window, whatever comes after.
+    qs_quota_upload_keep();
     // The words that were none (a yes, a no, a null), each by its language and its key: an answer without the field left none out.
     $wordsLeftOut = $stats['words_left_out'] ?? [];
     if ($wordsLeftOut !== []) {
@@ -389,11 +394,6 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
         $result['switched_to'] = true;
     }
     $result['owner_user_id'] = $importerId;
-
-    // Per-user resource limits — the import is on disk, so it counts. The new
-    // project has no cached measurement to drop (it did not exist a moment
-    // ago), which is why only the rate counter moves here.
-    qs_quota_record_upload($quotaUserId);
 
     return ApiResponse::create(201, 'resource.imported')
         ->withMessage("Project '$projectDisplayName #$projectName' imported successfully (secure rebuild)"
@@ -410,7 +410,7 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
  * @param int|null $totalBytes OUT: uncompressed total of every entry, set only
  *                             when the archive passes. The walk needed to reach
  *                             that number is the walk this function already
- *                             does, so the per-user quota check reuses it
+ *                             does, so the storage question reuses it
  *                             rather than opening the central directory twice.
  * @return array{message:string, data:array}|null Null when the archive is within limits
  */

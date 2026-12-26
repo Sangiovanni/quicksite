@@ -24,7 +24,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_fo
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree, getDirectorySize, qs_tree_measure
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
@@ -74,21 +74,16 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // made. Chosen now, so the quota is checked against what the backup removes.
     $toPrune = qs_backup_prune_plan($backupsDir, $maxBackups);
 
-    // The storage quota, before anything is written: what the backup copies, less
-    // the older backups it removes, charged to the project's owner.
-    if (qs_quota_storage_limited()) {
-        $callerId = (string) qs_caller_id();
+    // The storage question, before anything is written: what the backup copies, less
+    // the older backups it removes. The sizes are only worth a walk while it is asked.
+    if (qs_storage_kept()) {
         $freed = 0;
         foreach ($toPrune as $old) {
             $freed += getDirectorySize($backupsDir . '/' . $old);
         }
-        $breach = qs_quota_check_storage(qs_quota_storage_owner($projectName, $callerId),
-            qs_backup_measure($projectPath), $callerId,
-            ['project' => $projectName, 'kind' => 'backup', 'freed' => $freed]);
-        if ($breach !== null) {
-            return ApiResponse::create(507, 'quota.storage_exceeded')
-                ->withMessage($breach['message'])
-                ->withData($breach['data']);
+        $refusal = qs_storage_refusal($projectName, qs_backup_measure($projectPath), ['kind' => 'backup', 'freed' => $freed]);
+        if ($refusal !== null) {
+            return $refusal;
         }
     }
 
@@ -111,6 +106,9 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
         $backupPath = $backupsDir . '/' . $backupName;
     }
 
+    // Said before the first byte: a backup cut short is measured too.
+    qs_space_changed($projectName);
+
     // Create backup directory
     if (!mkdir($backupPath, 0755, true)) {
         return ApiResponse::create(500, 'backup.create_failed')
@@ -125,7 +123,6 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // of the project with a partial copy. No older backup is removed for it.
     if ($copy['copied'] === [] || $copy['failed'] !== []) {
         $removal = qs_delete_tree($backupPath);
-        qs_invalidate_space_cache($projectName);
         $closing = 'Nothing was kept and no older backup was removed. The project itself is untouched; '
             . 'fix the cause (most often a file held open by another process, or a permission the web '
             . 'server does not have) and back it up again.'
@@ -163,7 +160,6 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
             $pruneFailed[] = $oldBackup;
         }
     }
-    qs_invalidate_space_cache($projectName);
 
     return ApiResponse::create(200, 'backup.created')
         ->withMessage("Backup created successfully: $backupName"

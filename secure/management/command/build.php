@@ -41,7 +41,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/LockManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/buildSiteRuntime.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_invalidate_space_cache
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 // Get optional parameters for renaming folders in build
@@ -358,9 +358,6 @@ function abort_build(ApiResponse $response) {
         build_unmark_complete($buildFullPath);
         $removed = deleteDirectory($buildFullPath) && !is_dir($buildFullPath);
     }
-    // What the build wrote, and removed, is measured again at the next read.
-    qs_invalidate_space_cache((string) PROJECT_NAME);
-
     // withData() REPLACES; merge so the caller's own diagnosis survives.
     if ($removed === false) {
         // The warning says what is on disk: a manifest that could not be removed either
@@ -380,6 +377,10 @@ function abort_build(ApiResponse $response) {
 
     $response->send();
 }
+
+// Said before the first byte: what the build writes, and removes when it is not kept, is
+// measured as the request ends.
+qs_space_changed((string) PROJECT_NAME);
 
 // Step 1: Create/clear build directory
 if (!file_exists($buildPath)) {
@@ -424,7 +425,8 @@ register_shutdown_function(static function (): void {
         build_unmark_complete($partial);
         deleteDirectory($partial);
     }
-    qs_invalidate_space_cache((string) PROJECT_NAME);
+    // The request's end has measured the project with the partial in it: once more, without.
+    qs_space_changed((string) PROJECT_NAME);
 });
 
 // Create build directory structure using configured names
@@ -1615,19 +1617,11 @@ if ($buildSizeMB > $maxBuildSizeMB) {
     );
 }
 
-// The storage quota, once the build's size is known: charged to the project's
-// owner, and a build that does not fit is removed like any other failed one.
-if (qs_quota_storage_limited()) {
-    $quotaCallerId = (string) qs_caller_id();
-    $quotaBreach = qs_quota_check_storage(qs_quota_storage_owner((string) PROJECT_NAME, $quotaCallerId),
-        $buildSizeBytes, $quotaCallerId, ['project' => (string) PROJECT_NAME, 'kind' => 'build', 'landed' => true]);
-    if ($quotaBreach !== null) {
-        abort_build(
-            ApiResponse::create(507, 'quota.storage_exceeded')
-                ->withMessage($quotaBreach['message'])
-                ->withData($quotaBreach['data'])
-        );
-    }
+// The storage question, once the build is made and its size known: a build that does
+// not fit is removed like any other failed one.
+$storageRefusal = qs_storage_refusal((string) PROJECT_NAME, (int) $buildSizeBytes, ['kind' => 'build', 'landed' => true]);
+if ($storageRefusal !== null) {
+    abort_build($storageRefusal);
 }
 
 // === CAN THIS BUILD SERVE A REQUEST? ===
@@ -1687,7 +1681,6 @@ $GLOBALS['__qs_build_partial'] = null;
 
 // Release lock before sending response
 release_build_lock();
-qs_invalidate_space_cache((string) PROJECT_NAME);
 
 // Count page events compiled
 $pageEventsCount = 0;
