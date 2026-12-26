@@ -58,6 +58,26 @@ serves.** A suite green on only one proves nothing about deployments at the othe
 end of the supported range — beta.10 found a data-destruction bug that was live on
 the floor and invisible on the runtime.
 
+## Copies, test runs and worktrees
+
+A test that copies the project leaves about eleven hundred files behind. Two weeks of
+that once filled a system's temporary folder with 2.6 million files, and its login took
+fifteen minutes. So, for whoever or whatever works here:
+
+- **No worktree, dependency, build, copy or test run in the system's temporary folder,
+  nor in a session's scratch folder.** They go in one place set apart for them, outside
+  the repository, a folder for each piece of work. `CLAUDE.local.md` names it on a given machine.
+- **What is made is recorded:** its path, its owner, its purpose, its state.
+- **A test removes its copies as soon as it passes,** and keeps its results alone. One
+  that fails may keep them until they are read.
+- **Worktrees and package caches are reused where that is safe,** and no more worktrees
+  stand side by side than the work needs. One is removed with `git worktree remove`,
+  never with `--force`: if git refuses, stop and say so.
+- **Remove only the exact paths you made and recorded.** No wildcard, and never through
+  a link or a junction.
+- **A piece of work is done when it is committed, its useful results are saved and its
+  temporary files are gone,** not before.
+
 ## Reference points
 
 - **Key shared file**: `secure/src/functions/utilsManagement.php` — constants and utilities used across 20+ command files.
