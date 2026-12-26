@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace QuickSite\UserExamples;
 
 use QuickSite\Schema;
+use QuickSite\UserAccess;
 use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 
@@ -29,7 +30,7 @@ use QuickSite\UserRequest;
 final class AccountAnswers
 {
     /**
-     * Each operation: the fields it takes, each with its fewest and most characters and whether it is free text (a password), a line (no control character) or a person (a user id as the contract shapes one, the white space typed around it dropped); and whether it answers only someone signed in.
+     * Each operation: the fields it takes, each with its fewest and most characters and whether it is free text (a password), a line (no control character) or a person (a user id as the contract shapes one, the white space typed around it dropped); and whether it answers only someone signed in. One field is a list of projects' ids, and may be left out.
      *
      * A password takes any text up to 4096 characters here: the rules of a
      * password to make are the operation's own, with their own refusals, and
@@ -44,7 +45,7 @@ final class AccountAnswers
         'firstRun' => ['fields' => ['key' => [1, 512, 'line'], 'display_name' => [1, 400, 'line'], 'password' => [1, 4096, 'text']], 'someone' => false],
         'listSessions' => ['fields' => [], 'someone' => true],
         'changePassword' => ['fields' => ['current_password' => [1, 4096, 'text'], 'new_password' => [1, 4096, 'text']], 'someone' => true],
-        'deleteAccount' => ['fields' => ['password' => [1, 4096, 'text'], 'login' => [1, 255, 'line']], 'someone' => true],
+        'deleteAccount' => ['fields' => ['password' => [1, 4096, 'text'], 'login' => [1, 255, 'line'], 'delete_projects' => [0, 0, 'projects']], 'someone' => true],
         'findPeople' => ['fields' => ['display_name' => [1, 400, 'line']], 'someone' => true],
         'listContacts' => ['fields' => [], 'someone' => true],
         'addContact' => ['fields' => ['user_id' => [1, 400, 'person'], 'display_name' => [1, 400, 'line']], 'someone' => true],
@@ -91,7 +92,7 @@ final class AccountAnswers
             'firstRun' => self::made($part->firstRun($taken['key'], $taken['display_name'], $taken['password'], $request), 'account.created'),
             'listSessions' => self::said(200, 'account.sessions', 'The sessions of this account.', ['sessions' => $part->sessions((string) $userId, $request)]),
             'changePassword' => self::passwordChanged($part->changePassword((string) $userId, $taken['current_password'], $taken['new_password'], $request)),
-            'deleteAccount' => self::deleted($part->deleteAccount((string) $userId, $taken['password'], $taken['login'], $request)),
+            'deleteAccount' => self::deleted($part->deleteAccount((string) $userId, $taken['password'], $taken['login'], $request, $taken['delete_projects'])),
             'findPeople' => self::found($part->findPeople((string) $userId, $taken['display_name'])),
             'listContacts' => self::contacts($part->contacts((string) $userId), 'account.contacts', 'The people this account keeps.'),
             'addContact' => self::contactAdded($part->addContact((string) $userId, $taken['user_id'], $taken['display_name'])),
@@ -100,11 +101,11 @@ final class AccountAnswers
     }
 
     /**
-     * Returns the fields an operation takes, as text, with the errors of those that don't fit: one missing, one that is no text, one too short or too long, a line holding a control character, a person's that is no user id, and a field the operation doesn't take.
+     * Returns the fields an operation takes, as text, with the errors of those that don't fit: one missing, one that is no text, one too short or too long, a line holding a control character, a person's that is no user id, and a field the operation doesn't take. A list of projects is taken as a list of text: empty when it is left out, refused when one is no project's id.
      *
      * @param array<string, array{0: int, 1: int, 2: string}> $takes
      * @param array<array-key, mixed> $fields
-     * @return array{0: array<string, string>, 1: list<array{field: string, code: string, message: string}>}
+     * @return array{0: array<string, string|list<string>>, 1: list<array{field: string, code: string, message: string}>}
      */
     private static function fields(array $takes, #[\SensitiveParameter] array $fields): array
     {
@@ -112,6 +113,17 @@ final class AccountAnswers
         $errors = [];
         foreach ($takes as $field => [$fewest, $most, $kind]) {
             $value = $fields[$field] ?? null;
+            if ($kind === 'projects') {
+                $value ??= [];
+                // Texts and nothing else before the shape is asked: an object the client sent is one of PHP's here, which no shape takes.
+                $texts = is_array($value) ? array_filter($value, is_string(...)) : null;
+                if ($texts !== $value || (new Schema(['type' => 'array', 'items' => UserAccess::PROJECT], 'a list of projects'))->check($texts) !== []) {
+                    $errors[] = self::error($field, 'validation.format', 'This field is a list of projects\' ids.');
+                    continue;
+                }
+                $taken[$field] = array_values($value);
+                continue;
+            }
             if ($value === null) {
                 $errors[] = self::error($field, 'validation.required', 'This field is required.');
                 continue;
@@ -201,7 +213,7 @@ final class AccountAnswers
     }
 
     /**
-     * Returns deleteAccount's answer, the cookie cleared; or its refusal.
+     * Returns deleteAccount's answer, the cookie cleared, with the projects deleted with the account when there were some; or its refusal.
      *
      * @param array<string, mixed> $result
      * @return array<string, mixed>
@@ -210,7 +222,7 @@ final class AccountAnswers
     {
         return isset($result['refused'])
             ? self::refused($result, 'The password or the username is wrong.')
-            : self::said(200, 'account.deleted', 'The account is deleted.', cookies: $result['cookies']);
+            : self::said(200, 'account.deleted', 'The account is deleted.', array_intersect_key($result, ['deleted_projects' => 1]), cookies: $result['cookies']);
     }
 
     /**
@@ -275,6 +287,8 @@ final class AccountAnswers
             'first_run_over' => [409, 'account.first_run_over', 'The first account already exists.'],
             'managed_elsewhere' => [403, 'account.managed_elsewhere', 'This account has no password here.'],
             'sole_owner' => [409, 'account.sole_owner', 'This account still owns projects: transfer or delete them first.'],
+            'projects_changed' => [409, 'account.projects_changed', 'This account\'s projects are not the ones sent: nothing was deleted. Read them again first.'],
+            'project_busy' => [409, 'account.project_busy', 'A project is in use: one of its files is held open. Nothing was deleted. Try again in a moment.'],
             'detach_failed' => [500, 'account.detach_failed', 'The account could not be taken out of a project, and is not deleted. It may already have left other projects.'],
         };
         $errors = match ($result['refused']) {
@@ -282,6 +296,13 @@ final class AccountAnswers
             'contact_self' => [self::error('user_id', 'validation.self', 'Nobody is their own contact.')],
             default => [],
         };
+        // What did happen is said in words too, for whoever reads no data.
+        if (isset($detail['set_aside'])) {
+            $message = 'The deletion stopped, and the account is not deleted. The projects named in set_aside could not be put back under their names: they are whole, and out of reach until whoever runs the server renames them, as PHP\'s error log says.';
+        }
+        if (isset($detail['deleted_projects'])) {
+            $message .= ' The projects named in deleted_projects are deleted.';
+        }
         return self::said($status, $code, $message, $detail, $errors, retryAfter: isset($detail['retry_after']) ? (int) $detail['retry_after'] : null);
     }
 

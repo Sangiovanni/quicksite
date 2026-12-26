@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace QuickSite\UserExamples;
 
+use Closure;
 use QuickSite\UserAccess;
 use QuickSite\UserAccounts;
 use QuickSite\UserCapabilities;
@@ -30,11 +31,13 @@ use QuickSite\UserStorage;
  * Where a part needs another, or the installation, it is given a function
  * for it here and nothing else crosses: both write their events in the
  * installation's journal; accounts and sessions asks roles and memberships what
- * blocks an account's deletion and has it take the person out of every
- * project; roles and memberships asks accounts and sessions whether a user id
- * is an account's and what the accounts' names are, and the engine a project's
- * name; accounts and sessions tells the engine of a person whose account is
- * gone, whose own snippets it then removes; storage asks accounts and sessions
+ * a person owns and whether a roster that names them is in use, and has it
+ * delete those projects with their account and take the person out of every
+ * other; roles and memberships asks accounts and
+ * sessions whether a user id is an account's, to keep one there while a project
+ * is made its own, and what the accounts' names are, and has the engine say a
+ * project's name, whether a person may delete it here, and delete projects; accounts and sessions tells the engine of
+ * a person whose account is gone, and what it kept of theirs goes; storage asks accounts and sessions
  * for the figure its settings give, roles and memberships who owns a project and
  * which ones a person owns, and the engine what each takes on the disk.
  */
@@ -58,14 +61,43 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
             names: fn (array $userIds): array => array_column($this->accounts->describe($userIds), 'display_name', 'user_id'),
             projectName: static function (string $project): string {
                 require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
-                return \qs_project_display_name($project);
+                // One being deleted has its folder set aside, its name in it still.
+                return \qs_project_name($project) ?? \qs_project_name_in(\qs_project_removing_path($project)) ?? $project;
             },
             trail: $trail,
+            whileAccount: fn (string $userId, Closure $work): bool => $this->accounts->whileThere($userId, $work),
+            deleteProjects: static function (array $projects, string $userId, Closure $then): array {
+                require_once dirname(__DIR__, 2) . '/src/functions/projectDeletion.php';
+                $done = \qs_projects_delete($projects, $userId, $then);
+                // One no folder has any more is gone as the others are: it is in the list they were shown.
+                return ['outcome' => $done['outcome'], 'project' => $done['project'], 'aside' => $done['aside'], 'deleted' => array_map(static fn (array $project): array => $project['survived'], $done['deleted'])
+                    + ($done['outcome'] === 'deleted' ? array_fill_keys($done['unknown'], []) : [])];
+            },
+            mayDelete: static function (string $userId, string $project): bool {
+                require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
+                require_once dirname(__DIR__, 2) . '/src/functions/AuthManagement.php';
+                require_once dirname(__DIR__, 2) . '/src/functions/projectIdentity.php';
+                if (!\is_valid_project_name($project)) {
+                    // A roster put there by hand under what the engine takes for no project's id: it would delete none by it.
+                    return false;
+                }
+                // Asked of the implementation this installation runs, as for the command: an entry of a deployer's that hands
+                // everything on to this one may say no where the role says yes. What can't be answered is a no.
+                try {
+                    $question = ['name' => 'deleteProject', 'category' => \getCommandCategory('deleteProject'), 'scope' => 'project', 'grant' => true];
+                    return (\QuickSite\Caller::current()?->people ?? \qs_people())->allowed($userId, $project, [$question]) !== [];
+                } catch (\Throwable $fault) {
+                    error_log('QuickSite: ' . \qs_user_fault_line($fault));
+                    return false;
+                }
+            },
         );
         $this->accounts = new AccountsAndSessions(
             trail: $trail,
             owned: $this->roles->owned(...),
             forget: $this->roles->forget(...),
+            deleteOwned: $this->roles->deleteOwned(...),
+            inUse: $this->roles->inUse(...),
             gone: static function (string $userId): void {
                 require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
                 \qs_person_gone($userId);

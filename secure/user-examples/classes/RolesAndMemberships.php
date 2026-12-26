@@ -30,14 +30,18 @@ use RuntimeException;
  *
  * It is built with the memberships; two functions that tell whether a user id is
  * an account's, one from what the request read already and one read again; one
- * that says the accounts' display names; one that says a project's name,
- * which is the engine's to know; and one that writes in the installation's
- * journal. Building it reads no file.
+ * that keeps an account there while a project is made its own; one that says the
+ * accounts' display names; one that says a project's name and one that deletes
+ * projects, which are the engine's to do; and one that writes in the
+ * installation's journal. Building it reads no file.
  */
 final class RolesAndMemberships implements UserAccess, UserStars, UserPreferences, UserMemberships
 {
     /** The category of the commands that say who waits in a project and answer them, in the roles' files: a role that grants it is told how many wait. */
     private const WHO_WAITS = 'project.members';
+
+    /** The command that deletes a project, with its category in the roles' files: what is asked of this part when nobody else is there to say whether a person may. */
+    private const DELETES = ['deleteProject' => 'project.delete'];
 
     private readonly Memberships $memberships;
 
@@ -50,6 +54,12 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     private readonly Closure $projectName;
 
     private readonly Closure $trail;
+
+    private readonly Closure $whileAccount;
+
+    private readonly Closure $deleteProjects;
+
+    private readonly Closure $mayDelete;
 
     private readonly string $shippedRoles;
 
@@ -68,6 +78,9 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
      * @param string|null $secure the secure folder: the installation's by default
      * @param string|null $shippedRoles the shipped roles file: the example's own by default
      * @param string|null $deployerRoles the deployer's roles file: <secure>/user/settings/roles.php by default
+     * @param (Closure(string, Closure): bool)|null $whileAccount runs a piece of work while an account can't be deleted, and tells whether there was one: by default it only looks first
+     * @param (Closure(list<string>, string, Closure): array{outcome: string, project: string|null, deleted: array<string, list<string>>, aside?: list<string>})|null $deleteProjects deletes projects for a person, calling the piece of work given, with whether every one is gone, once the last is told and before any file goes: `outcome` is deleted, busy or failed, `project` the one that stopped it, `deleted` those that went, each with the files the disk kept, `aside` those that could not be put back under their names. By default it deletes none
+     * @param (Closure(string, string): bool)|null $mayDelete tells whether a person may delete a project, from their user id and its id: what the installation answers for the command, which may be more than this part's own answer, the default
      */
     public function __construct(
         ?Memberships $memberships = null,
@@ -79,6 +92,9 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         ?string $secure = null,
         ?string $shippedRoles = null,
         ?string $deployerRoles = null,
+        ?Closure $whileAccount = null,
+        ?Closure $deleteProjects = null,
+        ?Closure $mayDelete = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
@@ -90,6 +106,15 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         $this->projectName = $projectName ?? static fn (string $project): string => $project;
         $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId): void {
         };
+        $this->whileAccount = $whileAccount ?? function (string $userId, Closure $work): bool {
+            if (!($this->isAccountNow)($userId)) {
+                return false;
+            }
+            $work();
+            return true;
+        };
+        $this->deleteProjects = $deleteProjects ?? static fn (array $projects, string $userId, Closure $then): array => ['outcome' => 'busy', 'project' => $projects[0] ?? null, 'deleted' => []];
+        $this->mayDelete = $mayDelete ?? fn (string $userId, string $project): bool => $this->allowed($userId, $project, self::DELETES) !== [];
         $this->shippedRoles = $shippedRoles ?? dirname(__DIR__) . '/' . Roles::SHIPPED;
         $this->deployerRoles = $deployerRoles ?? $secure . '/user/' . Roles::DEPLOYER;
     }
@@ -160,6 +185,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
             $this->isAccountNow,
             $this->names,
             fn (string $role): bool => $this->roles()->grants($role, self::WHO_WAITS),
+            $this->whileAccount,
             fn (string $action, string $project, string $userId) => ($this->trail)('membership.changed', ['action' => $action, 'project' => $project], $userId),
         ))->answer($name, $fields, $userId, $project);
     }
@@ -188,22 +214,34 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
-     * Makes the roster of a project just created, its creator the owner and the one member; stops the call on a project that has one already.
+     * Makes the roster of a project just created, its creator the owner and the one member; stops the call on a project that has one already, and on one whose creator's account went meanwhile.
      *
-     * @throws RuntimeException when it has one, or it can't be made
+     * The account can't be deleted while it is made: one that is gone would
+     * leave a project nobody owns.
+     *
+     * @throws RuntimeException when it has one, when it can't be made, or when its creator is nobody any more
      */
     public function projectCreated(string $project, string $userId): void
     {
-        $this->memberships->create($project, $userId);
+        if (!($this->whileAccount)($userId, fn () => $this->memberships->create($project, $userId))) {
+            Files::stop('a project was created by a person whose account was deleted meanwhile: nobody would own it, so it is not kept.');
+        }
     }
 
     /**
      * Forgets a project that is gone: its roster, and the project in the file of everybody it concerned, each left a notice but who deleted it.
      *
+     * The notices say its name, which membership('deleteProject') handed over
+     * when somebody deletes it. When nobody recognized does, it is asked for
+     * here: the engine still holds the project's folder then.
+     *
      * @throws RuntimeException when it could not be forgotten: nothing was changed
      */
     public function projectDeleted(string $project): void
     {
+        if (!$this->memberships->isClosing($project)) {
+            $this->memberships->closing($project, ($this->projectName)($project), null);
+        }
         $this->memberships->forget($project);
     }
 
@@ -328,25 +366,129 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
-     * Returns the projects a person owns, each with its id, its name and how many members it has: what blocks the deletion of their account.
+     * Returns the projects a person owns, each with its id and its name, how many members it has, how many people wait in it, and why it can't go with their account, or null when it can: what they are shown before their account is deleted.
      *
      * A project has one owner, and only its owner may transfer or delete it:
      * a project whose owner's account is gone could never be owned or deleted
-     * again. So the person transfers or deletes each first.
+     * again. So each goes before the account, or with it.
      *
-     * @return list<array{project: string, name: string, member_count: int}>
+     * One goes with it only while nobody else is in it (`members`), and while
+     * this person may delete it at all, as the installation answers for the
+     * command (`not_allowed`): the box they tick gives no right. Somebody who
+     * waits, invited or asking to join, is not in it.
+     *
+     * Every roster is read, whatever the person's own file says, and read as
+     * it stands: a change of one still being made is not waited for, so that
+     * whoever holds the accounts' lock may ask.
+     *
+     * @return list<array{project: string, name: string, member_count: int, waiting_count: int, blocked: string|null}>
      * @throws RuntimeException when their file or one of these rosters is wrong or can't be read
      */
     public function owned(string $userId): array
     {
+        // As they are now, whatever the request read before.
+        $this->memberships->reset();
+        $theirs = $this->memberships->namedNow($userId);
+        $owners = $this->memberships->ownedNow($userId);
         $owned = [];
-        foreach ($this->memberships->belongsTo($userId) as $project) {
+        // In the order of their own list, then what it lacks.
+        foreach ([...array_intersect($theirs, $owners), ...array_diff($owners, $theirs)] as $project) {
             $roster = $this->memberships->roster($project);
-            if (($roster['owner'] ?? null) === $userId) {
-                $owned[] = ['project' => $project, 'name' => ($this->projectName)($project), 'member_count' => count($roster['members'])];
-            }
+            $owned[] = [
+                'project' => $project,
+                'name' => ($this->projectName)($project),
+                'member_count' => count($roster['members']),
+                'waiting_count' => count($roster['invitations'] ?? []),
+                'blocked' => count($roster['members']) > 1 ? 'members' : (($this->mayDelete)($userId, $project) ? null : 'not_allowed'),
+            ];
         }
         return $owned;
+    }
+
+    /**
+     * Makes ready what the end of a person's account asks of the rosters, before the accounts' lock is taken: what a change cut short left about them is finished, and each roster that names them is waited for. Returns the first project whose roster is in use still, or null.
+     *
+     * @throws RuntimeException when their file is wrong or can't be read
+     */
+    public function inUse(string $userId): ?string
+    {
+        $this->memberships->reset();
+        return $this->memberships->inUse($userId);
+    }
+
+    /**
+     * Deletes every project a person owns, for the deletion of their account: only while these are the ones they were shown, with nobody else in any.
+     *
+     * The caller holds the accounts' lock, so that they are given no other
+     * project meanwhile. The rosters of these are locked, all at once, before
+     * that is looked at, and until each project is gone: nobody comes into one
+     * between the look and the end. `$then` is what follows, the end of the
+     * account when it receives true, when every project is gone; it is called
+     * once no roster is held any more, and before the projects' files go, which
+     * may take a while.
+     *
+     * `outcome` says what came of it. `deleted`: they are gone, and `$then`
+     * was called. `changed`: they are not the ones shown, and nothing was
+     * deleted. `busy`: a file or a roster is in use, `project` naming it, and
+     * nothing was deleted. `failed`: it stopped, `deleted` holding those that
+     * went before, none as a rule. `aside` holds those that could not be put
+     * back under their names when it stopped: whole, and out of reach.
+     *
+     * @param list<string> $shown the projects' ids, as the person was shown them
+     * @param Closure(bool): void $then
+     * @return array{outcome: string, project: string|null, deleted: list<array{project: string, name: string, survived?: list<string>}>, aside: list<array{project: string, name: string}>}
+     * @throws RuntimeException when their own file is wrong or can't be read
+     */
+    public function deleteOwned(string $userId, array $shown, Closure $then): array
+    {
+        $stopped = static fn (string $outcome, ?string $project = null): array => ['outcome' => $outcome, 'project' => $project, 'deleted' => [], 'aside' => []];
+        sort($shown, SORT_STRING);
+        $at = null;
+        $release = static function (): void {
+        };
+        try {
+            $owned = $this->owned($userId);
+            // Whatever of theirs the end of the account has to read is read first, their place in other people's projects too: what is
+            // wrong stops it here, before anything is deleted.
+            foreach ($this->memberships->namedNow($userId) as $project) {
+                $this->memberships->roster($project);
+            }
+            $names = array_column($owned, 'name', 'project');
+            $ids = array_map(strval(...), array_keys($names));
+            sort($ids, SORT_STRING);
+            if ($ids !== $shown || array_filter(array_column($owned, 'blocked')) !== []) {
+                // No roster is locked for a list that is already another one.
+                return $stopped('changed');
+            }
+            $release = $this->memberships->hold($shown, $at);
+            // From here on none of them changes. A project they own besides is one they were not shown.
+            if ($this->memberships->ownedNow($userId) !== $shown) {
+                return $stopped('changed');
+            }
+            foreach ($shown as $project) {
+                if (count($this->memberships->roster($project)['members']) > 1 || !($this->mayDelete)($userId, $project)) {
+                    return $stopped('changed');
+                }
+            }
+            $went = ($this->deleteProjects)($shown, $userId, static function (bool $all) use ($release, $then): void {
+                $release();
+                $then($all);
+            });
+        } catch (MembershipsFault $fault) {
+            return match ($fault->kind) {
+                MembershipsFault::MISSING => $stopped('changed'),
+                MembershipsFault::LOCK => $stopped('busy', $at),
+                default => $stopped('failed'),
+            };
+        } finally {
+            $release();
+        }
+        $deleted = [];
+        foreach ($went['deleted'] as $project => $survived) {
+            $deleted[] = ['project' => $project, 'name' => $names[$project] ?? $project] + ($survived === [] ? [] : ['survived' => $survived]);
+        }
+        $aside = array_map(static fn (string $project): array => ['project' => $project, 'name' => $names[$project] ?? $project], $went['aside'] ?? []);
+        return ['outcome' => $went['outcome'], 'project' => $went['project'], 'deleted' => $deleted, 'aside' => $aside];
     }
 
     /**
@@ -362,13 +504,14 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
      * there: an account half taken out is worse than a deletion refused and
      * tried again. One that is wrong and is not theirs doesn't.
      *
-     * Once the account is gone, each roster is looked at under its lock: a
+     * Once the account is gone, what a change left unfinished about them is
+     * finished first, then each roster is looked at under its lock: a
      * change that found the account just before it went is waited for, and
      * what it wrote goes too; a later one finds no account. Nothing stops
      * that pass. PHP's error log names a project whose roster could not be
-     * changed, and one handed to the person in that same moment, which keeps
-     * an owner who is nobody: a roster has one owner, and who else it should
-     * be is not this function's to say.
+     * changed, and one that names the person its owner still, which only an
+     * account taken out of the accounts' file by hand leaves: a roster has one
+     * owner, and who else it should be is not this function's to say.
      *
      * @param bool $gone whether their account is gone already
      * @return array{failure: string|null, memberships: int, invitations: int}
@@ -380,7 +523,11 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
         $memberships = 0;
         $invitations = 0;
         $this->memberships->reset();
-        $theirs = $this->memberships->person($userId)['projects'];
+        if ($gone) {
+            // A project somebody else is deleting has no roster to look at any more, and its change is about to tell them: it is waited for.
+            $this->memberships->person($userId);
+        }
+        $theirs = $this->memberships->namedNow($userId);
         foreach ($this->memberships->projects() as $project) {
             try {
                 if (!$gone) {
@@ -398,7 +545,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
                     return [$went === [0, 0] ? null : $roster, [], $went];
                 });
             } catch (MembershipsFault $fault) {
-                if ($fault->kind === MembershipsFault::MISSING || ($fault->kind === MembershipsFault::WRONG && !isset($theirs[$project]))) {
+                if ($fault->kind === MembershipsFault::MISSING || ($fault->kind === MembershipsFault::WRONG && !in_array($project, $theirs, true))) {
                     continue;
                 }
                 $failure ??= $fault->kind;
@@ -410,7 +557,7 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
                 return ['failure' => $failure, 'memberships' => $memberships, 'invitations' => $invitations];
             }
             if ($went === null) {
-                Files::say('the project ' . $project . ' was handed to a person as their account was deleted: its owner is nobody now. Name another of its members the owner, by hand, in its roster.');
+                Files::say('the project ' . $project . ' names as its owner a person whose account is gone. Name another of its members the owner, by hand, in its roster.');
                 continue;
             }
             $memberships += $went[0];

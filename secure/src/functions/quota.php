@@ -930,8 +930,8 @@ function qs_small_write_rollback(array $journal): void
 // Rates — the upload rate and the write rate share ONE store and ONE window
 // rule. The store is a small file per account, under a lock with temp/rename
 // discipline, named by sha256 of the user id (the raw id never appears on disk):
-// one account never waits on another's lock, and a deleted account leaves one
-// stale file of a few bytes. Kept apart from the sign-in throttle (the user
+// one account never waits on another's lock, and a person deleted takes theirs
+// with them (qs_person_gone()). Kept apart from the sign-in throttle (the user
 // interface's) because it is a resource control, not an auth one, and its knobs
 // live in quota.php.
 //
@@ -1025,6 +1025,48 @@ function qs_rate_store_mutate(string $userId, callable $fn)
         }
         return $result;
     } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+/** The names in the rate store that are one account's: its file, its lock, and what a writer that was stopped left half written. Null when the store cannot be looked at. */
+function qs_rate_store_names(string $userId): ?array
+{
+    require_once __DIR__ . '/dataFolders.php';
+    $dir = qs_rate_store_dir();
+    if (!qs_data_folder_is_open('cache/rate', false)) {
+        return null;
+    }
+    $names = is_dir($dir) ? @scandir($dir) : [];
+    $file = qs_quota_user_key($userId) . '.json';
+    return $names === false ? null : array_values(array_filter($names, static fn (string $name): bool => str_starts_with($name, $file)));
+}
+
+/**
+ * Take a person's rates away, once they are gone: their file, then its lock, held
+ * meanwhile, as the operator's `cache-prune` does. A writer that waited for that
+ * lock opens another (qs_rate_store_mutate()), so what a request of theirs still
+ * under way counts after this is there again: counters, which `cache-prune` takes
+ * once their windows are over.
+ */
+function qs_rate_store_forget(string $userId): void
+{
+    if (!qs_rate_store_names($userId)) {
+        return;
+    }
+    $path = qs_rate_store_dir() . '/' . qs_quota_user_key($userId) . '.json';
+    $lock = @fopen($path . '.lock', 'c');
+    if ($lock !== false) {
+        flock($lock, LOCK_EX);
+    }
+    foreach (qs_rate_store_names($userId) ?? [] as $name) {
+        if ($name !== basename($path) . '.lock') {
+            @unlink(qs_rate_store_dir() . '/' . $name);
+        }
+    }
+    @unlink($path . '.lock');
+    if ($lock !== false) {
         flock($lock, LOCK_UN);
         fclose($lock);
     }

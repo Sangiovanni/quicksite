@@ -16,7 +16,11 @@
  *                         and Sign out everywhere (signOutEverywhere), which ends
  *                         every session including this one
  *   delete the account  — irreversible, behind the current password AND the
- *                         username, typed and checked by the door (deleteAccount)
+ *                         username, typed and checked by the door (deleteAccount).
+ *                         Who owns projects is refused first, and shown them:
+ *                         those nobody else is in, which one box, never ticked
+ *                         by the page, agrees to delete with the account; and
+ *                         those to settle first, with the way to their members
  *
  * The page does not know in advance the password's bounds, or whether the account
  * has a password of its own: the door's refusal says each, in the panel's words
@@ -54,7 +58,7 @@ $__offersDelete         = qs_user_offered('deleteAccount');
 ?>
 
 <script>
-window.QS_ACCOUNT_CONFIG = <?= qs_inline_script_json(['loginUrl' => $router->url('login')]) ?>;
+window.QS_ACCOUNT_CONFIG = <?= qs_inline_script_json(['loginUrl' => $router->url('login'), 'membersUrl' => $router->url('members')]) ?>;
 </script>
 <?= __adminWords(['account.password', 'account.sessions', 'account.delete']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/account.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/account.js') ?>"></script>
@@ -148,9 +152,10 @@ window.QS_ACCOUNT_CONFIG = <?= qs_inline_script_json(['loginUrl' => $router->url
 <?php endif; ?>
 
 <?php if ($__offersDelete): ?>
-<!-- Delete account — irreversible. The deletion refuses while you are the
-     sole owner of any project (that would leave it unownable AND undeletable
-     forever); the refusal names them and account.js lists them here. -->
+<!-- Delete account — irreversible. The deletion refuses while you own a
+     project, which would be left to nobody. The refusal names them, and
+     account.js lists them here: those that may go with the account, under one
+     box to tick, and those where other people are, to be settled first. -->
 <section class="admin-section" id="account-delete-section">
     <h2 class="admin-section__title"><?= adminEscape(__admin('account.delete.title')) ?></h2>
     <div class="admin-card account-danger-zone">
@@ -168,7 +173,7 @@ window.QS_ACCOUNT_CONFIG = <?= qs_inline_script_json(['loginUrl' => $router->url
                     <input type="text" id="account-delete-typed" class="admin-input" autocomplete="off" autocapitalize="none" spellcheck="false">
                 </div>
             </div>
-            <div id="account-delete-blockers"></div>
+            <div id="account-delete-blockers" class="account-delete-projects" tabindex="-1"></div>
             <button type="button" id="btn-delete-account" class="admin-btn admin-btn--danger"><?= adminEscape(__admin('account.delete.submit')) ?></button>
         </div>
     </div>

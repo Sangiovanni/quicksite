@@ -47,8 +47,8 @@ const QS_PROJECT_NAME_FILE = 'config/project.json';
 const QS_PROJECT_NAME_MAX = 60;
 
 /**
- * What the folder of a project being deleted is renamed to, before its id: deleteProject hides it, tells the
- * user interface, then removes it. No id starts with a dot, so nothing reaches a hidden folder: no address, no
+ * What the folder of a project being deleted is renamed to, before its id: qs_projects_delete() hides it, tells the
+ * user interface, then removes it (projectDeletion.php). No id starts with a dot, so nothing reaches a hidden folder: no address, no
  * command, no list of projects.
  */
 const QS_PROJECT_REMOVING_PREFIX = '.removing-';

@@ -67,35 +67,123 @@
         });
     }
 
-    /** One project standing between the caller and deleting their account. */
-    function _renderBlockerRow(project) {
-        var count = (typeof project.member_count === 'number')
-            ? QSPanelWords.count('account.delete.membersCount', project.member_count)
-            : null;
+    // ============================================================
+    // The projects a deletion meets
+    // ============================================================
+
+    /** The ids under the box, and the box itself, while the page shows them: what the person saw, and whether they agreed. */
+    var offered = { ids: [], names: [], box: null };
+
+    /** One project of a list: its name and id, then what is said of it, then a control when there is one. */
+    function _renderProjectRow(project, said, control) {
         return el('li', { class: 'account-blocker' }, [
             el('strong', { text: window.QuickSiteAdmin.projectLabel(project.project || '?', project.name) }),
-            count ? el('span', { class: 'admin-hint', text: count }) : null,
+            said ? el('span', { class: 'admin-hint', text: said }) : null,
+            control || null,
         ]);
     }
 
-    /** The whole "you still own these" panel, or nothing when there are none. */
-    function _renderBlockers(projects) {
-        var list = el('ul', { class: 'account-blocker-list' });
-        projects.forEach(function (p) { list.appendChild(_renderBlockerRow(p)); });
+    function _renderProjectList(rows) {
+        return el('ul', { class: 'account-blocker-list' }, rows);
+    }
+
+    /** The way to a project's Members page: it shows the edited project, so this one is selected first, as the builds of My Memberships are. */
+    function _renderMembersButton(project) {
+        var btn = el('button', { type: 'button', class: 'admin-btn admin-btn--ghost', text: QSPanelWords.t('account.delete.openMembers') });
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            window.QuickSiteAdmin.setSelectedProject(project.project).then(function (res) {
+                if (res && res.ok) {
+                    window.location.href = CFG.membersUrl || 'members';
+                    return;
+                }
+                btn.disabled = false;
+                toast(says(res), 'error');
+            });
+        });
+        return btn;
+    }
+
+    /** Whether a project is to be settled because the person may not delete it: nobody else is in it, so its members settle nothing. */
+    function isNotAllowed(project) {
+        return project.reason === 'not_allowed';
+    }
+
+    /** The projects to be settled first, each on its own: where somebody else is, with the way to its members; or one the person may not delete. */
+    function _renderBlocking(projects) {
+        return el('div', { class: 'admin-alert admin-alert--warning' }, [
+            el('strong', { text: QSPanelWords.t('account.delete.settleTitle') }),
+            _renderProjectList(projects.map(function (p) {
+                return isNotAllowed(p) ? _renderProjectRow(p, QSPanelWords.t('account.delete.settleNotAllowed')) : _renderProjectRow(p, membersSaid(p), _renderMembersButton(p));
+            })),
+            projects.every(isNotAllowed) ? null : el('p', { class: 'admin-hint', text: QSPanelWords.t('account.delete.settleHint') }),
+        ]);
+    }
+
+    /** The projects nobody else is in, and the box that agrees to their deletion: never ticked by the page, and not to be ticked while others are to be settled. */
+    function _renderDeletable(projects, locked) {
+        var box = el('input', { type: 'checkbox', class: 'admin-checkbox', id: 'account-delete-projects' });
+        box.disabled = locked;
+        offered = { ids: projects.map(function (p) { return p.project; }), names: projects, box: box };
+        return el('div', { class: 'admin-alert admin-alert--warning' }, [
+            el('strong', { text: QSPanelWords.t('account.delete.aloneTitle') }),
+            _renderProjectList(projects.map(function (p) {
+                return _renderProjectRow(p, p.waiting_count > 0 ? QSPanelWords.count('account.delete.waiting', p.waiting_count) : null);
+            })),
+            el('div', { class: 'admin-checkbox-group' }, [
+                box,
+                el('label', { class: 'admin-checkbox-label', for: 'account-delete-projects', text: QSPanelWords.t('account.delete.aloneBox') }),
+            ]),
+            el('p', { class: 'admin-hint', text: QSPanelWords.t(locked ? 'account.delete.aloneLater' : 'account.delete.aloneHint') }),
+        ]);
+    }
+
+    /** The projects still owned, for a user interface that doesn't say which of them may go with the account. */
+    function _renderOwned(projects) {
         return el('div', { class: 'admin-alert admin-alert--warning' }, [
             el('strong', { text: QSPanelWords.t('account.delete.soleOwnerTitle') }),
-            list,
+            _renderProjectList(projects.map(function (p) { return _renderProjectRow(p, membersSaid(p)); })),
             el('p', { class: 'admin-hint', text: QSPanelWords.t('account.delete.soleOwnerHint') }),
         ]);
     }
 
-    function showBlockers(projects) {
+    /** What a deletion that stopped left done: the projects that went while the account stayed (`part`), or those that could not be put back (`aside`). */
+    function _renderStopped(projects, which) {
+        return el('div', { class: 'admin-alert admin-alert--error' }, [
+            el('strong', { text: QSPanelWords.t('account.delete.' + which + 'Title') }),
+            _renderProjectList(projects.map(function (p) { return _renderProjectRow(p, null); })),
+            el('p', { class: 'admin-hint', text: QSPanelWords.t('account.delete.' + which + 'Hint') }),
+        ]);
+    }
+
+    function membersSaid(project) {
+        return (typeof project.member_count === 'number') ? QSPanelWords.count('account.delete.membersCount', project.member_count) : null;
+    }
+
+    function listOf(data, name) {
+        return Array.isArray(data[name]) ? data[name] : [];
+    }
+
+    /**
+     * Shows what a refusal says of the person's projects, in the place of what was shown before: what is to be settled first, then what may go with
+     * the account. A box ticked before is not ticked again: it agreed to another list. Answers whether anything is shown.
+     */
+    function showProjects(data) {
         var host = document.getElementById('account-delete-blockers');
-        if (!host) return;
+        if (!host) return false;
         clearNode(host);
-        if (projects && projects.length) {
-            host.appendChild(_renderBlockers(projects));
-        }
+        offered = { ids: [], names: [], box: null };
+        var blocking = listOf(data, 'blocking_projects');
+        var deletable = listOf(data, 'deletable_projects');
+        var owned = listOf(data, 'owned_projects');
+        var gone = listOf(data, 'deleted_projects');
+        var aside = listOf(data, 'set_aside');
+        if (aside.length) host.appendChild(_renderStopped(aside, 'aside'));
+        if (gone.length) host.appendChild(_renderStopped(gone, 'part'));
+        if (blocking.length) host.appendChild(_renderBlocking(blocking));
+        if (deletable.length) host.appendChild(_renderDeletable(deletable, blocking.length > 0));
+        if (owned.length && !blocking.length && !deletable.length) host.appendChild(_renderOwned(owned));
+        return host.childNodes.length > 0;
     }
 
     // ============================================================
@@ -281,26 +369,50 @@
                 return;
             }
 
+            // What goes with the account is what the page showed under the box, once it is ticked.
+            var agreed = offered.box && offered.box.checked ? offered : null;
+            var body = [el('p', { text: QSPanelWords.t('account.delete.confirmBody') })];
+            if (agreed) {
+                body.push(el('p', { text: QSPanelWords.t('account.delete.confirmProjects') }));
+                body.push(_renderProjectList(agreed.names.map(function (p) { return _renderProjectRow(p, null); })));
+            }
+            var shown = false;
             ask(
-                QSPanelWords.t('account.delete.confirmTitle'),
-                [el('p', { text: QSPanelWords.t('account.delete.confirmBody') })],
-                QSPanelWords.t('account.delete.submit'), true,
+                QSPanelWords.t('account.delete.confirmTitle'), body, QSPanelWords.t('account.delete.submit'), true,
                 async function () {
-                    var res = await door('deleteAccount', { password: password, login: typed });
+                    var fields = { password: password, login: typed };
+                    if (agreed) fields.delete_projects = agreed.ids;
+                    var res = await door('deleteAccount', fields);
                     if (res && res.ok) {
                         toast(QSPanelWords.t('account.delete.doneMsg'), 'success');
                         toLogin();
                         return true;
                     }
-                    // 409 account.sole_owner names the projects that block the
-                    // deletion — list them instead of leaving the user to guess.
                     var data = (res && res.data && res.data.data) || {};
-                    if (res && res.status === 409 && codeOf(res) === 'account.sole_owner' && Array.isArray(data.owned_projects)) {
-                        showBlockers(data.owned_projects);
+                    // The refusals that say which projects stand in the way, or what was done: the question closes on their lists, which come next.
+                    if (['account.sole_owner', 'account.projects_changed', 'account.detach_failed'].indexOf(codeOf(res)) !== -1 || listOf(data, 'set_aside').length) {
+                        shown = showProjects(data);
+                        if (shown || codeOf(res) === 'account.projects_changed') {
+                            // A project that could not be put back has its own words, in red, on the page: no other sentence beside them.
+                            if (!listOf(data, 'set_aside').length) {
+                                toast(says(res, { 'account.sole_owner': 'account.delete.listed' }), codeOf(res) === 'account.detach_failed' ? 'error' : 'warning');
+                            }
+                            return true;
+                        }
+                    }
+                    if (codeOf(res) === 'account.project_busy' && data.project) {
+                        return { ok: false, message: QSPanelWords.t('account.delete.projectBusy', { name: window.QuickSiteAdmin.projectLabel(data.project, data.name) }) };
                     }
                     return { ok: false, message: says(res, { 'account.password_refused': 'account.delete.wrongCredentials' }) };
                 }
-            );
+            ).then(function () {
+                // The focus goes to the lists, where the next step is, not back to the button.
+                var host = document.getElementById('account-delete-blockers');
+                if (shown && host) {
+                    host.focus({ preventScroll: true });
+                    host.scrollIntoView({ block: 'nearest' });
+                }
+            });
         });
     }
 

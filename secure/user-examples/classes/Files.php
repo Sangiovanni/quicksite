@@ -204,6 +204,22 @@ final class Files
      */
     public static function locked(string $lock, Closure $work): mixed
     {
+        $handle = self::lock($lock);
+        try {
+            return $work();
+        } finally {
+            self::unlock($handle);
+        }
+    }
+
+    /**
+     * Takes the exclusive lock of a lock file, created when missing, and returns what holds it, for unlock(): for work that lets it go before its own end. The end of the request lets it go too.
+     *
+     * @return resource
+     * @throws RuntimeException when it can't be taken in time
+     */
+    public static function lock(string $lock): mixed
+    {
         $handle = @fopen($lock, 'c');
         if ($handle === false) {
             self::stop('the lock ' . self::name($lock) . ' could not be opened.' . self::REPAIR);
@@ -216,12 +232,18 @@ final class Files
             }
             usleep(20000);
         }
-        try {
-            return $work();
-        } finally {
-            flock($handle, LOCK_UN);
-            fclose($handle);
-        }
+        return $handle;
+    }
+
+    /**
+     * Lets a lock go.
+     *
+     * @param resource $handle what lock() returned
+     */
+    public static function unlock(mixed $handle): void
+    {
+        flock($handle, LOCK_UN);
+        fclose($handle);
     }
 
     /**

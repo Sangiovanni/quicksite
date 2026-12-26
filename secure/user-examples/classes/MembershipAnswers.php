@@ -51,6 +51,7 @@ final class MembershipAnswers
      * @param Closure(string): bool $isAccount tells whether a user id is an account's now, read again at each call
      * @param Closure(list<string>): array<array-key, string> $names the display names of the accounts among user ids, by id
      * @param Closure(string): bool $decides tells whether a role grants who waits in a project and what answers them
+     * @param Closure(string, Closure): bool $whileAccount runs a piece of work while an account can't be deleted, from its user id, and tells whether there was one
      * @param Closure(string, string, string): void $record writes in the installation's journal what a person did about their own membership, from what it is, the project and their user id
      */
     public function __construct(
@@ -59,6 +60,7 @@ final class MembershipAnswers
         private readonly Closure $isAccount,
         private readonly Closure $names,
         private readonly Closure $decides,
+        private readonly Closure $whileAccount,
         private readonly Closure $record,
     ) {
     }
@@ -379,10 +381,21 @@ final class MembershipAnswers
         if ($refused !== null) {
             return $refused;
         }
+        $answer = self::said(404, 'user.not_found', 'No account with this user id');
+        ($this->whileAccount)($target, function () use ($target, $kept, $userId, $project, &$answer): void {
+            $answer = $this->handedOver($target, $kept, $userId, $project);
+        });
+        return $answer;
+    }
+
+    /**
+     * Makes a member of a project its owner, and gives the owner until then the role they keep: the answer, or its refusal. The new owner's account can't be deleted meanwhile.
+     *
+     * @return array<string, mixed>
+     */
+    private function handedOver(string $target, string $kept, string $userId, string $project): array
+    {
         return $this->memberships->change($project, function (array $roster) use ($target, $kept, $userId, $project): array {
-            if (!($this->isAccount)($target)) {
-                return self::refused(404, 'user.not_found', 'No account with this user id');
-            }
             if ($roster['owner'] !== $userId || $this->rankedAs($userId, $project, $roster) !== Roles::OWNER) {
                 return self::refused(403, 'authz.insufficient_rank', 'Only the current owner can transfer ownership');
             }

@@ -69,6 +69,9 @@ final class Accounts
 
     private ?Schema $shape = null;
 
+    /** @var resource|null the accounts' lock, while this request holds it for longer than one change (hold()) */
+    private mixed $holding = null;
+
     private function __construct(private readonly string $folder)
     {
     }
@@ -159,9 +162,7 @@ final class Accounts
      */
     public function change(Closure $change): mixed
     {
-        Files::folder(dirname($this->folder));
-        Files::folder($this->folder);
-        return Files::locked($this->folder . '/' . self::LOCK, function () use ($change): mixed {
+        $run = function () use ($change): mixed {
             $this->kept = null;
             $accounts = $this->read();
             [$written, $answer] = $change($accounts);
@@ -176,7 +177,40 @@ final class Accounts
             }
             $this->kept = $accounts;
             return $answer;
-        });
+        };
+        return $this->holding !== null ? $run() : Files::locked($this->lock(), $run);
+    }
+
+    /**
+     * Takes the accounts' lock for a decision made of several steps, and returns what lets it go, which may be called twice. change() knows that this request holds it, and doesn't wait for it.
+     *
+     * Everybody else's change waits meanwhile, up to the time a lock is waited
+     * for: nothing slow is done under it.
+     *
+     * @return Closure(): void
+     * @throws RuntimeException when it can't be taken
+     */
+    public function hold(): Closure
+    {
+        $this->holding = Files::lock($this->lock());
+        $this->kept = null;
+        return function (): void {
+            if ($this->holding !== null) {
+                $handle = $this->holding;
+                $this->holding = null;
+                Files::unlock($handle);
+            }
+        };
+    }
+
+    /**
+     * Returns the lock file, the folder that holds it created when missing.
+     */
+    private function lock(): string
+    {
+        Files::folder(dirname($this->folder));
+        Files::folder($this->folder);
+        return $this->folder . '/' . self::LOCK;
     }
 
     /**

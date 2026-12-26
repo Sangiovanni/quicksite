@@ -78,7 +78,9 @@ interface UserMemberships
      * deleteProject is handed on too, before the project goes, with
      * project_name alone: it is how the implementation learns a name to tell
      * the project's people, and who deletes it. Its answer changes nothing;
-     * projectDeleted() follows.
+     * projectDeleted() follows. When nobody recognized deletes the project (the
+     * implementation itself, for a request it authenticated: UserAccess,
+     * projectDeleted()), it is not handed on: projectDeleted() comes alone.
      *
      * @param array<string, mixed> $fields
      * @return array<string, mixed>

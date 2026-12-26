@@ -33,9 +33,12 @@
  *                    the disk before the crash answer goes out.
  *   qs_user_note()   how the engine tells it what changes no answer, whatever
  *                    comes of it: what a project or a person holds on the disk.
- *   qs_person_gone() how an implementation tells the engine that a person is
- *                    gone, so that what the engine keeps of theirs outside any
- *                    project goes too.
+ *   qs_person_kept(), qs_person_gone()
+ *                    what an implementation that deletes a person asks the
+ *                    engine: what it keeps of theirs outside any project; then,
+ *                    once they are gone, that it goes too, and what is left.
+ *                    Their projects are deleted before, by qs_projects_delete()
+ *                    (projectDeletion.php).
  *   qs_person_names(), qs_person_ref()
  *                    the display names the user interface answers for user
  *                    ids: how a page and an answer name somebody they hold
@@ -319,27 +322,94 @@ if (!function_exists('qs_user_note')) {
     }
 }
 
+/**
+ * What the engine keeps of a person outside any project, by the words
+ * qs_person_kept() and qs_person_gone() answer:
+ *
+ *   snippets  the snippets they saved for themselves
+ *   previews  what opens their projects' previews on the projects' own hosts:
+ *             passes and tickets, each of which ends by itself within the hour
+ *   rates     how many commands and uploads they sent in the current windows
+ *
+ * The words may grow with what QuickSite does: one you do not know is
+ * something kept, as these are.
+ *
+ * Two things stay, are in neither answer, and hold their user id and no name:
+ * the lines of the commands' history, a project's or the installation's, and
+ * those of the security trail, which say what was done and when.
+ */
+const QS_PERSON_KEPT = ['snippets', 'previews', 'rates'];
+
+if (!function_exists('qs_person_kept')) {
+    /**
+     * Returns what the engine keeps of a person outside any project, as words of QS_PERSON_KEPT: none when it keeps nothing. It changes nothing.
+     *
+     * It is the question an implementation asks before it deletes somebody,
+     * and may ask again after. What can't be looked at, in a folder the server
+     * closed, is answered as kept. Of their projects it says nothing: who owns
+     * one is the implementation's to know.
+     *
+     * @return list<string>
+     */
+    function qs_person_kept(string $userId): array
+    {
+        if (!\QuickSite\People::isUserId($userId)) {
+            return [];
+        }
+        require_once __DIR__ . '/SnippetManagement.php';
+        require_once __DIR__ . '/previewPass.php';
+        require_once __DIR__ . '/quota.php';
+        clearstatcache();
+        $snippets = getPersonalSnippetsPath($userId);
+        return array_keys(array_filter([
+            'snippets' => is_dir($snippets) || is_link($snippets) || !qs_personal_snippets_open($snippets),
+            'previews' => qs_passes_kept($userId),
+            'rates' => qs_rate_store_names($userId) !== [],
+        ]));
+    }
+}
+
 if (!function_exists('qs_person_gone')) {
     /**
-     * Removes what the engine itself keeps of a person outside any project, their own snippets: what an implementation of the user interface calls once it has deleted them.
+     * Removes what the engine keeps of a person outside any project, and returns what is left of it, as words of QS_PERSON_KEPT: none when nothing is. It is what an implementation of the user interface calls once it has deleted them.
      *
-     * The snippets' folder is named by the user id, and nothing else finds it
-     * once the person is gone. A project's snippets are the project's, and
-     * stay; a link in the folder is removed, never followed. It never throws:
-     * the person is gone whatever comes of it, and PHP's error log names a
-     * folder that could not be removed, or looked for.
+     * Their projects are deleted before, by qs_projects_delete(): a project's
+     * snippets are the project's, and nothing here looks for one. Each of
+     * these places is found by the user id, and by nothing else once the
+     * person is gone. A link in their snippets' folder is removed, never
+     * followed. What a request of theirs still under way writes after this
+     * stays: a count or a ticket, until its own time is over; a snippet, until
+     * this is called again.
+     *
+     * It never throws, and may be called again: the person is gone whatever
+     * comes of it. PHP's error log names what could not be removed, for
+     * whoever runs the server; the answer names no file.
+     *
+     * @return list<string>
      */
-    function qs_person_gone(string $userId): void
+    function qs_person_gone(string $userId): array
     {
+        if (!\QuickSite\People::isUserId($userId)) {
+            return [];
+        }
         require_once __DIR__ . '/SnippetManagement.php';
         require_once __DIR__ . '/FileSystem.php';
+        require_once __DIR__ . '/previewPass.php';
+        require_once __DIR__ . '/quota.php';
         $folder = getPersonalSnippetsPath($userId);
-        if ($folder === null) {
-            return;
-        }
         if (is_dir($folder) || is_link($folder) ? !qs_delete_tree($folder)['ok'] : !qs_personal_snippets_open($folder)) {
             error_log('QuickSite: a person is gone, and their own snippets could not all be removed: remove ' . $folder . ' by hand.');
         }
+        // Where projects have hosts of their own, a request of theirs under way may be about to make the first pass: the mark that ends them stops it.
+        if (qs_hosts() !== null || qs_passes_kept($userId)) {
+            qs_passes_end($userId);
+        }
+        qs_rate_store_forget($userId);
+        $left = qs_person_kept($userId);
+        if (in_array('rates', $left, true)) {
+            error_log('QuickSite: a person is gone, and the count of what they sent could not be removed from ' . qs_rate_store_dir() . ': the tool cache-prune takes it once its windows are over.');
+        }
+        return $left;
     }
 }
 
@@ -464,11 +534,13 @@ if (!function_exists('qs_user_crash')) {
      * anything. The fault is caught here, not left to PHP, whose own text of
      * an uncaught exception writes a trace that may hold the values of
      * arguments.
+     *
+     * @param bool $said whether the log has the line already, from whoever caught the fault first
      */
-    function qs_user_crash(\Throwable $fault, string $shape): never
+    function qs_user_crash(\Throwable $fault, string $shape, bool $said = false): never
     {
         $line = qs_user_fault_line($fault);
-        error_log('QuickSite: ' . $line);
+        $said || error_log('QuickSite: ' . $line);
         qs_fatal_respond($shape, get_debug_type($fault), $line, $fault->getFile(), $fault->getLine());
         exit;
     }

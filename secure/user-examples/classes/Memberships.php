@@ -47,6 +47,12 @@ use Throwable;
  * change of that roster, or person(), which no reader goes round and which
  * reads the roster itself for what it can't finish.
  *
+ * Locks are taken in one order, so that nobody ever waits for somebody who
+ * waits for them: the accounts' (whoever makes a person the owner of a project
+ * holds it, so that the account can't go meanwhile), then the rosters', then a
+ * person's. Several rosters are held by hold() alone, in the order of their
+ * ids; whoever holds one never asks for person(), which may wait for another.
+ *
  * To repair by hand: correct the roster, then create unfinished/<project's
  * id>.json holding {}. It names nobody, which means everybody: the next
  * request brings every person's file in line with that roster.
@@ -108,6 +114,9 @@ final class Memberships
 
     /** @var array<string, array{name: string, by: string|null}> the projects about to be forgotten, each with its name and who deletes it */
     private array $closing = [];
+
+    /** @var array<string, resource> the locks of the rosters this request holds for longer than one change, by project (hold()) */
+    private array $holding = [];
 
     /**
      * @param string $dataFolder the example's data folder
@@ -242,11 +251,135 @@ final class Memberships
     }
 
     /**
+     * Locks the rosters of several projects at once, for a decision about all of them that a change of one would undo; returns what lets them go, which may be called twice.
+     *
+     * They are locked in the order of their ids. A change of one of them that
+     * this request makes meanwhile, change() or forget(), knows that it is
+     * held and doesn't wait for it; any other request's waits. Nothing is held
+     * when it stops.
+     *
+     * @param list<string> $projects
+     * @param string|null $stopped the project whose roster could not be locked
+     * @return Closure(): void
+     * @throws MembershipsFault when one has no roster, or its lock can't be taken
+     */
+    public function hold(array $projects, ?string &$stopped = null): Closure
+    {
+        $projects = array_values(array_unique($projects));
+        sort($projects, SORT_STRING);
+        $release = function () use ($projects): void {
+            foreach ($projects as $project) {
+                if (isset($this->holding[$project])) {
+                    $handle = $this->holding[$project];
+                    unset($this->holding[$project]);
+                    Files::unlock($handle);
+                    $this->dropLock($project);
+                }
+            }
+        };
+        try {
+            foreach ($projects as $project) {
+                $stopped = $project;
+                if (!self::isProject($project) || !Files::present($this->rosterFile($project))) {
+                    throw new MembershipsFault(MembershipsFault::MISSING, 'the project has no roster.');
+                }
+                try {
+                    $this->holding[$project] = Files::lock($this->rosterLock($project));
+                } catch (RuntimeException $fault) {
+                    throw new MembershipsFault(MembershipsFault::LOCK, $fault->getMessage(), $fault);
+                }
+            }
+        } catch (RuntimeException $fault) {
+            $release();
+            throw $fault;
+        }
+        $stopped = null;
+        return $release;
+    }
+
+    /**
+     * Finishes what a change cut short left about a person, and waits for each roster that names them to be free: returns the first project whose roster is in use still, or null.
+     *
+     * For whoever is about to take them out of every project under a lock
+     * that others wait for: what these would make them wait for is waited for
+     * here, before that lock is taken. No roster is held once it returns. A
+     * roster that is wrong is passed over: it is for whoever reads it to say.
+     *
+     * @throws RuntimeException when their file is wrong or can't be read
+     */
+    public function inUse(string $userId): ?string
+    {
+        $this->person($userId);
+        foreach ($this->projects() as $project) {
+            try {
+                if (in_array($userId, self::idsIn($this->roster($project)), true)) {
+                    $this->hold([$project])();
+                }
+            } catch (MembershipsFault $fault) {
+                if ($fault->kind === MembershipsFault::LOCK) {
+                    return $project;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the ids of the projects a person's own file names at this moment, whatever they are there: read again from the disk, nothing is finished and no lock is waited for.
+     *
+     * @return list<string>
+     * @throws RuntimeException when their file is wrong or can't be read
+     */
+    public function namedNow(string $userId): array
+    {
+        return array_map(strval(...), array_keys(array_filter($this->personNow($userId)['projects'], is_array(...))));
+    }
+
+    /**
+     * Returns the ids of the projects whose roster names a person the owner at this moment, sorted: every roster is read again from the disk, no lock is taken and nothing is finished, so that whoever holds rosters may ask.
+     *
+     * The rosters decide, and not the person's own file, which a repair by
+     * hand may have left without one: a project nobody told them of would keep
+     * an owner who is gone. A roster that is wrong names nobody; when the
+     * person's own file says that they belong to its project, it stops the call.
+     *
+     * @return list<string>
+     * @throws RuntimeException when a roster of theirs is wrong, or can't be read
+     */
+    public function ownedNow(string $userId): array
+    {
+        $theirs = $this->personNow($userId)['projects'];
+        $owned = [];
+        foreach ($this->projects() as $project) {
+            try {
+                if (($this->rosterNow($project)['owner'] ?? null) === $userId) {
+                    $owned[] = $project;
+                }
+            } catch (MembershipsFault $fault) {
+                if (($theirs[$project]['status'] ?? null) === 'member') {
+                    throw $fault;
+                }
+            }
+        }
+        // As hold() orders them.
+        sort($owned, SORT_STRING);
+        return $owned;
+    }
+
+    /**
      * Says the name of a project about to be deleted, and who deletes it, for the notices forget() leaves: the name is not the example's to know, and is gone by then.
      */
     public function closing(string $project, string $name, ?string $userId): void
     {
         $this->closing[$project] = ['name' => $name, 'by' => $userId];
+    }
+
+    /**
+     * Tells whether closing() said who deletes a project, in this request.
+     */
+    public function isClosing(string $project): bool
+    {
+        return isset($this->closing[$project]);
     }
 
     /**
@@ -934,7 +1067,8 @@ final class Memberships
     /**
      * Runs a piece of work with a project's lock held, then removes the lock of a project no file is left for.
      *
-     * Whoever was waiting on a lock removed so finds no roster, and stops.
+     * Whoever was waiting on a lock removed so finds no roster, and stops. A
+     * lock this request holds already (hold()) is neither waited for nor removed.
      *
      * @template T
      * @param Closure(): T $work
@@ -943,13 +1077,23 @@ final class Memberships
      */
     private function held(string $project, Closure $work): mixed
     {
-        $lock = $this->folder . '/rosters/' . $project . '.lock';
+        if (isset($this->holding[$project])) {
+            return $work();
+        }
         try {
-            return $this->locked($lock, $work);
+            return $this->locked($this->rosterLock($project), $work);
         } finally {
-            if (!file_exists($this->rosterFile($project)) && !file_exists($this->unfinishedFile($project))) {
-                @unlink($lock);
-            }
+            $this->dropLock($project);
+        }
+    }
+
+    /**
+     * Removes the lock of a project no file is left for.
+     */
+    private function dropLock(string $project): void
+    {
+        if (!file_exists($this->rosterFile($project)) && !file_exists($this->unfinishedFile($project))) {
+            @unlink($this->rosterLock($project));
         }
     }
 
@@ -1028,6 +1172,11 @@ final class Memberships
     private function rosterFile(string $project): string
     {
         return $this->folder . '/rosters/' . $project . '.json';
+    }
+
+    private function rosterLock(string $project): string
+    {
+        return $this->folder . '/rosters/' . $project . '.lock';
     }
 
     private function unfinishedFile(string $project): string

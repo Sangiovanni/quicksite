@@ -36,8 +36,9 @@ use RuntimeException;
  *
  * What it tells the rest of an installation goes through the functions it
  * is built with, each doing nothing by default: the journal's line of an
- * account's event, what blocks a deletion, what a deleted account leaves
- * behind here and elsewhere, and what runs once an answer is out. A test builds it on throwaway
+ * account's event, the projects a person owns and what deletes them with
+ * their account, what a deleted account leaves behind here and elsewhere, and
+ * what runs once an answer is out. A test builds it on throwaway
  * folders with a clock of its own.
  */
 final class AccountsAndSessions implements UserCapabilities, UserRecognition, UserAccounts
@@ -72,6 +73,10 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly Closure $owned;
 
+    private readonly Closure $deleteOwned;
+
+    private readonly Closure $inUse;
+
     private readonly Closure $forget;
 
     private readonly Closure $gone;
@@ -90,10 +95,12 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(int): int)|null $die draws a number from 1 to the one given: the sweep runs on a 1
      * @param (Closure(int): void)|null $pause waits a number of seconds
      * @param (Closure(string, array<string, mixed>, ?string): void)|null $trail writes an account's event in the installation's journal: its name, its detail, and the account's user id when known
-     * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person alone owns, which block their account's deletion
+     * @param (Closure(string): list<array<string, mixed>>)|null $owned the projects a person owns, which block their account's deletion: `project`, `name`, `member_count`, `waiting_count`, and `blocked`, null for one that may be deleted with it, or why not
      * @param (Closure(string, bool=): array{failure: ?string, memberships: int, invitations: int})|null $forget takes a person out of every project, before their account goes, and with true once it is gone
      * @param (Closure(string): void)|null $gone is told of a person whose account is gone, for what the installation keeps of theirs elsewhere: nothing by default
      * @param (Closure(Closure): void)|null $afterAnswer runs a piece of work once the request's answer is out, or never when the server can't
+     * @param (Closure(string, list<string>, Closure): array{outcome: string, project: string|null, deleted: list<array<string, mixed>>, aside?: list<array<string, mixed>>})|null $deleteOwned deletes all the projects a person owns, while they are the ones named, then runs the piece of work given, with whether every one went (RolesAndMemberships::deleteOwned()): by default it deletes none
+     * @param (Closure(string): (string|null))|null $inUse makes ready, before the accounts' lock is taken, what taking a person out of every project will ask, and returns the first project of theirs that is in use, or null: null by default
      */
     public function __construct(
         ?string $secure = null,
@@ -108,6 +115,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ?Closure $forget = null,
         ?Closure $gone = null,
         ?Closure $afterAnswer = null,
+        ?Closure $deleteOwned = null,
+        ?Closure $inUse = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
@@ -126,6 +135,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->trail = $trail ?? static function (string $event, array $detail, ?string $userId): void {
         };
         $this->owned = $owned ?? static fn (string $userId): array => [];
+        $this->deleteOwned = $deleteOwned ?? static fn (string $userId, array $shown, Closure $then): array => ['outcome' => 'changed', 'project' => null, 'deleted' => []];
+        $this->inUse = $inUse ?? static fn (string $userId): ?string => null;
         $this->forget = $forget ?? static fn (string $userId, bool $gone = false): array => ['failure' => null, 'memberships' => 0, 'invitations' => 0];
         $this->gone = $gone ?? static function (string $userId): void {
         };
@@ -527,22 +538,31 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      *
      * The attempt is counted first, as a password change's. The password
      * and the username are both checked before either decides, and a wrong
-     * one of either is refused alike: the answer never says which. A person
-     * who alone owns a project is refused, with those projects: deleting its
-     * only owner would leave a project nobody can own or delete. Then the
-     * person is taken out of every project, and only once that is done is
-     * the account removed; then once more, for what was written about them
-     * between the two, or is being written by a change that found the
-     * account just before it went: from the account's end on, a change finds
-     * nobody under its id. Then their own list of contacts goes, and their
-     * line in everybody else's; a file that can't be written then is said in
-     * PHP's error log, and the account is deleted all the same. So is what
-     * the installation keeps of the person elsewhere, their own snippets,
-     * told that they are gone.
+     * one of either is refused alike: the answer never says which.
      *
+     * A person who owns projects is refused, with those projects: deleting its
+     * only owner would leave a project nobody can own or delete. The refusal
+     * tells apart those that may be deleted with the account, where nobody
+     * else is, and those to settle first (`sole_owner`). With `$projects`, the
+     * list they were shown and agreed to, the first go with the account, and
+     * only while nothing is left to settle. It proves what they saw, and
+     * decides nothing: the server makes its own list again, and refuses when
+     * it is another one (`projects_changed`), nothing deleted. A project in
+     * use is `project_busy`, nothing deleted either.
+     *
+     * All of it is decided under the accounts' lock: a project made, or handed
+     * to them, meanwhile waits, and finds nobody. The same is looked at once
+     * before that lock is taken, so that most refusals take none, and what a
+     * change cut short left, or a roster in use, is waited for while nobody
+     * waits behind. When a file can't be written
+     * once projects are gone, the account stays and the refusal names them,
+     * `deleted_projects`; and `set_aside`, in the rare case where a project that
+     * was to come back could not.
+     *
+     * @param list<string> $projects the ids of the projects to delete with it, as the person was shown them; none to delete none
      * @return array<string, mixed>
      */
-    public function deleteAccount(string $userId, #[\SensitiveParameter] string $password, string $login, #[\SensitiveParameter] UserRequest $request): array
+    public function deleteAccount(string $userId, #[\SensitiveParameter] string $password, string $login, #[\SensitiveParameter] UserRequest $request, array $projects = []): array
     {
         $account = $this->accounts->find($userId);
         if ($account === null) {
@@ -565,32 +585,179 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             return $admitted['starts'] > 0 ? ['refused' => 'refused', 'detail' => ['retry_after' => $admitted['starts']]] : ['refused' => 'refused'];
         }
         $limit->clear($counted, $admitted['counted']);
-        $owned = ($this->owned)($userId);
-        if ($owned !== []) {
-            return ['refused' => 'sole_owner', 'detail' => ['owned_projects' => $owned]];
+
+        $projects = array_values(array_unique($projects));
+        sort($projects, SORT_STRING);
+        $refusal = $this->looked($userId, $projects);
+        if ($refusal !== null) {
+            return $refusal;
         }
+        // Whoever makes somebody the owner of a project holds this lock (whileThere()): from here to the account's end, nobody can.
+        $release = $this->accounts->hold();
+        try {
+            $answer = $this->deleteWith($userId, $checked, $projects, $release);
+        } finally {
+            $release();
+        }
+        if (isset($answer['refused'])) {
+            return $answer;
+        }
+        try {
+            return ['cookies' => $this->endSession($request)] + $answer;
+        } catch (RuntimeException) {
+            // The account is deleted: a session file that could not be removed names nobody any more.
+            return ['cookies' => [Sessions::cleared(Sessions::cookieName($request->https))]] + $answer;
+        }
+    }
+
+    /**
+     * Looks at a deletion before the accounts' lock is taken: the refusal there would be, or null when everything of theirs is ready for it. It decides nothing else: all of it is looked at again under the lock.
+     *
+     * A list that is another one is for the lock to say: the same deletion sent
+     * twice finds no project left, the first one being at work, and nobody once
+     * it has ended. A project that is not theirs, and in use, is not named:
+     * somebody only proposed in one was told nothing of it.
+     *
+     * @param list<string> $projects the ids sent, sorted, each once
+     * @return array<string, mixed>|null
+     */
+    private function looked(string $userId, array $projects): ?array
+    {
+        $lists = self::projectLists(($this->owned)($userId));
+        $refusal = self::listsRefuse($lists, $projects);
+        if ($refusal !== null) {
+            return $refusal['refused'] === 'projects_changed' ? null : $refusal;
+        }
+        $inUse = ($this->inUse)($userId);
+        return match (true) {
+            $inUse === null => null,
+            in_array($inUse, $projects, true) => self::busy($lists, $inUse),
+            default => ['refused' => 'detach_failed'],
+        };
+    }
+
+    /**
+     * Decides whether an account whose password was just checked goes, with the projects its owner agreed to delete, and deletes them, the accounts' lock held: `deleted_projects` when there were some, or a refusal.
+     *
+     * @param list<string> $projects the ids sent, sorted, each once
+     * @param Closure(): void $release lets the accounts' lock go
+     * @return array<string, mixed>
+     */
+    private function deleteWith(string $userId, #[\SensitiveParameter] string $checked, array $projects, Closure $release): array
+    {
+        if (($this->accounts->find($userId)['password_hash'] ?? null) !== $checked) {
+            // Deleted meanwhile, or its password changed: the one just checked is no longer the account's.
+            return ['refused' => 'refused'];
+        }
+        $lists = self::projectLists(($this->owned)($userId));
+        $refusal = self::listsRefuse($lists, $projects);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if ($projects === []) {
+            return $this->end($userId, $release) ?? [];
+        }
+        $refusal = null;
+        $went = ($this->deleteOwned)($userId, $projects, function (bool $all) use ($userId, $projects, $release, &$refusal): void {
+            try {
+                $refusal = $all ? $this->end($userId, $release, $projects) : null;
+            } catch (RuntimeException) {
+                // Said in PHP's error log. The projects are gone: the answer has to say so.
+                $refusal = ['refused' => 'detach_failed'];
+            } finally {
+                // Whatever came of it: the files go next, and nobody waits for them.
+                $release();
+            }
+        });
+        $gone = ($went['deleted'] === [] ? [] : ['deleted_projects' => $went['deleted']]) + (($went['aside'] ?? []) === [] ? [] : ['set_aside' => $went['aside']]);
+        $refusal = match ($went['outcome']) {
+            'deleted' => $refusal,
+            'changed' => ['refused' => 'projects_changed', 'detail' => self::projectLists(($this->owned)($userId))],
+            'busy' => self::busy($lists, (string) $went['project']),
+            default => ['refused' => 'detach_failed'],
+        };
+        return $refusal === null ? $gone : ['refused' => $refusal['refused'], 'detail' => ($refusal['detail'] ?? []) + $gone];
+    }
+
+    /**
+     * Returns a person's projects as the refusals of a deletion list them: every one they own; those that may be deleted with the account; those to settle first, each with why.
+     *
+     * @param list<array<string, mixed>> $owned
+     * @return array{owned_projects: list<array<string, mixed>>, deletable_projects: list<array<string, mixed>>, blocking_projects: list<array<string, mixed>>}
+     */
+    private static function projectLists(array $owned): array
+    {
+        $lists = ['owned_projects' => [], 'deletable_projects' => [], 'blocking_projects' => []];
+        foreach ($owned as $project) {
+            $row = array_intersect_key($project, ['project' => 1, 'name' => 1, 'member_count' => 1]);
+            $lists['owned_projects'][] = $row;
+            // A list that doesn't say whether a project may go with the account, one of a function written before it did, lets none go.
+            $blocked = array_key_exists('blocked', $project) ? $project['blocked'] : (($project['member_count'] ?? 1) > 1 ? 'members' : 'not_allowed');
+            if ($blocked === null) {
+                $lists['deletable_projects'][] = ['project' => $project['project'], 'name' => $project['name'], 'waiting_count' => $project['waiting_count'] ?? 0];
+            } else {
+                $lists['blocking_projects'][] = $row + ['reason' => $blocked];
+            }
+        }
+        return $lists;
+    }
+
+    /**
+     * Returns the refusal a person's projects make, given the list they agreed to, or null: `projects_changed` when it is not the server's; `sole_owner` while one is to be settled first, or none was agreed to.
+     *
+     * @param array<string, list<array<string, mixed>>> $lists projectLists()
+     * @param list<string> $projects the ids sent, sorted, each once
+     * @return array{refused: string, detail: array<string, mixed>}|null
+     */
+    private static function listsRefuse(array $lists, array $projects): ?array
+    {
+        $deletable = array_column($lists['deletable_projects'], 'project');
+        sort($deletable, SORT_STRING);
+        if ($projects !== [] && $projects !== $deletable) {
+            return ['refused' => 'projects_changed', 'detail' => $lists];
+        }
+        if ($lists['blocking_projects'] !== [] || $projects !== $deletable) {
+            return ['refused' => 'sole_owner', 'detail' => $lists];
+        }
+        return null;
+    }
+
+    /**
+     * Returns the refusal of a project of theirs that is in use, with its id and its name.
+     *
+     * @param array<string, list<array<string, mixed>>> $lists projectLists()
+     * @return array{refused: string, detail: array<string, mixed>}
+     */
+    private static function busy(array $lists, string $project): array
+    {
+        return ['refused' => 'project_busy', 'detail' => ['project' => $project, 'name' => array_column($lists['owned_projects'], 'name', 'project')[$project] ?? $project]];
+    }
+
+    /**
+     * Ends the account of somebody who owns no project any more, the accounts' lock held: null, or a refusal.
+     *
+     * The person is taken out of every project, and only once that is done is
+     * the account removed. The lock is let go then, and they are taken out
+     * once more, for what was written about them between the two, or is being
+     * written by a change that found the account just before it went: from the
+     * account's end on, a change finds nobody under its id. Then their own
+     * list of contacts goes, and their line in everybody else's; a file that
+     * can't be written then is said in PHP's error log, and the account is
+     * deleted all the same. So is what the installation keeps of the person
+     * elsewhere, told that they are gone.
+     *
+     * @param Closure(): void $release lets the accounts' lock go
+     * @param list<string> $deleted the ids of the projects deleted with it, for the journal
+     * @return array<string, mixed>|null
+     */
+    private function end(string $userId, Closure $release, array $deleted = []): ?array
+    {
         $forgotten = ($this->forget)($userId);
         if ($forgotten['failure'] !== null) {
             return ['refused' => 'detach_failed'];
         }
-        $removed = $this->accounts->change(static function (array $accounts) use ($userId, $checked): array {
-            $kept = [];
-            $found = false;
-            foreach ($accounts as $held) {
-                if ($held['user_id'] === $userId) {
-                    if ($held['password_hash'] !== $checked) {
-                        return [null, false];
-                    }
-                    $found = true;
-                    continue;
-                }
-                $kept[] = $held;
-            }
-            return $found ? [$kept, true] : [null, false];
-        });
-        if ($removed !== true) {
-            return ['refused' => 'refused'];
-        }
+        $this->accounts->change(static fn (array $accounts): array => [array_values(array_filter($accounts, static fn (array $held): bool => $held['user_id'] !== $userId)), null]);
+        $release();
         try {
             $late = ($this->forget)($userId, true);
         } catch (RuntimeException) {
@@ -602,13 +769,25 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ($this->trail)('account.deleted', [
             'memberships_removed' => $forgotten['memberships'] + $late['memberships'],
             'invitations_removed' => $forgotten['invitations'] + $late['invitations'],
-        ], $userId);
-        try {
-            return ['cookies' => $this->endSession($request)];
-        } catch (RuntimeException) {
-            // The account is deleted: a session file that could not be removed names nobody any more.
-            return ['cookies' => [Sessions::cleared(Sessions::cookieName($request->https))]];
-        }
+        ] + ($deleted === [] ? [] : ['projects_deleted' => $deleted]), $userId);
+        return null;
+    }
+
+    /**
+     * Runs a piece of work while an account can't be deleted, under the accounts' lock, and tells whether there was one: for what must never be left to nobody, as a project's ownership.
+     *
+     * @param Closure(): void $work
+     * @throws RuntimeException when the lock can't be taken, or the work throws it
+     */
+    public function whileThere(string $userId, Closure $work): bool
+    {
+        return $this->accounts->change(static function (array $accounts) use ($userId, $work): array {
+            $there = in_array($userId, array_column($accounts, 'user_id'), true);
+            if ($there) {
+                $work();
+            }
+            return [null, $there];
+        });
     }
 
     /**

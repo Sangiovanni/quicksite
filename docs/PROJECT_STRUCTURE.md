@@ -69,6 +69,8 @@ quicksite/
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
 │   │   │                         #   accountDoor.php answers the account door,
 │   │   │                         #   memberVerbs.php the member commands;
+│   │   │                         #   projectDeletion.php deletes projects, for the
+│   │   │                         #   command and for the user interface;
 │   │   │                         #   projectKeyFiles.php reads and writes a project's
 │   │   │                         #   files of keys, apiKeys.php says where an API's key goes
 │   │   ├── translations/         # The words QuickSite writes into a site as starting texts,
@@ -288,14 +290,14 @@ The next panel page anybody signed in opens brings every person's file in line w
 
 ### A folder named `.removing-<projectId>`
 
-`deleteProject` gives a project's folder this name in `secure/projects/` before it removes it ([COMMAND_API.md](COMMAND_API.md), *A project is deleted whole or not at all*). One that stays was left by a server process that died on the way, or holds files that could not be removed. Nobody reaches it, no command finishes it, and its id is not given to a new project while it is there.
+A project being deleted, by `deleteProject` or with its owner's account, has its folder renamed so in `secure/projects/` before it is removed ([COMMAND_API.md](COMMAND_API.md), *A project is deleted whole or not at all*). One that stays was left by a server process that died on the way, or holds files that could not be removed. Nobody reaches it, no command finishes it, and its id is not given to a new project while it is there. While its roster is there it is still its owner's: deleting their account finishes it, once they agree to it. A folder of its own name may stand beside it. Without a `config.php` it is no project: a request that was at work made it since, and it goes with the other. With one, it is a whole project somebody put there by hand, and QuickSite never takes one of the two for the other: a deletion of either is refused (`409 project.busy`, or `account.project_busy` with an account), and a line in PHP's error log names both. Look at the two, and remove by hand the one that is not to stay. A file `.removing-<projectId>.lock` beside it is held by the deletion at work, one at a time for a project; one that stays was left the same way: it is empty, the next deletion of that project takes it, and it may be removed by hand.
 
 | `rosters/<projectId>.json` | The project | Your way out |
 |---|---|---|
 | is there | whole, and its people still belong to it | **Put it back**: rename the folder to its id. Or **finish**: remove the folder and the roster, then create `unfinished/<projectId>.json` holding `{}`, which takes the project out of everybody's list |
 | is gone | deleted for everybody, some of its files perhaps removed already | **Finish**: remove the folder |
 
-The project's command history, `secure/logs/p/<projectId>/`, may still be there once you have finished: `log-prune` removes it, and no new project is given that id before. To put a project back, rename its folder before `log-prune` runs: it takes a project set aside for one that is gone.
+The project's command history, `secure/logs/p/<projectId>/`, may still be there once you have finished: `log-prune` removes it, and no new project is given that id before. While the folder is set aside `log-prune` leaves it, so a project put back has its history.
 
 ## Folder customization
 

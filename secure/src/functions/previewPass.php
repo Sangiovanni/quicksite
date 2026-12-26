@@ -326,6 +326,8 @@ function qs_pass_remove(array $pass): void
  * recognized them before this makes no more, whichever of the two finishes first (qs_pass_ended_since()): so the folder is made
  * for the mark when no ticket ever was, since such a request may be about to make the first.
  *
+ * A person deleted is ended here too (qs_person_gone()). The mark stays then as well: it holds a time, under the start of a hash.
+ *
  * What cannot be taken away, in a folder the server closed, is said in the log: it opens its project until its own time is over.
  */
 function qs_passes_end(string $userId): void
@@ -334,7 +336,7 @@ function qs_passes_end(string $userId): void
     if ($folder === null) {
         // Nothing is there, and no ticket can be made; or tmp/ cannot be searched, and what is in it opens nothing until it can.
         if (is_dir(SECURE_FOLDER_PATH . '/tmp') && !is_dir(SECURE_FOLDER_PATH . '/tmp/.')) {
-            error_log('QuickSite: somebody signed out or changed their password while what opens their previews could not be looked at: once the folder is open again, it opens them until its own time is over.');
+            error_log('QuickSite: somebody signed out, changed their password or was deleted while what opens their previews could not be looked at: once the folder is open again, it opens them until its own time is over.');
         }
         return;
     }
@@ -365,8 +367,38 @@ function qs_passes_end(string $userId): void
     }
     if ($theirs !== []) {
         qs_pass_folder_note();
-        error_log('QuickSite: somebody signed out or changed their password, and ' . count($theirs) . ' of what opens their previews could not be taken away: each opens one project until its own time is over.');
+        error_log('QuickSite: somebody signed out, changed their password or was deleted, and ' . count($theirs) . ' of what opens their previews could not be taken away: each opens one project until its own time is over.');
     }
+}
+
+/**
+ * Whether the folder holds a pass or a ticket of a person, past its time or not; true when it cannot be looked at, or one of its tickets cannot be read. It
+ * changes nothing: a file that is not of its shape is left where it is, and is nobody's.
+ */
+function qs_passes_kept(string $userId): bool
+{
+    require_once __DIR__ . '/dataFolders.php';
+    $folder = SECURE_FOLDER_PATH . '/' . QS_PASS_FOLDER;
+    if (!qs_data_folder_is_open(QS_PASS_FOLDER, false) || (is_dir($folder) && !is_readable($folder))) {
+        return true;
+    }
+    if (!is_dir($folder)) {
+        return false;
+    }
+    if (qs_pass_names($folder, 'p-' . qs_pass_person($userId) . '-') !== []) {
+        return true;
+    }
+    foreach (qs_pass_names($folder, 't-') as $name) {
+        $text = @file_get_contents($folder . '/' . $name);
+        if ($text === false && is_file($folder . '/' . $name)) {
+            return true;
+        }
+        $holds = json_decode((string) $text, true);
+        if (is_array($holds) && ($holds['user_id'] ?? null) === $userId) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**

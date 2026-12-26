@@ -40,10 +40,9 @@ namespace QuickSite;
  * implementation doesn't look.
  *
  * A person whose account is gone: the engine keeps their own snippets, outside
- * every project, until it is told. An implementation that deletes a person
- * calls qs_person_gone($userId), a function of the engine's
- * (<secure>/src/functions/userInterface.php), once they are gone: the panel's
- * question before an account is deleted promises that these snippets go with it.
+ * every project, until it is told, by qs_person_gone(). The bytes of a project
+ * they owned go with the project. UserAccounts::operation() says how a person
+ * is deleted.
  */
 interface UserStorage
 {

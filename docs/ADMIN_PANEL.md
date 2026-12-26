@@ -4675,17 +4675,36 @@ password, plus typing your username (a string only the account's owner has in mi
 and one that cannot be clicked through). The page does not hold the username, so the
 door checks it together with the password: a wrong one of either is refused the same
 way, on the sign-in limit, so the page never reveals which half was wrong — the wait a
-refusal starts included. The deletion is refused (`409 account.sole_owner`) while the
-caller is the sole owner of any project, since that would leave the project unownable
-and undeletable; the page lists the blocking projects by name and member count so the
-next step is obvious. The account's own snippets, kept outside every project, go
-with it. An account with no password here (its sessions made by a
+refusal starts included. The account's own snippets, kept outside every project, go
+with it.
+
+**When you own projects**, nothing is deleted at first (`409 account.sole_owner`): the
+question closes, and the page lists them under the form, by name and id.
+
+- *Settle these projects first*: other people are in them. Each has *Open its members*,
+  which selects that project and opens its Members page, where you remove them or make
+  one of them the owner (§9.12). It is not a decision for a checkbox: there is none. A
+  project your role does not let you delete is there too, says so, and has no button.
+- *Nobody else is in these projects*, with how many people wait to join each, and one box,
+  never ticked by the page: *Delete these projects with my account*. It cannot be used
+  while the first list is there. Tick it and press *Delete my account* again: the last
+  question names the projects once more, and they go with the account.
+
+What the page sends is the list it showed you. If a project was made or somebody came in
+since, nothing is deleted, the lists are drawn again and the box is empty
+(`409 account.projects_changed`). A project with a file in use is named, and nothing is
+deleted (`409 account.project_busy`). Should something fail once projects have gone, the
+page names them and says that your account was not deleted; and it names a project that
+could not be put back in its place. A user interface that answers
+`owned_projects` alone gets one list, with nothing to tick.
+
+An account with no password here (its sessions made by a
 platform that embeds QuickSite) is told so by the door's refusal.
 
 The two questions, signing out everywhere and the deletion's final one, are the
 panel's confirm (§5.1): each stays open while its request runs, and a refusal stays
-in it (a wrong password or username, the wait, the projects you still own, which the
-page lists behind it). The sessions' table and the blocking-project list are built with
+in it (a wrong password or username, the wait, a project in use), but for the ones that
+list your projects, which close it. The sessions' table and the projects' lists are built with
 `QSDom` helpers; the static shell and every label live in
 `templates/pages/account.php` (en/fr).
 

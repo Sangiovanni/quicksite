@@ -14449,7 +14449,22 @@ kbd {
     margin-bottom: var(--space-md);
 }
 
-/* Projects whose sole ownership blocks the deletion (409 account.sole_owner). */
+/* The projects a deletion meets, shown once it was refused for them: a list to settle, a list under one box, one below the other. */
+.account-delete-projects:not(:empty) {
+    display: grid;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
+}
+
+/* It takes the focus so that a reader of the screen goes on there; nothing in it is pressed. */
+.account-delete-projects:focus {
+    outline: none;
+}
+
+.account-delete-projects .admin-alert {
+    margin-bottom: 0;
+}
+
 .account-blocker-list {
     margin: var(--space-sm) 0;
     padding-left: var(--space-lg);

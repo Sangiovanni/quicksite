@@ -10,11 +10,13 @@
  * answered at the account door (/management/account/<name>). Accepting or
  * declining an invitation and leaving a project are commands, whose lines a
  * project's people never see, and they say who can reach a project: they are
- * recorded here too.
+ * recorded here too. So is a project that is gone, whoever deleted it: its own
+ * history goes with it.
  *
  * The implementation that answers writes the line: the shipped example does,
  * through qs_security_log(). A deployer's own implementation writes what it
- * chooses, here or in a record of its own.
+ * chooses, here or in a record of its own. The line of a project that is gone is
+ * the engine's (projectDeletion.php), whichever implementation there is.
  *
  * They belong to
  * an ACCOUNT and an INSTALLATION, not to a project, so the per-project trail has
@@ -80,6 +82,8 @@ const QS_SEC_ACCOUNT_CREATED  = 'account.created';
 const QS_SEC_PASSWORD_CHANGED = 'account.password_changed';
 const QS_SEC_ACCOUNT_DELETED  = 'account.deleted';
 const QS_SEC_MEMBERSHIP       = 'membership.changed';
+/** A project is gone (`detail.project`), its actor who deleted it, or null when an implementation of the user interface did for nobody recognized (projectDeletion.php). */
+const QS_SEC_PROJECT_DELETED  = 'project.deleted';
 /** A throttle's store (`detail.store`: login or registration) could not be read or written: an attempt waited instead. */
 const QS_SEC_THROTTLE_UNAVAILABLE = 'auth.throttle_unavailable';
 
@@ -88,7 +92,7 @@ function qs_security_events(): array {
     return [
         QS_SEC_SIGNIN_SUCCESS, QS_SEC_SIGNIN_FAILURE, QS_SEC_SIGNOUT,
         QS_SEC_UNAUTHENTICATED, QS_SEC_ACCOUNT_CREATED, QS_SEC_PASSWORD_CHANGED,
-        QS_SEC_ACCOUNT_DELETED, QS_SEC_MEMBERSHIP, QS_SEC_THROTTLE_UNAVAILABLE,
+        QS_SEC_ACCOUNT_DELETED, QS_SEC_MEMBERSHIP, QS_SEC_PROJECT_DELETED, QS_SEC_THROTTLE_UNAVAILABLE,
     ];
 }
 

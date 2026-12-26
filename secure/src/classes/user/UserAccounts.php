@@ -70,6 +70,45 @@ interface UserAccounts
      * userId is who identify() answered for this request, or null for nobody;
      * never anything the client sent.
      *
+     * A PERSON DELETED. Their account, and which projects are theirs, are the
+     * implementation's; the engine keeps the projects' files, and a few things
+     * of the person's outside any project. Three functions of the engine's
+     * settle it, which an implementation calls from here, for the person who
+     * asks, or for another application of the same people that asks for them,
+     * at an operation of its own that it authenticates itself:
+     *
+     *   Can they go?  Nothing changes, whoever asks and however often:
+     *
+     *     $kept = qs_person_kept($userId);   // ['snippets', 'rates']: what will go with them
+     *
+     *   with what the implementation alone knows: the projects they own, and
+     *   who else is in each. The words may grow with what QuickSite does: one
+     *   you do not know is something kept.
+     *
+     *   Delete.  A look again first: what was answered to the question is old by
+     *   now, somebody may have come into one of the projects, and another
+     *   application may have taken minutes to answer. Then the projects, then
+     *   the person, so that no project is ever left to nobody, and what stops
+     *   in the middle is asked for again:
+     *
+     *     // under what keeps anybody from coming into these projects, or from being given one:
+     *     // what they own now, and who else is in each. Not what was agreed to? Answer that, and stop.
+     *     $done = qs_projects_delete($theirs);
+     *     if ($done['outcome'] !== 'deleted' || $done['unknown'] !== []) {
+     *         // The person stays, and it is asked for again. `busy`: none is deleted. `failed`:
+     *         // those in $done['deleted'] alone are. `refused`: $done['project'] is no project's id.
+     *         // $done['unknown']: ids no folder has here; projectDeleted() was told of them too.
+     *     }
+     *     // the implementation forgets the person, and then
+     *     $left = qs_person_gone($userId);   // []: nothing of theirs is left here
+     *
+     * Asking again does no harm: what is gone already is no fault, and what is
+     * left goes. qs_projects_delete() is in
+     * <secure>/src/functions/projectDeletion.php, which says all it answers;
+     * the other two are in <secure>/src/functions/userInterface.php. What stays
+     * is said there: the lines of the history and of the security trail, with
+     * the user id.
+     *
      * @param array<array-key, mixed> $fields
      * @return array<string, mixed>
      */

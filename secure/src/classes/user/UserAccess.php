@@ -42,6 +42,10 @@ interface UserAccess
 
     /**
      * Is told that a project was created by a person, who becomes the implementation's data.
+     *
+     * The person was recognized as the request began, and may have been
+     * deleted since: an implementation that deletes people throws here rather
+     * than keep a project whose owner is nobody. The project is then undone.
      */
     public function projectCreated(string $project, string $userId): void;
 
@@ -50,6 +54,23 @@ interface UserAccess
      *
      * This decides nothing about who may delete it: that is allowed()'s answer,
      * asked before as for any command.
+     *
+     * An implementation may be the one that deletes: with a person, the
+     * projects they own (UserAccounts::operation() shows the order). It calls
+     * qs_projects_delete($projects, $deletedBy), a function of the engine's
+     * (<secure>/src/functions/projectDeletion.php), which asks nobody whether
+     * it may: whoever calls it has decided it, on what is so at that moment.
+     * None goes before all are set aside. `outcome` is `deleted`; `busy`, with
+     * the project in use, none of them deleted; `failed` when this method, or
+     * membership(), threw, those told before being gone and named; or
+     * `refused` for what is no project's id. It never ends the request.
+     *
+     * So this method, and membership('deleteProject') when `$deletedBy` names
+     * somebody, may be called while the implementation is answering
+     * operation(). A lock it holds there that this one takes would be waited
+     * for by whoever holds it: hold none of these, or know that it is held.
+     * Until this method returns, the project's name may still be read:
+     * qs_project_name_in(qs_project_removing_path($project)).
      */
     public function projectDeleted(string $project): void;
 
