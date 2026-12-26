@@ -264,7 +264,7 @@ Everything true of the **installation** rather than of one project lives in one 
 | `cors.php` | which other sites may call the API from a browser (absent: the shipped `cors.php.example`, as it stands) | by hand |
 | `categories.php` | every command's category, each category's scope, and which categories are asked of the user interface (*Roles and permissions*, below) | ships fixed |
 | `environment.php` | `production` or `development` | setup |
-| `hosts.php` | the panel's host and each project's, where the previews have hosts of their own (absent: one address; §7) | by hand |
+| `hosts.php` | the panel's host and each project's, where the previews have hosts of their own (absent: one address; §7) | setup, or by hand |
 | `quota.php` | per-account disk ceiling, upload and write rates, small-file caps; and how many answers a project's pages keep (§9.4) | setup |
 | `console.php` | whether the raw command runner is offered at `/admin/command` | setup |
 | `embed-security.php` | whether the panel shows the Embed Security page (absent: shown); it hides a page, never the policy | setup |
@@ -1192,8 +1192,8 @@ in the browser. No project can put a script of its own in a page (§8). An insta
 its hosts has the browser's own wall behind that rule: a project's pages answer on that project's
 host and nowhere else, the panel and the API on the panel's host and nowhere else.
 
-The hosts are declared in one file, `<secure>/management/config/hosts.php`, written by hand from the
-example beside it:
+The hosts are declared in one file, `<secure>/management/config/hosts.php`, written by the setup
+script (its item 14, *Preview addresses*) or by hand from the example beside it:
 
 | Key | Holds |
 |---|---|
@@ -1209,6 +1209,11 @@ example beside it:
   one address without a word.
 - **The file is the installation's.** No command writes it, and no archive, export or build carries
   it: a built site answers on whatever host serves it.
+- **Setup writes it whole, in one move,** and only a text this rule found right: it asks the rule
+  (`previewHostsSetup.php`, which calls the one function every request is held to), as the account PHP
+  runs as when it is run as root. In a file the operator wrote it changes the two names and leaves
+  every other line. On a Linux server `setup.sh check` says which of the kinds below the installation is,
+  whether the file is right, and whether the panel's host and a project's answer.
 
 **What each host answers.** Every entry point holds the request to its host (`qs_hosts_bind()`,
 `previewHosts.php`), before the HTTPS-only refusal, before anybody is asked and before anything is
@@ -1232,13 +1237,19 @@ every project's pages: give it a virtual host of its own.
 
 | The previews are | For instance | What the browser keeps apart | For |
 |---|---|---|---|
-| on another domain than the panel's | `quicksite.example.com` and `*.example-preview.net` | everything | people one does not know |
+| on another domain than the panel's | `quicksite.example.com` and `*.example-preview.net` | the panel, wholly; and each project's pages, with what each keeps in the browser. A page can still write a cookie for the domain the projects share, which another project's pages then receive | people one does not know |
 | on names under the panel's domain | `quicksite.example.com` and `*.preview.example.com` | the pages, and what each keeps in the browser. A page can still write a cookie for the domain they share, which the panel then receives beside its own | one's own people |
 | on the installation's one address | `example.com/admin/` and `example.com/p/<projectId>/` | nothing | people one would give one's own password |
 
+**The panel says which kind it is where somebody is let into a project** (the Members page's *Invite*
+form and its approvals, and My memberships, where an invitation is accepted): on one address, to
+share a project only with people one trusts as oneself; with hosts of their own, only with people one
+trusts, since whoever can change a page still decides what it shows.
+
 The names need a record (a wildcard one holds every project's), a web server that answers them from
 the installation's public folder, and over HTTPS a certificate that covers them; no route of the web
-server changes. The panel and the projects answer under one scheme. On one's own computer, names that
+server changes. A server in front of that one hands on the host the browser asked for, its port with it:
+otherwise every request is at a host the file does not name. The panel and the projects answer under one scheme. On one's own computer, names that
 end in `.localhost` need no record and no certificate.
 
 **How a project's host knows its reader.** The panel's session is a cookie of the panel's host, which

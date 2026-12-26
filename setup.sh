@@ -43,12 +43,14 @@
 #                             (as root), or print them to paste
 #  13. PHP's account        — name the account PHP runs as, when the one found is
 #                             not it (as root)
+#  14. Preview addresses    — give each project's pages a host of their own, apart
+#                             from the panel's
 #
 # Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5 and
 # 7-11 write config files under the secure folder: items 5 and 10 the account
 # settings, user/settings/accounts.php. Item 6 only reads. Item 12 writes
 # nothing inside the QuickSite folder. Item 13 gives the data folders to the
-# account named.
+# account named. Item 14 writes hosts.php, beside the files of items 7 to 9.
 #
 # Before anything else, it checks the PHP version: older than 8.3, it stops.
 #
@@ -96,7 +98,8 @@ NC='\033[0m'
 # QuickSite needs PHP 8.3 or later. This script asks the php on the PATH — or the
 # one the PHP variable names — for its version, and stops at once when it is
 # older, before the ownership fix or any file below. Item 12 runs QuickSite's
-# routes generator with that same php, and nothing else here runs PHP.
+# routes generator with that same php, item 14 and the check ask QuickSite's own rule
+# about hosts.php with it, and nothing else here runs PHP.
 # That is the command-line PHP: on some servers the web server's own (mod_php,
 # php-fpm) is a separate install, which is why the README asks for a patched
 # release of the branch either way. Only the floor is checked here: patch numbers
@@ -145,6 +148,9 @@ ROOT_RUN=no
 # The word check on the command line: ask, and change nothing (item_check).
 CHECK_RUN=no
 [ "${1:-}" = "check" ] && CHECK_RUN=yes
+# What stands before a command this script tells to type, in a run of root's.
+ROOT_RUN_SUDO=""
+if [ "$ROOT_RUN" = yes ]; then ROOT_RUN_SUDO="sudo "; fi
 
 # ==========================================================
 # What a setting may hold
@@ -418,8 +424,15 @@ owner_name() { ls -ld -- "$1" 2>/dev/null | awk '{print $3}'; }
 # reaches it, nor a backslash echo -e would read as one.
 shown() { printf '%s' "$1" | LC_ALL=C tr '[:cntrl:]\\' '?'; }
 
-# A path inside a command to type: quoted for a shell.
-typed() { shown "$(printf '%q' "$1")"; }
+# A path inside a command to type: quoted for a shell, where it holds anything a shell reads.
+typed() {
+    local path quote="'\\''"
+    path="$(shown "$1")"
+    case "$path" in
+        *[!a-zA-Z0-9._/@%+=:,-]*) printf "'%s'" "${path//\'/$quote}" ;;
+        *) printf '%s' "$path" ;;
+    esac
+}
 
 # What an operator types for the two things root may find in place of a file.
 is_plain_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
@@ -1781,6 +1794,99 @@ space_label() {
 }
 
 # ==========================================================
+# The preview addresses — what hosts.php says (item 14, item 5, the check)
+# ==========================================================
+# ⚠ A hosts.php THAT IS THERE AND WRONG STOPS EVERY REQUEST, the panel's too. So:
+#   - its rule is QuickSite's own, asked and never written here a second time
+#     (hosts_ask): a script stricter or looser than the engine is a panel that stops;
+#   - the file goes in whole, in one move, once its very text was found right by the
+#     account that will read it (hosts_write). Whatever fails before that move, or stops
+#     this script, leaves what was there;
+#   - and a wrong file is told as one, never as one address.
+HOSTS_FILE() { echo "$(CONFIG_DIR)/hosts.php"; }
+
+# hosts_ask <question> [values…]: asks qs_hosts_setup() (previewHostsSetup.php in the secure
+# folder), with the php item 12 generates the routes with, and as root never as root.
+# HOSTS_IS holds its first word, empty when nothing could be asked, and the others what
+# goes with it. As root they are the web account's own words: shown, compared, never written.
+HOSTS_IS=""; HOSTS_KEY=""; HOSTS_MUST=""; HOSTS_PANEL=""; HOSTS_PROJECTS=""; HOSTS_AT=""
+hosts_ask() {
+    local asker="$SECURE_DIR/src/functions/previewHostsSetup.php" line value
+    HOSTS_IS=""; HOSTS_KEY=""; HOSTS_MUST=""; HOSTS_PANEL=""; HOSTS_PROJECTS=""; HOSTS_AT=""
+    [ -f "$asker" ] || return 0
+    while IFS= read -r line; do
+        value="$(shown "${line#*=}")"
+        case "$line" in
+            is=*)       HOSTS_IS="$value" ;;
+            key=*)      HOSTS_KEY="$value" ;;
+            must=*)     HOSTS_MUST="$value" ;;
+            panel=*)    HOSTS_PANEL="$value" ;;
+            projects=*) HOSTS_PROJECTS="$value" ;;
+            at=*)       HOSTS_AT="$value" ;;
+        esac
+    done < <(run_generator 'require $argv[1]; echo qs_hosts_setup(array_slice($argv, 2));' "$asker" "$@" || true)
+}
+
+# HOSTS_NOW, what stands: one (no file: one address), right, wrong, unread, or unasked (a
+# file nothing could be asked about). With HOSTS_KEY and HOSTS_MUST, or the two values.
+HOSTS_NOW=one
+hosts_read() {
+    local file dir; file="$(HOSTS_FILE)"; dir="${file%/*}"
+    HOSTS_NOW=one
+    if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        # From a folder this account cannot search, no file and one it is not shown look the same.
+        if [ -d "$dir" ] && [ ! -x "$dir" ]; then HOSTS_NOW=unread; fi
+        return 0
+    fi
+    hosts_ask file "$file"
+    case "$HOSTS_IS" in right|wrong|unread) HOSTS_NOW="$HOSTS_IS" ;; *) HOSTS_NOW=unasked ;; esac
+}
+
+# hosts_closed: not root's run, and the file closed to every other account. This script cannot ask the account PHP
+# runs as then, so what it reads may be a file that account cannot, which stops every request.
+hosts_closed() {
+    local file; file="$(HOSTS_FILE)"
+    [ "$ROOT_RUN" != yes ] && is_plain_file "$file" && [ -z "$(find "$file" -perm -004 2>/dev/null)" ]
+}
+say_hosts_closed() {
+    echo -e "  ${YELLOW}⚠ hosts.php is closed to every account but $(owner_name "$(HOSTS_FILE)")'s own and its group.${NC} Where PHP runs as"
+    echo "    an account outside that group, it cannot read it, and every request is stopped. To"
+    echo "    open it, as $(owner_name "$(HOSTS_FILE)"):"
+    echo "    chmod o+r $(typed "$(HOSTS_FILE)")"
+}
+
+# What is wrong, in the engine's own words.
+hosts_fault() { printf '%s' "${HOSTS_KEY:+at its key $HOSTS_KEY: }$HOSTS_MUST"; }
+
+hosts_label() {
+    hosts_read
+    case "$HOSTS_NOW" in
+        one)    echo -e "one address  ${DIM}(default — hosts.php not created; the panel and the projects together)${NC}" ;;
+        right)  echo -e "$HOSTS_PANEL  ${DIM}and each project at${NC} $HOSTS_PROJECTS$(if hosts_closed; then echo "  ${YELLOW}(PHP may not be able to read it: item 14)${NC}"; fi)" ;;
+        wrong)  echo -e "${RED}hosts.php is wrong, and every request is stopped${NC}  ${DIM}(item 14)${NC}" ;;
+        unread) echo -e "${RED}hosts.php cannot be read: PHP then stops every request${NC}  ${DIM}(item 14)${NC}" ;;
+        *)      echo -e "${YELLOW}hosts.php is there, and could not be checked${NC}  ${DIM}(item 14)${NC}" ;;
+    esac
+}
+
+# say_who_may_come: what the addresses mean for somebody else who may come in (item 5), once hosts_read has run. Fails,
+# saying nothing, where the previews are on another domain than the panel's, or nothing can be told.
+say_who_may_come() {
+    case "$HOSTS_NOW" in
+        one)
+            echo -e "  ${YELLOW}⚠ On this installation a project's pages answer at the panel's own address.${NC}"
+            echo "    Whoever can change a page could act as anybody who opens it. Open it only to"
+            echo "    people you would give your own password, or set preview addresses (item 14)." ;;
+        right)
+            if [ "$(hosts_kind "$HOSTS_PANEL" "$HOSTS_PROJECTS")" != under ]; then return 1; fi
+            echo -e "  ${YELLOW}⚠ On this installation the previews are under the panel's domain.${NC} A page can write a"
+            echo "    cookie the panel receives: that is for people of your own. For anybody who asks,"
+            echo "    have the previews on another domain (item 14)." ;;
+        *) return 1 ;;
+    esac
+}
+
+# ==========================================================
 # Item 1 — public folder name
 # ==========================================================
 item_public() {
@@ -2266,6 +2372,14 @@ item_selfreg() {
     echo -e "  ${DIM}install.${NC}"
     echo ""
 
+    # Said before the question where registration is on already, after it where this turns it on.
+    local SAID=no
+    hosts_read
+    if [ "$(selfreg_current | tr '[:upper:]' '[:lower:]')" = true ] && say_who_may_come; then
+        echo ""
+        SAID=yes
+    fi
+
     local ANSWER
     read -r -p "  Allow visitors to create their own accounts? [y/N]: " ANSWER || true
 
@@ -2287,6 +2401,7 @@ item_selfreg() {
         if [ "$VALUE" = "true" ]; then
             echo -e "  ${GREEN}✓${NC} Self-registration: ${BOLD}on${NC}"
             echo -e "  ${YELLOW}⚠ /admin/register is now open to anyone who can reach it.${NC}"
+            if [ "$SAID" = no ]; then say_who_may_come || true; fi
         else
             echo -e "  ${GREEN}✓${NC} Self-registration: ${BOLD}off${NC}"
         fi
@@ -3390,6 +3505,428 @@ item_account() {
 }
 
 # ==========================================================
+# Item 14 — the preview addresses
+# ==========================================================
+# On one address a browser takes the panel and every project's pages for one site. With
+# hosts.php a project's pages answer on that project's host and nowhere else, the panel on
+# its own and nowhere else, and the browser keeps them apart (hosts.php.example says all of
+# it). This item writes the two names and says what must be true of them; the record, the
+# web server's line and the certificate are no script's to make.
+#
+# NOTHING TYPED REACHES THE FILE, A COMMAND OR PHP before it holds only what a host is
+# written with (hosts_plain). Then QuickSite's rule judges it, the operator says yes, and the
+# text, which this script composes, is judged once more as the file it will be.
+
+# hosts_typed <answer>: the answer without the spaces around it, in lower case, as the engine
+# compares a host.
+hosts_typed() {
+    local value="$1"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    printf '%s' "$value" | LC_ALL=C tr '[:upper:]' '[:lower:]'
+}
+
+# hosts_plain <value> [star]: does it hold nothing but what a host is written with: letters,
+# digits, dots, hyphens, a port after a colon, the brackets of a numbered address; and the
+# star, in the projects' name?
+hosts_plain() {
+    local LC_ALL=C
+    [ -n "$1" ] && [ "${#1}" -le 260 ] || return 1
+    if [ -n "${2:-}" ]; then case "$1" in *[!a-z0-9.:*-]*) return 1 ;; esac
+    else case "$1" in *[!][a-z0-9.:-]*) return 1 ;; esac
+    fi
+    return 0
+}
+
+# hosts_compose <file> <panel> <projects>: HOSTS_TEXT, the file's text with these two values.
+# No file yet: a text of this script's. A file that is there keeps every byte of its own but
+# the two values: fails when it has not exactly one plain line for each of them.
+HOSTS_TEXT=""
+hosts_compose() {
+    local LC_ALL=C file="$1" panel="$2" projects="$3" line end value all="" panels=0 stars=0
+    local shape="^([[:space:]]*'(panel|projects)'[[:space:]]*=>[[:space:]]*')([^'\\]*)('[[:space:]]*,?[[:space:]]*((//|#).*)?)$"
+    HOSTS_TEXT=""
+    # A link that leads nowhere is no absent file: it is the operator's, and stays.
+    if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        HOSTS_TEXT="$(printf '%s\n' '<?php' \
+            '// The hosts of this installation, written by setup (item 14, Preview addresses).' \
+            '// What each key holds, pass_minutes among them: hosts.php.example, beside this file.' \
+            'return [' "    'panel' => '$panel'," "    'projects' => '$projects'," '];' x)"
+        HOSTS_TEXT="${HOSTS_TEXT%x}"
+        return 0
+    fi
+    is_plain_file "$file" && [ -r "$file" ] || return 1
+    while :; do
+        end=$'\n'
+        IFS= read -r line || end=""
+        if [ -z "$end" ] && [ -z "$line" ]; then break; fi
+        all="$all$line$end"
+        if [[ "$line" =~ $shape ]]; then
+            case "${BASH_REMATCH[2]}" in
+                panel) panels=$((panels + 1)); value="$panel" ;;
+                *)     stars=$((stars + 1)); value="$projects" ;;
+            esac
+            line="${BASH_REMATCH[1]}$value${BASH_REMATCH[4]}"
+        fi
+        HOSTS_TEXT="$HOSTS_TEXT$line$end"
+        if [ -z "$end" ]; then break; fi
+    done < "$file"
+    # A byte this shell cannot hold was dropped on the way: then the file is not one to rewrite.
+    if [ "$panels" != 1 ] || [ "$stars" != 1 ] || [ "${#all}" != "$(wc -c < "$file" | tr -d ' ')" ]; then
+        HOSTS_TEXT=""
+        return 1
+    fi
+}
+
+# hosts_value <file> <panel|projects>: that value as the file's own line writes it, or nothing.
+hosts_value() {
+    local LC_ALL=C line
+    local shape="^[[:space:]]*'$2'[[:space:]]*=>[[:space:]]*'([^'\\]*)'[[:space:]]*,?[[:space:]]*((//|#).*)?$"
+    is_plain_file "$1" && [ -r "$1" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        if [[ "$line" =~ $shape ]]; then printf '%s' "${BASH_REMATCH[1]}"; return 0; fi
+    done < "$1"
+}
+
+# hosts_write <file> <panel> <projects>: HOSTS_TEXT, in the file's place in one move. It is
+# written beside it first, with the owner and the mode of the file it takes the place of, and
+# read there by the account PHP runs as: only a text QuickSite's rule finds right, saying
+# these very names, is moved. Fails with nothing changed, HOSTS_MUST saying why when the rule did.
+hosts_write() {
+    local file="$1" panel="$2" projects="$3" new="$1.new" status=0
+    HOSTS_KEY=""; HOSTS_MUST=""
+    in_code "$new" rm -f "$new" 2>/dev/null || return 1
+    if [ -e "$file" ]; then in_code "$new" cp -p "$file" "$new" 2>/dev/null || status=1; fi
+    # 022: PHP must be able to read it, whatever this account's own umask closes.
+    if [ "$status" = 0 ]; then printf '%s' "$HOSTS_TEXT" | write_code "$new" 022 2>/dev/null || status=1; fi
+    if [ "$status" = 0 ]; then
+        hosts_ask file "$new"
+        if [ "$HOSTS_IS" = right ] && [ "$HOSTS_PANEL" = "$panel" ] && [ "$HOSTS_PROJECTS" = "$projects" ]; then
+            in_code "$file" mv -f "$new" "$file" 2>/dev/null || status=1
+        else
+            status=1
+            case "$HOSTS_IS" in wrong) ;; right) HOSTS_MUST="PHP does not read these two lines as what the file returns" ;;
+                *) HOSTS_MUST="PHP could not read the new file" ;; esac
+        fi
+    fi
+    if [ "$status" != 0 ]; then in_code "$new" rm -f "$new" 2>/dev/null || true; fi
+    return "$status"
+}
+
+# host_name <host>: without its port, nor a dot at its end.
+host_name() {
+    local host="$1"
+    case "$host" in *']') ;; *:*) host="${host%:*}" ;; esac
+    printf '%s' "${host%.}"
+}
+
+# hosts_kind <panel> <projects>: "another" when the two names have not the same last two
+# parts, else "under". It is asked to be wrong on one side alone: names of one domain always
+# share its last two parts, so "another" is never said of them, while two domains under one
+# ending of two parts (.co.uk) are told as one. A name of one part (localhost) is compared by it.
+hosts_kind() {
+    local LC_ALL=C panel rest
+    panel="$(host_name "$1" | tr '[:upper:]' '[:lower:]')"
+    rest="$(host_name "${2#*\*.}" | tr '[:upper:]' '[:lower:]')"
+    case "$panel" in '['*) echo another; return 0 ;; esac
+    if [ "${panel##*.}" != "${rest##*.}" ]; then echo another; return 0; fi
+    case "$panel" in *.*) ;; *) echo under; return 0 ;; esac
+    case "$rest" in *.*) ;; *) echo under; return 0 ;; esac
+    panel="${panel%.*}"; rest="${rest%.*}"
+    if [ "${panel##*.}" = "${rest##*.}" ]; then echo under; else echo another; fi
+}
+
+# A project's host to try, and the routes check's path: what this item and the check show.
+hosts_sample() { printf '%s' "${1%%\**}qs-check${1#*\*}"; }
+hosts_check_path() { printf '%s' "${PUBLIC_SPACE:+/$PUBLIC_SPACE}/p/qs_routes_check"; }
+
+hosts_say_kind() {
+    if [ "$(hosts_kind "$1" "$2")" = another ]; then
+        echo -e "  ${GREEN}✓${NC} The previews are ${BOLD}on another domain${NC} than the panel's, which is wholly apart from them."
+    else
+        echo -e "  ${GREEN}✓${NC} The previews are ${BOLD}under the panel's domain${NC}, as far as setup can tell: the pages are"
+        echo "    apart, but one can write a cookie the panel receives. For people of your own."
+    fi
+}
+
+# What must be true of these names, said before anything is written.
+hosts_say_needs() {
+    local panel="$1" projects="$2" name bare start rest nginx
+    name="$(host_name "$panel")"; bare="$(host_name "$projects")"
+    start="${bare%%\**}"; rest="${bare#*\*.}"
+    # nginx takes a star for the whole of a name's first part alone: after a start, the names are a pattern.
+    nginx="$bare"
+    if [ -n "$start" ]; then nginx="~^${start}[a-z0-9-]+\\.$(printf '%s' "$rest" | sed 's/\./\\./g')\$"; fi
+    echo "  Before this is written, all of this must be true already:"
+    echo ""
+    case ".$rest" in
+        *.localhost)
+            echo "    - The names. A browser finds a name that ends in .localhost by itself, with no"
+            echo "      record and no certificate, and always on the computer it runs on: from any"
+            echo "      other computer these addresses lead nowhere." ;;
+        *)
+            echo -e "    - The record. ${BOLD}*.$rest${NC} leads to this server: one wildcard record holds"
+            echo "      every project's name."
+            echo -e "    - Over HTTPS, a certificate that covers ${BOLD}$name${NC} and ${BOLD}*.$rest${NC}." ;;
+    esac
+    echo "    - The web server answers these names from this same public folder:"
+    echo -e "        Apache   ${BOLD}ServerName  $name${NC}"
+    echo -e "                 ${BOLD}ServerAlias $bare${NC}"
+    printf '        nginx    %bserver_name %s %s;%b\n' "$BOLD" "$name" "$nginx" "$NC"
+    echo "      Behind a hosting panel with two server blocks, in both. Then reload it."
+    echo "    - A server in front of this one (a proxy, a panel's public block) hands on the host"
+    echo "      the browser asked for, its port with it. The trial below can pass without that,"
+    echo "      and once this is written every request would then be refused."
+    echo "    - A site of your own in the public folder answers on a project's host too, as one"
+    echo "      with its pages: give it a virtual host of its own."
+    echo ""
+    echo "  Try them now, in a new tab, with http:// or https:// in front, as your panel has:"
+    echo ""
+    echo -e "    ${BOLD}$(hosts_sample "$projects")$(hosts_check_path)${NC}"
+    case "$HOSTS_NOW" in
+        one)   echo "        a tab that stays empty, with no warning: the name answers." ;;
+        right) echo "        a tab that stays empty where hosts.php holds this name already, and \"This site is"
+               echo "        not available\" where it does not yet: either way, the name answers." ;;
+        *)     echo "        QuickSite's error page, which every address has while hosts.php is wrong: the"
+               echo "        name answers." ;;
+    esac
+    echo -e "    ${BOLD}$panel${PUBLIC_SPACE:+/$PUBLIC_SPACE}/admin/${NC}"
+    echo "        the panel. Once this is written it opens at this one host and at no other:"
+    echo "        not at a number, nor at another name of this server."
+    echo ""
+    echo "  Both answer under the panel's scheme: an HTTPS panel cannot show an HTTP page."
+}
+
+# hosts_by_hand <file> <key>: the operator's own file, which setup does not rewrite: one with no plain line
+# for each of the two names, or one that is wrong elsewhere.
+hosts_by_hand() {
+    if is_plain_file "$1" && [ -n "$2" ]; then
+        echo -e "  ${YELLOW}⚠ Setup changes the two names alone,${NC} and neither is what is wrong here. Correct it by"
+        echo "    hand, as $(owner_name "$1"):"
+    elif is_plain_file "$1" && [ ! -r "$1" ]; then
+        echo -e "  ${YELLOW}⚠ This account cannot read hosts.php:${NC} run setup as $(owner_name "$1"). The file:"
+    elif is_plain_file "$1"; then
+        echo -e "  ${YELLOW}⚠ Setup does not write over this hosts.php:${NC} it changes the two lines it knows, and this"
+        echo "    file has not one plain line for each. Set them by hand, as $(owner_name "$1"):"
+        echo "      'panel' => 'quicksite.example.com',"
+        echo "      'projects' => '*.preview.example.com',"
+    else
+        echo -e "  ${YELLOW}⚠ hosts.php is a link, or no file:${NC} setup changes nothing through it. Edit what it leads to by hand:"
+    fi
+    echo "    $1"
+}
+
+# Names to type, the ones that ask for nothing first.
+hosts_examples() {
+    echo "  For instance:             the panel                the projects"
+    echo "    on your own computer    quicksite.localhost      *.quicksite.localhost"
+    echo "    under one domain        quicksite.example.com    *.preview.example.com"
+    echo "    on another domain       quicksite.example.com    *.example-preview.net"
+    echo ""
+}
+
+# Back to one address.
+hosts_none() {
+    local file="$1" answer=""
+    if [ "$HOSTS_NOW" = one ]; then
+        echo -e "  ${GREEN}✓${NC} One address already: there is no hosts.php."
+        return 0
+    fi
+    echo ""
+    echo -e "  ${YELLOW}⚠ On one address a project's pages answer at the panel's own:${NC} whoever can change a page"
+    echo "    could act as anybody who opens it. Keep it for people you would give your own"
+    echo "    password. hosts.php is removed, with whatever else you wrote in it."
+    echo ""
+    read -r -p "  Go back to one address? [y/N]: " answer || true
+    case "$answer" in [yY]|[yY][eE][sS]) ;; *) echo -e "  ${DIM}Unchanged.${NC}"; return 0 ;; esac
+    in_code "$file" rm -f "$file" 2>/dev/null || true
+    if [ -e "$file" ] || [ -L "$file" ]; then
+        echo -e "  ${RED}✗ Could not remove it.${NC}"
+        explain_refusal
+        echo "    Remove this file by hand, as $(owner_name "${file%/*}"): $file"
+        return 0
+    fi
+    echo -e "  ${GREEN}✓${NC} Preview addresses: ${BOLD}one address${NC}, from the next request on"
+    echo "    What you registered with a project's host (a sign-in provider's return address,"
+    echo "    an outside API's list of origins) is registered again with the panel's."
+}
+
+# hosts_rule_says <value>: the rule's refusal of what was typed.
+hosts_rule_says() {
+    echo -e "  ${RED}✗ Not a name QuickSite takes:${NC} $(shown "$1")"
+    echo "    '$HOSTS_KEY': $HOSTS_MUST."
+    hosts_unchanged
+}
+hosts_unchanged() {
+    if [ "$HOSTS_NOW" = wrong ]; then
+        echo -e "    ${RED}Nothing was changed: every request is still stopped.${NC}"
+    else
+        echo "    Nothing was changed."
+    fi
+}
+hosts_not_plain() {
+    echo -e "  ${RED}✗ Not a host's name:${NC} $(shown "$1")"
+    echo "    A host is letters, digits, dots and hyphens, its port after a colon when it has"
+    echo "    one, and nothing else of an address: no https://, no path.$2"
+    hosts_unchanged
+}
+
+item_hosts() {
+    local file dir now_panel="" now_projects="" panel projects answer="" php_there=yes elsewhere="" said=""
+    file="$(HOSTS_FILE)"; dir="${file%/*}"
+
+    hosts_read
+    if [ "$HOSTS_NOW" = wrong ]; then case "$HOSTS_KEY" in ''|panel|projects) ;; *) elsewhere="$HOSTS_KEY" ;; esac; fi
+    if [ "$HOSTS_NOW" = right ]; then said="$HOSTS_PANEL $HOSTS_PROJECTS"; fi
+    echo ""
+    echo -e "${BOLD}Preview addresses${NC}"
+    echo ""
+    echo "  Where each project's pages answer. A browser keeps two hosts apart as it keeps"
+    echo "  two sites apart, so there are three kinds of installation:"
+    echo ""
+    echo "    - one address: nothing is apart. For people you would give your own password"
+    echo "    - previews under the panel's domain: apart, but for cookies. For your own people"
+    echo "    - previews on another domain: the panel is wholly apart. For people you do not know"
+    echo ""
+    case "$HOSTS_NOW" in
+        one)   echo -e "  Currently: ${BOLD}one address${NC}  ${DIM}(there is no hosts.php)${NC}" ;;
+        right)
+            echo -e "  Currently: the panel at    ${BOLD}$HOSTS_PANEL${NC}"
+            echo -e "             the projects at ${BOLD}$HOSTS_PROJECTS${NC}"
+            if hosts_closed; then say_hosts_closed; fi ;;
+        wrong)
+            echo -e "  Currently: ${RED}${BOLD}hosts.php is wrong, and every request is stopped, the panel's too${NC}"
+            echo "             $(hosts_fault)" ;;
+        unread)
+            echo -e "  Currently: ${RED}${BOLD}hosts.php cannot be read.${NC} PHP stops every request when it cannot read it."
+            if [ "$ROOT_RUN" != yes ]; then echo "             This account ($(id -un 2>/dev/null || id -u)) cannot; run setup as the code's owner."; fi ;;
+        *)     echo -e "  Currently: ${YELLOW}hosts.php is there, and QuickSite's rule could not be asked about it${NC}" ;;
+    esac
+    echo ""
+
+    if [ ! -d "$dir" ]; then
+        echo -e "  ${RED}✗ Error: config folder not found:${NC} $dir"
+        return 0
+    fi
+    # Asked first, so that an item nobody may finish asks nothing.
+    can_write_code "$file" || return 0
+    if [ "$CODE_ACTOR" = self ] && [ ! -w "$dir" ]; then
+        echo -e "  ${YELLOW}⚠ This account cannot write there:${NC} run setup as $(owner_name "$dir")."
+        echo "    $dir"
+        return 0
+    fi
+
+    # The rule is QuickSite's, and PHP answers for it: without it nothing is written. A file is still removed.
+    hosts_ask panel localhost
+    if [ "$HOSTS_IS" != right ]; then
+        php_there=no
+        if [ -z "$(php_cmd)" ]; then
+            echo -e "  ${RED}✗ No php command was found, and the names are held to QuickSite's own rule before${NC}"
+            echo -e "    ${RED}they are written.${NC} Name one, then run this item again: PHP=/path/to/php ./setup.sh"
+        else
+            echo -e "  ${RED}✗ QuickSite's own rule could not be asked with $(shown "$(php_cmd)"), so nothing can be written.${NC}"
+            echo "    Name another php, then run this item again: PHP=/path/to/php ./setup.sh"
+            if [ "$ROOT_RUN" = yes ]; then
+                echo "    As root, it is asked as the web account ($(generator_account 2>/dev/null || echo 'none found')), cut off from this"
+                echo "    terminal: that needs setsid, and runuser or su, and that account must be able to"
+                echo "    read the secure folder."
+            fi
+        fi
+        if [ "$HOSTS_NOW" = one ]; then return 0; fi
+    fi
+
+    # Read by this script itself: what stays is written back as its own line has it, never as another account told it.
+    now_panel="$(hosts_value "$file" panel)"
+    now_projects="$(hosts_value "$file" projects)"
+    # And a file whose lines say something else than what it returns is not one to change by its lines.
+    if [ "$php_there" = no ] || [ -n "$elsewhere" ] || { [ "$HOSTS_NOW" != one ] && ! hosts_compose "$file" x x; } \
+        || { [ -n "$said" ] && [ "$said" != "$now_panel $now_projects" ]; }; then
+        if [ "$php_there" = yes ]; then hosts_by_hand "$file" "$elsewhere"; fi
+        echo ""
+        read -r -p "  none goes back to one address, Enter leaves the file as it is: " answer || true
+        if [ "$(hosts_typed "$answer")" = none ]; then hosts_none "$file"; else hosts_unchanged; fi
+        return 0
+    fi
+
+    hosts_examples
+    if [ "$HOSTS_NOW" = one ]; then
+        read -r -p "  The panel's host, as its address bar shows it (Enter leaves one address): " answer || true
+    else
+        echo "  Type none to go back to one address."
+        echo ""
+        read -r -p "  The panel's host (Enter keeps $(shown "$now_panel")): " answer || true
+    fi
+    panel="$(hosts_typed "$answer")"
+    if [ "$panel" = none ]; then hosts_none "$file"; return 0; fi
+    if [ -z "$panel" ]; then
+        if [ "$HOSTS_NOW" = one ]; then echo -e "  ${GREEN}✓${NC} One address, as it was."; return 0; fi
+        panel="$now_panel"
+    fi
+    if ! hosts_plain "$(hosts_typed "$panel")"; then hosts_not_plain "$panel" ""; return 0; fi
+    hosts_ask panel "$panel"
+    if [ "$HOSTS_IS" != right ]; then hosts_rule_says "$panel"; return 0; fi
+
+    answer=""
+    if [ -z "$now_projects" ]; then
+        read -r -p "  A project's host, a star in the place of its id (*.preview.example.com): " answer || true
+    else
+        read -r -p "  A project's host, with its star (Enter keeps $(shown "$now_projects")): " answer || true
+    fi
+    projects="$(hosts_typed "$answer")"
+    if [ "$projects" = none ]; then hosts_none "$file"; return 0; fi
+    if [ -z "$projects" ]; then
+        if [ -z "$now_projects" ]; then echo -e "  ${GREEN}✓${NC} No name typed: one address, as it was."; return 0; fi
+        projects="$now_projects"
+    fi
+    if ! hosts_plain "$(hosts_typed "$projects")" star; then hosts_not_plain "$projects" " One star stands for the project's id."; return 0; fi
+    hosts_ask hosts "$panel" "$projects"
+    if [ "$HOSTS_IS" != right ]; then hosts_rule_says "$projects"; return 0; fi
+
+    echo ""
+    hosts_say_kind "$panel" "$projects"
+    echo ""
+    if [ "$HOSTS_NOW" = right ] && [ "$panel" = "$now_panel" ] && [ "$projects" = "$now_projects" ]; then
+        echo -e "  ${GREEN}✓${NC} Unchanged. To see that a project's host answers, open this in a new tab, with"
+        echo "    http:// or https:// in front: the tab stays empty."
+        echo -e "    ${BOLD}$(hosts_sample "$projects")$(hosts_check_path)${NC}"
+        return 0
+    fi
+    hosts_say_needs "$panel" "$projects"
+    echo ""
+    answer=""
+    read -r -p "  Write it? [y/N]: " answer || true
+    case "$answer" in [yY]|[yY][eE][sS]) ;; *) hosts_unchanged; return 0 ;; esac
+
+    if ! hosts_compose "$file" "$panel" "$projects" || ! hosts_write "$file" "$panel" "$projects"; then
+        echo -e "  ${RED}✗ Not written, and what was there is as it was.${NC}"
+        if [ -n "$HOSTS_MUST" ]; then
+            echo "    $(hosts_fault)."
+            if [ -e "$file" ]; then echo "    Correct that in the file, then run this item again: $file"; fi
+        elif [ -n "$WRITE_REFUSED" ]; then explain_refusal
+        else echo "    Is the disk full, or the folder closed to $(owner_name "$SCRIPT_DIR")? $dir"
+        fi
+        return 0
+    fi
+    hosts_read
+    if [ "$HOSTS_NOW" != right ]; then
+        echo -e "  ${RED}✗ The file is written, and does not read as it should:${NC} $(hosts_fault)"
+        echo "    Run this item again, and type none to go back to one address."
+        return 0
+    fi
+    echo -e "  ${GREEN}✓${NC} The panel at ${BOLD}$HOSTS_PANEL${NC}, each project at ${BOLD}$HOSTS_PROJECTS${NC}, from the next request on"
+    echo ""
+    echo -e "  - ${BOLD}Open the panel now, before you leave setup:${NC} $HOSTS_PANEL${PUBLIC_SPACE:+/$PUBLIC_SPACE}/admin/"
+    echo "    \"This site is not available\" there: a server in front does not hand on the host the"
+    echo "    browser asked for. This item again, and none, or remove the file:"
+    echo "    $file"
+    echo "  - Register again, with a project's host: the return address you gave a sign-in"
+    echo "    provider for a project's pages, and an outside API's list of the origins it accepts."
+    echo "  - QS_TRUSTED_HOSTS, if your web server sets it, is no longer read: this file says"
+    echo "    the hosts."
+    if hosts_closed; then echo ""; say_hosts_closed; fi
+}
+
+# ==========================================================
 # The check — ./setup.sh check
 # ==========================================================
 # Is the line this script draws still where it belongs: the code the web account
@@ -3417,6 +3954,87 @@ check_list() {
         if [ "$n" -gt "$CHECK_SHOWN" ]; then echo "      and $(($# - CHECK_SHOWN)) more"; return 0; fi
         if [ "$path" = "$SCRIPT_DIR" ]; then echo "      this folder itself"; else echo "      $(shown "${path#"$SCRIPT_DIR"/}")"; fi
     done
+}
+
+# check_host_answers <whose> <host> <path>: says it where QuickSite's routes check answers at that host, asked by the
+# web account; else adds the address to CHECK_SILENT, or to CHECK_OTHER when something else answers there.
+CHECK_SILENT=()
+CHECK_OTHER=()
+check_host_answers() {
+    local path="${PUBLIC_SPACE:+/$PUBLIC_SPACE}$3"
+    hosts_ask answers "$2" "$path"
+    case "$HOSTS_IS" in
+        answers) check_ok "$1 answers: $HOSTS_AT" ;;
+        other)   CHECK_OTHER+=("$HOSTS_AT") ;;
+        *)       CHECK_SILENT+=("$2$path") ;;
+    esac
+}
+
+# The preview addresses, in three parts: the kind of installation, always said; what is wrong with hosts.php; whether
+# the hosts answer. check_hosts_fault takes the paths already said to be ones the web account cannot read.
+check_hosts_kind() {
+    hosts_read
+    case "$HOSTS_NOW" in
+        one)   echo "  The previews:        on the panel's own address (there is no hosts.php)" ;;
+        right)
+            echo "  The panel opens at:  $HOSTS_PANEL, and at no other host"
+            echo "  Each project at:     $HOSTS_PROJECTS" ;;
+    esac
+}
+check_hosts_fault() {
+    local file; file="$(HOSTS_FILE)"
+    hosts_read
+    case "$HOSTS_NOW" in
+        wrong)
+            check_bad "hosts.php is wrong, and every request is stopped, the panel's too:"
+            echo "      $(hosts_fault)"
+            check_fix "${ROOT_RUN_SUDO}./setup.sh, item 14 (Preview addresses)" ;;
+        unread)
+            # A file closed to that account is told among the code it cannot read. A link that leads nowhere is skipped
+            # there, and a folder in the file's place reads as any folder does.
+            if [ "$#" -eq 0 ] || { ! printf '%s\0' "$@" | grep -qzxF -e "$file" && ! under_one_of "$file" "$@"; }; then
+                check_bad "hosts.php cannot be read (it is closed, a link that leads nowhere, or no file), and every request is"
+                echo "      stopped, the panel's too."
+                check_fix "put a file PHP can read in its place, or for one address remove what stands there: $(typed "$file")"
+            fi ;;
+        right)
+            # The example's own names, in a copy nobody edited: they are nobody's, so the panel opens nowhere.
+            if [ "$(host_name "$HOSTS_PANEL")" = quicksite.example.com ]; then
+                check_bad "hosts.php still holds the example's names: the panel answers at quicksite.example.com alone."
+                check_fix "${ROOT_RUN_SUDO}./setup.sh, item 14 (Preview addresses)"
+            fi ;;
+    esac
+}
+check_hosts_answer() {
+    local panel projects line
+    hosts_read
+    if [ "$HOSTS_NOW" = unasked ]; then
+        check_note "hosts.php is there, and QuickSite's rule could not be asked about it: name a php command,"
+        echo "      ${ROOT_RUN_SUDO}PHP=/path/to/php ./setup.sh check"
+    fi
+    [ "$HOSTS_NOW" = right ] || return 0
+    panel="$HOSTS_PANEL"; projects="$HOSTS_PROJECTS"
+    CHECK_SILENT=(); CHECK_OTHER=()
+    check_host_answers "The panel's host" "$panel" "/admin/qs_routes_check"
+    check_host_answers "A project's host" "$(hosts_sample "$projects")" "/p/qs_routes_check"
+    if [ "${#CHECK_OTHER[@]}" -gt 0 ]; then
+        check_note "Something answers here, and it is not this installation at that host:"
+        for line in "${CHECK_OTHER[@]}"; do echo "      $line"; done
+        echo "      Either the name leads to another server, or a server in front of this one does not hand on the"
+        echo "      host the browser asked for: then every request is refused. Open the panel at $panel to know."
+    fi
+    if [ "${#CHECK_SILENT[@]}" -gt 0 ]; then
+        if [ "$HOSTS_IS" = unasked ]; then
+            check_note "Nothing here could ask whether these hosts answer (PHP's curl extension does). Ask from your"
+            echo "      browser, in a new tab, with http:// or https:// in front as your panel has. The tab stays"
+            echo "      empty when the name answers:"
+        else
+            check_note "No answer here when this server asks. That is often no fault, as a server may not reach its"
+            echo "      own public name: ask from your browser, in a new tab, with http:// or https:// in front as"
+            echo "      your panel has. The tab stays empty when the name answers:"
+        fi
+        for line in "${CHECK_SILENT[@]}"; do echo "      $line"; done
+    fi
 }
 
 # ask_web: reads paths, a NUL after each; answers "<rwxo> <path>" the same way, a dash for each
@@ -3496,7 +4114,14 @@ item_check() {
             echo "  it: that is how such an installation is, not a fault."
             echo ""
             echo "  Where PHP runs as another account, ask it as root: sudo ./setup.sh check"
-            return 0
+            echo ""
+            # Whoever owns everything reads hosts.php as PHP does, so this much is asked here too; and where PHP is
+            # another account after all, a file closed to it is said.
+            check_hosts_kind
+            if hosts_closed; then say_hosts_closed; fi
+            check_hosts_fault
+            check_hosts_answer
+            return "$CHECK_BAD"
         fi
         echo "  This account cannot ask the one PHP runs as what it may write, so nothing was"
         echo -e "  checked. Run it as root: ${BOLD}sudo ./setup.sh check${NC}"
@@ -3514,6 +4139,8 @@ item_check() {
     fi
     echo "  PHP runs as:          $WEB_USER  ($WEB_FROM${WEB_GROUP:+, with the group $WEB_GROUP})"
     echo "  The code belongs to: $owner"
+    # Always said, whatever else is found: which kind of installation this is, as QuickSite reads it.
+    check_hosts_kind
     echo ""
     lists="$(folders_above)"
     if [ -n "$lists" ]; then CHECK_ABOVE=1; say_folders_above "$lists"; echo ""; fi
@@ -3683,6 +4310,9 @@ item_check() {
         check_fix "sudo rm $(typed "$SECURE_DIR/${STARTER%/*}/.gitattributes")"
     fi
 
+    # The preview addresses, held to QuickSite's own rule by the web account.
+    check_hosts_fault ${unread[@]+"${unread[@]}"}
+
     # 4. Said, and no fault.
     if [ "${#site[@]}" -gt 0 ]; then
         check_note "In the public folder, beside QuickSite's own, $WEB_USER can also change:"
@@ -3697,11 +4327,14 @@ item_check() {
         check_note "The group of $WEB_USER is other accounts' group too: they read what it reads through it, the"
         echo "      settings among them, and $STARTER, which an update writes, stands in a folder $WEB_USER owns."
     fi
+    check_hosts_answer
 
     echo ""
     if [ "$CHECK_BAD" = 0 ] && [ "$CHECK_ABOVE" = 0 ]; then
         if [ -n "$(php_runs_as_others)" ]; then
             echo -e "  ${YELLOW}${BOLD}As it should be, if PHP runs as $WEB_USER here:${NC} PHP-FPM does not (the ⚠ above)."
+        elif [ "${#CHECK_OTHER[@]}" -gt 0 ]; then
+            echo -e "  ${YELLOW}${BOLD}QuickSite's own files are as they should be; what answers at its hosts is not it${NC} (the ⚠ above)."
         else
             echo -e "  ${GREEN}${BOLD}All is as it should be.${NC}"
         fi
@@ -3790,6 +4423,7 @@ show_menu() {
     echo -e "  Embed security:     $(embed_label)"
     echo -e "  nginx routes:       $(routes_label)"
     echo -e "  PHP's account:      $(account_label)"
+    echo -e "  Preview addresses:  $(hosts_label)"
     echo ""
     echo "    1) Rename the public folder"
     echo "    2) Rename the secure folder"
@@ -3804,6 +4438,7 @@ show_menu() {
     echo "   11) Show / hide the Embed Security page (/admin/embed-security)"
     echo "   12) nginx routes (write them and reload nginx as root, or print them)"
     echo "   13) The account PHP runs as (as root)"
+    echo "   14) Preview addresses (a host of their own for each project's pages)"
     echo "    q) Finish"
     echo ""
 }
@@ -3856,6 +4491,7 @@ while true; do
         11) item_embed; pause_for_menu ;;
         12) item_nginx; pause_for_menu ;;
         13) item_account; pause_for_menu ;;
+        14) item_hosts; pause_for_menu ;;
         q|Q|"") break ;;
         *) echo -e "  ${RED}Unknown choice: $CHOICE${NC}" ;;
     esac
@@ -3882,6 +4518,7 @@ echo -e "  Idle sign-out:      $(idle_label)"
 echo -e "  Embed security:     $(embed_label)"
 echo -e "  nginx routes:       $(routes_label)"
 echo -e "  PHP's account:      $(account_label)"
+echo -e "  Preview addresses:  $(hosts_label)"
 echo ""
 
 if [ -n "$OWNERSHIP_PROBLEM" ]; then

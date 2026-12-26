@@ -654,7 +654,10 @@
             "confirmOpenSubmit": "Ouvrir",
             "notMember": "Vous n'êtes plus membre de ce projet."
         },
-        "trust": "Ne partagez un projet qu'avec des personnes de confiance\u00a0: quiconque peut modifier ses pages pourrait agir en votre nom quand vous les ouvrez.",
+        "trust": {
+            "oneAddress": "Cette installation n'a qu'une adresse\u00a0: ne partagez un projet qu'avec des personnes en qui vous avez confiance comme en vous-même. Quiconque peut modifier ses pages pourrait agir en votre nom quand vous les ouvrez.",
+            "ownHosts": "Ne partagez un projet qu'avec des personnes de confiance\u00a0: quiconque peut modifier ses pages décide de ce qu'elles vous montrent, et pourrait en écrire une qui vous demande votre mot de passe."
+        },
         "transfer": {
             "title": "Transférer la propriété",
             "warn": "Confie le projet à un autre MEMBRE. Vous gardez le rôle choisi ci-dessous. Aucun retour en arrière de votre côté — seul le nouveau propriétaire pourrait vous le retransférer.",

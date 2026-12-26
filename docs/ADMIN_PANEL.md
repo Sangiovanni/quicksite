@@ -493,8 +493,8 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `templates/pages/preview-config.php` | `window.PreviewConfig` + `QSPanelWords` | the editor's data — its addresses (`baseUrl`, `previewBase`, `adminUrl`, `structureUrl`), where the installation declares its hosts whether the project's id can be a host's name (`previewHost`, §8.5), the edited project, the special pages, the routes' resolvers and their sample defaults, the theme-mode settings and the languages (`multilingual`, `defaultLang`), plus `tagInfo` (`TagRegistry::editorPayload()` — the tag classification, mandatory params, per-tag defaults and translation-key params the editor works from), `controls` (the names of the editor's controls your commands allow, §8.1), the Workflows list's rows and groups (their words resolved by PHP in the panel's language, from the workflow files' keys); its words: the `preview` and `complexWizard` sections, the `socialPreviews` and `translations` sections its description field and Translation tool share with those pages, `aiConnections.call` (the AI library's messages) and `storage.categories` |
 | `templates/pages/ai-connections.php` | `window.QSAC_ASSET_BASE` + `QSPanelWords` | the asset base the provider logos load from, so they resolve when the panel is not served from the domain root; `aiConnections` |
 | `templates/pages/optimize.php` | `data-lib-ready` on `.optimize-page` + `window.CSSRefiner.t` / `.count` + `QSPanelWords` | `data-lib-ready` is `"true"` only when the CSS Refiner library is installed, and `optimize.js` does nothing otherwise; `CSSRefiner.t(name, params)` and `CSSRefiner.count(name, n, params)` are one-line callers of `QSPanelWords` with the prefix `optimize.cssRefiner.`, the words the Refiner's analyzers write; `optimize.cssRefiner` |
-| `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `editedProject`, `buildsUrl`, `createUrl` (the Dashboard's *New Project* dialog; `null` for someone who may not run `createProject`); the parts of `memberships` its script reads, `members.trust` and `membershipAnswers` (a member command's refusals, below) |
-| `templates/pages/members.php` | `window.QS_MEMBERS_CONFIG` + `QSPanelWords` | `project`, `projectLabel` ("Name #id"), `myUserId`, `command` (the one command the page reads its lists with, §9.12: `listMembers` or `getProjectRoster`), `answer` (that command's whole answer, as it was when the page was drawn), `keepsContacts` (whether the user interface keeps the people you have worked with, §9.12); the parts of `members` its script reads, those of `memberships` that say how a proposal is withdrawn, and `membershipAnswers` (a member command's refusals, below) |
+| `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `editedProject`, `buildsUrl`, `createUrl` (the Dashboard's *New Project* dialog; `null` for someone who may not run `createProject`), `trustWord` (the key of the sentence said where an invitation is accepted, §9.12); the parts of `memberships` its script reads, that sentence and `membershipAnswers` (a member command's refusals, below) |
+| `templates/pages/members.php` | `window.QS_MEMBERS_CONFIG` + `QSPanelWords` | `project`, `projectLabel` ("Name #id"), `myUserId`, `command` (the one command the page reads its lists with, §9.12: `listMembers` or `getProjectRoster`), `answer` (that command's whole answer, as it was when the page was drawn), `keepsContacts` (whether the user interface keeps the people you have worked with, §9.12), `trustWord` (the key of the sentence said where somebody is let in, §9.12); the parts of `members` its script reads, those of `memberships` that say how a proposal is withdrawn, and `membershipAnswers` (a member command's refusals, below) |
 | `templates/pages/account.php` | `window.QS_ACCOUNT_CONFIG` (through `qs_inline_script_json()`) + `QSPanelWords` | `loginUrl`; `account.password`, `account.sessions`, `account.delete`. Never the username — the deletion's typed confirmation is checked by the user interface (§9.13) |
 | `templates/pages/command-form.php` | `window.QS_COMMAND_GROUPS`, `QS_SNIPPET_CATEGORIES`, `QS_TAG_GROUPS` + `QSPanelWords` | the console's command groups (each category's name a word in the panel's language, resolved by the server), the snippet categories and the tag groups, as data through `qs_inline_script_json()`; the parts of `commandForm` its script reads and each snippet category's word |
 | `templates/pages/oauth-providers.php`, `social-previews.php`, `translations.php` | `QSPanelWords` (Social previews also `window.QS_SOCIAL_CONFIG`) | `oauthProviders`, `socialPreviews`, `translations` |
@@ -4511,8 +4511,7 @@ switches to that project first, then opens the Builds page), *Leave* (`leaveProj
 hidden on owned rows; with no project, a line says so, with **Create your own
 project**, the Dashboard's dialog, for someone who may create one), **Invitation
 inbox** (accept, `acceptInvitation`, or decline after a question, `declineInvitation`; inviter + note + who proposed you shown; above the
-rows, what accepting means: *Share a project only with people you trust: whoever can change its pages could
-act in your name when you open them.*; accepting opens the project: the selected-project write + reload, the message
+rows, what accepting means, in the words of the *Invite* form (§9.12); accepting opens the project: the selected-project write + reload, the message
 naming it carried across, and should that write fail you are a member and the page
 stays; accepting an invitation that no longer holds says so, and takes it off the list), **My join
 requests** (withdraw, `withdrawRequest`: a request's bin, asked first), **My proposals** (`listMyProposals` — pending validation
@@ -4571,8 +4570,14 @@ the page compares a role's name or a rank. They say what is offered; each comman
 itself.
 
 Letting somebody in is said for what it is in the **Invite** form and in the question that approves a
-request or a proposal: *Share a project only with people you trust: whoever can change its pages could
-act in your name when you open them.*
+request or a proposal, by the one sentence that is true of the installation, which the server chooses
+(`adminTrustWord()`):
+
+- **on one address:** *This installation has one address, so share a project only with people you trust
+  as yourself: whoever can change its pages could act in your name when you open them.*
+- **where the previews have hosts of their own** ([ARCHITECTURE.md](ARCHITECTURE.md) §7): *Share a project
+  only with people you trust: whoever can change its pages decides what they show you, and could write
+  one that asks for your password.*
 
 Changing a role, removing a member, approving (with the role to grant), denying (with its
 reason), withdrawing an invitation and transferring ownership each run from a question in the

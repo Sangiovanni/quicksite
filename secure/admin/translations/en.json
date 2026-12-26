@@ -654,7 +654,10 @@
             "confirmOpenSubmit": "Open",
             "notMember": "You are not a member of this project any more."
         },
-        "trust": "Share a project only with people you trust: whoever can change its pages could act in your name when you open them.",
+        "trust": {
+            "oneAddress": "This installation has one address, so share a project only with people you trust as yourself: whoever can change its pages could act in your name when you open them.",
+            "ownHosts": "Share a project only with people you trust: whoever can change its pages decides what they show you, and could write one that asks for your password."
+        },
         "transfer": {
             "title": "Transfer ownership",
             "warn": "Hands the project to another MEMBER. You keep the role chosen below. There is no undo from your side — only the new owner could transfer it back.",

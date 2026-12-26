@@ -30,10 +30,12 @@ window.QS_MEMBERSHIPS_CONFIG = {
     // Project creation lives on the dashboard; the zero-membership empty state
     // links there rather than carrying a second copy of the create modal, and has
     // no link for someone who may not create one.
-    createUrl: <?= qs_inline_script_json(adminMayRun('createProject') ? $router->url('dashboard') . '?create=project' : null) ?>
+    createUrl: <?= qs_inline_script_json(adminMayRun('createProject') ? $router->url('dashboard') . '?create=project' : null) ?>,
+    // Who to share a project with, said where an invitation is accepted: the one sentence that is true of this installation.
+    trustWord: <?= qs_inline_script_json(adminTrustWord()) ?>
 };
 </script>
-<?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request', 'members.trust', 'membershipAnswers']) ?>
+<?= __adminWords(['memberships.myProjects', 'memberships.inbox', 'memberships.requests', 'memberships.proposals', 'memberships.notices', 'memberships.request', adminTrustWord(), 'membershipAnswers']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/memberships.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/memberships.js') ?>"></script>
 
 <div class="admin-page-header">

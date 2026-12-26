@@ -65,6 +65,15 @@ function adminRequires(string ...$commands): string {
 }
 
 /**
+ * The word that says who to share a project with, where somebody is let in and where they accept: the one sentence that is true of
+ * this installation. On one address, whoever can change a project's pages could act in the panel as whoever opens them; where the
+ * installation declares its hosts (previewHosts.php), a browser keeps those pages apart from the panel, and another reason stands.
+ */
+function adminTrustWord(): string {
+    return qs_hosts() === null ? 'members.trust.oneAddress' : 'members.trust.ownHosts';
+}
+
+/**
  * The command console's categories, in the order it lists them: each one's label in the panel's
  * language, its icon, and its commands. Hand-curated: a command shows on /admin/command only once it
  * is named here. A label is the word the panel already gives the same feature where it has one (its

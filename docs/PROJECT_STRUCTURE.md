@@ -36,7 +36,7 @@ quicksite/
 │   │   │   │                     #   it is what makes a command global or project-scoped, and what a
 │   │   │   │                     #   person is granted: categories, never a command by its name
 │   │   │   ├── environment.php   # production | development — SSRF/error gate (gitignored; default production)
-│   │   │   ├── hosts.php         # The panel's host and each project's, where the previews have hosts of their own — the operator writes it, no command does (gitignored; optional, ABSENT MEANS one address for all)
+│   │   │   ├── hosts.php         # The panel's host and each project's, where the previews have hosts of their own — setup writes it (item 14), or the operator by hand, no command does (gitignored; optional, ABSENT MEANS one address for all)
 │   │   │   ├── quota.php         # Per-account limits: storage ceiling, upload and write rates, file caps; and the most answers a project's pages keep (gitignored; optional — absent: no storage ceiling or upload rate, the shipped values of the others)
 │   │   │   ├── console.php       # Is the /admin/command console offered here (optional; ABSENT MEANS OFFERED)
 │   │   │   ├── embed-security.php # Is the Embed Security page shown in the panel (optional; ABSENT MEANS SHOWN; hides a page, never the policy)

@@ -153,9 +153,9 @@
         return res && res.ok ? true : { ok: false, message: refusal(res, own) };
     }
 
-    /** What whoever lets somebody into a project is told, where they do it: the one sentence, members.trust. */
+    /** What whoever lets somebody into a project is told, where they do it: the one sentence the server chose for this installation. */
     function _renderTrust() {
-        return el('p', { class: 'admin-hint', text: QSPanelWords.t('members.trust') });
+        return el('p', { class: 'admin-hint', text: QSPanelWords.t(CFG.trustWord) });
     }
 
     function _renderRoleSelect(id, roles) {

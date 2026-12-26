@@ -159,7 +159,8 @@ re-run, so changing one setting later never means answering the others again:
 | **10** | Idle sign-out | how long the admin panel may go unused before it signs you out: a number and `m`, `h` or `d` (`90m`, `2h`, `1d`), at least 5 minutes; default 1 day. A session also ends 30 days after its sign-in, however active; it survives a browser restart within those limits |
 | **11** | Embed Security page shown / hidden | should the panel show `/admin/embed-security`, the read-only view of the embed policy? **Default shown.** Hiding it removes a page, not a rule: the policy in `embed-policy.json` stays in force, and every command stays reachable at `/management/` to whoever may run it |
 | **12** | nginx routes | on an nginx server only. `setup.sh` as root writes the routes nginx needs to a file only root can change, outside the QuickSite folder, tests nginx's configuration and reloads nginx; without root it prints them to paste into the server block. `setup.bat` prints them. `./setup.sh nginx` runs this item alone. See *nginx* under *Manual setup* |
-| **13** | The account PHP runs as | `setup.sh` as root only: names the account the data folders are given to, when the one setup found is not the one PHP runs as. See *Linux servers*, below |
+| **13** | The account PHP runs as | `setup.sh` as root only: names the account the data folders are given to, when the one setup found is not the one PHP runs as. See *Linux servers*, below. The number is `setup.sh`'s alone: `setup.bat` goes from 12 to 14 |
+| **14** | Preview addresses | gives each project's pages a host of their own, which the browser keeps apart from the panel and from the other projects. **Default one address for all.** It asks the panel's host and the projects', holds them to QuickSite's own rule, says what must be true first (the record, your web server's line, the certificate, an address to try), and writes `hosts.php` once you say yes. `none` goes back to one address. See *Who should share an installation*, below |
 
 The menu header always shows the values currently on disk, so nothing is
 guessed. Every item is optional — skip anything you do not need.
@@ -187,7 +188,10 @@ other than the default — accept the default and the file stays absent, which i
 already what it means, so an install that never opted out never looks as though
 somebody opted in; item 10 does the same while `accounts.php` does not set its key (item 5 writes its key either way).
 Item 6 only reads, item 12 writes nothing inside the QuickSite folder, and item 13 changes
-who owns the files, not what they hold.
+who owns the files, not what they hold. Item 14 writes `hosts.php`, or removes it: whole, in one
+move, and only a text QuickSite's own rule found right, since a `hosts.php` that is wrong stops
+every request. In a file you wrote it changes the two names and leaves every other line; one it
+cannot change that way it leaves alone, and says what to set. It needs the `php` command.
 
 Outside the menu, the **first** run does one thing more: if the web root has no
 index file, it copies `secure/deploy/index.html.example` to `public/index.html`
@@ -223,6 +227,9 @@ sudo ./setup.sh check
 It asks the account PHP runs as what it can read and write, file by file, reads the owners and the modes itself,
 changes nothing, and says of each thing it finds what repairs it. Its exit code is 0 when all is as it should be,
 and its last line says which part is not: QuickSite's own files, or the folder above them.
+It always says at which address the panel opens, and each project. Where the previews have hosts of their own, it also says
+whether `hosts.php` is right, and whether the panel's host and a project's answer when the server itself asks; that one is
+never a fault, since a server often cannot reach its own public name.
 It tells whether a server is set up right, not whether somebody broke into it before.
 
 **When PHP cannot use one of its folders** (a copy put back as root, a tool run as root), what needs that folder
@@ -522,20 +529,39 @@ work of re-reading the page structure on every request, not what the site can do
 > people who trust each other.
 >
 > Each project's preview can have a host of its own instead, which the browser
-> keeps apart from the panel and from the other projects. Copy
-> `secure/management/config/hosts.php.example` to `hosts.php` and write your names
-> in it; the file says what they need first (a record, your web server, a
-> certificate). There are two kinds:
+> keeps apart from the panel and from the other projects. Run the setup script and
+> choose item 14, *Preview addresses*: it asks your names, says what they need
+> first (a record, your web server, a certificate) and writes them in
+> `secure/management/config/hosts.php`. By hand is as good: copy
+> `hosts.php.example`, beside it, to another name (`hosts.php.mine`), write your
+> names in the copy, and only then rename it `hosts.php`: it counts from the next
+> request, and with the example's names in it your panel answers nowhere. There
+> are two kinds:
 >
 > - **On another domain than the panel's** (`quicksite.example.com` and
->   `*.example-preview.net`), everything is apart: for people you do not know.
+>   `*.example-preview.net`), the panel is wholly apart: for people you do not
+>   know. The projects share that domain among themselves: a page of one can write
+>   a cookie that another's pages receive.
 > - **On names under the panel's domain** (`quicksite.example.com` and
 >   `*.preview.example.com`), the pages are apart, but one can still write a
 >   cookie that the panel receives: for people of your own. On your own computer,
 >   names that end in `.localhost` need no record and no certificate.
 >
 > Your web server answers the files of the web root on every one of these hosts.
-> If you keep a site of your own there, give it a virtual host of its own.
+> If you keep a site of your own there, give it a virtual host of its own. The
+> lines for Apache and for nginx, and what else they need, are in the two examples
+> of `secure/deploy/`.
+>
+> **From then on the panel opens at its own host and at no other.** So open it as
+> soon as the names are written, before you leave setup. If it answers *This site
+> is not available*, a server in front of yours (a proxy, a hosting panel's public
+> block) does not hand on the host the browser asked for, its port with it: nginx's
+> `proxy_pass` sends another one unless `proxy_set_header Host $host;` stands beside
+> it (`$host:8443` for hosts with a port), Apache's `ProxyPass` unless
+> `ProxyPreserveHost On` does. The address to try beforehand cannot tell: on one
+> address QuickSite answers at any host. A monitor or a load balancer that asks
+> the server by its number is refused too, with a line in PHP's error log each
+> time: have it ask for the panel's host.
 
 > **Why the install does not serve production directly.** Pointing a domain at
 > the install and declaring which project it serves would put uncompiled pages on
@@ -624,7 +650,8 @@ The account files are **not** created then, because they have no subject yet:
 `environment.php` is never created automatically: with no file, QuickSite runs
 as `production`, which is the safe answer. Setup item 4 writes it when you
 choose, and you can edit or delete it by hand at any time. `hosts.php` is never
-created automatically either: with no file, the installation has one address
+created automatically either: with no file, the installation has one address.
+Setup item 14 writes it when you give it your names, and `none` there removes it
 (*Who should share an installation*, above).
 
 Nor are the two files that settle accounts and roles: with none, the shipped

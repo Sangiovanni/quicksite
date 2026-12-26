@@ -64,9 +64,11 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
     'answer' => $__members['answer'],
     // Whether the account door offers the people this person keeps: without, nothing asks for them.
     'keepsContacts' => $__keepsContacts,
+    // Who to let in, said where somebody is: the one sentence that is true of this installation.
+    'trustWord' => adminTrustWord(),
 ]) ?>;
 </script>
-<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', 'members.trust', 'membershipAnswers', 'memberships.requests', 'memberships.proposals']) ?>
+<?= __adminWords(['members.roster', 'members.queue', 'members.invite', 'members.contacts', 'members.propose', 'members.policy', 'members.transfer', adminTrustWord(), 'membershipAnswers', 'memberships.requests', 'memberships.proposals']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/members.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/members.js') ?>"></script>
 
 <div class="admin-page-header">
@@ -142,7 +144,7 @@ window.QS_MEMBERS_CONFIG = <?= qs_inline_script_json([
                     <input type="text" id="invite-note" class="admin-input" maxlength="500">
                 </div>
             </div>
-            <p class="admin-hint"><?= adminEscape(__admin('members.trust')) ?></p>
+            <p class="admin-hint"><?= adminEscape(__admin(adminTrustWord())) ?></p>
             <button type="button" id="btn-send-invite" class="admin-btn admin-btn--primary" disabled><?= adminEscape(__admin('members.invite.send')) ?></button>
         </div>
     </div>

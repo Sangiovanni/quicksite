@@ -3,9 +3,11 @@
 #
 # ONE VHOST IS ALL THIS FILE NEEDS. QuickSite serves every project at
 # /p/<projectId>/ on the install's own hostname, for editing and for preview,
-# for as long as the project exists. A finished site goes to production as a
-# BUILD — a self-contained deliverable with its own web root and its own vhost,
-# which is not this install and is not configured here.
+# for as long as the project exists. Where each project's preview has a host of
+# its own (PREVIEWS ON HOSTS OF THEIR OWN, below), that same vhost answers these
+# names too. A finished site goes to production as a BUILD — a self-contained
+# deliverable with its own web root and its own vhost, which is not this install
+# and is not configured here.
 #
 #   ⚠ SetEnv QS_PROJECT IS WITHDRAWN AND DOES NOTHING.
 #   A vhost used to be able to declare which project it served, making that
@@ -32,7 +34,9 @@
 #   SetEnv QS_TRUSTED_HOSTS    a,b           optional Host-header pin (comma-
 #                                            separated host[:port]); a request
 #                                            with any other Host composes URLs
-#                                            against the FIRST entry.
+#                                            against the FIRST entry. Not read
+#                                            where the previews have hosts of
+#                                            their own: hosts.php says them.
 #   SetEnv QS_HTTPS_ONLY       1             optional, off by default: this
 #                                            install is served over HTTPS only.
 #                                            A request that did not arrive over
@@ -84,6 +88,38 @@
 #   RemoteIPTrustedProxy 10.0.0.5          # your proxy's own address
 # An install that cannot sets sign_in_failures_per_address to 0 in that file.
 #
+# ---- PREVIEWS ON HOSTS OF THEIR OWN (optional) ------------------------------
+# On one hostname a browser takes the panel and every project's pages for one
+# site. They can have hosts of their own instead, which it keeps apart: README,
+# "Who should share an installation". Two things say them:
+#   - QuickSite's hosts.php, written by the setup script (item 14, Preview
+#     addresses) or by hand from hosts.php.example. It holds every request to its
+#     host, so the routes and the .htaccess files stay as they are;
+#   - this vhost, which must answer the names: the ServerAlias line below, the
+#     star standing for a project's id, and over HTTPS a certificate that covers
+#     them (a wildcard one).
+# Setup's item prints the two lines for your own names, and an address that tells
+# whether they answer. Turn the lines on here first, hosts.php after: from then on
+# the panel opens at its own host alone.
+#
+# ⚠ AN APACHE THAT PROXIES TO THIS ONE hands on the host the browser asked for only
+# with `ProxyPreserveHost On` beside its ProxyPass. Without it QuickSite reads another
+# host, and every request is refused once hosts.php is there.
+#
+# No access to the vhost (shared hosting)? In the hosting's own panel, a wildcard
+# subdomain, or one subdomain for each project, pointed at this same public
+# folder. A certificate for one name publishes that name in the public
+# certificate logs: a project's id is then known to anybody.
+#
+# ⚠ A SITE OF YOUR OWN AT THE WEB ROOT ANSWERS ON EVERY ONE OF THESE HOSTS, its
+# PHP too: Apache serves a real file whatever the host, and QuickSite never sees
+# the request. That site is then at the same origin as each project's pages. Give
+# it a vhost of its own, with a DocumentRoot of its own.
+#
+# ⚠ A LOAD BALANCER THAT CHECKS THIS SERVER BY ITS NUMBER is refused, as any host
+# hosts.php does not hold, and each check writes a line in PHP's error log. Have
+# it send the panel's host.
+#
 # VERIFIED ON: Apache 2.4 (WAMP). Needs mod_env for SetEnv; the per-directory
 # .htaccess files QuickSite ships need mod_rewrite.
 #
@@ -120,6 +156,8 @@
 # ---- the install's own hostname — the authoring surface ---------------------
 <VirtualHost *:80>
     ServerName   quicksite.example.internal
+    # Previews on hosts of their own (above): the names hosts.php gives the projects.
+    # ServerAlias  *.preview.example.internal
     # The public folder, never the folder above it: the secure folder beside it
     # holds the engine and every project's data. (Its own .htaccess refuses every
     # request, a second guard that only holds where AllowOverride allows.)

@@ -2,9 +2,17 @@
 /**
  * The hosts of this installation
  *
- * Copy this file to hosts.php to give each project's pages a host of their own,
- * apart from the panel's. Without it the installation has one address: the
- * panel, the commands and every project's pages answer there together.
+ * hosts.php gives each project's pages a host of their own, apart from the
+ * panel's. Without it the installation has one address: the panel, the commands
+ * and every project's pages answer there together.
+ *
+ * The setup script writes it (./setup.sh, or setup.bat on Windows: item 14,
+ * Preview addresses): it asks the two names, holds them to QuickSite's own rule,
+ * says what your server needs for them, and puts the file in its place whole. Or
+ * copy this file to another name (hosts.php.mine), write your names in the copy,
+ * and only then rename it hosts.php: it counts from the next request, and with
+ * the names below in it your panel answers nowhere. Either way, this file says
+ * what each key holds.
  *
  * WHAT IT IS FOR
  *   On one address, a browser takes the panel and every project's pages for one
@@ -22,14 +30,22 @@
  *       every project's);
  *     - the web server answering them (Apache: ServerAlias, nginx: server_name);
  *     - over HTTPS, a certificate that covers them. The panel and the projects
- *       answer under one scheme: an HTTPS panel cannot show a plain HTTP page.
+ *       answer under one scheme: an HTTPS panel cannot show a plain HTTP page;
+ *     - a server in front of this one, when there is one (a proxy, a hosting
+ *       panel's public block), hands on the host the browser asked for, with its
+ *       port (nginx: proxy_set_header Host $host; or $host:8443, Apache:
+ *       ProxyPreserveHost On). Without it every request is refused.
+ *   A site of your own in the public folder answers on every one of these hosts, as
+ *   one with each project's pages: give it a virtual host of its own.
  *   On your own computer, a name that ends in .localhost needs no record and no
  *   certificate: a browser finds it by itself.
  *
  *   To know that a name answers, open <a project's host>/p/qs_routes_check in a
  *   new tab (/<your URL space>/p/qs_routes_check when the installation has one):
  *   the tab stays empty, with no warning. A tab that shows a page already goes
- *   on showing it, since this answer holds nothing.
+ *   on showing it, since this answer holds nothing. While the installation has one
+ *   address it answers at any host, so it does not tell what a server in front
+ *   hands on: open the panel as soon as this file is there.
  *
  * panel
  *   The panel's host, as a browser's address bar shows it, with its port when it
@@ -42,7 +58,7 @@
  *   (p-*.example.com), of 54 characters at most. It has the panel's port, and
  *   the panel's own host is not one of the names it stands for.
  *
- *   ON ANOTHER DOMAIN THAN THE PANEL'S (*.example-preview.net), everything is
+ *   ON ANOTHER DOMAIN THAN THE PANEL'S (*.example-preview.net), the panel is wholly
  *   apart. This is the kind to have for people you do not know.
  *   UNDER THE PANEL'S DOMAIN (quicksite.example.com and *.preview.example.com),
  *   the pages are apart too, but a page can write a cookie for the domain both
@@ -78,8 +94,9 @@
  *   key is wrong. A file that is there and cannot be read is never taken for no
  *   file: that would put everything back on one address without a word. On a
  *   Linux server the account PHP runs as must be able to read the one you made:
- *   sudo ./setup.sh sees to it. A key this file does not name is wrong too. To go
- *   back to one address, remove the file.
+ *   sudo ./setup.sh sees to it, and sudo ./setup.sh check says whether the file is
+ *   right. A key this file does not name is wrong too. To go back to one address,
+ *   remove the file, or type none at setup's item 14.
  */
 
 return [

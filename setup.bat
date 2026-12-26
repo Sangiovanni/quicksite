@@ -32,11 +32,16 @@ REM                             you out
 REM  11. Embed security page  - show the embed policy's page in the panel?
 REM  12. nginx routes         - print the routes nginx needs, to paste into a
 REM                             server block
+REM  14. Preview addresses    - give each project's pages a host of their own,
+REM                             apart from the panel's
+REM
+REM There is no 13 here: it is setup.sh's, the account PHP runs as on a Linux
+REM server. The same number is the same item in both scripts.
 REM
 REM Items 1-3 rewrite init.php constants and the .htaccess routing. Items 4-5
 REM and 7-11 write config files under the secure folder: items 5 and 10 the
 REM account settings, user\settings\accounts.php. Item 6 only reads, and item
-REM 12 only prints.
+REM 12 only prints. Item 14 writes hosts.php, beside the files of items 7 to 9.
 REM
 REM Before anything else, it checks the PHP version: older than 8.3, it stops.
 REM
@@ -63,7 +68,8 @@ REM ==========================================================
 REM QuickSite needs PHP 8.3 or later. This script asks the php on the PATH - or
 REM the one the PHP variable names - for its version, and stops at once when it
 REM is older, before any file below is written. Item 12 runs QuickSite's routes
-REM generator with that same php, and nothing else here runs PHP.
+REM generator with that same php, item 14 asks QuickSite's own rule about
+REM hosts.php with it, and nothing else here runs PHP.
 REM That is the command-line PHP: the web server's own may be a
 REM separate install, which is why the README asks for a patched release of
 REM the branch either way. Only the floor is checked here: patch numbers change
@@ -167,6 +173,7 @@ REM The menu
 REM ==========================================================
 :menu
 call :read_state
+call :hosts_read
 echo.
 echo   Public folder:      !PUBLIC_FOLDER_NAME!
 echo   Secure folder:      !SECURE_FOLDER_NAME!
@@ -178,6 +185,7 @@ echo   Command console:    !CONSOLE_LABEL!
 echo   Default language:   !DEFLANG_LABEL!
 echo   Idle sign-out:      !IDLE_LABEL!
 echo   Embed security:     !EMBED_LABEL!
+echo   Preview addresses:  !HOSTS_LABEL!
 echo.
 echo     1^) Rename the public folder
 echo     2^) Rename the secure folder
@@ -191,6 +199,7 @@ echo     9^) Default language for new projects
 echo    10^) Idle sign-out ^(how long the panel may go unused^)
 echo    11^) Show / hide the Embed Security page ^(/admin/embed-security^)
 echo    12^) Print the nginx routes ^(to paste into a server block^)
+echo    14^) Preview addresses ^(a host of their own for each project's pages^)
 echo     q^) Finish
 echo.
 set "CHOICE="
@@ -208,6 +217,8 @@ if "!CHOICE!"=="9" goto :go_deflang
 if "!CHOICE!"=="10" goto :go_idle
 if "!CHOICE!"=="11" goto :go_embed
 if "!CHOICE!"=="12" goto :go_nginx
+if "!CHOICE!"=="13" goto :go_account
+if "!CHOICE!"=="14" goto :go_hosts
 if /i "!CHOICE!"=="q" goto :finish
 if "!CHOICE!"=="" goto :finish
 echo   Unknown choice: !CHOICE!
@@ -277,12 +288,22 @@ call :item_nginx
 call :pause_menu
 goto :menu
 
+:go_account
+echo   13 names the account PHP runs as: it is setup.sh's, on Linux. Nothing to do here.
+goto :menu
+
+:go_hosts
+call :item_hosts
+call :pause_menu
+goto :menu
+
 REM ==========================================================
 REM Finish
 REM ==========================================================
 :finish
 call :save_conf
 call :read_state
+call :hosts_read
 echo.
 echo ========================================
 echo   Setup complete
@@ -298,6 +319,7 @@ echo   Command console:    !CONSOLE_LABEL!
 echo   Default language:   !DEFLANG_LABEL!
 echo   Idle sign-out:      !IDLE_LABEL!
 echo   Embed security:     !EMBED_LABEL!
+echo   Preview addresses:  !HOSTS_LABEL!
 echo.
 echo   Next steps:
 echo     1. Point your vhost DocumentRoot at the public folder
@@ -782,6 +804,626 @@ echo     k, m or g, as in 51m.
 goto :eof
 
 REM ==========================================================
+REM Item 14 - the preview addresses
+REM ==========================================================
+REM On one address a browser takes the panel and every project's pages for one
+REM site. With hosts.php a project's pages answer on that project's host and
+REM nowhere else, the panel on its own and nowhere else, and the browser keeps
+REM them apart (hosts.php.example says all of it). This item writes the two names
+REM and says what must be true of them; the web server's line is no script's to
+REM make.
+REM
+REM A hosts.php THAT IS THERE AND WRONG STOPS EVERY REQUEST, the panel's too. So:
+REM   - its rule is QuickSite's own, asked and never written here a second time
+REM     (:hosts_ask);
+REM   - the file goes in whole, in one move, once its very text was found right
+REM     (:hosts_write). Whatever fails before that move, or stops this script,
+REM     leaves what was there;
+REM   - and a wrong file is told as one, never as one address.
+REM
+REM NOTHING TYPED REACHES THE FILE, A COMMAND LINE OR PHP before it holds only
+REM what a host is written with (:hosts_plain). The helpers below take their
+REM values in variables, never as call arguments: call reads its arguments twice.
+
+REM HOSTS_IS: the first word of QuickSite's rule about question HA_1 and its
+REM values HA_2 and HA_3 (qs_hosts_setup, previewHostsSetup.php), empty when
+REM nothing could be asked; HOSTS_KEY, HOSTS_MUST, HOSTS_PANEL and HOSTS_PROJECTS
+REM what goes with it. They reach PHP by its environment, never on the command
+REM line, which call reads twice: a path may hold a % or a ^. No exclamation mark
+REM in the PHP: delayed expansion would eat it.
+:hosts_ask
+set "HOSTS_IS="
+set "HOSTS_KEY="
+set "HOSTS_MUST="
+set "HOSTS_PANEL="
+set "HOSTS_PROJECTS="
+if not defined QS_PHP goto :eof
+set "HA_PHP=!SECURE_DIR!\src\functions\previewHostsSetup.php"
+if not exist "!HA_PHP!" goto :eof
+set "HA_OUT=%TEMP%\qs_setup_hosts_answer.txt"
+call "!QS_PHP!" -d display_errors=stderr -d display_startup_errors=0 -r "require getenv('HA_PHP'); echo qs_hosts_setup([getenv('HA_1'), (string) getenv('HA_2'), (string) getenv('HA_3')]);" <nul >"!HA_OUT!" 2>nul
+for /f "usebackq tokens=1* delims==" %%a in ("!HA_OUT!") do (
+    if "%%a"=="is" set "HOSTS_IS=%%b"
+    if "%%a"=="key" set "HOSTS_KEY=%%b"
+    if "%%a"=="must" set "HOSTS_MUST=%%b"
+    if "%%a"=="panel" set "HOSTS_PANEL=%%b"
+    if "%%a"=="projects" set "HOSTS_PROJECTS=%%b"
+)
+del "!HA_OUT!" 2>nul
+goto :eof
+
+REM HOSTS_NOW, what stands: one (no file: one address), right, wrong, unread, or
+REM unasked (a file nothing could be asked about); and its line of the menu.
+:hosts_read
+set "HOSTS_FILE=!SECURE_DIR!\management\config\hosts.php"
+set "HOSTS_NOW=one"
+set "HOSTS_LABEL=one address  (default - hosts.php not created; the panel and the projects together)"
+REM A link that leads nowhere does not exist for "if exist", and stops every
+REM request as any file PHP cannot read: dir sees it.
+if not exist "!HOSTS_FILE!" (
+    dir /a /b "!HOSTS_FILE!" >nul 2>&1
+    if errorlevel 1 goto :eof
+)
+set "HA_1=file"
+set "HA_2=!HOSTS_FILE!"
+set "HA_3="
+call :hosts_ask
+set "HOSTS_NOW=unasked"
+set "HOSTS_LABEL=hosts.php is there, and could not be checked  (item 14)"
+if "!HOSTS_IS!"=="right" (
+    set "HOSTS_NOW=right"
+    set "HOSTS_LABEL=!HOSTS_PANEL!  and each project at !HOSTS_PROJECTS!"
+)
+if "!HOSTS_IS!"=="wrong" (
+    set "HOSTS_NOW=wrong"
+    set "HOSTS_LABEL=hosts.php is WRONG, and every request is stopped  (item 14)"
+)
+if "!HOSTS_IS!"=="unread" (
+    set "HOSTS_NOW=unread"
+    set "HOSTS_LABEL=hosts.php CANNOT BE READ: PHP then stops every request  (item 14)"
+)
+goto :eof
+
+REM What the addresses mean for somebody else who may come in (item 5), once
+REM :hosts_read has run. SAID=yes when there is something to say: nothing is said
+REM where the previews are on another domain than the panel's, or nothing can be
+REM told.
+:say_who_may_come
+set "SAID=no"
+if "!HOSTS_NOW!"=="one" (
+    echo   ^^! On this installation a project's pages answer at the panel's own address.
+    echo     Whoever can change a page could act as anybody who opens it. Open it only to
+    echo     people you would give your own password, or set preview addresses ^(item 14^).
+    set "SAID=yes"
+)
+if not "!HOSTS_NOW!"=="right" goto :eof
+set "HP_PANEL=!HOSTS_PANEL!"
+set "HP_PROJECTS=!HOSTS_PROJECTS!"
+call :hosts_parts
+if not "!HP_KIND!"=="under" goto :eof
+echo   ^^! On this installation the previews are under the panel's domain. A page can
+echo     write a cookie the panel receives: that is for people of your own. For anybody
+echo     who asks, have the previews on another domain (item 14).
+set "SAID=yes"
+goto :eof
+
+REM HT_VALUE without the spaces around it, in lower case, as the engine compares
+REM a host. A replacement in cmd ignores the case it looks for, so each letter put
+REM in its own place is lowered.
+:hosts_typed
+if not defined HT_VALUE goto :eof
+if "!HT_VALUE:~0,1!"==" " (
+    set "HT_VALUE=!HT_VALUE:~1!"
+    goto :hosts_typed
+)
+:hosts_typed_end
+if not defined HT_VALUE goto :eof
+if "!HT_VALUE:~-1!"==" " (
+    set "HT_VALUE=!HT_VALUE:~0,-1!"
+    goto :hosts_typed_end
+)
+for %%L in (a b c d e f g h i j k l m n o p q r s t u v w x y z) do set "HT_VALUE=!HT_VALUE:%%L=%%L!"
+goto :eof
+
+REM errorlevel 0 when HT_VALUE holds nothing but what a host is written with:
+REM letters, digits, dots, hyphens, a port after a colon, the brackets of a
+REM numbered address; and, with HT_STAR set to yes, the star of the projects' name.
+REM The value is written to a file and matched there, never passed on a command
+REM line; the letters are spelled out because findstr's [a-z] matches more. The
+REM brackets are taken out first: findstr has no way to name both in a set.
+:hosts_plain
+if not defined HT_VALUE exit /b 1
+if not "!HT_VALUE:~260!"=="" exit /b 1
+set "HP_TEXT=!HT_VALUE!"
+if not "!HT_STAR!"=="yes" (
+    set "HP_TEXT=!HP_TEXT:[=!"
+    if defined HP_TEXT set "HP_TEXT=!HP_TEXT:]=!"
+)
+if not defined HP_TEXT exit /b 1
+set "HP_SET=abcdefghijklmnopqrstuvwxyz0123456789.:"
+if "!HT_STAR!"=="yes" set "HP_SET=!HP_SET!*"
+set "HP_TMP=%TEMP%\qs_setup_hosts_typed.txt"
+>"!HP_TMP!" echo(!HP_TEXT!
+findstr /r /x /c:"[!HP_SET!-]*" "!HP_TMP!" >nul 2>&1
+set "HP_SHAPE=!errorlevel!"
+del "!HP_TMP!" 2>nul
+exit /b !HP_SHAPE!
+
+REM The one PowerShell script that reads and writes the file's text. HL_DO is look
+REM or write; it takes its values from the environment, never from its own text.
+REM   look   the values as the file's own lines write them, one plain line for
+REM          each: HL_PANEL and HL_PROJECTS
+REM   write  the text with the values HL_NEW_PANEL and HL_NEW_PROJECTS, in
+REM          hosts.php.new: a text of this script's where there is no hosts.php,
+REM          else the file's own, every byte of it but the two values
+REM HL_CODE: 0 done; 3 the file has not exactly one plain line for each; 4 it is a
+REM link, or no file; anything else, it could not be read or written.
+REM Every '<', '>' and '|' below sits inside double quotes, or behind a caret.
+:hosts_lines
+set "HL_FILE=!HOSTS_FILE!"
+set "HL_OUT=%TEMP%\qs_setup_hosts_lines.txt"
+set "HL_PANEL="
+set "HL_PROJECTS="
+del "!HL_OUT!" 2>nul
+set "HL_PS=%TEMP%\qs_setup_hosts.ps1"
+echo $ErrorActionPreference = 'Stop' > "!HL_PS!"
+echo $f = $env:HL_FILE; $e = [Text.Encoding]::GetEncoding(28591) >> "!HL_PS!"
+echo $new = @{ panel = $env:HL_NEW_PANEL; projects = $env:HL_NEW_PROJECTS } >> "!HL_PS!"
+echo $t = "<?php`n// The hosts of this installation, written by setup (item 14, Preview addresses).`n// What each key holds, pass_minutes among them: hosts.php.example, beside this file.`nreturn [`n    'panel' => '',`n    'projects' => '',`n];`n" >> "!HL_PS!"
+echo $i = Get-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue >> "!HL_PS!"
+echo if ($i) { if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { exit 4 }; $t = $e.GetString([IO.File]::ReadAllBytes($f)) } >> "!HL_PS!"
+echo $p = "(?m)^([ \t]*'(panel|projects)'[ \t]*=>[ \t]*')([^'\\\r\n]*)('[ \t]*,?[ \t]*((//|#)[^\r\n]*)?\r?)$" >> "!HL_PS!"
+echo $m = [regex]::Matches($t, $p) >> "!HL_PS!"
+echo if ($m.Count -ne 2 -or $m[0].Groups[2].Value -ceq $m[1].Groups[2].Value) { exit 3 } >> "!HL_PS!"
+echo if ($env:HL_DO -ne 'write') { [IO.File]::WriteAllLines($env:HL_OUT, [string[]]@($m[0], $m[1] ^| ForEach-Object { $_.Groups[2].Value + '=' + $_.Groups[3].Value }), $e); exit 0 } >> "!HL_PS!"
+echo foreach ($k in 1, 0) { $g = $m[$k].Groups[3]; $t = $t.Remove($g.Index, $g.Length).Insert($g.Index, $new[$m[$k].Groups[2].Value]) } >> "!HL_PS!"
+echo [IO.File]::WriteAllBytes($f + '.new', $e.GetBytes($t)) >> "!HL_PS!"
+powershell -NoProfile -ExecutionPolicy Bypass -File "!HL_PS!" <nul >nul 2>&1
+set "HL_CODE=!errorlevel!"
+del "!HL_PS!" 2>nul
+if not exist "!HL_OUT!" goto :eof
+for /f "usebackq tokens=1* delims==" %%a in ("!HL_OUT!") do (
+    if "%%a"=="panel" set "HL_PANEL=%%b"
+    if "%%a"=="projects" set "HL_PROJECTS=%%b"
+)
+del "!HL_OUT!" 2>nul
+goto :eof
+
+REM HW_DONE=yes once hosts.php says HP_PANEL and HP_PROJECTS. The text is written
+REM beside the file first and read there by QuickSite's own rule: only one it finds
+REM right, saying these very names, is moved into the file's place. Whatever fails
+REM leaves what was there; HOSTS_MUST says why when the rule did.
+:hosts_write
+set "HW_DONE=no"
+set "HOSTS_KEY="
+set "HOSTS_MUST="
+set "HW_NEW=!HOSTS_FILE!.new"
+REM Never del on a folder: it asks a question, which takes the next answer, and
+REM empties it.
+if exist "!HW_NEW!\" goto :eof
+del "!HW_NEW!" 2>nul
+if exist "!HW_NEW!" goto :eof
+set "HL_DO=write"
+set "HL_NEW_PANEL=!HP_PANEL!"
+set "HL_NEW_PROJECTS=!HP_PROJECTS!"
+call :hosts_lines
+if not "!HL_CODE!"=="0" goto :hosts_write_drop
+set "HA_1=file"
+set "HA_2=!HW_NEW!"
+set "HA_3="
+call :hosts_ask
+if "!HOSTS_IS!"=="wrong" goto :hosts_write_drop
+if not "!HOSTS_IS!"=="right" (
+    set "HOSTS_MUST=PHP could not read the new file"
+    goto :hosts_write_drop
+)
+if not "!HOSTS_PANEL! !HOSTS_PROJECTS!"=="!HP_PANEL! !HP_PROJECTS!" (
+    set "HOSTS_MUST=PHP does not read these two lines as what the file returns"
+    goto :hosts_write_drop
+)
+move /y "!HW_NEW!" "!HOSTS_FILE!" >nul 2>&1
+if not errorlevel 1 set "HW_DONE=yes"
+:hosts_write_drop
+del "!HW_NEW!" 2>nul
+goto :eof
+
+REM HN_VALUE without its port, nor a dot at its end.
+:host_name
+if "!HN_VALUE:~-1!"=="]" goto :eof
+if "!HN_VALUE:~0,1!"=="[" (
+    for /f "delims=]" %%a in ("!HN_VALUE!") do set "HN_VALUE=%%a]"
+    goto :eof
+)
+for /f "delims=:" %%a in ("!HN_VALUE!") do set "HN_VALUE=%%a"
+if "!HN_VALUE:~-1!"=="." set "HN_VALUE=!HN_VALUE:~0,-1!"
+goto :eof
+
+REM HN_LAST and HN_BEFORE: the last two parts of the name HN_VALUE.
+:host_tail
+set "HN_LAST="
+set "HN_BEFORE="
+:host_tail_next
+for /f "tokens=1* delims=." %%a in ("!HN_VALUE!") do (
+    set "HN_BEFORE=!HN_LAST!"
+    set "HN_LAST=%%a"
+    set "HN_VALUE=%%b"
+)
+if defined HN_VALUE goto :host_tail_next
+goto :eof
+
+REM The parts of HP_PANEL and HP_PROJECTS that are shown: HP_NAME and HP_BARE, the two
+REM without a port; HP_START and HP_REST, what stands before and after the star;
+REM HP_SAMPLE, a project's host to try, its path after it.
+REM
+REM And HP_KIND: another when the two names have not the same last two parts, else
+REM under. It is asked to be wrong on one side alone: names of one domain always
+REM share its last two parts, so "another" is never said of them, while two domains
+REM under one ending of two parts (.co.uk) are told as one. A name of one part
+REM (localhost) is compared by it.
+:hosts_parts
+set "HN_VALUE=!HP_PANEL!"
+call :host_name
+set "HP_NAME=!HN_VALUE!"
+set "HN_VALUE=!HP_PROJECTS!"
+call :host_name
+set "HP_BARE=!HN_VALUE!"
+set "HP_REST=!HP_BARE:*.=!"
+for /f "delims=." %%a in ("!HP_BARE!") do set "HP_START=%%a"
+set "HP_START=!HP_START:~0,-1!"
+set "HP_SAMPLE=!HP_START!qs-check.!HP_PROJECTS:*.=!"
+set "HP_SPACE="
+if defined PUBLIC_SPACE set "HP_SPACE=/!PUBLIC_SPACE!"
+set "HP_KIND=another"
+if "!HP_NAME:~0,1!"=="[" goto :eof
+set "HN_VALUE=!HP_NAME!"
+call :host_tail
+set "HP_LAST=!HN_LAST!"
+set "HP_BEFORE=!HN_BEFORE!"
+set "HN_VALUE=!HP_REST!"
+call :host_tail
+if /i not "!HP_LAST!"=="!HN_LAST!" goto :eof
+if not defined HP_BEFORE set "HP_KIND=under"
+if not defined HN_BEFORE set "HP_KIND=under"
+if /i "!HP_BEFORE!"=="!HN_BEFORE!" set "HP_KIND=under"
+goto :eof
+
+:item_hosts
+call :read_state
+call :hosts_read
+set "HP_ELSEWHERE="
+if "!HOSTS_NOW!"=="wrong" if defined HOSTS_KEY if not "!HOSTS_KEY!"=="panel" if not "!HOSTS_KEY!"=="projects" set "HP_ELSEWHERE=!HOSTS_KEY!"
+set "HP_SAID="
+if "!HOSTS_NOW!"=="right" set "HP_SAID=!HOSTS_PANEL! !HOSTS_PROJECTS!"
+echo.
+echo Preview addresses
+echo.
+echo   Where each project's pages answer. A browser keeps two hosts apart as it keeps
+echo   two sites apart, so there are three kinds of installation:
+echo.
+echo     - one address: nothing is apart. For people you would give your own password
+echo     - previews under the panel's domain: apart, but for cookies. For your own people
+echo     - previews on another domain: the panel is wholly apart. For people you do not know
+echo.
+if "!HOSTS_NOW!"=="one" echo   Currently: one address  (there is no hosts.php)
+if "!HOSTS_NOW!"=="right" (
+    echo   Currently: the panel at    !HOSTS_PANEL!
+    echo              the projects at !HOSTS_PROJECTS!
+)
+if "!HOSTS_NOW!"=="wrong" (
+    echo   Currently: X hosts.php is WRONG, and every request is stopped, the panel's too
+    call :hosts_fault
+)
+if "!HOSTS_NOW!"=="unread" echo   Currently: X hosts.php CANNOT BE READ. PHP stops every request when it cannot read it.
+if "!HOSTS_NOW!"=="unasked" echo   Currently: ? hosts.php is there, and QuickSite's rule could not be asked about it
+echo.
+
+if not exist "!CONFIG_DIR!" (
+    echo   X Error: config folder not found: !CONFIG_DIR!
+    goto :eof
+)
+
+REM The rule is QuickSite's, and PHP answers for it: without it nothing is written.
+REM A file is still removed.
+set "HP_PHP=yes"
+set "HA_1=panel"
+set "HA_2=localhost"
+set "HA_3="
+call :hosts_ask
+if "!HOSTS_IS!"=="right" goto :hosts_look
+set "HP_PHP=no"
+if defined QS_PHP (
+    echo   X QuickSite's own rule could not be asked with !QS_PHP!, so nothing can be
+    echo     written. To name another php before setup.bat:
+) else (
+    echo   X No php command was found, and the names are held to QuickSite's own rule
+    echo     before they are written. Name one before setup.bat:
+)
+echo       Command Prompt:  set PHP=C:\path\to\php.exe
+echo       PowerShell:      $env:PHP = 'C:\path\to\php.exe'
+if "!HOSTS_NOW!"=="one" goto :eof
+goto :hosts_leave
+
+:hosts_look
+set "HL_PANEL="
+set "HL_PROJECTS="
+if "!HOSTS_NOW!"=="one" goto :hosts_ask_panel
+set "HL_DO=look"
+call :hosts_lines
+if defined HP_ELSEWHERE (
+    echo   ^^! Setup changes the two names alone, and neither is what is wrong here. Correct
+    echo     it by hand:
+    goto :hosts_leave_file
+)
+if "!HL_CODE!"=="4" (
+    echo   ^^! hosts.php is a link, or no file: setup changes nothing through it. Edit what
+    echo     it leads to by hand:
+    goto :hosts_leave_file
+)
+REM A file whose lines say something else than what it returns is not one to change
+REM by its lines.
+if defined HP_SAID if not "!HP_SAID!"=="!HL_PANEL! !HL_PROJECTS!" set "HL_CODE=3"
+if "!HL_CODE!"=="0" goto :hosts_ask_panel
+if "!HL_CODE!"=="3" (
+    echo   ^^! Setup does not write over this hosts.php: it changes the two lines it knows,
+    echo     and this file has not one plain line for each. Set them by hand:
+    echo       'panel' =^> 'quicksite.example.com',
+    echo       'projects' =^> '*.preview.example.com',
+) else (
+    echo   ^^! This account cannot read hosts.php:
+)
+:hosts_leave_file
+echo     !HOSTS_FILE!
+:hosts_leave
+echo.
+set "HT_VALUE="
+set /p "HT_VALUE=  none goes back to one address, Enter leaves the file as it is: "
+call :hosts_typed
+if "!HT_VALUE!"=="none" goto :hosts_none
+goto :hosts_unchanged
+
+:hosts_ask_panel
+echo   For instance:             the panel                the projects
+echo     on your own computer    quicksite.localhost      *.quicksite.localhost
+echo     under one domain        quicksite.example.com    *.preview.example.com
+echo     on another domain       quicksite.example.com    *.example-preview.net
+echo.
+set "HT_VALUE="
+if "!HOSTS_NOW!"=="one" (
+    set /p "HT_VALUE=  The panel's host, as its address bar shows it (Enter leaves one address): "
+) else (
+    echo   Type none to go back to one address.
+    echo.
+    set /p "HT_VALUE=  The panel's host (Enter keeps !HL_PANEL!): "
+)
+call :hosts_typed
+if "!HT_VALUE!"=="none" goto :hosts_none
+if not defined HT_VALUE if "!HOSTS_NOW!"=="one" (
+    echo   + One address, as it was.
+    goto :eof
+)
+set "HP_PANEL=!HT_VALUE!"
+if not defined HP_PANEL set "HP_PANEL=!HL_PANEL!"
+set "HT_VALUE=!HP_PANEL!"
+call :hosts_typed
+set "HT_STAR=no"
+call :hosts_plain
+if errorlevel 1 (
+    set "HP_BAD=!HP_PANEL!"
+    goto :hosts_not_plain
+)
+set "HA_1=panel"
+set "HA_2=!HP_PANEL!"
+set "HA_3="
+call :hosts_ask
+if not "!HOSTS_IS!"=="right" (
+    set "HP_BAD=!HP_PANEL!"
+    goto :hosts_rule_says
+)
+
+set "HT_VALUE="
+if defined HL_PROJECTS (
+    set /p "HT_VALUE=  A project's host, with its star (Enter keeps !HL_PROJECTS!): "
+) else (
+    set /p "HT_VALUE=  A project's host, a star in the place of its id (*.preview.example.com): "
+)
+call :hosts_typed
+if "!HT_VALUE!"=="none" goto :hosts_none
+if not defined HT_VALUE if not defined HL_PROJECTS (
+    if not "!HOSTS_NOW!"=="one" goto :hosts_unchanged
+    echo   + No name typed: one address, as it was.
+    goto :eof
+)
+set "HP_PROJECTS=!HT_VALUE!"
+if not defined HP_PROJECTS set "HP_PROJECTS=!HL_PROJECTS!"
+set "HT_VALUE=!HP_PROJECTS!"
+call :hosts_typed
+set "HT_STAR=yes"
+call :hosts_plain
+if errorlevel 1 (
+    set "HP_BAD=!HP_PROJECTS!"
+    goto :hosts_not_plain
+)
+set "HA_1=hosts"
+set "HA_2=!HP_PANEL!"
+set "HA_3=!HP_PROJECTS!"
+call :hosts_ask
+if not "!HOSTS_IS!"=="right" (
+    set "HP_BAD=!HP_PROJECTS!"
+    goto :hosts_rule_says
+)
+
+call :hosts_parts
+echo.
+if "!HP_KIND!"=="another" (
+    echo   + The previews are on another domain than the panel's, which is wholly apart from
+    echo     them.
+) else (
+    echo   + The previews are under the panel's domain, as far as setup can tell: the pages
+    echo     are apart, but one can write a cookie the panel receives. For people of your own.
+)
+echo.
+if "!HOSTS_NOW!"=="right" if "!HP_PANEL! !HP_PROJECTS!"=="!HL_PANEL! !HL_PROJECTS!" (
+    echo   + Unchanged. To see that a project's host answers, open this in a new tab, with
+    echo     http:// or https:// in front: the tab stays empty.
+    echo     !HP_SAMPLE!!HP_SPACE!/p/qs_routes_check
+    goto :eof
+)
+
+REM What must be true of these names, said before anything is written. nginx takes a
+REM star for the whole of a name's first part alone: after a start, the names are a
+REM pattern. Its caret comes from a variable: beside an exclamation mark, cmd eats one.
+set "HP_CARET=^"
+set "HP_NGINX=!HP_BARE!"
+if defined HP_START set "HP_NGINX=~!HP_CARET!!HP_START![a-z0-9-]+\.!HP_REST:.=\.!$"
+set "HP_LOCAL=no"
+if /i "!HP_REST!"=="localhost" set "HP_LOCAL=yes"
+if /i "!HP_REST:~-10!"==".localhost" set "HP_LOCAL=yes"
+echo   Before this is written, all of this must be true already:
+echo.
+if "!HP_LOCAL!"=="yes" (
+    echo     - The names. A browser finds a name that ends in .localhost by itself, with no
+    echo       record and no certificate, and always on the computer it runs on: from any
+    echo       other computer these addresses lead nowhere.
+) else (
+    echo     - The record. *.!HP_REST! leads to this server: one wildcard record holds
+    echo       every project's name.
+    echo     - Over HTTPS, a certificate that covers !HP_NAME! and *.!HP_REST!.
+)
+echo     - The web server answers these names from this same public folder:
+echo         Apache   ServerName  !HP_NAME!
+echo                  ServerAlias !HP_BARE!
+echo         nginx    server_name !HP_NAME! !HP_NGINX!;
+echo       WAMP: these lines go in the installation's block of httpd-vhosts.conf. Then
+echo       restart the web server.
+echo     - A server in front of this one (a proxy, for one) hands on the host the browser
+echo       asked for, its port with it. The trial below can pass without that, and once
+echo       this is written every request would then be refused.
+echo     - A site of your own in the public folder answers on a project's host too, as one
+echo       with its pages: give it a virtual host of its own.
+echo.
+echo   Try them now, in a new tab, with http:// or https:// in front, as your panel has:
+echo.
+echo     !HP_SAMPLE!!HP_SPACE!/p/qs_routes_check
+if "!HOSTS_NOW!"=="one" (
+    echo         a tab that stays empty, with no warning: the name answers.
+) else if "!HOSTS_NOW!"=="right" (
+    echo         a tab that stays empty where hosts.php holds this name already, and "This site is
+    echo         not available" where it does not yet: either way, the name answers.
+) else (
+    echo         QuickSite's error page, which every address has while hosts.php is wrong: the
+    echo         name answers.
+)
+echo     !HP_PANEL!!HP_SPACE!/admin/
+echo         the panel. Once this is written it opens at this one host and at no other:
+echo         not at a number, nor at another name of this server.
+echo.
+echo   Both answer under the panel's scheme: an HTTPS panel cannot show an HTTP page.
+echo.
+set "ANSWER="
+set /p "ANSWER=  Write it? [y/N]: "
+if /i "!ANSWER!"=="y" goto :hosts_go
+if /i "!ANSWER!"=="yes" goto :hosts_go
+goto :hosts_unchanged
+
+:hosts_go
+call :hosts_write
+if "!HW_DONE!"=="yes" goto :hosts_written
+echo   X Not written, and what was there is as it was.
+if not defined HOSTS_MUST (
+    echo     Is the disk full, hosts.php marked read only, or the folder closed to this
+    echo     account? !CONFIG_DIR!
+    goto :eof
+)
+call :hosts_fault
+if exist "!HOSTS_FILE!" echo     Correct that in the file, then run this item again: !HOSTS_FILE!
+goto :eof
+
+:hosts_written
+call :hosts_read
+if not "!HOSTS_NOW!"=="right" (
+    echo   X The file is written, and does not read as it should:
+    call :hosts_fault
+    echo     Run this item again, and type none to go back to one address.
+    goto :eof
+)
+echo   + The panel at !HOSTS_PANEL!, each project at !HOSTS_PROJECTS!, from the next request on
+echo.
+echo   - Open the panel now, before you leave setup: !HOSTS_PANEL!!HP_SPACE!/admin/
+echo     "This site is not available" there: a server in front does not hand on the host the
+echo     browser asked for. This item again, and none, or remove the file:
+echo     !HOSTS_FILE!
+echo   - Register again, with a project's host: the return address you gave a sign-in
+echo     provider for a project's pages, and an outside API's list of the origins it accepts.
+echo   - QS_TRUSTED_HOSTS, if your web server sets it, is no longer read: this file says
+echo     the hosts.
+goto :eof
+
+REM Back to one address.
+:hosts_none
+if "!HOSTS_NOW!"=="one" (
+    echo   + One address already: there is no hosts.php.
+    goto :eof
+)
+REM Never del on a folder: it asks a question, which takes the next answer, and
+REM empties it.
+if exist "!HOSTS_FILE!\" (
+    echo   X A folder stands in the place of hosts.php: setup removes no folder. Move it away
+    echo     by hand:
+    echo     !HOSTS_FILE!
+    goto :eof
+)
+echo.
+echo   ^^! On one address a project's pages answer at the panel's own: whoever can change a
+echo     page could act as anybody who opens it. Keep it for people you would give your own
+echo     password. hosts.php is removed, with whatever else you wrote in it.
+echo.
+set "ANSWER="
+set /p "ANSWER=  Go back to one address? [y/N]: "
+if /i not "!ANSWER!"=="y" if /i not "!ANSWER!"=="yes" (
+    echo   Unchanged.
+    goto :eof
+)
+del /f "!HOSTS_FILE!" >nul 2>&1
+if exist "!HOSTS_FILE!" (
+    echo   X Could not remove it. Remove this file by hand:
+    echo     !HOSTS_FILE!
+    goto :eof
+)
+echo   + Preview addresses: one address, from the next request on
+echo     What you registered with a project's host (a sign-in provider's return address,
+echo     an outside API's list of origins) is registered again with the panel's.
+goto :eof
+
+REM What is wrong, in the engine's own words.
+:hosts_fault
+if defined HOSTS_KEY (
+    echo     at its key !HOSTS_KEY!: !HOSTS_MUST!
+) else (
+    echo     !HOSTS_MUST!
+)
+goto :eof
+
+:hosts_rule_says
+echo   X Not a name QuickSite takes: !HP_BAD!
+echo     '!HOSTS_KEY!': !HOSTS_MUST!.
+goto :hosts_unchanged
+
+:hosts_not_plain
+echo   X Not a host's name: !HP_BAD!
+echo     A host is letters, digits, dots and hyphens, its port after a colon when it has
+echo     one, and nothing else of an address: no https://, no path.
+if "!HT_STAR!"=="yes" echo     One star stands for the project's id.
+goto :hosts_unchanged
+
+:hosts_unchanged
+if "!HOSTS_NOW!"=="wrong" (
+    echo     Nothing was changed: every request is still stopped.
+) else (
+    echo     Nothing was changed.
+)
+goto :eof
+
+REM ==========================================================
 REM Landing page - first launch only, and only into an empty root
 REM ==========================================================
 REM QuickSite serves nothing at the web root by design, so a brand-new install
@@ -1263,6 +1905,15 @@ echo   using the setup key - self-registration never bootstraps an
 echo   install.
 echo.
 
+REM Said before the question where registration is on already, after it where
+REM this turns it on.
+call :hosts_read
+set "SAID=no"
+if "!SELFREG_LABEL:~0,2!"=="on" (
+    call :say_who_may_come
+    if "!SAID!"=="yes" echo.
+)
+
 set "ANSWER="
 set /p "ANSWER=  Allow visitors to create their own accounts? [y/N]: "
 
@@ -1293,6 +1944,7 @@ if not "!SI_VALUE!"=="!REG_VALUE!" (
 if /i "!REG_VALUE!"=="true" (
     echo   + Self-registration: on
     echo   ^^! /admin/register is now open to anyone who can reach it.
+    if "!SAID!"=="no" call :say_who_may_come
 ) else (
     echo   + Self-registration: off
 )

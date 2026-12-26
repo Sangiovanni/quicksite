@@ -359,8 +359,8 @@
             root.appendChild(_renderEmpty(QSPanelWords.t('memberships.inbox.empty')));
             return;
         }
-        // What whoever accepts is told, where they do it: the one sentence, members.trust.
-        root.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('members.trust') }));
+        // What whoever accepts is told, where they do it: the one sentence the server chose for this installation.
+        root.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t(CFG.trustWord) }));
         invitations.forEach(function (inv) { root.appendChild(_renderInviteRow(inv)); });
     }
 

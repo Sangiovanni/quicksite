@@ -4,8 +4,10 @@
 # Same model as the Apache twin (apache-vhosts.conf.example, which also
 # documents every QS_* variable): QuickSite serves every project at
 # /p/<projectId>/ on the install's own hostname, for editing and for preview.
-# A finished site goes to production as a BUILD, with its own root and its own
-# server block, which is not this install.
+# Where each project's preview has a host of its own (PREVIEWS ON HOSTS OF THEIR
+# OWN, below), that same server block answers these names too. A finished site
+# goes to production as a BUILD, with its own root and its own server block, which
+# is not this install.
 #
 #   ⚠ fastcgi_param QS_PROJECT IS WITHDRAWN AND DOES NOTHING.
 #   A server block used to be able to declare which project it served, making
@@ -119,6 +121,47 @@
 #
 # One server block only? Then there is nothing to do here.
 #
+# ---- PREVIEWS ON HOSTS OF THEIR OWN (optional) ------------------------------
+# On one hostname a browser takes the panel and every project's pages for one
+# site. They can have hosts of their own instead, which it keeps apart: README,
+# "Who should share an installation". Two things say them:
+#   - QuickSite's hosts.php, written by the setup script (item 14, Preview
+#     addresses) or by hand from hosts.php.example. It holds every request to its
+#     host, so the routes setup writes stay as they are;
+#   - this server block, which must answer the names: on its server_name line, the
+#     star standing for a project's id, and over HTTPS a certificate that covers
+#     them (a wildcard one). With two server blocks (above), in both.
+# nginx takes a star for the whole of a name's first part alone. For p-*.example.com
+# write the names as a pattern, which setup's item prints for your own:
+#
+#     server_name quicksite.example.com ~^p-[a-z0-9-]+\.example\.com$;
+#
+# Turn the names on here first, hosts.php after: from then on the panel opens at
+# its own host alone.
+#
+# WHAT PHP MUST RECEIVE is the host the browser asked for, with its port when the
+# address shows one: QuickSite reads HTTP_HOST and nothing else. nginx hands it on
+# by itself over HTTP/1.1 and HTTP/2. Over HTTP/3, before nginx 1.29.5, it hands
+# none, and every request is then refused. Where your server block answers HTTP/3
+# (listen … quic), add this line after `include fastcgi_params;` in EACH of the two
+# PHP locations below:
+#
+#     fastcgi_param  HTTP_HOST  $host;
+#
+# $host is the name WITHOUT its port. Where the hosts of hosts.php have one, write
+# it after: $host:8443. The same holds for a public block that proxies to this one:
+# `proxy_set_header Host $host;` drops a port, `$host:8443` keeps it, and with no
+# such line proxy_pass sends its own target's name: every request is then refused.
+#
+# ⚠ A SITE OF YOUR OWN AT THE WEB ROOT ANSWERS ON EVERY ONE OF THESE HOSTS, its
+# PHP too: nginx serves a real file whatever the host, and QuickSite never sees the
+# request. That site is then at the same origin as each project's pages. Give it a
+# server block of its own, with a root of its own.
+#
+# ⚠ A LOAD BALANCER THAT CHECKS THIS SERVER BY ITS NUMBER is refused, as any host
+# hosts.php does not hold, and each check writes a line in PHP's error log. Have
+# it send the panel's host.
+#
 # ---- WHY ONLY /p/ USES `^~` -------------------------------------------------
 # `^~` means "if this prefix wins, do not consider regex locations at all". That
 # is what /p/ needs, and it is also why the other three must NOT have it: their
@@ -162,6 +205,8 @@
 # server {
 #     listen      80;
 #     server_name quicksite.example.internal;
+#     # Previews on hosts of their own (above): this line in its place.
+#     # server_name quicksite.example.internal *.preview.example.internal;
 #     root        /srv/quicksite/public;
 #
 #     client_max_body_size 51m;   # REQUIRED for uploads — see the note at the top
@@ -177,7 +222,7 @@
 #     #   QS_PUBLIC_BASE_URL: when this install generates sitemaps for a site
 #     #     whose deployed URL differs from this hostname — the normal case, since
 #     #     the deployed site is a build living somewhere else.
-#     #   QS_TRUSTED_HOSTS: the Host-header pin.
+#     #   QS_TRUSTED_HOSTS: the Host-header pin (not read where hosts.php says the hosts).
 #     #   QS_HTTPS_ONLY: this install is served over HTTPS only (Apache twin); once,
 #     #     after turning it on, delete the sessions opened before (the files in
 #     #     <secure>/data/user-examples/sessions and <secure>/tmp/visitor-sessions).
@@ -201,6 +246,7 @@
 #         # fastcgi_param  QS_TRUSTED_HOSTS    "quicksite.example.internal";
 #         # fastcgi_param  QS_HTTPS_ONLY       1;
 #         # fastcgi_param  HTTPS               on;   # instead, behind a proxy ending HTTPS
+#         # fastcgi_param  HTTP_HOST           $host;   # over HTTP/3, with hosts.php (above)
 #         fastcgi_pass   php;
 #     }
 #
@@ -217,6 +263,7 @@
 #         # fastcgi_param  QS_TRUSTED_HOSTS    "quicksite.example.internal";
 #         # fastcgi_param  QS_HTTPS_ONLY       1;
 #         # fastcgi_param  HTTPS               on;   # instead, behind a proxy ending HTTPS
+#         # fastcgi_param  HTTP_HOST           $host;   # over HTTP/3, with hosts.php (above)
 #         fastcgi_pass   php;
 #     }
 # }
