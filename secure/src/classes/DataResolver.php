@@ -86,24 +86,16 @@ class DataResolver {
         $prefix = substr($spec, 0, $colon);
         $key    = substr($spec, $colon + 1);
 
-        switch ($prefix) {
-            case 'param':
-                $v = $context['routeParams'][$key] ?? null;
-                return ($v === null || $v === '') ? null : $v;
-            case 'query':
-                $v = $context['query'][$key] ?? null;
-                return ($v === null || $v === '') ? null : $v;
-            case 'session':
-                $v = $context['session'][$key] ?? null;
-                return ($v === null || $v === '') ? null : $v;
-            default:
-                // Unrecognised prefix → treat the whole thing as a literal.
-                // Lets `'http://example.com/static'` work as a literal URL
-                // without escaping the colon, while still allowing future
-                // prefixes (header:X, env:Y) to slot in without breaking
-                // existing configs.
-                return $spec;
+        if (!isset(QS_RESOLVER_INPUT_SOURCES[$prefix])) {
+            // Unrecognised prefix → treat the whole thing as a literal.
+            // Lets `'http://example.com/static'` work as a literal URL
+            // without escaping the colon, while still allowing future
+            // prefixes (header:X, env:Y) to slot in without breaking
+            // existing configs.
+            return $spec;
         }
+        $v = $context[QS_RESOLVER_INPUT_SOURCES[$prefix]][$key] ?? null;
+        return ($v === null || $v === '') ? null : $v;
     }
 
     /**

@@ -635,7 +635,7 @@ function validateResolverConfig(array $config, ?ApiEndpointManager $apiManager =
                     ];
                     continue;
                 }
-                if (preg_match('/^(param|query|session):$/', $sourceSpec)) {
+                if (str_ends_with($sourceSpec, ':') && isset(QS_RESOLVER_INPUT_SOURCES[substr($sourceSpec, 0, -1)])) {
                     $errors[] = [
                         'field'  => "resolver.inputs.{$name}",
                         'reason' => 'malformed_spec',

@@ -3557,7 +3557,10 @@ window.PreviewAiTools = (function () {
      */
     function _executeSteps(steps, effects, opts) {
         var rows = [];
-        if (opts.swaps) _applySwaps(steps, 0, opts.swaps);
+        if (opts.swaps) {
+            _findMasked(steps, opts.swaps);
+            _applySwaps(steps, 0, opts.swaps);
+        }
         return opts.runner.executeSteps(steps, {
             status: function (message, kind) {
                 if (_stepsHeaderState) _stepsHeaderState.textContent = message;
@@ -3571,8 +3574,9 @@ window.PreviewAiTools = (function () {
                 var body = opts.body || _stepsBody;
                 if (_stepsSetOpen) _stepsSetOpen(true);
                 if (body) body.replaceChildren();
+                var hidden = QSWorkflowRunner.hiddenIn(steps);
                 steps.forEach(function (step, i) {
-                    var row = _renderStepRow(step, effects[i] || null);
+                    var row = _renderStepRow(step, effects[i] || null, hidden);
                     rows.push(row);
                     if (body) body.appendChild(row.el);
                 });
@@ -3672,6 +3676,29 @@ window.PreviewAiTools = (function () {
     }
 
     /**
+     * A kept run remembers a picture's link with dots in the place of its key (the runner's maskedAddress()). Where these steps
+     * write the link whole, it is that picture's: noted in swaps with the same stored path.
+     */
+    function _findMasked(steps, swaps) {
+        var masked = Object.keys(swaps).filter(function (link) { return link.indexOf(QSWorkflowRunner.DOTS) !== -1; });
+        if (masked.length === 0) return;
+        var walk = function (value) {
+            if (value && typeof value === 'object') Object.keys(value).forEach(function (key) { walk(value[key]); });
+            if (typeof value !== 'string') return;
+            masked.forEach(function (link) {
+                var start = link.slice(0, link.indexOf(QSWorkflowRunner.DOTS));
+                for (var at = value.indexOf(start); start && at !== -1; at = value.indexOf(start, at + 1)) {
+                    var end = at + start.length;
+                    while (!_addressEndsAt(value, end)) end++;
+                    var address = value.slice(at, end);
+                    if (_addressStartsAt(value, at) && QSWorkflowRunner.maskedAddress(address) === link) swaps[address] = swaps[link];
+                }
+            });
+        };
+        steps.forEach(function (step) { walk(step && step.params); });
+    }
+
+    /**
      * Every swap made in steps[from..]: each changed step replaced in place by its swapped copy (an uploadAsset
      * step's own url stays: it is what that step downloads). The changed indexes.
      */
@@ -3701,7 +3728,7 @@ window.PreviewAiTools = (function () {
         if (!link || !path) return;
         swaps[link] = path;
         _applySwaps(steps, j + 1, swaps).forEach(function (i) {
-            var fresh = _renderStepRow(steps[i], effects[i] || null);
+            var fresh = _renderStepRow(steps[i], effects[i] || null, QSWorkflowRunner.hiddenIn(steps));
             if (rows[i] && rows[i].el && rows[i].el.parentNode) rows[i].el.replaceWith(fresh.el);
             rows[i] = fresh;
         });
@@ -3812,7 +3839,7 @@ window.PreviewAiTools = (function () {
         addresses.forEach(function (address) {
             var item = document.createElement('li');
             item.className = 'preview-contextual-ai-tools__outside-address';
-            item.textContent = address;
+            item.textContent = QSWorkflowRunner.shownAddress(address);
             list.appendChild(item);
         });
         _outsideEl.appendChild(list);
@@ -3943,6 +3970,20 @@ window.PreviewAiTools = (function () {
     // rest, so that a banner drawn again keeps what was typed. What they hold is kept nowhere.
     var _keptSecrets = null;
 
+    /**
+     * What says which step a field is of: its parameters; for one place in a list (a header of an endpoint, among twelve), what
+     * that one of the list says of itself.
+     */
+    function _aboutSecret(step, field) {
+        var said = QSWorkflowRunner.shownParams(step);
+        var held = said;
+        (field.path || []).slice(1).forEach(function (part) {
+            held = held && held[part];
+            if (typeof part === 'number' && held && typeof held === 'object') said = held;
+        });
+        return _summarizeParams(said);
+    }
+
     /** The fields for what a kept rest's steps were kept without; null when they lack nothing. */
     function _keptSecretFields(kept, steps) {
         if (_keptSecrets && _keptSecrets.savedAt === kept.savedAt) return _keptSecrets;
@@ -3966,17 +4007,17 @@ window.PreviewAiTools = (function () {
                 var label = document.createElement('label');
                 label.className = 'preview-contextual-ai-tools__kept-secret';
                 var name = document.createElement('span');
-                name.textContent = _t('workflowsKeptSecretField', { command: step.command || step.name, name: field.name });
+                name.textContent = _t(field.address ? 'workflowsKeptSecretAddress' : 'workflowsKeptSecretField', { command: step.command || step.name, name: field.name });
                 label.appendChild(name);
-                var about = _summarizeParams(step.params);
+                var about = _aboutSecret(step, field);
                 if (about) {
                     var which = document.createElement('span');
                     which.className = 'preview-contextual-ai-tools__step-params-summary';
                     which.textContent = about;
                     label.appendChild(which);
                 }
-                var input = document.createElement(field.text ? 'input' : 'textarea');
-                if (field.text) input.type = 'password';
+                var input = document.createElement(field.text && !field.lines ? 'input' : 'textarea');
+                if (field.text && !field.lines) input.type = 'password';
                 input.className = 'admin-input';
                 input.autocomplete = field.text ? 'new-password' : 'off';
                 input.spellcheck = false;
@@ -3991,7 +4032,13 @@ window.PreviewAiTools = (function () {
 
     /** The kept rest with its secrets as typed in the banner; null, said and shown where, while one is missing or no JSON. */
     function _keptWithTyped(kept) {
-        if (!_keptSecrets || _keptSecrets.savedAt !== kept.savedAt) return kept;
+        if (!_keptSecrets || _keptSecrets.savedAt !== kept.savedAt) {
+            // Another tab has kept another rest since this banner was drawn: its own fields are drawn, and typed in, first.
+            if (!(kept.steps || []).some(function (step) { return (step.typeAgain || []).length > 0; })) return kept;
+            _renderKept();
+            _toaster()(_t('workflowsKeptSecretsFirst'), 'warning');
+            return null;
+        }
         var typed = {};
         for (var i = 0; i < _keptSecrets.inputs.length; i++) {
             var field = _keptSecrets.inputs[i];
@@ -4200,8 +4247,9 @@ window.PreviewAiTools = (function () {
             pending.textContent = _t('aiToolsBatchAiPending');
             body.appendChild(pending);
         }
+        var hidden = QSWorkflowRunner.hiddenIn(rows.steps);
         for (var s = 0; s < rows.steps.length; s++) {
-            body.appendChild(_renderStepRow(rows.steps[s], rows.effects[s] || null).el);
+            body.appendChild(_renderStepRow(rows.steps[s], rows.effects[s] || null, hidden).el);
         }
     }
 
@@ -4303,11 +4351,14 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── Step row UI ───────────────────────────
 
-    /** A step's row, a secret in it hidden; `effect` (the server's, or null) marks what it deletes or changes. */
-    function _renderStepRow(cmd, effect) {
+    /**
+     * A step's row, a secret in it hidden, and one of the steps beside it that it repeats (`hidden`, the runner's hiddenIn());
+     * `effect` (the server's, or null) marks what it deletes or changes.
+     */
+    function _renderStepRow(cmd, effect, hidden) {
         var commandName = QSWorkflowRunner.shownCommand(cmd) || _t('workflowsStepUnnamed');
         var hasParams = cmd.params && typeof cmd.params === 'object' && Object.keys(cmd.params).length > 0;
-        var params = hasParams ? QSWorkflowRunner.shownParams(cmd) : {};
+        var params = hasParams ? QSWorkflowRunner.shownParams(cmd, hidden) : {};
 
         var el = document.createElement('div');
         el.className = 'preview-contextual-ai-tools__step';

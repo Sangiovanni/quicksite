@@ -226,6 +226,32 @@ if (!defined('QS_API_AUTH_KEYS')) {
     define('QS_API_AUTH_KEYS', ['type', 'tokenSource', 'csrf', 'refreshEndpoint', 'refreshTokenSource',
         'refreshTokenBodyField', 'responseTokenPath', 'responseRefreshTokenPath']);
     define('QS_API_AUTH_CSRF_KEYS', ['from', 'to']);
+    /**
+     * What a description says of HOW one signs in, beside the fields above: OpenAPI's security scheme (2 and 3), with its flows,
+     * and the few names written in their place. Field => the kind of what stands there: a word of the list below, a header's
+     * name, a sentence, an address, or flows. Nothing reads them, and they are dropped at save (qs_api_auth_known()); a workflow's
+     * step may hold one, and the runner leaves it there when it is of its kind (js/core/workflow-runner.js). Any other field of an
+     * auth object may be the key itself, and is hidden: a name joins this list, the kinds are not widened.
+     */
+    define('QS_API_AUTH_SAID', [
+        'in'               => 'word', 'location'     => 'word', 'scheme'     => 'word', 'prefix'     => 'word',
+        'bearerFormat'     => 'word', 'flow'         => 'word',
+        'name'             => 'header', 'header'     => 'header', 'headerName' => 'header',
+        'description'      => 'sentence', 'scopes'   => 'sentence',
+        'authorizationUrl' => 'address', 'tokenUrl'  => 'address', 'refreshUrl' => 'address',
+        'openIdConnectUrl' => 'address', 'deviceAuthorizationUrl' => 'address', 'oauth2MetadataUrl' => 'address',
+        'flows'            => 'flows',
+    ]);
+    /** The words of those fields, of a `type` and of an `auth` that is one word, beside QS_API_AUTH_TYPES; read in any letter case. */
+    define('QS_API_AUTH_SAID_WORDS', [
+        // A scheme's type and its flows.
+        'http', 'oauth', 'oauth2', 'openIdConnect', 'mutualTLS', 'api_key', 'implicit', 'password', 'clientCredentials',
+        'authorizationCode', 'deviceAuthorization', 'accessCode', 'application',
+        // Where it travels, how it is written.
+        'header', 'query', 'cookie', 'body', 'path', 'digest', 'token', 'jwt', 'opaque', 'session',
+        // Whether one is asked for.
+        'public', 'private', 'optional', 'anonymous',
+    ]);
 }
 
 if (!function_exists('qs_api_path_ok')) {

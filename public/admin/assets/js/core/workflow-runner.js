@@ -28,8 +28,12 @@
  * shownParams(step) is a step's parameters as a page may draw them. A secret (a key, a password, a token) is neither
  * drawn nor kept: which parameters carry one is the server's one list, `help`'s `secret` mark, which the page's
  * configuration holds (QUICKSITE_CONFIG.secretParameters), with the other parameters of those commands (plainParameters).
+ * In any other command a secret is told by the name it stands under, at any depth (secretNames, the names the command log
+ * hides): it alone is taken out, at its own place, and the rest of its parameter is kept and drawn (_hiddenPlaces()); where
+ * another step repeats it, it is taken out too, and the one field fills both (_withoutRepeats()).
  * A command the page's person cannot run, one an AI invented among them, takes nothing the page can judge: its step is
- * drawn and kept by its name alone, and the run passes over it. shownCommand(step) is that name.
+ * drawn and kept by its name alone, and the run passes over it. shownCommand(step) is that name, and shownAddress(address)
+ * an address of a step as a page may draw it elsewhere.
  */
 (function () {
     'use strict';
@@ -40,9 +44,43 @@
     var SECRET_TEXT_MIN = 6;
     var LOST_WORD_MIN = 12;
     /** What a step is made of. A field beside these, in a step that takes a secret, is one an AI put in the wrong place. */
-    var STEP_FIELDS = ['command', 'name', 'method', 'params', 'abortOnFail', 'retryOn', 'maxRetries', 'retryDelayMs', 'typeAgain', 'lost'];
+    var STEP_FIELDS = ['command', 'name', 'method', 'params', 'abortOnFail', 'retryOn', 'maxRetries', 'retryDelayMs', 'typeAgain', 'repeats', 'lost'];
     /** The parameters of those commands that hold a list and no secret; in any other, a list is a value in the wrong place. */
     var PLAIN_LISTS = ['queryParams', 'pathParams'];
+    /** What a step's own fields say of its run, and nothing of what its command is given: not looked into. */
+    var RUN_FIELDS = ['command', 'name', 'method', 'abortOnFail', 'maxRetries', 'retryDelayMs', 'typeAgain', 'repeats', 'lost'];
+    /** The names of what holds a value by its name, a header or a part of an address, however an AI calls it. */
+    var MAP_NAME = /^(\w*headers?|query(_?params?|_?string)?|path_?params)$/i;
+    /** Those a command has: written as one text, nothing in it can be told. */
+    var MAPS = ['headers', 'queryParams', 'pathParams'];
+    /** In a list of them, the fields that hold one's name, and the fields that hold its value (`content`, in a map alone). */
+    var PAIR_NAMES = ['name', 'key', 'header', 'field', 'param'];
+    var PAIR_VALUES = ['value', 'val', 'default', 'defaultValue', 'example', 'examples', 'const'];
+    /** A yes or a no, as a text or as a number. */
+    var YES_OR_NO = /^(true|false|yes|no|on|off|0|1)$/i;
+    /** What an example writes in the place of a value, a scheme before it or not: `:token`, `{token}`, `{{token}}`, `${token}`, `<token>`, `YOUR_KEY`. */
+    var PLACEHOLDER = /^(\w{1,10} )?(:[A-Za-z_]{1,40}|\$?\{\{?\s*[A-Za-z_.:-]{1,40}\s*\}?\}|<[A-Za-z_ .-]{1,40}>|\[[A-Za-z_ .-]{1,40}\]|%[A-Za-z_.-]{1,40}%|your[_ -][A-Za-z_ -]{1,40})$/i;
+    /** The word a schema gives for what a field takes: `password: "string"`. */
+    var TYPE_WORD = /^(string|number|integer|boolean|array|object|null|file)$/i;
+    /** What a schema says of a field beside its type; its default, its example and its value are read for a key (PAIR_VALUES). */
+    var SCHEMA_FIELD = /^(type|name|in|format|title|description|required|nullable|deprecated|readOnly|writeOnly|enum|items|properties|additionalProperties|pattern|(min|max)(imum|Length|Items|Properties)?)$/;
+    /** A key's scheme, before it. */
+    var SCHEME = /^(bearer|basic|digest|token|apikey)\s+(?=\S{6})/i;
+    /** A text long enough, or mixed enough, to be searched for in another step, where a word would be found by chance. */
+    var KEY_LIKE = /^(?=.*\d)(?=.*[A-Za-z]).{12,}$|^\S{20,}$/;
+    /**
+     * An API's `auth` says where a key is found, never what it is. The fields the server reads there (QS_API_AUTH_KEYS), each with
+     * the shape of what it takes (ApiEndpointManager::validateAuth()); `type` and the two sources are made of its lists
+     * (_keySources()). A value of another shape may be the key itself. A name in an answer, or a storage's, is short.
+     */
+    var ANSWER_PATH = /^[\w$@\[\]-]{1,40}(\.[\w$@\[\]-]{1,40})*$/;
+    var AUTH_FIELDS = {
+        refreshEndpoint: /^@[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/,
+        refreshTokenBodyField: ANSWER_PATH,
+        responseTokenPath: ANSWER_PATH,
+        responseRefreshTokenPath: ANSWER_PATH
+    };
+    var CSRF_FIELDS = { from: /^cookie:[^\s;,=]{1,100}$/, to: /^header:[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/ };
 
     /**
      * What is kept and drawn of a plain parameter's text, null when it is of no shape the parameter takes: `origin` is an
@@ -76,23 +114,303 @@
             .filter(function (word) { return word.length >= LOST_WORD_MIN; });
     }
 
+    // What the names are read with, made once from the page's list; everything is one where a browser cannot read them.
+    var _namesRead = { source: '', with: null };
+
+    /** Whether a name is one a secret stands under (the server's one list, QS_SECRET_NAMES); each is on a page without it. */
+    function _isSecretName(name) {
+        var source = (window.QUICKSITE_CONFIG || {}).secretNames;
+        if (typeof source !== 'string' || source === '') return true;
+        if (_namesRead.source !== source) {
+            var read;
+            try { read = new RegExp(source, 'i'); } catch (_e) { read = /^/; }
+            _namesRead = { source: source, with: read };
+        }
+        return _namesRead.with.test(String(name));
+    }
+
+    /** Whether a text is only the mark of a value to come. */
+    function _isMark(value) {
+        return typeof value === 'string' && (PLACEHOLDER.test(value.trim()) || value.trim() === HIDDEN);
+    }
+
+    // What says where a key is found, made once from the page's lists.
+    var _sourcesRead = null;
+
+    /**
+     * The server's lists of what says where a key is found (QUICKSITE_CONFIG.keySources), each as what recognizes it: `word`, a
+     * word of an `auth`, in any letter case; `fields`, those the server reads, by their shape; `input`, a resolver's input that
+     * names where it is read (`query:token`); `said`, the fields a description adds to an `auth`, by the kind of what stands there.
+     * A page without the lists recognizes nothing.
+     */
+    function _keySources() {
+        var lists = (window.QUICKSITE_CONFIG || {}).keySources || {};
+        if (_sourcesRead && _sourcesRead.of === lists) return _sourcesRead;
+        var one = function (words) {
+            words = words.filter(function (word) { return /^\w+$/.test(word); });
+            return words.length > 0 ? '(' + words.join('|') + ')' : '(?!)';
+        };
+        var places = Object.values(lists.locations || {}).reduce(function (all, some) { return all.concat(some); }, []);
+        var stored = one(places.filter(function (place) { return place !== 'header'; })) + ':\\S{1,100}';
+        var word = new RegExp('^' + one([].concat(lists.types || [], lists.words || [], lists.saidWords || [])) + '$', 'i');
+        _sourcesRead = {
+            of: lists, word: word, said: lists.said || {},
+            input: new RegExp('^' + one(lists.inputs || []) + ':[\\w.\\[\\]-]{1,60}$'),
+            fields: Object.assign({
+                type: word,
+                tokenSource: new RegExp('^(' + stored + (places.indexOf('header') !== -1 ? "|header:[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}" : '') + ')$'),
+                refreshTokenSource: new RegExp('^' + stored + '$')
+            }, AUTH_FIELDS)
+        };
+        return _sourcesRead;
+    }
+
+    /** Whether a text holds a long piece with a figure in it, or one longer than a word: a key may be written in it. */
+    function _hasLongPiece(text) {
+        return text.split(/[^A-Za-z0-9]+/).some(function (piece) { return (piece.length >= 8 && /\d/.test(piece)) || piece.length >= 30; });
+    }
+
+    /** Whether what stands under a secret's name is none: empty, a yes or a no. */
+    function _saysNothing(value) {
+        if (value !== null && typeof value === 'object') return _texts(value).concat(_names(value)).join('') === '';
+        return value === null || value === undefined || String(value).trim() === '' || YES_OR_NO.test(String(value).trim());
+    }
+
+    /** A part of an address as it was before it was written in one. */
+    function _unescaped(text) {
+        try { return decodeURIComponent(text.replace(/\+/g, ' ')); } catch (_e) { return text; }
+    }
+
+    /** Whether a text of one piece begins as an address does: a scheme, a slash, or a query. */
+    function _readsAsAddress(text) {
+        return /^([a-z][a-z0-9+.-]*:)?\/|^[^=\[\]"'?]*\?/i.test(text);
+    }
+
+    /** Whether a value declares a field as a schema does: its type, and nothing a schema has not. */
+    function _declares(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value)
+            && _texts(value.type).length > 0 && _texts(value.type).every(function (type) { return TYPE_WORD.test(type); })
+            && Object.keys(value).every(function (name) { return SCHEMA_FIELD.test(name) || PAIR_VALUES.indexOf(name) !== -1; });
+    }
+
+    /**
+     * What of an address is a secret, null for nothing: a name and a password before its server, and each value its query, its
+     * fragment or its last part holds under a secret's name (an address inside a value read as one). `listed`: the parameter
+     * is one that takes an address, so a text badly written is read as one too; any other text is read only when it is of one
+     * piece and begins as an address.
+     */
+    function _secretsOfAddress(text, listed, depth) {
+        var address = text.trim();
+        if (!listed && (/\s/.test(address) || !_readsAsAddress(address))) return null;
+        var found = [];
+        var before = /^([a-z][a-z0-9+.-]*:)?([\/\\]*)([^\/\\?#]*)/i.exec(address);
+        var at = before[3].lastIndexOf('@');
+        var whole = listed || before[2].length > 1;
+        // name@server alone, with no scheme and no slash, is a person's address; mailto: says so.
+        if (at !== -1 && whole && before[3].slice(0, at) !== HIDDEN && !/^mailto:$/i.test(before[1] || '') && (before[1] || before[2] || before[3].slice(0, at).indexOf(':') !== -1)) {
+            found.push(before[3].slice(0, at), before[3].slice(before[3].indexOf(':') + 1, at));
+        } else if (at === -1 && whole && address.indexOf('@') !== -1 && /^[^\[:]*:(?![\d{:]|$)/.test(before[3])) {
+            // A password with a sign of the address's own in it: what follows its colon is no port.
+            found.push(address.slice(before[0].length - before[3].length, address.lastIndexOf('@')));
+        }
+        address.split(/[?#&;]/).forEach(function (part, i) {
+            var pair = i === 0 ? part.slice(part.lastIndexOf('/') + 1) : part;
+            var equals = pair.indexOf('=');
+            if (equals < 1) return;
+            var value = _unescaped(pair.slice(equals + 1));
+            if (_isSecretName(pair.slice(0, equals)) || _isSecretName(_unescaped(pair.slice(0, equals)))) {
+                if (!_saysNothing(value) && !_isMark(value)) found.push(pair.slice(equals + 1), value);
+            } else if ((depth || 0) < 3) {
+                found = found.concat(_secretsOfAddress(value, false, (depth || 0) + 1) || []);
+            }
+        });
+        return found.length > 0 ? found : null;
+    }
+
+    /** An address of a step as a page may draw it: whole, or up to its query where that holds a secret, or not at all. */
+    function shownAddress(address) {
+        if (_secretsOfAddress(String(address), true) === null) return address;
+        var plain = String(address).trim().split(/[?#;]/)[0];
+        return /^([a-z][a-z0-9+.-]*:)?\/\/[^\/:@]+(:\d+)?(\/[^@=]*)?$/i.test(plain) ? plain + '?' + HIDDEN : HIDDEN;
+    }
+
+    /**
+     * An address with dots in the place of each secret in it, what a picture's link is remembered by; null when one cannot be told
+     * apart from the rest of it.
+     */
+    function maskedAddress(address) {
+        var secrets = _secretsOfAddress(String(address), true);
+        if (secrets === null) return address;
+        var masked = secrets.filter(Boolean).sort(function (a, b) { return b.length - a.length; }).reduce(function (text, secret) {
+            return text.split(secret).join(HIDDEN);
+        }, String(address));
+        return _secretsOfAddress(masked, true) === null ? masked : null;
+    }
+
+    /** What a page's list by command says of one: its names, or none. */
+    function _listed(lists, command) {
+        var list = (lists || {})[command];
+        return Array.isArray(list) ? list : [];
+    }
+
+    /**
+     * Where, in a step whose command takes no secret, one was typed all the same: [{path, value, texts, names, address}], the
+     * names and the numbers that lead to each from the step, what stands there, its texts that are the secret, and whether it is
+     * an address that holds one. `typeAgain`: what the step waits for already, whose places are empty.
+     *
+     * CLOSED BY DEFAULT: everything the step holds is looked into, but what the server's list calls content (contentPlaces): the
+     * names in it are the author's own, and it goes on a page anybody reads. Elsewhere what stands under a secret's name is one,
+     * a list or a group whole, unless it is empty, a yes or a no, a mark to fill or a type (_declares()); and in an address,
+     * _secretsOfAddress(). What says where a key is found is none (_keySources()): an API's `auth`, by its fields, and a
+     * resolver's input that names a part of the page's address. On a page without the names, each name is one.
+     */
+    function _hiddenPlaces(step, typeAgain) {
+        var config = window.QUICKSITE_CONFIG || {};
+        if (!step) return [];
+        // A command written with a path around it is still that command.
+        var parts = String(step.command || step.name || '').split('/').map(function (part) { return part.trim(); });
+        var of = function (lists) { return parts.reduce(function (list, part) { return list.length > 0 ? list : _listed(lists, part); }, []); };
+        var content = of(config.contentPlaces);
+        var addresses = of(config.addressParameters);
+        var waits = _asked(typeAgain).map(function (field) { return JSON.stringify(field.path); });
+        var places = [];
+        var hide = function (path, value, texts, address) {
+            places.push({ path: path, value: value, texts: texts || _texts(value), names: _names(value), address: address === true });
+        };
+        var isContent = function (names) { return content.indexOf(names.join('.')) !== -1 || content.indexOf('*.' + names[names.length - 1]) !== -1; };
+        var takesAddress = function (names) { return names.length > 0 && addresses.indexOf(names[0]) !== -1; };
+        // `names` leads to the value from the command's parameters, a list's numbers left out; `among`, a map (MAP_NAME) is above
+        // it; `named`, what it declares bears a secret's name.
+        var look = function (value, path, names, among, named) {
+            if (value === null || value === undefined || typeof value === 'boolean') return;
+            if (typeof value !== 'object') {
+                var text = String(value);
+                var secret = heldInText(text, path, names, among);
+                if (secret) hide(path, value, secret);
+                else {
+                    secret = _secretsOfAddress(text, takesAddress(names));
+                    if (secret) hide(path, value, [text].concat(secret), true);
+                }
+                return;
+            }
+            if (Array.isArray(value)) {
+                // A header as a list of two, its name and its value.
+                if (among && value.length === 2 && typeof value[0] === 'string' && _isSecretName(value[0]) && !isNone(value[1])) hide(path.concat(1), value[1]);
+                else value.forEach(function (part, i) { look(part, path.concat(i), names, among, named); });
+                return;
+            }
+            var held = Object.keys(value);
+            // A name with its value written in it cannot be named to be typed again: what holds it goes whole.
+            if (held.some(function (name) { return /[:=]\s*\S/.test(name) && _isSecretName(name) && !isContent(names.concat(name)); })) {
+                hide(path, value, _texts(value).concat(held));
+                return;
+            }
+            var values = among ? PAIR_VALUES.concat('content') : PAIR_VALUES;
+            var called = named || PAIR_NAMES.some(function (name) { return typeof value[name] === 'string' && _isSecretName(value[name]); });
+            var paired = among && values.some(function (name) { return !_saysNothing(value[name]) || waits.indexOf(JSON.stringify(path.concat(name))) !== -1; });
+            held.forEach(function (name) {
+                var part = value[name], at = path.concat(name), inside = names.concat(name);
+                if (isContent(inside)) return;
+                if (name === 'auth') lookAuth(part, at);
+                else if (name === 'key' && paired && typeof part === 'string') return;
+                else if (_isSecretName(name) || (called && values.indexOf(name) !== -1)) {
+                    if (isNone(part) || (names.join('.') === 'resolver.inputs' && _keySources().input.test(String(part)))) return;
+                    // A field declared by that name, or an address by one (`tokenUrl`), is looked into, its default a secret.
+                    if (_declares(part) || (/ur[il]$/i.test(name) && /^(https?:)?\/\//i.test(String(part)))) look(part, at, inside, among, true);
+                    else hide(at, part);
+                } else if (MAPS.indexOf(name) !== -1 && typeof part !== 'object' && !_saysNothing(part)) hide(at, part);
+                else look(part, at, inside, among || MAP_NAME.test(name), called && (name === 'schema' || name === 'items'));
+            });
+        };
+        var isNone = function (value) { return _saysNothing(value) || _isMark(value) || (typeof value === 'string' && TYPE_WORD.test(value)); };
+        // `known`, the fields that may stand there, each with its shape; `said`, those a description adds, each with its kind.
+        var lookAuth = function (auth, path, known, said) {
+            var lists = _keySources();
+            var top = !known;
+            if (isNone(auth) || (top && typeof auth === 'string' && lists.word.test(auth.trim()))) return;
+            if (top && typeof auth === 'string' && /^\s*\{/.test(auth)) {
+                // The object written as a text: nothing of it is hidden when nothing in it would be.
+                var read;
+                try { read = JSON.parse(auth); } catch (_e) { read = undefined; }
+                var before = places.length;
+                if (read !== undefined) lookAuth(read, path);
+                if (places.splice(before).length > 0 || read === undefined) hide(path, auth);
+                return;
+            }
+            var names = typeof auth === 'object' && !Array.isArray(auth) ? Object.keys(auth) : null;
+            if (!names || names.some(function (name) { return /[:=]\s*\S/.test(name); })) {
+                hide(path, auth, _texts(auth).concat(names || []));
+                return;
+            }
+            known = known || lists.fields;
+            said = said || lists.said;
+            names.forEach(function (name) {
+                var value = auth[name], at = path.concat(name);
+                var kind = Object.prototype.hasOwnProperty.call(said, name) ? said[name] : '';
+                if (isNone(value)) return;
+                if (name === 'csrf' && top) lookAuth(value, at, CSRF_FIELDS, {});
+                else if (Object.prototype.hasOwnProperty.call(known, name)) { if (typeof value !== 'string' || !known[name].test(value)) hide(at, value); }
+                else if (kind === 'flows' && typeof value === 'object' && !Array.isArray(value)) {
+                    // Each flow by its name, with the same fields.
+                    Object.keys(value).forEach(function (flow) {
+                        if (lists.word.test(flow)) lookAuth(value[flow], at.concat(flow), {}, said);
+                        else if (!_saysNothing(value[flow])) hide(at.concat(flow), value[flow]);
+                    });
+                } else if (kind === 'sentence' && !_texts(value).concat(_names(value)).some(_hasLongPiece)) look(value, at, [name], false);
+                else if (!(kind === 'word' && typeof value === 'string' && lists.word.test(value.trim()))
+                    && !(kind === 'header' && typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(value) && !_hasLongPiece(value))
+                    && !(kind === 'address' && typeof value === 'string' && /^(https?:\/)?\/\S+$/i.test(value) && _secretsOfAddress(value, true) === null)) hide(at, value);
+            });
+        };
+        // What of a text that is no address is a secret: null, or the texts to look for elsewhere.
+        var heldInText = function (text, path, names, among) {
+            if (takesAddress(names)) return null;
+            if (/^\s*[\[{]/.test(text)) {
+                // JSON written as a text is read as what it says; where it is none (cut short, another writing), an object of it
+                // by its names.
+                var said;
+                try { said = JSON.parse(text); } catch (_e) { said = undefined; }
+                if (said === undefined && /^[\s\[]*\{\s*["'\w]/.test(text) && (text.match(/["']?[\w-]{1,80}["']?\s*:/g) || []).some(_isSecretName)) return [text].concat(_longWords([text]));
+                var before = places.length;
+                look(said, path, names, among);
+                var inside = places.splice(before);
+                if (inside.length > 0) return [text].concat(inside.reduce(function (all, place) { return all.concat(place.texts); }, []));
+            }
+            // Names and values written in one text: a form's body, a query; in a map, a header's `name: value` too.
+            if (!among && (/\s/.test(text.trim()) || _readsAsAddress(text.trim()))) return null;
+            var written = text.split(among ? /[&;\n]/ : '&').map(function (part) { return (among ? /^\s*["']?([\w.\[\]-]{1,60})["']?\s*[:=]\s*(.+)$/ : /^([\w.\[\]-]{1,60})=(.+)$/).exec(part); })
+                .filter(function (pair) { return pair && _isSecretName(pair[1]) && !isNone(pair[2]); }).map(function (pair) { return pair[2]; });
+            return written.length > 0 ? [text].concat(written) : null;
+        };
+        Object.keys(step).forEach(function (field) {
+            if (field === 'params') look(step.params, ['params'], [], false);
+            // Never sent, so never typed again: it only leaves the rest.
+            else if (RUN_FIELDS.indexOf(field) === -1 && _isSecretName(field)) {
+                if (!_saysNothing(step[field])) hide([field], step[field]);
+            } else if (RUN_FIELDS.indexOf(field) === -1) look(step[field], [field], [], MAP_NAME.test(field));
+        });
+        return places;
+    }
+
     /**
      * A step of a command that takes a secret, taken apart; null for any other step. CLOSED BY DEFAULT: an AI writes steps,
      * and one it wrote wrong is the very one that stops a run. So only what the server's lists know and do not call a
      * secret is `plain`; `secrets` are the listed ones it has; anything else in it, whatever its name or its place, is
      * `lost`: neither kept nor drawn, nor asked for again. The command's name is read loosely (a blank, another case, a
-     * path before it), since a browser and a server may still run it. A page without the lists knows no parameter.
+     * path before it), since a browser and a server may still run it. A page without the lists, or without the names a secret is
+     * typed under, knows no parameter.
      *
      * `here`: the step is one of the project and the account this page is of, whose commands it knows. One that is none of
      * them cannot run, and nothing says what it carries, so all it carries is `lost`.
      */
     function _takenApart(step, here) {
         var config = window.QUICKSITE_CONFIG || {};
-        var lists = config.secretParameters;
+        var lists = config.secretNames ? config.secretParameters : null;
         var named = String((step && (step.command || step.name)) || '');
         var flat = named.toLowerCase().replace(/[^a-z0-9]/g, '');
         var command = !lists ? named : Object.keys(lists).filter(function (name) { return flat.indexOf(name.toLowerCase()) !== -1; })[0];
-        var unknown = command === undefined && here && _cannotRun(named);
+        // A name with a secret written after it is one nobody can run either.
+        var unknown = command === undefined && ((here && _cannotRun(named)) || _secretsOfAddress(named, true) !== null);
         if (command === undefined && !unknown) return null;
         var object = step.params !== null && typeof step.params === 'object' && !Array.isArray(step.params);
         var params = object ? step.params : {};
@@ -129,13 +447,44 @@
         return Array.isArray(commands) && commands.length > 0 && !command.split('/').some(function (part) { return commands.indexOf(part.trim()) !== -1; });
     }
 
-    function shownParams(step) {
+    /** A copy of a step (all of it is JSON) with something else at the places given. */
+    function _replaced(step, places, by) {
+        var copy = { step: JSON.parse(JSON.stringify(step)) };
+        places.forEach(function (place) { _put(copy.step, place.path, by); });
+        return copy.step;
+    }
+
+    /** Put a value where a path leads in a step. */
+    function _put(step, path, value) {
+        var holder = path.slice(0, -1).reduce(function (held, part) { return held[part]; }, step);
+        holder[path[path.length - 1]] = value;
+    }
+
+    /** What stands where a path leads in a step; undefined when it leads nowhere. */
+    function _at(step, path) {
+        return path.reduce(function (held, part) {
+            return held !== null && typeof held === 'object' && Object.prototype.hasOwnProperty.call(held, part) ? held[part] : undefined;
+        }, step);
+    }
+
+    /** A step's parameters as a page draws them; `hidden` (hiddenIn()), what the steps drawn beside it hold. */
+    function shownParams(step, hidden) {
         var apart = _takenApart(step, true);
-        if (!apart) return Object.assign({}, step.params);
-        var shown = Object.assign({}, apart.plain);
-        apart.secrets.forEach(function (name) { shown[name] = HIDDEN; });
-        if (apart.lost.length > 0) shown['…'] = HIDDEN;
-        return shown;
+        var shown = step.params;
+        if (apart) {
+            shown = Object.assign({}, apart.plain);
+            apart.secrets.forEach(function (name) { shown[name] = HIDDEN; });
+            if (apart.lost.length > 0) shown['…'] = HIDDEN;
+        }
+        var drawn = { command: apart ? apart.command : step.command || step.name, params: shown };
+        var places = _hiddenPlaces(drawn, step.typeAgain).concat(_waited(drawn, step.typeAgain));
+        if (places.length > 0) shown = _replaced(drawn, places, HIDDEN).params;
+        (hidden && hidden.length > 0 ? _placesOf(shown, hidden, ['params']) : []).forEach(function (place) {
+            var copy = _replaced({ params: shown }, [], null);
+            _put(copy, place.path, place.cut.map(function (part) { return typeof part === 'number' ? HIDDEN : part; }).join(''));
+            shown = copy.params;
+        });
+        return typeof shown === 'string' && places.length > 0 ? { '…': HIDDEN } : Object.assign({}, shown);
     }
 
     /** A step's command as a page may draw it: its name alone, where something stands beside it. */
@@ -144,13 +493,55 @@
         return apart ? apart.command : String(step.command || step.name || '');
     }
 
+    /** A place of a step as a person reads it: `endpoints.11.headers.X-Api-Key`, the numbers of a list from 0 as in its JSON. */
+    function _placeName(path) {
+        return path.slice(path.length > 1 ? 1 : 0).map(function (part, i) {
+            return /^[\w$-]+$/.test(part) ? (i > 0 ? '.' : '') + part : '[' + JSON.stringify(part) + ']';
+        }).join('');
+    }
+
+    /** Of what a step waits for, what has a place in its parameters. */
+    function _asked(typeAgain) {
+        return (Array.isArray(typeAgain) ? typeAgain : []).filter(function (field) {
+            return field && Array.isArray(field.path) && field.path[0] === 'params';
+        });
+    }
+
+    /** Of those, the ones still empty in the step. */
+    function _waited(step, typeAgain) {
+        return _asked(typeAgain).filter(function (field) { return _at(step, field.path) === null; });
+    }
+
+    /** A place to type again: `more`, what is said of it beside its name ({number, address, lines}). */
+    function _typeAgain(path, text, more) {
+        var field = { name: _placeName(path), text: text, path: path };
+        ['number', 'address', 'lines'].forEach(function (mark) { if (more[mark] === true) field[mark] = true; });
+        return field;
+    }
+
     /**
-     * A step without its secrets, each named in typeAgain: {name, text}, text false for one typed as JSON. One that held
-     * something no list knows is marked `lost`: it cannot be taken up again, and the run stops before it.
+     * A step without its secrets, each named in typeAgain: {name, text}, text false for one typed as JSON; and, for one that
+     * is no whole parameter of a command that takes it, the path to its place, which holds null until it is typed (number: it
+     * was one; address: a whole address is wanted there; lines: it had several). A step that held something no list knows is marked `lost`: it cannot
+     * be taken up again, and the run stops before it.
      */
     function _withoutSecrets(step, here) {
         var apart = _takenApart(step, here);
-        if (!apart) return step;
+        var kept = apart ? _withoutParameters(step, apart) : step;
+        var places = _hiddenPlaces(kept, step.typeAgain);
+        var waited = _waited(kept, step.typeAgain).map(function (field) { return _typeAgain(field.path, field.text !== false, field); });
+        var named = apart ? kept.typeAgain : [];
+        if (places.length === 0 && waited.length + named.length === (Array.isArray(kept.typeAgain) ? kept.typeAgain : []).length) return kept;
+        kept = _replaced(kept, places, null);
+        kept.typeAgain = named.concat(waited, places.filter(function (place) { return place.path[0] === 'params'; }).map(function (place) {
+            return _typeAgain(place.path, typeof place.value !== 'object',
+                { number: typeof place.value === 'number', address: place.address, lines: typeof place.value === 'string' && /[\r\n]/.test(place.value.trim()) });
+        }));
+        return kept;
+    }
+
+    /** A step of a command that takes a secret, without it and without what no list knows. */
+    function _withoutParameters(step, apart) {
         var kept = { command: apart.command, params: apart.plain };
         if (/^[A-Za-z]{3,7}$/.test(String(step.method))) kept.method = step.method;
         if (step.abortOnFail === true) kept.abortOnFail = true;
@@ -165,24 +556,123 @@
             return { name: name, text: typeof step.params[name] !== 'object' };
         }));
         if (apart.lost.length > 0 || step.lost === true) kept.lost = true;
+        if (Array.isArray(step.repeats)) kept.repeats = step.repeats;
         return kept;
     }
 
     /**
      * The texts of a step that must stand nowhere else: `sure`, its secrets, whole, and each long word a secret's command holds
      * in the wrong place; `maybe`, each long word that may be a key or any word: a part of a secret (a key after its scheme), a
-     * name in one, and what a command nobody can run holds.
+     * name in one, and what a command nobody can run holds. What stood under a secret's name in another command is sure, with
+     * and without its scheme, unless it is a short word, or an address whose secret is a short one: that may be any word. `whole`, what is
+     * searched for in the other steps: each text that is one, whole (an address, not a part of it), long enough not to be met by chance.
      */
     function _secretTexts(step, here) {
         var apart = _takenApart(step, here);
-        if (!apart) return { sure: [], maybe: [] };
+        var places = _hiddenPlaces(apart ? { command: apart.command, params: apart.plain } : step, step.typeAgain);
+        var typed = places.reduce(function (all, place) { return all.concat(place.texts); }, []).filter(function (text) { return text.length >= SECRET_TEXT_MIN; });
+        // Of an address, its secret parts alone: the name of its server is no key.
+        var words = places.reduce(function (all, place) { return all.concat(place.address ? place.texts.slice(1) : place.texts, place.names); }, []);
+        var short = places.filter(function (place) { return place.address; }).reduce(function (all, place) {
+            var weak = place.texts.slice(1).filter(function (text) { return !KEY_LIKE.test(text); });
+            return all.concat(weak, weak.length === place.texts.length - 1 ? place.texts[0] : []);
+        }, []);
+        var under = {
+            sure: _withBare(typed).filter(function (text) { return !/^[A-Za-z _-]{0,15}$/.test(text) && short.indexOf(text) === -1; }),
+            maybe: typed.concat(_longWords(words)),
+            whole: _withBare(places.reduce(function (all, place) { return all.concat(place.address ? place.texts[0] : place.texts); }, [])).filter(function (text) { return KEY_LIKE.test(text); })
+        };
+        if (!apart) return under;
         var whole = apart.secrets.reduce(function (all, name) { return all.concat(_texts(step.params[name])); }, []);
         var names = apart.secrets.reduce(function (all, name) { return all.concat(_names(step.params[name])); }, []);
         var lost = _longWords(apart.lost);
         return {
-            sure: whole.filter(function (text) { return text.length >= SECRET_TEXT_MIN; }).concat(apart.unknown ? [] : lost),
-            maybe: _longWords(whole.concat(names)).concat(lost)
+            sure: whole.filter(function (text) { return text.length >= SECRET_TEXT_MIN; }).concat(apart.unknown ? [] : lost, under.sure),
+            maybe: _longWords(whole.concat(names)).concat(lost, under.maybe),
+            whole: _withBare(whole).filter(function (text) { return KEY_LIKE.test(text); }).concat(under.whole)
         };
+    }
+
+    /** Some texts, and each one that begins with a scheme without it. */
+    function _withBare(texts) {
+        return texts.concat(texts.filter(function (text) { return SCHEME.test(text); }).map(function (text) { return text.replace(SCHEME, ''); }));
+    }
+
+    /** What some steps hold that no other may show: the texts shownParams() is given to draw one of them. */
+    function hiddenIn(steps) {
+        return (steps || []).reduce(function (all, step) { return all.concat(_secretTexts(step, true).whole); }, []);
+    }
+
+    /** A text cut at each of some secrets it holds, the longest first: [text, secret, text, …], a secret as its place in the list. */
+    function _cutAt(text, secrets) {
+        var at = -1, hit = -1;
+        secrets.forEach(function (secret, i) {
+            var here = text.indexOf(secret);
+            if (here !== -1 && (at === -1 || here < at || (here === at && secret.length > secrets[hit].length))) { at = here; hit = i; }
+        });
+        return hit === -1 ? [text] : [text.slice(0, at), hit].concat(_cutAt(text.slice(at + secrets[hit].length), secrets));
+    }
+
+    /** Every place of a value where a text holds one of some secrets: [{path, cut}]. */
+    function _placesOf(value, secrets, path) {
+        if (typeof value === 'string') {
+            var cut = _cutAt(value, secrets);
+            return cut.length > 1 ? [{ path: path, cut: cut }] : [];
+        }
+        if (value === null || typeof value !== 'object') return [];
+        return Object.keys(value).reduce(function (all, name) {
+            return all.concat(_placesOf(value[name], secrets, path.concat(Array.isArray(value) ? Number(name) : name)));
+        }, []);
+    }
+
+    /**
+     * The kept steps, one secret of theirs written nowhere else among them: an AI writes a picture's link in the step that brings
+     * it in and in each that shows it. Where another step repeats one, dots stand in its place and `repeats` says whose they are,
+     * [{path, of: [{step, name}]}], so that the one field fills them all (typedAgain()). A secret of a step already done has no
+     * field: the first text that repeats it is typed again itself.
+     */
+    function _withoutRepeats(kept, steps, ran) {
+        var known = [];
+        kept.forEach(function (step, i) {
+            (step.typeAgain || []).forEach(function (field) {
+                var was = field.path ? _at(steps[i], field.path) : (steps[i].params || {})[field.name];
+                if (typeof was !== 'string') return;
+                _withBare([was]).filter(function (text) { return KEY_LIKE.test(text); }).forEach(function (text, n) {
+                    known.push({ text: text, of: n > 0 ? { step: i, name: field.name, bare: true } : { step: i, name: field.name } });
+                });
+            });
+        });
+        steps.concat(ran).forEach(function (step) {
+            _secretTexts(step, false).whole.forEach(function (text) {
+                if (!known.some(function (one) { return one.text === text; })) known.push({ text: text, of: null });
+            });
+        });
+        if (known.length === 0) return kept;
+        return kept.map(function (step, i) {
+            var texts = known.map(function (one) { return one.text; });
+            _placesOf(step.params, texts, ['params']).forEach(function (place) {
+                var secrets = place.cut.filter(function (part) { return typeof part === 'number'; });
+                var whole = _at(step, place.path);
+                if (whole.indexOf(HIDDEN) !== -1 || secrets.some(function (n) { return known[n].of === null; })) {
+                    step = _replaced(step, [place], null);
+                    var field = _typeAgain(place.path, true, { address: _secretsOfAddress(whole, false) !== null, lines: /[\r\n]/.test(whole.trim()) });
+                    step.typeAgain = (step.typeAgain || []).concat(field);
+                    if (secrets.length === 1 && known[secrets[0]].text === whole) known[secrets[0]].of = { step: i, name: field.name };
+                    return;
+                }
+                step = _replaced(step, [], null);
+                _put(step, place.path, place.cut.map(function (part) { return typeof part === 'number' ? HIDDEN : part; }).join(''));
+                step.repeats = (step.repeats || []).concat({ path: place.path, of: secrets.map(function (n) { return known[n].of; }) });
+            });
+            return step;
+        });
+    }
+
+    /** What the server says of a step, without a secret of the step's that it repeats. */
+    function _saidWithout(step, text) {
+        return _secretTexts(step, false).sure.sort(function (a, b) { return b.length - a.length; }).reduce(function (said, secret) {
+            return said.split(secret).join(HIDDEN);
+        }, String(text));
     }
 
     /** Whether a value holds one of the texts given, however deep. */
@@ -196,7 +686,9 @@
      * A rest as it is kept: its steps without their secrets, and without a request that repeats one of them or one of
      * `ran`, the steps already done (a person who asks an AI to save a key writes it in the request). Null when a
      * parameter of the run is itself one: without it the later phases would be planned on its default, so nothing is kept.
-     * A word that may be one costs a request, never the rest.
+     * A word that may be one costs a request, never the rest. A picture's link that holds one is remembered with dots in its
+     * place (maskedAddress()), so that a later phase that names it still finds the stored file; two that would be remembered
+     * alike are not. Nor is a secret the name of what a step changes.
      */
     function _keptWithoutSecrets(kept, ran, here) {
         var steps = Array.isArray(kept.steps) ? kept.steps : [];
@@ -204,9 +696,20 @@
         var all = function (kind) { return texts.reduce(function (list, one) { return list.concat(one[kind]); }, []); };
         if (_holds(kept.params, all('sure'))) return null;
         var any = all('sure').concat(all('maybe'));
-        return Object.assign({}, kept, {
+        var links = Object.keys(kept.swaps || {});
+        var masks = links.map(maskedAddress);
+        var clean = {};
+        if (masks.some(function (mask, i) { return mask !== links[i]; })) {
+            clean.swaps = Object.fromEntries(masks.map(function (mask, i) { return [mask, kept.swaps[links[i]]]; }).filter(function (swap, i) {
+                return swap[0] !== null && (masks.indexOf(swap[0]) === i && masks.lastIndexOf(swap[0]) === i);
+            }));
+        }
+        if (_holds(kept.effects, all('sure'))) {
+            clean.effects = kept.effects.map(function (effect) { return _holds(effect, all('sure')) ? Object.assign({}, effect, { target: '' }) : effect; });
+        }
+        return Object.assign({}, kept, clean, {
             requests: Object.fromEntries(Object.entries(kept.requests || {}).filter(function (entry) { return !_holds(entry[1], any); })),
-            steps: steps.length > 0 ? steps.map(function (step) { return _withoutSecrets(step, here); }) : null
+            steps: steps.length > 0 ? _withoutRepeats(steps.map(function (step) { return _withoutSecrets(step, here); }), steps, ran) : null
         });
     }
 
@@ -237,7 +740,7 @@
     // Every rest this browser keeps, of any account and any project, is read once a page; one nothing can read is taken away.
     (function () {
         var base = (window.QuickSiteStorageKeys || {}).aiKeptSteps;
-        if (!base || !(window.QUICKSITE_CONFIG || {}).secretParameters) return;
+        if (!base || !(window.QUICKSITE_CONFIG || {}).secretParameters || !window.QUICKSITE_CONFIG.secretNames) return;
         try {
             Object.keys(localStorage).forEach(function (name) {
                 if (name.indexOf(base + ':') !== 0) return;
@@ -541,14 +1044,14 @@
                     status: res.status,
                     rateLimited: true,
                     retryAfter: Number(data.data && data.data.retry_after) || 0,
-                    error: data.message || ('HTTP ' + res.status)
+                    error: _saidWithout(cmd, data.message || ('HTTP ' + res.status))
                 };
             }
             var isSuccess = res.ok && ((data.status >= 200 && data.status < 300) || data.success === true);
             if (!isSuccess) {
-                return { ok: false, status: res.status, code: data.code, error: data.error || data.message || ('HTTP ' + res.status) };
+                return { ok: false, status: res.status, code: data.code, error: _saidWithout(cmd, data.error || data.message || ('HTTP ' + res.status)) };
             }
-            return { ok: true, status: res.status, message: data.message || '', data: data };
+            return { ok: true, status: res.status, message: _saidWithout(cmd, data.message || ''), data: data };
         }
 
         /**
@@ -590,7 +1093,9 @@
          * resolves every phase itself.
          */
         function fetchPhase(id, params, k, extra) {
-            return workflowRequest(id, Object.assign({ params: params, phase: k }, extra || {})).then(function (data) {
+            // A step of a kept rest that still waits for a secret comes back from the server without saying so: it is marked.
+            var answer = extra && extra.answer && extra.answer.map(function (step) { return step && (step.typeAgain || []).length > 0 ? Object.assign({}, step, { lost: true }) : step; });
+            return workflowRequest(id, Object.assign({ params: params, phase: k }, extra || {}, answer ? { answer: answer } : {})).then(function (data) {
                 if (!data.phase) throw new Error(_t('workflowsNoSuchPhase'));
                 return data.phase;
             });
@@ -657,7 +1162,7 @@
         /** The rest of a run stopped in phase k, kept for later. Returns the steps of that phase that are kept. */
         function keepRemainder(run, k, outcome, requests) {
             // The steps of this phase not run, when it ran (or was resolved for running); else the run
-            // resumes by resolving this phase again.
+            // resumes by resolving this phase again. What a step says it repeats is the runner's word alone.
             var steps = outcome.resolved ? (outcome.phase.steps || []).slice(outcome.from) : [];
             var resumeAt = steps.length > 0 ? k : (outcome.resolved ? k + 1 : k);
             if (resumeAt < run.plan.length) {
@@ -670,7 +1175,7 @@
                     phase: resumeAt,
                     phaseKey: run.plan[resumeAt].key,
                     phaseTitle: run.plan[resumeAt].title,
-                    steps: steps.length > 0 ? steps : null,
+                    steps: steps.length > 0 ? steps.map(function (step) { return step.repeats ? Object.assign({}, step, { repeats: undefined }) : step; }) : null,
                     effects: steps.length > 0 ? (outcome.phase.effects || []).slice(outcome.from) : null,
                     later: run.plan.slice(resumeAt + 1).map(function (p) { return p.title; }),
                     swaps: run.swaps
@@ -711,13 +1216,33 @@
         /** A kept rest with the secrets typed again: value(i, name) answers what was typed for step i, undefined for nothing. */
         function typedAgain(kept, value) {
             return Object.assign({}, kept, { steps: kept.steps && kept.steps.map(function (step, i) {
-                var params = Object.assign({}, step.params);
-                var missing = (step.typeAgain || []).filter(function (field) {
+                var places = (step.typeAgain || []).some(function (field) { return field.path; });
+                var whole = places ? _replaced(step, [], null) : Object.assign({}, step, { params: Object.assign({}, step.params) });
+                whole.typeAgain = (step.typeAgain || []).filter(function (field) {
                     var typed = value(i, field.name);
-                    if (typed !== undefined) params[field.name] = typed;
-                    return typed === undefined;
+                    if (typed === undefined) return true;
+                    if (field.number && String(typed).trim() !== '' && isFinite(typed)) typed = Number(typed);
+                    if (field.path) _put(whole, field.path, typed);
+                    else whole.params[field.name] = typed;
+                    return false;
                 });
-                return Object.assign({}, step, { params: params, typeAgain: missing });
+                if (!step.repeats) return whole;
+                whole = _replaced(whole, [], null);
+                whole.repeats = step.repeats.filter(function (repeat) {
+                    var typed = repeat.of.map(function (one) {
+                        var text = value(one.step, one.name);
+                        return text === undefined ? undefined : one.bare ? String(text).replace(SCHEME, '') : String(text);
+                    });
+                    if (typed.indexOf(undefined) !== -1) {
+                        // Short of one, it is not sent either.
+                        whole.typeAgain.push({ name: _placeName(repeat.path), text: true });
+                        return true;
+                    }
+                    _put(whole, repeat.path, String(_at(whole, repeat.path)).split(HIDDEN).reduce(function (all, part, n) { return n === 0 ? part : all + typed[n - 1] + part; }, ''));
+                    return false;
+                });
+                if (whole.repeats.length === 0) delete whole.repeats;
+                return whole;
             }) });
         }
 
@@ -739,5 +1264,5 @@
             readKept: _readKept, clearKept: _clearKept, typedAgain, lostWords, startAllowance, planRun: _planRun, countedSteps: _countedSteps, rateRefusalWords: _rateRefusalWords };
     }
 
-    window.QSWorkflowRunner = { forProject, shownParams, shownCommand };
+    window.QSWorkflowRunner = { forProject, shownParams, shownCommand, shownAddress, maskedAddress, hiddenIn, DOTS: HIDDEN };
 }());

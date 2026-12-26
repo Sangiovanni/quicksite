@@ -12,6 +12,7 @@ require_once __DIR__ . '/utilsManagement.php';
 require_once __DIR__ . '/PathManagement.php'; // is_valid_project_name (the project-name gate)
 require_once __DIR__ . '/projectIdentity.php';
 require_once __DIR__ . '/memberVerbs.php'; // qs_member_verb_logged (a note somebody wrote is never recorded)
+require_once __DIR__ . '/secretParameters.php'; // the secret parameters, the names a secret stands under, the addresses
 
 if (!defined('LOGS_PATH')) {
     define('LOGS_PATH', SECURE_FOLDER_PATH . '/logs');
@@ -138,30 +139,6 @@ const QS_LOG_SKIP_BODY_COMMANDS = [
 ];
 
 /**
- * The parameters a person types an address in, per command: the log keeps of
- * each address its scheme, its server with its port, and its path alone
- * (qs_log_address()), in the body and in the query string alike.
- *
- * An address can carry a name and a password before its server, and a key in
- * its query or its fragment; whoever reads the project's History would read
- * them. The secret filters below look at the names of fields, never inside a
- * value, so they cannot see one there.
- *
- * A NEW COMMAND THAT TAKES AN ADDRESS a person types lists the parameter here.
- */
-const QS_LOG_ADDRESS_PARAMETERS = [
-    'uploadAsset'        => ['url'],
-    'addApi'             => ['baseUrl'],
-    'editApi'            => ['baseUrl'],
-    'getSiteMap'         => ['baseUrl'],
-    'setSiteMapConfig'   => ['baseUrl', 'customUrls'],
-    'setPrivacyHost'     => ['host', 'privacyUrl'],
-    'setPrivacyOperator' => ['noticeUrl'],
-    'setApiKey'          => ['origin'],
-    'testApiEndpoint'    => ['origin'],
-];
-
-/**
  * Global-scope commands whose records are DROPPED instead of written to the
  * `_global` bucket.
  *
@@ -207,28 +184,10 @@ function qs_authz_logged_codes(): array {
 }
 
 /**
- * Key names whose VALUE is a credential. Matched case-insensitively against every
- * key at every depth of a request body.
- *
- * Deliberate boundary choices, verified against the live command surface:
- *   \bkey\b     matches a bare `key` but NOT the translation commands' `keys`
- *               (setTranslationKeys / deleteTranslationKeys), whose body IS the
- *               content being audited.
- *   \bauth\b    matches setRouteResolver's `auth` block but NOT `author`.
- *   api[_-]?key catches apiKey / api_key / api-key, which \bkey\b cannot see
- *               (no word boundary inside "apiKey").
- *   sess(ion)?[_-]?id, (?<![a-z])session(?![a-z]), \bsid\b
- *               a session's id is the credential a cookie carries, under
- *               whatever name the user interface gives its cookie: session_id,
- *               sessionId, a bare `session` or `sid`, and a cookie's own name
- *               (qs_session, PHPSESSID); NOT a word that merely holds the
- *               letters (`possession`).
- *   \bcookie\b  a Cookie or Set-Cookie header copied into a body, but NOT the
- *               consent commands' `cookieSection` and `cookieMode`, which are
- *               settings of a site and the content being audited.
+ * Key names whose VALUE is a credential (QS_SECRET_NAMES, secretParameters.php: the one list, read by the panel too),
+ * matched case-insensitively against every key at every depth of a request body.
  */
-const QS_LOG_SECRET_KEY_PATTERN =
-    '/pass|secret|token|credential|\bkey\b|api[_-]?key|private[_-]?key|\bauth\b|authoriz|signature|\bsalt\b|sess(ion)?[_-]?id|(?<![a-z])session(?![a-z])|\bsid\b|\bcookie\b/i';
+const QS_LOG_SECRET_KEY_PATTERN = '/' . QS_SECRET_NAMES . '/i';
 
 /**
  * Recursively redact credential-shaped keys anywhere in a body.
@@ -270,7 +229,6 @@ function qs_log_redact_secrets(array $body, int $depth = 0): array {
  * sign of the form's own, and its second half then stands as a name.
  */
 function qs_log_drop_secret_parameters(string $command, array $values): array {
-    require_once __DIR__ . '/secretParameters.php';
     foreach (qs_secret_parameters($command) as $name) {
         if (array_key_exists($name, $values)) {
             $values[$name] = '[redacted]';
@@ -330,7 +288,7 @@ function qs_log_address(string $address): string {
 }
 
 /**
- * Each of a command's address parameters (QS_LOG_ADDRESS_PARAMETERS) as the log
+ * Each of a command's address parameters (QS_LOG_ADDRESS_PARAMETERS, secretParameters.php) as the log
  * keeps an address, in a body or in a query string about to be logged: a text
  * through qs_log_address(), each text of a list or a map the same way, anything
  * else as it is.
@@ -442,7 +400,6 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
 
     $out = [];
     if ($urlParams !== []) {
-        require_once __DIR__ . '/secretParameters.php';
         // Positional and unkeyed: re-indexed so the JSON is an array, never an
         // object with numeric-looking keys.
         $nothingThere = isset(QS_MEMBER_VERBS[$command]) || qs_secret_parameters($command) !== [];

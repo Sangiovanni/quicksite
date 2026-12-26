@@ -44,6 +44,15 @@ function qs_is_remote_help_endpoint(array $api, array $endpoint): bool {
  * ⚠ NOTHING HERE WRITES.
  */
 
+if (!defined('QS_RESOLVER_INPUT_SOURCES')) {
+    /**
+     * Where a resolver's input is read, by the word before its colon (`query:lang`) => the part of a page's context it is read in
+     * (DataResolver); a value with another word, or none, is a literal. Read as well where a resolver is saved
+     * (resolverHelpers.php) and by the panel's workflow runner, for which such a value says where a key is and never what it is.
+     */
+    define('QS_RESOLVER_INPUT_SOURCES', ['param' => 'routeParams', 'query' => 'query', 'session' => 'session']);
+}
+
 if (!function_exists('qs_resolver_sidecar_path')) {
     /** Where this project's resolver sidecar lives. */
     function qs_resolver_sidecar_path(?string $projectPath = null): string

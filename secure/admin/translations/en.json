@@ -4594,6 +4594,7 @@
         },
         "workflowsConnectionNoModel": "No model configured on the active connection.",
         "workflowsKeptSecretField": "{command}, {name}",
+        "workflowsKeptSecretAddress": "{command}, {name}: the whole address, with the key it had",
         "workflowsKeptSecretNoJson": "{name} is not JSON that can be read.",
         "workflowsKeptSecrets": "A key or a password is never kept in this browser. Type it again here: the steps wait for it.",
         "workflowsKeptSecretsFirst": "Type again first what was not kept.",

@@ -493,7 +493,9 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     // commandUrl, Settings' aiSettingsUrl): the layout writes its keys into that object rather than replacing it,
     // and its own keys win a clash.
     require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // QS_DOCS_URL
-    require_once SECURE_FOLDER_PATH . '/src/functions/secretParameters.php'; // QS_SECRET_PARAMETERS, QS_SECRET_COMMAND_PLAIN
+    require_once SECURE_FOLDER_PATH . '/src/functions/secretParameters.php'; // the lists of what a secret stands in
+    require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php'; // QS_API_AUTH_TYPES and its neighbours
+    require_once SECURE_FOLDER_PATH . '/src/functions/resolverRegistry.php'; // QS_RESOLVER_INPUT_SOURCES
     $qsPanelConfig = [
         'apiBase' => $router->getApiUrl(),
         'adminBase' => $router->getBaseUrl(),
@@ -524,6 +526,15 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         // others. What keeps or draws such a command's parameters takes the others alone (js/core/workflow-runner.js).
         'secretParameters' => QS_SECRET_PARAMETERS,
         'plainParameters' => QS_SECRET_COMMAND_PLAIN,
+        // And for every other command: the names a secret is typed under, what is content and holds an author's own names,
+        // and the parameters that hold an address (secretParameters.php says each).
+        'secretNames' => QS_SECRET_NAMES,
+        'contentPlaces' => QS_CONTENT_PLACES,
+        'addressParameters' => QS_LOG_ADDRESS_PARAMETERS,
+        // What says where a key is found and never what it is: an `auth`'s types, words, places and the fields a description
+        // adds to it (apiRegistry.php), and the sources of a resolver's input (resolverRegistry.php).
+        'keySources' => ['types' => QS_API_AUTH_TYPES, 'words' => QS_API_ENDPOINT_AUTH_WORDS, 'locations' => QS_API_TOKEN_LOCATIONS,
+            'said' => QS_API_AUTH_SAID, 'saidWords' => QS_API_AUTH_SAID_WORDS, 'inputs' => array_keys(QS_RESOLVER_INPUT_SOURCES)],
         // The account's starred projects, kept for them by the user interface: first in each project list; null where
         // it keeps no stars, and no star is drawn.
         'starredProjects' => $starredProjects,

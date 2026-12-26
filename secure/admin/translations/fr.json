@@ -4594,6 +4594,7 @@
         },
         "workflowsConnectionNoModel": "Aucun modèle configuré sur la connexion active.",
         "workflowsKeptSecretField": "{command}, {name}",
+        "workflowsKeptSecretAddress": "{command}, {name}\u00a0: l'adresse entière, avec la clé qu'elle avait",
         "workflowsKeptSecretNoJson": "{name} n'est pas du JSON lisible.",
         "workflowsKeptSecrets": "Une clé ou un mot de passe n'est jamais gardé dans ce navigateur. Saisissez-le à nouveau ici\u00a0: les étapes l'attendent.",
         "workflowsKeptSecretsFirst": "Saisissez d'abord à nouveau ce qui n'a pas été gardé.",
