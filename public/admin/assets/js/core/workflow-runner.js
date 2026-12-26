@@ -33,7 +33,8 @@
  * another step repeats it, it is taken out too, and the one field fills both (_withoutRepeats()).
  * A command the page's person cannot run, one an AI invented among them, takes nothing the page can judge: its step is
  * drawn and kept by its name alone, and the run passes over it. shownCommand(step) is that name, and shownAddress(address)
- * an address of a step as a page may draw it elsewhere.
+ * an address of a step as a page may draw it elsewhere. isSecretName(name) is the reader of those names, for a page that meets one
+ * elsewhere: true for each on a page without the list.
  */
 (function () {
     'use strict';
@@ -66,6 +67,8 @@
     var SCHEMA_FIELD = /^(type|name|in|format|title|description|required|nullable|deprecated|readOnly|writeOnly|enum|items|properties|additionalProperties|pattern|(min|max)(imum|Length|Items|Properties)?)$/;
     /** A key's scheme, before it. */
     var SCHEME = /^(bearer|basic|digest|token|apikey)\s+(?=\S{6})/i;
+    /** In an address, what stands before a `=` is a name up to this many characters; past it, a code (some hosts write one, then the picture's size). */
+    var ADDRESS_NAME_MAX = 200;
     /** A text long enough, or mixed enough, to be searched for in another step, where a word would be found by chance. */
     var KEY_LIKE = /^(?=.*\d)(?=.*[A-Za-z]).{12,}$|^\S{20,}$/;
     /**
@@ -79,6 +82,11 @@
         refreshTokenBodyField: ANSWER_PATH,
         responseTokenPath: ANSWER_PATH,
         responseRefreshTokenPath: ANSWER_PATH
+    };
+    /** Where a command takes an `auth` it keeps the known fields of alone (qs_api_auth_known()); a star, a list's number. */
+    var AUTH_PLACES = {
+        addApi: ['auth'],
+        editApi: ['auth', 'addEndpoint.auth', 'editEndpoint.updates.auth', 'renameEndpoint.updates.auth', 'endpoints.*.auth']
     };
     var CSRF_FIELDS = { from: /^cookie:[^\s;,=]{1,100}$/, to: /^header:[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$/ };
 
@@ -218,7 +226,8 @@
             var equals = pair.indexOf('=');
             if (equals < 1) return;
             var value = _unescaped(pair.slice(equals + 1));
-            if (_isSecretName(pair.slice(0, equals)) || _isSecretName(_unescaped(pair.slice(0, equals)))) {
+            var name = pair.slice(0, equals);
+            if (equals <= ADDRESS_NAME_MAX && (_isSecretName(name) || _isSecretName(_unescaped(name)))) {
                 if (!_saysNothing(value) && !_isMark(value)) found.push(pair.slice(equals + 1), value);
             } else if ((depth || 0) < 3) {
                 found = found.concat(_secretsOfAddress(value, false, (depth || 0) + 1) || []);
@@ -512,6 +521,35 @@
         return _asked(typeAgain).filter(function (field) { return _at(step, field.path) === null; });
     }
 
+    /**
+     * Whether a kept step may be sent without a field it waits for, the step being the planned one for all the server reads of it: it
+     * is a field of an API's or an endpoint's `auth` that the server drops at the save, not one of those it reads (_keySources(),
+     * CSRF_FIELDS). Never the last field there: an `auth` left empty says something else. Nor one whose value another text
+     * repeats, which could not be written without it. A header or an address left out would make another step.
+     */
+    function canLeaveOut(steps, i, name) {
+        var step = steps[i];
+        var command = step.command || step.name;
+        var field = _asked(step.typeAgain).filter(function (asked) { return asked.name === name; })[0];
+        if (!field || steps.some(function (other) {
+            return (other.repeats || []).some(function (repeat) { return repeat.of.some(function (one) { return one.step === i && one.name === name; }); });
+        })) return false;
+        var path = field.path.slice(1);
+        return (Object.prototype.hasOwnProperty.call(AUTH_PLACES, command) ? AUTH_PLACES[command] : []).some(function (place) {
+            var parts = place.split('.');
+            var inside = path.slice(parts.length);
+            if (!parts.every(function (part, n) { return part === '*' ? typeof path[n] === 'number' : part === path[n]; }) || typeof inside[inside.length - 1] !== 'string') return false;
+            var known = Object.keys(_keySources().fields).concat('csrf');
+            if (inside[0] === 'csrf') {
+                known = Object.keys(CSRF_FIELDS);
+                parts.push('csrf');
+                inside = inside.slice(1);
+            }
+            var group = _at(step, ['params'].concat(path.slice(0, parts.length)));
+            return inside.length > 0 && known.indexOf(inside[0]) === -1 && Object.keys(group).some(function (held) { return known.indexOf(held) !== -1; });
+        });
+    }
+
     /** A place to type again: `more`, what is said of it beside its name ({number, address, lines}). */
     function _typeAgain(path, text, more) {
         var field = { name: _placeName(path), text: text, path: path };
@@ -529,7 +567,10 @@
         var apart = _takenApart(step, here);
         var kept = apart ? _withoutParameters(step, apart) : step;
         var places = _hiddenPlaces(kept, step.typeAgain);
-        var waited = _waited(kept, step.typeAgain).map(function (field) { return _typeAgain(field.path, field.text !== false, field); });
+        // A place hidden whole takes with it what waited inside it.
+        var waited = _waited(kept, step.typeAgain).filter(function (field) {
+            return !places.some(function (place) { return _leadsTo(place.path, field.path); });
+        }).map(function (field) { return _typeAgain(field.path, field.text !== false, field); });
         var named = apart ? kept.typeAgain : [];
         if (places.length === 0 && waited.length + named.length === (Array.isArray(kept.typeAgain) ? kept.typeAgain : []).length) return kept;
         kept = _replaced(kept, places, null);
@@ -668,6 +709,45 @@
         });
     }
 
+    /**
+     * The kept steps, each of their `repeats` one that can still be filled. A text that is typed again itself repeats nothing; one
+     * whose dots stand for a field no step waits for any more (a rest kept before a name joined the server's list has its fields
+     * under other names now) is typed again itself. Dots are never sent.
+     */
+    function _withoutOrphans(steps) {
+        return steps.map(function (step) {
+            if (!Array.isArray(step.repeats)) return step;
+            step = _repeating(step, step.repeats.filter(function (repeat) {
+                return !_asked(step.typeAgain).some(function (field) { return _leadsTo(field.path, repeat.path); });
+            }));
+            return (step.repeats || []).filter(function (repeat) {
+                return !repeat.of.every(function (one) {
+                    return !!one && ((steps[one.step] || {}).typeAgain || []).some(function (field) { return field.name === one.name; });
+                });
+            }).reduce(_askedItself, step);
+        });
+    }
+
+    /** A step whose text cannot be filled waits for that text whole, in a field of its own. */
+    function _askedItself(step, repeat) {
+        var whole = String(_at(step, repeat.path));
+        step = _repeating(_replaced(step, [repeat], null), step.repeats.filter(function (other) { return other !== repeat; }));
+        step.typeAgain = (step.typeAgain || []).concat(_typeAgain(repeat.path, true, { lines: /[\r\n]/.test(whole.trim()) }));
+        return step;
+    }
+
+    /** A step with these `repeats`, none written when there is none. */
+    function _repeating(step, repeats) {
+        step = Object.assign({}, step, { repeats: repeats });
+        if (repeats.length === 0) delete step.repeats;
+        return step;
+    }
+
+    /** Whether a path leads to a place or through it. */
+    function _leadsTo(path, place) {
+        return path.every(function (part, n) { return part === place[n]; });
+    }
+
     /** What the server says of a step, without a secret of the step's that it repeats. */
     function _saidWithout(step, text) {
         return _secretTexts(step, false).sure.sort(function (a, b) { return b.length - a.length; }).reduce(function (said, secret) {
@@ -709,7 +789,7 @@
         }
         return Object.assign({}, kept, clean, {
             requests: Object.fromEntries(Object.entries(kept.requests || {}).filter(function (entry) { return !_holds(entry[1], any); })),
-            steps: steps.length > 0 ? _withoutRepeats(steps.map(function (step) { return _withoutSecrets(step, here); }), steps, ran) : null
+            steps: steps.length > 0 ? _withoutOrphans(_withoutRepeats(steps.map(function (step) { return _withoutSecrets(step, here); }), steps, ran)) : null
         });
     }
 
@@ -1213,12 +1293,19 @@
             }
         }
 
-        /** A kept rest with the secrets typed again: value(i, name) answers what was typed for step i, undefined for nothing. */
-        function typedAgain(kept, value) {
+        /**
+         * A kept rest with the secrets typed again: value(i, name) answers what was typed for step i, undefined for nothing;
+         * left(i, name), when given, whether that field is left out: it is taken out of the step, where canLeaveOut() says it may be.
+         */
+        function typedAgain(kept, value, left) {
             return Object.assign({}, kept, { steps: kept.steps && kept.steps.map(function (step, i) {
                 var places = (step.typeAgain || []).some(function (field) { return field.path; });
                 var whole = places ? _replaced(step, [], null) : Object.assign({}, step, { params: Object.assign({}, step.params) });
                 whole.typeAgain = (step.typeAgain || []).filter(function (field) {
+                    if (left && left(i, field.name) && canLeaveOut(kept.steps, i, field.name)) {
+                        delete _at(whole, field.path.slice(0, -1))[field.path[field.path.length - 1]];
+                        return false;
+                    }
                     var typed = value(i, field.name);
                     if (typed === undefined) return true;
                     if (field.number && String(typed).trim() !== '' && isFinite(typed)) typed = Number(typed);
@@ -1228,20 +1315,19 @@
                 });
                 if (!step.repeats) return whole;
                 whole = _replaced(whole, [], null);
-                whole.repeats = step.repeats.filter(function (repeat) {
+                step.repeats.forEach(function (repeat) {
                     var typed = repeat.of.map(function (one) {
                         var text = value(one.step, one.name);
                         return text === undefined ? undefined : one.bare ? String(text).replace(SCHEME, '') : String(text);
                     });
                     if (typed.indexOf(undefined) !== -1) {
-                        // Short of one, it is not sent either.
-                        whole.typeAgain.push({ name: _placeName(repeat.path), text: true });
-                        return true;
+                        // Short of one, it is not sent either: it waits for its own text.
+                        whole = _askedItself(whole, repeat);
+                        return;
                     }
                     _put(whole, repeat.path, String(_at(whole, repeat.path)).split(HIDDEN).reduce(function (all, part, n) { return n === 0 ? part : all + typed[n - 1] + part; }, ''));
-                    return false;
                 });
-                if (whole.repeats.length === 0) delete whole.repeats;
+                delete whole.repeats;
                 return whole;
             }) });
         }
@@ -1264,5 +1350,5 @@
             readKept: _readKept, clearKept: _clearKept, typedAgain, lostWords, startAllowance, planRun: _planRun, countedSteps: _countedSteps, rateRefusalWords: _rateRefusalWords };
     }
 
-    window.QSWorkflowRunner = { forProject, shownParams, shownCommand, shownAddress, maskedAddress, hiddenIn, DOTS: HIDDEN };
+    window.QSWorkflowRunner = { forProject, isSecretName: _isSecretName, canLeaveOut, shownParams, shownCommand, shownAddress, maskedAddress, hiddenIn, DOTS: HIDDEN };
 }());

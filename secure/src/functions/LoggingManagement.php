@@ -185,7 +185,8 @@ function qs_authz_logged_codes(): array {
 
 /**
  * Key names whose VALUE is a credential (QS_SECRET_NAMES, secretParameters.php: the one list, read by the panel too),
- * matched case-insensitively against every key at every depth of a request body.
+ * matched case-insensitively against every key at every depth of a request body. A key the pattern cannot be read on
+ * (preg_match() answers false, on one of some hundred thousand characters) counts as one of them.
  */
 const QS_LOG_SECRET_KEY_PATTERN = '/' . QS_SECRET_NAMES . '/i';
 
@@ -205,7 +206,7 @@ function qs_log_redact_secrets(array $body, int $depth = 0): array {
     }
     $out = [];
     foreach ($body as $key => $value) {
-        if (preg_match(QS_LOG_SECRET_KEY_PATTERN, (string)$key) === 1) {
+        if (preg_match(QS_LOG_SECRET_KEY_PATTERN, (string)$key) !== 0) {
             $out[$key] = '[redacted]';
             continue;
         }

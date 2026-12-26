@@ -848,14 +848,21 @@ Each entry holds the command, the HTTP method, the caller (their user id alone),
 the response status and code, the duration, and the request body. **Credentials are
 never stored.** Sanitization is deny-by-default and command-independent:
 
-- Any body key whose name looks like a credential — `password`, `secret`, `token`,
-  `credential`, `key` / `apiKey` / `privateKey`, `auth`, `authorization`,
-  `signature`, `salt`, a session's id (`session_id`, `sessionId`, a bare `session`
-  or `sid`, a session cookie's own name), `cookie` — has
+- Any body key whose name looks like a credential — `password` (in French, German,
+  Spanish, Portuguese and Dutch too), `pwd`, `secret`, `token`, `bearer`, `jwt`,
+  `credential`, `key`, `apiKey`, `privateKey`, `accessKey`, `clientKey`,
+  `consumerKey`, `subscriptionKey`, `appKey`, `authKey`, `accountKey`,
+  `licenseKey`, `masterKey`, `signingKey`, `service_role_key`, `appid`, `app_code`,
+  `auth`, `authorization`, `signature`, `sig`, `salt`, a session's id (`session_id`, `sessionId`, a bare `session`
+  or `sid`, a session cookie's own name), `cookie`, each in any spelling and with
+  another word beside it (`aws_access_key_id`, `X-Sig`) — has
   its **value** replaced with `[redacted]`, at every depth of a nested body. A
   matching key discards its entire value, so an `auth` or `credentials` object is
   removed whole rather than walked into. The key itself is kept, so the trail still
-  records *that* a credential was submitted.
+  records *that* a credential was submitted. An ordinary word that only holds the
+  letters of one is recorded as it is: `passengers`, `passport`, `compass`,
+  `keepAssets`, `design`, `user_key`, a count of tokens (`max_tokens`),
+  `designTokens`. A name of more than 200 characters counts as one of the first.
 - Signing in and out and registering are no commands: the account door, which
   answers them, leaves **no entry here at all**. Their bodies carry only
   credentials, and the acts themselves belong to an account rather than to a

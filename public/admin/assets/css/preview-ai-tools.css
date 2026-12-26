@@ -1201,9 +1201,18 @@
 .preview-contextual-ai-tools__kept-secrets {
     margin: 0 0 var(--space-sm, 8px);
 }
+/* A field, and beside it the button of one the server does without; under it where the panel is narrow. */
+.preview-contextual-ai-tools__kept-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 4px var(--space-sm, 8px);
+    margin: 0 0 6px;
+}
 .preview-contextual-ai-tools__kept-secret {
     display: block;
-    margin: 0 0 6px;
+    flex: 1 1 12rem;
+    min-width: 0;
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -1212,6 +1221,17 @@
 }
 .preview-contextual-ai-tools__kept-secret .admin-input {
     margin-top: 2px;
+}
+.preview-contextual-ai-tools__kept-secret > .preview-contextual-ai-tools__kept-left {
+    text-decoration: line-through;
+}
+.preview-contextual-ai-tools__kept-secret .admin-input:disabled {
+    opacity: 0.45;
+}
+/* Where a run stopped, the way to the banner. */
+.preview-contextual-ai-tools__kept-link {
+    align-self: flex-start;
+    margin: 4px 2px 2px;
 }
 .preview-contextual-ai-tools__kept-actions {
     display: flex;

@@ -28,11 +28,6 @@
     const PREFERRED_RESPONSE_STATUSES = ['200', '201', '202', '204', 'default'];
     const PREFERRED_CONTENT_TYPES = ['application/json', 'application/x-www-form-urlencoded'];
 
-    // Property names whose example values are likely credentials. Match
-    // covers camelCase, snake_case and kebab-case spellings — strip the
-    // example, keep the rest of the schema.
-    const CREDENTIAL_KEY_RE = /^(api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|secret|bearer|password|authorization)$/i;
-
     const MAX_REF_DEPTH = 50;
 
     /**
@@ -68,8 +63,29 @@
         return QS_PARAM_TYPES.indexOf(t) !== -1 ? t : 'string';
     }
 
+    /** The names a description gives an example under: OpenAPI 3.0's, 3.1's, and the one others write. */
+    const EXAMPLES = ['example', 'examples', 'x-example'];
+    /** The keywords whose value is data, never a schema: copied as they are. */
+    const DATA = ['default', 'enum', 'const'];
+    /** Those whose value holds schemas by names of the author's own: an `example` there is such a name. */
+    const BY_NAME = ['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas'];
+
+    /**
+     * Whether what stands under this name may be a credential: the server's one list of the names a secret stands under, read by
+     * the workflow runner of the page, asked as an import runs. Where nobody can tell, each may, a name that is empty too.
+     */
     function _isCredentialKey(name) {
-        return CREDENTIAL_KEY_RE.test(String(name || ''));
+        const runner = window.QSWorkflowRunner;
+        return !runner || typeof runner.isSecretName !== 'function' || runner.isSecretName(name);
+    }
+
+    /** Whether an example holds, at any depth, something under such a name: a whole object's, a list of them, either written as JSON in a text. */
+    function _holdsCredential(example) {
+        if (typeof example === 'string' && /^\s*[\[{]/.test(example)) {
+            try { example = JSON.parse(example); } catch (_e) { return false; }
+        }
+        if (example === null || typeof example !== 'object') return false;
+        return Object.keys(example).some((name) => (!Array.isArray(example) && _isCredentialKey(name)) || _holdsCredential(example[name]));
     }
 
     /**
@@ -208,8 +224,11 @@
      * a Set of ref strings already followed on the current path — cycles
      * are short-circuited to `{type:'object', properties:{}}` so callers
      * get a well-formed placeholder instead of an infinite recursion.
+     *
+     * An example is left out where it may hold a credential, and the rest of the schema stays, its default and its enum too:
+     * under `named`, when the property or one above it bears a name a secret stands under, and when the example itself holds one.
      */
-    function _walkSchema(node, spec, visited, depth, stats) {
+    function _walkSchema(node, spec, visited, depth, stats, named) {
         if (depth > MAX_REF_DEPTH) { stats.depthExceeded += 1; return null; }
         if (!node || typeof node !== 'object') return node;
 
@@ -220,7 +239,7 @@
             if (!target) { stats.refsUnresolved += 1; return null; }
             const nextVisited = new Set(visited);
             nextVisited.add(node.$ref);
-            return _walkSchema(target, spec, nextVisited, depth + 1, stats);
+            return _walkSchema(target, spec, nextVisited, depth + 1, stats, named);
         }
 
         if (Array.isArray(node.oneOf) || Array.isArray(node.anyOf)) {
@@ -229,48 +248,58 @@
         }
 
         if (Array.isArray(node.allOf)) {
-            return _mergeAllOf(node, spec, visited, depth, stats);
+            return _mergeAllOf(node, spec, visited, depth, stats, named);
         }
 
         const out = {};
         for (const key of Object.keys(node)) {
             // OpenAPI carries xml-binding metadata we don't use.
             if (key === 'xml' || key === '$ref') continue;
-            if (key === 'properties' && node.properties && typeof node.properties === 'object'
+            if (EXAMPLES.includes(key)) {
+                if (_keepsExample(node[key], stats, named)) out[key] = node[key];
+            } else if (key === 'properties' && node.properties && typeof node.properties === 'object'
                     && !Array.isArray(node.properties)) {
-                out.properties = _walkProperties(node.properties, spec, visited, depth, stats);
+                out.properties = _walkProperties(node.properties, spec, visited, depth, stats, named);
             } else if (key === 'items') {
-                const child = _walkSchema(node.items, spec, visited, depth + 1, stats);
+                const child = _walkSchema(node.items, spec, visited, depth + 1, stats, named);
                 if (child !== null) out.items = child;
             } else if (key === 'additionalProperties' && typeof node.additionalProperties === 'object'
                     && node.additionalProperties !== null && !Array.isArray(node.additionalProperties)) {
-                const child = _walkSchema(node.additionalProperties, spec, visited, depth + 1, stats);
+                const child = _walkSchema(node.additionalProperties, spec, visited, depth + 1, stats, named);
                 if (child !== null) out.additionalProperties = child;
             } else {
-                out[key] = node[key];
+                out[key] = _copyUnknown(node[key], key, stats, named || _isCredentialKey(key));
             }
         }
         return out;
     }
 
-    function _walkProperties(props, spec, visited, depth, stats) {
+    /** Whether an example is copied, counted either way: not under `named`, nor when it holds a credential itself. */
+    function _keepsExample(example, stats, named) {
+        const kept = !named && !_holdsCredential(example);
+        stats[kept ? 'examplesKept' : 'examplesStripped'] += 1;
+        return kept;
+    }
+
+    /**
+     * What stands under a keyword the walk does not know (`not`, `prefixItems`, `$defs`, an extension), copied as it is but for its
+     * examples, each by the walk's own rule, at any depth, `named` carried down by the names above it. No $ref is followed in it.
+     */
+    function _copyUnknown(value, key, stats, named) {
+        if (value === null || typeof value !== 'object' || DATA.includes(key)) return value;
+        if (Array.isArray(value)) return value.map((one) => _copyUnknown(one, '', stats, named));
+        const byName = BY_NAME.includes(key);
+        const isExample = (name) => !byName && EXAMPLES.includes(name);
+        return Object.fromEntries(Object.entries(value)
+            .filter(([name, held]) => !isExample(name) || _keepsExample(held, stats, named))
+            .map(([name, held]) => [name, isExample(name) ? held : _copyUnknown(held, byName ? '' : name, stats, named || _isCredentialKey(name))]));
+    }
+
+    function _walkProperties(props, spec, visited, depth, stats, named) {
         const cleaned = {};
         for (const propName of Object.keys(props)) {
-            const child = _walkSchema(props[propName], spec, visited, depth + 1, stats);
-            if (child === null) continue;
-            if (child && typeof child === 'object' && child.example !== undefined) {
-                if (_isCredentialKey(propName)) {
-                    const stripped = Object.assign({}, child);
-                    delete stripped.example;
-                    cleaned[propName] = stripped;
-                    stats.examplesStripped += 1;
-                } else {
-                    cleaned[propName] = child;
-                    stats.examplesKept += 1;
-                }
-            } else {
-                cleaned[propName] = child;
-            }
+            const child = _walkSchema(props[propName], spec, visited, depth + 1, stats, named || _isCredentialKey(propName));
+            if (child !== null) cleaned[propName] = child;
         }
         return cleaned;
     }
@@ -282,13 +311,15 @@
      * to a flat merged shape. Sibling keys on the parent (properties /
      * required co-existing with allOf) are merged on top of the parts.
      */
-    function _mergeAllOf(node, spec, visited, depth, stats) {
+    function _mergeAllOf(node, spec, visited, depth, stats, named) {
         const merged = { type: 'object', properties: {} };
         const requiredSet = new Set();
 
         for (const part of node.allOf) {
-            const r = _walkSchema(part, spec, visited, depth + 1, stats);
+            const r = _walkSchema(part, spec, visited, depth + 1, stats, named);
             if (!r || typeof r !== 'object') continue;
+            // The merged shape takes no part's own example.
+            stats.examplesKept -= EXAMPLES.filter((key) => r[key] !== undefined).length;
             if (r.type && merged.type === 'object' && r.type !== 'object') merged.type = r.type;
             if (r.properties && typeof r.properties === 'object') {
                 Object.assign(merged.properties, r.properties);
@@ -299,7 +330,7 @@
         }
 
         if (node.properties && typeof node.properties === 'object' && !Array.isArray(node.properties)) {
-            const own = _walkProperties(node.properties, spec, visited, depth, stats);
+            const own = _walkProperties(node.properties, spec, visited, depth, stats, named);
             Object.assign(merged.properties, own);
         }
         if (Array.isArray(node.required)) {
@@ -342,7 +373,7 @@
             }
         }
         if (!chosen) return null;
-        return _walkSchema(chosen, spec, new Set(), 0, stats);
+        return _walkSchema(chosen, spec, new Set(), 0, stats, _isCredentialKey(''));
     }
 
     function _pickRequestSchema(op, spec, stats) {

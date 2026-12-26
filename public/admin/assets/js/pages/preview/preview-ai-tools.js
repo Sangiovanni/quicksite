@@ -2398,6 +2398,16 @@ window.PreviewAiTools = (function () {
         if (_generalPromptTextarea) _generalPromptTextarea.focus();
     }
 
+    /** The block Run brought into view, its Batch open: where a kept rest goes on, started from the banner at the top. */
+    function _focusRun() {
+        var zone = _runnerView && _runnerView.querySelector('.preview-contextual-ai-tools__zone--execution');
+        if (!zone) return;
+        if (_stepsSetOpen) _stepsSetOpen(true);
+        zone.tabIndex = -1;
+        zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        zone.focus({ preventScroll: true });
+    }
+
     /** The prompt copied (or the text given), and a toast saying so (okMessage, else "Prompt copied"). */
     function _autoCopyPromptWithToast(given, okMessage) {
         var text = given || _generatedPrompt || (_generalPromptTextarea && _generalPromptTextarea.value) || '';
@@ -2910,6 +2920,7 @@ window.PreviewAiTools = (function () {
             if (opts.resume) {
                 run.runner.clearKept();
                 _renderKept();
+                _focusRun();
             }
             var stopped = await run.runner.runPhases(run, function (k, phase) {
                 return _runPhase(run, k, phase, k === run.first && opts.answer
@@ -2943,6 +2954,7 @@ window.PreviewAiTools = (function () {
                 if (phase && run.index > run.first && !run.states[run.index]) {
                     run.states[run.index] = 'stopped';
                     run.runner.keepRemainder(run, run.index, { phase: phase, from: 0, resolved: false }, _requests);
+                    _renderKeptLink(null);
                     _renderRunLine();
                 }
                 console.error('[PreviewAiTools] run failed:', err);
@@ -3112,7 +3124,7 @@ window.PreviewAiTools = (function () {
             } catch (_e) { /* ignore */ }
         }
         if (res.stoppedAt >= 0) {
-            return { stop: res.reason, phase: phase, from: res.stoppedAt, resolved: true, command: res.command, error: res.error };
+            return { stop: res.reason, phase: phase, from: res.stoppedAt, resolved: true, command: res.command, error: res.error, row: res.row };
         }
         return {};
     }
@@ -3125,6 +3137,7 @@ window.PreviewAiTools = (function () {
         var toaster = _toaster();
         var api = window.QuickSiteAPI;
         var steps = run.runner.keepRemainder(run, k, outcome, _requests);
+        _renderKeptLink(outcome.row);
         var msg;
         if (outcome.stop === 'rate') {
             var backAt = (api && api.getWriteRate ? api.getWriteRate().windows || [] : []).reduce(function (m, w) {
@@ -3561,6 +3574,7 @@ window.PreviewAiTools = (function () {
             _findMasked(steps, opts.swaps);
             _applySwaps(steps, 0, opts.swaps);
         }
+        // The row of the step it stopped on goes with what it answers.
         return opts.runner.executeSteps(steps, {
             status: function (message, kind) {
                 if (_stepsHeaderState) _stepsHeaderState.textContent = message;
@@ -3597,7 +3611,7 @@ window.PreviewAiTools = (function () {
                 if (answer && answer.cleaned === true) _updateStepRow(rows[index], 'ok', QSPanelWords.t('media.uploadCleaned'));
                 if (opts.swaps) _swapAfterDownload(steps, effects, rows, index, result, opts.swaps);
             }
-        });
+        }).then(function (res) { return Object.assign(res, { row: rows[res.stoppedAt] || null }); });
     }
 
     // ──────────────────────────── Pictures by link ──────────────────────
@@ -3966,9 +3980,11 @@ window.PreviewAiTools = (function () {
 
     var _keptEl = null;
     var _keptTimer = null;
-    // The fields a kept rest's secrets are typed again in, {savedAt, el, inputs: [{step, name, text, input}]}: made once a
-    // rest, so that a banner drawn again keeps what was typed. What they hold is kept nowhere.
+    // The fields a kept rest's secrets are typed again in, {savedAt, el, inputs: [{step, name, text, input, left}]}: made once a
+    // rest, so that a banner drawn again keeps what was typed, and what was left out. What they hold is kept nowhere.
     var _keptSecrets = null;
+    // The button to the banner, where the last run stopped; gone with the kept rest (_renderKept()).
+    var _keptLinkEl = null;
 
     /**
      * What says which step a field is of: its parameters; for one place in a list (a header of an endpoint, among twelve), what
@@ -4022,12 +4038,38 @@ window.PreviewAiTools = (function () {
                 input.autocomplete = field.text ? 'new-password' : 'off';
                 input.spellcheck = false;
                 label.appendChild(input);
-                el.appendChild(label);
-                inputs.push({ step: i, name: field.name, text: field.text, input: input });
+                var row = document.createElement('div');
+                row.className = 'preview-contextual-ai-tools__kept-field';
+                row.appendChild(label);
+                el.appendChild(row);
+                var asked = { step: i, name: field.name, text: field.text, input: input, left: false };
+                inputs.push(asked);
+                if (QSWorkflowRunner.canLeaveOut(steps, i, field.name)) row.appendChild(_renderLeaveOut(asked, name, inputs.length));
             });
         });
         _keptSecrets = inputs.length > 0 || steps.some(function (step) { return step.lost; }) ? { savedAt: kept.savedAt, el: el, inputs: inputs } : null;
         return _keptSecrets;
+    }
+
+    /**
+     * Beside a field the server does without (the runner's canLeaveOut()): Leave it out, and once pressed Put it back. A field
+     * left out keeps what was typed in it, greyed, and Run them no more waits for it. `name`, the element that names the field, is
+     * the button's description; `n`, the field's number in the banner.
+     */
+    function _renderLeaveOut(asked, name, n) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'admin-btn admin-btn--xs';
+        name.id = 'ai-tools-kept-field-' + n;
+        button.setAttribute('aria-describedby', name.id);
+        button.textContent = _t('workflowsKeptLeaveOut');
+        button.addEventListener('click', function () {
+            asked.left = !asked.left;
+            asked.input.disabled = asked.left;
+            name.classList.toggle('preview-contextual-ai-tools__kept-left', asked.left);
+            button.textContent = _t(asked.left ? 'workflowsKeptPutBack' : 'workflowsKeptLeaveOut');
+        });
+        return button;
     }
 
     /** The kept rest with its secrets as typed in the banner; null, said and shown where, while one is missing or no JSON. */
@@ -4042,6 +4084,7 @@ window.PreviewAiTools = (function () {
         var typed = {};
         for (var i = 0; i < _keptSecrets.inputs.length; i++) {
             var field = _keptSecrets.inputs[i];
+            if (field.left) continue;
             var value = field.input.value;
             var refusal = value.trim() === '' ? _t('workflowsKeptSecretsFirst') : '';
             if (!refusal && !field.text) {
@@ -4054,7 +4097,41 @@ window.PreviewAiTools = (function () {
             }
             typed[field.step + '|' + field.name] = value;
         }
-        return _workflowRunner().typedAgain(kept, function (step, name) { return typed[step + '|' + name]; });
+        return _workflowRunner().typedAgain(kept, function (step, name) { return typed[step + '|' + name]; }, function (step, name) {
+            return _keptSecrets.inputs.some(function (field) { return field.left && field.step === step && field.name === name; });
+        });
+    }
+
+    /**
+     * The button that leads to the kept rest's banner, where the run stopped: under the step it stopped on, whose words say why, or,
+     * for a run that stopped with no step under way (Stop, a phase nobody could start), where its Continue and Stop stood. The panel
+     * does not move by itself.
+     */
+    function _renderKeptLink(row) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'admin-btn admin-btn--primary preview-contextual-ai-tools__kept-link';
+        button.textContent = _t('workflowsKeptShow');
+        button.addEventListener('click', function (event) {
+            // The row under it opens its parameters at a click.
+            event.stopPropagation();
+            _focusKept();
+        });
+        if (_keptLinkEl) _keptLinkEl.remove();
+        if (row) row.body.appendChild(button);
+        else if (_reviewEl) _reviewEl.after(button);
+        _keptLinkEl = button;
+    }
+
+    /** The banner brought into view, with the focus on the first field left to type, or on Run them when there is none. */
+    function _focusKept() {
+        // Another tab may have run or discarded the rest meanwhile: the banner goes, and this button with it.
+        _renderKept();
+        if (!_keptEl || _keptEl.hidden) return;
+        var empty = (_keptSecrets ? _keptSecrets.inputs : []).filter(function (field) { return !field.left && field.input.value.trim() === ''; })[0];
+        // At once, with no way to go: Firefox brings a field's caret into view as it takes the focus, which would end a scroll half way.
+        _keptEl.scrollIntoView({ block: 'start' });
+        (empty ? empty.input : _keptEl.querySelector('.preview-contextual-ai-tools__kept-actions button')).focus({ preventScroll: true });
     }
 
     /**
@@ -4077,6 +4154,8 @@ window.PreviewAiTools = (function () {
         _keptEl.hidden = !kept;
         if (!kept) {
             _keptSecrets = null;
+            if (_keptLinkEl) _keptLinkEl.remove();
+            _keptLinkEl = null;
             return;
         }
 
@@ -4149,7 +4228,8 @@ window.PreviewAiTools = (function () {
             _keptTimer = setTimeout(_renderKept, Math.max(1000, plan.backAt - Date.now() + 500));
         }
         _keptEl.appendChild(actions);
-        if (focused && _keptEl.contains(focused)) focused.focus();
+        // The focus where it was, and the panel too: a redraw moves nothing.
+        if (focused && _keptEl.contains(focused)) focused.focus({ preventScroll: true });
     }
 
     /**
@@ -4413,7 +4493,7 @@ window.PreviewAiTools = (function () {
                 paramsFull.style.display = paramsFull.style.display === 'none' ? '' : 'none';
             });
         }
-        return { el: el, icon: icon, status: status };
+        return { el: el, body: body, icon: icon, status: status };
     }
 
     function _summarizeParams(params) {

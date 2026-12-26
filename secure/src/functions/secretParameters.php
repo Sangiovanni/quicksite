@@ -47,13 +47,15 @@
  * header of an endpoint, in the query of an address. There the only sign of it is
  * the name it stands under. Two readers go by these names, at any depth: the
  * command log, which replaces whatever stands under one, and the workflow runner,
- * which neither keeps nor draws it and has it typed again. A word hidden for
- * nothing costs nothing in a log; in a run it asks a person for something they
- * never typed. So the runner has two lists more: what is CONTENT, where the names
- * are the author's own and nothing is looked for (QS_CONTENT_PLACES), and the
- * parameters that hold an address, whose query and whose part before the server
- * are read (QS_LOG_ADDRESS_PARAMETERS). Everything else is looked into, a command
- * added tomorrow included.
+ * which neither keeps nor draws it and has it typed again. A name too few leaves
+ * a password in clear for whoever reads the project's History; a name too many
+ * costs nothing in a log, and in a run it asks a person for something they never
+ * typed. So a name is let go only when it is an ordinary word, and the pattern
+ * says which it lets go, never which it keeps. And the runner has two lists more:
+ * what is CONTENT, where the names are the author's own and nothing is looked for
+ * (QS_CONTENT_PLACES), and the parameters that hold an address, whose query and
+ * whose part before the server are read (QS_LOG_ADDRESS_PARAMETERS). Everything
+ * else is looked into, a command added tomorrow included.
  *
  * Dependency-free: needs nothing of init.php, so the reader can require it
  * before a command is known to exist.
@@ -84,27 +86,60 @@ if (!defined('QS_SECRET_COMMAND_PLAIN')) {
 if (!defined('QS_SECRET_NAMES')) {
     /**
      * The names a secret stands under, as a pattern with no delimiter, read without regard to case by PHP and by the
-     * panel's scripts: written with what the two read alike, and nothing else (no lookbehind, which an older browser refuses).
+     * panel's scripts: written with what the two read alike, and nothing else (no lookbehind, which an older browser refuses;
+     * plain letters alone, since PHP reads bytes and a browser letters). No capital is read, so nothing tells where a word of
+     * a joined name begins.
      *
-     * Deliberate boundary choices, verified against the live command surface:
-     *   \bkey\b     matches a bare `key` but NOT the translation commands' `keys`
-     *               (setTranslationKeys / deleteTranslationKeys), whose body IS the
-     *               content being audited.
+     * One line a group, each with its reason, verified against the live command surface:
+     *   {201}       a name of more than 200 characters is hidden without being read: whoever sends a request chooses its
+     *               names, and the lines below look back over the whole of one. (Of 200 bytes for PHP, so a long name
+     *               of accented letters is hidden in the log a little sooner than in the panel.)
+     *   what a password is called
+     *               in full (passwd, Passwort, Passwörter, passord, passKey, mot de passe), whatever stands beside it, so
+     *               that the ordinary words of the next line never take one with them (`standbyPassword`); then in other
+     *               words: Portuguese, Spanish, German, Dutch, and the two short forms `mdp` and `pw`, alone only.
+     *               `protection-bypass` is the name a host gives the key to its closed previews.
+     *   pass        anywhere else (db_pass, passHash), but NOT in a name that begins with `bypass` or `compass`, or where one
+     *               follows a sign that is no letter (`can_bypass`; `rubyPass` is caught), nor where an ordinary word goes
+     *               on from it: passenger, passage and passager, passport and passeport, passerelle, passive, passion,
+     *               passing, passed, pass_through; nor where a word that ends in p meets asset, assign or associate
+     *               (`keepAssets`).
+     *   token       anywhere (tokenSource, refreshTokens, a bare `tokens`), but NOT in `designTokens`, nor in a count of a
+     *               language model's: max_tokens, max_new_tokens, total, prompt, completion, input, output and
+     *               budget_tokens, looked for in the whole name first, where they begin it or follow a sign that is no
+     *               letter, when no other token follows; token_count and tokensUsed, by what follows.
+     *   bearer      anywhere, but NOT `bearerFormat`, a word of an API's `auth`, nor `bearerAuth` and `HTTPBearer`, the usual
+     *               names of a whole block in an API's description.
+     *   sig         where a word begins, but NOT sign, signal, sight, sigma, sigil and their like; where one ends (`x-sig`,
+     *               `urlSig`); and `sigv4`. NOT `design` nor `assign`.
+     *   (…)[_-]?key the keys services name so (apiKey, AccessKeyId, consumer_key), which \bkey\b cannot see (no word
+     *               boundary inside "apiKey"). NOT every name that ends in key: `textKey`, `sortKey`, `user_key` and
+     *               `role_key` are ordinary names of a record.
+     *   \bkey\b     matches a bare `key` but NOT the translation commands' `keys` (setTranslationKeys /
+     *               deleteTranslationKeys), whose body IS the content being audited.
+     *   app[_-]?(id|code)
+     *               a public number at some services, the key itself at others.
+     *   jwt, pwd, pswd
+     *               anywhere: no ordinary word holds them.
      *   \bauth\b    matches an API's `auth` block but NOT `author`.
-     *   api[_-]?key catches apiKey / api_key / api-key, which \bkey\b cannot see
-     *               (no word boundary inside "apiKey").
      *   sess(ion)?[_-]?id, (^|[^a-z])session(?![a-z]), \bsid\b
-     *               a session's id is the credential a cookie carries, under
-     *               whatever name the user interface gives its cookie: session_id,
-     *               sessionId, a bare `session` or `sid`, and a cookie's own name
-     *               (qs_session, PHPSESSID); NOT a word that merely holds the
-     *               letters (`possession`).
-     *   \bcookie\b  a Cookie or Set-Cookie header copied into a body, but NOT the
-     *               consent commands' `cookieSection` and `cookieMode`, which are
-     *               settings of a site and the content being audited.
+     *               a session's id is the credential a cookie carries, under whatever name the user interface gives its
+     *               cookie: session_id, sessionId, a bare `session` or `sid`, and a cookie's own name (qs_session,
+     *               PHPSESSID); NOT a word that merely holds the letters (`possession`).
+     *   \bcookie\b  a Cookie or Set-Cookie header copied into a body, but NOT the consent commands' `cookieSection` and
+     *               `cookieMode`, which are settings of a site and the content being audited.
      */
-    define('QS_SECRET_NAMES',
-        'pass|secret|token|credential|\bkey\b|api[_-]?key|private[_-]?key|\bauth\b|authoriz|signature|\bsalt\b|sess(ion)?[_-]?id|(^|[^a-z])session(?![a-z])|\bsid\b|\bcookie\b');
+    define('QS_SECRET_NAMES', implode('|', [
+        '[\s\S]{201}',
+        'pass[_-]?(w(or|d|[^a-z])|ord|phrase|code|key)|mot[_-]?de[_-]?passe|pwd|pswd|(^|[^a-z])senha|senha(?![a-z])|contrase|kennwort|wachtwoord|(^|[^a-z])(mdp|pw)(?![a-z])|protection[_-]?bypass',
+        '(^|[^my]|(^|[^b]|[a-z]b)y|(^|[^o]|(^|[^ck]|[a-z][ck])o)m)pass(?!eng|ag(?!ain|ent)|[ea]?port(?!a)|erelle|iv|ion(?!os)|ing|ed(?!it)|[_-]?thr(ough|u)|et(?!c)|ign|ociat)',
+        '^(?![\s\S]*(^|[^a-z])((max([_-]?new)?|total|prompt|completion|input|output|budget|design)[_-]?)+tokens(?![a-z])(?![\s\S]*token))[\s\S]*?token(?!s?[_-]?count|s[_-]?used)',
+        '(^|[^p]|[^t]p)bearer(?![_-]?(auth|format))|jwt',
+        '(^|[^a-z])sig(?!n|ht|h(?![a-z])|il|[lmu])|sig(?![a-z])|sigv\d|signature',
+        '\bkey\b|(api|private|access|client|consumer|subscription|app|application|auth|account|licen[cs]e|master|signing|service[_-]?role)[_-]?key|app[_-]?(id|code)',
+        'secret|credential|\bauth\b|authoriz|\bsalt\b',
+        'sess(ion)?[_-]?id|(^|[^a-z])session(?![a-z])|\bsid\b|\bcookie\b',
+    ]));
 }
 
 if (!defined('QS_LOG_ADDRESS_PARAMETERS')) {
