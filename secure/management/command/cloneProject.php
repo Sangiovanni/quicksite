@@ -19,6 +19,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
  * @param string $source Source project id (optional echo of the URL marker)
  * @param string $name The clone's name (optional, default: the source's name)
  * @param bool $switch_to Switch to the cloned project after creation (optional, default: false)
+ *                        Not followed for an agent (qs_switch_to_asked()).
  * 
  * @return ApiResponse Clone result
  */
@@ -76,7 +77,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         return qs_project_name_refusal($problem);
     }
 
-    $switchTo = filter_var($params['switch_to'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $switchTo = qs_switch_to_asked($params);
     
     // Check source project exists
     $sourcePath = SECURE_FOLDER_PATH . '/projects/' . $sourceProject;

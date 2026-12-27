@@ -64,7 +64,7 @@ final class People
     /** The scopes a command has: global, or a project's. */
     private const SCOPES = ['global', 'project'];
 
-    /** The interfaces every implementation implements; UserAccounts, UserStars, UserPreferences, UserMemberships and UserStorage are optional. */
+    /** The interfaces every implementation implements; UserAccounts, UserStars, UserPreferences, UserMemberships, UserStorage and UserAgentAccess are optional. */
     private const REQUIRED = [UserCapabilities::class, UserRecognition::class, UserAccess::class];
 
     /** The most errors the message of a wrong answer names; the exception holds them all. */
@@ -73,7 +73,7 @@ final class People
     /** The prefixes of a cookie's name that a browser takes only over HTTPS, compared without regard to case. */
     private const HTTPS_PREFIXES = ['__host-', '__secure-'];
 
-    /** The schema of the answer of each method of the three required interfaces, of UserStars, of UserPreferences and of UserStorage, by the method's name. */
+    /** The schema of the answer of each method of the three required interfaces, of UserStars, of UserPreferences, of UserStorage and of UserAgentAccess, by the method's name. */
     private const ANSWERS = [
         'offers' => UserCapabilities::OFFERS,
         'identify' => UserRecognition::IDENTIFY,
@@ -84,6 +84,8 @@ final class People
         'preferences' => UserPreferences::PREFERENCES,
         'storage' => UserStorage::STORAGE,
         'mayGrow' => UserStorage::GROWTH,
+        'agentAllowed' => UserAccess::ALLOWED,
+        'agentProjects' => UserAgentAccess::AGENT_PROJECTS,
     ];
 
     /** The implementation, once loaded and checked. */
@@ -177,9 +179,13 @@ final class People
      * The token is the implementation's: someone recognized comes with one or
      * without. A token with nobody is a wrong answer; so are a figure in
      * ends_in with nobody, the seconds left going with someone recognized only,
-     * a cookie named twice and a cookie a browser would drop (cookieErrors()).
+     * a cookie named twice and a cookie a browser would drop (cookieErrors()),
+     * and an agent where none can be (agentErrors()).
      *
-     * @return array{user_id: string|null, cookies: list<array{name: string, value: string, max_age: int}>, ends_in: int|null, token: string|null}
+     * The answer returned always says agent, null where the implementation left
+     * it out: whoever reads it is never left to tell the two apart.
+     *
+     * @return array{user_id: string|null, cookies: list<array{name: string, value: string, max_age: int}>, ends_in: int|null, token: string|null, agent: array{id: string, name: string, budget: int|null}|null}
      * @throws UserContractException when the implementation can't be used, or its answer is wrong
      */
     public function identify(#[\SensitiveParameter] UserRequest $request): array
@@ -194,7 +200,8 @@ final class People
             if ($answer['user_id'] === null && $answer['ends_in'] !== null) {
                 $errors[] = self::error('/ends_in', 'contract.ends_in_without_user');
             }
-            $errors = [...$errors, ...self::cookieErrors($answer['cookies'], $request->https)];
+            $answer += ['agent' => null];
+            $errors = [...$errors, ...self::cookieErrors($answer['cookies'], $request->https), ...self::agentErrors($answer, $request->surface, $implementation instanceof UserAgentAccess)];
         }
         self::refuse('identify', $errors);
         $this->keepCookies($request, $answer['cookies']);
@@ -280,27 +287,129 @@ final class People
     public function allowed(string $userId, ?string $project, array $commands): array
     {
         self::expect(self::isUserId($userId), 'allowed() is asked about a user id');
-        self::expect($project === null || self::isProject($project), 'allowed() is asked about a project\'s id, or none');
-        self::expect(array_is_list($commands), 'allowed() is asked about a list of commands');
+        $asked = self::askedAbout('allowed', $project, $commands, false);
+        if ($asked === []) {
+            return [];
+        }
+        $implementation = $this->implementation();
+        return self::namedAmong('allowed', $asked, self::ask('allowed', static fn (): array => $implementation->allowed($userId, $project, $asked)));
+    }
+
+    /**
+     * Tells whether the implementation knows the agents that call for a person: whether it implements UserAgentAccess.
+     *
+     * @throws UserContractException when the implementation can't be used
+     */
+    public function keepsAgentAccess(): bool
+    {
+        return $this->implementation() instanceof UserAgentAccess;
+    }
+
+    /**
+     * Returns which of the commands given an agent may run for its person, in a project or globally with null, once checked as allowed()'s answer is: their names, each once, in the order given; a name it wasn't asked about is a wrong answer. With no command, the implementation isn't asked.
+     *
+     * The question is allowed()'s, but that a command that needs no grant may
+     * be in it: one open to anybody signed in is an agent's only when this names
+     * it.
+     *
+     * @param list<array{name: string, category: string, scope: string, grant: bool}> $commands as allowed() takes them, those that need no grant with them
+     * @return list<string>
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the implementation keeps no agents' access, the user id, the agent's id or the project's id is not one, or the commands are not a list of commands of the question's scope, each once
+     */
+    public function agentAllowed(string $userId, string $agent, ?string $project, array $commands): array
+    {
+        $implementation = $this->agentAccess('agentAllowed', $userId, $agent);
+        $asked = self::askedAbout('agentAllowed', $project, $commands, true);
+        if ($asked === []) {
+            return [];
+        }
+        return self::namedAmong('agentAllowed', $asked, self::ask('agentAllowed', static fn (): array => $implementation->agentAllowed($userId, $agent, $project, $asked)));
+    }
+
+    /**
+     * Returns the ids of the projects an agent is limited to, once checked: each once, sorted. One that isn't its person's is no wrong answer: whoever reads this cuts projects() by it, or asks allowed() too.
+     *
+     * @return list<string>
+     * @throws UserContractException when the implementation can't be used, or its answer is wrong
+     * @throws LogicException when the implementation keeps no agents' access, or the user id or the agent's id is not one
+     */
+    public function agentProjects(string $userId, string $agent): array
+    {
+        $implementation = $this->agentAccess('agentProjects', $userId, $agent);
+        $answer = self::ask('agentProjects', static fn (): array => $implementation->agentProjects($userId, $agent));
+        self::refuse('agentProjects', self::shapeErrors('agentProjects', self::ANSWERS['agentProjects'], $answer));
+        $ids = array_values(array_unique($answer));
+        sort($ids, SORT_STRING);
+        return $ids;
+    }
+
+    /**
+     * Has the implementation end an agent, at its own request: the one that came with the request, by the two ids identify() answered for it.
+     *
+     * @throws UserContractException when the implementation can't be used, or it throws
+     * @throws LogicException when the implementation keeps no agents' access, or the user id or the agent's id is not one
+     */
+    public function disconnectAgent(string $userId, string $agent): void
+    {
+        $implementation = $this->agentAccess('disconnectAgent', $userId, $agent);
+        self::ask('disconnectAgent', static fn () => $implementation->disconnectAgent($userId, $agent));
+    }
+
+    /**
+     * Returns the implementation for a question about an agent, the two ids checked and the part kept.
+     *
+     * @throws UserContractException when the implementation can't be used
+     * @throws LogicException when it keeps no agents' access, or the user id or the agent's id is not one
+     */
+    private function agentAccess(string $method, string $userId, string $agent): UserAgentAccess
+    {
+        self::expect(self::isUserId($userId), $method . '() is asked about a user id');
+        self::expect(self::isAgentId($agent), $method . '() is asked about an agent\'s id');
+        $implementation = $this->implementation();
+        self::expect($implementation instanceof UserAgentAccess, $method . '() is asked only of an implementation that keeps agents\' access');
+        return $implementation;
+    }
+
+    /**
+     * Returns the commands of a question, each name with its category's, as the implementation is handed them; none for no command.
+     *
+     * @param array<array-key, mixed> $commands
+     * @param bool $open whether a command that needs no grant may be asked about
+     * @return array<string, string>
+     * @throws LogicException when the project's id is not one, or the commands are not a list of commands of the question's scope, each once, or one that needs no grant is among them and may not be
+     */
+    private static function askedAbout(string $method, ?string $project, array $commands, bool $open): array
+    {
+        self::expect($project === null || self::isProject($project), $method . '() is asked about a project\'s id, or none');
+        self::expect(array_is_list($commands), $method . '() is asked about a list of commands');
         $scope = $project === null ? 'global' : 'project';
         $asked = [];
         foreach ($commands as $command) {
             self::expect(
                 is_array($command) && self::matches(self::COMMAND_NAME, $command['name'] ?? null) && self::matches(self::CATEGORY_NAME, $command['category'] ?? null)
                     && in_array($command['scope'] ?? null, self::SCOPES, true) && is_bool($command['grant'] ?? null),
-                'allowed() is asked about a list of commands, each with its name, its category, its scope and whether it needs a grant'
+                $method . '() is asked about a list of commands, each with its name, its category, its scope and whether it needs a grant'
             );
-            self::expect($command['grant'], 'allowed() is asked only about commands that need a grant');
-            self::expect($command['scope'] === $scope, 'allowed() never mixes scopes: with a project, only project commands; with none, only global ones');
-            self::expect(!isset($asked[$command['name']]), 'allowed() is asked about each command once');
+            self::expect($command['grant'] || $open, $method . '() is asked only about commands that need a grant');
+            self::expect($command['scope'] === $scope, $method . '() never mixes scopes: with a project, only project commands; with none, only global ones');
+            self::expect(!isset($asked[$command['name']]), $method . '() is asked about each command once');
             $asked[$command['name']] = $command['category'];
         }
-        if ($asked === []) {
-            return [];
-        }
-        $implementation = $this->implementation();
-        $answer = self::ask('allowed', static fn (): array => $implementation->allowed($userId, $project, $asked));
-        $errors = self::shapeErrors('allowed', self::ANSWERS['allowed'], $answer);
+        return $asked;
+    }
+
+    /**
+     * Returns the names an answer gives among those asked about, once checked: each once, in the order they were asked.
+     *
+     * @param array<string, string> $asked what askedAbout() returned
+     * @param array<array-key, mixed> $answer
+     * @return list<string>
+     * @throws UserContractException when the answer is wrong, a name it wasn't asked about included
+     */
+    private static function namedAmong(string $method, array $asked, array $answer): array
+    {
+        $errors = self::shapeErrors($method, self::ANSWERS[$method], $answer);
         if ($errors === []) {
             foreach ($answer as $index => $name) {
                 if (!isset($asked[$name])) {
@@ -308,7 +417,7 @@ final class People
                 }
             }
         }
-        self::refuse('allowed', $errors);
+        self::refuse($method, $errors);
         return array_values(array_intersect(array_keys($asked), $answer));
     }
 
@@ -878,6 +987,32 @@ final class People
     }
 
     /**
+     * Returns the errors of the agent identify()'s answer names, the answer's shape checked: with nobody, with a token, with a cookie to set or clear, for a request that isn't of the surface api, or from an implementation that doesn't keep UserAgentAccess. None when it names none.
+     *
+     * An agent is a credential that counts for less than its person: with
+     * nobody it has no person to stay under; a token is for a page, which no
+     * agent is served; a cookie would make a session of it; and without the part
+     * that says what it may do, nothing would hold it.
+     *
+     * @param array{user_id: string|null, token: string|null, cookies: list<array{name: string, value: string, max_age: int}>, agent: array{id: string, name: string, budget: int|null}|null} $answer
+     * @return list<array{field: string, code: string}>
+     */
+    private static function agentErrors(#[\SensitiveParameter] array $answer, string $surface, bool $kept): array
+    {
+        if ($answer['agent'] === null) {
+            return [];
+        }
+        $wrong = [
+            'contract.agent_without_user' => $answer['user_id'] === null,
+            'contract.agent_with_token' => $answer['token'] !== null,
+            'contract.agent_with_cookies' => $answer['cookies'] !== [],
+            'contract.agent_on_page' => $surface !== 'api',
+            'contract.not_implemented' => !$kept,
+        ];
+        return array_map(static fn (string $code): array => self::error('/agent', $code), array_keys(array_filter($wrong)));
+    }
+
+    /**
      * Returns the pointer to each float of a value, at any depth, in its order.
      *
      * @return list<string>
@@ -1004,6 +1139,14 @@ final class People
     }
 
     /**
+     * Tells whether a value is an agent's id, as the contract shapes one.
+     */
+    private static function isAgentId(mixed $value): bool
+    {
+        return is_string($value) && Schema::isUtf8($value) && self::validator('agent id', UserRecognition::AGENT_ID)->check($value) === [];
+    }
+
+    /**
      * Tells whether a value is a project's id, as the contract shapes one.
      */
     private static function isProject(mixed $value): bool
@@ -1066,7 +1209,7 @@ final class People
     }
 
     /**
-     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, a project's id, the ids describe() is asked about, the commands allowed() is asked about, the projects stars() is answered among, a member command's name, a number of bytes, a star or a storage asked of an implementation that keeps none.
+     * Fails when the engine's own code calls the user interface otherwise than the contract says: an operation's name, a user id, an agent's id, a project's id, the ids describe() is asked about, the commands allowed() and agentAllowed() are asked about, the projects stars() is answered among, a member command's name, a number of bytes, a star, a storage or an agent's access asked of an implementation that keeps none.
      *
      * @throws LogicException when the condition is false
      */

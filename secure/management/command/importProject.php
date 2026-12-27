@@ -13,14 +13,15 @@
  * 
  * @method POST
  * @route /management/importProject
- * @auth required (any authenticated account — category projects.create is
- *       scope: global, access: 'any'; there is no role gate in front of this)
+ * @auth required (projects.create: asked of the user interface, with no
+ *       project; as shipped it grants it to anybody signed in)
  * 
  * @param file $file Uploaded ZIP file (required via multipart/form-data)
  * @param string $name The new project's name (optional: the archive's name —
  *                     its config/project.json, else its folder's name). The
  *                     project's id is always drawn (qs_project_id_claim()).
  * @param bool $switch_to Switch to imported project (optional, default: false)
+ *                        Not followed for an agent (qs_switch_to_asked()).
  * 
  * @return ApiResponse Import result
  */
@@ -142,7 +143,7 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             return qs_project_name_refusal($problem);
         }
     }
-    $switchTo = filter_var($params['switch_to'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $switchTo = qs_switch_to_asked($params);
     
     // Open and validate ZIP
     $zip = new ZipArchive();

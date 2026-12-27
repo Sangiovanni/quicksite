@@ -11,8 +11,8 @@ require_once __DIR__ . '/userInterface.php';
  *
  * ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
  *
- * Creating a project and uploading into it are both open to any authenticated
- * account (`projects.create` is a global `access:'any'` category). Without a
+ * Creating a project is asked of the user interface, which as shipped grants it
+ * to anybody signed in, and uploading into it is then its owner's. Without a
  * ceiling, an ordinary signed-in user can fill the disk of a shared install —
  * not by exploiting anything, just by using the product as designed.
  *

@@ -123,11 +123,21 @@ function getGlobalCommands(): array {
  *   - nobody recognized: no command, one open to everyone signed in included;
  *   - a command of no category: never allowed, so a routed command left out of
  *     categories.php is closed, not open;
- *   - a global category whose `access` is `any`: allowed, to anyone signed in. Any other
- *     value, or none, needs a grant;
+ *   - a global category whose `access` is `any`: allowed, to anyone signed in, but for an
+ *     agent (below). Any other value, or none, needs a grant;
  *   - a project's command with no project, with an id of no project's shape or with the id
  *     of no project: not allowed. The interface is asked about projects that exist, and
- *     the answer is the one a stranger's project gets: it says nothing of which it was.
+ *     the answer is the one a stranger's project gets: it says nothing of which it was;
+ *   - for an agent (qs_caller_agent()), a member command (QS_MEMBER_VERBS): never allowed,
+ *     since who belongs to a project is people's own word; and a project's command in a
+ *     project the agent isn't limited to (qs_caller_agent_projects()): not allowed.
+ *
+ * AN AGENT, a program that calls for a person, may run what its person may and what it was
+ * given, and nothing else. People::allowed() is asked about the person as for any caller,
+ * and People::agentAllowed() about the same commands, those open to anyone signed in with
+ * them: a command is allowed when its person may run it and the agent was given it. So
+ * whatever an implementation answers of an agent, the engine keeps it under its person and
+ * inside its projects.
  *
  * Several commands are one question per scope, however many they are: a page that needs to
  * know about every command asks once about a project's, and once about the global ones that
@@ -150,6 +160,10 @@ function qs_caller_allowed(array $commands, ?string $project): array {
     if ($project === '') {
         $project = null;
     }
+    $agent = qs_caller_agent();
+    if ($agent !== null) {
+        require_once __DIR__ . '/memberVerbs.php';
+    }
 
     $categories = loadCategoriesConfig();
     $named = array_values(array_unique(array_map('strval', $commands)));
@@ -157,11 +171,12 @@ function qs_caller_allowed(array $commands, ?string $project): array {
     $asked = ['global' => [], 'project' => []];
     foreach ($named as $command) {
         $category = getCommandCategory($command);
-        if ($category === null) {
+        if ($category === null || ($agent !== null && isset(QS_MEMBER_VERBS[$command]))) {
             continue;
         }
         $scope = ($categories[$category]['scope'] ?? 'project') === 'global' ? 'global' : 'project';
-        if ($scope === 'global' && ($categories[$category]['access'] ?? null) === 'any') {
+        $open = $scope === 'global' && ($categories[$category]['access'] ?? null) === 'any';
+        if ($open && $agent === null) {
             $allowed[$command] = true;
             continue;
         }
@@ -173,7 +188,7 @@ function qs_caller_allowed(array $commands, ?string $project): array {
             $allowed[$command] = $known;
             continue;
         }
-        $asked[$scope][] = ['name' => $command, 'category' => $category, 'scope' => $scope, 'grant' => true];
+        $asked[$scope][] = ['name' => $command, 'category' => $category, 'scope' => $scope, 'grant' => !$open];
     }
 
     foreach ($asked as $scope => $questions) {
@@ -181,13 +196,24 @@ function qs_caller_allowed(array $commands, ?string $project): array {
             continue;
         }
         $about = $scope === 'global' ? null : $project;
-        $exists = $about === null
-            || (is_valid_project_name($about) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $about));
-        $granted = $exists
-            ? qs_user_ask(static fn (\QuickSite\People $people): array => $people->allowed($callerId, $about, $questions))
-            : [];
+        $reached = $about === null
+            || (is_valid_project_name($about) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $about)
+                && ($agent === null || in_array($about, qs_caller_agent_projects(), true)));
+        // $theirs: what the person may run, of those that need a grant; $given: what their agent was given, of them all.
+        $theirs = [];
+        $given = [];
+        if ($reached) {
+            $granted = array_values(array_filter($questions, static fn (array $question): bool => $question['grant']));
+            $theirs = qs_user_ask(static fn (\QuickSite\People $people): array => $people->allowed($callerId, $about, $granted));
+            if ($agent !== null) {
+                $given = qs_user_ask(static fn (\QuickSite\People $people): array => $people->agentAllowed($callerId, $agent['id'], $about, $questions));
+            }
+        }
         foreach ($questions as $question) {
-            $allowed[$question['name']] = $answered[(string) $about][$question['name']] = in_array($question['name'], $granted, true);
+            $command = $question['name'];
+            $allowed[$command] = $answered[(string) $about][$command] = $reached
+                && (!$question['grant'] || in_array($command, $theirs, true))
+                && ($agent === null || in_array($command, $given, true));
         }
     }
 
@@ -335,8 +361,10 @@ function qs_cors_refuse(): never {
  *
  * @param string $message Error message
  * @param string|null $hint Optional hint for fixing the error
- * @param string $code Response code — always 'auth.unauthorized' today: there
- *                     is nothing to refresh, so every refusal means sign in again
+ * @param string $code Response code: 'auth.unauthorized', since there is nothing
+ *                     to refresh and every refusal means sign in again; or
+ *                     'auth.token_miscopied', for an agent's token copied wrongly
+ *                     (qs_agent_token_miscopied())
  * @param string|null $command The command that was asked for, when the URL named
  *                    one. Unvalidated — it is what the caller typed.
  */
@@ -386,10 +414,16 @@ function sendUnauthorizedResponse(
  * @param string $command The command that was denied
  */
 function sendForbiddenResponse(string $command): void {
+    qs_forbidden_answer($command)->send();
+}
+
+/**
+ * The 403 sendForbiddenResponse() sends, for what answers a command instead of ending the request.
+ */
+function qs_forbidden_answer(string $command): ApiResponse {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 
-    ApiResponse::create(403, 'auth.forbidden')
+    return ApiResponse::create(403, 'auth.forbidden')
         ->withMessage('Insufficient permissions for this command')
-        ->withData(['command' => $command])
-        ->send();
+        ->withData(['command' => $command]);
 }

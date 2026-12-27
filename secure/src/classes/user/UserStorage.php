@@ -114,9 +114,10 @@ interface UserStorage
     /**
      * Returns whether a write may add bytes, as GROWTH says: to the project given; or with null to what the caller holds outside any project, or to a project they are about to make, whose bytes are theirs until projectCreated() is told.
      *
-     * The person asked about is the caller, and never named as the one
-     * charged: whom the project's bytes are charged to is this method's to
-     * find, and figure is what the caller may know of them. A project it was
+     * The person asked about is the caller, whatever they call with: what an
+     * agent writes for them is asked about as theirs. They are never named as
+     * the one charged: whom the project's bytes are charged to is this method's
+     * to find, and figure is what the caller may know of them. A project it was
      * told nothing of is one the caller is making. The bytes are the
      * net growth, what the write brings in less what it frees. Zero asks only
      * whether the person charged is over their total: it is what the engine

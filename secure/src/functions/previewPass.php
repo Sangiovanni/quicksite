@@ -160,7 +160,8 @@ function qs_pass_ended_since(string $folder, string $userId, float $since): bool
  * Make a ticket to a project's preview for the caller, and return its value: what the browser carries to the project's host.
  * Null when it cannot be written, or when the caller has signed out meanwhile.
  *
- * The caller is one the user interface named in this very request, on the panel's host: a caller known by a pass makes none. That
+ * The caller is one the user interface named in this very request, on the panel's host: a caller known by a pass makes none, and an
+ * agent (qs_caller_agent()) none either, since a pass holds a user id alone and would open the project as its person. That
  * the project is among theirs is the caller's code to have asked (qs_caller_projects()).
  *
  * @param string      $kind    `tab` or `editor`
@@ -168,8 +169,8 @@ function qs_pass_ended_since(string $folder, string $userId, float $since): bool
  */
 function qs_ticket_make(\QuickSite\Caller $caller, string $project, string $kind, ?string $browser = null): ?string
 {
-    if ($caller->userId === null || $caller->byPass || !isset(QS_PASS_COOKIES[$kind]) || ($kind === 'tab') !== ($browser !== null)) {
-        throw new \LogicException('A ticket is made for somebody the user interface has just named, of one of its kinds, a tab\'s for one browser.');
+    if ($caller->userId === null || $caller->byPass || $caller->agent !== null || !isset(QS_PASS_COOKIES[$kind]) || ($kind === 'tab') !== ($browser !== null)) {
+        throw new \LogicException('A ticket is made for somebody the user interface has just named, and for no agent of theirs, of one of its kinds, a tab\'s for one browser.');
     }
     $folder = qs_pass_folder();
     if ($folder === null) {

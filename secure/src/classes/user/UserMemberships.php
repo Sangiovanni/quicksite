@@ -59,6 +59,10 @@ interface UserMemberships
      * project_name, for what the implementation keeps to show somebody who
      * can't read it from the project.
      *
+     * It is a person who asks, always: no member command is handed on for an
+     * agent that calls for them (UserAgentAccess). userId alone would say the
+     * person, and a rule of rank would act with their whole weight.
+     *
      * project is null for a person's own command: allowed() was asked nothing,
      * since it is open to everybody signed in. The project it is about, when it
      * is about one, is in fields as project: an id of a project's shape, which
@@ -78,7 +82,9 @@ interface UserMemberships
      * deleteProject is handed on too, before the project goes, with
      * project_name alone: it is how the implementation learns a name to tell
      * the project's people, and who deletes it. Its answer changes nothing;
-     * projectDeleted() follows. When nobody recognized deletes the project (the
+     * projectDeleted() follows. It is no member command, and an agent allowed to
+     * delete a project comes here as its person, who is the one named as
+     * deleting it. When nobody recognized deletes the project (the
      * implementation itself, for a request it authenticated: UserAccess,
      * projectDeleted()), it is not handed on: projectDeleted() comes alone.
      *

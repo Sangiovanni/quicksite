@@ -33,7 +33,10 @@ if (!function_exists('qs_admin_json_boot')) {
      * CORS settings allow included. Exits 401 when nobody is recognized — a
      * caller that gets a return value is always recognized. The 401 carries the
      * challenge HTTP asks of one, the scheme alone (Bearer), as a command's and
-     * the account door's do.
+     * the account door's do. Exits 403 for an agent (qs_caller_agent()),
+     * whatever it asks: this endpoint is the panel's tool, some of what it
+     * answers is a person's own, and nothing of it is in the history nor in
+     * any count. An agent uses the commands.
      *
      * @return string The caller's user id, never empty.
      */
@@ -70,6 +73,11 @@ if (!function_exists('qs_admin_json_boot')) {
             http_response_code(401);
             header('WWW-Authenticate: Bearer');
             echo json_encode(['error' => __admin('answers.unauthorized')]);
+            exit;
+        }
+        if (qs_caller_agent() !== null) {
+            http_response_code(403);
+            echo json_encode(['error' => __admin('answers.api.forbidden')]);
             exit;
         }
 

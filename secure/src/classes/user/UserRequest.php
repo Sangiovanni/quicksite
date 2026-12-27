@@ -25,7 +25,7 @@ final class UserRequest
     /**
      * @param string $surface api for a command, page for a panel page
      * @param bool $https whether the request came over HTTPS
-     * @param array<array-key, string> $headers every header, by its name in lower case
+     * @param array<array-key, string> $headers the headers handed over, each by its name in lower case; for a page never authorization, whatever was sent
      * @param array<array-key, string> $cookies every cookie, by its name
      * @param string $ip the client's address, as the web server gives it
      * @throws InvalidArgumentException when a value is misshapen

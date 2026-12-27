@@ -19,6 +19,10 @@
  *                    is never asked who calls: a pass of the engine's says it.
  *   qs_caller_id()   who calls: the user id identify() answered, or null.
  *                    Never a value a client sent.
+ *   qs_caller_agent()
+ *                    the agent identify() named beside them, a program that
+ *                    calls for them and may do less than they may; null when a
+ *                    person calls.
  *   qs_user_ask()    what every question after that goes through, but the
  *                    account door's, which catches its own faults: a fault
  *                    answers the same crash answer. Which commands the caller
@@ -27,7 +31,8 @@
  *   qs_caller_projects()
  *                    the caller's projects, and the one they selected: asked
  *                    once for the request, and read by everything that lists
- *                    them, opens one or shows one.
+ *                    them, opens one or shows one. An agent's are those of its
+ *                    person's it is limited to (qs_caller_agent_projects()).
  *   qs_user_tell()   how the engine tells the user interface that a project
  *                    was created, or is gone: a fault undoes what was done on
  *                    the disk before the crash answer goes out.
@@ -58,7 +63,7 @@ require_once __DIR__ . '/errorHygiene.php';
 require_once __DIR__ . '/PathManagement.php';
 
 foreach (['UserCapabilities', 'UserRecognition', 'UserAccess', 'UserAccounts', 'UserStars', 'UserPreferences', 'UserMemberships', 'UserStorage',
-          'UserRequest', 'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
+          'UserAgentAccess', 'UserRequest', 'UserContractException', 'Schema', 'People', 'Caller'] as $__qsUserClass) {
     require_once __DIR__ . '/../classes/user/' . $__qsUserClass . '.php';
 }
 unset($__qsUserClass);
@@ -76,7 +81,7 @@ if (!function_exists('qs_people')) {
 
 if (!function_exists('qs_user_request')) {
     /**
-     * What the engine hands the user interface about this request: its surface, whether it came over HTTPS, every header the client sent, its cookies and the client's address.
+     * What the engine hands the user interface about this request: its surface, whether it came over HTTPS, the headers the client sent, its cookies and the client's address.
      *
      * Whether the request came over HTTPS is the one scheme test's answer
      * (qs_request_is_https()): the web server's word, and a proxy's only where
@@ -90,6 +95,10 @@ if (!function_exists('qs_user_request')) {
      * HTTP_AUTHORIZATION (after a rewrite, or under Apache's module). A cookie
      * is read from the Cookie header as it was sent, nothing decoded: of two
      * cookies of one name, the first.
+     *
+     * A page's request is handed over with no Authorization, whoever sent it
+     * and whatever it holds: no page is decided by one
+     * (QuickSite\UserRecognition::identify()). The rest of it is as it came.
      *
      * @param string $surface api for a command and the panel's JSON endpoint, page for a panel page and a project's preview
      * @param bool $credentials false hands over neither its cookies nor its Authorization, wherever they stand: on a project's own host both are the site's visitor's, and none of the user interface's business
@@ -118,6 +127,9 @@ if (!function_exists('qs_user_request')) {
             } else {
                 unset($headers['authorization']);
             }
+        }
+        if ($surface === 'page') {
+            unset($headers['authorization']);
         }
         ksort($headers, SORT_STRING);
 
@@ -202,12 +214,111 @@ if (!function_exists('qs_caller_id')) {
     /**
      * Who calls this request: the user id the user interface answered, or null for nobody, and null where no request was asked about (a tool, a script).
      *
-     * It is the engine's only word on who calls: a user id, a role or a
-     * category a client sends is never read for it.
+     * It is the engine's only word on whose request this is: a user id, a role
+     * or a category a client sends is never read for it. An agent may be calling
+     * for that person, which qs_caller_agent() says.
      */
     function qs_caller_id(): ?string
     {
         return \QuickSite\Caller::current()?->userId;
+    }
+}
+
+if (!function_exists('qs_caller_agent')) {
+    /**
+     * The agent that calls for the caller, as the user interface named it beside them; null when a person calls, for nobody, and where no request was asked about (a tool, a script).
+     *
+     * An agent is a program a person let call for them with a credential of
+     * their own account: qs_caller_id() is that person's then, and the agent
+     * may do less than they may. Code about what is a person's own, their
+     * account, their snippets, what their panel keeps for them, asks this and
+     * refuses it. Which commands it may run and which projects it reaches need
+     * no look here: qs_caller_allowed() and qs_caller_projects() count it.
+     *
+     * @return array{id: string, name: string, budget: int|null}|null
+     */
+    function qs_caller_agent(): ?array
+    {
+        return \QuickSite\Caller::current()?->agent;
+    }
+}
+
+if (!function_exists('qs_caller_agent_projects')) {
+    /**
+     * The projects the caller's agent is limited to, as ids, sorted; null when no agent calls, a person having no such limit.
+     *
+     * Asked once and kept for the request. The two functions that say what the
+     * caller reaches hold an agent to it: qs_caller_projects() lists no other
+     * project, and qs_caller_allowed() allows no command in another, whatever
+     * the user interface answers about that command. It may name one that isn't
+     * the person's: that opens nothing, since both ask about the person too.
+     *
+     * @return list<string>|null
+     */
+    function qs_caller_agent_projects(): ?array
+    {
+        static $answered = null;
+        $agent = qs_caller_agent();
+        if ($agent === null) {
+            return null;
+        }
+        return $answered ??= qs_user_ask(static fn (\QuickSite\People $people): array => $people->agentProjects((string) qs_caller_id(), $agent['id']));
+    }
+}
+
+if (!function_exists('qs_switch_to_asked')) {
+    /**
+     * Whether a command that makes a project is asked, by its `switch_to`, to make it the one its caller's panel edits: never for an agent: it makes the project, and the one its person selected stays the one selected.
+     *
+     * @param array<array-key, mixed> $params the command's parameters
+     */
+    function qs_switch_to_asked(array $params): bool
+    {
+        return qs_caller_agent() === null && filter_var($params['switch_to'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+}
+
+if (!function_exists('qs_agent_token_check')) {
+    /**
+     * The check an agent's token ends with, from all that stands before it, the token's mark and its last separator included: the first six hexadecimal characters, in lower case, of the SHA-256 of it (QuickSite\UserAgentAccess).
+     *
+     * An implementation whose tokens take the mark asks this as it makes one.
+     * Anybody can compute it from what they hold: it proves nothing, and says
+     * whether a token was copied as it was given.
+     */
+    function qs_agent_token_check(#[\SensitiveParameter] string $before): string
+    {
+        return substr(hash('sha256', $before), 0, \QuickSite\UserAgentAccess::AGENT_TOKEN_CHECK);
+    }
+}
+
+/** The 401 to nobody whose bearer is an agent's token copied wrongly (qs_agent_token_miscopied()): its code and its sentence, the same for a command and at the account door. */
+const QS_AGENT_TOKEN_MISCOPIED = ['auth.token_miscopied', 'This token was copied wrongly: read it again where it is kept, and send it whole.'];
+
+if (!function_exists('qs_agent_token_miscopied')) {
+    /**
+     * Whether the bearer this request sent is an agent's token copied wrongly: it begins with the mark, and doesn't end with the check of what stands before it, or is too short to hold one.
+     *
+     * Asked where nobody is recognized, to say which 401 it is. It reads what
+     * was sent and nothing else, never what the user interface found: a token
+     * that lives, one that ended and one that never was, each copied wrongly,
+     * read alike. A space inside one is a wrong copy too, so what follows the
+     * scheme is taken whole.
+     */
+    function qs_agent_token_miscopied(): bool
+    {
+        $sent = trim(\QuickSite\Caller::current()?->userRequest->headers['authorization'] ?? '');
+        if (preg_match('/^Bearer\s+/i', $sent, $scheme) !== 1) {
+            return false;
+        }
+        $bearer = substr($sent, strlen($scheme[0]));
+        $mark = \QuickSite\UserAgentAccess::AGENT_TOKEN_MARK;
+        $check = \QuickSite\UserAgentAccess::AGENT_TOKEN_CHECK;
+        if (!str_starts_with($bearer, $mark)) {
+            return false;
+        }
+        return strlen($bearer) < strlen($mark) + $check
+            || !hash_equals(qs_agent_token_check(substr($bearer, 0, -$check)), substr($bearer, -$check));
     }
 }
 
@@ -426,6 +537,10 @@ if (!function_exists('qs_caller_projects')) {
      * kept by user id, since one person may be answered differently from one
      * request to the next.
      *
+     * An agent's are its person's, as they are at this moment, less every one
+     * it isn't limited to (qs_caller_agent_projects()); and it has none
+     * selected, the selected project being what the person's own panel edits.
+     *
      * @return array{projects: list<string>, selected: string|null}
      */
     function qs_caller_projects(): array
@@ -439,11 +554,12 @@ if (!function_exists('qs_caller_projects')) {
             return ['projects' => [], 'selected' => null];
         }
         $answer = qs_user_ask(static fn (\QuickSite\People $people): array => $people->projects($callerId));
+        $limited = qs_caller_agent_projects();
         $projects = array_values(array_filter(
             $answer['projects'],
-            static fn (string $id): bool => is_valid_project_name($id) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $id)
+            static fn (string $id): bool => ($limited === null || in_array($id, $limited, true)) && is_valid_project_name($id) && is_dir(SECURE_FOLDER_PATH . '/projects/' . $id)
         ));
-        return $answered = ['projects' => $projects, 'selected' => in_array($answer['selected'], $projects, true) ? $answer['selected'] : null];
+        return $answered = ['projects' => $projects, 'selected' => $limited === null && in_array($answer['selected'], $projects, true) ? $answer['selected'] : null];
     }
 }
 

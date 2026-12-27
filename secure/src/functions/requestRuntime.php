@@ -126,8 +126,8 @@ if (!function_exists('qs_request_cross_site')) {
      * host. A port that is its scheme's default counts as none, in either; schemes and hosts are
      * compared without regard to case. An `Origin` that is no origin is never the installation's own.
      *
-     * Which requests it refuses is each caller's: the account door, a POST; the commands and the
-     * panel's JSON endpoint, any method.
+     * Which requests it refuses is each caller's: the account door, a POST, and any method of an
+     * agent's (qs_caller_agent()); the commands and the panel's JSON endpoint, any method.
      */
     function qs_request_cross_site(): bool
     {

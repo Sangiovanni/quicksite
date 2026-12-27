@@ -19,7 +19,8 @@
  * Category shape:
  *   'scope'   => 'project' | 'global'
  *                a project's command names a project in its address, and always needs a grant in it
- *   'access'  => (GLOBAL only) 'any'   = anyone signed in: the user interface is not asked
+ *   'access'  => (GLOBAL only) 'any'   = anyone signed in: the user interface is not asked, but
+ *                                        about an agent that calls for them (qs_caller_allowed())
  *                              'grant' = the user interface is asked, with no project
  *                any other value, or none, counts as 'grant': closed unless the interface says yes
  *   'commands'=> string[]  (never empty: the 1:1 check cannot see an empty category)
@@ -219,7 +220,7 @@ return [
     ],
 
     // ====================================================================
-    // GLOBAL — no project; `access` says whether the user interface is asked
+    // GLOBAL — no project; `access` says whether the user interface is asked about a person
     // ====================================================================
 
     // What the installation says of itself, the same to everyone: its commands

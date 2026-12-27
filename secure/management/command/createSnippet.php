@@ -15,7 +15,7 @@
  * @param string $project Optional echo of the project id in the URL
  * @param string $scope Optional - 'project' (default) or 'personal' (the caller's
  *               own library, reusable across THEIR projects). Any other value is
- *               refused.
+ *               refused, and so is 'personal' to an agent that calls for them.
  *
  * Creates a new snippet in the project's snippets folder, or in the caller's own
  * personal library when scope=personal.
@@ -94,6 +94,10 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
         return ApiResponse::create(400, 'validation.invalid_value')
             ->withMessage('Invalid scope. Must be one of: ' . implode(', ', $scopes))
             ->withErrors([['field' => 'scope', 'value' => $scope, 'allowed' => $scopes]]);
+    }
+    $refusal = $scope === 'personal' ? qs_personal_snippets_agent_refusal('createSnippet') : null;
+    if ($refusal !== null) {
+        return $refusal;
     }
     
     // Validate ID format (alphanumeric, dashes, underscores)

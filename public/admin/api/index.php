@@ -42,7 +42,8 @@ require_once __DIR__ . '/../../init.php';
 // filesystem path included, as the body.
 // Authentication is the session cookie AND the per-session token, exactly as
 // /management: this helper runs management commands in-process, so it must not
-// be reachable on a weaker credential than the commands themselves.
+// be reachable on a weaker credential than the commands themselves. An agent that
+// calls for a person is refused here, whatever it may run there.
 require_once SECURE_FOLDER_PATH . '/admin/functions/adminJsonEndpoint.php';
 $callerId = qs_admin_json_boot();
 
@@ -79,7 +80,7 @@ $params = array_map('rawurldecode', $parts);
 // ============================================================================
 // Every arm that reads the project of its address is authorized as the command(s) it runs —
 // there is no parallel permission model here: exactly as the same commands would
-// be through /management/p/<id>/<cmd>.
+// be, for the person signed in, through /management/p/<id>/<cmd>.
 //
 // QS_API_ARM_COMMANDS maps arm => the management command(s) it executes. The
 // workflow arms also run their workflow's declared dataRequirements through

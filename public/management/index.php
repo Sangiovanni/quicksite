@@ -83,7 +83,8 @@ if ($__qsDoor !== null) {
 // refusal (init.php), a CORS preflight and a refused origin (above).
 //
 // From here on the caller is qs_caller_id(): the user id the user interface
-// answered, or nobody. A user id, a role or a category a client sends is never
+// answered, or nobody; and qs_caller_agent() is the agent that calls for them,
+// when one does. A user id, a role or a category a client sends is never
 // read for it. Which commands they may run is asked of it too, below.
 qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
 
@@ -127,7 +128,10 @@ if ($earlyCommand && in_array($earlyCommand, $PUBLIC_COMMANDS, true)) {
 // whose Origin the CORS settings allow goes on, and `help`, answered above,
 // never comes here. Only a browser says where a request comes from: a script,
 // another server and an address typed by hand pass (qs_request_cross_site()).
-if (qs_request_cross_site() && !qs_cors_allows($origin)) {
+// To an agent (qs_caller_agent()) the CORS settings open nothing: what it sends
+// works alone, with no cookie that a browser would keep to itself, so whatever
+// they allow, a page of another origin never calls with it.
+if (qs_request_cross_site() && (qs_caller_agent() !== null || !qs_cors_allows($origin))) {
     ApiResponse::create(403, 'request.cross_site')
         ->withMessage('This request came from a page of another origin, and is refused.')
         ->send();
@@ -140,11 +144,16 @@ $callerId = qs_caller_id();
 
 if ($callerId === null) {
     // Nobody was recognized. Why is the user interface's own business, so a
-    // caller is told one thing, whatever was missing or refused: sign in.
+    // caller is told one thing, whatever was missing or refused: sign in. But
+    // for what the request alone tells: an agent's token that was copied wrongly.
     // $earlyCommand is what the URL asked for, parsed above and NOT yet checked
     // against the routable list — the caller is unauthenticated, so nothing here
     // is trusted. It is passed only so the security record says what was being
     // reached for; an unroutable name is itself worth seeing in that trail.
+    if (qs_agent_token_miscopied()) {
+        [$__qsCode, $__qsMessage] = QS_AGENT_TOKEN_MISCOPIED;
+        sendUnauthorizedResponse($__qsMessage, null, $__qsCode, $earlyCommand);
+    }
     sendUnauthorizedResponse(
         'Not signed in, or the session has ended.',
         'Sign in at the account door, POST /management/account/signIn, then send its session cookie plus the header: Authorization: Bearer <token>',
@@ -227,7 +236,7 @@ if(in_array($trimParametersManagement->command(), ROUTES_MANAGEMENT)){
 // NEVER from the project the caller selected. A project-scoped command's projectId is shape-checked
 // as a path input, then the user interface is asked whether the caller may run the
 // command in that project, before it runs. A global command is asked about with no
-// project, or not at all when its category is open to anyone signed in.
+// project, or, when its category is open to anyone signed in, for an agent alone.
 $requestedProject = $trimParametersManagement->project();
 $commandCategory  = getCommandCategory($command);
 $categoriesConfig = loadCategoriesConfig();

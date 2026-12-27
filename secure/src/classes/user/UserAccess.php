@@ -35,6 +35,12 @@ interface UserAccess
      * host, where the installation declares its hosts, both are asked in a
      * request whose identify() was never asked (Caller::fromPass()).
      *
+     * And it answers for the person, whole, whoever calls for them. An agent
+     * identify() names is no business of this method's nor of projects()':
+     * neither is told of it, and neither narrows its answer by something
+     * identify() remembered. The engine asks UserAgentAccess beside them, and
+     * keeps the lower of the two answers.
+     *
      * @param array<string, string> $commands each command's name, with its category's name
      * @return list<string>
      */
@@ -97,7 +103,8 @@ interface UserAccess
     /**
      * Returns every project a person belongs to, unpaged, with the one they selected, or null, as PROJECTS says: a project's name is the engine's, so the engine sorts and cuts the page.
      *
-     * It answers from the user id alone, as allowed() does, and for the same reason.
+     * It answers from the user id alone, as allowed() does, and for the same reasons:
+     * an agent's projects are the engine's to cut from these.
      *
      * @return array{projects: list<string>, selected: string|null}
      */

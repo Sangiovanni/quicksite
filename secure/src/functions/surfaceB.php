@@ -103,9 +103,11 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * nothing else. A preview iframe is a plain browser navigation and can carry no
  * header of its own, and every request this gate sees is same-origin with the
  * panel, `/p/<id>/` on an installation of one address and the panel's reader being the only ways in, so the cookie is always the
- * credential that is available. An `Authorization` header is not read here:
- * Apache forwards none to this surface unless the deployment configures it, and
- * nginx does, so the same code would decide access differently on the two.
+ * credential that is available. An `Authorization` header is never handed to
+ * the user interface here, whatever it holds (qs_user_request()): nginx forwards
+ * one to this surface and Apache may not, so the same code would answer
+ * differently on the two. And an agent named here is a wrong answer
+ * (QuickSite\People::identify()).
  *
  * WHAT IS NEVER KEPT. The question is asked at every request, a page's and each
  * of its files': somebody taken out of the project is refused from the next one.

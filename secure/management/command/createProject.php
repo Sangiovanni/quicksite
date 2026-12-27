@@ -19,7 +19,8 @@
  *                         installation's default language, qs_language_default())
  * @param bool $switch_to Make the new project the one its CREATOR edits in the
  *                        panel, once it is created (optional, default: false).
- *                        Never changes a project served anywhere else.
+ *                        Never changes a project served anywhere else. Not
+ *                        followed for an agent (qs_switch_to_asked()).
  *
  * @return ApiResponse Creation result
  */
@@ -57,7 +58,7 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
             ->withErrors([['field' => 'language', 'reason' => 'invalid_type', 'expected' => 'string']]);
     }
     $defaultLang = trim(qs_param_string($params, 'language') ?? qs_language_default());
-    $switchTo = filter_var($params['switch_to'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    $switchTo = qs_switch_to_asked($params);
 
     // The project's first language is a NEW language: a code from the
     // installation's language list.

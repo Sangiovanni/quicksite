@@ -13,7 +13,7 @@ namespace QuickSite;
  *
  * Every implementation implements it. Its constants are also the shapes the
  * rest of the contract shares: a user id, a display name, a token, the
- * cookies an answer asks the engine to set or clear.
+ * cookies an answer asks the engine to set or clear, an agent.
  */
 interface UserRecognition
 {
@@ -83,7 +83,26 @@ interface UserRecognition
         ],
     ];
 
-    /** The schema of identify()'s answer: user_id, token, ends_in and cookies. */
+    /** An agent's id: 1 to 64 letters, digits, underscores and hyphens, opaque to the engine. */
+    public const AGENT_ID = ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{1,64}\z'];
+
+    /**
+     * An agent, a program that calls for a person: its id; its name, 1 to 64 characters of a display name's shape; its budget, how much it may spend in all, an integer from 0, or null for no figure of its own.
+     *
+     * The engine checks the budget's shape and keeps it with the caller.
+     */
+    public const AGENT = [
+        'type' => 'object',
+        'required' => ['id', 'name', 'budget'],
+        'properties' => [
+            'id' => self::AGENT_ID,
+            'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64, 'pattern' => self::DISPLAY_NAME['pattern']],
+            'budget' => ['type' => ['integer', 'null'], 'minimum' => 0],
+        ],
+        'additionalProperties' => false,
+    ];
+
+    /** The schema of identify()'s answer: user_id, token, ends_in and cookies always; agent when it names one. */
     public const IDENTIFY = [
         'type' => 'object',
         'required' => ['user_id', 'token', 'ends_in', 'cookies'],
@@ -92,12 +111,13 @@ interface UserRecognition
             'token' => self::TOKEN,
             'ends_in' => ['type' => ['integer', 'null'], 'minimum' => 0],
             'cookies' => self::COOKIES,
+            'agent' => ['type' => ['object', 'null']] + self::AGENT,
         ],
         'additionalProperties' => false,
     ];
 
     /**
-     * Returns who is calling, as IDENTIFY says: their user id, or null for nobody; the token a page served to them carries, or null: always null for nobody; the seconds left before they stop being recognized, or null; the cookies to set or clear.
+     * Returns who is calling, as IDENTIFY says: their user id, or null for nobody; the token a page served to them carries, or null: always null for nobody; the seconds left before they stop being recognized, or null; the cookies to set or clear; and the agent that calls for them, when one does.
      *
      * The engine asks it on every request, a page's and the API's, and hands it
      * what it passes on of the request, a UserRequest: its surface, whether it
@@ -110,6 +130,41 @@ interface UserRecognition
      * being recognized if no other request comes, an integer from 0, in
      * whole seconds rounded up. It is null for nobody, and for someone
      * recognized when the implementation can't tell or sets no limit.
+     *
+     * agent may be left out, or be null: a person calls. It is an AGENT when
+     * what the request carried is a credential a person gave a program to call
+     * for them with, and which may do less than they may: user_id is then that
+     * person's, and ends_in the credential's own. It is said in this answer and
+     * nowhere else, so that the two never part: an agent the engine isn't told
+     * of is its person, whole. With one, any of these is a wrong answer:
+     *
+     *   - nobody in user_id;
+     *   - a token: it is what a page's script sends back, and no page is served
+     *     to an agent;
+     *   - a cookie to set or clear: no answer turns such a credential into a
+     *     session;
+     *   - a request on the surface page: an agent is named on api alone;
+     *   - an implementation that doesn't keep UserAgentAccess.
+     *
+     * For that caller the engine then asks UserAgentAccess beside UserAccess
+     * and keeps the lower of the two answers, refuses whatever is the person's
+     * own, their account first, and makes no pass to a preview.
+     *
+     * NO PAGE IS DECIDED BY AN AUTHORIZATION HEADER. On the surface page the
+     * request holds none, whoever sent it and of whatever scheme: one web server
+     * hands it on there and another doesn't, and it is what a program sends its
+     * credential in, which on a page is nobody's. Who asks for a page is known by
+     * a cookie; what signs people in before the panel, a proxy, names them by a
+     * cookie or by a header of another name. Should an agent's credential reach a
+     * page some other way, answer nobody for it, and never its person with agent
+     * left out: the engine would take that for the person themselves, and serve
+     * the program the panel and every project of theirs.
+     *
+     * AN AGENT ENDS WITH ITS PERSON, and only this method can say so. The engine
+     * asks what the person may do, never whether their account still stands: when
+     * it is suspended or closed, and their own sessions are nobody's, answer
+     * nobody for their agents too. Whether they also end when the person signs out
+     * everywhere is the implementation's to choose, and to tell the person.
      *
      * @return array<string, mixed>
      */

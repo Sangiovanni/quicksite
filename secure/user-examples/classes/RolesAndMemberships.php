@@ -193,10 +193,10 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     /**
      * Returns the role a person's request counts with in a project, from the one they hold there, or null when it counts with none.
      *
-     * It is the role they hold: a request is the person's own, whichever of
-     * their sessions sent it. Every answer about what somebody may do in a
-     * project, and which projects are theirs, goes through here, so that a
-     * request that should count for less than the person has one place to.
+     * It is the role they hold: every answer about what somebody may do in a
+     * project, and which projects are theirs, goes through here and is the
+     * person's own. What an agent that calls for them may do is asked beside it
+     * (QuickSite\UserAgentAccess), and never counted here.
      */
     private function counted(string $userId, string $project, ?string $role): ?string
     {

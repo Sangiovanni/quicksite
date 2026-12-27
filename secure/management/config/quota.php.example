@@ -26,9 +26,9 @@
  * <secure>/user/settings/accounts.php (setup's item 7 writes it).
  *
  * ⚠ On a SHARED install that setting is the difference between "an ordinary
- * signed-in account can fill the disk" and "it cannot". Creating a project and
- * uploading into it are open to every authenticated user by design; nothing else
- * bounds the total.
+ * signed-in account can fill the disk" and "it cannot". Creating a project is
+ * asked of the user interface, which as shipped grants it to anybody signed in,
+ * and uploading into it is then its owner's; nothing else bounds the total.
  *
  * A `max_total_bytes` left in a quota.php of before limits nobody: PHP's error
  * log says so while it is there. Set `storage_bytes`, then take the line out.

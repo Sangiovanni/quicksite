@@ -19,6 +19,13 @@ namespace QuickSite;
  * answered, never a value a client sent or a command chose. A request has
  * one caller: the first of the two makes it, and current() answers it from
  * then on, to a command, a page, or a command run inside the engine.
+ *
+ * AN AGENT. identify() may name, beside the person, a program that calls for
+ * them: agent holds it then, and userId is still the person's. Whoever reads
+ * userId alone takes the agent for its person, whole. So what is the person's
+ * own asks for the agent first (qs_caller_agent()), and which commands and which
+ * projects are the caller's is read from the two functions that count it
+ * (qs_caller_allowed(), qs_caller_projects()).
  */
 final class Caller
 {
@@ -33,6 +40,7 @@ final class Caller
      * @param People $people the user interface's caller the request is answered with
      * @param UserRequest $userRequest what the engine hands the user interface about the request
      * @param bool $byPass whether the caller is known by a pass of the engine's own (fromPass()): it reads one project's preview, and makes no other pass
+     * @param array{id: string, name: string, budget: int|null}|null $agent the agent identify() answered beside the user id, or null when a person calls
      */
     private function __construct(
         public readonly ?string $userId,
@@ -42,6 +50,7 @@ final class Caller
         public readonly People $people,
         #[\SensitiveParameter] public readonly UserRequest $userRequest,
         public readonly bool $byPass = false,
+        public readonly ?array $agent = null,
     ) {
     }
 
@@ -58,13 +67,14 @@ final class Caller
         $people->check();
         $offers = $people->offers($userRequest);
         $identified = $people->identify($userRequest);
-        return self::$current = new self($identified['user_id'], $identified['token'], $identified['ends_in'], $offers, $people, $userRequest);
+        return self::$current = new self($identified['user_id'], $identified['token'], $identified['ends_in'], $offers, $people, $userRequest, agent: $identified['agent']);
     }
 
     /**
      * Keeps as the caller of a request at a project's own host the person a pass of the engine's stands for, or nobody: checks the implementation, asks what it offers the request, then takes the user id the pass holds, and never asks who calls. Asked again, it answers the caller it made.
      *
-     * No token, and no seconds left: a page of a project carries neither.
+     * No token, and no seconds left: a page of a project carries neither. No
+     * agent: the engine makes a pass for none (qs_ticket_make()).
      * Whether the project is still theirs is not said here: it is asked of
      * the user interface at every request, as of any caller.
      *

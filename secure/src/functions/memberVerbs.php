@@ -13,10 +13,18 @@
  * asks to join belongs to no project yet, so none is named in the address. The
  * project they are about is a field, and the caller is who they act for.
  *
- * QS_MEMBER_VERBS is read in three places, so that no list is kept twice: by
- * that call; by the command log, which records that a note was sent and never
- * what it held (LoggingManagement.php); and by the panel, which offers none of
- * these commands where the user interface keeps no members (AdminRouter.php).
+ * QS_MEMBER_VERBS is read in five places, so that no list is kept twice: by
+ * that call; by the one access check, which allows none of them to an agent
+ * (AuthManagement.php); by the data folders, which count none as writing in its
+ * project's folder (dataFolders.php); by the command log, which records that a
+ * note was sent and never what it held (LoggingManagement.php); and by the panel,
+ * which offers none of these commands where the user interface keeps no members
+ * (AdminRouter.php).
+ *
+ * NO AGENT RUNS ONE. Who belongs to a project is decided by people, each by
+ * their own word, and membership() is handed a user id alone: it would act with
+ * the whole weight of the person the agent calls for. So the engine refuses an
+ * agent itself, whatever the user interface answers of it.
  *
  * deleteProject hands its own name to the user interface too, with the
  * project's name, before the project goes (deleteProject.php). It is not
@@ -82,10 +90,11 @@ if (!function_exists('qs_member_verb')) {
     /**
      * Answers a member command: checks its fields, hands them to the user interface with the caller and, for a project's, the project and its name, and returns what it answers as the command's own answer.
      *
-     * In this order: 404 when the user interface keeps no members, whatever was
-     * sent; 400 for a project's command that names no project and 401
-     * for nobody, which the dispatcher refuses before a command runs, and
-     * which a caller inside the engine could still meet; 400 for the fields
+     * In this order: 403 for an agent, 404 when the user interface keeps no
+     * members, whatever was sent; 400 for a project's command that names no
+     * project and 401 for nobody. The dispatcher refuses an agent, an address
+     * with no project and nobody before a command runs, and a caller inside the
+     * engine could still meet these three; 400 for the fields
      * that are missing or not of their kind, all of them named. Then the user
      * interface decides, and every other refusal is its own. A wrong answer
      * of it ends the request on the crash answer, as to any question put to it.
@@ -104,6 +113,11 @@ if (!function_exists('qs_member_verb')) {
     {
         require_once __DIR__ . '/../classes/ApiResponse.php';
         require_once __DIR__ . '/projectIdentity.php';
+        require_once __DIR__ . '/userInterface.php';
+        if (qs_caller_agent() !== null) {
+            require_once __DIR__ . '/AuthManagement.php';
+            return qs_forbidden_answer($name);
+        }
         if (!qs_keeps_members()) {
             return ApiResponse::create(404, 'memberships.not_kept')
                 ->withMessage('This installation keeps no memberships.');

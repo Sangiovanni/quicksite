@@ -10,14 +10,20 @@
  * checks, asks the user interface who calls, and hands the operation on:
  * the implementation writes the whole answer, and the engine checks only
  * its general shape and its cookies (QuickSite\People::operation()). The
- * door knows none of the operations and compares a name with no list:
- * refusing a name an implementation does not offer is that implementation's
- * answer. Six names the engine answers itself, from what the user
+ * door knows none of the operations, and compares no name a person asks with a
+ * list: refusing one an implementation does not offer is that implementation's
+ * answer. Seven names the engine answers itself, from what the user
  * interface answers about the request: whoAmI, accountOptions, allowance,
- * selectProject, starProject and setPreference; operation() never receives
- * them. The last three are a person's own state of the panel: the project
+ * selectProject, starProject, setPreference and disconnect; operation() never
+ * receives them. Three are a person's own state of the panel: the project
  * their panel edits, the projects they starred, the preferences the engine
  * declares (QS_PANEL_PREFERENCES); none of them grants anything.
+ *
+ * AN AGENT, a program that calls for a person (qs_caller_agent()), is told
+ * who it calls for, what the installation offers and what is left, and ends
+ * itself by disconnect. Every other name is the person's own business, one an
+ * implementation adds included, and is refused to it here, before anything is
+ * asked about it: operation() is never handed a request that came with one.
  *
  * THE ORDER IS FIXED, and nothing of the implementation is loaded until the
  * request's own checks have passed, so a request refused by one of them
@@ -34,16 +40,19 @@
  *      a JSON body that is no object                            400 request.malformed_body
  *   4. the address: one name, of an operation's shape           404 account.unknown
  *   5. the user interface: its check, offers(), identify()      the crash answer
- *   6. the six names the engine answers; the two about a
+ *   6. an agent: a request a page of another origin sent, by
+ *      any method                                               403 request.cross_site
+ *      any name but QS_ACCOUNT_DOOR_AGENT's                     403 account.not_for_agents
+ *   7. the seven names the engine answers; the two about a
  *      project, where the server closed projects/              500 server.data_folder_closed
- *   7. any other name: operation()                              the crash answer, for a wrong answer
+ *   8. any other name: operation()                              the crash answer, for a wrong answer
  *
  * Every name takes POST, so that the refusal of step 1 covers every call an
  * implementation gets: a check a deployer forgot cannot be run from another
  * site's page. That refusal does not read the CORS settings: an origin they
- * allow may call commands, which also need the session's token, but the
- * door is where a session's cookie is set. A script or another server sends
- * neither Origin nor Sec-Fetch-Site and passes; an operation meant for one
+ * allow may call commands for a person, which also need the session's token,
+ * but the door is where a session's cookie is set. A script or another server
+ * sends neither Origin nor Sec-Fetch-Site and passes; an operation meant for one
  * authenticates it itself.
  *
  * A POST's fields are its BODY's alone. The door knows none of an
@@ -61,6 +70,9 @@ require_once dirname(__DIR__) . '/classes/ApiResponse.php';
 
 /** The names the engine answers that write nothing: they answer GET alone. */
 const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions', 'allowance'];
+
+/** The names an agent is answered, and no other: a new one is the person's own until it is written here. */
+const QS_ACCOUNT_DOOR_AGENT = ['whoAmI', 'accountOptions', 'allowance', 'disconnect'];
 
 /** The media type of a JSON body, and those of a body read as a form's fields. */
 const QS_ACCOUNT_DOOR_JSON = 'application/json';
@@ -116,6 +128,10 @@ if (!function_exists('qs_account_door')) {
         qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
         $caller = \QuickSite\Caller::current();
         $people = $caller->people;
+        // 6. An agent: what is its person's own is refused before anything is asked about it.
+        if ($caller->agent !== null) {
+            qs_account_door_admits_agent($name);
+        }
         try {
             match ($name) {
                 'whoAmI' => qs_account_door_who($caller, $fields),
@@ -124,6 +140,7 @@ if (!function_exists('qs_account_door')) {
                 'selectProject' => qs_account_door_select($caller, $fields),
                 'starProject' => qs_account_door_star($caller, $fields),
                 'setPreference' => qs_account_door_prefer($caller, $fields),
+                'disconnect' => qs_account_door_disconnect($caller, $fields),
                 default => qs_account_door_operation($caller, $name, $fields),
             };
         } catch (\QuickSite\UserContractException | \LogicException | \RuntimeException $fault) {
@@ -131,6 +148,25 @@ if (!function_exists('qs_account_door')) {
             qs_user_crash($fault, QS_FATAL_SHAPE_ENVELOPE);
         }
         exit;
+    }
+}
+
+if (!function_exists('qs_account_door_admits_agent')) {
+    /**
+     * Ends the request of an agent unless the door answers it: 403 for a request a page of another origin sent, and for any name but QS_ACCOUNT_DOOR_AGENT's, one nobody answers included.
+     *
+     * A POST of such a page was refused before anybody was asked. An agent's
+     * GET is refused too, whatever the CORS settings allow: what it sends works
+     * alone, with no cookie that a browser would keep to itself.
+     */
+    function qs_account_door_admits_agent(string $name): void
+    {
+        if (qs_request_cross_site()) {
+            qs_account_door_answer(403, 'request.cross_site', 'This request came from a page of another origin, and is refused.');
+        }
+        if (!in_array($name, QS_ACCOUNT_DOOR_AGENT, true)) {
+            qs_account_door_answer(403, 'account.not_for_agents', 'This is the person\'s own, and no agent does it for them.');
+        }
     }
 }
 
@@ -201,7 +237,7 @@ if (!function_exists('qs_account_door_fields')) {
 
 if (!function_exists('qs_account_door_who')) {
     /**
-     * whoAmI: who the user interface recognizes behind the request, with their display name and the seconds left before they stop being recognized; 401 for nobody.
+     * whoAmI: who the user interface recognizes behind the request, with their display name and the seconds left before they stop being recognized; and the agent that calls for them, its id and its name, when one does. 401 for nobody.
      *
      * @param array<array-key, mixed> $fields
      */
@@ -216,7 +252,7 @@ if (!function_exists('qs_account_door_who')) {
             // describe() leaves out an id it does not know: no display name then.
             'display_name' => $caller->people->describe([$caller->userId])[0]['display_name'] ?? null,
             'ends_in' => $caller->endsIn,
-        ]);
+        ] + ($caller->agent === null ? [] : ['agent' => ['id' => $caller->agent['id'], 'name' => $caller->agent['name']]]));
     }
 }
 
@@ -351,6 +387,32 @@ if (!function_exists('qs_account_door_prefer')) {
     }
 }
 
+if (!function_exists('qs_account_door_disconnect')) {
+    /**
+     * disconnect: the agent that calls ends itself; its next request is nobody's. 404 to anyone while the user interface knows no agents; 401 for nobody, an agent that ended included; 404 to a person, who ends an agent of theirs by an operation of the implementation's; 400 for any field.
+     *
+     * The user interface is handed the two ids it answered for this very
+     * request, and nothing the client sent: an agent can name no other.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_disconnect(\QuickSite\Caller $caller, array $fields): never
+    {
+        if (!$caller->people->keepsAgentAccess()) {
+            qs_account_door_unknown();
+        }
+        if ($caller->userId === null) {
+            qs_account_door_nobody();
+        }
+        if ($caller->agent === null) {
+            qs_account_door_unknown();
+        }
+        qs_account_door_takes([], $fields);
+        $caller->people->disconnectAgent($caller->userId, $caller->agent['id']);
+        qs_account_door_answer(200, 'account.agent_disconnected', 'The agent is disconnected: nothing it sends from now on is recognized.');
+    }
+}
+
 if (!function_exists('qs_account_door_operation')) {
     /**
      * Any other name: what the user interface answers the operation, once checked, with the cookies it asks for, Retry-After from its retry_after, and the challenge HTTP requires with a 401. An implementation with no operation at all answers as for a name nobody answers.
@@ -460,10 +522,13 @@ if (!function_exists('qs_account_door_takes')) {
 
 if (!function_exists('qs_account_door_nobody')) {
     /**
-     * The answer to nobody recognized, at a name the engine answers only for someone.
+     * The answer to nobody recognized, at a name the engine answers only for someone; one of its own where the request sent an agent's token copied wrongly.
      */
     function qs_account_door_nobody(): never
     {
+        if (qs_agent_token_miscopied()) {
+            qs_account_door_answer(401, ...QS_AGENT_TOKEN_MISCOPIED);
+        }
         qs_account_door_answer(401, 'access.not_recognized', 'This operation answers only someone the user interface recognizes.');
     }
 }

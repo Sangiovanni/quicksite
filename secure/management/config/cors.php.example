@@ -19,7 +19,11 @@
  *
  * The account door, /management/account/<name>, is stricter than this list: a
  * POST there from a page of another origin is refused whatever it says, since
- * that is where a person signs in.
+ * that is where a person signs in. And whatever this list says, such a page is
+ * refused anything but help, a command included, when it calls as an agent, a
+ * program that calls for a person, where the installation's user interface
+ * recognizes one: what an agent sends works alone, with no cookie that a browser
+ * would keep to itself.
  */
 
 return [

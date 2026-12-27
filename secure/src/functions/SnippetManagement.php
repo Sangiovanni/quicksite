@@ -94,13 +94,22 @@ function getCustomSnippetsRoot(): string {
  * any text the user interface answers, up to 255 characters, and no path is
  * built from it. Two ids never share a folder.
  *
+ * An agent that calls for a person (qs_caller_agent()) has none: their library
+ * is outside every project and read from all of them, so what an agent limited
+ * to one project wrote there would reach the others. A user id handed in is
+ * looked at as it is, whoever calls: it is how the engine measures or removes
+ * what it keeps of somebody.
+ *
  * @param string|null $userId Defaults to the authenticated caller.
  * @return string|null null when there is no caller to attribute the snippets to,
- *                     or when the id is not a user id. Callers treat null as
- *                     "this tier does not exist for you" and skip it.
+ *                     when an agent calls, or when the id is not a user id. Callers
+ *                     treat null as "this tier does not exist for you" and skip it.
  */
 function getPersonalSnippetsPath(?string $userId = null): ?string {
     if ($userId === null) {
+        if (qs_caller_agent() !== null) {
+            return null;
+        }
         $userId = qs_caller_id();
     }
     if (!\QuickSite\People::isUserId($userId)) {
@@ -123,6 +132,19 @@ function qs_personal_snippets_refusal(): ?ApiResponse {
     }
     require_once __DIR__ . '/dataFolders.php';
     return qs_data_folders_refusal(['snippets/custom']);
+}
+
+/**
+ * The refusal of a snippet an agent would save in the library of the person it calls for, which is theirs alone; null when a person calls.
+ */
+function qs_personal_snippets_agent_refusal(string $command): ?ApiResponse {
+    if (qs_caller_agent() === null) {
+        return null;
+    }
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+    return ApiResponse::create(403, 'auth.forbidden')
+        ->withMessage('A person\'s own snippets are theirs alone, and no agent saves one there: save it in the project, with scope project.')
+        ->withData(['command' => $command]);
 }
 
 /** Whether a person's own snippets can be searched, their folder's path given: one that is not there yet can, while the folder above it is open. */
@@ -463,8 +485,7 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
     if ($scope === 'personal') {
         $basePath = getPersonalSnippetsPath();
         if ($basePath === null) {
-            return ['success' => false, 'path' => '',
-                    'error' => 'Personal snippets need an identified caller'];
+            return ['success' => false, 'path' => '', 'error' => 'This caller has no personal snippets'];
         }
         if (!is_dir($basePath) && !@mkdir($basePath, 0755, true) && !is_dir($basePath)) {
             return ['success' => false, 'path' => '', 'error' => 'Failed to create the personal snippets directory'];
@@ -519,7 +540,8 @@ function deleteProjectSnippet(string $snippetId, string $projectName): array {
     }
 
     if ($snippet === null) {
-        return ['success' => false, 'error' => 'Snippet not found in the project or in your personal snippets', 'source' => null];
+        // An agent has no library of its own to have looked in.
+        return ['success' => false, 'error' => 'Snippet not found in the project' . (qs_caller_agent() === null ? ' or in your personal snippets' : ''), 'source' => null];
     }
     
     $filePath = $snippet['_filePath'] ?? null;

@@ -65,10 +65,17 @@ interface UserAccounts
      *
      * The name has OPERATION_NAME's shape, and may be one the implementation
      * doesn't know or doesn't offer: answering it is the implementation's, the
-     * engine checking no list. fields are what the request sent, as the request
+     * engine checking no list. Seven names never come here, being the engine's
+     * to answer: whoAmI, accountOptions, allowance, selectProject, starProject,
+     * setPreference and disconnect. fields are what the request sent, as the request
      * holds them: unchecked, their shape is the implementation's to check.
      * userId is who identify() answered for this request, or null for nobody;
      * never anything the client sent.
+     *
+     * It is never handed a request that came with an agent (UserAgentAccess):
+     * what is answered here is the person's own, and the door refuses it to an
+     * agent before, whatever the name. So an operation that makes, lists or ends
+     * the credentials of a person's agents is out of the reach of every one.
      *
      * A PERSON DELETED. Their account, and which projects are theirs, are the
      * implementation's; the engine keeps the projects' files, and a few things
