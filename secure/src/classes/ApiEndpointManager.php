@@ -128,7 +128,7 @@ class ApiEndpointManager {
             'apis' => new \stdClass() // Empty object, not array
         ];
         
-        return $this->saveConfig($data);
+        return $this->saveConfig($data, true);
     }
     
     /**
@@ -144,9 +144,10 @@ class ApiEndpointManager {
     /**
      * Save the config
      * @param array $data Full config data
+     * @param bool $empty the empty config of a project that has none, which a read makes too: never put over a file that is there by now
      * @return bool
      */
-    private function saveConfig(array $data): bool {
+    private function saveConfig(array $data, bool $empty = false): bool {
         $data['updated'] = date('Y-m-d H:i:s');
         
         // If apis is empty array, convert to stdClass for pretty JSON output
@@ -161,7 +162,10 @@ class ApiEndpointManager {
         if (!qs_small_write_guard($this->configPath, qs_json_size($data, $flags))) {
             return false;
         }
-        return qs_json_write($this->configPath, $data, $flags, LOCK_EX);
+        if ($empty) {
+            return qs_make_file($this->configPath, (string) qs_json_file_bytes($data, $flags));
+        }
+        return qs_json_write($this->configPath, $data, $flags);
     }
     
     /**
@@ -1355,6 +1359,6 @@ class ApiEndpointManager {
             mkdir($dir, 0755, true);
         }
         
-        return file_put_contents($outputPath, $js) !== false;
+        return qs_write_file_whole($outputPath, $js, false);
     }
 }

@@ -120,6 +120,32 @@ function getPersonalSnippetsPath(?string $userId = null): ?string {
 }
 
 /**
+ * Hold the caller's own snippets, from the look for an ID to the file that takes it. They belong to no project, so no
+ * project's lock orders two that somebody makes at the same moment from two of theirs. Held while the handle is kept,
+ * a few milliseconds; the lock's file is in their folder and goes with it. Asked for once the project is held, and
+ * waited for QS_PERSONAL_SNIPPETS_WAIT seconds at most (projectLock.php).
+ *
+ * @return resource|null null when it can't be made or locked, or somebody else kept it
+ */
+function qs_personal_snippets_hold(): mixed
+{
+    $folder = getPersonalSnippetsPath();
+    if ($folder === null || (!is_dir($folder) && !@mkdir($folder, 0755, true) && !is_dir($folder)) || is_link($folder . '/.lock')) {
+        return null;
+    }
+    require_once __DIR__ . '/projectLock.php';
+    $lock = @fopen($folder . '/.lock', 'c');
+    $until = hrtime(true) + QS_PERSONAL_SNIPPETS_WAIT * 1_000_000_000;
+    while ($lock !== false && !flock($lock, LOCK_EX | LOCK_NB, $others)) {
+        if (!$others || hrtime(true) > $until) {
+            return null;
+        }
+        usleep(random_int(2000, 8000));
+    }
+    return $lock === false ? null : $lock;
+}
+
+/**
  * The refusal of a command whose answer hangs on the caller's own snippets, when their folder cannot be
  * searched: one of them would be "not found", a list would be without them, and a second one could be made
  * under an id one of them has. Null when it can be, when nobody has a library here, and on Windows, where
@@ -461,12 +487,13 @@ function extractSnippetCss(array $structure, string $projectName): array {
 }
 
 /**
- * Save snippet to the appropriate directory based on scope
+ * Save a new snippet to the appropriate directory based on scope. The caller has looked for its ID, and holds what
+ * keeps another from taking it meanwhile: the project, and for a personal one qs_personal_snippets_hold() too
  * 
  * @param array $snippetData Snippet data to save
  * @param string $projectName Project name
  * @param string $scope Save scope: "project" (default) or "personal"
- * @return array ['success' => bool, 'path' => string, 'error' => string|null]
+ * @return array ['success' => bool, 'path' => string, 'error' => string|null], and 'refused' => true when that is why
  */
 function saveProjectSnippet(array $snippetData, string $projectName, string $scope = 'project'): array {
     $category = $snippetData['category'] ?? 'other';

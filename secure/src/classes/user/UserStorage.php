@@ -127,8 +127,10 @@ interface UserStorage
      * bytes are brought in, qs_project_size() answers the project as it is on
      * the disk at that moment, and measures it only when it is asked.
      *
-     * It is asked before almost every write, so it must be local and quick:
-     * answer from the last figure known. But a no from an old figure may be
+     * It is asked before almost every write, most often by a command that holds
+     * its project meanwhile, so it must be local and quick: a request that
+     * changes the same project here would wait for its own answer.
+     * Answer from the last figure known. But a no from an old figure may be
      * wrong for good, since what an edit takes off is told at a project's
      * next measure alone: before it refuses a question of zero bytes, an
      * implementation that keeps figures asks qs_project_size() again for the

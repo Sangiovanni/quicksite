@@ -97,7 +97,7 @@ function saveStorageRegistry(array $registry): bool {
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
-    return qs_json_write($path, $out, $flags, LOCK_EX);
+    return qs_json_write($path, $out, $flags);
 }
 
 /** consentRequired is derived — essential never needs consent. */

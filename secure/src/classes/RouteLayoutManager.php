@@ -68,9 +68,12 @@ class RouteLayoutManager {
             'routes' => new \stdClass()
         ];
         
-        return $this->save($data);
+        // Made by a page served too, which holds no lock: never put over a file that is there by now.
+        require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
+        $bytes = (string) qs_json_file_bytes($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        return qs_small_write_guard($this->configPath, strlen($bytes)) && qs_make_file($this->configPath, $bytes);
     }
-    
+
     /**
      * Load the full config
      * @return array

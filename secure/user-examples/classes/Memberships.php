@@ -167,12 +167,13 @@ final class Memberships
 
     /**
      * Returns the role a person holds in a project, or null when they don't belong to it: what every decision about them in that project rests on.
+     * As the roster is now, not as this request read it before: the engine asks again after a wait, and somebody may have left the project meanwhile.
      *
      * @throws MembershipsFault when the roster is wrong or can't be read
      */
     public function role(string $userId, string $project): ?string
     {
-        return $this->roster($project)['members'][$userId]['role'] ?? null;
+        return self::isProject($project) ? $this->rosterNow($project)['members'][$userId]['role'] ?? null : null;
     }
 
     /**

@@ -181,6 +181,9 @@ function qs_projects_delete_locked(array $projects, ?string $deletedBy, ?callabl
                 error_log("QuickSite: the project '{$project}' is deleted, and projects/{$project} is there still: what a request under way wrote since, which could not all be removed, or, with a config.php in it, a project put there by hand, which was left. Look at it, and remove it by hand unless it is to stay.");
             }
         }
+        // The file its commands wait on, unless one of them is at work still: that one takes it as it ends.
+        require_once __DIR__ . '/projectLock.php';
+        array_map(qs_project_lock_forget(...), array_map(strval(...), array_keys($gone)));
     }
     return $answer;
 }

@@ -178,9 +178,8 @@ secure/projects/quicksite/data/api-keys.json
 secure/projects/quicksite/config/
 secure/projects/quicksite/data/api-endpoints.json
 
-# The template's config and route locks (qs_project_file_lock()): empty files every
-# writer of config.php or routes.php locks and none removes, so they stay once the
-# template's settings or routes have been changed here.
+# Empty files an earlier version locked to change the template's settings or its
+# routes: nothing uses them any more, and they may still be here.
 secure/projects/quicksite/config.php.lock
 secure/projects/quicksite/routes.php.lock
 

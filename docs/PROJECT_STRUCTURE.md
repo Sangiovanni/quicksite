@@ -172,6 +172,8 @@ quicksite/
 │   │   │                         #     read on the server
 │   │   └── space/                #   measured per-project disk sizes
 │   ├── tmp/                      # Scratch space (gitignored)
+│   │   ├── .project_<projectId>.lock #   held by the command that is changing the project; empty,
+│   │   │                         #   one for each project a command has changed
 │   │   ├── visitor-sessions/     #   the sessions of a previewed site's visitors (its Sign in
 │   │   │                         #   with OAuth element) — kept here, not in the shared
 │   │   │                         #   system path, so another application on the same
@@ -233,7 +235,7 @@ The engine writes in these folders of the secure folder, and nowhere else in the
 | `secure/data/` | what the shipped user interface keeps: the accounts, the sessions, who belongs to each project |
 | `secure/logs/` | the command history and the security trail |
 | `secure/cache/` | the caches, each of which can be deleted |
-| `secure/tmp/` | scratch files: a picture being fetched, a build's lock, the sessions of a previewed site's visitors, and what tells a project's own host who reads its pages |
+| `secure/tmp/` | scratch files: a picture being fetched, each project's lock and a build's, the sessions of a previewed site's visitors, and what tells a project's own host who reads its pages |
 | `secure/snippets/custom/` | each author's own library of snippets |
 
 It also uses PHP's own temporary folder, outside the installation, for an archive being made. **Everything else is the code**, which no request changes: the engine, the settings under `secure/management/config/` and `secure/user/`, the workflows and the site templates, the shipped snippets, the public folder. On a Linux server, `setup.sh` run as root makes that a rule of the server's: the account PHP runs as owns the data folders, and reads the rest without being able to change it ([ARCHITECTURE.md](ARCHITECTURE.md) §8, *Who writes the installation*). A command that needs a data folder PHP cannot use is refused before it begins ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*).

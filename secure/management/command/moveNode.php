@@ -255,7 +255,7 @@ function __command_moveNode(array $params = [], array $urlParams = []): ApiRespo
         return $refusal;
     }
 
-    if (file_put_contents($json_file, $json_content, LOCK_EX) === false) {
+    if (!qs_write_file_whole($json_file, $json_content)) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write structure file");
     }

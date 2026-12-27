@@ -88,20 +88,11 @@ function __command_injectSnippetCss(array $params = [], array $urlParams = []): 
             ]);
     }
 
-    $lock = cssAcquireLock();
-    if ($lock === null) {
-        return ApiResponse::create(500, 'server.lock_failed')
-            ->withMessage('Could not acquire file lock');
-    }
-    try {
-        return injectSnippetCssLocked($snippetId, $mode, $projectName, $snippetCss, $snippetSelectors);
-    } finally {
-        cssReleaseLock($lock);
-    }
+    return injectSnippetCssRules($snippetId, $mode, $projectName, $snippetCss, $snippetSelectors);
 }
 
-/** Merge and write the snippet's rules while the caller holds the stylesheet lock. */
-function injectSnippetCssLocked($snippetId, string $mode, string $projectName, string $snippetCss, $snippetSelectors): ApiResponse {
+/** Merge the snippet's rules into the stylesheet and write it. */
+function injectSnippetCssRules($snippetId, string $mode, string $projectName, string $snippetCss, $snippetSelectors): ApiResponse {
     $liveStylePath = cssLivePath();
     $projectStylePath = SECURE_FOLDER_PATH . '/projects/' . $projectName . '/public/style/style.css';
 
@@ -230,10 +221,10 @@ function injectSnippetCssLocked($snippetId, string $mode, string $projectName, s
 
     // Write to BOTH locations: live public + project backup
     $writeFailed = false;
-    if (file_put_contents($liveStylePath, $newCss, LOCK_EX) === false) {
+    if (!qs_write_file_whole($liveStylePath, $newCss)) {
         $writeFailed = true;
     }
-    if (file_put_contents($projectStylePath, $newCss, LOCK_EX) === false) {
+    if (!qs_write_file_whole($projectStylePath, $newCss)) {
         $writeFailed = true;
     }
     if ($writeFailed) {

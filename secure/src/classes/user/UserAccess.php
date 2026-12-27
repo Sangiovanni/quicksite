@@ -41,6 +41,10 @@ interface UserAccess
      * identify() remembered. The engine asks UserAgentAccess beside them, and
      * keeps the lower of the two answers.
      *
+     * It answers as things are when it is asked: the engine keeps each answer
+     * for its request, and asks the same again only once it had to wait before
+     * it changes a project, since rights go while it waits.
+     *
      * @param array<string, string> $commands each command's name, with its category's name
      * @return list<string>
      */

@@ -179,7 +179,7 @@ function qs_api_keys_well_formed(#[\SensitiveParameter] array $data): array
 }
 
 /**
- * Change the project's API keys, under the key file's lock (qs_project_key_file_change(), whose answer this
+ * Change the project's API keys, by the one change of a key file (qs_project_key_file_change(), whose answer this
  * gives). A set with no key is not written.
  *
  * @param callable(array): ?array $change is handed the sets qs_api_keys_read() answers, and answers what
@@ -205,7 +205,7 @@ function qs_api_keys_change(callable $change): string
 }
 
 /**
- * Forget the keys the project holds for an API, those of $sets, under the key file's lock. Answers what
+ * Forget the keys the project holds for an API, those of $sets, by the one change of a key file. Answers what
  * qs_project_key_file_change() does; $gone names the sets that were there. What stands under the API's id
  * goes whatever its shape, one written by hand and never read included; no other API's entry is touched.
  *

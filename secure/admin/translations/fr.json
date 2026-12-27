@@ -92,7 +92,8 @@
             "noToken": "Aucun jeton d'authentification",
             "addressRefused": "Rien n'a été envoyé\u00a0: une valeur placée dans l'adresse de la commande ne peut pas être «\u00a0.\u00a0» ou «\u00a0..\u00a0», ni contenir l'un d'eux entre des barres obliques.",
             "network": "Erreur réseau",
-            "notAccount": "Le serveur a répondu à cette requête par autre chose qu'une réponse de compte. Rien n'a été modifié. Rechargez la page et réessayez."
+            "notAccount": "Le serveur a répondu à cette requête par autre chose qu'une réponse de compte. Rien n'a été modifié. Rechargez la page et réessayez.",
+            "projectBeingChanged": "Une autre modification de ce projet était encore en cours d'enregistrement\u00a0: la vôtre n'a pas été faite. Réessayez dans un instant."
         },
         "adminUnavailable": "QuickSiteAdmin n'est pas disponible"
     },

@@ -45,7 +45,8 @@ function qs_write_public_artifact(string $relPath, string $content): bool {
             $ok = false;
             continue;
         }
-        if (file_put_contents($target, $content, LOCK_EX) === false) {
+        require_once __DIR__ . '/jsonIo.php';
+        if (!qs_write_file_whole($target, $content, false)) {
             $ok = false;
         }
     }
@@ -156,20 +157,31 @@ function qs_regenerate_project_scripts(string $projectPath, string $projectName)
     $res = ['api' => false, 'enums' => false, 'routes' => false, 'scriptsDir' => $scriptsDir];
 
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
-    $api = new ApiEndpointManager($projectPath);
-    $res['api'] = $api->writeCompiledJs($scriptsDir . '/qs-api-config.js');
-
     require_once SECURE_FOLDER_PATH . '/src/classes/EnumSyncHelper.php';
-    $enum = EnumSyncHelper::sync($projectPath, $scriptsDir);
-    $res['enums'] = $enum['written'] ?? false;
-
     require_once SECURE_FOLDER_PATH . '/src/functions/routeHelpers.php';
     $routesFile = $projectPath . '/routes.php';
-    if (is_file($routesFile)) {
-        $routes = require $routesFile;
-        if (is_array($routes)) {
-            $res['routes'] = writeRoutesMetaFile($routes, $scriptsDir . '/qs-route-schema.js');
-            $failed = !$res['routes'];
+    // A page served takes no lock (projectLock.php). A command that changes what these are made from, while they are
+    // made, writes its own, and the ones from before may land on top of them here: so they are made again until
+    // nothing changed on the way.
+    for ($try = 0; $try < 10; $try++) {
+        $sources = qs_project_scripts_sources($projectPath);
+
+        $api = new ApiEndpointManager($projectPath);
+        $res['api'] = $api->writeCompiledJs($scriptsDir . '/qs-api-config.js');
+
+        $enum = EnumSyncHelper::sync($projectPath, $scriptsDir);
+        $res['enums'] = $enum['written'] ?? false;
+
+        if (is_file($routesFile)) {
+            qs_opcache_invalidate($routesFile);
+            $routes = require $routesFile;
+            if (is_array($routes)) {
+                $res['routes'] = writeRoutesMetaFile($routes, $scriptsDir . '/qs-route-schema.js');
+                $failed = !$res['routes'];
+            }
+        }
+        if (qs_project_scripts_sources($projectPath) === $sources) {
+            break;
         }
     }
     require_once SECURE_FOLDER_PATH . '/src/functions/dataFolders.php';
@@ -178,6 +190,23 @@ function qs_regenerate_project_scripts(string $projectPath, string $projectName)
         qs_data_folder_note('projects/' . $projectName . '/public/scripts');
     }
     return $res;
+}
+
+/**
+ * The files the three scripts are made from, each as it stands now: another one has taken its place, or its text
+ * changed, when the answer is not the same twice. A file is replaced by a new one at each write (jsonIo.php).
+ *
+ * @return array<string, list<int>|null>
+ */
+function qs_project_scripts_sources(string $projectPath): array {
+    clearstatcache();
+    $seen = [];
+    foreach ([$projectPath . '/data/api-endpoints.json', $projectPath . '/routes.php',
+        ...(glob($projectPath . '/templates/model/json/components/*.json') ?: [])] as $file) {
+        $stat = @stat($file);
+        $seen[$file] = $stat === false ? null : [$stat['ino'], $stat['size'], $stat['mtime']];
+    }
+    return $seen;
 }
 
 /**

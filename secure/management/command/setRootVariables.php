@@ -125,13 +125,6 @@ if (!file_exists($styleFile)) {
         ->send();
 }
 
-$lock = cssAcquireLock();
-if ($lock === null) {
-    ApiResponse::create(500, 'server.lock_failed')
-        ->withMessage('Could not acquire file lock')
-        ->send();
-}
-
 try {
     // Read current content
     $content = file_get_contents($styleFile);
@@ -147,11 +140,9 @@ try {
 
     $refusal = cssWriteRefusal($updatedContent, $styleFile, $projectStyleFile);
     if ($refusal !== null) {
-        cssReleaseLock($lock);
         $refusal->send();
     }
     cssWriteAllTargets($updatedContent, $styleFile, $projectStyleFile);
-    cssReleaseLock($lock);
     
     ApiResponse::create(200, 'operation.success')
         ->withMessage('Root variables updated successfully')
@@ -165,7 +156,6 @@ try {
         ->send();
     
 } catch (Exception $e) {
-    cssReleaseLock($lock);
     ApiResponse::create(500, 'server.operation_failed')
         ->withMessage($e->getMessage())
         ->send();

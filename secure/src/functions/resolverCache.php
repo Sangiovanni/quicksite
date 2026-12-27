@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/jsonIo.php'; // qs_json_write — NOT the whole utility drawer: this file runs on every served page, built ones included
+require_once __DIR__ . '/jsonIo.php'; // qs_json_file_bytes — NOT the whole utility drawer: this file runs on every served page, built ones included
 require_once __DIR__ . '/projectKeyFiles.php'; // qs_on_installation
 /**
  * resolverCache.php — the answers a project's pages keep from the sources
@@ -226,7 +226,10 @@ function writeResolverCache(array $slot, array $response, int $ttl, ?int $bodyBy
         'endpoint'   => $slot['endpoint'],
         'response'   => $response,
     ];
-    if (!qs_json_write($slot['path'], $entry, QS_RESOLVER_ENTRY_FLAGS, LOCK_EX)) {
+    // Where it stands, under the lock of its own that its readers take (qs_read_resolver_cache_entry()): it is no file
+    // of the project, and a page waits for it.
+    $bytes = qs_json_file_bytes($entry, QS_RESOLVER_ENTRY_FLAGS);
+    if ($bytes === null || @file_put_contents($slot['path'], $bytes, LOCK_EX) === false) {
         error_log('[resolver-cache] write failed: ' . $slot['path']);
         return false;
     }

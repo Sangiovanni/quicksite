@@ -7,7 +7,7 @@
  *
  * The single addComplexElement command driver loads the right builder
  * based on `kind`, calls build($config), validates the result, and
- * splices it into the page/component JSON under one file lock.
+ * splices it into the page/component JSON in one write.
  *
  * After save, the emitted subtree is INDISTINGUISHABLE from a manually
  * built one — same JSON shape, same renderer, editable with the regular

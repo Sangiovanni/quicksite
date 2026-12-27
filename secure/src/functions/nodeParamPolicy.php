@@ -727,7 +727,8 @@ if (!function_exists('qs_first_unsafe_param_in_tree')) {
             }
             $files = [];
             $walk = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
+                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD // a page deleted meanwhile takes its folder away
             );
             foreach ($walk as $file) {
                 if ($file->isFile() && strtolower($file->getExtension()) === 'json') {

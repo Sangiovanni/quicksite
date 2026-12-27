@@ -293,7 +293,7 @@ function qs_starting_texts_write(array $plan): array
     $written = [];
     $failed = [];
     foreach ($plan as $name => $item) {
-        if (qs_json_write($item['file'], $item['data'], QS_STARTING_TEXTS_JSON_FLAGS, LOCK_EX)) {
+        if (qs_json_write($item['file'], $item['data'], QS_STARTING_TEXTS_JSON_FLAGS)) {
             $written[$name] = array_keys($item['texts']);
         } else {
             $failed[] = $name;

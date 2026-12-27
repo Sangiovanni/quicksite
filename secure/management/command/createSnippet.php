@@ -156,6 +156,12 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
             return $refusal;
         }
         $personalSnippetsPath = getPersonalSnippetsPath();
+        // Kept until this command returns: the same ID asked for from another project of theirs waits, then finds it taken.
+        $library = $scope === 'personal' && $personalSnippetsPath !== null ? qs_personal_snippets_hold() : null;
+        if ($library === null && $scope === 'personal' && $personalSnippetsPath !== null) {
+            return ApiResponse::create(500, 'server.lock_failed')
+                ->withMessage('The server could not hold your personal snippets for the change, so it was not made: nothing was changed.');
+        }
         if ($personalSnippetsPath !== null) {
             $existingSnippet = findSnippetInPath($snippetId, $personalSnippetsPath, 'personal');
         }

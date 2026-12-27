@@ -206,7 +206,7 @@ function savePrivacyRegistry(array $reg): bool {
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
-    return qs_json_write($path, $out, $flags, LOCK_EX);
+    return qs_json_write($path, $out, $flags);
 }
 
 /** Project languages plus the synthetic `default` bucket. */

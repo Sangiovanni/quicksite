@@ -23,7 +23,7 @@
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_lock
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_write
 require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
@@ -50,7 +50,7 @@ if (!is_string($params['lang'])) {
 
 $langCode = trim(strtolower($params['lang']));
 
-// --- THE CONFIG, READ FRESH UNDER ITS LOCK (as addLang and deleteLang hold it) ---
+// --- THE CONFIG, READ FRESH ---
 $config_path = CONFIG_PATH;
 
 if (!file_exists($config_path)) {
@@ -59,16 +59,9 @@ if (!file_exists($config_path)) {
         ->send();
 }
 
-$lockHandle = qs_config_lock($config_path, $lockFailure);
-if ($lockHandle === null) {
-    qs_config_lock_refused($lockFailure)->send();
-}
-
-/** Put back anything this command wrote, release the config lock, and answer $response (a refusal, or a 200 that changes
- *  nothing): config.php is put back while the lock is held, so no other writer's change made meanwhile is overwritten. */
-$stop = static function (ApiResponse $response) use ($lockHandle): void {
+/** Put back anything this command wrote, and answer $response (a refusal, or a 200 that changes nothing). */
+$stop = static function (ApiResponse $response): void {
     qs_small_write_rollback(qs_small_write_journal());
-    qs_config_unlock($lockHandle);
     $response->send();
 };
 
@@ -165,8 +158,6 @@ if (!qs_config_write($config_path, $new_config_content)) {
     $stop(ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write configuration file"));
 }
-
-qs_config_unlock($lockHandle);
 
 // Success
 ApiResponse::create(200, 'operation.success')

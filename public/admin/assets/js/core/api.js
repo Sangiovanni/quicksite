@@ -458,7 +458,7 @@ window.QuickSiteAPI = (function() {
             noteWait(response, result);
             // What is left of the write rate, and its refusal in the panel's language
             noteWriteRate(response);
-            localizeRateRefusal(result, response.status);
+            localizeRefusal(result, response.status);
 
             // Every command answers an envelope, so an empty 2xx (a 204 included) did not
             // come from one. It is an error the caller can show: reading it as a success
@@ -594,7 +594,7 @@ window.QuickSiteAPI = (function() {
         // show the message rather than saving an error page as a .zip.
         if (!response.ok) {
             const result = await readResponseBody(response);
-            localizeRateRefusal(result, response.status);
+            localizeRefusal(result, response.status);
             if (response.status === 401 && !redirectingToLogin) {
                 redirectingToLogin = true;
                 clearToken();
@@ -671,7 +671,7 @@ window.QuickSiteAPI = (function() {
             // needed to be told the file was too big.
             const result = await readResponseBody(response);
             noteWriteRate(response);
-            localizeRateRefusal(result, response.status);
+            localizeRefusal(result, response.status);
 
             // Same 401 handling as request(), kept symmetric.
             if (response.status === 401) {
@@ -991,7 +991,7 @@ window.QuickSiteAPI = (function() {
      * password's minimum length and its byte limit are filled in from the
      * answer; an answer that carries a wait says it after its sentence
      * (door.wait), whatever its code, but for the write rate's refusal, whose
-     * message says it already (localizeRateRefusal()).
+     * message says it already (localizeRefusal()).
      *
      * @param {string} words - the section that holds a word for each code: 'door', 'membershipAnswers'
      * @param {{status: number, data: Object}} result
@@ -1197,12 +1197,17 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * The write rate's refusal, said in the panel's language: which window is
-     * used up and when it frees (the server's sentence is English). Applied to
-     * every 429 that names a window, so a caller that shows `data.message`
-     * shows this.
+     * The two refusals any command may give, said in the panel's language (the
+     * server's sentence is English), so a caller that shows `data.message` shows
+     * this: another change to the project was still being saved, and the write
+     * rate's, which window is used up and when it frees, from every 429 that
+     * names a window.
      */
-    function localizeRateRefusal(result, status) {
+    function localizeRefusal(result, status) {
+        if (status === 409 && result && result.code === 'project.being_changed') {
+            result.message = QSPanelWords.t('common.request.projectBeingChanged');
+            return;
+        }
         if (status !== 429 || !result || result.code !== 'quota.rate_limited' || !result.data || !result.data.window) {
             return;
         }

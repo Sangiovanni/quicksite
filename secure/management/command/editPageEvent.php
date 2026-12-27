@@ -226,7 +226,7 @@ function __command_editPageEvent(array $params = [], array $urlParams = []): Api
         return $refusal;
     }
 
-    if (file_put_contents($eventsFile, $jsonOutput, LOCK_EX) === false) {
+    if (!qs_write_file_whole($eventsFile, $jsonOutput)) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to save page events file');
     }

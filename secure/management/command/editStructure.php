@@ -428,7 +428,7 @@ if ($nodeId !== null) {
         $refusal->send();
     }
 
-    if (file_put_contents($json_file, $json_content, LOCK_EX) === false) {
+    if (!qs_write_file_whole($json_file, $json_content)) {
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write structure file")
             ->send();
@@ -492,7 +492,7 @@ if ($refusal !== null) {
 
 // Write to file
 $isNew = !file_exists($json_file);
-if (file_put_contents($json_file, $json_content, LOCK_EX) === false) {
+if (!qs_write_file_whole($json_file, $json_content)) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write structure file")
         ->withData(['file' => $json_file])

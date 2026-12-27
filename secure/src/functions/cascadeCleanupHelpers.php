@@ -401,7 +401,7 @@ function _transformInteractionFile(string $filePath, callable $valueTransform, s
         if ($unsafeStructureParam !== null) {
             return ['refused' => $unsafeStructureParam];
         }
-        qs_json_write($filePath, $structure, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX);
+        qs_json_write($filePath, $structure, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         return $records;
     }
     return null;

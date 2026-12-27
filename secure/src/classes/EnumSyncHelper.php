@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../functions/opcacheHygiene.php';
+require_once __DIR__ . '/../functions/jsonIo.php'; // qs_write_file_whole
 /**
  * EnumSyncHelper
  *
@@ -109,8 +110,7 @@ class EnumSyncHelper {
         }
 
         $js = self::renderJs($output);
-        $written = @file_put_contents($targetPath, $js, LOCK_EX);
-        if ($written === false) {
+        if (!qs_write_file_whole($targetPath, $js, false)) {
             return [
                 'ok' => false,
                 'written' => false,

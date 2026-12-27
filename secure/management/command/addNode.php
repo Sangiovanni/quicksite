@@ -385,7 +385,7 @@ function __command_addNode(array $params = [], array $urlParams = []): ApiRespon
     if ($refusal !== null) {
         return $refusal;
     }
-    if (!qs_json_write($json_file, $structure, $jsonFlags, LOCK_EX)) {
+    if (!qs_json_write($json_file, $structure, $jsonFlags)) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write structure file");
     }

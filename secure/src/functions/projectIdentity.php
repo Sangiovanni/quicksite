@@ -183,7 +183,7 @@ function qs_project_name_write(string $projectPath, string $name): bool
         return false;
     }
     return qs_json_write($projectPath . '/' . QS_PROJECT_NAME_FILE, ['name' => $name],
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, LOCK_EX, "\n");
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, "\n");
 }
 
 /**

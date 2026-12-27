@@ -423,8 +423,7 @@ function __command_addComplexElement(array $params = [], array $urlParams = []):
     if (!qs_json_write(
         $json_file,
         $insertResult['structure'],
-        $jsonFlags,
-        LOCK_EX
+        $jsonFlags
     )) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to write structure file');

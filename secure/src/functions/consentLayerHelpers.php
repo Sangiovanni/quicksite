@@ -137,7 +137,7 @@ function consentBannerLinkPolicy(?string $route): void {
     if (!qs_small_write_guard($path, qs_json_size($changed, $flags, "\n"))) {
         qs_small_write_send_refusal();
     }
-    qs_json_write($path, $changed, $flags, LOCK_EX, "\n");
+    qs_json_write($path, $changed, $flags, "\n");
 }
 
 /** Whether a route (slash path) currently exists in the ROUTES structure. */
@@ -841,7 +841,7 @@ function rebindCopiedCookiePolicy(string $projectPath, string $source, string $t
     $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     $fingerprint = $config['policyFingerprint'] ?? null;
     if (!qs_small_write_guard($path, qs_json_size($structure, $flags, "\n"))
-        || !qs_json_write($path, $structure, $flags, LOCK_EX, "\n")) {
+        || !qs_json_write($path, $structure, $flags, "\n")) {
         return qs_small_write_refused() ?? ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to write the copied Cookies page');
     }

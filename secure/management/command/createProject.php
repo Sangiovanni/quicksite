@@ -155,8 +155,8 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
 
     // Create default translation file: the site's own texts, seeded from the name
     $defaultTranslations = createDefaultTranslations($name, $defaultLang);
-    qs_json_write($projectPath . '/translate/default.json', $defaultTranslations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE, LOCK_EX);
-    qs_json_write($projectPath . '/translate/' . $defaultLang . '.json', $defaultTranslations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE, LOCK_EX);
+    qs_json_write($projectPath . '/translate/default.json', $defaultTranslations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    qs_json_write($projectPath . '/translate/' . $defaultLang . '.json', $defaultTranslations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     
     // Create basic page templates
     createBasicPageTemplates($projectPath);
@@ -273,7 +273,7 @@ function createBasicPageTemplates(string $projectPath): void {
 
     // 404.json — the one page that starts with content: its message
     qs_json_write($projectPath . '/templates/model/json/pages/404/404.json', createNotFoundPageStructure(),
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, LOCK_EX);
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 /**
@@ -299,8 +299,8 @@ function createNotFoundPageStructure(): array {
  * placeholder and the author adds what the site needs.
  */
 function createMenuAndFooter(string $projectPath): void {
-    qs_json_write($projectPath . '/templates/model/json/menu.json', [], JSON_PRETTY_PRINT, LOCK_EX);
-    qs_json_write($projectPath . '/templates/model/json/footer.json', [], JSON_PRETTY_PRINT, LOCK_EX);
+    qs_json_write($projectPath . '/templates/model/json/menu.json', [], JSON_PRETTY_PRINT);
+    qs_json_write($projectPath . '/templates/model/json/footer.json', [], JSON_PRETTY_PRINT);
 
     // Note: No menu.php or footer.php needed - PageManagement renders JSON directly
 }

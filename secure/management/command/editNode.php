@@ -424,7 +424,7 @@ function __command_editNode(array $params = [], array $urlParams = []): ApiRespo
     }
 
     // Write back; a failed write takes back the word written above.
-    if (!qs_json_write($json_file, $structure, $jsonFlags, LOCK_EX)) {
+    if (!qs_json_write($json_file, $structure, $jsonFlags)) {
         qs_small_write_rollback(qs_small_write_journal());
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write structure file");

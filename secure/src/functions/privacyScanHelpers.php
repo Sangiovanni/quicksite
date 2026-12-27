@@ -195,7 +195,8 @@ function privacyStructureFiles(): array {
     $files = [];
     $pagesDir = PROJECT_PATH . '/templates/model/json/pages';
     if (is_dir($pagesDir)) {
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pagesDir, FilesystemIterator::SKIP_DOTS));
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pagesDir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD); // a page deleted meanwhile takes its folder away
         foreach ($it as $f) {
             if ($f->isFile() && strtolower($f->getExtension()) === 'json') $files[] = $f->getPathname();
         }

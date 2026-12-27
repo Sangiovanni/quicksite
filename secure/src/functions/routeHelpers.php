@@ -214,7 +214,8 @@ if (!function_exists('writeRoutesMetaFile')) {
             }
         }
         $js = compileRoutesMetaToJs($routes);
-        return file_put_contents($targetPath, $js, LOCK_EX) !== false;
+        require_once __DIR__ . '/jsonIo.php'; // qs_write_file_whole
+        return qs_write_file_whole($targetPath, $js, false);
     }
 }
 

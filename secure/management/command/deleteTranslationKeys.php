@@ -158,7 +158,10 @@ if ($refusal !== null) {
 }
 
 foreach ($contents as $which => $json_content) {
-    if (file_put_contents($files[$which], $json_content, LOCK_EX) === false) {
+    qs_small_write_keep($files[$which]);
+    if (!qs_write_file_whole($files[$which], $json_content)) {
+        // The two files agree: the one written before is put back.
+        qs_small_write_rollback(qs_small_write_journal());
         ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write translation file")
             ->send();

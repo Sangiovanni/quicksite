@@ -78,6 +78,10 @@ interface UserAgentAccess
      * from the user id, never from what identify() saw of the request. An agent
      * it doesn't know, or one that has ended, is given nothing.
      *
+     * It answers as things are when it is asked, as allowed() does: the engine
+     * asks again once an edit had to wait for its project, and an agent ended
+     * or narrowed meanwhile changes nothing there.
+     *
      * @param array<string, string> $commands each command's name, with its category's name
      * @return list<string>
      */
@@ -95,8 +99,9 @@ interface UserAgentAccess
     /**
      * Returns the projects an agent is limited to, as AGENT_PROJECTS says: always a list, never a word for all of them, so that a project its person makes or joins later is out of its reach until this names it.
      *
-     * It answers from the user id and the agent's id alone. An agent it doesn't
-     * know, or one that has ended, has none.
+     * It answers from the user id and the agent's id alone, as things are when
+     * it is asked, as agentAllowed() does. An agent it doesn't know, or one that
+     * has ended, has none.
      *
      * @return list<string>
      */

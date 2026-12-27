@@ -48,7 +48,7 @@ function removeTranslationKeysFromFiles(array $keys): array {
             // Clean up empty parent objects
             cleanupEmptyParents($translations);
             
-            if (!qs_json_write($file, $translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, LOCK_EX)) {
+            if (!qs_json_write($file, $translations, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) {
                 $errors[] = "Failed to write: " . basename($file);
             }
         }
@@ -270,7 +270,7 @@ function __command_deleteNode(array $params = [], array $urlParams = []): ApiRes
         return $refusal;
     }
 
-    if (file_put_contents($json_file, $json_content, LOCK_EX) === false) {
+    if (!qs_write_file_whole($json_file, $json_content)) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to write structure file");
     }

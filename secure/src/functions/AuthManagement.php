@@ -142,17 +142,24 @@ function getGlobalCommands(): array {
  * Several commands are one question per scope, however many they are: a page that needs to
  * know about every command asks once about a project's, and once about the global ones that
  * need a grant. Each answer is kept for this request, by project and command, and for no
- * longer: the next request asks again, and may be answered otherwise.
+ * longer: the next request asks again, and may be answered otherwise. So does a request that
+ * had to wait before it changes anything ($again), since rights go while it waits.
  *
  * The project is the one the request names. A person's selected project is never read here.
  *
  * @param string[]    $commands commands' names, of either scope
  * @param string|null $project  the project's id, for those that belong to one; null or '' for none
+ * @param bool        $again    ask, whatever was answered before in this request
  * @return string[]
  */
-function qs_caller_allowed(array $commands, ?string $project): array {
+function qs_caller_allowed(array $commands, ?string $project, bool $again = false): array {
     /** @var array<string, array<string, bool>> $answered project's id ('' for none) => command => allowed */
     static $answered = [];
+    if ($again) {
+        $answered = [];
+        qs_caller_agent_projects(true);
+        qs_caller_projects(true);
+    }
     $callerId = qs_caller_id();
     if ($callerId === null) {
         return [];
@@ -224,8 +231,8 @@ function qs_caller_allowed(array $commands, ?string $project): array {
  * Whether the request's caller may run one command, in the project given or with none:
  * qs_caller_allowed() about it alone.
  */
-function qs_caller_may(string $command, ?string $project = null): bool {
-    return qs_caller_allowed([$command], $project) !== [];
+function qs_caller_may(string $command, ?string $project = null, bool $again = false): bool {
+    return qs_caller_allowed([$command], $project, $again) !== [];
 }
 
 /**

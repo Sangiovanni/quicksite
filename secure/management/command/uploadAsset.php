@@ -652,6 +652,13 @@ if (strlen($basename . '.' . $extension) > 100) {
         ->send();
 }
 
+// From here the project is held (projectLock.php), and not before: the file is here, wherever it came from, and its size
+// was asked about. The name is looked for, the file put there, and the list of assets read, changed and written, with no
+// other upload in between.
+require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
+qs_project_lock_or_answer((string) PROJECT_NAME, 'uploadAsset', !empty($url));
+$metaManager->load();
+
 // Said before the first byte: an upload cut short is measured, one that ends says how much it wrote (qs_space_wrote()).
 qs_space_changed(defined('PROJECT_NAME') ? (string) PROJECT_NAME : '');
 

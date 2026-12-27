@@ -959,14 +959,14 @@ if ($oauthCarried !== []) {
                 ->withMessage("Failed to create the build's data directory")
         );
     }
-    if (!qs_json_write($dataDir . '/oauth-providers.json', (object) $oauthCarried, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX, "\n")) {
+    if (!qs_json_write($dataDir . '/oauth-providers.json', (object) $oauthCarried, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, "\n")) {
         abort_build(
             ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage("Failed to write the build's OAuth provider list")
         );
     }
     if ($oauthBuildKeys !== []) {
-        if (!qs_json_write($dataDir . '/oauth-secrets.json', (object) $oauthBuildKeys, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX, "\n")) {
+        if (!qs_json_write($dataDir . '/oauth-secrets.json', (object) $oauthBuildKeys, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, "\n")) {
             abort_build(
                 ApiResponse::create(500, 'server.file_write_failed')
                     ->withMessage("Failed to write the build's OAuth keys")
@@ -991,7 +991,7 @@ if ($apiBuildKeys['keys'] !== []) {
                 ->withMessage("Failed to create the build's data directory")
         );
     }
-    if (!qs_json_write($dataDir . '/' . QS_API_KEY_FILE, (object) $apiBuildKeys['keys'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, LOCK_EX, "\n")) {
+    if (!qs_json_write($dataDir . '/' . QS_API_KEY_FILE, (object) $apiBuildKeys['keys'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES, "\n")) {
         abort_build(
             ApiResponse::create(500, 'server.file_write_failed')
                 ->withMessage("Failed to write the build's API keys")

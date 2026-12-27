@@ -94,7 +94,7 @@ class StateStoreManager {
         if (!is_dir($dir)) {
             mkdir($dir, 0755, true);
         }
-        if (!qs_json_write($this->configPath, $all, $flags, LOCK_EX)) {
+        if (!qs_json_write($this->configPath, $all, $flags)) {
             return ['success' => false, 'error' => 'Failed to save state stores'];
         }
         return ['success' => true, 'route' => $route, 'stores' => $stores];

@@ -133,7 +133,8 @@ function getProjectInfo(string $projectPath, string $projectName): array {
     $pagesDir = $projectPath . '/templates/model/json/pages';
     if (is_dir($pagesDir)) {
         $info['pages_count'] = 0;
-        $pages = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pagesDir, FilesystemIterator::SKIP_DOTS));
+        $pages = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pagesDir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD); // a page deleted meanwhile takes its folder away
         foreach ($pages as $file) {
             if ($file->isFile() && strtolower($file->getExtension()) === 'json') {
                 $info['pages_count']++;

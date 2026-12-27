@@ -25,7 +25,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_lock, qs_config_write
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_write
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -123,20 +123,8 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     $preRestoreName = null;
     $preRestoreItems = [];
 
-    // A route edit must wait through the snapshot and the last replacement.
-    $routesLock = qs_project_file_lock($projectPath . '/routes.php');
-    if ($routesLock === null) {
-        return qs_routes_lock_refused();
-    }
-
-    // The config lock (qs_config_lock()), from the copy of the current state to the last item restored: a setting
-    // saved meanwhile waits, then applies to the restored project, and a language added meanwhile cannot land
-    // between the restored config.php and the restored word files. Released before the answer, whatever it is.
-    $configPath = $projectPath . '/config.php';
-    $lockHandle = qs_config_lock($configPath, $lockFailure);
-    if ($lockHandle === null) {
-        return qs_config_lock_refused($lockFailure);
-    }
+    // The project is held (projectLock.php) from before the copy of the current state to the last item restored: a
+    // change sent meanwhile waits, then applies to the restored project.
 
     // Said before the first byte: a restore cut short is measured too.
     qs_space_changed($projectName);
@@ -148,7 +136,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $preRestorePath = $backupsDir . '/' . $preRestoreName;
 
         if (!@mkdir($preRestorePath, 0755, true)) {
-            qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('Failed to create pre-restore backup');
         }
@@ -156,7 +143,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $snapshot = qs_backup_copy($projectPath, $preRestorePath);
         if ($snapshot['failed'] !== []) {
             qs_delete_tree($preRestorePath);
-            qs_config_unlock($lockHandle);
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('The copy of the current state could not be made completely: '
                     . implode(', ', $snapshot['failed']) . ' could not be copied, so nothing was restored. '
@@ -223,8 +209,6 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
             $failedItems[] = $item;
         }
     }
-    qs_config_unlock($lockHandle);
-    qs_config_unlock($routesLock);
 
     // Keep the response in the backup's item order.
     $restoredItems = array_values(array_intersect($items, $restoredItems));

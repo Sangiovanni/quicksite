@@ -2,7 +2,7 @@
 /**
  * utilsStyleManagement.php
  * 
- * Shared helpers for CSS file path resolution, locking, and dual-write
+ * Shared helpers for CSS file path resolution and dual-write
  * operations (live stylesheet + project backup copy).
  * 
  * All CSS write commands should use these helpers to guarantee both the live
@@ -339,38 +339,6 @@ function cssProjectPath(): string {
 }
 
 /**
- * Serializes stylesheet writes within an installation. The log root is outside
- * the projects tree, so deleting a project leaves the file all waiters share.
- *
- * @return resource|null File handle with lock held, or null if the lock could not be acquired.
- */
-function cssAcquireLock() {
-    require_once __DIR__ . '/LoggingManagement.php';
-    if (!ensureLogsDirectory()) {
-        return null;
-    }
-    $lock = @fopen(LOGS_PATH . '/.style-write.lock', 'c');
-    if ($lock === false) {
-        return null;
-    }
-    if (!flock($lock, LOCK_EX)) {
-        fclose($lock);
-        return null;
-    }
-    return $lock;
-}
-
-/**
- * Releases and closes a CSS write lock previously acquired by cssAcquireLock().
- * 
- * @param resource $lock File handle returned by cssAcquireLock().
- */
-function cssReleaseLock($lock): void {
-    flock($lock, LOCK_UN);
-    fclose($lock);
-}
-
-/**
  * The size check for a stylesheet write (qs_small_write_refusal): the refusal to
  * answer, or null to go on. Every stylesheet writer calls it with the content it
  * is about to write, before cssWriteAllTargets() or its own write — so a refused
@@ -386,7 +354,6 @@ function cssWriteRefusal(string $content, string $livePath, string $projectPath)
  * 
  * If both paths resolve to the same file, the content is written only once.
  * Ensures the project backup directory exists before writing.
- * The caller must hold the lock (via cssAcquireLock) before calling this.
  * 
  * @param string $content    Updated CSS content to write.
  * @param string $livePath   Path to the live stylesheet.
@@ -404,7 +371,7 @@ function cssWriteAllTargets(string $content, string $livePath, string $projectPa
             . (int) round(CSS_MAX_BYTES / 1024) . ' KB)');
     }
 
-    if (file_put_contents($livePath, $content) === false) {
+    if (!qs_write_file_whole($livePath, $content)) {
         throw new Exception('Failed to write live style file');
     }
 
@@ -413,7 +380,7 @@ function cssWriteAllTargets(string $content, string $livePath, string $projectPa
         if (!is_dir($projectDir) && !mkdir($projectDir, 0755, true)) {
             throw new Exception('Failed to create project style directory');
         }
-        if (file_put_contents($projectPath, $content) === false) {
+        if (!qs_write_file_whole($projectPath, $content)) {
             throw new Exception('Failed to write project style file');
         }
     }

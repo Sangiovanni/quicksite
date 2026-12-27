@@ -431,7 +431,7 @@ function __command_insertSnippet(array $params = [], array $urlParams = []): Api
     if (!qs_small_write_guard($json_file, qs_json_size($structure, $jsonFlags))) {
         return qs_small_write_refused();
     }
-    if (!qs_json_write($json_file, $structure, $jsonFlags, LOCK_EX)) {
+    if (!qs_json_write($json_file, $structure, $jsonFlags)) {
         qs_small_write_rollback(qs_small_write_journal());
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to write structure file');

@@ -294,7 +294,13 @@ $qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $com
         $logQuery
     );
 };
-ApiResponse::setBeforeSendCallback($qsLogCommand);
+// The project a command holds is let go first: whoever waits for it does not wait for
+// this entry, nor for a caller that reads its answer slowly (projectLock.php).
+require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
+ApiResponse::setBeforeSendCallback(static function ($status, $responseCode) use ($qsLogCommand): void {
+    qs_project_unlock();
+    $qsLogCommand($status, $responseCode);
+});
 register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogCommand): void {
     if ($qsCommandLogged) {
         return;
@@ -337,17 +343,15 @@ if ($commandScope === 'project') {
         sendForbiddenResponse($command);
     }
     qs_project_folder_admit($command, $requestedProject, $trimParametersManagement->params())?->send();
-    // Route writers need a fresh ROUTES snapshot and keep their lock until
-    // request teardown, so any quota rollback finishes before the next writer.
-    if (in_array($command, ['addRoute', 'deleteRoute', 'generateCookiePolicy', 'generatePrivacyPolicy',
-        'generateConsentLayer', 'deleteCookiePolicy', 'deletePrivacyPolicy'], true)) {
-        require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php';
-        $routesPath = SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/routes.php';
-        $routesLock = qs_project_file_lock($routesPath);
-        if ($routesLock === null) {
-            qs_routes_lock_refused()->send();
-        }
-        qs_opcache_invalidate($routesPath);
+    // A command that changes the project holds it from here to its answer, so that two
+    // sent at the same moment are both kept: the second waits (projectLock.php). Before
+    // the settings and the routes are read, as every other file of the project is, or
+    // the command would write back what they were before the one it waited for.
+    if (qs_command_holds_project($command)) {
+        qs_project_lock_or_answer($requestedProject, $command);
+        require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
+        qs_opcache_invalidate(SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/config.php');
+        qs_opcache_invalidate(SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/routes.php');
     }
     // Authorized only: bind PROJECT_PATH to the project for the command.
     qs_load_project_context($requestedProject, true);

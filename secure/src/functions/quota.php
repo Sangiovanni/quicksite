@@ -900,15 +900,23 @@ function qs_small_write_rollback(array $journal): void
             }
             continue;
         }
+        $writing = qs_writing_folder($file);
+        if ($writing !== null && !is_dir(dirname($writing))) {
+            // The project was deleted while the command was at work: nothing is made again under its name.
+            continue;
+        }
         if (!is_dir(dirname($file))) {
             @mkdir(dirname($file), 0755, true);
         }
         $relative = qs_small_file_relative($file);
-        $wholePhp = $relative !== null && !$relative['personal']
-            && in_array($relative['path'], ['config.php', 'routes.php'], true);
-        // The command still holds the file's writer lock.
-        $restored = $wholePhp ? qs_write_php_file_atomically($file, $before)
-            : @file_put_contents($file, $before, LOCK_EX) !== false;
+        $path = $relative === null || $relative['personal'] ? null : $relative['path'];
+        $wholePhp = in_array($path, ['config.php', 'routes.php'], true);
+        // The command still holds the project.
+        $restored = match ($path) {
+            'config.php' => qs_config_write($file, $before),
+            'routes.php' => qs_write_php_file_atomically($file, $before),
+            default => qs_write_file_whole($file, $before),
+        };
         if (!$restored) {
             error_log('quota: could not restore ' . $file . ' while taking back a refused or failed write');
         }

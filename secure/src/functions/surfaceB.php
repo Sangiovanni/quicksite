@@ -56,6 +56,9 @@ require_once __DIR__ . '/previewHosts.php';           // which host this is, and
  */
 const QS_SB_ETAG_CONTENT_MAX = 1048576; // 1 MiB
 
+/** How many times a file that can't be opened, or not read whole, is tried, 5 ms apart. */
+const QS_SB_OPEN_TRIES = 40;
+
 /** Read size for a range body — big enough not to syscall per packet, small
  *  enough that a 200 MB file never sits in memory. */
 const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
@@ -663,9 +666,12 @@ function qs_sb_send_file(string $file, bool $policyOnEveryKind = false): void {
     ];
     $ext   = strtolower(pathinfo($file, PATHINFO_EXTENSION));
     $ctype = $types[$ext] ?? 'application/octet-stream';
-    $size  = (int) filesize($file);
-    $mtime = (int) filemtime($file);
-    $etag  = qs_sb_etag($file, $size, $mtime);
+    $held  = qs_sb_open_file($file);
+    if ($held === null) {
+        qs_sb_deny(404, 'Not found');
+    }
+    ['handle' => $handle, 'text' => $text, 'size' => $size, 'mtime' => $mtime] = $held;
+    $etag  = qs_sb_etag($text, $size, $mtime);
     $isHead = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'HEAD';
 
     // Everything a 200, a 206 and a 304 all carry. Content-Length is NOT here:
@@ -748,30 +754,65 @@ function qs_sb_send_file(string $file, bool $policyOnEveryKind = false): void {
         // THE LENGTH OF THE RANGE, not of the file.
         header('Content-Length: ' . (string) ($end - $start + 1));
         if (!$isHead) {
-            qs_sb_emit_range($file, $start, $end - $start + 1);
+            if ($text !== null) {
+                echo substr($text, $start, $end - $start + 1);
+            } else {
+                qs_sb_emit_range($handle, $start, $end - $start + 1);
+            }
         }
         exit;
     }
 
     header('Content-Length: ' . (string) $size);
     if (!$isHead) {
-        readfile($file);
+        if ($text !== null) {
+            echo $text;
+        } else {
+            fpassthru($handle);
+        }
     }
     exit;
 }
 
 /**
- * The cache validator for this file. Strong in both forms — see
- * QS_SB_ETAG_CONTENT_MAX for why there are two and where the line sits.
+ * A file to send, by one opening of it: its size, its date and its bytes are those of one text, whatever takes its
+ * place meanwhile (an edit replaces a file by another one, jsonIo.php). Asked one after the other of its name, they
+ * could be those of two, and a browser would keep one cut at the length of the other.
+ *
+ * Up to QS_SB_ETAG_CONTENT_MAX the text is read whole and the file closed, before anything is sent: on Windows a file
+ * that is open is not replaced, and whoever receives it slowly would keep an edit waiting. Above it, its handle.
+ *
+ * @return array{handle: resource|null, text: ?string, size: int, mtime: int}|null null when it can't be read
  */
-function qs_sb_etag(string $file, int $size, int $mtime): string {
-    if ($size <= QS_SB_ETAG_CONTENT_MAX) {
-        $hash = @md5_file($file);
-        if (is_string($hash)) {
-            return '"' . $hash . '"';
+function qs_sb_open_file(string $file): ?array {
+    // On Windows a file being replaced can't be opened for an instant, nor read while it is written where it stands.
+    for ($try = 0; $try < QS_SB_OPEN_TRIES; $try++) {
+        $try === 0 || usleep(5000);
+        $handle = @fopen($file, 'rb');
+        $stat = $handle === false ? false : fstat($handle);
+        if ($stat === false) {
+            continue;
+        }
+        if ($stat['size'] > QS_SB_ETAG_CONTENT_MAX) {
+            return ['handle' => $handle, 'text' => null, 'size' => $stat['size'], 'mtime' => $stat['mtime']];
+        }
+        $text = @stream_get_contents($handle);
+        fclose($handle);
+        if (is_string($text) && strlen($text) === $stat['size']) {
+            return ['handle' => null, 'text' => $text, 'size' => $stat['size'], 'mtime' => $stat['mtime']];
         }
     }
-    return sprintf('"%x-%x"', $mtime, $size);
+    return null;
+}
+
+/**
+ * The cache validator for a file. Strong in both forms — see
+ * QS_SB_ETAG_CONTENT_MAX for why there are two and where the line sits.
+ *
+ * @param string|null $text the file's text, or null for one above that line
+ */
+function qs_sb_etag(?string $text, int $size, int $mtime): string {
+    return $text !== null ? '"' . md5($text) . '"' : sprintf('"%x-%x"', $mtime, $size);
 }
 
 /**
@@ -896,12 +937,10 @@ function qs_sb_parse_range(?string $header, int $size, string $etag, int $mtime)
  *
  * Seek and read — never readfile(), which would read the file from byte zero
  * and hand the client the whole thing under a header promising a slice of it.
+ *
+ * @param resource $fh the file, open
  */
-function qs_sb_emit_range(string $file, int $start, int $length): void {
-    $fh = @fopen($file, 'rb');
-    if ($fh === false) {
-        return;
-    }
+function qs_sb_emit_range(mixed $fh, int $start, int $length): void {
     if ($start > 0) {
         fseek($fh, $start);
     }

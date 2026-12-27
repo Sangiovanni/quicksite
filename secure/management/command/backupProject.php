@@ -153,6 +153,17 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // not make this backup fail: it is whole, and the answer names the other.
     $deletedBackups = [];
     $pruneFailed = [];
+    // An older backup may be the one a restore reads: it goes while this command holds the project (projectLock.php), and
+    // stays, named in the answer, for the next backup to remove when the project can't be held or had to be waited for:
+    // a restore that failed in part tells its caller to ask for that very backup again.
+    require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
+    $left = $toPrune !== [] && (qs_project_lock((string) $projectName) !== 'held' || qs_project_lock_held()['waited']);
+    // One that another backup removed meanwhile is neither removed here nor left.
+    clearstatcache();
+    $toPrune = array_values(array_filter($toPrune, static fn (string $old): bool => is_dir($backupsDir . '/' . $old)));
+    if ($left) {
+        [$toPrune, $pruneFailed] = [[], $toPrune];
+    }
     foreach ($toPrune as $oldBackup) {
         if (qs_delete_tree($backupsDir . '/' . $oldBackup)['ok']) {
             $deletedBackups[] = $oldBackup;
@@ -163,8 +174,11 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
 
     return ApiResponse::create(200, 'backup.created')
         ->withMessage("Backup created successfully: $backupName"
-            . ($pruneFailed === [] ? '' : '. An older backup could not be fully removed: ' . implode(', ', $pruneFailed)
-                . '; delete it from the backup list'))
+            . ($pruneFailed === [] ? '' : ($left
+                ? '. Another change to this project was being made, so an older backup was left: ' . implode(', ', $pruneFailed)
+                    . '; the next backup removes it'
+                : '. An older backup could not be fully removed: ' . implode(', ', $pruneFailed)
+                    . '; delete it from the backup list')))
         ->withData([
             'project' => $projectName,
             'backup' => [

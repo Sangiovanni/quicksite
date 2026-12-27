@@ -12,7 +12,7 @@
  * an export, a clone, a backup, an import. A third kind of secret is one more name in the list.
  *
  * A BUILT SITE carries this file and reads with it the files its build wrote; it writes none. So the top
- * of this file requires only what a build carries, and what a write takes besides (the lock, the size
+ * of this file requires only what a build carries, and what a write takes besides (the size
  * check, the whole-file writer) is required where a file is written.
  */
 
@@ -64,7 +64,7 @@ function qs_key_kind_of_name(string $name): ?string
 }
 
 /**
- * The names a `data/` folder gives its key files, and what a write leaves beside one: its lock, and the
+ * The names a `data/` folder gives its key files, and what an earlier version left beside one: its lock, and the
  * temporary file of a write that was cut, which holds the keys. Each as the engine writes it, whether it
  * is there or not, so that a first key saved while a copy is made stays out of it too; and any file on the
  * disk named for a kind of key (qs_key_kind_of_name()), whatever its case.
@@ -223,13 +223,13 @@ function qs_project_key_file_problem(string $file, string $why): string
 }
 
 /**
- * Change a key file of the bound project: read under its lock, changed, and written whole, so that two
- * people who save at once lose nothing and a reader meets the old file or the new one. The file is
+ * Change a key file of the bound project: read, changed, and written whole, so that a reader meets the old file
+ * or the new one; the command holds the project (projectLock.php), so two people who save at once lose nothing. The file is
  * readable by the server's own user only, from before its text is in it.
  *
  * @param callable(array): ?array $change is handed what the file holds and answers what it must hold, or
  *                                        null to leave it as it is
- * @return string '' when it is done or left as it is, else why it is not: 'no_project', 'locked',
+ * @return string '' when it is done or left as it is, else why it is not: 'no_project',
  *                'closed', 'not_json', 'refused' (the size check) or 'not_written' (qs_project_key_file_refusal())
  */
 function qs_project_key_file_change(string $file, callable $change): string
@@ -238,40 +238,32 @@ function qs_project_key_file_change(string $file, callable $change): string
     if ($path === null) {
         return 'no_project';
     }
-    require_once __DIR__ . '/utilsManagement.php'; // qs_project_file_lock, qs_write_php_file_atomically
+    require_once __DIR__ . '/utilsManagement.php'; // qs_write_php_file_atomically
     require_once __DIR__ . '/quota.php';           // qs_small_write_guard
     if (!is_dir(dirname($path)) && !@mkdir(dirname($path), 0755, true)) {
         return 'not_written';
     }
-    $lock = qs_project_file_lock($path);
-    if ($lock === null) {
-        return 'locked';
+    clearstatcache(true, $path);
+    $held = qs_project_key_file_read($file, $why);
+    if ($held === null) {
+        return (string) $why;
     }
-    try {
-        clearstatcache(true, $path);
-        $held = qs_project_key_file_read($file, $why);
-        if ($held === null) {
-            return (string) $why;
-        }
-        $wanted = $change($held);
-        if ($wanted === null) {
-            return '';
-        }
-        $text = qs_json_file_bytes((object) $wanted, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, "\n");
-        if ($text === null) {
-            return 'not_written';
-        }
-        if (!qs_small_write_guard($path, strlen($text))) {
-            return 'refused';
-        }
-        if (!qs_write_php_file_atomically($path, $text, 0600)) {
-            return 'not_written';
-        }
-        @chmod($path, 0600);
+    $wanted = $change($held);
+    if ($wanted === null) {
         return '';
-    } finally {
-        qs_config_unlock($lock);
     }
+    $text = qs_json_file_bytes((object) $wanted, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, "\n");
+    if ($text === null) {
+        return 'not_written';
+    }
+    if (!qs_small_write_guard($path, strlen($text))) {
+        return 'refused';
+    }
+    if (!qs_write_php_file_atomically($path, $text, 0600)) {
+        return 'not_written';
+    }
+    @chmod($path, 0600);
+    return '';
 }
 
 /** What a command answers when qs_project_key_file_change() did not do its work: $why is its answer. */
@@ -285,7 +277,7 @@ function qs_project_key_file_refusal(string $file, string $why): ApiResponse
         return ApiResponse::create(500, 'server.invalid_json')
             ->withMessage(ucfirst($label) . ' is not a JSON object, so it is not written over. Fix it or remove it, then try again.');
     }
-    // A lock that is not taken, or a file not written, in a folder closed to PHP: that is the reason.
+    // A file not written, in a folder closed to PHP: that is the reason.
     if (defined('PROJECT_PATH')) {
         require_once __DIR__ . '/dataFolders.php';
         $folder = 'projects/' . basename(PROJECT_PATH) . '/data';
@@ -297,10 +289,6 @@ function qs_project_key_file_refusal(string $file, string $why): ApiResponse
     if ($why === 'closed') {
         return ApiResponse::create(500, 'server.file_read_failed')
             ->withMessage(ucfirst($label) . ' could not be read, so nothing was done with the keys it holds.');
-    }
-    if ($why === 'locked') {
-        return ApiResponse::create(500, 'server.internal_error')
-            ->withMessage("The lock of $label could not be taken, so nothing was saved. Try again.");
     }
     return ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Could not write $label.");

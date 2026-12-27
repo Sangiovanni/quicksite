@@ -1,5 +1,5 @@
 <?php
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_json_write, qs_config_lock
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_json_write, qs_config_write
 require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
@@ -79,13 +79,6 @@ if (!file_exists($config_path)) {
         ->send();
 }
 
-// The config lock (qs_config_lock()), held until every file this command writes is written:
-// two addLang calls, or any other config writer, never interleave.
-$lockHandle = qs_config_lock($config_path, $lockFailure);
-if ($lockHandle === null) {
-    qs_config_lock_refused($lockFailure)->send();
-}
-
 // Clear PHP's file stat cache to ensure fresh read
 clearstatcache(true, $config_path);
 
@@ -99,15 +92,13 @@ $get_fresh_config = function($path) {
 $current_config = $get_fresh_config($config_path);
 
 if (!is_array($current_config)) {
-    qs_config_unlock($lockHandle);
     ApiResponse::create(500, 'server.internal_error')
         ->withMessage("Failed to parse configuration file")
         ->send();
 }
 
-// Check again under lock if language was added by concurrent request
+// The file is what counts: asked again of what it holds
 if (in_array($langCode, qs_project_language_codes($current_config), true)) {
-    qs_config_unlock($lockHandle);
     ApiResponse::create(409, 'conflict.duplicate')
         ->withMessage("Language already exists")
         ->withData([
@@ -125,7 +116,6 @@ $current_config['LANGUAGES_SUPPORTED'] = array_merge(qs_project_language_codes($
 
 $refusal = qs_project_settings_guard($current_config, ['LANGUAGES_SUPPORTED']);
 if ($refusal !== null) {
-    qs_config_unlock($lockHandle);
     $refusal->send();
 }
 
@@ -136,11 +126,9 @@ $default_lang = qs_project_default_language($current_config);
 $source_file = PROJECT_PATH . '/translate/' . $default_lang . '.json';
 $target_file = PROJECT_PATH . '/translate/' . $langCode . '.json';
 
-/** Put back everything this command wrote, release the config lock, and answer $response: config.php is put back
- *  while the lock is held, so no other writer's change made meanwhile is overwritten. */
-$fail = static function (ApiResponse $response) use ($lockHandle): void {
+/** Put back everything this command wrote, and answer $response. */
+$fail = static function (ApiResponse $response): void {
     qs_small_write_rollback(qs_small_write_journal());
-    qs_config_unlock($lockHandle);
     $response->send();
 };
 
@@ -179,18 +167,15 @@ if (!qs_config_write($config_path, $new_config_content)) {
 qs_small_write_keep($target_file);
 if (!file_exists($source_file)) {
     // Fallback: create empty translation file
-    if (!qs_json_write($target_file, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE, LOCK_EX)) {
+    if (!qs_json_write($target_file, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) {
         $fail(ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage("Failed to create translation file"));
     }
-} elseif (!copy($source_file, $target_file)) {
+} elseif (!is_string($words = @file_get_contents($source_file)) || !qs_write_file_whole($target_file, $words)) {
     // Copy default translations as starting point
     $fail(ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to create translation file"));
 }
-
-// Release config lock
-qs_config_unlock($lockHandle);
 
 // Success. The paths are the project's own, relative to it: a response never
 // names where the installation keeps its files.

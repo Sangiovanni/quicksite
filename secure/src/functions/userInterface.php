@@ -253,11 +253,15 @@ if (!function_exists('qs_caller_agent_projects')) {
      * the user interface answers about that command. It may name one that isn't
      * the person's: that opens nothing, since both ask about the person too.
      *
+     * @param bool $forget drop what was kept and answer nothing: qs_caller_allowed() is asking again after a wait
      * @return list<string>|null
      */
-    function qs_caller_agent_projects(): ?array
+    function qs_caller_agent_projects(bool $forget = false): ?array
     {
         static $answered = null;
+        if ($forget) {
+            return $answered = null;
+        }
         $agent = qs_caller_agent();
         if ($agent === null) {
             return null;
@@ -541,11 +545,16 @@ if (!function_exists('qs_caller_projects')) {
      * it isn't limited to (qs_caller_agent_projects()); and it has none
      * selected, the selected project being what the person's own panel edits.
      *
+     * @param bool $forget drop what was kept and answer none: qs_caller_allowed() is asking again after a wait
      * @return array{projects: list<string>, selected: string|null}
      */
-    function qs_caller_projects(): array
+    function qs_caller_projects(bool $forget = false): array
     {
         static $answered = null;
+        if ($forget) {
+            $answered = null;
+            return ['projects' => [], 'selected' => null];
+        }
         if ($answered !== null) {
             return $answered;
         }

@@ -92,7 +92,8 @@
             "noToken": "No authentication token",
             "addressRefused": "Nothing was sent: a value that goes into the command's address cannot be “.” or “..”, nor hold one of them between slashes.",
             "network": "Network error",
-            "notAccount": "The server answered this request with something other than an account response. Nothing was changed. Reload the page and try again."
+            "notAccount": "The server answered this request with something other than an account response. Nothing was changed. Reload the page and try again.",
+            "projectBeingChanged": "Another change to this project was still being saved, so yours was not made. Try again in a moment."
         },
         "adminUnavailable": "QuickSiteAdmin not available"
     },

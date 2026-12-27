@@ -68,7 +68,7 @@ function saveConsentConfig(array $config, ?string $projectPath = null): bool {
     }
     // qs_json_write, not json_encode() . "\n": a failed encode must leave the
     // file as it is, not write a lone newline over it.
-    return qs_json_write($path, $merged, $flags, LOCK_EX, "\n");
+    return qs_json_write($path, $merged, $flags, "\n");
 }
 
 /** key => category map from the registry — drives client-side write gating. */

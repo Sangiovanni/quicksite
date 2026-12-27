@@ -147,14 +147,6 @@ if (!file_exists($styleFile)) {
         ->send();
 }
 
-// Use file locking
-$lock = cssAcquireLock();
-if ($lock === null) {
-    ApiResponse::create(500, 'server.lock_failed')
-        ->withMessage('Could not acquire file lock')
-        ->send();
-}
-
 try {
     // Read current content
     $content = file_get_contents($styleFile);
@@ -171,12 +163,9 @@ try {
     $newContent = $parser->getContent();
     $refusal = cssWriteRefusal($newContent, $styleFile, cssProjectPath());
     if ($refusal !== null) {
-        cssReleaseLock($lock);
         $refusal->send();
     }
     cssWriteAllTargets($newContent, $styleFile, cssProjectPath());
-
-    cssReleaseLock($lock);
 
     ApiResponse::create(200, 'operation.success')
         ->withMessage('Style rule ' . $result['action'] . ' successfully')
@@ -189,7 +178,6 @@ try {
         ->send();
 
 } catch (Exception $e) {
-    cssReleaseLock($lock);
     ApiResponse::create(500, 'server.operation_failed')
         ->withMessage($e->getMessage())
         ->send();

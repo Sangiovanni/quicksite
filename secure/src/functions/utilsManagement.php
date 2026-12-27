@@ -800,7 +800,8 @@ function scanAllPageJsonFiles(?string $projectPath = null): array {
     
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($pagesDir, RecursiveDirectoryIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::SELF_FIRST
+        RecursiveIteratorIterator::SELF_FIRST,
+        RecursiveIteratorIterator::CATCH_GET_CHILD // a page deleted meanwhile takes its folder away
     );
     
     foreach ($iterator as $file) {
@@ -1132,148 +1133,44 @@ function qs_format_size(int $bytes): string {
 }
 
 /**
- * Take a project's config lock: `config.php.lock` beside it, held exclusively.
- * Every writer of a project's config.php takes it, through qs_config_mutate() or,
- * when it holds the lock across other work, itself; it lets go with
- * qs_config_unlock().
- *
- * The lock file is kept: no writer removes it. A writer that removed it after
- * letting go would leave one waiting on it holding a file no longer at its path,
- * while a third opened a new file there and locked it at once: on Linux two
- * writers would hold the config and one write would be lost; on Windows, where a
- * file removed while held cannot be opened again until it is let go, the third
- * would be refused. An empty file beside config.php is what it costs; an export,
- * a backup and a build name the files they carry, and leave it.
- *
- * @param string      $configPath Absolute path to the project's config.php
- * @param string|null $failure    OUT: 'lock_open_failed' when the lock file
- *                                cannot be opened or made, 'lock_failed' when it
- *                                cannot be locked (qs_config_lock_refused())
- * @return resource|null the open, locked handle, or null
- */
-function qs_config_lock(string $configPath, ?string &$failure = null)
-{
-    return qs_project_file_lock($configPath, $failure);
-}
-
-/**
- * Take a persistent sidecar lock for a project file; keep the handle until all writes end.
- * A link at the lock's name is refused: opening it would make or lock a file elsewhere.
- */
-function qs_project_file_lock(string $path, ?string &$failure = null)
-{
-    $failure = null;
-    $handle = is_link($path . '.lock') ? false : @fopen($path . '.lock', 'c');
-    if ($handle === false) {
-        $failure = 'lock_open_failed';
-        return null;
-    }
-    if (!flock($handle, LOCK_EX)) {
-        fclose($handle);
-        $failure = 'lock_failed';
-        return null;
-    }
-    return $handle;
-}
-
-/** Let go of a config lock qs_config_lock() took. The lock file stays. */
-function qs_config_unlock($handle): void
-{
-    flock($handle, LOCK_UN);
-    fclose($handle);
-}
-
-/** The answer of a command whose config lock could not be taken: $failure is qs_config_lock()'s. */
-function qs_config_lock_refused(string $failure): ApiResponse
-{
-    return ApiResponse::create(500, 'server.internal_error')
-        ->withMessage($failure === 'lock_open_failed' ? 'Failed to create config lock file' : 'Failed to acquire config lock');
-}
-
-/**
- * Replace an included PHP file whole. Readers take no lock and can open the
- * old file or the new file while the temporary file beside it is flushed and
- * renamed. A partial temporary write leaves the destination alone.
- *
- * The caller serializes writers from the first read through any rollback,
- * or writes into a new project that requests cannot name yet. The fixed
- * temporary name also lets the next writer replace a file left by a crash.
- * What stands at that name is removed, never written through: a link there
- * would send the text to another file.
- *
- * When the system refuses a rename (Windows can do this while a reader holds
- * the destination open), write in place under the same lock and log the fallback.
- *
- * $mode: the permissions the file must have whatever its destination's are, for a
- * file of secrets (projectKeyFiles.php). Left out, the replacement keeps the destination's.
+ * Replace an included PHP file whole (qs_replace_file()): config.php, routes.php, and a
+ * file of keys, which $mode keeps readable by the server's own user alone. OPcache is
+ * told, whatever came of it.
  */
 function qs_write_php_file_atomically(string $path, #[\SensitiveParameter] string $content, ?int $mode = null): bool
 {
-    $logWriter = basename($path) === 'config.php' ? 'qs_config_write' : __FUNCTION__;
-    $tmp = $path . '.tmp';
-    // The destination's permissions, or the ones asked for, which its replacement takes before its text:
-    // nobody reads the temporary file who could not read the destination. Not on Windows, where the one
-    // permission is read-only: a rename over such a file is refused, and a temporary file marked so could
-    // not be removed, which would stop every later write.
-    clearstatcache(true, $path);
-    $mode = PHP_OS_FAMILY === 'Windows' ? false : $mode ?? (is_link($path) ? false : @fileperms($path));
-    @unlink($tmp);
-    $whole = false;
-    $handle = @fopen($tmp, 'xb');
-    if ($handle !== false) {
-        if ($mode !== false) {
-            @chmod($tmp, $mode & 07777);
-        }
-        $whole = @fwrite($handle, $content) === strlen($content) && @fflush($handle);
-        // To the disk before the rename, so a power cut leaves the old file or the
-        // new one; a file system that cannot sync still renames whole for readers.
-        @fsync($handle);
-        fclose($handle);
-    }
-    if (!$whole) {
-        @unlink($tmp);
-        return false;
-    }
-
-    if (@rename($tmp, $path)) {
-        $ok = true;
-    } else {
-        $why = (string) (error_get_last()['message'] ?? '');
-        $why = ($at = strrpos($why, '): ')) !== false ? substr($why, $at + 3) : 'refused';
-        @unlink($tmp);
-        $ok = !is_link($path) && @file_put_contents($path, $content, LOCK_EX) === strlen($content);
-        error_log($logWriter . ': ' . basename(dirname($path)) . '/' . basename($path) . ' could not be replaced by a rename ('
-            . $why . '): written in place' . ($ok ? '' : ', and that write failed too'));
-    }
+    $ok = qs_replace_file($path, $content, $mode);
     qs_opcache_invalidate($path);
-    clearstatcache(true, $path);
     return $ok;
 }
 
-/** The response when a command could not take the route file lock. */
-function qs_routes_lock_refused(): ApiResponse
-{
-    return ApiResponse::create(500, 'server.internal_error')
-        ->withMessage('Failed to acquire routes lock');
-}
-
-/** Write the whole config while holding its lock, or while creating a new project. */
+/**
+ * Write the whole config: the one way the file is written, of a project held or of a new one.
+ *
+ * A command that holds a project never makes the file: where there is none any more, the project was deleted while the
+ * command was at work, and a config.php would make what stands under its name a project again (projectDeletion.php,
+ * qs_project_is_whole()).
+ */
 function qs_config_write(string $configPath, string $content): bool
 {
+    require_once __DIR__ . '/projectLock.php';
+    clearstatcache(true, $configPath);
+    if (qs_project_lock_held() !== null && !is_file($configPath)) {
+        return false;
+    }
     return qs_write_php_file_atomically($configPath, $content);
 }
 
 /**
- * Read a project's config.php under its lock (qs_config_lock()), let a callback
- * patch it, and write it back (qs_config_write()).
+ * Read a project's config.php, let a callback patch it, and write it back
+ * (qs_config_write()). The command holds the project (projectLock.php), so nobody
+ * else writes the file in between.
  *
- * The same eight steps every writer needs — lock, invalidate, re-read FRESH (the
- * `CONFIG` constant is the request's stale snapshot), patch, `var_export`, write,
- * unlock, invalidate again. `addLang`, `deleteLang` and `setDefaultLang` take the
- * lock themselves (qs_config_lock(), qs_config_unlock()): they hold it across
- * other work (the words carried as the language count crosses two, a word file's
- * removal or rename) and cannot be folded in without restructuring what runs
- * inside the critical section. Every other writer uses this.
+ * The same steps every writer needs — invalidate, re-read FRESH (the `CONFIG`
+ * constant is what the request began with, which it may have changed since), patch,
+ * `var_export`, write, invalidate again. `addLang`, `deleteLang` and
+ * `setDefaultLang` take them one by one, other files being written between two of
+ * them. Every other writer uses this.
  *
  * `var_export` is what makes the write safe: a config value ends up as PHP
  * source in an array literal, so anything a caller stores must be re-parsable
@@ -1281,31 +1178,15 @@ function qs_config_write(string $configPath, string $content): bool
  * guarantees the file's syntax, not the sense of what is in it.
  *
  * The callback receives the fresh config by reference and returns true to
- * commit, false to abandon (lock released, file untouched).
+ * commit, false to abandon (file untouched).
  *
  * @param string   $configPath Absolute path to the project's config.php
  * @param callable $patch      fn(array &$config): bool
  * @return array{ok:bool, reason:string, config:array} `reason` is one of
- *         'lock_open_failed' or 'lock_failed' (qs_config_lock()), 'read_failed',
- *         'write_failed', 'abandoned', 'refused' (the size check: answer
- *         qs_small_write_refused()), or ''.
+ *         'read_failed', 'write_failed', 'abandoned', 'refused' (the size check:
+ *         answer qs_small_write_refused()), or ''.
  */
 function qs_config_mutate(string $configPath, callable $patch): array
-{
-    $lockHandle = qs_config_lock($configPath, $lockFailure);
-    if ($lockHandle === null) {
-        return ['ok' => false, 'reason' => $lockFailure, 'config' => []];
-    }
-
-    try {
-        return qs_config_mutate_locked($configPath, $patch);
-    } finally {
-        qs_config_unlock($lockHandle);
-    }
-}
-
-/** Patch a freshly read config while the caller holds its lock, including any follow-up writes or rollback. */
-function qs_config_mutate_locked(string $configPath, callable $patch): array
 {
     $fail = static fn(string $why): array => ['ok' => false, 'reason' => $why, 'config' => []];
 
@@ -1362,13 +1243,12 @@ function qs_favicon_names_image(array $config, string $filename): bool
  * @param string      $projectPath Project root (the one holding config.php)
  * @param string      $oldName     Asset filename as it was
  * @param string|null $newName     Its new filename, or null when it was deleted
- * @param resource|null $configLock The caller's config lock, if it spans other writes
  * @return string 'unchanged' when the pointer does not name the asset (nothing to
  *                do), 'repointed' when it was moved to the new name or cleared,
  *                'failed' when it names the asset and config.php could not be
- *                locked, read or written: it still names the old file
+ *                read or written: it still names the old file
  */
-function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newName, $configLock = null): string
+function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newName): string
 {
     $configPath = $projectPath . '/config.php';
     if (!is_file($configPath)) {
@@ -1377,9 +1257,9 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
 
     // Cheap pre-check against the request's own snapshot, so the overwhelmingly
     // common "this asset is not the favicon" case (another asset's pointer, or
-    // none) costs no lock and no re-read, and a project without a favicon is never
-    // told its favicon could not be updated. qs_config_mutate re-reads FRESH under
-    // the lock and re-tests before writing, so a stale CONSTANT here can only skip
+    // none) costs no re-read, and a project without a favicon is never
+    // told its favicon could not be updated. qs_config_mutate re-reads FRESH and
+    // re-tests before writing, so a stale CONSTANT here can only skip
     // work, never corrupt.
     if (defined('CONFIG') && !qs_favicon_names_image(CONFIG, $oldName)) {
         return 'unchanged';
@@ -1405,13 +1285,13 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
         }
         return true;
     };
-    $result = $configLock === null ? qs_config_mutate($configPath, $patch) : qs_config_mutate_locked($configPath, $patch);
+    $result = qs_config_mutate($configPath, $patch);
 
     if ($result['ok']) {
         return 'repointed';
     }
     // A fresh read that finds another pointer abandons the write: nothing to do.
-    // A lock, a read or a write that failed (a size check's refusal included,
+    // A read or a write that failed (a size check's refusal included,
     // which the caller answers as itself) leaves the old pointer in place.
     return $result['reason'] === 'abandoned' ? 'unchanged' : 'failed';
 }

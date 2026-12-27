@@ -40,13 +40,6 @@ if (!file_exists($styleFile)) {
         ->send();
 }
 
-$lock = cssAcquireLock();
-if ($lock === null) {
-    ApiResponse::create(500, 'server.lock_failed')
-        ->withMessage('Could not acquire file lock')
-        ->send();
-}
-
 // Read current content (for backup in response)
 $oldContent = @file_get_contents($styleFile);
 if ($oldContent === false) {
@@ -91,19 +84,17 @@ if (!is_dir($projectStyleDir) && !mkdir($projectStyleDir, 0755, true)) {
 }
 
 // Write new content to live stylesheet and project stylesheet copy
-if (file_put_contents($styleFile, $newContent, LOCK_EX) === false) {
+if (!qs_write_file_whole($styleFile, $newContent)) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write live style file")
         ->send();
 }
 
-if ($projectStyleFile !== $styleFile && file_put_contents($projectStyleFile, $newContent, LOCK_EX) === false) {
+if ($projectStyleFile !== $styleFile && !qs_write_file_whole($projectStyleFile, $newContent)) {
     ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write project style file")
         ->send();
 }
-
-cssReleaseLock($lock);
 
 // Success - include old content for manual rollback if needed
 ApiResponse::create(200, 'operation.success')

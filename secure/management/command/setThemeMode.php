@@ -1,5 +1,5 @@
 <?php
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_mutate, qs_config_lock_refused
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_mutate
 require_once SECURE_FOLDER_PATH . '/src/functions/projectSettings.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_send_refusal
 /**
@@ -71,7 +71,7 @@ if ($hasUserToggle) {
     }
 }
 
-// ── Lock, read, patch, write config (qs_config_mutate) ────────────────────
+// ── Read, patch, write config (qs_config_mutate) ──────────────────────────
 
 $changes = [];
 $result = qs_config_mutate(PROJECT_PATH . '/config.php', function (array &$config) use (
@@ -96,9 +96,6 @@ if (!$result['ok']) {
     // The size check (qs_small_write_guard): the settings cap, and growth while
     // the owner is over quota.
     qs_small_write_send_refusal();
-    if ($result['reason'] === 'lock_open_failed' || $result['reason'] === 'lock_failed') {
-        qs_config_lock_refused($result['reason'])->send();
-    }
     if ($result['reason'] === 'read_failed') {
         ApiResponse::create(500, 'server.internal_error')
             ->withMessage('Failed to read configuration file')

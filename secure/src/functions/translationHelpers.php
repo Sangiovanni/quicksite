@@ -480,7 +480,7 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
         @mkdir($translateDir, 0755, true);
     }
 
-    if (file_put_contents($translationsFile, $jsonContent, LOCK_EX) === false) {
+    if (!qs_write_file_whole($translationsFile, $jsonContent)) {
         return [
             'ok' => false,
             'reason' => 'file_write_failed',
@@ -493,7 +493,7 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
         if (!qs_small_write_guard($defaultFile, strlen($defaultJsonContent))) {
             return $refused();
         }
-        $defaultUpdated = file_put_contents($defaultFile, $defaultJsonContent, LOCK_EX) !== false;
+        $defaultUpdated = qs_write_file_whole($defaultFile, $defaultJsonContent);
         if ($replaceMode && !$defaultUpdated) {
             qs_small_write_rollback(qs_small_write_journal());
             return [
@@ -740,7 +740,7 @@ function translationUnsetKey(string $lang, string $dotKey): void {
     if (!qs_small_write_guard($file, qs_json_size($decoded, $flags))) {
         return;
     }
-    qs_json_write($file, $decoded, $flags, LOCK_EX);
+    qs_json_write($file, $decoded, $flags);
 }
 
 /** Remove a nested key and the groups that its removal leaves empty. */

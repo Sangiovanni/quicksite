@@ -265,12 +265,37 @@ QuickSite writes in a few folders of the secure folder ([PROJECT_STRUCTURE.md](P
 | `cache/` | every command that is not a read, whether or not a write rate is set |
 | the project's own folder | the ones that write in it: an export when it is kept (`save`), not when it is sent |
 | `projects/` | the ones that make a project or delete one; and, when it cannot even be searched, every command about a project and `listProjects` |
-| `tmp/` | `build`; `uploadAsset` by a link or from the templates' photos |
+| `tmp/` | every command that changes a project: the lock it holds is there (*Two changes at the same moment*, below); and `build` |
 | `snippets/custom/` | `createSnippet` and `deleteSnippet`, for a personal snippet; and, when your own library in it cannot even be searched, `listSnippets`, `createSnippet` and `duplicateSnippet`, and any command given the id of a snippet found nowhere else |
 
 Every other command goes on. A file of the project's keys that cannot be read is told the same way: `setApiKey`, `setOAuthCredentials`, a test of an endpoint that takes a key, a `build` whose pages use the keys and an export asked for its secrets answer this error, its folder `data/` named. So do every `build` and every `exportProject` while a project's `data/` itself cannot be searched: what they carry away would be without it. The lists, and `deleteApi`, say it in a field of their own (`keys_unreadable`: *API endpoints* and *Authentication* below). At the account door `selectProject` and `starProject` answer this error too, when `projects/` cannot be searched. PHP's error log gets one line a request, which names each closed folder and the command that repairs it (`sudo ./setup.sh`). The installation's folders are looked at once the caller is recognized, the project's own once they may run the command there: nobody signed in reads the usual `401`, and somebody who may not run a command in a project reads the same answer whether or not the project exists. On Windows no command is refused beforehand: the log alone says it, and one that meets a file of keys it cannot read answers `500 server.file_read_failed`. `data/` is not in the table: with it closed nobody can be recognized, and every request, `help` too, gets the `500 server.internal_error` of a request that died; the log names the file and the repair.
 
 The starter project QuickSite ships, `quicksite`, is closed by design on a Linux server set up as root: a command that would write in it answers `409 project.starter_read_only`.
+
+### Two changes at the same moment (`409 project.being_changed`)
+
+Two commands that change one project are made one after the other. The second waits for the first, a few hundredths of a second as a rule, then works on what that one wrote: every edit answered as saved is there, whether two people sent them, a person and an AI session, or one session that sends several at once. Two projects never wait for one another, and a read never waits: a file is replaced whole, so a read finds the one from before the change or the one after, never a part.
+
+A wait has an end. After ten seconds the command is refused before it begins. Nothing was changed, and the write rate does not count it: send it again. Somebody who loses the right to the command while it waits, removed from the project for one, or an agent ended meanwhile, is answered `403 auth.forbidden`, and nothing is changed either.
+
+```
+HTTP/1.1 409 Conflict
+Retry-After: 10
+```
+
+```json
+{
+    "status":  409,
+    "code":    "project.being_changed",
+    "message": "Another change to this project was still being saved after 10 seconds, so this one was not made: nothing was changed. Try again in a moment.",
+    "data":    { "retry_after": 10 },
+    "errors":  []
+}
+```
+
+Only a long change, the restore of a large project, makes others wait that long, and each of them keeps one of the server's PHP processes while it waits. A few commands don't wait, and nobody waits for them: `build`, `exportProject`, `backupProject` and `cloneProject`, which read the project as it stands and write elsewhere (a backup waits at its end alone, to remove an older one; when it has to wait for that, it leaves the older one for the next time and names it in `prune_failed`); `deleteBuild` and `clearExports`; `testApiEndpoint`; `cleanResolverCache` and `clearCommandHistory`; `deleteProject`; and the member commands. `uploadAsset` waits once its file is there. A lock the server cannot hold at all answers `500 server.lock_failed`, with nothing changed.
+
+This is about commands sent at the same moment. An edit made from a page that somebody else has changed since it was opened is sent later: it is saved over theirs.
 
 ## Command catalogue
 

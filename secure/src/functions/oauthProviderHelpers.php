@@ -27,7 +27,7 @@
  * variables: on a server that hosts many projects they would sign every project in with one
  * registration.
  *
- * What the project's key file shares with its other files of secrets — the two sets, the lock and the
+ * What the project's key file shares with its other files of secrets — the two sets, the
  * whole write, the file's mode, the words that stand for a key left out, the server's variables, and
  * whether this is the installation or a built site — is projectKeyFiles.php.
  *
@@ -351,7 +351,7 @@ function qs_oauth_key_value_ok(#[\SensitiveParameter] string $value, int $max): 
 }
 
 /**
- * Change the project's OAuth keys, under the key file's lock (qs_project_key_file_change(), whose answer
+ * Change the project's OAuth keys, by the one change of a key file (qs_project_key_file_change(), whose answer
  * this gives): every set is written as a key file holds it (qs_oauth_stored_set()).
  *
  * @param callable(array): ?array $change is handed the sets qs_oauth_keys_read() answers, and answers what
@@ -495,7 +495,8 @@ function qs_oauth_project_buttons(string $provider): array
     if ($dir === '' || !is_dir($dir)) {
         return $out;
     }
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD); // a page deleted meanwhile takes its folder away
     foreach ($it as $file) {
         if (!$file->isFile() || strtolower($file->getExtension()) !== 'json') {
             continue;

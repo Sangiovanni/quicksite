@@ -1,6 +1,6 @@
 <?php
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_lock
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_write
 require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/languageRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
@@ -54,7 +54,7 @@ if (!is_string($params['code'])) {
 
 $langCode = trim($params['code']);
 
-/** The language's refusals, read from a config (the request's, then the fresh one under the lock); null when it may go. */
+/** The language's refusals, read from a config (the request's, then the file's own); null when it may go. */
 $refusalFor = static function (array $config) use ($langCode): ?ApiResponse {
     // An EXISTING language: it must be one of the project's.
     if (!in_array($langCode, qs_project_language_codes($config), true)) {
@@ -84,19 +84,12 @@ if ($refusal !== null) {
     $refusal->send();
 }
 
-// --- THE CONFIG, READ FRESH UNDER ITS LOCK (as addLang holds it), AND CHECKED BEFORE CHANGING ANYTHING ---
+// --- THE CONFIG, READ FRESH, AND CHECKED BEFORE CHANGING ANYTHING ---
 $config_path = CONFIG_PATH;
 
-$lockHandle = qs_config_lock($config_path, $lockFailure);
-if ($lockHandle === null) {
-    qs_config_lock_refused($lockFailure)->send();
-}
-
-/** Put back everything this command wrote, release the config lock, and answer $response: config.php is put back
- *  while the lock is held, so no other writer's change made meanwhile is overwritten. */
-$fail = static function (ApiResponse $response) use ($lockHandle): void {
+/** Put back everything this command wrote, and answer $response. */
+$fail = static function (ApiResponse $response): void {
     qs_small_write_rollback(qs_small_write_journal());
-    qs_config_unlock($lockHandle);
     $response->send();
 };
 
@@ -113,7 +106,7 @@ if (!is_array($current_config)) {
         ->withMessage("Failed to parse configuration file"));
 }
 
-// A concurrent request may have changed the languages since this one started.
+// The file is what counts: asked again of what it holds.
 $refusal = $refusalFor($current_config);
 if ($refusal !== null) {
     $fail($refusal);
@@ -176,8 +169,6 @@ if (!qs_config_write($config_path, $new_config_content)) {
     $fail(ApiResponse::create(500, 'server.file_write_failed')
         ->withMessage("Failed to write configuration file"));
 }
-
-qs_config_unlock($lockHandle);
 
 // Success
 ApiResponse::create(200, 'operation.success')

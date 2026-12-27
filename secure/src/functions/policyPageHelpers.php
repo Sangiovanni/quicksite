@@ -71,8 +71,8 @@ function _policyWriteAncestorPage(array $segments): bool {
     foreach ([dirname($phpPath), dirname($jsonPath)] as $d) {
         if (!is_dir($d)) @mkdir($d, 0755, true);
     }
-    if (!file_exists($phpPath)) file_put_contents($phpPath, $php, LOCK_EX);
-    if (!file_exists($jsonPath)) file_put_contents($jsonPath, $json, LOCK_EX);
+    if (!file_exists($phpPath)) qs_write_file_whole($phpPath, $php);
+    if (!file_exists($jsonPath)) qs_write_file_whole($jsonPath, $json);
     return true;
 }
 
@@ -185,9 +185,9 @@ function policyWriteLeaf(array $segments, array $structure): bool {
         if (!is_dir($d)) @mkdir($d, 0755, true);
     }
     if (!file_exists($phpPath)) {
-        file_put_contents($phpPath, $php, LOCK_EX);
+        qs_write_file_whole($phpPath, $php);
     }
-    return qs_json_write($jsonPath, $structure, $flags, LOCK_EX, "\n");
+    return qs_json_write($jsonPath, $structure, $flags, "\n");
 }
 
 // ── A generator's blocks ───────────────────────────────────────────────────────────────────────────────────
@@ -803,7 +803,7 @@ function policyPruneTranslations(array $current, array $newKeys, string $generat
         }
         if ($keys !== [] && @file_get_contents($file) === $original
             && qs_small_write_guard($file, qs_json_size($tree, QS_STARTING_TEXTS_JSON_FLAGS))
-            && qs_json_write($file, $tree, QS_STARTING_TEXTS_JSON_FLAGS, LOCK_EX)) {
+            && qs_json_write($file, $tree, QS_STARTING_TEXTS_JSON_FLAGS)) {
             $removed[$name] = $keys;
         }
         qs_small_write_send_refusal();

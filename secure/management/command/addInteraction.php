@@ -229,7 +229,7 @@ function __command_addInteraction(array $params = [], array $urlParams = []): Ap
     if ($refusal !== null) {
         return $refusal;
     }
-    if (!qs_json_write($jsonFile, $updatedStructure, $jsonFlags, LOCK_EX)) {
+    if (!qs_json_write($jsonFile, $updatedStructure, $jsonFlags)) {
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to save structure file');
     }

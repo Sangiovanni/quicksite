@@ -142,7 +142,7 @@ function duplicateNodeWrite(string $jsonFile, string $jsonContent, array $pairs,
     if (!qs_small_write_guard($jsonFile, strlen($jsonContent))) {
         return qs_small_write_refused();
     }
-    if (file_put_contents($jsonFile, $jsonContent, LOCK_EX) === false) {
+    if (!qs_write_file_whole($jsonFile, $jsonContent)) {
         qs_small_write_rollback(qs_small_write_journal());
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to write structure file');

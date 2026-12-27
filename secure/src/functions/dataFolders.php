@@ -113,8 +113,10 @@ function qs_data_folders_of(string $command, array $params): array
     if (in_array($command, QS_PROJECTS_FOLDER_COMMANDS, true)) {
         $folders[] = 'projects';
     }
-    // A build's lock; a picture fetched by its link or taken from the templates' photos.
-    if ($command === 'build' || ($command === 'uploadAsset' && (!empty($params['url']) || !empty($params['templatePhoto'])))) {
+    // The project's lock, a build's own, and a picture fetched by its link or taken from the templates' photos.
+    require_once __DIR__ . '/projectLock.php';
+    $project = (loadCategoriesConfig()[(string) getCommandCategory($command)]['scope'] ?? null) === 'project';
+    if (($project && qs_command_holds_project($command)) || in_array($command, ['build', 'uploadAsset'], true)) {
         $folders[] = 'tmp';
     }
     if ($command === 'createSnippet' && ($params['scope'] ?? null) === 'personal') {

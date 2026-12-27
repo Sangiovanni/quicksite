@@ -14,8 +14,8 @@
  * never part of one.
  *
  * A backup keeps the project's keys (the files of QS_PROJECT_KEY_FILES in `data/`),
- * each readable by the server's own user only, as in the project; what a write leaves
- * beside one, its lock and a temporary file, belongs to the project and is left out.
+ * each readable by the server's own user only, as in the project; what an earlier version left
+ * beside one, a lock and a temporary file, belongs to the project and is left out.
  *
  * A link is never followed (FileSystem.php): an item that is itself a link is
  * left out, as one inside an item is.

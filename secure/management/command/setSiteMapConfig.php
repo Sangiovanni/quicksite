@@ -132,7 +132,7 @@ function __command_setSiteMapConfig(array $params = [], array $urlParams = []): 
                 ->withMessage('Saved the configuration, but could not create the project public folder');
         }
         $sitemapPath = $publicDir . '/sitemap.txt';
-        if (file_put_contents($sitemapPath, $content) === false) {
+        if (!qs_write_file_whole($sitemapPath, $content)) {
             return ApiResponse::create(500, 'operation.write_failed')
                 ->withMessage('Saved the configuration, but failed to write sitemap.txt');
         }

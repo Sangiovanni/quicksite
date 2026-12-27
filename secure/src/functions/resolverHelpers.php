@@ -86,9 +86,9 @@ function saveResolversSidecar(array $resolvers): bool {
     // {"0": config0, "1": config1}.)
     if (empty($resolvers)) {
         // Literal — no encode involved, so qs_json_write has nothing to guard.
-        return file_put_contents($path, "{}\n", LOCK_EX) !== false;
+        return qs_write_file_whole($path, "{}\n");
     }
-    return qs_json_write($path, $resolvers, $flags, LOCK_EX);
+    return qs_json_write($path, $resolvers, $flags);
 }
 
 /**

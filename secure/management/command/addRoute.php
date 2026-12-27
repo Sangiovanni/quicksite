@@ -212,7 +212,7 @@ if (count($segments) > 1) {
             if (!is_dir($parentPhpDir)) {
                 mkdir($parentPhpDir, 0755, true);
             }
-            file_put_contents($parentPhpPath, $parentPhp, LOCK_EX);
+            qs_write_file_whole($parentPhpPath, $parentPhp);
 
             // Create parent JSON file
             $parentJsonPath = resolveNewRouteJsonPath($parentSegments, $jsonDir);
@@ -224,7 +224,7 @@ if (count($segments) > 1) {
             if (!is_dir($parentJsonDir)) {
                 mkdir($parentJsonDir, 0755, true);
             }
-            file_put_contents($parentJsonPath, $parentJson, LOCK_EX);
+            qs_write_file_whole($parentJsonPath, $parentJson);
 
             // Add parent to routes structure
             $currentRoutes = addRouteToStructure($parentSegments, $currentRoutes);
@@ -278,12 +278,12 @@ try {
     // ========================================================================
     
     // The PHP template (built from the full route path, not just the name)
-    if (file_put_contents($phpFilePath, $phpContent, LOCK_EX) === false) {
+    if (!qs_write_file_whole($phpFilePath, $phpContent)) {
         throw new Exception("Failed to write PHP file: $phpFilePath");
     }
 
     // The JSON structure
-    if (file_put_contents($jsonFilePath, $jsonContent, LOCK_EX) === false) {
+    if (!qs_write_file_whole($jsonFilePath, $jsonContent)) {
         throw new Exception("Failed to write JSON file: $jsonFilePath");
     }
 

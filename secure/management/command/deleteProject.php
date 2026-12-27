@@ -148,8 +148,12 @@ function countProjectFiles(string $dir): array {
         return $stats;
     }
     
+    // Not what a request writes at this moment, gone the next (jsonIo.php).
     $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
+        new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
+            static fn (SplFileInfo $item): bool => $item->getFilename() !== QS_WRITING_FOLDER
+        ),
         RecursiveIteratorIterator::SELF_FIRST
     );
     

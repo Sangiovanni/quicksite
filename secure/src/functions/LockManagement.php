@@ -9,6 +9,10 @@
  * The lock files stand in <secure>/tmp/, one of the data folders: on a Linux
  * server the account PHP runs as writes nowhere else in the installation, the
  * folder it stands in included.
+ *
+ * A build's stands there, and the lock of each project (projectLock.php), which
+ * takes its file's name from here and nothing else: it is waited for, and a file
+ * somebody may wait on is not removed as releaseLock() removes one.
  */
 
 /**

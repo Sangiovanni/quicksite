@@ -32,7 +32,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/previewHosts.php';
-require_once __DIR__ . '/jsonIo.php'; // qs_json_write
+require_once __DIR__ . '/jsonIo.php'; // qs_json_file_bytes
 
 /** Where they are kept, from the secure folder. */
 const QS_PASS_FOLDER = 'tmp/preview-passes';
@@ -107,7 +107,8 @@ function qs_pass_person(string $userId): string
 function qs_pass_write(string $folder, string $name, #[\SensitiveParameter] array $holds): bool
 {
     $written = $folder . '/w-' . bin2hex(random_bytes(16));
-    if (qs_json_write($written, $holds, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) && @rename($written, $folder . '/' . $name)) {
+    $bytes = qs_json_file_bytes($holds, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($bytes !== null && @file_put_contents($written, $bytes) === strlen($bytes) && @rename($written, $folder . '/' . $name)) {
         return true;
     }
     @unlink($written);

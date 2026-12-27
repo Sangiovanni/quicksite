@@ -19,7 +19,7 @@
  *
  * Writes the project's own data/oauth-secrets.json and nothing else: the providers belong to the
  * installation (a file its operator edits, which no command writes), the keys to the project. The file is
- * read, changed and written under its lock (qs_oauth_keys_change()), so two people who save at once lose
+ * read, changed and written while the project is held (qs_oauth_keys_change()), so two people who save at once lose
  * nothing. The answer never contains the secret, only whether one is stored.
  *
  * The secret must come in the request body: a value in the address would be written to the web
@@ -87,7 +87,7 @@ function __command_setOAuthCredentials(#[\SensitiveParameter] array $params = []
             'hint' => 'A string of at most ' . QS_OAUTH_CLIENT_SECRET_MAX . ' printable ASCII characters, with no space.'];
     }
 
-    // With no secret sent, the one the file holds is kept: whether it holds one is asked under the lock.
+    // With no secret sent, the one the file holds is kept: whether it holds one is asked as it is changed.
     $why = qs_oauth_keys_change(static function (#[\SensitiveParameter] array $keys) use ($provider, $set, $clientId, $secretGiven, $secret, &$errors): ?array {
         $stored = $keys[$provider][$set]['client_secret'] ?? null;
         if (!$secretGiven && $stored === null) {

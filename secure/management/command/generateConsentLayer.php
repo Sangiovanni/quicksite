@@ -113,12 +113,13 @@ $dir = dirname(consentBannerPath());
 if (!is_dir($dir)) {
     @mkdir($dir, 0755, true);
 }
-$wroteBanner = qs_json_write(consentBannerPath(), $banner, $jsonFlags, LOCK_EX, "\n");
+$wroteBanner = qs_json_write(consentBannerPath(), $banner, $jsonFlags, "\n");
 if (!qs_small_write_guard(consentPopupPath(), qs_json_size($popup, $jsonFlags, "\n"))) {
     qs_small_write_send_refusal();
 }
-$wrotePopup  = qs_json_write(consentPopupPath(),  $popup,  $jsonFlags, LOCK_EX, "\n");
+$wrotePopup  = qs_json_write(consentPopupPath(),  $popup,  $jsonFlags, "\n");
 if (!$wroteBanner || !$wrotePopup) {
+    qs_small_write_rollback(qs_small_write_journal());
     ApiResponse::create(500, 'server.operation_failed')
         ->withMessage('Failed to write the consent layer structure files')
         ->send();

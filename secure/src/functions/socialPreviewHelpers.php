@@ -443,7 +443,7 @@ function qs_social_description_unset(string $file, string $route): string
     if (!qs_small_write_guard($file, qs_json_size($data, $flags))) {
         return 'refused';
     }
-    return qs_json_write($file, $data, $flags, LOCK_EX) ? 'removed' : 'failed';
+    return qs_json_write($file, $data, $flags) ? 'removed' : 'failed';
 }
 
 /**
