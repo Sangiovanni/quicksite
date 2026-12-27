@@ -1378,6 +1378,16 @@
         "noHistory": "Aucune commande n'a encore été exécutée",
         "noHistoryFiltered": "Aucun historique de commandes trouvé pour les filtres sélectionnés.",
         "formerMember": "Un ancien membre",
+        "agent": {
+            "label": "Agent",
+            "id": "ID de l'agent",
+            "only": "N'afficher que ce que cet agent a fait",
+            "everybody": "Afficher à nouveau les commandes de tout le monde",
+            "refused": "Refusé",
+            "nothingKept": "Cet appel n'a pas abouti\u00a0: rien de ce que l'agent a envoyé n'est conservé.",
+            "lastShort": "dernier conservé de l'heure",
+            "lastOfHour": "Trop de refus en une heure\u00a0: celui-ci est le dernier conservé, et les suivants, jusqu'à la fin de cette heure, n'ont laissé aucune ligne."
+        },
         "filters": {
             "date": "Date",
             "command": "Commande",

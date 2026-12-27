@@ -49,6 +49,9 @@ class ApiResponse {
     // Logging callback - called before send
     private static $beforeSendCallback = null;
 
+    /** What the request's command cost the agent that sent it (costs()); null for every other. */
+    private static ?array $cost = null;
+
     /**
      * Open a response. The caller MUST follow with withMessage() — see the
      * class docblock for why there is no longer a default.
@@ -153,7 +156,24 @@ class ApiResponse {
         if ($status >= 400 || !empty($this->errors)) {
             $response['errors'] = $this->errors;
         }
+        if (self::$cost !== null) {
+            $response['cost'] = self::$cost;
+        }
         return $response;
+    }
+
+    /**
+     * Say what the command being run cost the agent that sent it: every answer
+     * from then on holds it as `cost`, beside data, whatever the command answers.
+     *
+     * The dispatcher's admission alone says it, once the command is counted
+     * (qs_write_rate_admit()), and for an agent alone: a person's answer, a read's
+     * and a refusal that was not counted never hold it.
+     *
+     * @param array{unit: string, spent: int, left: int|null, resets_in: int|null} $cost as qs_command_cost() answers it
+     */
+    public static function costs(array $cost): void {
+        self::$cost = $cost;
     }
 
     /**

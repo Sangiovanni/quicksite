@@ -51,7 +51,8 @@
  *     username is half of a credential, and whatever was typed into its field
  *     — sometimes a password — is to be treated as one.
  *   - **Nobody is named.** An entry says whose account it is about by its user id
- *     alone, never by a display name.
+ *     alone, never by a display name; and, when an agent called for that person,
+ *     which one by its id alone.
  *   - **A logging failure never breaks authentication.** Every path returns a
  *     bool and none throws. If the disk is full, the sign-in still succeeds or
  *     fails on its own merits.
@@ -122,6 +123,18 @@ function qs_security_source(): array {
 }
 
 /**
+ * The agent an event's line names beside its account: the one that calls for the person
+ * whose account it is, by its id. Nothing for a person's own request, for an event about
+ * somebody else than the caller, and where no request was asked about (a tool, a script).
+ *
+ * @return array{agent?: array{id: string}}
+ */
+function qs_security_actor_agent(?string $userId): array {
+    $agent = function_exists('qs_caller_agent') ? qs_caller_agent() : null;
+    return $agent === null || $userId !== qs_caller_id() ? [] : ['agent' => ['id' => $agent['id']]];
+}
+
+/**
  * Record one security event.
  *
  * @param string      $event  One of the QS_SEC_* names.
@@ -144,7 +157,7 @@ function qs_security_log(
             'event'     => $event,
             'actor'     => [
                 'user_id' => $userId,
-            ],
+            ] + qs_security_actor_agent($userId),
             'source'    => qs_security_source(),
             'detail'    => qs_log_redact_secrets($detail),
         ];

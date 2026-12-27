@@ -16,6 +16,7 @@
  *   - command: Filter by specific command name
  *   - status: Filter by result status (success, error)
  *   - user_id: Filter by who ran the command, by their user id (publisher.user_id, exact)
+ *   - agent: Filter by the agent that called for them, by its id (publisher.agent.id, exact)
  *   - page: Page number (default: 1)
  *   - limit: Entries per page (default: 100, max: 500)
  *   - dates_only: If true, only return list of available log dates
@@ -71,6 +72,7 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
         'command' => $params['command'] ?? null,
         'status' => $params['status'] ?? null,
         'user_id' => $params['user_id'] ?? null,
+        'agent' => $params['agent'] ?? null,
         'page' => $params['page'] ?? 1,
         'limit' => $params['limit'] ?? 100
     ];
@@ -80,7 +82,7 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
 
     // Validate date formats
     // A filter of another kind is refused: read as a text, it would match no entry and answer an empty history.
-    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id']);
+    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id', 'agent']);
     if ($refusal !== null) {
         return $refusal;
     }

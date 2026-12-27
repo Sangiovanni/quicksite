@@ -16,8 +16,10 @@
  *
  * WHAT GOES, under <secure>/cache/, and whose rule decides it:
  *   - rate/: an account's rate file and its lock, once every window in it is over
+ *     and no agent's count is kept there any more, 400 days after its last change
  *     (quota.php, qs_rate_file_ended()), under the lock the store's writer takes;
- *     a lock left without its file too. The writer checks, once it holds its
+ *     a lock left without its file too, and what a writer that was stopped left half
+ *     written beside one, under that same lock. The writer checks, once it holds its
  *     lock, that the lock is still the file at its path (qs_rate_store_mutate()).
  *   - resolver/<projectId>/: an entry past its expiry (resolverCache.php,
  *     qs_resolver_cache_entry_state()), under the entry's own lock, which its writer
@@ -79,7 +81,7 @@ if (($dir = cp_store($report, 'cache/rate')) !== null) {
                 if (!is_array($data)) {
                     return null;
                 }
-                return qs_rate_file_ended($data, $now) ? [true, 'its windows are over'] : [false, 'with a window still open'];
+                return qs_rate_file_ended($data, $now) ? [true, 'its windows are over'] : [false, 'with a window still open, or an agent\'s count'];
             }, true, true, $dryRun));
         } elseif (substr($name, -5) === '.lock' && qs_rate_store_file_is_ours(substr($name, 0, -5))) {
             $file = substr($path, 0, -5);
@@ -90,6 +92,10 @@ if (($dir = cp_store($report, 'cache/rate')) !== null) {
             $report->add(qs_tool_rel($path), qs_tool_remove_beside($file, $path,
                 static fn($content) => $content === null ? [true, 'a lock without its rate file'] : [false, 'whose rate file is back'],
                 false, false, $dryRun));
+        } elseif (($of = qs_rate_store_leftover_of($name)) !== null) {
+            $report->add(qs_tool_rel($path), qs_tool_remove_beside($path, $dir . DIRECTORY_SEPARATOR . $of . '.lock',
+                static fn($content) => $content === null ? [false, 'gone already'] : [true, 'left by a writer that was stopped'],
+                false, true, $dryRun));
         }
     }
 }

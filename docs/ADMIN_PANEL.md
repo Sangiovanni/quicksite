@@ -5107,13 +5107,17 @@ Each row is one command the project answered: when, which command, the HTTP meth
 
 "Who" is the name the person has today, with the user id on hover: the log keeps the id alone, and the name is read with the history. For an account that is gone it says *A former member*. The detail view shows the two separately, since a name can change, or go with its account, and a user id cannot.
 
+**When an agent called for that person** ([ARCHITECTURE.md](ARCHITECTURE.md) §3), its name stands under theirs, as it was at the call, whether or not the agent has ended since; the detail view gives its id too. A click on that name shows that agent's lines alone: **Agent** then stands among the filters with the name, and its ×, or **Reset**, brings everybody's back. What an agent was refused has a line as well, whatever the reason, marked **Refused** where a person's says *Error*; its details say that nothing of what was sent is kept, in the place of the request body. While no line names an agent, nothing on the page speaks of one.
+
+Refused lines have a bound of two hundred an hour, a person's and each agent's counted apart (*Command history storage* in `COMMAND_API.md`): the one that takes the last place says so in its row, and its details say why the next ones are missing.
+
 Opening a row shows **Parameters**, then the request body, then the response — credential-shaped values, and a member command's note, already redacted server-side before they were ever written. Parameters come first because for much of the command surface they *are* the request: `getStructure/page/home` and `getRoutes?verbose=1` carry no body at all, and a record for one of those would otherwise show an empty body and nothing else. The section is omitted entirely for a command that took no parameters. The details open in the panel's one modal (§5.1): their body takes the focus, so the keyboard scrolls it, and their ×, Escape or a click beside them closes them, the focus going back to the row's button.
 
 Filters narrow by date, by command name (substring), and by success or failure. The date defaults to today; clearing it widens to the last seven days. A longer range is asked of the command itself, which reads 366 days of history at a time at most (*Command history storage* in `COMMAND_API.md`).
 
 #### Export
 
-**Export CSV** downloads exactly what is on screen — the current filters and page, not a fresh unfiltered fetch — so the file matches the question you were asking. Columns: timestamp, command, method, user, user id, HTTP status, response code, duration, parameters, request body and response, the last three as JSON. The user is empty for an account that is gone, its id standing in its own column.
+**Export CSV** downloads exactly what is on screen — the current filters and page, not a fresh unfiltered fetch — so the file matches the question you were asking. Columns: timestamp, command, method, user, user id, HTTP status, response code, duration, parameters, request body and response, the last three as JSON. The user is empty for an account that is gone, its id standing in its own column. When a line on screen has one, a column more at the end for the agent, for its id, and for the refused line that is the last of its hour.
 
 The file is written to RFC 4180: every cell is quoted, internal quotes are doubled, and records end CRLF, so a request body containing commas, quotes or newlines still parses as one row. It carries a UTF-8 byte-order mark so spreadsheets open non-ASCII content correctly.
 

@@ -45,7 +45,7 @@ window.QUICKSITE_CONFIG.commandUrl = <?= qs_inline_script_json($router->url('com
 window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true' : 'false' ?>;
 </script>
 <?php // The words history.js reads, each part at its own path (QSPanelWords); `common` comes with the layout. ?>
-<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.columns', 'history.formerMember', 'history.detail', 'history.clear', 'history.pagination']) ?>
+<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.columns', 'history.formerMember', 'history.agent', 'history.detail', 'history.clear', 'history.pagination']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/history.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/history.js') ?>"></script>
 
 <!-- Filters -->
@@ -78,6 +78,21 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
                     <option value="success"><?= adminEscape(__admin('history.filters.success')) ?></option>
                     <option value="error"><?= adminEscape(__admin('history.filters.error')) ?></option>
                 </select>
+            </div>
+
+            <?php // Shown by history.js once an agent is picked by its name in a row; nothing speaks of one before. ?>
+            <div class="admin-filter-group" id="filter-agent" hidden>
+                <span class="admin-label"><?= adminEscape(__admin('history.agent.label')) ?></span>
+                <span class="admin-tag">
+                    <span class="history-agent" data-role="agent-name"></span>
+                    <button type="button" class="admin-link" id="clear-agent-filter"
+                            title="<?= adminAttr(__admin('history.agent.everybody')) ?>" aria-label="<?= adminAttr(__admin('history.agent.everybody')) ?>">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </span>
             </div>
 
             <div class="admin-filter-group admin-filter-group--actions">

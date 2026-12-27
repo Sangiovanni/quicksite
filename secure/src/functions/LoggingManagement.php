@@ -419,6 +419,10 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
  *                       publisher, by that id alone. A line never holds a name:
  *                       the history reads the one the person has when it is asked
  *                       for (getCommandHistory())
+ * @param array|null $agent The agent that called for them (qs_caller_agent()), null when
+ *                       a person did. Its id and its name are written, the name as it was
+ *                       at the call: it is no person's, and nobody has to be asked for it
+ *                       once the agent has ended. A person's line has no such member.
  */
 function createLogEntry(
     string $command,
@@ -429,7 +433,8 @@ function createLogEntry(
     string $responseCode,
     float $startTime,
     array $urlParams = [],
-    array $query = []
+    array $query = [],
+    ?array $agent = null
 ): array {
     $duration = round((microtime(true) - $startTime) * 1000, 2);
 
@@ -442,13 +447,31 @@ function createLogEntry(
         'body' => sanitizeLogBody($command, $body),
         'publisher' => [
             'user_id' => $userId !== '' ? $userId : null
-        ],
+        ] + ($agent === null ? [] : ['agent' => ['id' => $agent['id'], 'name' => $agent['name']]]),
         'result' => [
             'http_status' => $httpStatus,
             'code' => $responseCode
         ],
         'duration_ms' => $duration
     ];
+}
+
+/** The methods a refused line of an agent's may name. The method is what the request said, and a web server hands on any word. */
+const QS_LOG_REFUSED_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
+
+/**
+ * The entry of a command an agent was refused, or that did not succeed for it: the
+ * command, the method, the status, the code, the person and the agent, and nothing of
+ * what was sent. `params` and `body` are null, whatever they were: a program that is
+ * refused may send anything, and again.
+ *
+ * @param array $agent the agent that called (qs_caller_agent())
+ */
+function qs_log_refused_entry(string $command, string $method, string $userId, int $httpStatus, string $responseCode, float $startTime, array $agent): array {
+    $entry = createLogEntry($command, $method, [], $userId, $httpStatus, $responseCode, $startTime, [], [], $agent);
+    $entry['method'] = in_array($method, QS_LOG_REFUSED_METHODS, true) ? $method : null;
+    $entry['params'] = $entry['body'] = null;
+    return $entry;
 }
 
 /**
@@ -655,9 +678,24 @@ function qs_log_day_files(string $dir, string $kind, ?string $from = null, ?stri
 }
 
 /**
- * Log a command execution (main entry point)
+ * Log a command execution (main entry point).
+ *
+ * A PERSON'S LINES: each command that succeeded, and the refusal that says they may not
+ * run one (qs_authz_logged_codes()). They read any other refusal on their screen as it
+ * happens.
+ *
+ * AN AGENT'S LINES: each command that succeeded, as a person's; and each that did not,
+ * whatever the reason and whatever the command, since nobody reads an agent's refusals
+ * unless they are written. Of those a line holds nothing that was sent
+ * (qs_log_refused_entry()).
+ *
+ * REFUSED LINES HAVE A BOUND. A refusal counts in no window of the write rate, so a
+ * script may ask for ever: a person, and each of their agents, has so many lines an hour
+ * (qs_refused_line_place(), quota.php). The one that takes the last place says so,
+ * `last_of_hour`, and the following ones are not written.
  *
  * @param string $userId The caller's user id, '' for nobody
+ * @param array|null $agent The agent that called for them (qs_caller_agent()), or null
  */
 function logCommand(
     string $command,
@@ -669,13 +707,19 @@ function logCommand(
     float $startTime,
     ?string $project = null,
     array $urlParams = [],
-    array $query = []
+    array $query = [],
+    ?array $agent = null
 ): bool {
+    // Determine if this is a success response (2xx status codes)
+    $isSuccess = $httpStatus >= 200 && $httpStatus < 300;
+    $agentRefused = $agent !== null && !$isSuccess;
+
     // Skip logging for read-only GET commands that don't modify anything
     // We still log them if they're successful for audit trail
     
-    // Skip logging the getCommandHistory command itself to avoid recursion
-    if ($command === 'getCommandHistory') {
+    // Skip logging the getCommandHistory command itself to avoid recursion. One an
+    // agent is refused has read nothing, and is written.
+    if ($command === 'getCommandHistory' && !$agentRefused) {
         return true;
     }
 
@@ -683,16 +727,13 @@ function logCommand(
     // ⚠ Gated on the bucket, not on the name alone: if one of these ever became
     // project-scoped, its records would belong in a project's history — which a
     // person actually reads — and dropping them there would be a silent loss.
-    if (($project === null || $project === '')
+    if (($project === null || $project === '') && !$agentRefused
         && in_array($command, QS_LOG_SKIP_GLOBAL_COMMANDS, true)) {
         return true;
     }
 
-    // Determine if this is a success response (2xx status codes)
-    $isSuccess = $httpStatus >= 200 && $httpStatus < 300;
-
     // Successful commands, plus the refusal that says an authenticated caller
-    // was not allowed to run this on this project.
+    // was not allowed to run this on this project; and whatever an agent is refused.
     //
     // ⚠ THESE NAMES MUST BE THE CODES THE ENGINE ACTUALLY EMITS. This gate
     // previously listed `auth.invalid_token`, `auth.missing_token` and
@@ -706,16 +747,35 @@ function logCommand(
     // has no user and no project, so the command log has no bucket for it that
     // anyone can read. Those go to the security log instead (securityLog.php),
     // which is installation-wide and is where the operator looks for them.
-    $shouldLog = $isSuccess || in_array($responseCode, qs_authz_logged_codes(), true);
+    $shouldLog = $isSuccess || $agentRefused || in_array($responseCode, qs_authz_logged_codes(), true);
 
     if (!$shouldLog) {
         return true; // Not an error, just nothing to log
     }
-    
-    $entry = createLogEntry(
-        $command, $method, $body, $userId, $httpStatus, $responseCode, $startTime,
-        $urlParams, $query
-    );
+
+    // A refused line takes one of the hour's places, once there is a file for it to go
+    // to: a project that was asked by a name no project can have has none.
+    $place = 'write';
+    if (!$isSuccess) {
+        if (getLogFilePath(null, $project) === null) {
+            return false;
+        }
+        require_once __DIR__ . '/quota.php';
+        $place = qs_refused_line_place($userId, $agent['id'] ?? null);
+        if ($place === 'none') {
+            return true;
+        }
+    }
+
+    $entry = $agentRefused
+        ? qs_log_refused_entry($command, $method, $userId, $httpStatus, $responseCode, $startTime, $agent)
+        : createLogEntry(
+            $command, $method, $body, $userId, $httpStatus, $responseCode, $startTime,
+            $urlParams, $query, $agent
+        );
+    if ($place === 'last') {
+        $entry['last_of_hour'] = true;
+    }
     return writeLogEntry($entry, $project);
 }
 
@@ -752,10 +812,13 @@ function qs_log_history_days(array $filters, string $project): array {
  * Who ran each is answered as `{user_id, name}`: the line keeps the id alone, and
  * the user interface is asked once for the names the people of the page answered
  * have now (qs_person_names()), null for one whose account is gone. A name an older
- * line still holds is never answered.
+ * line still holds is never answered. A line an agent called for a person has one
+ * member more, `agent`, `{id, name}`: as the line holds it, whether or not the agent
+ * has ended, nothing being asked for it.
  *
  * @param array $filters start_date, end_date, command (part of its name), status
- *                       (success or error), user_id (exact), page, limit
+ *                       (success or error), user_id (exact), agent (its id, exact),
+ *                       page, limit
  * @param string $project The AUTHORIZED projectId (the caller has already passed
  *                        the `history` category check for it). Empty → no
  *                        history at all: there is no installation-wide view.
@@ -774,7 +837,8 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
     $command = (string) ($filters['command'] ?? '');
     $status = strtolower((string) ($filters['status'] ?? ''));
     $publisher = (string) ($filters['user_id'] ?? '');
-    $keep = static function (array $entry) use ($command, $status, $publisher): bool {
+    $agent = (string) ($filters['agent'] ?? '');
+    $keep = static function (array $entry) use ($command, $status, $publisher, $agent): bool {
         if ($command !== '' && stripos((string) ($entry['command'] ?? ''), $command) === false) {
             return false;
         }
@@ -786,6 +850,9 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
             }
         }
         if ($publisher !== '' && ($entry['publisher']['user_id'] ?? null) !== $publisher) {
+            return false;
+        }
+        if ($agent !== '' && ($entry['publisher']['agent']['id'] ?? null) !== $agent) {
             return false;
         }
         return true;
@@ -830,7 +897,8 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
     }, $logs);
     qs_person_names(array_filter($publishers, 'is_string'));
     foreach ($logs as $i => $entry) {
-        $logs[$i]['publisher'] = qs_person_ref($publishers[$i]);
+        $calledFor = $entry['publisher']['agent'] ?? null;
+        $logs[$i]['publisher'] = qs_person_ref($publishers[$i]) + (is_array($calledFor) ? ['agent' => $calledFor] : []);
     }
 
     return [

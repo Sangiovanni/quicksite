@@ -469,7 +469,10 @@ entry once it is past its use, but keeps its file. The prune removes, from each,
 what that cache ignores, by that cache's own rule:
 
 - `rate/`: an account's write-rate file (and its lock) once every window it counts is
-  over. A file whose window is still open stays;
+  over. A file whose window is still open stays; so does one that counts what an agent of
+  the account has changed, until 400 days after that agent's last change, since removing it
+  would give the agent its number of changes again. What a writer that was stopped left half
+  written beside such a file goes too;
 - `resolver/`: in each project's own folder, a data-resolver response expired for at
   least 30 days; and the whole folder of a project that no longer exists;
 - `space/`: a project's measured disk size past its expiry, and the measurement of a
@@ -515,7 +518,7 @@ QuickSite cache prune (dry run)
   would remove cache/space/old-site.json  (its project is gone)
   examined     7
   would remove 2 (355 B)
-  kept         5 (2 with a window still open; 3 not expired)
+  kept         5 (2 with a window still open, or an agent's count; 3 not expired)
 ```
 
 A file name in `rate/` is a hash of an account's id: the account itself is never

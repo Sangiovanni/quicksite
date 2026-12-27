@@ -1378,6 +1378,16 @@
         "noHistory": "No commands have been executed yet",
         "noHistoryFiltered": "No command history found for the selected filters.",
         "formerMember": "A former member",
+        "agent": {
+            "label": "Agent",
+            "id": "Agent ID",
+            "only": "Show only what this agent did",
+            "everybody": "Show everybody's commands again",
+            "refused": "Refused",
+            "nothingKept": "This call did not go through: nothing of what the agent sent is kept.",
+            "lastShort": "last one kept that hour",
+            "lastOfHour": "Too many refusals within an hour: this is the last one kept, and those that followed until the hour was over left no line."
+        },
         "filters": {
             "date": "Date",
             "command": "Command",

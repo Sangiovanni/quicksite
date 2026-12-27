@@ -89,7 +89,15 @@ interface UserRecognition
     /**
      * An agent, a program that calls for a person: its id; its name, 1 to 64 characters of a display name's shape; its budget, how much it may spend in all, an integer from 0, or null for no figure of its own.
      *
-     * The engine checks the budget's shape and keeps it with the caller.
+     * The implementation says the budget and the engine counts: what each of the
+     * agent's commands weighs, 1 for one that isn't a read, kept under the agent's id
+     * for as long as it is used, beside what its person's own rate counts. Reached, it
+     * is refused every change, and reads. So one raised, lowered or taken away is true
+     * at the next request, and an id that comes back finds what it had spent.
+     *
+     * The id and the name are written in the line of each command the agent sent, in
+     * the project's history, and stay there once it has ended; the security trail
+     * holds the id alone. So a new agent has a new id, never one that was used.
      */
     public const AGENT = [
         'type' => 'object',

@@ -1025,6 +1025,12 @@ input.admin-checkbox {
     min-width: 150px;
 }
 
+/* An agent's name, under its person's in a row and in the filter's box: a long one breaks, and never widens the row. */
+.history-agent {
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
 /* What Restore asks (the body of its confirm on the dashboard): the backup, the warning, the two choices. */
 .dashboard-restore {
     display: flex;

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/utilsManagement.php'; // qs_format_size
 require_once __DIR__ . '/spaceUsage.php';      // qs_project_space, qs_space_writes
 require_once __DIR__ . '/userInterface.php';
+require_once __DIR__ . '/jsonIo.php';          // qs_replace_file()
 
 /**
  * What a write is held to: how much disk the person charged for it may hold,
@@ -48,6 +49,8 @@ require_once __DIR__ . '/userInterface.php';
  *      passes: the limit is soft, and whoever sets it keeps a margin.
  *   3. A rate of commands per account (`write_rate`), checked by the management
  *      dispatcher before a command runs (429). Every command but a read counts.
+ *      What an agent sends counts there as its person's, and stops, before that, at
+ *      the number its person gave it (403), counted in the same change.
  *
  * Nothing caps how many pages, components or snippets an account makes: the file
  * caps and the storage already bound them. Every command that writes such a file
@@ -936,12 +939,22 @@ function qs_small_write_rollback(array $journal): void
 
 // ============================================================================
 // Rates — the upload rate and the write rate share ONE store and ONE window
-// rule. The store is a small file per account, under a lock with temp/rename
-// discipline, named by sha256 of the user id (the raw id never appears on disk):
+// rule. The store is a small file per account, under a lock, replaced whole,
+// named by sha256 of the user id (the raw id never appears on disk):
 // one account never waits on another's lock, and a person deleted takes theirs
 // with them (qs_person_gone()). Kept apart from the sign-in throttle (the user
 // interface's) because it is a resource control, not an auth one, and its knobs
 // live in quota.php.
+//
+// What one file holds, each member there once something was counted in it:
+//   write    {"<period>": {start, count}}   the write rate, a counter a window
+//   upload   {start, count}                 the upload rate
+//   refused  {start, count}                 the lines written of the person's own
+//                                           refused commands (qs_refused_line_place())
+//   agents   {"<key>": {spent, at, refused}}  what each agent of theirs weighed
+//            since it began, when its entry was last written, and its own refused
+//            lines (qs_rate_agent_entry()). An agent has no file of its own: one
+//            named by its id would outlive the person.
 //
 // A window OPENS at the account's first counted upload or command and lasts its
 // period; once it is over the allowance is whole again, and the next counted one
@@ -974,7 +987,8 @@ function qs_rate_store_read(string $userId): array
 /**
  * Change one account's rate file under its lock. $fn(array &$data): mixed; its
  * result is returned, or false when the store cannot be written — in which case
- * nothing is enforced rather than everything refused.
+ * nothing is enforced rather than everything refused, but for an agent held to a
+ * number (qs_write_rate_admit()).
  *
  * The operator's `cache-prune` removes a file whose windows are all over WITH its
  * lock, while it holds that lock (qs_rate_file_ended()). A writer that opened the
@@ -1020,18 +1034,13 @@ function qs_rate_store_mutate(string $userId, callable $fn)
         }
         $result = $fn($data);
 
-        $tmp = $path . '.tmp' . getmypid();
         // Encode checked separately from the write: `false . ''` writes an EMPTY
-        // file and file_put_contents returns 0, not false, so a check on the
-        // write alone lets a failed encode truncate the store. Integers only, so
-        // unreachable today — checked because a rate store that silently emptied
-        // itself would disable the limit without a trace.
+        // file, so a check on the write alone lets a failed encode truncate the
+        // store. Integers only, so unreachable today — checked because a rate store
+        // that silently emptied itself would disable the limit without a trace.
+        // Counters: not flushed to the disk, since a power cut costs a few of them.
         $json = json_encode($data);
-        if ($json === false || file_put_contents($tmp, $json) === false || !@rename($tmp, $path)) {
-            @unlink($tmp);
-            return false;
-        }
-        return $result;
+        return $json !== false && qs_replace_file($path, $json, null, false) ? $result : false;
     } finally {
         flock($lock, LOCK_UN);
         fclose($lock);
@@ -1107,19 +1116,40 @@ function qs_rate_store_file_is_ours(string $name): bool
 }
 
 /**
+ * The rate file a name in the store was being written for, by a writer that was stopped before it took its place; null for any other name.
+ *
+ * It is a leftover only to whoever holds that file's lock: until then its writer may still be at it.
+ */
+function qs_rate_store_leftover_of(string $name): ?string
+{
+    return preg_match('/^([0-9a-f]{64}\.json)\.(?:[0-9a-f]{16}\.tmp|tmp\d+)$/D', $name, $m) === 1 ? $m[1] : null;
+}
+
+/**
  * Whether the store ignores this rate file now, so the operator's `cache-prune`
  * may remove it with its lock: every counter in it is over by THE window rule
  * (qs_rate_window_state(); a counter in another form is no window), the upload
  * counter by the configured period, each write counter by its own, which is its
- * key. A file holding anything else, or a write counter under a key that is no
- * period, is not the store's to judge, and stays.
+ * key, the refused lines' by theirs. An agent's entry keeps the file, whatever its
+ * windows, until it is over itself (qs_rate_agent_ended()): what an agent has
+ * spent is no window, and taking it away would give the number again. A file
+ * holding anything else, or a write counter under a key that is no period, is not
+ * the store's to judge, and stays.
  */
 function qs_rate_file_ended(array $data, int $now): bool
 {
     foreach ($data as $key => $value) {
-        if ($key === 'upload') {
-            if (qs_rate_counter_open($value, qs_quota_config()['rate_period'], $now)) {
+        if ($key === 'upload' || $key === 'refused') {
+            if (qs_rate_counter_open($value, $key === 'upload' ? qs_quota_config()['rate_period'] : QS_REFUSED_LINES_PERIOD, $now)) {
                 return false;
+            }
+            continue;
+        }
+        if ($key === 'agents' && is_array($value)) {
+            foreach ($value as $entry) {
+                if (!qs_rate_agent_ended($entry, $now)) {
+                    return false;
+                }
             }
             continue;
         }
@@ -1170,6 +1200,93 @@ function qs_rate_window_state(?array $counter, int $max, int $period, int $now):
         'resets_at' => $start + $period,
         'start'     => $start,
     ];
+}
+
+/** The seconds an agent's entry is kept after it was last written: a session that long unused is over, whatever its implementation counts by. */
+const QS_RATE_AGENT_KEPT = 400 * 86400;
+
+/** The name an agent's entry stands under, in its person's rate file: 16 characters of its id's hash. Ids never sit there in clear. */
+function qs_rate_agent_key(string $agentId): string
+{
+    return substr(hash('sha256', $agentId), 0, 16);
+}
+
+/**
+ * An agent's entry in its person's rate data: what its commands weighed since it began, and the counter of its refused lines, null before the first.
+ *
+ * @return array{spent: int, refused: array|null}
+ */
+function qs_rate_agent_entry(array $data, string $agentId): array
+{
+    $entry = $data['agents'][qs_rate_agent_key($agentId)] ?? null;
+    return [
+        'spent'   => is_int($entry['spent'] ?? null) ? $entry['spent'] : 0,
+        'refused' => is_array($entry['refused'] ?? null) ? $entry['refused'] : null,
+    ];
+}
+
+/**
+ * Writes an agent's entry in its person's rate data, dated now, and drops the ones that are over: a person's file never gathers every agent they ever had.
+ *
+ * @param array{spent: int, refused: array|null} $entry as qs_rate_agent_entry() answers it
+ */
+function qs_rate_agent_write(array &$data, string $agentId, array $entry, int $now): void
+{
+    $agents = array_filter(is_array($data['agents'] ?? null) ? $data['agents'] : [],
+        static fn($one) => !qs_rate_agent_ended($one, $now));
+    $agents[qs_rate_agent_key($agentId)] = ['spent' => $entry['spent'], 'at' => $now]
+        + ($entry['refused'] === null ? [] : ['refused' => $entry['refused']]);
+    $data['agents'] = $agents;
+}
+
+/** Whether an agent's entry is over: last written QS_RATE_AGENT_KEPT seconds ago or before. One in another form is not the store's to judge, and is not. */
+function qs_rate_agent_ended($entry, int $now): bool
+{
+    return is_array($entry) && is_int($entry['at'] ?? null) && $now >= $entry['at'] + QS_RATE_AGENT_KEPT;
+}
+
+/** How many lines of refused commands the logs take for one caller in one window, and that window's seconds. */
+const QS_REFUSED_LINES_MAX = 200;
+const QS_REFUSED_LINES_PERIOD = 3600;
+
+/**
+ * Takes a place for the line of a refused command, asked just before it is written: `write`; `last`, for the line
+ * that takes the window's last place and has to say that the following ones are not written; or `none`, and no line is.
+ *
+ * A program can be refused for ever, and each line stays: so many a window
+ * (QS_REFUSED_LINES_MAX, QS_REFUSED_LINES_PERIOD), by THE window rule. A person's
+ * places are counted at the top of their rate file, an agent's in its own entry
+ * there, so that neither takes the other's; under that file's lock, so that two
+ * refused at once take two places. Nothing else moves: a refused command spends
+ * nothing of a window, nor of an agent's number.
+ *
+ * It is asked with the two ids the line will hold, and once a line. Nobody ('')
+ * has no count, and a store that cannot be written counts nothing: `write`.
+ *
+ * @param string|null $agentId the agent's id, or null when a person calls
+ */
+function qs_refused_line_place(string $userId, ?string $agentId): string
+{
+    if ($userId === '') {
+        return 'write';
+    }
+    $place = qs_rate_store_mutate($userId, static function (array &$data) use ($agentId): string {
+        $now     = time();
+        $entry   = $agentId === null ? null : qs_rate_agent_entry($data, $agentId);
+        $counter = $entry === null ? (is_array($data['refused'] ?? null) ? $data['refused'] : null) : $entry['refused'];
+        $state   = qs_rate_window_state($counter, QS_REFUSED_LINES_MAX, QS_REFUSED_LINES_PERIOD, $now);
+        if ($state['remaining'] <= 0) {
+            return 'none';
+        }
+        $counter = ['start' => $state['start'], 'count' => $state['used'] + 1];
+        if ($entry === null) {
+            $data['refused'] = $counter;
+        } else {
+            qs_rate_agent_write($data, $agentId, ['refused' => $counter] + $entry, $now);
+        }
+        return $state['remaining'] === 1 ? 'last' : 'write';
+    });
+    return is_string($place) ? $place : 'write';
 }
 
 /**
@@ -1318,6 +1435,17 @@ function qs_write_rate_counts(string $command): bool
 }
 
 /**
+ * What a command weighs, and the one place that says it: 1 for each the write rate counts, 0 for a read.
+ *
+ * An account's windows and an agent's number are both counted by it, in one
+ * unit, so that what is left of the one can be told from what is left of the other.
+ */
+function qs_command_weight(string $command): int
+{
+    return qs_write_rate_counts($command) ? 1 : 0;
+}
+
+/**
  * Where each window of the write rate stands for one account — read only.
  * $data and $now let the admission compute it inside the store's lock.
  *
@@ -1366,42 +1494,101 @@ function qs_write_rate_panel(string $userId): array
 }
 
 /**
- * Admit one command against the caller's write rate. The management dispatcher
- * runs it once the caller is authenticated and allowed the command, before the
- * command runs:
+ * How an agent stands against the number its person gave it: that number, what its commands weighed since it began, and what is left; no number, and nothing said to be left, when it has none. Read only: asking spends nothing.
  *
- *   - a read, an install with no window, or a caller with no id: null, nothing
- *     counted, no header;
- *   - every window has room: the command is counted in each (whatever it then
- *     answers), the RateLimit headers say what is left, null;
+ * What was spent is counted whether there is a number or not, and is never taken
+ * down: a number given later, raised or lowered finds the true total.
+ *
+ * @param array{id: string, name: string, budget: int|null} $agent as qs_caller_agent() answers it
+ * @param array|null $data its person's rate data, or null to read them
+ * @return array{budget: int|null, spent: int, left: int|null}
+ */
+function qs_agent_pace(string $userId, array $agent, ?array $data = null): array
+{
+    $spent = qs_rate_agent_entry($data ?? qs_rate_store_read($userId), $agent['id'])['spent'];
+    return [
+        'budget' => $agent['budget'],
+        'spent'  => $spent,
+        'left'   => $agent['budget'] === null ? null : max(0, $agent['budget'] - $spent),
+    ];
+}
+
+/**
+ * Admit one command against the caller's write rate, and an agent's against the
+ * number its person gave it. The management dispatcher runs it once the caller is
+ * authenticated and allowed the command, before the command runs:
+ *
+ *   - a read, or a caller with no id: null, nothing counted, no header. So is any
+ *     command of a person's on an install with no window;
+ *   - there is room: the command is counted in every window, and in the agent's
+ *     entry when one calls (whatever it then answers), the RateLimit headers say
+ *     what is left, null. An agent's answer says what it cost too (ApiResponse);
+ *   - an agent has reached its number: nothing counted, the headers, and the 403,
+ *     which no wait lifts, so it says none, whatever the windows hold;
  *   - a window is full: nothing counted, the headers, Retry-After, and the 429
  *     naming the window that frees last.
  *
- * A store that cannot be written enforces nothing rather than refusing everything.
+ * The windows and the agent's entry are one change under one lock: a command
+ * refused by either counts in neither, and commands sent at once never pass
+ * either. Both are counted by what the command weighs (qs_command_weight()).
+ *
+ * A store that cannot be written enforces nothing rather than refusing everything,
+ * but for an agent held to a number: its change is refused (500), or a full disk
+ * would lift the number, and PHP's error log names the folder.
+ *
+ * @param array{id: string, name: string, budget: int|null}|null $agent as qs_caller_agent() answers it, null when a person calls
  */
-function qs_write_rate_admit(string $userId, string $command): ?ApiResponse
+function qs_write_rate_admit(string $userId, string $command, ?array $agent): ?ApiResponse
 {
-    if (qs_quota_config()['write_rate'] === [] || $userId === '' || !qs_write_rate_counts($command)) {
+    $weight = qs_command_weight($command);
+    if ($weight === 0 || $userId === '' || ($agent === null && qs_quota_config()['write_rate'] === [])) {
         return null;
     }
-    $result = qs_rate_store_mutate($userId, static function (array &$data) {
+    $result = qs_rate_store_mutate($userId, static function (array &$data) use ($agent, $weight): array {
         $now    = time();
         $status = qs_write_rate_status('', $data, $now);
-        $full   = array_values(array_filter($status, static fn($s) => $s['remaining'] <= 0));
-        if ($full !== []) {
-            return ['refused' => true, 'status' => $status, 'full' => $full];
+        $pace   = $agent === null ? null : qs_agent_pace('', $agent, $data);
+        $spent  = $pace !== null && $pace['left'] !== null && $pace['left'] < $weight;
+        $full   = array_values(array_filter($status, static fn($s) => $s['remaining'] < $weight));
+        if ($spent || $full !== []) {
+            return ['status' => $status, 'pace' => $pace, 'spent' => $spent, 'full' => $full];
         }
         foreach ($status as $s) {
-            $data['write'][(string)$s['period_seconds']] = ['start' => $s['start'], 'count' => $s['used'] + 1];
+            $data['write'][(string)$s['period_seconds']] = ['start' => $s['start'], 'count' => $s['used'] + $weight];
         }
-        return ['refused' => false, 'status' => qs_write_rate_status('', $data, $now)];
+        if ($agent !== null) {
+            $entry = qs_rate_agent_entry($data, $agent['id']);
+            qs_rate_agent_write($data, $agent['id'], ['spent' => $entry['spent'] + $weight] + $entry, $now);
+        }
+        return ['status' => qs_write_rate_status('', $data, $now), 'pace' => $agent === null ? null : qs_agent_pace('', $agent, $data),
+            'spent' => false, 'full' => []];
     });
+    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
     if (!is_array($result)) {
-        return null;
+        // Nothing was counted. With a number that is a refusal, and of 0 the usual one: there is nothing to count.
+        if (($agent['budget'] ?? null) === null) {
+            return null;
+        }
+        if ($agent['budget'] > 0) {
+            require_once __DIR__ . '/dataFolders.php';
+            qs_data_folder_note('cache/rate');
+            return ApiResponse::create(500, 'quota.agent_not_counted')
+                ->withMessage('This change could not be counted against the number you were given, so it was not made: nothing was changed. '
+                    . 'Tell the person you work for if it happens again.');
+        }
+        $result = ['status' => [], 'pace' => qs_agent_pace($userId, $agent), 'spent' => true, 'full' => []];
     }
 
-    qs_write_rate_send_headers($result['status']);
-    if (!$result['refused']) {
+    qs_write_rate_send_headers($result['status'], $result['pace']);
+    if ($result['spent']) {
+        return ApiResponse::create(403, 'quota.agent_budget_reached')
+            ->withMessage(qs_agent_budget_message($result['pace']))
+            ->withData($result['pace']);
+    }
+    if ($result['full'] === []) {
+        if ($agent !== null) {
+            ApiResponse::costs(qs_command_cost($weight, $result['status'], $result['pace']));
+        }
         return null;
     }
 
@@ -1411,7 +1598,6 @@ function qs_write_rate_admit(string $userId, string $command): ?ApiResponse
     if (!headers_sent()) {
         header('Retry-After: ' . $binding['reset']);
     }
-    require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
     return ApiResponse::create(429, 'quota.rate_limited')
         ->withMessage(qs_write_rate_message($binding))
         ->withData([
@@ -1423,18 +1609,60 @@ function qs_write_rate_admit(string $userId, string $command): ?ApiResponse
 }
 
 /**
+ * What a counted command cost an agent, for the `cost` of its answer (ApiResponse::costs()): the unit, what this one weighed, what it may still spend, and when more comes.
+ *
+ * `left` is the least of what its number leaves and what its person's windows
+ * leave. `resets_in` is null while its number is the lesser, since no wait gives
+ * more of it; else the seconds before the window that holds it is whole again.
+ *
+ * @param list<array{remaining: int, reset: int}> $status the windows, this command counted
+ * @param array{left: int|null} $pace the agent's standing, this command counted
+ * @return array{unit: string, spent: int, left: int|null, resets_in: int|null}
+ */
+function qs_command_cost(int $weight, array $status, array $pace): array
+{
+    // The window with the least left, and of two alike the one that frees last.
+    usort($status, static fn($a, $b) => [$a['remaining'], $b['reset']] <=> [$b['remaining'], $a['reset']]);
+    $window = $status[0] ?? null;
+    if ($window !== null && $pace['left'] !== null && $pace['left'] <= $window['remaining']) {
+        $window = null;
+    }
+    return [
+        'unit'      => 'change',
+        'spent'     => $weight,
+        'left'      => $window === null ? $pace['left'] : $window['remaining'],
+        'resets_in' => $window === null ? null : $window['reset'],
+    ];
+}
+
+/** What an agent is told once its number is reached: to stop changing, and whom to ask. @param array{budget: int|null, spent: int} $pace */
+function qs_agent_budget_message(array $pace): string
+{
+    $count = static fn(int $n): string => number_format($n) . ($n === 1 ? ' change' : ' changes');
+    return ($pace['budget'] === 0
+            ? 'You were given no change to make, so this one was not made: nothing was changed.'
+            : 'You were given ' . $count((int)$pace['budget']) . ' to make and have made ' . number_format($pace['spent']) . ', so this one was not made: nothing was changed.')
+        . ' Stop changing, and tell the person you work for: they alone can raise the number, and waiting does not. You may go on reading.';
+}
+
+/**
  * The allowance on a counted command's answer, in the two fields of the IETF
  * RateLimit header draft: `RateLimit-Policy` names each window ("3600";q=1000;
  * w=3600) and `RateLimit` says what is left of it and in how many seconds it
- * frees ("3600";r=937;t=1380). A window is named by its period.
+ * frees ("3600";r=937;t=1380). A window is named by its period. An agent held to
+ * a number reads it first, under the name "agent", with no period and no time
+ * ("agent";q=100, then "agent";r=63): it never frees by itself.
+ *
+ * @param array{budget: int|null, left: int|null}|null $pace the standing of the agent that calls, null when a person does
  */
-function qs_write_rate_send_headers(array $status): void
+function qs_write_rate_send_headers(array $status, ?array $pace = null): void
 {
-    if ($status === [] || headers_sent()) {
+    $numbered = $pace !== null && $pace['budget'] !== null;
+    if (($status === [] && !$numbered) || headers_sent()) {
         return;
     }
-    $policy = [];
-    $left   = [];
+    $policy = $numbered ? ['"agent";q=' . $pace['budget']] : [];
+    $left   = $numbered ? ['"agent";r=' . $pace['left']] : [];
     foreach ($status as $s) {
         $name     = '"' . $s['period_seconds'] . '"';
         $policy[] = $name . ';q=' . $s['max_commands'] . ';w=' . $s['period_seconds'];

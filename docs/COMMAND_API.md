@@ -118,7 +118,7 @@ Then the user interface is asked who calls and what it offers this request. An a
 |---|---|---|
 | `whoAmI` (GET) | none | `200 account.recognized`, `data: {user_id, display_name, ends_in}` (`ends_in`: the seconds left before the caller stops being recognized), and `agent: {id, name}` when an agent calls for them; `401 access.not_recognized` for nobody |
 | `accountOptions` (GET) | none | `200 account.options`, what the implementation offers this request: `operations` (the names it answers), `first_run` (whether the first account waits), `sign_in_elsewhere` and `account_elsewhere` (an address, or `null`), `login_chosen` (whether a person chooses their username) |
-| `allowance` (GET) | none | `200 account.allowance`, `data: {storage: {total, used}, credits}`: `total`, how many bytes the caller may keep, or `null` for no limit; `used`, what counts against it, a list of `{label, amount}`, this installation's own entry first, then what other apps hold of the same total. `storage` is `null` while the implementation keeps no storage, and `credits` is always `null`; `401 access.not_recognized` for nobody |
+| `allowance` (GET) | none | `200 account.allowance`, `data: {storage: {total, used}, credits}`: `total`, how many bytes the caller may keep, or `null` for no limit; `used`, what counts against it, a list of `{label, amount}`, this installation's own entry first, then what other apps hold of the same total. `storage` is `null` while the implementation keeps no storage, and `credits` is always `null`. To an agent, `agent: {budget, spent, left}` too: how many changes its person gave it, how many it has made, how many are left (*An agent's number of changes*). Asking spends nothing; `401 access.not_recognized` for nobody |
 | `selectProject` | `project` | `200 account.project_selected`; `403 account.project_not_yours` for a project not among the caller's, the same answer whether it exists or not; `401 access.not_recognized` for nobody |
 | `starProject` | `project`, `starred` (true or false) | `200 account.star_saved`, with the caller's `stars`; otherwise as `selectProject`; `404 account.unknown` to a person and to nobody alike while the implementation keeps no stars |
 | `setPreference` | `name`, `value` | `200 account.preference_saved`, with the `name` and the `value` kept and the caller's `preferences`, every one they chose then, a list of `{name, value}`; `400 request.invalid_parameters` for a name the engine does not declare or a value that name does not take; `401 access.not_recognized` for nobody; `404 account.unknown` to a person and to nobody alike while the implementation keeps no preferences |
@@ -165,7 +165,7 @@ The password's refusals: `400 account.password_too_short` (`data.min_length`), `
 - **A session has two limits**, each a setting: a day without a request (`session_idle_minutes`, 1440) and thirty days from its sign-in (`session_lifetime_hours`, 720), however active the person is. There is no "remember me": a session survives a browser restart within those limits. A request writes the session's last use, and sends the cookie again, at most once a minute.
 - **Only a sign-in makes a session.** A cookie that names no session, or a session past a limit, of an account that is gone, or ended by signing out everywhere, is nobody, and the answer clears the cookie. A disabled account's sessions are refused while it is disabled and go on once it is active again.
 - **A password change** keeps the session that asked under a new id (the answer sends its cookie again) and ends every other session of the account. **Signing out everywhere** ends every session of the account, this one included.
-- **Deleting an account** asks the password and the username typed, and is refused while the account owns a project. The answer lists them, `owned_projects`, and tells two kinds apart. `deletable_projects`, each with how many people wait in it, are those nobody else is in: they may go with the account. `blocking_projects`, each with a `reason`, are to be settled first, one by one: other people are in it (`members`), so they are removed, or one of them is made the owner with `transferOwnership`; or the caller may not run `deleteProject` there (`not_allowed`). Once nothing is left to settle, the same request with `delete_projects`, the ids of every deletable project, deletes them with the account. **That list proves what the person was shown and decides nothing**: the server makes its own again, and when it is another one (a project made since, somebody who came in, an id too many or missing) it answers `409 account.projects_changed` with the new lists, nothing deleted. None goes while the files of one are in use: `409 account.project_busy`, and those already set aside come back. Should something fail once some have gone, the account stays and `deleted_projects` names them. A project deleted so goes as `deleteProject` deletes it (*A project is deleted whole or not at all*), whoever was invited or asked to join is told, and an entry of `deleted_projects` names in `survived` what the disk would not let go. The account leaves every project it belongs to, with any invitation addressed to it and any join request it filed or one filed for it, and, once it is deleted, every other account's list of the people it works with, its own list going too, and what is kept of it outside every project: its own snippets, what opens its previews, and the count of what it sent lately. The history's lines and the security trail's stay, with its user id; the files of its other sessions and its place in the search's count hold nothing that opens anything, and go with their own sweep. References to it *inside other people's* pending entries (who invited or sponsored whom) are kept, so a third party never loses an invitation, and render with a `null` name. There is no way to delete someone else's account: authorization in QuickSite is per project, so the way to part with a person is `removeMember`, project by project.
+- **Deleting an account** asks the password and the username typed, and is refused while the account owns a project. The answer lists them, `owned_projects`, and tells two kinds apart. `deletable_projects`, each with how many people wait in it, are those nobody else is in: they may go with the account. `blocking_projects`, each with a `reason`, are to be settled first, one by one: other people are in it (`members`), so they are removed, or one of them is made the owner with `transferOwnership`; or the caller may not run `deleteProject` there (`not_allowed`). Once nothing is left to settle, the same request with `delete_projects`, the ids of every deletable project, deletes them with the account. **That list proves what the person was shown and decides nothing**: the server makes its own again, and when it is another one (a project made since, somebody who came in, an id too many or missing) it answers `409 account.projects_changed` with the new lists, nothing deleted. None goes while the files of one are in use: `409 account.project_busy`, and those already set aside come back. Should something fail once some have gone, the account stays and `deleted_projects` names them. A project deleted so goes as `deleteProject` deletes it (*A project is deleted whole or not at all*), whoever was invited or asked to join is told, and an entry of `deleted_projects` names in `survived` what the disk would not let go. The account leaves every project it belongs to, with any invitation addressed to it and any join request it filed or one filed for it, and, once it is deleted, every other account's list of the people it works with, its own list going too, and what is kept of it outside every project: its own snippets, what opens its previews, and the count of what it sent lately. The history's lines and the security trail's stay, with its user id, and with the agents that called for it (*Command history storage*); the files of its other sessions and its place in the search's count hold nothing that opens anything, and go with their own sweep. References to it *inside other people's* pending entries (who invited or sponsored whom) are kept, so a third party never loses an invitation, and render with a `null` name. There is no way to delete someone else's account: authorization in QuickSite is per project, so the way to part with a person is `removeMember`, project by project.
 - **Attempts are limited**, each counted before its password is checked, so simultaneous attempts get no more than what is left: per username, 5 free, then a wait of 30 seconds doubling up to an hour, a success clearing it; and per address, `sign_in_failures_per_address` (20) failed attempts in a window of `sign_in_window_minutes` (15), whatever usernames they name, after which every attempt from that address is refused until the window ends (a success gives back its own attempt alone). A password change, a deletion and the first run count on the same limit. An IPv6 address counts by its first 64 bits. The address is the connection's own: behind a reverse proxy the server restores the visitor's address (nginx `real_ip`, Apache `mod_remoteip`), or `sign_in_failures_per_address` is set to 0. Registering is limited too: `register_per_address_per_minute` (3) attempts a minute per address, `register_per_hour` (1000) accounts an hour in all, and `max_accounts` (0, no limit) accounts in all. While the store of either limit cannot be read or written, each attempt waits 2 seconds and goes on.
 - **Finding somebody** (`findPeople`) is how whoever invites or proposes a person gets their `user_id`, unless the person gives it: it searches a whole display name, never a part of one. It is offered while the `find_people` setting is on. Each person may make `find_people_limit` (30) searches in a window of `find_people_window_minutes` (60) opened by their first; every search counts, one that finds nobody included, but for a name that cannot be one, refused before it counts. Past the limit a search answers `429 account.throttled`, with the seconds left. While the store of this limit cannot be used, each search waits 2 seconds and goes on.
 - **The people one works with** (`listContacts`, `addContact`, `removeContact`) are a list of the caller's own, which the panel keeps for them as they invite or propose somebody. What it can and cannot tell is under *What is deliberately not a command*.
@@ -194,11 +194,12 @@ JSON command responses use one envelope for successes and refusals. Some success
 | `message` | string | Human-readable summary, always written by the command itself — there is no per-code default, so the text describes what actually happened rather than what the code generally means. A refusal for a missing parameter names the parameter. In English: a command does not translate it (the panel's own endpoint answers in the panel's language). |
 | `data` | object (optional) | Command-specific payload. Omitted when there is nothing to report, including on a fatal error. |
 | `errors` | array | Every refusal carries this list, empty when there is nothing to add to the message. Each entry is an object: `field` names the parameter it is about (an entry about a file, a language or a translation key can name it in `file`, `language` or `path` instead), and `reason` says why; where it is absent, the entry's other members do (`value` with `expected` or `allowed`, a length with its limit, a `suggestion`). A refusal the user interface gives itself, at the account door or to a member command (*Project members*), gives each entry `field`, `code` and `message`. A command that did only part of its work lists what failed the same way. A success with nothing to list omits this field. |
+| `cost` | object (optional) | For an agent that calls for a person, on a command that was counted: what it cost and what is left (*An agent's number of changes*). A person's answers never hold it, nor does a read's. |
 
 A refusal carries its payload under `data` like any other response: a command's
 `401 auth.unauthorized` puts its next-step advice in `data.hint` (advisory text for a human — never branch on
 it), and the `403 auth.forbidden` a permission check raises names the refused
-command in `data.command`. There are no envelope fields outside the five above, except in the one answer written outside the envelope's builder: a fatal error on a development install carries `debug`.
+command in `data.command`. There are no envelope fields outside the six above, except in the one answer written outside the envelope's builder: a fatal error on a development install carries `debug`.
 
 There is **no separate error envelope**. A failed call uses the same `status` / `code` / `message` triple with a non-2xx status and an error code, and carries `data` only when it has something useful to say — a `404` for an unknown command, for instance, echoes back the name that was requested. This keeps clients simple: parse once, branch on `status` or `code`.
 
@@ -483,7 +484,7 @@ While the owner is **already over** the storage ceiling, a write whose files gro
 
 ### The write rate
 
-Every command but a read counts against the caller's windows — per account, never per project, so one account never spends another's. The reads are every command of the `content.read` and `config.read` categories, and `listBackups`, `downloadExport`, `downloadBuild`, `getCommandHistory`, `listMembers`, `getProjectRoster`, `listProjects`, `getLanguageList`, `listSiteTemplates`, `listMyMemberships`, `listMyInvitations` and `listMyProposals`; a new command counts until it is declared a read. A command is counted when the dispatcher admits it — after authentication and the permission check, before the command runs — whatever it then answers; a refused request is not counted. The one public command, `help`, is answered before authentication, so it never counts.
+Every command but a read counts against the caller's windows — per account, never per project, so one account never spends another's. The reads are every command of the `content.read` and `config.read` categories, and `listBackups`, `downloadExport`, `downloadBuild`, `getCommandHistory`, `listMembers`, `getProjectRoster`, `listProjects`, `getLanguageList`, `listSiteTemplates`, `listMyMemberships`, `listMyInvitations` and `listMyProposals`; a new command counts until it is declared a read. A command is counted when the dispatcher admits it — after authentication and the permission check, before the command runs — whatever it then answers; a refused request is not counted. The one public command, `help`, is answered before authentication, so it never counts. What an agent sends for a person counts in that person's windows, and against a number of its own (*An agent's number of changes*, below).
 
 `write_rate` is a list of windows, as many as the operator wants, each `{max_commands, period_seconds}`; they all apply, each opening at the account's first counted command, and with none the rate is off. A counted command's answer says what is left of each window, in the two headers of the IETF RateLimit draft — a window is named by its period:
 
@@ -516,6 +517,39 @@ Retry-After: 1380
 With several windows, the one named is the one that frees last. `write_rate.wait_seconds` is not a limit: it is how long the admin panel's batch runner waits for a window to free before it stops a run.
 
 Copy `<secure>/management/config/quota.php.example` to `quota.php` to set the numbers. Every value is an integer; the example documents each default and how to turn each limit off. The storage ceiling alone is set elsewhere: with the shipped implementation of the user interface, `storage_bytes` in `<secure>/user/settings/accounts.php`, a number of bytes, 0 for no limit, documented in `<secure>/user-examples/settings/accounts.php.example`. That file is held to a stricter rule: a wrong value in it stops every request, and PHP's error log names the key. Setup's item 7 writes the storage ceiling and the upload rate, each in its own file. A `max_total_bytes` in `quota.php` limits nobody: while it is there and not 0, PHP's error log says so and names `storage_bytes`.
+
+### An agent's number of changes
+
+An agent that calls for a person ([ARCHITECTURE.md](ARCHITECTURE.md) §3) spends that person's windows, as whatever they send does, and stops at a number of its own when they gave it one: how many changes it may make in all, not in an hour. The number comes with the agent, from the user interface, at each request; the engine counts. A command the write rate counts weighs one change and a read weighs none, and an agent's changes are counted even where the installation has no window.
+
+**The answer to a counted command says what it cost,** whatever the command then answers, in a member of its own beside `data`:
+
+```json
+"cost": { "unit": "change", "spent": 1, "left": 63, "resets_in": null }
+```
+
+`spent` is what this command weighed. `left` is what the agent may still spend: the least of what its number leaves and what its person's windows leave, or `null` where there is neither: no limit, never zero. `resets_in` is `null` while the number is the lesser; where a window is, it is the seconds until that window frees. A read holds no `cost`, nor does a command refused before it was admitted. Nor does the `500` of a command that died, which was counted: an answer without `cost` doesn't say that nothing was spent, and `allowance` does say what was. The headers name the number too, before the windows, with no length and no time, since it never frees by itself:
+
+```
+RateLimit-Policy: "agent";q=100, "3600";q=1000;w=3600
+RateLimit: "agent";r=63, "3600";r=937;t=1380
+```
+
+Once the number is reached, every change is refused before it runs, and reads go on:
+
+```json
+{
+  "status": 403,
+  "code": "quota.agent_budget_reached",
+  "message": "You were given 100 changes to make and have made 100, so this one was not made: nothing was changed. Stop changing, and tell the person you work for: they alone can raise the number, and waiting does not. You may go on reading.",
+  "data": { "budget": 100, "spent": 100, "left": 0 },
+  "errors": []
+}
+```
+
+There is no `Retry-After`: waiting changes nothing, and nothing an agent can call raises its number. Its person does, and the next request counts by the new one. The windows and the number are one count: a change that either refuses is counted in neither, and changes sent at once never pass either. Where both are reached the answer is this `403`, not the `429`.
+
+What an agent has spent is kept under its id for 400 days after its last change, and the operator's `cache-prune` leaves it: a number raised, lowered or given again finds what was spent before. `GET /management/account/allowance` answers it the same three figures, and spends nothing. Where the server cannot write its count, an agent that has a number is refused the change, `500 quota.agent_not_counted`, nothing is changed, and PHP's error log names the folder; a person, and an agent with no number, go on uncounted.
 
 ## Reading installation help on a page
 
@@ -786,7 +820,9 @@ curl -b jar -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: applicat
 Every successful command is appended to the day's file (`getCommandHistory` itself
 excepted), and so is the one refusal that names an authenticated caller:
 `403 auth.forbidden`, which records that somebody who was signed in asked for
-something they may not run on this project. A command whose answer is a
+something they may not run on this project. An agent that calls for a person
+([ARCHITECTURE.md](ARCHITECTURE.md) §3) leaves a line for whatever it was refused
+(*An agent's refusals*, below). A command whose answer is a
 file rather than the JSON envelope (a download: `downloadExport`, `downloadBuild`,
 `exportProject` without `save`, `getSiteMap` answering as text) is recorded when
 the request ends, with its HTTP status and the code `operation.streamed`, the log's
@@ -796,10 +832,11 @@ command was asked for** — `params` beside `body`:
 
 | Field | Holds |
 |---|---|
-| `publisher` | Who ran the command: `{user_id}` and never a name. `getCommandHistory` answers it as `{user_id, name}`, the name being the one that person has as the history is read, `null` once their account is gone; its `user_id` filter keeps one person's commands (the whole id). |
+| `publisher` | Who ran the command: `{user_id}` and never a person's name. `getCommandHistory` answers it as `{user_id, name}`, the name being the one that person has as the history is read, `null` once their account is gone; its `user_id` filter keeps one person's commands (the whole id), their agents' included. **When an agent called for them, `agent` stands beside,** `{id, name}`, the name it had at the call: the line keeps both, so an agent that has ended is still named. The answer gives it as it is written, and the `agent` filter keeps one agent's commands (its whole id). A line without that member was the person's own. |
 | `result` | `http_status` and `code`: the answer's status and code, or `operation.streamed` for a download. |
 | `body` | The decoded JSON body or an asset upload’s form metadata, credential-shaped keys redacted, a command's secret parameters (*Secret parameters*) and a member command's note replaced whole, and an address a person types cut to its scheme, its server and its path. `null` when the command's body is never recorded (see *What is recorded, and what is stripped* below). |
 | `params` | The request's **non-body** arguments, or `null` when there are none. `params.url` is the ordered URL path segments (`getStructure/page/home` → `["page","home"]`); `params.query` is the query string, redacted the same way a body is. Commands like `getStructure` carry no body at all, so this is the only record of what they operated on. |
+| `last_of_hour` | `true` on the refused line that took the last of its hour's places (*Refused lines have a bound*, below). No other line has it. |
 
 ⚠ Redaction matches **key names**, so it covers `params.query` exactly as it covers
 a body. **URL path segments are positional and have no keys, so nothing can match
@@ -808,6 +845,25 @@ parameter on the surface is an identifier. What is typed there after the name of
 command that takes a secret, or of a member command, neither of which reads anything
 there, is recorded as sent, `[redacted]` for each part. A command on the body deny-list
 has its parameters suppressed as well as its body.
+
+**An agent's refusals are written, and hold nothing that was sent.** A person reads a
+refusal on their screen as it happens; an agent's is read by nobody unless it is
+written. So each command an agent asked for that did not succeed leaves a line, whatever
+the reason: a right it does not have, a project another change is holding
+(`409 project.being_changed`), a limit it has reached, a field that is wrong, a crash. The
+line holds the command, the method, the status and the code, the person and the agent.
+`params` and `body` are `null`, whatever was sent, and a `method` that is none of `GET`,
+`HEAD`, `POST`, `PUT`, `PATCH` and `DELETE` is `null` too. What is answered before the
+request is one of a command leaves no line, an agent's no more than anybody's: a command that
+does not exist, a body too large for the server or that cannot be read, a request from a page
+of another origin, a caller nobody recognizes, a project named by what no project can be.
+
+**Refused lines have a bound: two hundred an hour** for a person's own, and two hundred for
+each of their agents, counted apart. A refusal counts in no window of the write rate, so a
+script that asks for ever would otherwise make a project's history grow for as long. The hour
+begins with its first refused line. The line that takes the last place says so,
+`last_of_hour`, and the following ones are not written until the hour is over. A command that
+succeeds is written whatever the count.
 
 The store is **partitioned by project**, so a project's audit trail is readable
 only by someone who holds the `history` category **on that project**:
@@ -887,7 +943,8 @@ named `.removing-<projectId>`*).
 
 ### What is recorded, and what is stripped
 
-Each entry holds the command, the HTTP method, the caller (their user id alone),
+Each entry holds the command, the HTTP method, the caller (their user id alone, and the
+agent that called for them when one did),
 the response status and code, the duration, and the request body. **Credentials are
 never stored.** Sanitization is deny-by-default and command-independent:
 
@@ -962,6 +1019,7 @@ administrator role to expose it to.
 | `deleteProject` | Rerouted here by the logger when the project's own directory is already gone, so the audit of a project's death outlives the project. |
 | `acceptInvitation`, `declineInvitation`, `leaveProject`, `requestToJoin`, `withdrawRequest`, `dismissNotice` | Whoever runs them belongs to no project yet, or no more: they name their project in a field, not in the address. |
 | A `403 auth.forbidden` with no project to file it under | `createProject` or `importProject` refused to somebody who may not create a project, or any command sent for a project that does not exist. |
+| What an agent is refused, with no project to file it under | A command that targets no project, one of the reads below included, or one of a project sent with no project named. |
 
 **Global-scope READS are deliberately not written.** `listProjects`, `help`,
 `getLanguageList`, `listSiteTemplates`, `listMyMemberships`, `listMyInvitations` and `listMyProposals` answer without changing anything, and a bucket nothing reads is not the place for
@@ -1014,7 +1072,9 @@ One entry per line, written as the command log's are (above).
 | `auth.throttle_unavailable` | The store of the sign-in's, the registration's or the search's limit (`findPeople`) could not be read or written, so an attempt waited 2 seconds and went ahead. Records which store (`login`, `registration` or `lookup`). Written once per such attempt, so a store left broken is seen. |
 
 Each entry holds the event, the time, the user id of the acting account when one is
-resolved (`actor`, which holds no name), the request's source address and user agent,
+resolved (`actor`, which holds no name; its `agent.id` says which agent called for that
+person, when one did, and never what it was called, which the person typed: the account's
+owner can say which one it is), the request's source address and user agent,
 and event-specific detail. **No
 credential is ever written** — details go through the same deny-by-default
 redaction the command log applies, so a password or a token cannot reach the file

@@ -36,6 +36,8 @@
     let historyContent, pagination, pageInfo, prevBtn, nextBtn;
     let detailModal, detailContent;
     let detailShown = null;   // the open Details ({close} from QuickSiteUtils.openModal), or null
+    // The agent whose lines alone are shown, {id, name}, or null: picked by its name in a row (showAgent()).
+    let agentShown = null;
     // The Clear question's date and preview, while it is open; setClearReady allows its Delete (onOpen).
     let clearBefore, clearPreview;
     let setClearReady = () => {};
@@ -68,10 +70,38 @@
         return publisherName(entry) || (publisherId(entry) ? QSPanelWords.t('history.formerMember') : null);
     }
 
-    /** Those words with the user id as the hover title, or a dash. */
+    /**
+     * The agent that ran it for that person, a program they let call for them: `{id, name}`, the name as it was
+     * at the call; null when a person did. The log keeps both, so an agent that has ended is named all the same.
+     */
+    function entryAgent(entry) {
+        const agent = entry?.publisher?.agent;
+        return agent && agent.id ? agent : null;
+    }
+
+    /** An agent's call that did not go through: the log keeps nothing of what it sent. */
+    function isRefusedAgent(entry) {
+        return entryAgent(entry) !== null && !isSuccessEntry(entry);
+    }
+
+    /** The person's words with the user id as the hover title, or a dash; under them, the agent's name when one called for them. */
     function renderPublisherCell(entry) {
         const text = publisherText(entry);
-        return text ? el('span', { text, title: publisherId(entry) }) : el('span', { text: '—' });
+        const person = text ? el('span', { text, title: publisherId(entry) }) : el('span', { text: '—' });
+        const agent = entryAgent(entry);
+        if (!agent) return person;
+        return el('div', null, [
+            el('div', null, [person]),
+            el('small', null, [
+                el('button', {
+                    class: 'admin-link history-agent',
+                    type: 'button',
+                    text: String(agent.name || agent.id),
+                    title: QSPanelWords.t('history.agent.only'),
+                    dataset: { action: 'show-agent', entryId: String(entry.id) }
+                })
+            ])
+        ]);
     }
 
     // =======================================================================
@@ -85,7 +115,24 @@
         if (cmd) q.command = cmd;
         const status = filterStatus?.value || '';
         if (status) q.status = status;
+        if (agentShown) q.agent = agentShown.id;
         return q;
+    }
+
+    /** Shows the lines of one agent alone, beside the other filters, or everybody's again (null). */
+    function showAgent(agent) {
+        setAgentShown(agent);
+        currentPage = 1;
+        loadHistory();
+    }
+
+    /** The agent filter as it stands: its box is there only while an agent is picked. */
+    function setAgentShown(agent) {
+        agentShown = agent;
+        const box = document.getElementById('filter-agent');
+        if (!box) return;
+        box.hidden = !agent;
+        box.querySelector('[data-role="agent-name"]').textContent = agent ? String(agent.name || agent.id) : '';
     }
 
     async function loadHistory() {
@@ -161,8 +208,21 @@
         return typeof s === 'number' && s >= 200 && s < 300;
     }
 
-    function renderRow(entry) {
+    /** How it went: success, error, or refused for an agent; and a word on the line that took the hour's last place. */
+    function renderStatusCell(entry) {
         const ok = isSuccessEntry(entry);
+        const status = entry.result?.http_status;
+        const refused = isRefusedAgent(entry) && typeof status === 'number' && status < 500;
+        const badge = el('span', {
+            class: 'badge ' + (ok ? 'badge--success' : 'badge--error'),
+            text: ok ? QSPanelWords.t('history.filters.success')
+                : QSPanelWords.t(refused ? 'history.agent.refused' : 'history.filters.error')
+        });
+        if (!entry.last_of_hour) return badge;
+        return el('div', null, [badge, el('div', null, [el('small', { text: QSPanelWords.t('history.agent.lastShort') })])]);
+    }
+
+    function renderRow(entry) {
         const commandUrl = window.QUICKSITE_CONFIG?.commandUrl || '';
         const consoleOn = window.QUICKSITE_CONFIG?.consoleEnabled !== false;
 
@@ -180,12 +240,7 @@
             el('td', null, [commandCell]),
             el('td', null, [methodBadge(entry.method)]),
             el('td', null, [renderPublisherCell(entry)]),
-            el('td', null, [
-                el('span', {
-                    class: 'badge ' + (ok ? 'badge--success' : 'badge--error'),
-                    text: ok ? QSPanelWords.t('history.filters.success') : QSPanelWords.t('history.filters.error')
-                })
-            ]),
+            el('td', null, [renderStatusCell(entry)]),
             el('td', { text: msText(entry.duration_ms) }),
             el('td', null, [
                 el('button', {
@@ -261,6 +316,7 @@
     function showDetail(entry) {
         if (!entry) return;
         const id = publisherId(entry);
+        const agent = entryAgent(entry);
 
         const grid = el('div', { class: 'admin-detail-grid' }, [
             detailRow(QSPanelWords.t('history.detail.id'), el('code', { text: String(entry.id ?? '') })),
@@ -276,10 +332,16 @@
                 el('span', { text: publisherText(entry) || '—' })),
             detailRow(QSPanelWords.t('history.detail.userId'),
                 id ? el('code', { text: id }) : el('span', { text: '—' }))
-        ]);
+        ].concat(agent ? [
+            detailRow(QSPanelWords.t('history.agent.label'), el('span', { text: String(agent.name || '—') })),
+            detailRow(QSPanelWords.t('history.agent.id'), el('code', { text: String(agent.id) }))
+        ] : []));
 
         clearNode(detailContent);
         detailContent.appendChild(grid);
+        if (entry.last_of_hour) {
+            detailContent.appendChild(el('p', { text: QSPanelWords.t('history.agent.lastOfHour') }));
+        }
 
         // ⚠ PARAMETERS COME BEFORE THE BODY, because for much of the command
         // surface they ARE the request: `getStructure/page/home` and
@@ -298,8 +360,9 @@
         }
 
         detailContent.appendChild(el('h4', { text: QSPanelWords.t('history.detail.requestBody') }));
-        detailContent.appendChild(
-            el('div', { class: 'admin-code' }, [
+        detailContent.appendChild(isRefusedAgent(entry)
+            ? el('p', { text: QSPanelWords.t('history.agent.nothingKept') })
+            : el('div', { class: 'admin-code' }, [
                 el('pre', { text: JSON.stringify(entry.body, null, 2) })
             ])
         );
@@ -365,6 +428,13 @@
             'timestamp', 'command', 'method', 'user', 'user_id',
             'http_status', 'code', 'duration_ms', 'params', 'body', 'result'
         ];
+        // At the end, and only when a line has something to put there: who called for a person, and the hour's last place.
+        const more = [
+            ['agent', entry => entryAgent(entry)?.name],
+            ['agent_id', entry => entryAgent(entry)?.id],
+            ['last_of_hour', entry => (entry.last_of_hour ? 'true' : null)]
+        ].filter(([, read]) => entries.some(read));
+        header.push(...more.map(([name]) => name));
         const lines = [header.map(csvCell).join(',')];
 
         entries.forEach(entry => {
@@ -381,7 +451,8 @@
                 // rather than carrying the word "null".
                 (entry.params === undefined || entry.params === null) ? '' : JSON.stringify(entry.params),
                 entry.body === undefined ? '' : JSON.stringify(entry.body),
-                entry.result === undefined ? '' : JSON.stringify(entry.result)
+                entry.result === undefined ? '' : JSON.stringify(entry.result),
+                ...more.map(([, read]) => read(entry))
             ].map(csvCell).join(','));
         });
 
@@ -569,8 +640,9 @@
             if (filterDate) filterDate.valueAsDate = new Date();
             if (filterCommand) filterCommand.value = '';
             if (filterStatus) filterStatus.value = '';
-            currentPage = 1; loadHistory();
+            showAgent(null);
         });
+        document.getElementById('clear-agent-filter')?.addEventListener('click', () => showAgent(null));
         document.getElementById('clear-date-filter')?.addEventListener('click', () => {
             if (filterDate) filterDate.value = '';
             currentPage = 1; loadHistory();
@@ -589,6 +661,8 @@
         historyContent.addEventListener('click', e => {
             const btn = e.target.closest('[data-action="show-detail"]');
             if (btn) showDetail(entryCache.get(btn.dataset.entryId));
+            const name = e.target.closest('[data-action="show-agent"]');
+            if (name) showAgent(entryAgent(entryCache.get(name.dataset.entryId)));
         });
 
         document.querySelectorAll('[data-action="close-detail"]')
@@ -601,6 +675,6 @@
 
     // Exposed for the probes, which assert the CSV rules directly rather than
     // through a download the harness cannot open.
-    window.QSHistoryInternals = { buildCsv, csvCell, publisherName, publisherId };
+    window.QSHistoryInternals = { buildCsv, csvCell, publisherName, publisherId, entryAgent };
 
 })();

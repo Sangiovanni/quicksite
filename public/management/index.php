@@ -251,7 +251,9 @@ $commandScope     = $categoriesConfig[$commandCategory]['scope'] ?? 'project';
 // closure needs is already resolved at this point: the caller, the command, the
 // marker project and its scope. The 400s raised between here and the command
 // (project.required / project.invalid) reach the callback too and are dropped by
-// its own gate, which records 2xx plus the authorization refusal and nothing else.
+// its own gate, which records 2xx plus the authorization refusal and nothing else;
+// but for an agent (qs_caller_agent()), whose every refusal it records, with nothing
+// of what was sent (logCommand()).
 // The body the log records is the one the command read (requestBody.php): one that
 // cannot be read was answered above, and no entry says that its command ran.
 $requestBody = qs_request_body_fields();
@@ -279,7 +281,8 @@ $logQuery     = $_GET;
 // the request ends, with its HTTP status and QS_LOG_STREAMED_CODE. Gating on the
 // callback rather than on a list of commands covers any download added later.
 $qsCommandLogged = false;
-$qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery, &$qsCommandLogged) {
+$callerAgent = qs_caller_agent();
+$qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $callerAgent, $commandStartTime, $requestBody, $logProject, $logUrlParams, $logQuery, &$qsCommandLogged) {
     $qsCommandLogged = true;
     logCommand(
         $command,
@@ -291,7 +294,8 @@ $qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $com
         $commandStartTime,
         $logProject,
         $logUrlParams,
-        $logQuery
+        $logQuery,
+        $callerAgent
     );
 };
 // The project a command holds is let go first: whoever waits for it does not wait for
@@ -301,14 +305,21 @@ ApiResponse::setBeforeSendCallback(static function ($status, $responseCode) use 
     qs_project_unlock();
     $qsLogCommand($status, $responseCode);
 });
-register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogCommand): void {
-    if ($qsCommandLogged) {
+register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogCommand, $callerAgent): void {
+    $status = http_response_code();
+    if ($qsCommandLogged || !is_int($status)) {
         return;
     }
-    // A success only: a request that died is answered (and dropped) elsewhere.
-    $status = http_response_code();
-    if (is_int($status) && $status >= 200 && $status < 300) {
+    // A person's success only: a request that died is answered (and dropped) elsewhere.
+    if ($status >= 200 && $status < 300) {
         $qsLogCommand($status, QS_LOG_STREAMED_CODE);
+        return;
+    }
+    // One that died for an agent has its answer by now (errorHygiene.php), and is written
+    // as any refusal of an agent's is, by the code of that answer.
+    if ($callerAgent !== null) {
+        qs_project_unlock();
+        $qsLogCommand($status, 'server.internal_error');
     }
 });
 
@@ -372,9 +383,10 @@ if ($commandScope === 'project') {
 // command, so a full window stops it before it touches anything. A counted
 // command is counted whatever it then answers, and its answer carries what is
 // left of each window in its headers. Per account, never per project: another
-// account's allowance never moves with this one's (quota.php).
+// account's allowance never moves with this one's (quota.php). An agent's count in
+// its person's windows, and against the number that person gave it.
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
-$__qsRateRefusal = qs_write_rate_admit($callerId, $command);
+$__qsRateRefusal = qs_write_rate_admit($callerId, $command, qs_caller_agent());
 if ($__qsRateRefusal !== null) {
     $__qsRateRefusal->send();
 }

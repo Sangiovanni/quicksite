@@ -271,10 +271,10 @@ if (!function_exists('qs_account_door_options')) {
 
 if (!function_exists('qs_account_door_allowance')) {
     /**
-     * allowance: the caller's figures, as the user interface answers them: `storage`, how many bytes they may hold and what counts against it, or null while it keeps no storage; `credits`, null, no part keeping any. 401 for nobody.
+     * allowance: the caller's figures, as the user interface answers them: `storage`, how many bytes they may hold and what counts against it, or null while it keeps no storage; `credits`, null, no part keeping any. And for an agent, `agent`: the number of changes its person gave it, what it has spent and what is left (qs_agent_pace()). 401 for nobody.
      *
      * The projects charged to them are left out: they are what the engine
-     * draws its rows from, and may name one it doesn't hold.
+     * draws its rows from, and may name one it doesn't hold. Asking spends nothing.
      *
      * @param array<array-key, mixed> $fields
      */
@@ -285,10 +285,11 @@ if (!function_exists('qs_account_door_allowance')) {
         }
         qs_account_door_takes([], $fields);
         $storage = $caller->people->storage($caller->userId);
+        require_once __DIR__ . '/quota.php';
         qs_account_door_answer(200, 'account.allowance', 'The caller\'s allowance is listed.', [
             'storage' => $storage === null ? null : ['total' => $storage['total'], 'used' => $storage['used']],
             'credits' => null,
-        ]);
+        ] + ($caller->agent === null ? [] : ['agent' => qs_agent_pace($caller->userId, $caller->agent)]));
     }
 }
 
