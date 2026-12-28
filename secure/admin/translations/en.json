@@ -1396,7 +1396,9 @@
             "success": "Success",
             "error": "Error",
             "showAllDates": "Show all dates (last 7 days)",
-            "commandPlaceholder": "e.g., getStructure, edit, delete..."
+            "commandPlaceholder": "e.g., getStructure, edit, delete...",
+            "allCommands": "All commands",
+            "namesWith": "Names with “{text}”"
         },
         "columns": {
             "timestamp": "Date",
@@ -1456,7 +1458,10 @@
             "info": {
                 "other": "Page {page} of {total} ({count} entries)",
                 "one": "Page {page} of {total} ({count} entry)"
-            }
+            },
+            "first": "First",
+            "last": "Last",
+            "goTo": "Go to page"
         },
         "durationMs": "{ms}ms"
     },

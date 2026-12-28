@@ -1025,6 +1025,15 @@ input.admin-checkbox {
     min-width: 150px;
 }
 
+/* A list one searches, among the filters: the same box as the fields beside it. */
+.admin-filter-group .qs-searchable-select__trigger {
+    padding: var(--space-sm) var(--space-md);
+    background: var(--admin-bg-tertiary);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-base);
+    line-height: normal;
+}
+
 /* An agent's name, under its person's in a row and in the filter's box: a long one breaks, and never widens the row. */
 .history-agent {
     text-align: start;
@@ -1109,10 +1118,23 @@ input.admin-checkbox {
 
 .admin-pagination {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     gap: var(--space-md);
     margin-top: var(--space-lg);
+}
+
+/* A page by its number: the words and their field, never apart. */
+.admin-pagination__go {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.admin-pagination__go .admin-input {
+    width: 5rem;
+    text-align: center;
 }
 
 .admin-pagination__info,

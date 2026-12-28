@@ -45,7 +45,7 @@ window.QUICKSITE_CONFIG.commandUrl = <?= qs_inline_script_json($router->url('com
 window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true' : 'false' ?>;
 </script>
 <?php // The words history.js reads, each part at its own path (QSPanelWords); `common` comes with the layout. ?>
-<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.columns', 'history.formerMember', 'history.agent', 'history.detail', 'history.clear', 'history.pagination']) ?>
+<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.filters.commandPlaceholder', 'history.filters.namesWith', 'history.columns', 'history.formerMember', 'history.agent', 'history.detail', 'history.clear', 'history.pagination']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/history.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/history.js') ?>"></script>
 
 <!-- Filters -->
@@ -68,7 +68,17 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
 
             <div class="admin-filter-group">
                 <label class="admin-label" for="filter-command"><?= adminEscape(__admin('history.filters.command')) ?></label>
-                <input type="text" id="filter-command" class="admin-input" placeholder="<?= adminAttr(__admin('history.filters.commandPlaceholder')) ?>">
+                <?php // Every command of the index, in its groups; history.js makes it a list one searches, and types in. ?>
+                <select id="filter-command" class="admin-select">
+                    <option value=""><?= adminEscape(__admin('history.filters.allCommands')) ?></option>
+                    <?php foreach (getCommandCategories() as $category): ?>
+                    <optgroup label="<?= adminAttr($category['label']) ?>">
+                        <?php foreach ($category['commands'] as $command): ?>
+                        <option value="<?= adminAttr($command) ?>"><?= adminEscape($command) ?></option>
+                        <?php endforeach; ?>
+                    </optgroup>
+                    <?php endforeach; ?>
+                </select>
             </div>
 
             <div class="admin-filter-group">
@@ -146,6 +156,13 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
 
 <!-- Pagination -->
 <div class="admin-pagination" id="history-pagination" style="display: none;">
+    <button class="admin-btn admin-btn--outline" id="first-page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <polyline points="18 18 12 12 18 6"/>
+            <line x1="7" y1="6" x2="7" y2="18"/>
+        </svg>
+        <?= adminEscape(__admin('history.pagination.first')) ?>
+    </button>
     <button class="admin-btn admin-btn--outline" id="prev-page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
             <polyline points="15 18 9 12 15 6"/>
@@ -159,6 +176,17 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
             <polyline points="9 18 15 12 9 6"/>
         </svg>
     </button>
+    <button class="admin-btn admin-btn--outline" id="last-page">
+        <?= adminEscape(__admin('history.pagination.last')) ?>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <polyline points="6 18 12 12 6 6"/>
+            <line x1="17" y1="6" x2="17" y2="18"/>
+        </svg>
+    </button>
+    <label class="admin-pagination__go">
+        <span class="admin-pagination__info"><?= adminEscape(__admin('history.pagination.goTo')) ?></span>
+        <input type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" id="page-field" class="admin-input">
+    </label>
 </div>
 
 <!-- Details: one entry, shown in the panel's one modal (history.js, QuickSiteUtils.openModal). Hidden here until it opens;

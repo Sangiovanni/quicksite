@@ -13,7 +13,8 @@
  * Query Parameters (for HTTP) / Body Parameters (for internal):
  *   - start_date: Filter from date (YYYY-MM-DD), default: 7 days ago. At most 366 days of history are read at a time
  *   - end_date: Filter to date (YYYY-MM-DD), default: today
- *   - command: Filter by specific command name
+ *   - command: Filter by command name (part of it)
+ *   - exact: If true, command is the whole name, and that command alone is kept. Default: false
  *   - status: Filter by result status (success, error)
  *   - user_id: Filter by who ran the command, by their user id (publisher.user_id, exact)
  *   - agent: Filter by the agent that called for them, by its id (publisher.agent.id, exact)
@@ -70,6 +71,7 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
         'start_date' => $params['start_date'] ?? null,
         'end_date' => $params['end_date'] ?? null,
         'command' => $params['command'] ?? null,
+        'exact' => $params['exact'] ?? null,
         'status' => $params['status'] ?? null,
         'user_id' => $params['user_id'] ?? null,
         'agent' => $params['agent'] ?? null,
@@ -82,9 +84,12 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
 
     // Validate date formats
     // A filter of another kind is refused: read as a text, it would match no entry and answer an empty history.
-    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id', 'agent']);
+    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id', 'agent'], [], ['exact']);
     if ($refusal !== null) {
         return $refusal;
+    }
+    if (isset($filters['exact'])) {
+        $filters['exact'] = qs_param_yes($filters, 'exact');
     }
     if (isset($filters['start_date']) && !RegexPatterns::match('date_iso', $filters['start_date'])) {
         return ApiResponse::create(400, 'validation.invalid_date')

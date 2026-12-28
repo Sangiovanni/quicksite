@@ -30,6 +30,14 @@
  * the whole site): a row of the list, its own text on the trigger, so it can be
  * chosen again after another.
  *
+ * With the option typed ((text) => words), a text can be the value too, and not
+ * only a way to the rows. While one is typed the list's first row says so, in
+ * those words, and Enter takes it. Leaving the list by a click elsewhere or by
+ * Tab takes it as well, with no change event, since nothing was chosen; Escape
+ * leaves the select as it was. The text is then the select's value, held by an
+ * option of its own that is no row of the list; isTyped() tells it from a value
+ * that was picked.
+ *
  * Its words are the panel's (common.selectPlaceholder, common.search,
  * common.noResults, common.noMatchesFor, common.createFromSearch, which
  * layout.php ships on every page); a caller's own option wins.
@@ -43,6 +51,7 @@
  *   - the console's pickers of project data (command-form.js)
  *   - the New Project dialog's main language (new-project.js)
  *   - the language a Translations page adds (translations.js)
+ *   - the command the History page is filtered by (history.js)
  *
  * Search behaviour: case-insensitive substring match against the
  * option's value, textContent, AND data-description attribute. Either
@@ -230,7 +239,9 @@
         _updateTriggerLabel() {
             if (!this.triggerTextEl) return;
             const v = this.nativeSelect.value;
-            const opt = Array.from(this.nativeSelect.options).find((o) => o.value === v);
+            // A typed text may be the name of a row: the option that holds it is the one chosen, not the first of that value.
+            const opt = this.isTyped() ? this.nativeSelect.selectedOptions[0]
+                : Array.from(this.nativeSelect.options).find((o) => o.value === v);
             const isPlaceholder = !opt || !this._isChoice(opt);
             this.triggerTextEl.textContent = isPlaceholder ? this.placeholder : opt.textContent;
             this.triggerTextEl.classList.toggle('qs-searchable-select__text--placeholder', isPlaceholder);
@@ -398,8 +409,11 @@
             }
         }
 
-        close(restoreFocus = true) {
+        /** Closes the list. A text being typed is kept as the value (the option typed), unless keepTyped is false. */
+        close(restoreFocus = true, keepTyped = true) {
             if (!this.isOpen) return;
+            const text = keepTyped ? this._typedText() : '';
+            if (text) this._takeTyped(text);
             this.isOpen = false;
             this.triggerEl.classList.remove('qs-searchable-select__trigger--open');
             this.triggerEl.setAttribute('aria-expanded', 'false');
@@ -442,8 +456,48 @@
                 }
             } else if (e.key === 'Escape') {
                 e.preventDefault();
-                this.close();
+                this.close(true, false);
             }
+        }
+
+        /** The text being typed in the search, where one can be the value (the option typed); else ''. */
+        _typedText() {
+            return this.options.typed && this.searchInputEl ? this.searchInputEl.value.trim() : '';
+        }
+
+        /** Makes a typed text the select's value, in an option of its own, marked so that no list draws it as a row. */
+        _takeTyped(text) {
+            let option = Array.from(this.nativeSelect.options).find((o) => o.dataset.qsTyped !== undefined);
+            if (!option) {
+                option = document.createElement('option');
+                option.dataset.qsTyped = '';
+                this.nativeSelect.appendChild(option);
+            }
+            option.value = text;
+            option.textContent = this.options.typed(text);
+            option.selected = true;
+            this._updateTriggerLabel();
+        }
+
+        /** Whether the value is a text that was typed (the option typed), and not a row that was picked. */
+        isTyped() {
+            const option = this.nativeSelect.selectedOptions[0];
+            return !!option && option.dataset.qsTyped !== undefined;
+        }
+
+        /** The first row while a text is typed (the option typed): that text itself, in the caller's words. */
+        _renderTyped(text) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'qs-searchable-select__item';
+            item.setAttribute('role', 'option');
+            item.textContent = this.options.typed(text);
+            item.addEventListener('click', () => {
+                this._takeTyped(text);
+                this._chosen();
+            });
+            this.allItemEls.push(item);
+            return item;
         }
 
         _renderList(filterLower) {
@@ -452,7 +506,9 @@
 
             // With currentOnTop, the chosen option is the line above the search, not a row of the list.
             const current = this.options.currentOnTop ? this.nativeSelect.value : null;
-            const listed = (o) => this._isChoice(o) && o.value !== current;
+            const listed = (o) => this._isChoice(o) && o.value !== current && o.dataset.qsTyped === undefined;
+            const text = this._typedText();
+            if (text) this.listEl.appendChild(this._renderTyped(text));
             const children = Array.from(this.nativeSelect.children);
             children.forEach((child) => {
                 if (child.tagName === 'OPTGROUP') {
@@ -591,6 +647,13 @@
 
         _selectValue(value) {
             this.nativeSelect.value = value;
+            this._chosen();
+        }
+
+        /** What follows a choice, once the select holds it. */
+        _chosen() {
+            // The typing is over: whoever closes the list from the change event keeps the choice, not the text.
+            if (this.options.typed && this.searchInputEl) this.searchInputEl.value = '';
             // change event fires our own _onNativeChange listener (which
             // updates the trigger label) AND any external listeners
             // (handleFunctionChange etc.) — matches what a user clicking
@@ -625,7 +688,7 @@
          * Idempotent — safe to call twice.
          */
         destroy() {
-            this.close(false);
+            this.close(false, false);
             this._pointedLabels.forEach(([label, oldFor, hadId]) => {
                 label.htmlFor = oldFor;
                 if (!hadId) label.removeAttribute('id');

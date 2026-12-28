@@ -1396,7 +1396,9 @@
             "success": "Succès",
             "error": "Erreur",
             "showAllDates": "Afficher toutes les dates (7 derniers jours)",
-            "commandPlaceholder": "ex.\u00a0: getStructure, edit, delete…"
+            "commandPlaceholder": "ex.\u00a0: getStructure, edit, delete…",
+            "allCommands": "Toutes les commandes",
+            "namesWith": "Noms avec «\u00a0{text}\u00a0»"
         },
         "columns": {
             "timestamp": "Date",
@@ -1456,7 +1458,10 @@
             "info": {
                 "other": "Page {page} sur {total} ({count} entrées)",
                 "one": "Page {page} sur {total} ({count} entrée)"
-            }
+            },
+            "first": "Première",
+            "last": "Dernière",
+            "goTo": "Aller à la page"
         },
         "durationMs": "{ms} ms"
     },

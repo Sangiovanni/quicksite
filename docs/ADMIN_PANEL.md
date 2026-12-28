@@ -3528,6 +3528,12 @@ Behaviours:
   its trigger and never wider than the window, where it would otherwise be
   its trigger's width. The visual editor's Edit list sets it, as its rows
   are short names and its trigger may be narrow.
+- **`typed`** (`(text) => words`): a text can be the value too, and not
+  only a way to the rows. While one is typed the first row says so, in the
+  caller's words, and Enter takes it; leaving the list by a click
+  elsewhere or by Tab takes it as well, with no `change` event, and Escape
+  leaves the select as it was. `isTyped()` tells such a value from one
+  that was picked. The History page's Command filter sets it (§9.18).
 - **Named by its select.** The trigger takes the select's name — its
   `aria-labelledby`, else its `aria-label`, else the `<label for>` that
   points at it — with the value after it, as a native select reads
@@ -5113,7 +5119,11 @@ Refused lines have a bound of two hundred an hour, a person's and each agent's c
 
 Opening a row shows **Parameters**, then the request body, then the response — credential-shaped values, and a member command's note, already redacted server-side before they were ever written. Parameters come first because for much of the command surface they *are* the request: `getStructure/page/home` and `getRoutes?verbose=1` carry no body at all, and a record for one of those would otherwise show an empty body and nothing else. The section is omitted entirely for a command that took no parameters. The details open in the panel's one modal (§5.1): their body takes the focus, so the keyboard scrolls it, and their ×, Escape or a click beside them closes them, the focus going back to the row's button.
 
-Filters narrow by date, by command name (substring), and by success or failure. The date defaults to today; clearing it widens to the last seven days. A longer range is asked of the command itself, which reads 366 days of history at a time at most (*Command history storage* in `COMMAND_API.md`).
+Filters narrow by date, by command, and by success or failure. The date defaults to today; clearing it widens to the last seven days.
+
+**Command** is a list one searches (`QSSearchableSelect`, §9.9.2): *All commands*, then every command of the index in its groups. A part of a name typed there shows the commands that hold it. **One that is picked, by a click or by the arrows and Enter, is shown alone:** `build` without `getBuild` and `deleteBuild`. **A text that is typed and not picked finds every name that holds it:** the list's first row says so (*Names with “edit”*), Enter takes it, and so does going on to the next filter or to **Search...**; Escape leaves the filter as it was. A command picked, or a text taken with Enter, is asked for at once; the other filters wait for **Search...**. A name the index no longer has, which an old line may still hold, is found by typing it. A longer range is asked of the command itself, which reads 366 days of history at a time at most (*Command history storage* in `COMMAND_API.md`).
+
+The history comes in pages of fifty lines. Under the table stand **First**, **Previous**, the page shown and how many there are, **Next**, **Last**, and **Go to page**, a field that goes to the number written, by itself a moment after the last key, since a phone's number keyboard may have no Enter, and at once with Enter or when the field is left: the last page for a number past it, the first for one below it, and nothing for what is no whole number. What leads nowhere is disabled. The filters stay from page to page; a change of filter begins at the first; **Reset** puts back both. With one page alone, none of it is drawn.
 
 #### Export
 

@@ -885,6 +885,10 @@ being written.
 - `getCommandHistory` and `clearCommandHistory` read and delete **only** inside the
   directory of the project named by the URL marker. Clearing one project's history
   can never touch another's, and there is no query that spans projects.
+- **The `command` filter keeps every command whose name holds the text,** capitals
+  aside; with `exact` true, that command alone: `build`, without `getBuild` and
+  `deleteBuild`. `exact` is false unless it is sent, and filters nothing without
+  `command`.
 - **One question reads 366 days of history at most.** `getCommandHistory` reads the
   days from `start_date` to `end_date`, both included: without the first it begins
   seven days before today, and without the second it ends today. Only the days that have

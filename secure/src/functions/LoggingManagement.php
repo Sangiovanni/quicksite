@@ -816,7 +816,8 @@ function qs_log_history_days(array $filters, string $project): array {
  * member more, `agent`, `{id, name}`: as the line holds it, whether or not the agent
  * has ended, nothing being asked for it.
  *
- * @param array $filters start_date, end_date, command (part of its name), status
+ * @param array $filters start_date, end_date, command (part of its name; its whole
+ *                       name when exact is true, capitals aside in both), status
  *                       (success or error), user_id (exact), agent (its id, exact),
  *                       page, limit
  * @param string $project The AUTHORIZED projectId (the caller has already passed
@@ -835,11 +836,13 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
     }
 
     $command = (string) ($filters['command'] ?? '');
+    $exact = ($filters['exact'] ?? false) === true;
     $status = strtolower((string) ($filters['status'] ?? ''));
     $publisher = (string) ($filters['user_id'] ?? '');
     $agent = (string) ($filters['agent'] ?? '');
-    $keep = static function (array $entry) use ($command, $status, $publisher, $agent): bool {
-        if ($command !== '' && stripos((string) ($entry['command'] ?? ''), $command) === false) {
+    $keep = static function (array $entry) use ($command, $exact, $status, $publisher, $agent): bool {
+        $name = (string) ($entry['command'] ?? '');
+        if ($command !== '' && ($exact ? strcasecmp($name, $command) !== 0 : stripos($name, $command) === false)) {
             return false;
         }
         if ($status !== '') {

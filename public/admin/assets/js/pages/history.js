@@ -23,6 +23,11 @@
     const pageSize = 50;
     let totalEntries = 0;
     let totalPages = 0;
+    // The page's field goes by itself this long after the last key: a phone's number keyboard may have no Enter.
+    const PAGE_TYPING_PAUSE_MS = 700;
+    let pageTyping = 0;
+    // Which question is the last asked: an answer that comes after a later one's is left.
+    let lastAsked = 0;
     const entryCache = new Map();
     // The records currently on screen. The CSV export is built from THESE — what
     // you exported is what you were looking at, filters and page included —
@@ -33,7 +38,8 @@
 
     // DOM elements (cached after init)
     let filterDate, filterCommand, filterStatus;
-    let historyContent, pagination, pageInfo, prevBtn, nextBtn;
+    let commandPicker;   // the Command filter's searchable list, over filterCommand
+    let historyContent, pagination, pageInfo, firstBtn, prevBtn, nextBtn, lastBtn, pageField;
     let detailModal, detailContent;
     let detailShown = null;   // the open Details ({close} from QuickSiteUtils.openModal), or null
     // The agent whose lines alone are shown, {id, name}, or null: picked by its name in a row (showAgent()).
@@ -111,8 +117,11 @@
         const q = { page: currentPage, limit: pageSize };
         const date = filterDate?.value || '';
         if (date) { q.start_date = date; q.end_date = date; }
-        const cmd = filterCommand?.value.trim() || '';
+        // A text still being typed counts as typed. It finds every command whose name holds it; one picked, that command alone.
+        commandPicker?.close(false);
+        const cmd = filterCommand?.value || '';
         if (cmd) q.command = cmd;
+        if (cmd && !commandPicker.isTyped()) q.exact = true;
         const status = filterStatus?.value || '';
         if (status) q.status = status;
         if (agentShown) q.agent = agentShown.id;
@@ -136,6 +145,7 @@
     }
 
     async function loadHistory() {
+        const asked = ++lastAsked;
         clearNode(historyContent);
         historyContent.appendChild(
             el('div', { class: 'admin-loading' }, [
@@ -148,6 +158,7 @@
             const result = await QuickSiteAdmin.apiRequest(
                 'getCommandHistory', 'GET', null, [], currentFilters()
             );
+            if (asked !== lastAsked) return;
 
             if (result.ok && result.data?.data) {
                 const entries = result.data.data.entries || [];
@@ -166,6 +177,7 @@
                 renderError(result.data?.message || QSPanelWords.t('common.unknownError'));
             }
         } catch (error) {
+            if (asked !== lastAsked) return;
             loadedEntries = [];
             renderError(error.message);
         }
@@ -294,13 +306,31 @@
             page: QSPanelWords.number(currentPage),
             total: QSPanelWords.number(totalPages)
         });
-        prevBtn.disabled = currentPage <= 1;
-        nextBtn.disabled = currentPage >= totalPages;
+        firstBtn.disabled = prevBtn.disabled = currentPage <= 1;
+        nextBtn.disabled = lastBtn.disabled = currentPage >= totalPages;
+        // Never under the fingers: what is being typed there stays until the field is left.
+        if (document.activeElement !== pageField) pageField.value = String(currentPage);
     }
 
-    function changePage(delta) {
-        currentPage += delta;
+    /** Shows a page by its number: the last one for a number past it, the first for one below it. */
+    function goToPage(page) {
+        const to = Math.max(1, Math.min(page, totalPages));
+        if (to === currentPage) return;
+        currentPage = to;
         loadHistory();
+    }
+
+    /** Goes to the number in the page's field: a whole one, that is; anything else changes nothing. */
+    function goToTypedPage() {
+        clearTimeout(pageTyping);
+        const typed = pageField.value.trim();
+        if (/^[+-]?\d+$/.test(typed)) goToPage(Number(typed));
+    }
+
+    /** The same once the typing is done (Enter, or the field left): the field then names the page shown. */
+    function endPageTyping() {
+        goToTypedPage();
+        pageField.value = String(currentPage);
     }
 
     // =======================================================================
@@ -624,21 +654,37 @@
         historyContent = document.getElementById('history-content');
         pagination = document.getElementById('history-pagination');
         pageInfo = document.getElementById('page-info');
+        firstBtn = document.getElementById('first-page');
         prevBtn = document.getElementById('prev-page');
         nextBtn = document.getElementById('next-page');
+        lastBtn = document.getElementById('last-page');
+        pageField = document.getElementById('page-field');
         detailModal = document.getElementById('detail-modal');
         detailContent = document.getElementById('detail-content');
 
         if (!historyContent) return;   // not this page
 
         if (filterDate) filterDate.valueAsDate = new Date();
+        if (filterCommand) {
+            commandPicker = new QSSearchableSelect(filterCommand, {
+                emptyChoice: true,
+                searchPlaceholder: QSPanelWords.t('history.filters.commandPlaceholder'),
+                typed: (text) => QSPanelWords.t('history.filters.namesWith', { text })
+            });
+            // A command picked, or a text taken with Enter, is asked for at once.
+            filterCommand.addEventListener('change', () => { currentPage = 1; loadHistory(); });
+        }
 
         document.getElementById('history-search')?.addEventListener('click', () => {
             currentPage = 1; loadHistory();
         });
         document.getElementById('history-reset')?.addEventListener('click', () => {
             if (filterDate) filterDate.valueAsDate = new Date();
-            if (filterCommand) filterCommand.value = '';
+            if (filterCommand) {
+                commandPicker.close(false, false);
+                filterCommand.value = '';
+                commandPicker.refresh();
+            }
             if (filterStatus) filterStatus.value = '';
             showAgent(null);
         });
@@ -650,12 +696,21 @@
         document.getElementById('history-export')?.addEventListener('click', exportCsv);
         document.getElementById('history-clear')?.addEventListener('click', openClear);
 
-        prevBtn?.addEventListener('click', () => changePage(-1));
-        nextBtn?.addEventListener('click', () => changePage(1));
-
-
-        filterCommand?.addEventListener('keypress', e => {
-            if (e.key === 'Enter') { currentPage = 1; loadHistory(); }
+        firstBtn?.addEventListener('click', () => goToPage(1));
+        prevBtn?.addEventListener('click', () => goToPage(currentPage - 1));
+        nextBtn?.addEventListener('click', () => goToPage(currentPage + 1));
+        lastBtn?.addEventListener('click', () => goToPage(totalPages));
+        pageField?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); endPageTyping(); }
+        });
+        pageField?.addEventListener('input', () => {
+            clearTimeout(pageTyping);
+            pageTyping = setTimeout(goToTypedPage, PAGE_TYPING_PAUSE_MS);
+        });
+        pageField?.addEventListener('blur', e => {
+            // Left for one of the buttons beside it: the button says where to go. A page asked for now would move it from under the press.
+            if (pagination.contains(e.relatedTarget)) pageField.value = '';
+            endPageTyping();
         });
 
         historyContent.addEventListener('click', e => {
