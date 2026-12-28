@@ -49,6 +49,7 @@ if (!function_exists('qs_editor_controls')) {
             // Select's buttons. Add opens the Add form, whose every choice sends a content write.
             'select.add'            => ['requires' => ['addNode']],
             'select.edit-params'    => ['requires' => ['editNode']],
+            'select.repeat'         => ['requires' => ['getStructure', 'getSiteMap', 'editStructure', 'getRepeatEntry'], 'advanced' => true],
             'select.duplicate'      => ['requires' => ['duplicateNode']],
             'select.delete'         => ['requires' => ['deleteNode']],
             // Snippets and components are not in the simple Add: saving one makes something simple cannot use.

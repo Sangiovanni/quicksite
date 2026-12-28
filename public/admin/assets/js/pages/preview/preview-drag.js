@@ -107,7 +107,7 @@
 
             if (!result.ok) {
                 throw new Error(
-                    result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.elementMoveFailed')
+                    PreviewRepeat.refusal(result) || result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.elementMoveFailed')
                 );
             }
         } catch (error) {

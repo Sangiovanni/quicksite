@@ -1216,6 +1216,84 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'Node identifiers use 0-indexed dot notation: "0.2.1" = root\'s 1st child → 3rd child → 2nd child. Use /summary to see structure overview with nodeIds. Use specific nodeId to retrieve just that node. /summary answers type, name, summary and note; a nodeId answers type, name, nodeId and node; neither answers type, name, structure, file and nodeIds. **Component vs Page structure**: Pages/menu/footer have an ARRAY root where "0", "1", "2" are root elements. Components have a single OBJECT root where the root itself is accessed via empty string "" and its children are "0", "1", "2". This affects all node operations (addNode, editNode, deleteNode, moveNode).'
     ],
 
+    'getRepeatEntry' => [
+        'description' => 'Answers what one entry of a list holds, before a page repeats an element over it: the first entry, or the one key names, each field with its path, its kind and its value. It runs the one source of the page that exposes the name, as a visit does.',
+        'method' => 'GET',
+        'url_structure' => '/management/p/<projectId>/getRepeatEntry',
+        'parameters' => [
+            'page' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The page whose data is read, by its route path, nested and parameter routes included: guides/installation, products/:slug.',
+                'example' => 'products',
+                'validation' => 'The rule every page command shares: each segment letters, digits, hyphens and underscores, or ":" and a parameter name; an existing route or a special page (404, 500, 403, 401); at most 200 bytes; no "..", backslash or NUL byte.'
+            ],
+            'from' => [
+                'required' => true,
+                'type' => 'string',
+                'description' => 'The list, written as a repeat stores it (see editStructure): resolved:NAME for a name a source of the page exposes, or row:ALIAS.value for the entry of a repeat around nodeId, each followed by the path of a list further in.',
+                'example' => 'resolved:products or row:product.value/sizes',
+                'validation' => 'NAME and ALIAS start with an ASCII letter or underscore and continue with ASCII letters, digits or underscores. A slash stands before each name of the path. Use ~1 for a slash and ~0 for a tilde in a name.'
+            ],
+            'nodeId' => [
+                'required' => 'conditional',
+                'type' => 'string',
+                'description' => 'The element the list is for. Required when from starts with row:, and read for nothing else. The entry is looked for in the repeats around this element, as the page is stored, and its own repeat is not one of them.',
+                'example' => '0.1.0.2',
+                'validation' => 'Dot-notation numbers (0, 0.1, 0.1.2, etc.)'
+            ],
+            'key' => [
+                'required' => false,
+                'type' => 'string',
+                'description' => 'The entry to read, by its key, in place of the first. The keys of a plain list start at 0.',
+                'example' => '3',
+                'validation' => 'The exact key. One the list does not hold answers state empty.'
+            ],
+            'routeParams' => [
+                'required' => false,
+                'type' => 'object',
+                'description' => 'One value for each parameter of the page\'s own address, for a source that reads it. In the address each is written by its name, as routeParams[slug]=oak-table.',
+                'example' => '{"slug": "oak-table"}',
+                'validation' => 'Only the parameters of the page\'s address, each a text or a number.'
+            ]
+        ],
+        'example_get' => 'GET /management/p/<projectId>/getRepeatEntry?page=products&from=resolved:products (the page products exposes products) [HTTP 200 operation.success] or GET /management/p/<projectId>/getRepeatEntry?page=products&from=row:product.value/sizes&nodeId=0.1.0.2 (a list in the entry of the repeat named product, around that element) [HTTP 200 operation.success] or GET /management/p/<projectId>/getRepeatEntry?page=products/:slug&from=resolved:related&routeParams[slug]=oak-table (a page with a parameter) [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'One entry of 24, 7 field(s)',
+            'data' => [
+                'state' => 'ready',
+                'page' => 'products',
+                'from' => 'resolved:products',
+                'source' => ['ref' => '@shop/products', 'api' => 'Shop', 'endpoint' => 'Products'],
+                'count' => 24,
+                'key' => '0',
+                'fields' => [
+                    ['path' => '/name', 'kind' => 'string', 'value' => 'Oak table'],
+                    ['path' => '/price', 'kind' => 'number', 'value' => '249.5'],
+                    ['path' => '/in_stock', 'kind' => 'boolean', 'value' => 'true'],
+                    ['path' => '/description', 'kind' => 'string', 'value' => '(its first 200 characters)', 'cut' => true],
+                    ['path' => '/sizes', 'kind' => 'array', 'count' => 3],
+                    ['path' => '/maker', 'kind' => 'object'],
+                    ['path' => '/maker/name', 'kind' => 'string', 'value' => 'North Workshop']
+                ]
+            ],
+            'note' => 'Every state is a 200 operation.success. ready: the source answered, or an earlier answer is still good. kept: the source cannot be read now, and the entry comes from its last good answer. empty: there is no entry, since the list is empty, holds none under key (count then says how many it has), or the path leads to nothing. not_a_list: the name holds one value, a text, a number or a boolean. down: the source gives no usable answer (it is not found, does not answer in time, answers 429 or 5xx, or its answer is no JSON or over the size a page with a repeat accepts) and no earlier one is kept. refused: the source answered with the HTTP status given in data.status. misconfigured: a setting of the site stops the call, and data.reason says which to a caller who may run listApiEndpoints. fields is empty in the last five.'
+        ],
+        'error_responses' => [
+            '400.validation.invalid_type' => 'page is missing, or is not text.',
+            '400.validation.invalid_length' => 'page is longer than 200 bytes.',
+            '400.validation.invalid_format' => 'page holds "..", a backslash or a NUL byte (reason path_traversal_attempt), or a segment outside the page-name rule.',
+            '400.validation.invalid' => 'errors[0].field names the parameter: from (missing, not written as a repeat stores it, or naming no repeat around nodeId), nodeId (missing or malformed while from starts with row:), key (not text) or routeParams (a name the page\'s address does not have, or a value that is neither a text nor a number).',
+            '403.quota.agent_budget_reached' => 'The caller is an agent that has made every change its person gave it. The source was not asked, and there is no Retry-After (see limits.agent_changes in the overview).',
+            '404.route.not_found' => 'page is neither a route of the project nor a special page.',
+            '404.file.not_found' => 'No source of the page exposes the name from starts with (errors[0].field from).',
+            '429.quota.rate_limited' => 'A window of the write rate is used up (see limits.write_rate in the overview). The source was not asked. data carries retry_after (seconds) and the window, and Retry-After is sent.'
+        ],
+        'notes' => 'It changes nothing, and still counts as one change in the write rate and in an agent\'s number, as testApiEndpoint does, since it has the server ask another one. It is the one GET that counts, and holds no lock of the project. It is granted with the commands that write a page\'s content, since it shows fields that no page shows yet. A field\'s path is what follows value in a placeholder: /maker/name is {{row:product.value/maker/name}} for an entry named product. An empty path is the entry itself, when it is one value or a list. kind is string, number, boolean, null, array or object. value is the text a page would write, cut at 200 characters, and cut is then true. An array says count in its place, and an object nothing, since its own fields follow it. At most 64 fields are answered, eight names deep. A name longer than 100 bytes, or with a brace or a control character, is left out. count is how many entries the list has. lists is there when the data is not a plain list: the lists it holds, each with the path to add to from and its count. source.ref is the reference the resolver holds. source.api and source.endpoint are names for a caller who may run listApiEndpoints, and null for any other and for installation:help. Nothing of the caller\'s request goes to the source: no cookie, no session, and no parameter but the values of routeParams. A source that needs a signed-in visitor answers here as to a stranger, and a resolver input read from the query string reads as missing. The source\'s whole answer, its headers and its key are never answered. The resolver\'s onMiss changes nothing here: a source that fails says its state.'
+    ],
+
     'editStructure' => [
         'description' => 'Updates JSON structure for page/menu/footer/component. Supports targeted node editing via nodeId parameter.',
         'method' => 'PATCH',
@@ -1239,7 +1317,7 @@ $GLOBALS['__help_commands'] = [
                 'type' => 'array/object',
                 'description' => 'JSON structure. Full replacement if no nodeId, single node if nodeId provided. A page tag can declare a repeat over a resolver collection. A component node names the component in its component field. When rendered, its data object supplies matching keys for the referenced component\'s {{name}} slots. Not required for action=delete.',
                 'example' => '{"tag": "h2", "children": [{"textKey": "title"}]}',
-                'validation' => 'Must be valid JSON, max 10,000 nodes, max 50 levels deep. A page tag takes repeat with from, as and an optional literal string key. The source starts with resolved:NAME or row:ALIAS.value and can take slash-separated names. Use ~1 for a slash and ~0 for a tilde. The alias starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. Do not reuse an enclosing alias. At most four nested repeats. Row placeholders can appear in raw text, title, alt, aria-label, link href and image src. An address takes a row value as the whole address, or as a whole path segment, query value or fragment after a fixed site-relative path or fixed HTTPS host. A fragment may also stand alone. A repeat can contain a component placement with a literal name. Its data must be valid at every place it reaches in the bound component tree. A component definition cannot declare a repeat. Generated policy blocks, data-state-list and a fixed id that would occur more than once are refused.'
+                'validation' => 'Must be valid JSON, max 10,000 nodes, max 50 levels deep. A page tag takes repeat with from, as and an optional literal string key. The source starts with resolved:NAME or row:ALIAS.value and can take slash-separated names. Use ~1 for a slash and ~0 for a tilde. The alias starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. Do not reuse an enclosing alias. At most four nested repeats. A placeholder is {{row:ALIAS.value}}, {{row:ALIAS.key}} or {{row:ALIAS.position}}. An entry field uses a slash-separated path after value inside the braces. Row placeholders can appear in raw text, title, alt, aria-label, link href and image src. An address takes a row value as the whole address, or as a whole path segment, query value or fragment after a fixed site-relative path or fixed HTTPS host. A fragment may also stand alone. A repeat can contain a component placement with a literal name. Its data must be valid at every place it reaches in the bound component tree. A component definition cannot declare a repeat. Generated policy blocks, data-state-list and a fixed id that would occur more than once are refused.'
             ],
             'nodeId' => [
                 'required' => 'conditional',
@@ -1257,7 +1335,7 @@ $GLOBALS['__help_commands'] = [
                 'validation' => 'Must be: update (replace node), delete (remove node), insertBefore, insertAfter. Anything else is refused, with or without a nodeId.'
             ]
         ],
-        'notes' => 'A row provides value, key and position. A list key starts at 0 and position starts at 1. A referenced name that the route does not expose appears in data.warnings with route, node, from and message. A malformed repeat or an out-of-scope placeholder refuses the write. A missing selected key draws nothing. Use editStructure to author the repeat. The visual editor shows a single template.',
+        'notes' => 'A row provides value, key and position. A list key starts at 0 and position starts at 1. A referenced name that the route does not expose appears in data.warnings with route, node, from and message. A malformed repeat or an out-of-scope placeholder refuses the write. A missing selected key draws nothing. getRepeatEntry answers what an entry holds, each field with the path to write after value. The visual editor saves a repeat with editStructure on one node and shows a single template. A repeat refusal includes a stable reason starting with repeat_ in errors alongside the node and attribute.',
         'example_patch' => 'PATCH /management/p/<projectId>/editStructure with body: {"type": "page", "name": "home", "structure": [{"tag": "h1", "children": [{"textKey": "home.title"}]}]} (the whole page) [HTTP 200 operation.success] or {"type": "page", "name": "home", "nodeId": "0.2", "structure": {"tag": "p", "children": [{"textKey": "home.a"}]}} (one node) [HTTP 200 operation.success] or {"type": "page", "name": "home", "nodeId": "0.2", "action": "delete"} (removes that node) [HTTP 200 operation.success]',
         'success_response' => [
             'status' => 200,
@@ -8338,7 +8416,7 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 'note' => 'Every limit is the operator\'s, set in <secure>/management/config/quota.php, but the storage and an agent\'s number of changes, which the installation\'s implementation of the user interface says; its shipped .example documents each default. The defaults below are built into the engine.',
                 'write_rate' => [
                     'setting' => 'write_rate: a list of windows, each {max_commands, period_seconds}; each opens at the account\'s first counted command and lasts period_seconds, then the allowance is whole again; with no window the rate is off. The default is 1,000 commands per 3,600 seconds. write_rate.wait_seconds is how long the admin panel\'s batch runner waits for a window to free before it stops and keeps the steps not run.',
-                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList, listSiteTemplates, listMyMemberships, listMyInvitations and listMyProposals. The public command, help, is answered before authentication and never counts.',
+                    'counts' => 'Every command but a read, per account (never per project), counted when the dispatcher admits it - after authentication and the permission check, before the command runs - whatever the command then answers. A request answered 429 is not counted. The reads are every command of the content.read and config.read categories, and listBackups, downloadExport, downloadBuild, getCommandHistory, listMembers, getProjectRoster, listProjects, getLanguageList, listSiteTemplates, listMyMemberships, listMyInvitations and listMyProposals. testApiEndpoint and getRepeatEntry change nothing and count all the same, since each has the server ask another one. The public command, help, is answered before authentication and never counts.',
                     'headers' => 'A counted command\'s answer carries RateLimit-Policy ("<period>";q=<max_commands>;w=<period_seconds>, one item per window) and RateLimit ("<period>";r=<remaining>;t=<seconds until that window frees>): the two fields of the IETF RateLimit header draft. A window is named by its period.',
                     'refusal' => '429 quota.rate_limited, from any command but a read: a window is used up. Retry-After gives the seconds until the window it names frees; data carries retry_after, resets_at (UTC, ISO 8601), window {max_commands, period_seconds} and every window as it stands.'
                 ],
@@ -8364,7 +8442,7 @@ function __command_help(array $params = [], array $urlParams = [], bool $forJson
                 ]
             ],
             'refusals' => 'A refused command answers with status, code, message and errors: a list, empty when there is nothing to add to the message. Each of its entries is an object. field names the parameter it is about; an entry about a file, a language or a translation key can name it in file, language or path instead. reason says why; where it is absent, the entry\'s other members do (value with expected or allowed, a length with its limit, a suggestion). A command that did only part of its work lists what failed the same way. A refusal at the account door gives each entry field, code and message. The optional data object carries command-specific information.',
-            'same_moment' => 'Two commands that change one project are made one after the other: the second waits for the first, then works on what that one wrote, so each edit answered as saved is kept. A command that waited ten seconds is refused before it begins, 409 project.being_changed, with Retry-After and data.retry_after in seconds: nothing was changed, and the write rate does not count it. Send it again. One whose caller loses the right to it while it waits answers 403 auth.forbidden, with nothing changed. Two projects never wait for one another and a read never waits. Nor do build, exportProject, backupProject, cloneProject, deleteBuild, clearExports, testApiEndpoint, cleanResolverCache, clearCommandHistory, deleteProject and the member commands, and none waits for them; uploadAsset waits once its file is there. A lock the server cannot hold answers 500 server.lock_failed, nothing changed. An edit made from a page read some time ago is not held back: it is saved over what was saved since.',
+            'same_moment' => 'Two commands that change one project are made one after the other: the second waits for the first, then works on what that one wrote, so each edit answered as saved is kept. A command that waited ten seconds is refused before it begins, 409 project.being_changed, with Retry-After and data.retry_after in seconds: nothing was changed, and the write rate does not count it. Send it again. One whose caller loses the right to it while it waits answers 403 auth.forbidden, with nothing changed. Two projects never wait for one another and a read never waits. Nor do build, exportProject, backupProject, cloneProject, deleteBuild, clearExports, testApiEndpoint, getRepeatEntry, cleanResolverCache, clearCommandHistory, deleteProject and the member commands, and none waits for them; uploadAsset waits once its file is there. A lock the server cannot hold answers 500 server.lock_failed, nothing changed. An edit made from a page read some time ago is not held back: it is saved over what was saved since.',
             'request_body' => 'A body that cannot be read runs nothing: 400 request.malformed_body, from every command, help included, before anything is asked of who calls. errors[0] is {field: body, reason}: not_json (text that is neither whole JSON nor a form, one cut on its way included), not_whole (shorter than its Content-Length, or a form of more fields than the server reads) or not_an_object (JSON that names nothing: a number, a text, a yes or a no, a list with something in it). An empty body, {}, [] and null hold no parameter. JSON is read whatever Content-Type the request gives; a form in parts is read on a POST alone.',
             'usage' => 'Every command but help needs the session cookie and the Authorization header (see authentication). An entry\'s method names the HTTP method to send, even where the server accepts another method. Its endpoint names the address and its category what it is granted by.',
             'paths' => 'A server path in an answer is written the same way on every installation, whatever its folders are named and however it is reached: a file of the project relative to the project (translate/en.json), a file elsewhere in the secure folder as <secure>/…, in the public folder as <public>/…, another file of the installation relative to its top folder; a folder itself is ., <secure> or <public>.',

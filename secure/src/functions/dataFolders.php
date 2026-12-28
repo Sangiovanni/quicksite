@@ -47,13 +47,13 @@ const QS_PROJECTS_FOLDER_COMMANDS = ['createProject', 'importProject', 'clonePro
 
 /**
  * The commands of a project that count as writes and write nothing in its folder: the kept
- * answers and the history stand elsewhere, a clone is another folder, a test of an API only
- * asks it, and deleteSnippet asks by itself, once it knows whose snippet it is. So do two by
+ * answers and the history stand elsewhere, a clone is another folder, a test of an API and the
+ * entry of a list only ask a source, and deleteSnippet asks by itself, once it knows whose snippet it is. So do two by
  * a parameter: an export that is sent and not saved, and a personal snippet
  * (qs_command_writes_in_project()). The member commands (QS_MEMBER_VERBS) write none either:
  * who belongs to a project is the user interface's to keep.
  */
-const QS_COMMANDS_BESIDE_THE_PROJECT = ['cleanResolverCache', 'clearCommandHistory', 'cloneProject', 'deleteSnippet', 'testApiEndpoint'];
+const QS_COMMANDS_BESIDE_THE_PROJECT = ['cleanResolverCache', 'clearCommandHistory', 'cloneProject', 'deleteSnippet', 'testApiEndpoint', 'getRepeatEntry'];
 
 /**
  * The commands that carry a project away whole. With its data/ closed they would leave its APIs, its aliases, its

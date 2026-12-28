@@ -34,13 +34,15 @@ function qs_repeat_reference(string $reference, bool $source): ?array
     return [$kind, $match[1], $parts];
 }
 
+const QS_REPEAT_ATTRIBUTES = ['*' => ['title', 'alt', 'aria-label'], 'a' => ['href'], 'img' => ['src']];
+
 /** Whether a tag attribute can receive a row value. */
 function qs_repeat_allows_attribute(string $tag, string $name): bool
 {
     $name = strtolower($name);
     $tag = strtolower($tag);
-    return in_array($name, ['title', 'alt', 'aria-label'], true)
-        || ($name === 'href' && $tag === 'a') || ($name === 'src' && $tag === 'img');
+    return in_array($name, QS_REPEAT_ATTRIBUTES['*'], true)
+        || in_array($name, QS_REPEAT_ATTRIBUTES[$tag] ?? [], true);
 }
 
 /** Return the first row reference that cannot be used at this sink. */
@@ -130,35 +132,35 @@ function qs_repeat_node_error(array $node, bool $page, array &$aliases, bool $ge
     if (array_key_exists('repeat', $node)) {
         $repeat = $node['repeat'];
         if (!$page || !$element || $generated) {
-            return ['repeat', 'A repeat belongs on an authored page element.'];
+            return ['repeat', 'A repeat belongs on an authored page element.', 'repeat_element'];
         }
         if (!is_array($repeat) || array_diff_key($repeat, array_flip(['from', 'as', 'key']))
             || !is_string($repeat['from'] ?? null) || !is_string($repeat['as'] ?? null)
             || (array_key_exists('key', $repeat) && !is_string($repeat['key']))) {
-            return ['repeat', 'A repeat requires from and as, and accepts a literal string key.'];
+            return ['repeat', 'A repeat requires from and as, and accepts a literal string key.', 'repeat_declaration'];
         }
         $source = qs_repeat_reference($repeat['from'], true);
         $alias = $repeat['as'];
         if ($source === null) {
-            return ['repeat.from', 'Invalid repeat source.'];
+            return ['repeat.from', 'Invalid repeat source.', 'repeat_source'];
         }
         if ($source[0] !== 'resolved' && !isset($aliases[$source[1]])) {
-            return ['repeat.from', "Row alias '{$source[1]}' is outside its repeat."];
+            return ['repeat.from', "Row alias '{$source[1]}' is outside its repeat.", 'repeat_scope'];
         }
         if (!preg_match('/^' . QS_REPEAT_NAME . '$/D', $alias) || isset($aliases[$alias])) {
-            return ['repeat.as', "Row alias '{$alias}' is invalid or already in scope."];
+            return ['repeat.as', "Row alias '{$alias}' is invalid or already in scope.", 'repeat_name'];
         }
         if (count($aliases) >= QS_REPEAT_MAX_DEPTH) {
-            return ['repeat', 'A page can nest at most ' . QS_REPEAT_MAX_DEPTH . ' repeats.'];
+            return ['repeat', 'A page can nest at most ' . QS_REPEAT_MAX_DEPTH . ' repeats.', 'repeat_depth'];
         }
         $aliases[$alias] = array_key_exists('key', $repeat);
     }
     if ($aliases !== [] && $generated) {
-        return ['repeat', 'A repeat cannot contain a generated policy block.'];
+        return ['repeat', 'A repeat cannot contain a generated policy block.', 'repeat_generated'];
     }
     $placement = $aliases !== [] && isset($node['component']);
     if ($placement && isset($node['textKey'])) {
-        return ['component', 'A component placement cannot also be a text node.'];
+        return ['component', 'A component placement cannot also be a text node.', 'repeat_placement'];
     }
     foreach ($node as $field => $value) {
         if (in_array($field, ['children', 'repeat'], true)) {
@@ -173,17 +175,18 @@ function qs_repeat_node_error(array $node, bool $page, array &$aliases, bool $ge
                 $folded = strtolower((string) $name);
                 if ($aliases !== [] && ($folded === 'data-state-list'
                     || ($folded === 'id' && in_array(false, $aliases, true)))) {
-                    return [(string) $name, 'This attribute cannot be used in a repeating subtree.'];
+                    return [(string) $name, 'This attribute cannot be used in a repeating subtree.', $folded === 'id' ? 'repeat_id' : 'repeat_state'];
                 }
                 $allowed = $element && !$generated && qs_repeat_allows_attribute($tag, (string) $name);
                 $error = qs_repeat_token_error($name, $aliases, false)
                     ?? qs_repeat_token_error($attribute, $aliases, $allowed);
-                if ($error === null && !$drawing && in_array($folded, ['href', 'src'], true) && is_string($attribute)
-                    && str_contains($attribute, '{{row:') && !qs_repeat_address_template($attribute)) {
+                $addressError = $error === null && !$drawing && in_array($folded, ['href', 'src'], true) && is_string($attribute)
+                    && str_contains($attribute, '{{row:') && !qs_repeat_address_template($attribute);
+                if ($addressError) {
                     $error = 'An address takes a row value as the whole address, or as a whole path segment, query value or fragment after a fixed site-relative path or fixed HTTPS host. A fragment may also stand alone.';
                 }
                 if ($error !== null) {
-                    return [(string) $name, $error];
+                    return [(string) $name, $error, $addressError ? 'repeat_address' : 'repeat_reference'];
                 }
             }
         } else {
@@ -191,7 +194,7 @@ function qs_repeat_node_error(array $node, bool $page, array &$aliases, bool $ge
             $error = qs_repeat_token_error($field, $aliases, false)
                 ?? qs_repeat_token_error($value, $aliases, $raw);
             if ($error !== null) {
-                return [(string) $field, $error];
+                return [(string) $field, $error, 'repeat_reference'];
             }
         }
     }
@@ -269,23 +272,23 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
 {
     require_once __DIR__ . '/componentPolicy.php';
     $name = $call['component'];
-    $failure = static fn(string $attribute, string $message): array =>
-        ['node' => $path, 'attribute' => $attribute, 'message' => $message];
+    $failure = static fn(string $attribute, string $message, string $reason): array =>
+        ['node' => $path, 'attribute' => $attribute, 'message' => $message, 'reason' => $reason];
     if (!qs_is_valid_component_reference($name)) {
-        return $failure('component', 'A component in a repeat needs a literal component name.');
+        return $failure('component', 'A component in a repeat needs a literal component name.', 'repeat_literal');
     }
     if (in_array($name, $stack, true)) {
-        return $failure('component', "Component '{$name}' calls itself through a cycle.");
+        return $failure('component', "Component '{$name}' calls itself through a cycle.", 'repeat_cycle');
     }
     if ($reader === null && defined('PROJECT_PATH')) {
         $reader = qs_repeat_component_reader(PROJECT_PATH);
     }
     $template = $reader === null ? null : $reader($name);
     if (!$template || array_is_list($template)) {
-        return $failure('component', "Component '{$name}' has no readable root node.");
+        return $failure('component', "Component '{$name}' has no readable root node.", 'repeat_missing');
     }
     if (!isset($template['tag']) && !isset($template['textKey']) && !isset($template['component'])) {
-        return $failure('component', "Component '{$name}' has no drawable root node.");
+        return $failure('component', "Component '{$name}' has no drawable root node.", 'repeat_root');
     }
     $data = is_array($call['data'] ?? null) ? $call['data'] : [];
     $pending = [];
@@ -293,7 +296,7 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
         $error = qs_repeat_token_error($slot, $aliases, false)
             ?? qs_repeat_token_error($value, $aliases, is_string($value));
         if ($error !== null) {
-            return $failure("data.{$slot}", "Component '{$name}', slot '{$slot}': {$error}");
+            return $failure("data.{$slot}", "Component '{$name}', slot '{$slot}': {$error}", 'repeat_reference');
         }
         if (is_string($value) && (str_contains($value, '{{row:') || qs_repeat_enum_sink_error($value, $choices) !== null)) {
             $pending[$slot] = true;
@@ -310,7 +313,7 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
                 $value = $data[$source];
                 if (!preg_match('/^' . QS_ROW_TOKEN . '$/D', $value)
                     || !is_array($enum['map'] ?? null) || $enum['map'] === []) {
-                    return $failure("data.{$source}", "Component '{$name}', enum source '{$source}' needs a whole row value and options.");
+                    return $failure("data.{$source}", "Component '{$name}', enum source '{$source}' needs a whole row value and options.", 'repeat_choice');
                 }
                 $enumSlots[$variable] = $source;
             }
@@ -320,11 +323,11 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
         foreach ($deferred as $choice) {
             $source = $enumSlots[$choice['name']];
             if ($choice['default'] === null) {
-                return $failure("data.{$source}", "Component '{$name}', row enum '{$choice['name']}' has an unknown default.");
+                return $failure("data.{$source}", "Component '{$name}', row enum '{$choice['name']}' has an unknown default.", 'repeat_default');
             }
             foreach ($choice['options'] as $option) {
                 if (!is_scalar($option) || str_contains((string) $option, '{{')) {
-                    return $failure("data.{$source}", "Component '{$name}', row enum '{$choice['name']}' needs literal options.");
+                    return $failure("data.{$source}", "Component '{$name}', row enum '{$choice['name']}' needs literal options.", 'repeat_options');
                 }
             }
         }
@@ -340,12 +343,12 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
     });
     foreach ($enumSlots as $variable => $source) {
         if (!isset($used[$variable])) {
-            return $failure("data.{$source}", "Component '{$name}', row enum '{$variable}' does not reach a drawable value.");
+            return $failure("data.{$source}", "Component '{$name}', row enum '{$variable}' does not reach a drawable value.", 'repeat_unused');
         }
         $used[$source] = true;
     }
     foreach (array_diff_key($pending, $used) as $slot => $_) {
-        return $failure("data.{$slot}", "Component '{$name}', slot '{$slot}' does not reach a drawable value.");
+        return $failure("data.{$slot}", "Component '{$name}', slot '{$slot}' does not reach a drawable value.", 'repeat_unused');
     }
     $bound = qs_component_call_params($bound, $params);
     $stack[] = $name;
@@ -357,7 +360,8 @@ function qs_repeat_component_error(array $call, string $path, array $aliases, ?c
     $slotDescription = $slots === [] ? '' : ' (row slots: ' . implode(', ', $slots) . ')';
     return $failure(
         $slots === [] ? $error['attribute'] : 'data.' . implode(', ', $slots),
-        "Component '{$name}'{$slotDescription}, node {$error['node']}, {$error['attribute']}: {$error['message']}"
+        "Component '{$name}'{$slotDescription}, node {$error['node']}, {$error['attribute']}: {$error['message']}",
+        $error['reason'] ?? 'repeat_component_target'
     );
 }
 

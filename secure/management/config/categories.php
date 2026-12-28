@@ -66,6 +66,9 @@ return [
             'addComplexElement', 'addComponentToNode', 'editComponentToNode', 'renameComponent', 'deleteComponent',
             'duplicateComponent', 'createSnippet', 'deleteSnippet', 'duplicateSnippet',
             'insertSnippet', 'editTitle',
+            // It changes nothing, and stands beside the writes it serves: it shows what no page shows yet, which only whoever
+            // may place it needs. It asks a source, so it counts as a test of an API does.
+            'getRepeatEntry',
         ],
     ],
 

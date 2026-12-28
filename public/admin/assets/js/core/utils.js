@@ -548,12 +548,12 @@ window.QuickSiteUtils = (function() {
             const title = options.title || '';
 
             const modal = QSDom.el('div', {
-                class: 'admin-modal-dialog' + (withInput ? ' admin-modal-dialog--prompt' : ''),
+                class: 'admin-modal-dialog' + (withInput ? ' admin-modal-dialog--prompt' : '') + (options.wide ? ' admin-modal-dialog--wide' : ''),
                 role: 'dialog',
                 'aria-modal': 'true'
             });
             const content = QSDom.el('div', { class: 'admin-modal-dialog__content' });
-            if (!withInput) {
+            if (!withInput && options.icon !== false) {
                 const iconBox = QSDom.el('div', { class: 'admin-modal-dialog__icon admin-modal-dialog__icon--' + type });
                 // size 0: sized by CSS, as this dialog's inline <svg> always was.
                 const warnIcon = QSDom.iconEl(ICON_PATHS.warning, 0);
@@ -674,7 +674,11 @@ window.QuickSiteUtils = (function() {
                 }
             });
             if (input && first === input) input.select();
-            if (options.onOpen) options.onOpen({ setReady: setReady });
+            if (options.onOpen) options.onOpen({
+                setReady: setReady,
+                verb: confirmBtn,
+                clearError: () => { error.hidden = true; error.textContent = ''; }
+            });
         });
     }
 
@@ -691,6 +695,8 @@ window.QuickSiteUtils = (function() {
      * @param {string} [options.title] - The question, naming the thing; none: the message is the question
      * @param {string} [options.type='warning'] - Icon type: warning, danger, info. 'danger' is
      *        for an action that destroys or overwrites: Cancel takes the focus, the button is red.
+     * @param {boolean} [options.icon=true] - false for a form, which asks nothing to be weighed
+     * @param {boolean} [options.wide=false] - A form with two columns of its own
      * @param {string} [options.confirmText='Confirm'] - The verb on the button: required for a 'danger' one
      * @param {string} [options.cancelText='Cancel'] - Cancel button text
      * @param {string} [options.confirmClass] - Confirm button class ('danger' for a 'danger'
@@ -702,9 +708,10 @@ window.QuickSiteUtils = (function() {
      *        ({ok: false, message}, false, or an error thrown)
      * @param {function(): ?HTMLElement} [options.returnFocus] - Where the focus goes when what held
      *        it is gone and nothing took its place
-     * @param {function({setReady: function(boolean)})} [options.onOpen] - Called once the dialog is
-     *        open, for a question that needs something first: setReady(false) disables the verb
-     *        until the body calls setReady(true)
+     * @param {function({setReady: function(boolean), verb: HTMLButtonElement, clearError: function()})} [options.onOpen] - Called
+     *        once the dialog is open, for a question that needs something first: setReady(false) disables
+     *        the verb until the body calls setReady(true); a form of several steps hides it (verb.hidden),
+     *        and clears what a refused save said when it goes to another step
      * @returns {Promise<boolean>} True once confirmed (and its action done), false if cancelled
      *
      * @example

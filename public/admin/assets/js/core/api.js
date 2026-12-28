@@ -424,11 +424,13 @@ window.QuickSiteAPI = (function() {
         // Add query parameters
         if (Object.keys(queryParams).length > 0) {
             const searchParams = new URLSearchParams();
-            for (const [key, value] of Object.entries(queryParams)) {
-                if (value !== null && value !== undefined) {
-                    searchParams.append(key, value);
-                }
-            }
+            // An object travels by the names it holds, name[key]=value: the command log reads those, and leaves a secret's value out.
+            const put = (key, value) => {
+                if (value === null || value === undefined) return;
+                if (typeof value === 'object') Object.entries(value).forEach(([name, held]) => put(key + '[' + name + ']', held));
+                else searchParams.append(key, value);
+            };
+            Object.entries(queryParams).forEach(([key, value]) => put(key, value));
             const queryString = searchParams.toString();
             if (queryString) {
                 url += '?' + queryString;

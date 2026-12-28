@@ -58,7 +58,7 @@ const QS_PERSONAL_SNIPPETS_WAIT = 2;
  *   - they remove a folder that no edit and no page reads: deleteBuild, clearExports
  *   - they write outside the project: cleanResolverCache, clearCommandHistory
  *   - they call another server, which may be this one and would then wait for itself:
- *     testApiEndpoint
+ *     testApiEndpoint, and getRepeatEntry, which asks the source of a page's list
  *   - they write the user interface's files, under its own locks: the member commands
  *   - deleteProject waits for nobody: it sets the folder aside, and says that the
  *     project is in use when it can't
@@ -69,7 +69,7 @@ const QS_COMMANDS_WITHOUT_THE_PROJECT_LOCK = [
     'build', 'exportProject', 'backupProject', 'cloneProject',
     'deleteBuild', 'clearExports',
     'cleanResolverCache', 'clearCommandHistory',
-    'testApiEndpoint',
+    'testApiEndpoint', 'getRepeatEntry',
     'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'approveJoinRequest', 'denyJoinRequest',
     'proposeMember', 'transferOwnership', 'setJoinPolicy',
     'deleteProject',

@@ -1258,6 +1258,7 @@
             inComponent: el.hasAttribute('data-qs-in-component'),
             textOnly: false,
             repeatLabel: el.getAttribute('data-qs-repeat-label'),
+            repeatCount: el.hasAttribute('data-qs-repeat-count') ? Number(el.getAttribute('data-qs-repeat-count')) : null,
             // The name the entry of the closest repeat goes by, for a component added there to take its data from
             repeatAlias: el.closest('[data-qs-repeat]')?.getAttribute('data-qs-repeat') || null,
             // DOM info

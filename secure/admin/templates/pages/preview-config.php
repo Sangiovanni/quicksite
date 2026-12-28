@@ -14,6 +14,7 @@
 // which includes this file). Defensive fallbacks in case of a different
 // inclusion context.
 require_once SECURE_FOLDER_PATH . '/src/functions/resolverHelpers.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/repeatPolicy.php';
 $__previewRouteResolvers = loadResolversSidecar($editProjectPath ?? null);
 
 // The servers the edited project declares as the site itself (its privacy registry): the editor's
@@ -112,13 +113,25 @@ try {
 // placeholders without typing. Empty defaults when the endpoint has no
 // responseSchema (panel falls back to empty inputs).
 $__previewResolverDefaults = [];
+$__previewRowFields = [];
+$__previewSourceNames = [];
 if (!empty($__previewRouteResolvers)) {
     require_once SECURE_FOLDER_PATH . '/src/classes/ApiEndpointManager.php';
     $__previewApiManager = new ApiEndpointManager();
     foreach ($__previewRouteResolvers as $__routePath => $__resolverEntry) {
         $__previewResolverDefaults[$__routePath] = [];
+        $__previewRowFields[$__routePath] = [];
         foreach (qs_resolver_normalize_entry($__resolverEntry) as $__resolverCfg) {
-            $__previewResolverDefaults[$__routePath] += getResolverDefaultsForRoute($__resolverCfg, $__previewApiManager);
+            $__previewResolverDefaults[$__routePath] += getResolverDefaultsForRoute(
+                $__resolverCfg, $__previewApiManager, $__previewRowFields[$__routePath]);
+            $__sourceRef = $__resolverCfg['endpoint'] ?? null;
+            $__sourceEndpoint = is_string($__sourceRef) ? qs_api_endpoint_named($__sourceRef) : null;
+            if ($__sourceEndpoint !== null) {
+                $__previewSourceNames[$__sourceRef] = [
+                    (string) $__sourceEndpoint['apiName'],
+                    (string) (($__sourceEndpoint['name'] ?? '') ?: $__sourceEndpoint['id']),
+                ];
+            }
         }
     }
 }
@@ -137,6 +150,9 @@ $__previewProject  = $router->getCurrentProject();
 <!-- Preview Configuration (needed before preview.js) -->
 <script>
 window.PreviewConfig = {
+    repeatDepth: <?= qs_inline_script_json(QS_REPEAT_MAX_DEPTH) ?>,
+    repeatAttributes: <?= qs_inline_script_json(QS_REPEAT_ATTRIBUTES) ?>,
+    repeatName: <?= qs_inline_script_json(QS_REPEAT_NAME) ?>,
     // URLs and settings
     baseUrl: <?= qs_inline_script_json(rtrim(BASE_URL, '/')) ?>,
     // The base the preview IFRAME navigates under: the edited project's own
@@ -173,6 +189,14 @@ window.PreviewConfig = {
     // responseSchema. Empty per-route map when the endpoint has no
     // schema declared in /admin/apis.
     routeResolverDefaults: <?= qs_inline_script_json($__previewResolverDefaults ?: new stdClass()) ?>,
+    // The names the same schema gives the fields of each exposed value, by route: what a repeat and its values offer.
+    rowFields: <?= qs_inline_script_json(in_array('getRepeatEntry', adminAccess()['commands'], true) ? ($__previewRowFields ?: new stdClass()) : new stdClass()) ?>,
+    // Where a repeat's list comes from: the names of an API and its endpoint by the reference a source holds, and the APIs'
+    // page, for whoever may read the APIs; and what names the installation's own list of commands.
+    sourceNames: <?= qs_inline_script_json(in_array('listApiEndpoints', adminAccess()['commands'], true) ? ($__previewSourceNames ?: new stdClass()) : new stdClass()) ?>,
+    helpSource: <?= qs_inline_script_json(QS_INSTALLATION_HELP) ?>,
+    apisUrl: <?= qs_inline_script_json(in_array('listApiEndpoints', adminAccess()['commands'], true) ? $router->url('apis') : null) ?>,
+    sitemapUrl: <?= qs_inline_script_json($router->url('sitemap')) ?>,
 
     // The editor's controls this person's commands allow, by name (editorTools.php, the one definition): a script
     // that draws a control itself asks this list.
@@ -266,4 +290,6 @@ window.PreviewConfig = {
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/text-markers.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/text-markers.js') ?>"></script>
 
 <!-- Preview JavaScript (Main) -->
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-repeat-form.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-repeat-form.js') ?>"></script>
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-repeat.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-repeat.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview.js') ?>"></script>

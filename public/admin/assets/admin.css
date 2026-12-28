@@ -3876,6 +3876,16 @@ kbd {
     justify-content: center;
 }
 
+.admin-modal-dialog__actions [hidden] {
+    display: none;
+}
+
+/* A form with two columns of its own. */
+.admin-modal-dialog--wide {
+    max-width: 56rem;
+    width: calc(100% - 2 * var(--space-md));
+}
+
 /* The mode chooser (partials/mode-chooser.php), in the one modal: two cards side by side, stacked where two
    do not fit, and the whole of it scrolling inside the screen's height. Each card is its button. */
 .admin-modal-dialog--chooser {
@@ -4943,6 +4953,298 @@ kbd {
     width: 16px;
     height: 16px;
     flex-shrink: 0;
+}
+
+/* A repeat, in Select: a group of its own under the element's buttons, its list first, then what an entry fills. */
+.preview-repeat,
+#ctx-repeat-list:not([hidden]) + #ctx-repeat-fill {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--admin-border);
+}
+
+.preview-repeat__title {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--admin-text);
+}
+
+.preview-repeat .admin-hint {
+    margin: var(--space-xs) 0 var(--space-sm);
+}
+
+.preview-repeat__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+}
+
+.preview-repeat__row + .preview-repeat__row {
+    margin-top: var(--space-xs);
+}
+
+/* A repeat's buttons: one is named after a field, as long as somebody made it, and one is hidden at times (a button's
+   own display would defeat [hidden]). */
+.preview-repeat__button {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.preview-repeat__button,
+.preview-repeat__details {
+    overflow-wrap: anywhere;
+}
+
+.preview-repeat__button[hidden] {
+    display: none;
+}
+
+.preview-repeat__details {
+    margin: var(--space-xs) 0 var(--space-sm);
+    font-size: var(--font-size-sm);
+    color: var(--admin-text);
+}
+
+.preview-repeat__live[hidden] {
+    display: none;
+}
+
+.preview-repeat__live--on::before {
+    content: '';
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-right: var(--space-xs);
+    border-radius: 50%;
+    background: var(--admin-success);
+}
+
+summary.preview-repeat__title {
+    cursor: pointer;
+}
+
+/* The form of a repeat (preview-repeat-form.js): the list chosen, then its first entry beside the parts of the element, one
+   above the other where the two do not fit. */
+.preview-repeat-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+.preview-repeat-form .admin-hint,
+.preview-repeat-form .admin-alert,
+.preview-repeat-form .admin-alert p {
+    margin: 0;
+}
+
+.preview-repeat-form .admin-alert .admin-btn {
+    margin-top: var(--space-sm);
+}
+
+.preview-repeat-form .admin-alert strong,
+.preview-repeat-form__can strong,
+.preview-repeat-form__from strong {
+    color: var(--admin-text);
+    font-weight: var(--font-weight-semibold);
+}
+
+.preview-repeat-form__lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+
+.preview-repeat-form__list {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+    width: 100%;
+    padding: var(--space-md);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-md);
+    background: var(--admin-bg-tertiary);
+    color: var(--admin-text);
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.preview-repeat-form__list:hover,
+.preview-repeat-form__list:focus-visible,
+.preview-repeat-form__list--chosen {
+    border-color: var(--admin-accent);
+}
+
+.preview-repeat-form__list--chosen {
+    cursor: default;
+}
+
+.preview-repeat-form__list .admin-link {
+    font-size: var(--font-size-sm);
+}
+
+.preview-repeat-form__name {
+    flex: 0 1 auto;
+    min-width: min(6.5rem, 100%);
+    font-weight: var(--font-weight-semibold);
+}
+
+.preview-repeat-form__from {
+    flex: 1 1 12rem;
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-muted);
+}
+
+.preview-repeat-form__from::first-letter {
+    text-transform: uppercase;
+}
+
+.preview-repeat-form__two {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-lg) var(--space-xl);
+}
+
+.preview-repeat-form__two > * {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+
+.preview-repeat-form > :empty,
+.preview-repeat-form__two > [hidden] {
+    display: none;
+}
+
+.preview-repeat-form__two--said > :first-child {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+.preview-repeat-form__fields {
+    max-height: 26rem;
+    margin: var(--space-sm) 0 0;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-md);
+    overflow-y: auto;
+}
+
+.preview-repeat-form__fields > div {
+    display: flex;
+    gap: var(--space-md);
+    padding: 0.45rem var(--space-md);
+    font-size: var(--font-size-sm);
+}
+
+.preview-repeat-form__fields > div + div {
+    border-top: 1px solid var(--admin-border);
+}
+
+.preview-repeat-form__fields dt {
+    flex: 0 0 7rem;
+    color: var(--admin-text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* A value as an API gives it: three lines of a long one. */
+.preview-repeat-form__fields dd {
+    display: -webkit-box;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+.preview-repeat-form__said {
+    color: var(--admin-text-light);
+    font-style: italic;
+}
+
+.preview-repeat-form__part {
+    margin-top: var(--space-sm);
+}
+
+.preview-repeat-form__part > label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+}
+
+.preview-repeat-form__label {
+    flex: 1 1 8rem;
+    min-width: 0;
+    font-size: var(--font-size-sm);
+}
+
+.preview-repeat-form__label small {
+    display: block;
+    overflow: hidden;
+    color: var(--admin-text-light);
+    font-size: var(--font-size-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preview-repeat-form__part select {
+    flex: 1 1 13rem;
+    width: auto;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    font-size: var(--font-size-sm);
+    text-overflow: ellipsis;
+}
+
+.preview-repeat-form__part > input {
+    margin-top: var(--space-xs);
+}
+
+.preview-repeat-form__can {
+    display: grid;
+    gap: var(--space-sm);
+    margin: var(--space-sm) 0 0;
+    padding-left: 1.2rem;
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-muted);
+}
+
+.preview-repeat-form__more {
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-muted);
+}
+
+.preview-repeat-form__more > summary {
+    cursor: pointer;
+}
+
+.preview-repeat-form__more[open] > summary {
+    margin-bottom: var(--space-md);
+}
+
+.preview-repeat-form__error {
+    margin: var(--space-sm) 0 0;
+    color: var(--admin-error);
+}
+
+.preview-repeat-form__error[hidden] {
+    display: none;
+}
+
+.preview-repeat-form__tick {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
 }
 
 /* Smaller select for component dropdown */

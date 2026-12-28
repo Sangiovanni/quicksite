@@ -1491,7 +1491,7 @@
      * Either array may be empty (static route + no resolver = no fields,
      * empty-state in the panel).
      */
-    function _getPageEmulationVarNames(routePath) {
+    function _getPageEmulationVarNames(routePath, resolvers = PreviewConfig.routeResolvers) {
         const out = { routeParams: [], resolved: [] };
         if (!routePath) return out;
         routePath.split('/').forEach(seg => {
@@ -1499,8 +1499,7 @@
                 out.routeParams.push(seg.slice(1));
             }
         });
-        const resolvers = (PreviewConfig && PreviewConfig.routeResolvers) || {};
-        const cfg = resolvers[routePath];
+        const cfg = resolvers?.[routePath];
         const configs = Array.isArray(cfg) ? cfg : [cfg];
         const names = new Set();
         for (const resolver of configs) {
@@ -3382,6 +3381,43 @@
         selectedIsInline = data.inline;
     }
 
+    let repeatSelection = null;
+    const repeatPanel = PreviewRepeat.create({
+        readStructure, broadcastStructureChanged, showToast,
+        // live: whether the page is to show its data from now on; left out, it stays as it is. why: the source that gave no entry.
+        redraw: (target, live, why) => {
+            repeatSelection = { struct: target.struct, node: target.path, live };
+            if (live !== undefined) {
+                _keepLive(live);
+                if (why && !live) showToast(QSPanelWords.t('preview.repeatEdit.savedNotLive', { api: why }), 'info');
+            }
+            reloadPreview();
+        },
+        live: () => !!_getPageEmulationData(currentEditName)?.useLive,
+        siteWords: () => readSiteWords().then(list => key => {
+            const lang = getCurrentLang();
+            return list ? QSSiteWords.word(list, list.languages.includes(lang) ? lang : 'default', key) : null;
+        }, () => () => null),
+        // The names a page exposes, each with the endpoint that gives it
+        sources: (route, routes) => {
+            const refs = new Map();
+            [].concat(routes?.[route] || []).forEach(resolver => Object.keys(resolver?.expose || {}).forEach(name => refs.set(name, resolver.endpoint)));
+            return refs;
+        },
+        // The values of a page's address, as buildUrl() gives them to the page
+        addressValues: route => {
+            const saved = _getPageEmulationData(route)?.routeParams || {};
+            return Object.fromEntries(_getPageEmulationVarNames(route).routeParams.map(name => [name, saved[name] || 'preview-' + name]));
+        },
+        addressMissing: route => {
+            const saved = _getPageEmulationData(route)?.routeParams || {};
+            const names = _getPageEmulationVarNames(route).routeParams.filter(name => !saved[name]);
+            return names.length ? QSPanelWords.list(names) : null;
+        },
+        offered: block => currentMode === 'select' && currentEditType === 'page' && controlOffered(block),
+        selected: (struct, path) => struct === shownStruct() && struct === selectedStruct && path === selectedNode
+    });
+
     function showNodePanel(data) {
         // AI tools mode forwards click handling as select-mode in the page
         // but doesn't care which structure is being edited — selection is
@@ -3399,6 +3435,7 @@
         // Store selection info for edit/copy actions
         const [structBefore, nodeBefore] = [selectedStruct, selectedNode];
         holdSelection(data);
+        repeatPanel.select(parseStruct(selectedStruct), selectedNode, data.repeatCount);
         // An Add form left open follows the new selection's positions; one picked was for the element selected then.
         if (contextualAddMode === 'add' && contextualAddForm && contextualAddForm.style.display !== 'none') {
             if ((selectedStruct !== structBefore || selectedNode !== nodeBefore) && sidebarAddNodeType !== 'simple') {
@@ -3818,6 +3855,7 @@
     }
 
     function hideNodePanel() {
+        repeatPanel.clear();
         selectedStruct = null;
         selectedNode = null;
         selectedComponent = null;
@@ -3899,6 +3937,15 @@
         };
     }
 
+    /** A page asked for its data and does not show the element (another source fails, and the page is the site's error page): shown again without it. */
+    function leaveLive(struct, node) {
+        if (struct !== shownStruct()) return;
+        _keepLive(false);
+        repeatSelection = { struct, node };
+        reloadPreview();
+        showToast(QSPanelWords.t('preview.repeatEdit.notShownLive'), 'warning');
+    }
+
     /** A page has started: what the editor shows of it, and what it shows for the editor. */
     function pageStarted() {
         EditorBridge.send('markRepeats', { words: {
@@ -3931,6 +3978,19 @@
         syncLayoutTogglesFromPage();
         syncPageTitlePlaceholder();
 
+        repeatPanel.forget();
+        if (repeatSelection) {
+            const { struct, node, live } = repeatSelection;
+            if (currentMode === 'select' && struct === shownStruct() && node === selectedNode) {
+                EditorBridge.send('selectNode', { struct, node });
+            }
+            repeatSelection = null;
+            if (live) {
+                EditorBridge.ask('describeNode', { struct, node }).then(answer => {
+                    if (!answer.element) leaveLive(struct, node);
+                }, () => {});
+            }
+        }
         // A selection held through the load stands in another page now: what the page says of it is asked again
         const held = selectedInPage;
         if (held) {
@@ -4128,7 +4188,7 @@
 
             const result = await QuickSiteAdmin.apiRequest('editStructure', 'PATCH', params);
             if (!result.ok) {
-                throw new Error(result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.textSaveFailed'));
+                throw new Error(PreviewRepeat.refusal(result) || result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.textSaveFailed'));
             }
             showToast(QSPanelWords.t('preview.textSaved'), 'success');
             return true;
@@ -4440,6 +4500,11 @@
         
         modeBtns.forEach(btn => {
             btn.addEventListener('click', function() {
+                // Select gives its own buttons back in Variable Emulation's place.
+                if (this.dataset.mode === 'select' && emulationPanel && emulationPanel.style.display !== 'none') {
+                    hideEmulationPanel();
+                    if (currentMode === 'select') return;
+                }
                 // Where the panel folds away, the tool in use opens and closes its panel and keeps what it holds.
                 if (this.dataset.mode === currentMode && panelFolds()) {
                     togglePanel();
@@ -4574,7 +4639,7 @@
             const result = await QuickSiteAdmin.apiRequest('deleteNode', 'DELETE', params);
             
             if (!result.ok) {
-                throw new Error(result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.textNodeDeleteFailed'));
+                throw new Error(PreviewRepeat.refusal(result) || result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.textNodeDeleteFailed'));
             }
             
             showToast(QSPanelWords.t('preview.textNodeDeleted'), 'success');
@@ -4676,7 +4741,7 @@
             const result = await QuickSiteAdmin.apiRequest('deleteNode', 'DELETE', params);
             
             if (!result.ok) {
-                throw new Error(result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.nodeDeleteFailed'));
+                throw new Error(PreviewRepeat.refusal(result) || result.data?.message || result.data?.data?.message || QSPanelWords.t('preview.nodeDeleteFailed'));
             }
             
             // Hide the node panel
@@ -4738,7 +4803,7 @@
             const result = await QuickSiteAdmin.apiRequest('duplicateNode', 'POST', params);
             
             if (!result.ok) {
-                throw new Error(result.data?.message || QSPanelWords.t('preview.nodeDuplicateFailed'));
+                throw new Error(PreviewRepeat.refusal(result) || result.data?.message || QSPanelWords.t('preview.nodeDuplicateFailed'));
             }
             
             const keysCreated = result.data?.data?.translationKeysMapped || 0;
@@ -5173,7 +5238,7 @@
                 const { type, name } = parseStruct(struct);
                 const response = await QuickSiteAdmin.apiRequest('editComponentToNode', 'POST',
                     { type, name, nodeId: String(node), data });
-                if (!response.ok) return { ok: false, message: response.data?.message || QSPanelWords.t('common.saveFailed') };
+                if (!response.ok) return { ok: false, message: PreviewRepeat.refusal(response) || response.data?.message || QSPanelWords.t('common.saveFailed') };
                 reloadPreview();
                 broadcastStructureChanged();
                 return true;
@@ -5248,6 +5313,7 @@
             if (nodeData.component) {
                 const bindings = Object.entries(nodeData.data || {}).filter(([, value]) =>
                     typeof value === 'string' && value.includes('{{row:'));
+                if (await repeatPanel.component(result.struct, result.node)) return;
                 if (bindings.length > 0) {
                     _editComponentRowBindings(nodeData.component, bindings, result.struct, result.node);
                 } else {
@@ -5565,7 +5631,7 @@
 
         const response = await QuickSiteAdmin.apiRequest('editNode', 'POST', body);
         if (!response.ok) {
-            const msg = (response.data && response.data.message)
+            const msg = (PreviewRepeat.refusal(response) || response.data && response.data.message)
                 || QSPanelWords.t('preview.editParamsError');
             throw new Error(msg);
         }
@@ -8283,7 +8349,7 @@
         // The shared helper joins the URL and sends the auth header.
         const result = await QuickSiteAdmin.apiRequest('addComplexElement', 'POST', body);
         if (!result || !result.ok) {
-            const msg = (result && result.data && result.data.message)
+            const msg = PreviewRepeat.refusal(result) || (result && result.data && result.data.message)
                 || QSPanelWords.t('preview.complexAddFailed');
             throw new Error(msg);
         }
@@ -8422,7 +8488,7 @@
             }
             broadcastStructureChanged();
         } else {
-            throw new Error(response.data?.message || QSPanelWords.t('preview.addElementFailed'));
+            throw new Error(PreviewRepeat.refusal(response) || response.data?.message || QSPanelWords.t('preview.addElementFailed'));
         }
     }
 
@@ -8500,7 +8566,7 @@
             }
             broadcastStructureChanged();
         } else {
-            throw new Error(response.data?.message || QSPanelWords.t('preview.textAddFailed'));
+            throw new Error(PreviewRepeat.refusal(response) || response.data?.message || QSPanelWords.t('preview.textAddFailed'));
         }
     }
 
@@ -8586,7 +8652,7 @@
             }
             broadcastStructureChanged();
         } else {
-            throw new Error(response.data?.message || QSPanelWords.t('preview.componentAddFailed'));
+            throw new Error(PreviewRepeat.refusal(response) || response.data?.message || QSPanelWords.t('preview.componentAddFailed'));
         }
     }
     
@@ -8667,7 +8733,7 @@
             }
             broadcastStructureChanged();
         } else {
-            throw new Error(response.data?.message || QSPanelWords.t('preview.snippetInsertFailed'));
+            throw new Error(PreviewRepeat.refusal(response) || response.data?.message || QSPanelWords.t('preview.snippetInsertFailed'));
         }
     }
     
@@ -8717,6 +8783,7 @@
             throw new Error(QSPanelWords.t('preview.nodeNotFoundInStructure'));
         }
 
+        if (opts?.reusable) PreviewRepeat.checkReusable(structure, node, nodeData);
         return { nodeData: JSON.parse(JSON.stringify(nodeData)), structInfo, struct, node };
     }
 
@@ -8736,7 +8803,7 @@
         if (!saveSnippetForm) return;
 
         try {
-            const { nodeData } = await extractSelectedNodeStructure();
+            const { nodeData } = await extractSelectedNodeStructure({ reusable: true });
 
             saveSnippetStructureData = nodeData;
 
@@ -8789,7 +8856,7 @@
         if (!saveComponentForm) return;
 
         try {
-            const { nodeData } = await extractSelectedNodeStructure();
+            const { nodeData } = await extractSelectedNodeStructure({ reusable: true });
 
             saveComponentStructureData = nodeData;
 
@@ -9630,7 +9697,7 @@
                 structure: variablesPanelStructure
             });
             
-            if (!result.ok) throw new Error(result.data?.message || QSPanelWords.t('common.saveFailed'));
+            if (!result.ok) throw new Error(PreviewRepeat.refusal(result) || result.data?.message || QSPanelWords.t('common.saveFailed'));
             
             showToast(QSPanelWords.t('preview.variablesSaved'), 'success');
             componentsLoaded = false; // Invalidate component cache
@@ -9670,7 +9737,7 @@
                 structure: variablesPanelStructure
             });
             
-            if (!result.ok) throw new Error(result.data?.message || QSPanelWords.t('common.saveFailed'));
+            if (!result.ok) throw new Error(PreviewRepeat.refusal(result) || result.data?.message || QSPanelWords.t('common.saveFailed'));
             
             showToast(QSPanelWords.t('preview.variablesSaved'), 'success');
             componentsLoaded = false; // Invalidate component cache
@@ -10323,7 +10390,7 @@
                 structure: enumsPanelStructure
             });
             
-            if (!result.ok) throw new Error(result.data?.message || QSPanelWords.t('common.saveFailed'));
+            if (!result.ok) throw new Error(PreviewRepeat.refusal(result) || result.data?.message || QSPanelWords.t('common.saveFailed'));
             
             showToast(QSPanelWords.t('preview.enumSaved'), 'success');
             componentsLoaded = false; // Invalidate component cache
@@ -10370,7 +10437,7 @@
                 structure: enumsPanelStructure
             });
             
-            if (!result.ok) throw new Error(result.data?.message || QSPanelWords.t('preview.enumDeleteFailed'));
+            if (!result.ok) throw new Error(PreviewRepeat.refusal(result) || result.data?.message || QSPanelWords.t('preview.enumDeleteFailed'));
             
             showToast(QSPanelWords.t('preview.enumDeleted'), 'success');
             
@@ -10840,6 +10907,19 @@
 
         reloadPreview();
         showToast(QSPanelWords.t('preview.emulationResetDone'), 'success');
+    }
+
+    /** Live data kept on or off for the page edited, beside the values typed for it. */
+    function _keepLive(on) {
+        const data = _getPageEmulationData(currentEditName) || { routeParams: {}, resolved: {} };
+        data.useLive = on;
+        const storageKey = emulationStorageKey(QuickSiteStorageKeys.emulatePage, currentEditName);
+        if (on || Object.keys(data.routeParams).length > 0 || Object.keys(data.resolved).length > 0) {
+            localStorage.setItem(storageKey, JSON.stringify(data));
+        } else {
+            localStorage.removeItem(storageKey);
+        }
+        _syncLiveBtnState(on, false);
     }
 
     /**
@@ -11345,6 +11425,7 @@
         if (currentMode !== 'add' && !toolOffered(currentMode)) {
             switchMode('select', null);
         }
+        repeatPanel.refresh();
         if (currentMode === 'style') {
             if (window.PreviewStyleSource && PreviewStyleSource.isActive() && !controlOffered(sourceAdvancedRow)) deactivateSource();
             const animationsTab = styleTabs && styleTabs.querySelector('[data-tab="animations"]');
@@ -11400,6 +11481,10 @@
         started: pageStarted,
         shown: pageShown,
         silent: () => {
+            if (repeatSelection?.live) {
+                leaveLive(repeatSelection.struct, repeatSelection.node);
+                return;
+            }
             pageShown();
             showToast(QSPanelWords.t('preview.pageNotShown'), 'warning');
         },

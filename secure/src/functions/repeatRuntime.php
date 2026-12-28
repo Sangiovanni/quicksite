@@ -2,6 +2,9 @@
 
 require_once __DIR__ . '/repeatPolicy.php';
 
+/** How many characters of a field's value whoever chooses among an entry's fields is shown. */
+const QS_REPEAT_SHOWN_VALUE = 200;
+
 final class QsRepeatAnswerBudget
 {
     private int $used = 0;
@@ -99,7 +102,55 @@ final class QsRepeatContext
         return $first === null ? [$fallback, 0] : [[(string) $first, $items[$first], 1], count($items)];
     }
 
-    private function collection(array $repeat)
+    /** The fields of an entry, each by its path of names. Stop at lists, whose entries have their own scope. */
+    public static function fieldPaths($entry, array $prefix = [], array &$paths = []): array
+    {
+        if (count($prefix) >= 8 || (!is_object($entry) && (!is_array($entry) || array_is_list($entry)))) {
+            return $paths;
+        }
+        foreach ($entry as $key => $child) {
+            if (count($paths) >= 64) break;
+            $name = (string) $key;
+            if (strlen($name) > 100 || preg_match('/[{}\x00-\x1f\x7f]/', $name)) continue;
+            $path = [...$prefix, $name];
+            $paths[] = $path;
+            self::fieldPaths($child, $path, $paths);
+        }
+        return $paths;
+    }
+
+    /**
+     * The same fields with what they hold, for whoever chooses among them: the path as a reference writes it, the kind
+     * JSON gives it, and the text a page would write, cut short. An entry that is itself a value has one field, whose
+     * path is empty. A list says how many entries it has, an object nothing: its own fields follow it.
+     */
+    public static function entryFields($entry): array
+    {
+        $fields = [];
+        foreach ((is_array($entry) && !array_is_list($entry)) || is_object($entry) ? self::fieldPaths($entry) : [[]] as $path) {
+            $value = self::lookup($entry, $path);
+            $field = ['path' => implode('', array_map(static fn(string $part): string => '/' . str_replace(['~', '/'], ['~0', '~1'], $part), $path))];
+            if (is_array($value) && array_is_list($value)) {
+                $field += ['kind' => 'array', 'count' => count($value)];
+            } elseif (is_array($value) || is_object($value)) {
+                $field += ['kind' => 'object'];
+            } else {
+                $text = is_string($value) || $value === null ? $value : json_encode($value, JSON_PRESERVE_ZERO_FRACTION);
+                $field += [
+                    'kind' => match (true) { $value === null => 'null', is_bool($value) => 'boolean', is_string($value) => 'string', default => 'number' },
+                    'value' => $text === null ? null : mb_substr($text, 0, QS_REPEAT_SHOWN_VALUE),
+                ];
+                if ($text !== null && mb_strlen($text) > QS_REPEAT_SHOWN_VALUE) {
+                    $field['cut'] = true;
+                }
+            }
+            $fields[] = $field;
+        }
+        return $fields;
+    }
+
+    /** What a repeat reads, a list or not, for whoever must say why nothing of it is drawn. */
+    public function collection(array $repeat)
     {
         [$kind, $name, $parts] = qs_repeat_reference($repeat['from'], true);
         $source = $kind === 'resolved' ? ($this->resolved[$name] ?? null) : ($this->rows[$name][1] ?? null);

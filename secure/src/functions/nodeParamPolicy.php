@@ -530,7 +530,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
         $generated = $generated || isset($node['generatedBy']);
         $repeatError = qs_repeat_node_error($node, $page, $aliases, $generated, $drawing);
         if ($repeatError !== null) {
-            return ['node' => $path, 'attribute' => $repeatError[0], 'message' => $repeatError[1]];
+            return ['node' => $path, 'attribute' => $repeatError[0], 'message' => $repeatError[1], 'reason' => $repeatError[2]];
         }
 
         $placement = $aliases !== [] && isset($node['component']);
@@ -539,7 +539,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
             $hidden = qs_repeat_token_error($node['children'] ?? null, $aliases, false)
                 ?? qs_repeat_enum_sink_error($node['children'] ?? null, $rowEnums);
             if ($hidden !== null) {
-                return ['node' => $path, 'attribute' => 'children', 'message' => $hidden];
+                return ['node' => $path, 'attribute' => 'children', 'reason' => 'repeat_hidden', 'message' => $hidden];
             }
         }
         if ($rowEnums !== []) {
@@ -561,7 +561,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
                         foreach (preg_split('/[ \t\n\f\r]+/', $value) as $class) {
                             if (!isset($rowEnums[$class]) && qs_repeat_enum_sink_error($class, $rowEnums) !== null) {
                                 return ['node' => $path, 'attribute' => 'class',
-                                    'message' => 'An enum slot must supply complete class names.'];
+                                    'reason' => 'repeat_class', 'message' => 'An enum slot must supply complete class names.'];
                             }
                         }
                         unset($other['params'][$attribute]);
@@ -570,7 +570,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
             }
             $error = qs_repeat_enum_sink_error($other, $rowEnums);
             if ($error !== null) {
-                return ['node' => $path, 'attribute' => 'enum', 'message' => $error];
+                return ['node' => $path, 'attribute' => 'enum', 'reason' => 'repeat_enum', 'message' => $error];
             }
         }
         if ($placement) {
@@ -581,7 +581,7 @@ if (!function_exists('qs_first_unsafe_node_param')) {
         }
         if ($componentStack !== [] && !$placement && !isset($node['textKey'])
             && (!is_string($node['tag'] ?? null) || !TagRegistry::isAllowed($node['tag']))) {
-            return ['node' => $path, 'attribute' => 'tag', 'message' => 'The component node has no drawable tag.'];
+            return ['node' => $path, 'attribute' => 'tag', 'reason' => 'repeat_tag', 'message' => 'The component node has no drawable tag.'];
         }
 
         if (!$placement && isset($node['params']) && is_array($node['params'])) {

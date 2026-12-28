@@ -110,6 +110,7 @@
                 <span><?= adminEscape(__admin('preview.translateCsv')) ?></span>
             </button>
         </div>
+        <?php include __DIR__ . '/contextual-repeat.php'; ?>
     </div>
     
     <!-- Variables Panel (component-only) -->

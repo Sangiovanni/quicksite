@@ -168,6 +168,8 @@ window.EditorBridge = (function () {
         textKeys: list(text(200), 1000),
         params: dictionary(attributeName, text(2000), 200),
         repeatLabel: orNull(text(200)),
+        // How many entries its list has, with live data
+        repeatCount: orNull(count),
         repeatAlias: orNull(name),
         holdsChildren: flag,
         inline: flag,

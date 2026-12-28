@@ -239,7 +239,7 @@ function getResolvedVars(): array {
  *                              come back as primitives; arrays/objects
  *                              come back as empty containers.
  */
-function getResolverDefaultsForRoute(array $resolverConfig, ?ApiEndpointManager $apiManager = null): array {
+function getResolverDefaultsForRoute(array $resolverConfig, ?ApiEndpointManager $apiManager = null, ?array &$fields = null): array {
     $defaults = [];
     $endpointRef = $resolverConfig['endpoint'] ?? '';
     $expose = $resolverConfig['expose'] ?? [];
@@ -262,25 +262,17 @@ function getResolverDefaultsForRoute(array $resolverConfig, ?ApiEndpointManager 
     $schema = $endpoint['responseSchema'];
     foreach ($expose as $varName => $dotPath) {
         if (!is_string($varName) || !is_string($dotPath)) continue;
-        $defaults[$varName] = _generateSampleFromSchemaPath($schema, $dotPath, $varName);
+        $node = _schemaAtPath($schema, $dotPath);
+        $defaults[$varName] = _sampleValueFromSchemaNode($node, $varName);
+        if ($fields !== null && is_array($node)) {
+            $fields[$varName] = qs_repeat_schema_fields($node);
+        }
     }
     return $defaults;
 }
 
-/**
- * Walk a JSON schema down a dot-path then generate a sample value for
- * whatever node is reached. Helper for getResolverDefaultsForRoute.
- *
- * Empty path '' targets the root (the whole response).
- *
- * @param array  $rootSchema JSON-Schema-shaped node
- * @param string $dotPath    e.g. 'data.product.name', '' for root
- * @param string $varName    Used to make string samples a bit more
- *                           recognisable ('sample-userEmail' rather
- *                           than just 'sample').
- * @return mixed Sample value (string/int/bool/array/null)
- */
-function _generateSampleFromSchemaPath(array $rootSchema, string $dotPath, string $varName) {
+/** An empty path selects the whole reply. */
+function _schemaAtPath(array $rootSchema, string $dotPath) {
     $cursor = $rootSchema;
     if ($dotPath !== '') {
         foreach (explode('.', $dotPath) as $segment) {
@@ -301,7 +293,29 @@ function _generateSampleFromSchemaPath(array $rootSchema, string $dotPath, strin
             return null;
         }
     }
-    return _sampleValueFromSchemaNode($cursor, $varName);
+    return $cursor;
+}
+
+/** How many names the description of one exposed value offers, the first in its own order. Any other field is typed. */
+const QS_REPEAT_SCHEMA_NAMES = 500;
+
+// A null step enters a collection. Only property names reach the picker.
+function qs_repeat_schema_fields(array $schema, array $prefix = [], array &$paths = [], int &$left = QS_REPEAT_SCHEMA_NAMES): array {
+    foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $child) {
+        if ($left < 1) return $paths;
+        $left--;
+        $path = [...$prefix, (string) $name];
+        $paths[] = $path;
+        if (is_array($child)) {
+            qs_repeat_schema_fields($child, $path, $paths, $left);
+        }
+    }
+    $entry = $schema['items'] ?? $schema['additionalProperties'] ?? null;
+    if (is_array($entry)) {
+        $paths[] = [...$prefix, null];
+        qs_repeat_schema_fields($entry, [...$prefix, null], $paths, $left);
+    }
+    return $paths;
 }
 
 /**

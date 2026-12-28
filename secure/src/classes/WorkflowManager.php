@@ -1309,7 +1309,7 @@ class WorkflowManager {
 
     /**
      * What one step does to the project, for the run's warning: null when it only reads (a command the
-     * write rate never counts) or adds something new (a name beginning add, create, upload, insert or
+     * write rate never counts, or a GET, which counts when it asks another server) or adds something new (a name beginning add, create, upload, insert or
      * duplicate); else ['effect' => 'delete'|'change', 'what' => its group, 'target' => what it names,
      * 'command' => its command]. A delete: a name beginning delete, remove, clear, reset or purge (the
      * console's convention), a command whose help says it is destructive, or editStructure with action delete
@@ -1326,7 +1326,7 @@ class WorkflowManager {
         if (!function_exists('getCommandCategory')) {
             require_once SECURE_FOLDER_PATH . '/src/functions/AuthManagement.php';
         }
-        if (!qs_write_rate_counts($command)) return null;
+        if (!qs_write_rate_counts($command) || ($this->resolveHelpForCommand($command)['method'] ?? '') === 'GET') return null;
         $category = $this->categoryCache[$command] ??= (string) getCommandCategory($command);
         $deletes = preg_match(self::DELETE_NAME, $command) === 1
             || ($command === 'editStructure' && ($params['action'] ?? null) === 'delete')
