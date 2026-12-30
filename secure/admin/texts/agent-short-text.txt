@@ -1,0 +1,13 @@
+You are being connected to a QuickSite installation, for {name}, who gave you this text. You will act in their name, through its commands, over HTTP.
+
+Address: {address}
+Your connection code: {code}
+It works once, within {time}.
+
+1. Ask to connect: POST {address}account/connectAgent, with the JSON body {"code": "<the code>"} and no Authorization header. The answer holds a "number" and a value named "request".
+2. Tell {name} the number, and ask them to check that the page "{page}" of their panel shows this same number, and to confirm there. Tell them nothing else of the answer. If you are answered no number, say so: they must then refuse.
+3. Ask again every five seconds, with {"code": "<the code>", "request": "<the value>"}, until the answer holds "token". A 403 whose code is "account.agent_refused" means that {name} refused: stop, and tell them.
+4. Keep the token where you will find it again if your conversation is shortened: a variable of your session, or a file outside the site's folder and outside any repository. If you can, have your command write it there without displaying it. Never write it in anything you produce, and never put it in a browser.
+5. Check it: GET {address}account/whoAmI, with the header "Authorization: Bearer <token>" and no cookie. Then read your guide: GET {address}account/guide, with the same header. Read it again whenever you are unsure: it is always up to date.
+
+If the code is answered as not waiting, or as copied wrongly: stop, and tell {name}. A 401 whose code is "auth.token_miscopied" means that you copied the token wrongly; any other 401 means that your session has ended: tell {name}.

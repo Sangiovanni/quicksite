@@ -396,6 +396,22 @@ if (!function_exists('qs_user_ask')) {
     }
 }
 
+if (!function_exists('qs_user_cookies_send')) {
+    /**
+     * Sends the cookies the user interface asked for since the request had $sent of them, each as the engine writes one, and returns them: an operation's, once it has answered. identify()'s went out as the user interface was asked.
+     *
+     * @return list<array{name: string, value: string, max_age: int}>
+     */
+    function qs_user_cookies_send(\QuickSite\Caller $caller, int $sent): array
+    {
+        $asked = array_slice($caller->people->cookies($caller->userRequest), $sent);
+        foreach ($asked as $cookie) {
+            header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
+        }
+        return $asked;
+    }
+}
+
 if (!function_exists('qs_user_tell')) {
     /**
      * Tells the user interface that something happened to a project; when that faults, undoes what the engine did before it told, then answers the crash answer and ends the request.

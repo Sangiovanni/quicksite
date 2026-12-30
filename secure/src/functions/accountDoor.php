@@ -12,15 +12,16 @@
  * its general shape and its cookies (QuickSite\People::operation()). The
  * door knows none of the operations, and compares no name a person asks with a
  * list: refusing one an implementation does not offer is that implementation's
- * answer. Seven names the engine answers itself, from what the user
+ * answer. Eight names the engine answers itself, from what the user
  * interface answers about the request: whoAmI, accountOptions, allowance,
- * selectProject, starProject, setPreference and disconnect; operation() never
- * receives them. Three are a person's own state of the panel: the project
+ * selectProject, starProject, setPreference, disconnect and guide; operation()
+ * never receives them. Three are a person's own state of the panel: the project
  * their panel edits, the projects they starred, the preferences the engine
  * declares (QS_PANEL_PREFERENCES); none of them grants anything.
  *
  * AN AGENT, a program that calls for a person (qs_caller_agent()), is told
- * who it calls for, what the installation offers and what is left, and ends
+ * who it calls for, what the installation offers, what is left and how to work
+ * here (guide, agentGuide.php's text, which nobody else is answered), and ends
  * itself by disconnect. Every other name is the person's own business, one an
  * implementation adds included, and is refused to it here, before anything is
  * asked about it: operation() is never handed a request that came with one.
@@ -31,8 +32,8 @@
  * sets no cookie and names nobody:
  *
  *   1. a POST a page of another origin sent                     403 request.cross_site
- *   2. the method: POST, or GET for whoAmI, accountOptions and
- *      allowance                                                405 request.method_not_allowed
+ *   2. the method: POST, or GET for whoAmI, accountOptions,
+ *      allowance and guide                                      405 request.method_not_allowed
  *   3. a POST that carries fields in its address                400 request.fields_in_address
  *      a body PHP dropped                                       413 request.body_too_large
  *      a body that is neither JSON nor a form                   415 request.unsupported_media_type
@@ -43,7 +44,7 @@
  *   6. an agent: a request a page of another origin sent, by
  *      any method                                               403 request.cross_site
  *      any name but QS_ACCOUNT_DOOR_AGENT's                     403 account.not_for_agents
- *   7. the seven names the engine answers; the two about a
+ *   7. the eight names the engine answers; the two about a
  *      project, where the server closed projects/              500 server.data_folder_closed
  *   8. any other name: operation()                              the crash answer, for a wrong answer
  *
@@ -69,10 +70,10 @@ require_once __DIR__ . '/requestRuntime.php';
 require_once dirname(__DIR__) . '/classes/ApiResponse.php';
 
 /** The names the engine answers that write nothing: they answer GET alone. */
-const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions', 'allowance'];
+const QS_ACCOUNT_DOOR_READS = ['whoAmI', 'accountOptions', 'allowance', 'guide'];
 
 /** The names an agent is answered, and no other: a new one is the person's own until it is written here. */
-const QS_ACCOUNT_DOOR_AGENT = ['whoAmI', 'accountOptions', 'allowance', 'disconnect'];
+const QS_ACCOUNT_DOOR_AGENT = ['whoAmI', 'accountOptions', 'allowance', 'guide', 'disconnect'];
 
 /** The media type of a JSON body, and those of a body read as a form's fields. */
 const QS_ACCOUNT_DOOR_JSON = 'application/json';
@@ -141,6 +142,7 @@ if (!function_exists('qs_account_door')) {
                 'starProject' => qs_account_door_star($caller, $fields),
                 'setPreference' => qs_account_door_prefer($caller, $fields),
                 'disconnect' => qs_account_door_disconnect($caller, $fields),
+                'guide' => qs_account_door_guide($caller, $fields),
                 default => qs_account_door_operation($caller, $name, $fields),
             };
         } catch (\QuickSite\UserContractException | \LogicException | \RuntimeException $fault) {
@@ -388,16 +390,11 @@ if (!function_exists('qs_account_door_prefer')) {
     }
 }
 
-if (!function_exists('qs_account_door_disconnect')) {
+if (!function_exists('qs_account_door_agent_alone')) {
     /**
-     * disconnect: the agent that calls ends itself; its next request is nobody's. 404 to anyone while the user interface knows no agents; 401 for nobody, an agent that ended included; 404 to a person, who ends an agent of theirs by an operation of the implementation's; 400 for any field.
-     *
-     * The user interface is handed the two ids it answered for this very
-     * request, and nothing the client sent: an agent can name no other.
-     *
-     * @param array<array-key, mixed> $fields
+     * Ends the request unless an agent calls: 404 to anyone while the user interface knows no agents; 401 for nobody, an agent that ended included; 404 to a person.
      */
-    function qs_account_door_disconnect(\QuickSite\Caller $caller, array $fields): never
+    function qs_account_door_agent_alone(\QuickSite\Caller $caller): void
     {
         if (!$caller->people->keepsAgentAccess()) {
             qs_account_door_unknown();
@@ -408,6 +405,41 @@ if (!function_exists('qs_account_door_disconnect')) {
         if ($caller->agent === null) {
             qs_account_door_unknown();
         }
+    }
+}
+
+if (!function_exists('qs_account_door_guide')) {
+    /**
+     * guide: what the agent that calls reads to work here, filled with what is true now (agentGuide.php). To an agent alone, as disconnect; 400 for any field.
+     *
+     * It is said at each request and kept nowhere: what it names changes with
+     * its person's own rights.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_guide(\QuickSite\Caller $caller, array $fields): never
+    {
+        qs_account_door_agent_alone($caller);
+        qs_account_door_takes([], $fields);
+        require_once __DIR__ . '/agentGuide.php';
+        $guide = qs_agent_guide($caller);
+        header('Cache-Control: no-store');
+        qs_account_door_answer(200, 'account.guide', 'How to work here, as things are now.', $guide);
+    }
+}
+
+if (!function_exists('qs_account_door_disconnect')) {
+    /**
+     * disconnect: the agent that calls ends itself; its next request is nobody's. To an agent alone (qs_account_door_agent_alone()): a person ends an agent of theirs by an operation of the implementation's; 400 for any field.
+     *
+     * The user interface is handed the two ids it answered for this very
+     * request, and nothing the client sent: an agent can name no other.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    function qs_account_door_disconnect(\QuickSite\Caller $caller, array $fields): never
+    {
+        qs_account_door_agent_alone($caller);
         qs_account_door_takes([], $fields);
         $caller->people->disconnectAgent($caller->userId, $caller->agent['id']);
         qs_account_door_answer(200, 'account.agent_disconnected', 'The agent is disconnected: nothing it sends from now on is recognized.');
@@ -443,10 +475,7 @@ if (!function_exists('qs_account_door_operation')) {
         if ($answer === null) {
             qs_account_door_unknown();
         }
-        $asked = array_slice($caller->people->cookies($caller->userRequest), $sent);
-        foreach ($asked as $cookie) {
-            header('Set-Cookie: ' . \QuickSite\People::cookieLine($cookie, $caller->userRequest->https), false);
-        }
+        $asked = qs_user_cookies_send($caller, $sent);
         $held = $caller->userRequest->cookies;
         $gone = array_filter($asked, static fn (array $cookie): bool => $cookie['max_age'] === 0 || (isset($held[$cookie['name']]) && $held[$cookie['name']] !== $cookie['value']));
         if ($gone !== []) {

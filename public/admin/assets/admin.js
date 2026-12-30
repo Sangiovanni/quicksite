@@ -417,15 +417,24 @@ const QuickSiteAdmin = {
      * door in data-account-sign-out. Signed out, or already signed out (the door recognizes nobody), the browser
      * goes to the sign-in page. Any other answer means the session still lives: the page stays and says the
      * refusal, so that nobody leaves a shared computer believing a sign-out that did not happen.
+     *
+     * Logout leaves the person's agents connected, so it asks about those that live first (QSAgents.beforeSignOut(),
+     * core/agents.js); Logout everywhere ends them with the sessions and asks nothing.
      */
     initAccountSignOut() {
         document.querySelectorAll('[data-account-sign-out]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const api = window.QuickSiteAPI;
                 btn.disabled = true;
+                const asked = btn.dataset.accountSignOut === 'signOut' && window.QSAgents ? await window.QSAgents.beforeSignOut() : { go: true, notice: '' };
+                if (!asked.go) {
+                    btn.disabled = false;
+                    return;
+                }
                 const res = await api.accountDoor(btn.dataset.accountSignOut, {});
                 const code = (res && res.data && res.data.code) || '';
                 if ((res && res.ok) || code === 'access.not_recognized') {
+                    if (asked.notice) this.setPendingMessage(asked.notice, 'warning', 12000);
                     window.location.href = this.config.adminBase + '/login';
                     return;
                 }
@@ -541,6 +550,37 @@ const QuickSiteAdmin = {
             unit = 'day';
         }
         return QSPanelWords.count('common.duration.' + unit, n);
+    },
+
+    /**
+     * How long ago something was, in the panel's words: "3 minutes ago". The seconds come from the server's own
+     * times, never from this browser's clock. Its PHP twin is __adminAgo() (AdminTranslation.php).
+     *
+     * @param {number} seconds
+     * @returns {string}
+     */
+    agoText(seconds) {
+        return QSPanelWords.t('common.ago', { duration: this.durationText(seconds, 'nearest') });
+    },
+
+    /**
+     * A moment, in the panel's words, to stand inside a sentence: "at 17:31" today, "yesterday at 17:31" or
+     * "tomorrow at 17:31", "on 29 January at 17:31" on another day.
+     *
+     * @param {number} time - in seconds since 1970, as the server's times are
+     * @param {number} [now] - the time it is there, in the same seconds: which day is today is then the server's word,
+     *        and this browser's without it
+     * @returns {string}
+     */
+    momentText(time, now = Date.now() / 1000) {
+        const moment = new Date(time * 1000);
+        const clock = window.QuickSiteAPI.clockText(moment.getTime());
+        // Midday to midday: a day of 23 or 25 hours is one day all the same.
+        const noon = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).getTime();
+        const near = { '-1': 'yesterday', '0': 'today', '1': 'tomorrow' }[Math.round((noon(moment) - noon(new Date(now * 1000))) / 86400000)];
+        return near
+            ? QSPanelWords.t('common.moment.' + near, { time: clock })
+            : QSPanelWords.t('common.moment.day', { date: QSPanelWords.date(moment, { day: 'numeric', month: 'long' }), time: clock });
     },
 
     /**

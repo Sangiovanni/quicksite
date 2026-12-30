@@ -287,6 +287,34 @@ code,
     display: none;
 }
 
+/* The mark of the person's agents: a warning, not a button of the row. One that calls for the person (it asks to
+   connect, or has made its changes) takes the warning's colours, two classes as the write rate's do. */
+.admin-agent-mark[hidden] {
+    display: none;
+}
+.admin-agent-mark__dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--admin-success);
+}
+.admin-agent-mark__text {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.admin-btn.admin-agent-mark--calls,
+.admin-btn.admin-agent-mark--calls:hover {
+    border-color: var(--admin-warning);
+    color: var(--admin-warning);
+    background: var(--admin-warning-bg);
+}
+.admin-agent-mark--calls > .admin-agent-mark__dot {
+    display: none;
+}
+
 /* A long project name gives way before anything else in the row does. */
 .admin-project-badge {
     min-width: 0;

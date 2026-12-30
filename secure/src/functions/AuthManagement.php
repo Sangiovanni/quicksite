@@ -66,6 +66,14 @@ function getAllCommands(): array {
 }
 
 /**
+ * What a command asks for besides its own right, whatever is sent: another command its caller has to be allowed as well,
+ * by its name. The command asks it itself as it runs; what lists the commands somebody may run reads it here
+ * (agentGuide.php). One that refuses a part of its work alone is not here: what carries a project's keys has its own rule,
+ * by what it holds (QS_KEY_KIND_COMMANDS, utilsManagement.php).
+ */
+const QS_COMMANDS_ASK_BESIDES = ['cloneProject' => 'createProject'];
+
+/**
  * Reverse index: command name -> its category (from categories.php).
  * Unmapped command -> null (qs_caller_allowed() never allows one: fail-closed).
  * Built once per request, from the map loadCategoriesConfig() keeps for it.

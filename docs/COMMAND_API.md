@@ -101,7 +101,7 @@ GET  /management/account/accountOptions
 GET  /management/account/allowance
 ```
 
-Every name takes POST but `whoAmI`, `accountOptions` and `allowance`, which take GET. The answer is the envelope every command answers with (*Response shape*), JSON alone — never a page, never a redirect — with `Retry-After` when it asks the caller to wait, and `WWW-Authenticate: Bearer` on a `401`. `help` lists no operation of the door among its commands (its `authentication` entry says how to sign in): `GET /management/account/accountOptions` answers what an installation offers. A call at the door leaves no entry in the command log.
+Every name takes POST but `whoAmI`, `accountOptions`, `allowance` and `guide`, which take GET. The answer is the envelope every command answers with (*Response shape*), JSON alone — never a page, never a redirect — with `Retry-After` when it asks the caller to wait, and `WWW-Authenticate: Bearer` on a `401`. `help` lists no operation of the door among its commands (its `authentication` entry says how to sign in): `GET /management/account/accountOptions` answers what an installation offers. A call at the door leaves no entry in the command log.
 
 **The door's own checks come first, in a fixed order, before anything of the implementation is loaded**, so a request refused by one of them answers the same on every installation, sets no cookie and names nobody. Before them come, as for every address under `/management/`, the host it was asked at, where the installation declares its hosts ([ARCHITECTURE.md §7](ARCHITECTURE.md)), the HTTPS-only refusal, a CORS preflight and an origin the CORS settings refuse.
 
@@ -112,7 +112,7 @@ Every name takes POST but `whoAmI`, `accountOptions` and `allowance`, which take
 | 3 | A POST that carries fields in its address (any query string); a body the server dropped; a body that is neither JSON nor a form (`application/json`, `application/x-www-form-urlencoded`, `multipart/form-data`); a value that is not UTF-8; a JSON body that is no object | `400 request.fields_in_address` (each field named in `errors`, no value repeated), `413 request.body_too_large` (no figure), `415 request.unsupported_media_type`, `400 request.invalid_utf8`, `400 request.malformed_body` |
 | 4 | An address that names no operation: exactly one name after `account/`, of a command name's shape, 64 characters at most | `404 account.unknown` |
 
-Then the user interface is asked who calls and what it offers this request. An agent that calls for a person is answered `whoAmI`, `accountOptions`, `allowance` and `disconnect` alone: any other name, whatever it is, answers it `403 account.not_for_agents`, and a request of its that a page of another origin sent, by any method, `403 request.cross_site`. An operation receives a POST's fields from its body alone, JSON or a form, never from the address, which a web server writes to its access log; the three `GET` names read their query string. Seven names the engine answers itself, from what the user interface answered:
+Then the user interface is asked who calls and what it offers this request. An agent that calls for a person is answered `whoAmI`, `accountOptions`, `allowance`, `guide` and `disconnect` alone: any other name, whatever it is, answers it `403 account.not_for_agents`, and a request of its that a page of another origin sent, by any method, `403 request.cross_site`. An operation receives a POST's fields from its body alone, JSON or a form, never from the address, which a web server writes to its access log; the four `GET` names read their query string. Eight names the engine answers itself, from what the user interface answered:
 
 | Name | Fields | Answer |
 |---|---|---|
@@ -123,6 +123,7 @@ Then the user interface is asked who calls and what it offers this request. An a
 | `starProject` | `project`, `starred` (true or false) | `200 account.star_saved`, with the caller's `stars`; otherwise as `selectProject`; `404 account.unknown` to a person and to nobody alike while the implementation keeps no stars |
 | `setPreference` | `name`, `value` | `200 account.preference_saved`, with the `name` and the `value` kept and the caller's `preferences`, every one they chose then, a list of `{name, value}`; `400 request.invalid_parameters` for a name the engine does not declare or a value that name does not take; `401 access.not_recognized` for nobody; `404 account.unknown` to a person and to nobody alike while the implementation keeps no preferences |
 | `disconnect` | none | for an agent alone, which ends itself: `200 account.agent_disconnected`, and from then on what it sends is nobody's, this name asked again included. `404 account.unknown` to a person, and to anybody while the implementation knows no agents; `401 access.not_recognized` for nobody |
+| `guide` (GET) | none | for an agent alone, refused as `disconnect` is: `200 account.guide`, `data: {guide, session}`. `guide` is a text in Markdown, in English, that says how to work here through the commands; `session` holds the same facts for a program: `person` (`{user_id, name}`), `agent` (`{id, name}`), `families`, `projects`, `anywhere`, `ends_in`, and `changes` (`{budget, spent, left}`). `families` holds each category of commands the agent may run somewhere, once, with their names; each of `projects` is `{id, name, families, without}`: the categories it may run there, and the commands of them it may not, if any; `anywhere` names those of the commands that belong to no project. It says what each call would be answered at this moment. Asking counts as no change |
 
 Where nobody is recognized and the request sent an agent's token copied wrongly, these names answer `401 auth.token_miscopied` in place of `401 access.not_recognized`, as a command does.
 
@@ -198,6 +199,7 @@ AGENT_TOKEN="…data.token, once the answer is a 200…"
 
 # From then on: its token in the header, on every call, and no cookie.
 curl -H "Authorization: Bearer $AGENT_TOKEN" https://your-domain/management/account/whoAmI
+curl -H "Authorization: Bearer $AGENT_TOKEN" https://your-domain/management/account/guide
 curl -H "Authorization: Bearer $AGENT_TOKEN" https://your-domain/management/listProjects
 # Its work done, it ends itself.
 curl -X POST -H "Authorization: Bearer $AGENT_TOKEN" https://your-domain/management/account/disconnect
@@ -1229,7 +1231,9 @@ from nobody is answered `401` with `WWW-Authenticate: Bearer`, as a command is. 
 the envelope: `{"success": true, "data": {…}}`, or `{"error": "…"}` for a refusal, with the HTTP
 status. Its `data` holds the total, what makes it up, what is left of it where there is a limit, and each project
 charged to you with its sizes; it is `null` where the installation's user interface keeps no storage. The
-total is a reading, so any method but `GET` is refused `405`. The endpoint is the panel's
+total is a reading, so any method but `GET` is refused `405`. What each of your agents has spent of its number
+of changes is served there in the same way, by the agent's id: the engine counts it, so the account door's list doesn't
+hold it; it is `null` where the installation offers no such list. The endpoint is the panel's
 own, so a request another site's page sent is refused `403`, under any method and whatever the CORS
 settings allow; and so is every request of an agent that calls for a person (*Authentication*), which uses
 the commands.
@@ -1251,6 +1255,7 @@ it answers as the door's tables say, in the envelope (a POST another site's page
 | You want to | Endpoint |
 |---|---|
 | See your storage total | `GET /admin/api/space-usage` (`?refresh=1` to re-measure) |
+| See what each of your agents has spent of its number of changes | `GET /admin/api/agents-spent`, `data: {spent: {<id>: <number>}}` |
 | Read how much you may keep, and what counts against it, without the projects | `GET /management/account/allowance` (the account door) |
 | Show a project's pages in the visual editor, where each project has a host of its own | `POST /admin/api/p/<projectId>/preview-ticket` |
 | Look someone up to invite them | `POST /management/account/findPeople` — `{display_name}` (the account door; their whole public display name, in any case; answers `{user_id, name}` matches, never the private username) |

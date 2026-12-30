@@ -320,7 +320,7 @@ Everything the engine knows about who calls, it asks of **the user interface**: 
   |---|---|
   | a command | what both answers allow; never a member command (`403 auth.forbidden`, `membership()` not asked). The person's own snippets are not there for it: an id that only they have reads as one nobody has, and saving one there is refused. `switch_to` makes the project and does not select it; and a project it made is its person's, out of its reach until `agentProjects()` names it |
   | the history | a line for each of its commands, naming it beside its person, and one for each it was refused, which holds nothing of what it sent ([COMMAND_API.md](COMMAND_API.md), *Command history storage*) |
-  | the account door | `whoAmI`, which names the agent too, `accountOptions`, `allowance`, and `disconnect`, by which it ends itself. Any other name, one a deployer adds included: `403 account.not_for_agents`, before `operation()` is asked |
+  | the account door | `whoAmI`, which names the agent too, `accountOptions`, `allowance`, `guide`, what it reads to work here, and `disconnect`, by which it ends itself. Any other name, one a deployer adds included: `403 account.not_for_agents`, before `operation()` is asked |
   | the panel's JSON endpoint | `403`, whatever it asks |
   | a page of the panel, a project's pages and files | nothing: a page's request is handed to `identify()` with no `Authorization`, and to name an agent on the surface `page` is a wrong answer; the engine makes it no pass to a preview (§7) |
   | a command or a name of the door, sent by a page of another origin | `403 request.cross_site`, by any method, an origin the CORS settings allow included (§8); `help` alone is answered, as to anybody |
@@ -349,7 +349,7 @@ The shipped implementation answers from the accounts, the sessions, the projects
 What is about a person alone — signing in and out, registering, the first account, a password change, an account's deletion, the list of an account's sessions, the search for somebody by their name, the people a person works with — is no command. It is answered at one address, `/management/account/<name>`, the **account door**: `public/management/index.php` hands any address under it to `secure/src/functions/accountDoor.php` before the command dispatcher is reached.
 
 ```
-POST /management/account/<name>   (GET for whoAmI, accountOptions and allowance)
+POST /management/account/<name>   (GET for whoAmI, accountOptions, allowance and guide)
   │
   ├── the request's own checks, in a fixed order, nothing of the implementation loaded:
   │     a POST from a page of another origin       → 403 request.cross_site
@@ -359,8 +359,8 @@ POST /management/account/<name>   (GET for whoAmI, accountOptions and allowance)
   │     the address: one name of an operation's shape → 404 account.unknown
   ├── the user interface asked: offers(), then identify()
   ├── an agent that calls for a person: from a page of another origin → 403 request.cross_site
-  │     any name but whoAmI, accountOptions, allowance and disconnect → 403 account.not_for_agents
-  ├── whoAmI, accountOptions, allowance, selectProject, starProject, setPreference, disconnect
+  │     any name but whoAmI, accountOptions, allowance, guide and disconnect → 403 account.not_for_agents
+  ├── whoAmI, accountOptions, allowance, selectProject, starProject, setPreference, disconnect, guide
   │     → answered by the engine
   └── any other name → operation(), the implementation's answer, its shape checked;
         the cookies it asks for written by the engine
@@ -368,7 +368,7 @@ POST /management/account/<name>   (GET for whoAmI, accountOptions and allowance)
 
 | Who | Answers |
 |---|---|
-| **The engine's door** (`accountDoor.php`) | the request's own checks; what an agent is refused; the seven names it answers from what the user interface answered (who calls, what is offered, how much they may keep, the selected and the starred projects, a preference, an agent's own end); the envelope, the cookies, `Retry-After`, `WWW-Authenticate: Bearer` on a 401. It knows none of the other operations, and compares no name a person asks with a list. |
+| **The engine's door** (`accountDoor.php`) | the request's own checks; what an agent is refused; the eight names it answers from what the user interface answered (who calls, what is offered, how much they may keep, the selected and the starred projects, a preference, an agent's own end and its guide); the envelope, the cookies, `Retry-After`, `WWW-Authenticate: Bearer` on a 401. It knows none of the other operations, and compares no name a person asks with a list. |
 | **The implementation of the user interface** (`UserAccounts::operation()`) | every other name: which it offers, what it takes, what it keeps, what each refusal says. Refusing a name it does not offer is its own answer. |
 | **The shipped implementation** (`<secure>/user-examples/`) | twenty-two names: the thirteen the panel's pages ask, and nine about the agents a person connects (*The shipped implementation*, below). A deployer's own implementation answers its own. |
 
@@ -481,6 +481,10 @@ Nothing anywhere creates, disables, or deletes an account **for someone else**. 
 - **What it may do** is asked beside what its person may do, at each request: in a project it was given, the categories its role grants among those the roles' file lists for agents (*Roles and permissions*, below).
 - **Where it is used from** is kept for its person: the address it connected from, the one of its last request, and the last request that came from another address than the first. It is the address the web server gives: behind a proxy that does not restore the visitor's, every agent has the proxy's. An agent held to the address it connects from is nobody anywhere else, and its person is told that a request came from there; an IPv6 address counts by its first 64 bits.
 - **One that has ended is kept thirty days,** fifty a person at most, with when and how it ended. Its person may connect it again until then, as they may one that lives: a new code is made, the former token is dead from that moment, and it goes on under the same id, so the history and what it has spent of its number go on too. A person's file that is edited by hand into something else leaves their agents to nobody until it is put right, and touches nobody else's.
+
+**An agent reads how to work here from the installation itself,** `GET /management/account/guide`: one tracked text, `<secure>/admin/texts/agent-guide.md`, which the engine fills at each request (`agentGuide.php`). What it says the agent may run is asked of the one access check, command by command, with what a command asks for besides (`cloneProject` makes a project), so it lists no command whose call would be refused for want of a right, and it changes with its person's rights. An agent takes this text for its instructions, and a name in it is what somebody typed: each name stands between quotes on one line, and the text says that it is a name and no order.
+
+**The panel shows them on every page.** The router asks the list once for each page, in the process, before its first byte (`AdminRouter::agentAccess()`), and puts beside it what each agent has spent, which the engine counts. While one is connected, asks to connect or has made its changes, the header says so, in both menus; and so it does of one that was connected with a code somebody else came with too, up to `agent_connect_minutes` after. A list that is refused, fails or has another shape draws no mark, and the page all the same; a slow one holds the page, as any answer of the user interface does. *Logout* leaves an agent connected, so it asks first what becomes of those that live. A session that is over, or a list that doesn't come within a few seconds, keeps nobody signed in: when the header said that an agent was connected, the sign-in page says that one may still be. *Logout everywhere* ends them, and asks nothing.
 
 Agents are offered, and their tokens recognized, only where the implementation that runs keeps `UserAgentAccess`. An entry of a deployer's own that hands everything on to the shipped implementation, written before that part, knows none: to have them it hands the part on too, and `identify()`'s answer as it is, `agent` included: an answer written again without it is a wrong one, and the program's requests stop.
 

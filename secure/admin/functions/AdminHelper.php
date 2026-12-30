@@ -65,6 +65,28 @@ function adminRequires(string ...$commands): string {
 }
 
 /**
+ * The words of the header's mark about the person's agents, on the page and for a pointer or a screen reader. The script that
+ * draws it again after a change says the same: wordsOf() (js/core/agents.js).
+ *
+ * @param array{kind: string, name: string, count: int, ago: int|null} $mark as qs_admin_agent_mark() answers it (agentAccess.php)
+ * @return array{text: string, title: string}
+ */
+function adminAgentMarkWords(array $mark): array {
+    if ($mark['kind'] !== 'lives') {
+        return ['text' => __admin('agentMark.' . $mark['kind']), 'title' => __admin('agentMark.' . $mark['kind'] . 'Title', ['name' => $mark['name']])];
+    }
+    $one = $mark['count'] === 1;
+    $text = $one ? $mark['name'] : __adminCount('agentMark.several', $mark['count']);
+    if ($mark['ago'] === null) {
+        return ['text' => $text, 'title' => $text];
+    }
+    $ago = __adminAgo($mark['ago']);
+    return ['text' => $text, 'title' => $one
+        ? __admin('agentMark.oneTitle', ['name' => $mark['name'], 'ago' => $ago])
+        : __adminCount('agentMark.severalTitle', $mark['count'], ['ago' => $ago])];
+}
+
+/**
  * The word that says who to share a project with, where somebody is let in and where they accept: the one sentence that is true of
  * this installation. On one address, whoever can change a project's pages could act in the panel as whoever opens them; where the
  * installation declares its hosts (previewHosts.php), a browser keeps those pages apart from the panel, and another reason stands.

@@ -1,0 +1,1358 @@
+/**
+ * Agent access: the person's agents, the form that connects one, the dialog of its three moments, and their defaults.
+ *
+ * Everything drawn comes from one answer of the account door, the list (docs/COMMAND_API.md, Connecting an agent): the page
+ * comes with it (QS_AGENT_ACCESS.list), and each operation answers it again. What each agent has spent is the engine's own
+ * count, which the list does not hold: the page comes with it too, and asks it again when a list is drawn (agents-spent).
+ *
+ * THE THREE MOMENTS, in one dialog: the text to give, with a connection code in it; the number to compare, once a program has
+ * asked with that code; connected, once it came back for its token. The door is asked again every few seconds only while that
+ * dialog waits, and a few times more once connected, when a second asker would come: closed, over, or in a hidden tab, nothing
+ * is asked.
+ *
+ * ⚠ NO TOKEN PASSES HERE, and the connection code is held by the open dialog alone (connection.code), until a program has asked
+ * with it or the dialog closes. It goes in no storage, no attribute, no message.
+ *
+ * ⚠ THE PERSON'S EYE DECIDES: a click confirms the number that was on the screen, since it is sent with it, and the door
+ * confirms no other. So Confirm never takes the focus by itself. And things keep their places: what ends an agent has one, on a
+ * row and in the dialog, and Confirm has one of its own in each (_renderPlace()); a row stays where it is among the others while
+ * the page is open (place()), and when one above it grows, what is under the pointer stays there on the screen (keepStill()).
+ * What is drawn again waits a second all the same (settle()), so does Confirm when the window comes back, and no button hears
+ * the second click of a double one.
+ *
+ * What an agent, its program or another person wrote (a name, an address, what a program says it is) is drawn as text.
+ * Times are counted from the door's clock (`now`), never from the browser's.
+ */
+(function () {
+    'use strict';
+
+    const CFG = window.QS_AGENT_ACCESS || {};
+    const el = window.QSDom.el;
+    const clearNode = window.QSDom.clear;
+
+    /** How often the door is asked while the dialog waits, in milliseconds. */
+    const ASK_EVERY_MS = 3000;
+    /** How many times more it is asked once the agent is connected. */
+    const ASK_AFTER = 4;
+    /** How long what has just been drawn waits before it can be pressed, in milliseconds. */
+    const SETTLE_MS = 1000;
+    /** The longest name the contract lets an agent have, in characters. */
+    const NAME_MOST = 64;
+    /** How many of the agents that have ended are drawn before the button that draws the others. */
+    const ENDED_FIRST = 5;
+    /** The members of the list (listAgentTokens): what is kept of an answer that holds a connection code beside them. */
+    const LIST_MEMBERS = ['now', 'agents', 'count', 'defaults', 'allows'];
+    /** The states of an agent somebody still waits for. */
+    const WAITS = ['waiting', 'asked', 'confirmed'];
+
+    let list = CFG.list ? keptOf(CFG.list) : null;
+    let spent = CFG.spent || {};
+    /** The door's clock less the browser's, in milliseconds, as of the last list. */
+    let clockGap = list ? list.now * 1000 - Date.now() : 0;
+    let lastAskedAt = Date.now();
+    let allEndedShown = false;
+    /** A number typed in a row and not saved yet, by the agent's id: drawing the list again keeps it. */
+    const typedChanges = {};
+    /** The open dialog, or null: the agent's id and name, the code while it is shown, what is drawn, its timers. */
+    let connection = null;
+    /** How long a click waits for the door's answer, at most, in milliseconds. */
+    const ANSWER_MS = 5000;
+    /** Whose button waits for the door, by the agent's id: no other row does, and a refusal never. */
+    const acting = {};
+    /** The agents whose request became another one while it was on the page, by id: said until the person has answered. */
+    const changedRequests = {};
+    /** The rows' order, by their agents' ids: those that asked when the page was opened, and all the others. */
+    const places = { asks: null, others: [] };
+    /** Of those that had ended when they first came, the ones behind the button that draws them, by id. */
+    const folded = {};
+    let endedCame = 0;
+    /** How high the row of each agent was while it had not ended, by id: ended, it stays so, and none of those below moves. */
+    const heights = {};
+    /** Where the pointer was last seen in the window, or null. */
+    let pointer = null;
+    /** Whether the list has said how many are connected: it then says it when none is any more, in the same place. */
+    let counted = false;
+
+    // ============================================================
+    // What has just been drawn can't be pressed yet
+    // ============================================================
+
+    /**
+     * The buttons of a part of the page drawn again under a pointer that may be on them already: for a second none of them
+     * does anything, and each says so (aria-disabled, which keeps the focus where it is). ⚠ It is a second and no more: a later
+     * click acts on what is there then, which is why rows and buttons keep their places. **Refuse never waits**
+     * (data-at-once): nothing that comes, however often, keeps a person from refusing. Nor does Copy, which answers nothing.
+     */
+    function settle(host) {
+        window.clearTimeout(host._settling);
+        host.dataset.settling = '';
+        host.querySelectorAll('button:not([data-at-once])').forEach(function (button) { button.setAttribute('aria-disabled', 'true'); });
+        host._settling = window.setTimeout(function () {
+            delete host.dataset.settling;
+            host.querySelectorAll('button').forEach(function (button) { if (!button.closest('[data-settling]')) button.removeAttribute('aria-disabled'); });
+        }, SETTLE_MS);
+    }
+
+    /**
+     * The window comes back from another one, often by a click that falls wherever the pointer is: Confirm waits a second again,
+     * and it alone, since it is where a number has to be compared. Each is held by itself, in the list and in the dialog.
+     */
+    function holdConfirms() {
+        document.querySelectorAll('[data-confirms]').forEach(function (confirm) {
+            const place = confirm.parentNode;
+            window.clearTimeout(place._settling);
+            place.dataset.settling = '';
+            confirm.setAttribute('aria-disabled', 'true');
+            place._settling = window.setTimeout(function () {
+                delete place.dataset.settling;
+                if (!confirm.closest('[data-settling]')) confirm.removeAttribute('aria-disabled');
+            }, SETTLE_MS);
+        });
+    }
+
+    /** The agent a button of the list is for, by its focus key; '' for any other button. */
+    function agentOf(button) {
+        return (button.getAttribute('data-focus-key') || '').split(':')[1] || '';
+    }
+
+    /**
+     * Before any button of the page or of its dialogs hears a click (a key's too), the ones that come too soon stop here. The clicks of a double
+     * one are a series, which the browser counts: once a button has heard one, none hears the others, wherever they fall (the
+     * dialog or the question that has just opened under the pointer). Where none has yet, a later one is heard, so that somebody
+     * who presses Refuse or Disconnect again and again is heard once; but never by Confirm. A key held down presses nothing.
+     */
+    function guard() {
+        let heard = false;
+        document.addEventListener('keydown', function (e) {
+            if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button')))) e.preventDefault();
+        }, true);
+        document.addEventListener('click', function (e) {
+            if (e.detail <= 1) heard = false;
+            const button = e.target.closest('main button, main a, .admin-modal-overlay button');
+            if (!button) return;
+            const waits = button.dataset.atOnce === undefined && (acting[agentOf(button)] || button.closest('[data-settling]'));
+            if (waits || (e.detail > 1 && (heard || button.dataset.confirms !== undefined))) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            heard = true;
+        }, true);
+        ['pointermove', 'pointerdown'].forEach(function (type) {
+            document.addEventListener(type, function (e) { pointer = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
+        });
+        // A page that has just loaded takes the focus too, and comes back from nowhere.
+        let away = false;
+        window.addEventListener('blur', function () { away = true; });
+        window.addEventListener('focus', function () {
+            if (away) holdConfirms();
+            away = false;
+        });
+    }
+
+    // ============================================================
+    // The door, the list and the counts
+    // ============================================================
+
+    /** One operation of the account door: a promise of {ok, status, data}, never a rejection. */
+    function door(name, fields) {
+        return window.QuickSiteAPI.accountDoor(name, fields);
+    }
+
+    /**
+     * The answer to a click, or after a few seconds a refusal that says there is none: nothing of the page stays off for an
+     * answer that doesn't come. One that comes after all is not drawn, since a newer one may have been: the list is asked for.
+     * @param {Promise<Object>} asked what the door was asked
+     */
+    function answered(asked) {
+        return new Promise(function (done) {
+            let over = false;
+            const timer = window.setTimeout(function () {
+                over = true;
+                done({ ok: false, status: 0, data: { message: QSPanelWords.t('agentAccess.noAnswer') } });
+            }, ANSWER_MS);
+            asked.then(function (res) {
+                window.clearTimeout(timer);
+                done(res);
+                if (!over) return;
+                if (connection) askLater(true);
+                else askOnce();
+            });
+        });
+    }
+
+    /** The sentence for a refusal of the door. */
+    function says(res) {
+        const answer = (res && res.data) || {};
+        if (answer.code === 'account.agents_full' && answer.data && answer.data.max) {
+            return QSPanelWords.count('agentAccess.full', answer.data.max);
+        }
+        return window.QuickSiteAPI.doorSays(res);
+    }
+
+    function toast(message, type) {
+        QuickSiteUtils.showToast(message, type || 'info');
+    }
+
+    /** The time it is, in seconds since 1970, by the door's clock. */
+    function now() {
+        return Math.floor((Date.now() + clockGap) / 1000);
+    }
+
+    /** Whether an answer holds the list. */
+    function holdsList(res) {
+        const data = res && res.data && res.data.data;
+        return !!data && Array.isArray(data.agents) && typeof data.now === 'number';
+    }
+
+    /** The list's own members, each agent's name cut to the longest the contract allows: another implementation's answer is not checked before it comes here. */
+    function keptOf(data) {
+        const kept = {};
+        LIST_MEMBERS.forEach(function (member) { kept[member] = data[member]; });
+        kept.agents = data.agents.filter(function (agent) { return agent && typeof agent.id === 'string'; }).map(function (agent) {
+            return Object.assign({}, agent, { name: Array.from(String(agent.name || agent.id).slice(0, 2 * NAME_MOST)).slice(0, NAME_MOST).join('') });
+        });
+        return kept;
+    }
+
+    /** Take the list an answer holds, and that alone: a connection code beside it is not kept here. Answers whether the agents changed. */
+    function takeList(res) {
+        if (!holdsList(res)) return false;
+        const before = JSON.stringify(list.agents);
+        const numbers = {};
+        list.agents.forEach(function (agent) { if (agent.state === 'asked' && agent.asked) numbers[agent.id] = agent.asked.number; });
+        list = keptOf(res.data.data);
+        list.agents.forEach(function (agent) {
+            if (agent.state !== 'asked' || !agent.asked) delete changedRequests[agent.id];
+            else if (numbers[agent.id] !== undefined && numbers[agent.id] !== agent.asked.number) changedRequests[agent.id] = true;
+        });
+        clockGap = list.now * 1000 - Date.now();
+        lastAskedAt = Date.now();
+        return JSON.stringify(list.agents) !== before;
+    }
+
+    function agentById(id) {
+        return list.agents.find(function (agent) { return agent.id === id; }) || null;
+    }
+
+    function spentBy(agent) {
+        return Number(spent[agent.id]) || 0;
+    }
+
+    /** Whether an agent has made all the changes it was given; one given none only reads, and has made nothing. */
+    function hasReached(agent) {
+        return agent.state === 'connected' && agent.changes > 0 && spentBy(agent) >= agent.changes;
+    }
+
+    /** Draw the list as it stands, tell the header's mark, then ask what each agent has spent and draw it where it moved. */
+    function showList() {
+        drawList();
+        tellMark();
+        if (!list.agents.some(function (agent) { return agent.state === 'connected'; })) return;
+        window.QuickSiteAPI.fetchHelper('agents-spent').then(function (data) {
+            const counts = data && data.spent;
+            if (!counts || JSON.stringify(counts) === JSON.stringify(spent)) return;
+            spent = counts;
+            drawList();
+            tellMark();
+        }, function () { /* the counts drawn stay: the next list asks again */ });
+    }
+
+    function tellMark() {
+        if (window.QSAgents) window.QSAgents.changed(list, spent);
+    }
+
+    /**
+     * One click on the list: the button waits for the door's answer, whose list is drawn, a refusal's too.
+     * @param {HTMLButtonElement} button
+     * @param {string} name the operation
+     * @param {Object} fields
+     * @param {function(Object)} [done] what follows a success, given the answer
+     */
+    async function act(button, name, fields, done) {
+        const res = await whileActing(button, function () { return answered(door(name, fields)); });
+        takeList(res);
+        if (res.ok) {
+            showList();
+            if (done) done(res);
+            return;
+        }
+        if (codeOf(res) === 'account.agent_unknown') {
+            // Gone since the page was drawn: what is there now is asked for.
+            takeList(await door('listAgentTokens', {}));
+        }
+        showList();
+        toast(says(res), 'error');
+    }
+
+    /** Ask the door for a click: its row waits, and its button keeps the focus, which a disabled one would lose. */
+    async function whileActing(button, ask) {
+        const id = agentOf(button);
+        acting[id] = true;
+        button.setAttribute('aria-disabled', 'true');
+        try {
+            return await ask();
+        } finally {
+            delete acting[id];
+            button.removeAttribute('aria-disabled');
+        }
+    }
+
+    function codeOf(res) {
+        return (res && res.data && res.data.code) || '';
+    }
+
+    // ============================================================
+    // Words for what an agent is
+    // ============================================================
+
+    function strong(text) {
+        return el('strong', { text: String(text) });
+    }
+
+    function code(text) {
+        return el('code', { text: String(text) });
+    }
+
+    /** A paragraph whose sentence may hold elements (QSPanelWords.parts). */
+    function _renderSentence(path, params, cls) {
+        return el('p', cls ? { class: cls } : null, QSPanelWords.parts(path, params));
+    }
+
+    /** Items joined the language's way, each an element: "A, B and C". */
+    function joined(items) {
+        const marks = items.map(function (item, i) { return '\u0001' + i + '\u0001'; });
+        return QSPanelWords.list(marks).split('\u0001').map(function (part, i) {
+            return i % 2 === 1 ? items[Number(part)] : part;
+        });
+    }
+
+    /** A sentence with a list of elements in one of its places. */
+    function _renderListSentence(path, name, items, cls) {
+        const params = {};
+        params[name] = el('span', null, joined(items));
+        return _renderSentence(path, params, cls);
+    }
+
+    function ago(time) {
+        return QuickSiteAdmin.agoText(Math.max(1, now() - time));
+    }
+
+    function moment(time) {
+        return QuickSiteAdmin.momentText(time, now());
+    }
+
+    /** "4 hours", "1 day", "90 minutes": a time given in minutes, in the largest unit that says it exactly. */
+    function minutesText(minutes) {
+        if (minutes % 1440 === 0) return QSPanelWords.count('common.duration.day', minutes / 1440);
+        if (minutes % 60 === 0) return QSPanelWords.count('common.duration.hour', minutes / 60);
+        return QSPanelWords.count('common.duration.minute', minutes);
+    }
+
+    /** A date without its hour, "29 January", with its year when it is another one than this. */
+    function dayText(time) {
+        const options = { day: 'numeric', month: 'long' };
+        if (new Date(time * 1000).getFullYear() !== new Date(now() * 1000).getFullYear()) options.year = 'numeric';
+        return QSPanelWords.t('agentAccess.use.lastDay', { date: QSPanelWords.date(time * 1000, options) });
+    }
+
+    /** The project as the page's configuration has it, or null for one that is not the person's. */
+    function projectById(id) {
+        return CFG.projects.find(function (project) { return project.id === id; }) || null;
+    }
+
+    function projectNames(ids) {
+        return ids.map(projectById).filter(Boolean).map(function (project) { return strong(project.name); });
+    }
+
+    /** The projects of an agent that are the person's still; all it was given where nobody could tell. */
+    function reached(agent) {
+        return (agent.reaches || agent.projects).filter(projectById);
+    }
+
+    /** The six digits in two groups, on one line. */
+    function _renderNumber(number) {
+        return el('div', { class: 'agent-number', text: number.slice(0, 3) + '\u00a0' + number.slice(3) });
+    }
+
+    /**
+     * A sentence that names an address: said to be another than the person's when it is, and nothing said of one that is alike.
+     * That proves nothing: behind a proxy, or a shared connection, a stranger's is the same. With no address when the server had none.
+     * @param {{from: string, other: string, none: string}} paths the word for each
+     */
+    function _renderFrom(paths, from, params) {
+        if (!from || !from.address) return _renderSentence(paths.none, params);
+        const all = Object.assign({ address: from.address, other: strong(QSPanelWords.t('agentAccess.otherAddress')) }, params);
+        return _renderSentence(from.yours ? paths.from : paths.other, all);
+    }
+
+    /** When a request came, from where, and what its program says it is. */
+    function _renderAsked(asked) {
+        const line = _renderFrom({
+            from: 'agentAccess.request.askedFrom', other: 'agentAccess.request.askedOther', none: 'agentAccess.request.asked'
+        }, asked.from, { ago: ago(asked.at) });
+        if (asked.says) {
+            [' '].concat(QSPanelWords.parts('agentAccess.request.says', { program: code(asked.says) })).forEach(function (part) {
+                line.append(part);
+            });
+        }
+        return line;
+    }
+
+    // ============================================================
+    // The list
+    // ============================================================
+
+    function _renderButton(kind, word, key, onClick, title) {
+        const props = { type: 'button', class: 'admin-btn admin-btn--' + kind, text: word, 'data-focus-key': key };
+        if (title) props.title = title;
+        const button = el('button', props);
+        button.addEventListener('click', function () { onClick(button); });
+        return button;
+    }
+
+    /**
+     * The place of a button, whatever it says at that moment, or left empty when there is none to press: as wide as the widest
+     * of the words it may hold, so that nothing else ever comes there.
+     */
+    function _renderPlace(words, button) {
+        return el('div', { class: 'agent-place' }, words.map(function (word) {
+            return el('span', { class: 'admin-btn admin-btn--outline', 'aria-hidden': 'true', text: QSPanelWords.t(word) });
+        }).concat([button]));
+    }
+
+    /** The empty place of a button that stands there at another moment of the same row; it gives way where the row is narrow. */
+    function _renderGap(word) {
+        return el('div', { class: 'agent-gap', 'aria-hidden': 'true' }, [el('span', { class: 'admin-btn admin-btn--outline', text: QSPanelWords.t(word) })]);
+    }
+
+    /** The buttons of a row: at the right what ends the agent, in its place (Refuse, Cancel, Disconnect), and the others before it. */
+    function _renderActions(others, ending) {
+        const ends = CFG.offers.refuseAgent || CFG.offers.revokeAgentToken;
+        return el('div', { class: 'agent-row__actions' }, [
+            el('div', { class: 'agent-row__others' }, others),
+            ends ? _renderPlace(['agentAccess.actions.refuse', 'agentAccess.actions.disconnect', 'common.cancel'], ending) : null
+        ]);
+    }
+
+    /** Confirm, in the list and in the dialog. Its focus key holds the number, so that the focus never comes back to it on another one. */
+    function _renderConfirm(second, key, number, onClick) {
+        const button = _renderButton(second ? 'outline' : 'primary', QSPanelWords.t('common.confirm'), key + ':' + number, onClick);
+        button.dataset.confirms = '';
+        return button;
+    }
+
+    /** Refuse, in the list and in the dialog: it can be pressed at once, whatever has just been drawn (settle()). */
+    function _renderRefuse(key, onClick) {
+        const button = _renderButton('danger', QSPanelWords.t('agentAccess.actions.refuse'), key, onClick);
+        button.dataset.atOnce = '';
+        return button;
+    }
+
+    function _renderChip(kind, word) {
+        return el('span', { class: 'members-chip members-chip--' + kind, text: word });
+    }
+
+    function _renderStateChip(agent) {
+        if (hasReached(agent)) return _renderChip('refused', QSPanelWords.count('agentAccess.state.reached', agent.changes));
+        const kinds = { asked: 'request', confirmed: 'request', connected: 'approved' };
+        return _renderChip(kinds[agent.state] || 'status', QSPanelWords.t('agentAccess.state.' + agent.state));
+    }
+
+    function _renderTitle(agent) {
+        return el('div', { class: 'agent-row__title' }, [
+            strong(agent.name), QuickSiteUtils.roleChip(agent.role), _renderStateChip(agent)
+        ]);
+    }
+
+    /** Where it works; the projects that are no longer the person's by their id alone, since their name is no longer theirs to read. */
+    function _renderWhere(agent) {
+        const lost = agent.reaches === null ? [] : agent.projects.filter(function (id) { return agent.reaches.indexOf(id) === -1; });
+        const names = projectNames(reached(agent));
+        const line = names.length
+            ? _renderListSentence('agentAccess.list.in', 'projects', names)
+            : _renderSentence('agentAccess.list.nowhere');
+        if (hasReached(agent)) line.append(' ', QSPanelWords.t('agentAccess.list.raise'));
+        return [line, lost.length ? _renderListSentence('agentAccess.list.gone', 'projects', lost.map(function (id) { return code('#' + id); })) : null];
+    }
+
+    /** What it has spent of its number, the field that changes the number, and the bar. */
+    function _renderChanges(agent) {
+        const field = el('input', {
+            type: 'number', class: 'admin-input', min: '0', max: String(list.allows.changes), step: '1', inputmode: 'numeric',
+            'aria-label': QSPanelWords.t('agentAccess.use.changesLabel', { name: agent.name }), 'data-focus-key': 'changes:' + agent.id
+        });
+        field.value = typedChanges[agent.id] !== undefined ? typedChanges[agent.id] : String(agent.changes);
+        field.disabled = !CFG.offers.setAgentBudget;
+        field.addEventListener('input', function () { typedChanges[agent.id] = field.value; });
+        const line = el('form', { class: 'agent-changes', novalidate: '' }, QSPanelWords.parts('agentAccess.use.changes', {
+            spent: QSPanelWords.number(spentBy(agent)), field: field
+        }).map(function (part) { return typeof part === 'string' ? el('span', { text: part.trim() }) : part; }));
+        const save = el('button', { type: 'submit', class: 'admin-btn admin-btn--ghost', text: QSPanelWords.t('common.save'), 'data-focus-key': 'save:' + agent.id });
+        if (CFG.offers.setAgentBudget) line.appendChild(save);
+        line.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const changes = changesOf(field);
+            if (changes === null || save.disabled) return;
+            act(save, 'setAgentBudget', { id: agent.id, changes: changes }, function () {
+                delete typedChanges[agent.id];
+                drawList();
+                toast(QSPanelWords.t('agentAccess.use.saved', { name: agent.name, count: QSPanelWords.number(changes) }), 'success');
+            });
+        });
+        const share = agent.changes > 0 ? Math.min(100, Math.round(spentBy(agent) * 100 / agent.changes)) : 0;
+        const bar = el('div', { class: 'agent-bar', 'aria-hidden': 'true' }, [el('span', { style: 'width: ' + share + '%' })]);
+        return [line, bar];
+    }
+
+    /** Its last request, where it came from, and when it ends. */
+    function _renderUse(agent) {
+        const use = agent.connected;
+        const line = _renderFrom({
+            from: 'agentAccess.use.lastFrom', other: 'agentAccess.use.lastOther', none: 'agentAccess.use.last'
+        }, use.last_from, { ago: ago(use.last_used_at) });
+        line.append(' ', use.unused_end < use.last_end
+            ? QSPanelWords.t('agentAccess.use.ends', { when: moment(use.unused_end), last: dayText(use.last_end) })
+            : QSPanelWords.t('agentAccess.use.endsLast', { when: moment(use.last_end) }));
+        return [line, _renderElsewhere(agent)];
+    }
+
+    /** That it was used, or asked for, from another address than the one it connected from. */
+    function _renderElsewhere(agent) {
+        const use = agent.connected;
+        const away = use.elsewhere;
+        if (!away || !away.from.address) return null;
+        // Its last request is that one, and names the address already: what is left to say is the first one.
+        if (!agent.same_address && use.last_from.address === away.from.address) {
+            return use.from.address ? _renderSentence('agentAccess.use.connectedFrom', { address: use.from.address }, 'agent-row__alert') : null;
+        }
+        return _renderSentence(agent.same_address ? 'agentAccess.use.elsewhereRefused' : 'agentAccess.use.elsewhere',
+            { address: away.from.address, ago: ago(away.at) }, 'agent-row__alert');
+    }
+
+    /** Whether it came when the code had long served: a text read again later, which says nothing of who was connected. The header's mark has the same rule. */
+    function cameLate(agent) {
+        return agent.state === 'connected' && !!agent.connected && agent.second.at > agent.connected.at + list.allows.connect_minutes * 60;
+    }
+
+    /** Somebody else came with the same code; what to do is the button that is there: Refuse before the confirmation, Disconnect after it. */
+    function _renderSecond(agent, cls) {
+        if (!agent.second) return null;
+        if (cameLate(agent)) return _renderSentence('agentAccess.second.late', { ago: ago(agent.second.at) });
+        const said = agent.state === 'connected' || agent.state === 'confirmed';
+        return _renderSentence(said ? 'agentAccess.second.lives' : 'agentAccess.second.asked', { ago: ago(agent.second.at) }, cls);
+    }
+
+    /** How a connection ended, or why it was never made. */
+    function endedText(agent) {
+        const by = 'agentAccess.ended.' + agent.ended.by;
+        return QSPanelWords.t(QSPanelWords.has(by) ? by : 'agentAccess.ended.other', {
+            when: moment(agent.ended.at), duration: minutesText(agent.idle_minutes)
+        });
+    }
+
+    function _renderDisconnect(agent) {
+        return _renderButton('danger', QSPanelWords.t('agentAccess.actions.disconnect'), 'disconnect:' + agent.id, function (button) {
+            act(button, 'revokeAgentToken', { id: agent.id }, function () {
+                toast(QSPanelWords.t('agentAccess.actions.disconnected', { name: agent.name }), 'success');
+            });
+        });
+    }
+
+    function _renderReconnect(agent) {
+        const live = agent.state === 'connected';
+        return _renderButton(agent.state === 'ended' ? 'ghost' : 'outline', QSPanelWords.t('agentAccess.actions.reconnect'), 'reconnect:' + agent.id, function (button) {
+            reconnect(button, agent, live);
+        });
+    }
+
+    /** The projects of an agent whose History the person may read. */
+    function readableOf(agent) {
+        return reached(agent).map(projectById).filter(function (project) { return project.history; });
+    }
+
+    /** What it did, in the first of its projects where the person reads the history: the edited one when it is among them. */
+    function _renderHistory(agent) {
+        const readable = readableOf(agent);
+        const project = readable.find(function (p) { return p.id === CFG.editing; }) || readable[0];
+        if (!project) return null;
+        const title = QSPanelWords.t('agentAccess.actions.historyTitle', { name: agent.name, project: project.name });
+        return _renderButton('ghost', QSPanelWords.t('agentAccess.actions.history'), 'history:' + agent.id, async function (button) {
+            // The History page shows the edited project: this one is selected first.
+            if (project.id !== CFG.editing) {
+                const res = await whileActing(button, function () { return answered(window.QuickSiteAdmin.setSelectedProject(project.id)); });
+                if (!res.ok) {
+                    toast(says(res), 'error');
+                    return;
+                }
+            }
+            window.location.href = CFG.historyUrl + '?agent=' + encodeURIComponent(agent.id);
+        }, title);
+    }
+
+    /**
+     * A request that waits for its person: its number, what to do with it, where it comes from. Once somebody else came with
+     * the same code there is one thing to do, and it is said alone: Refuse is the full button, and nothing speaks of confirming
+     * but the other, in outline, for a person who gave their text twice themselves. The dialog does the same (drawNumber()).
+     * ⚠ The two never change places, here or there: whoever holds the code chooses when it comes again, and a pointer that
+     * stands on Refuse must not find Confirm under it (_renderActions()). Nor does Confirm come where Reconnect was a moment
+     * before, pressed perhaps because the text had been read by somebody else: that place stays empty.
+     */
+    function _renderAskedRow(agent) {
+        const second = _renderSecond(agent, 'agent-row__alert');
+        const compare = second ? null : el('p', null, [strong(QSPanelWords.t('agentAccess.request.compare')), ' ', QSPanelWords.t('agentAccess.request.otherwise')]);
+        const confirm = CFG.offers.confirmAgent ? _renderConfirm(second, 'confirm:' + agent.id, agent.asked.number, function (button) {
+            confirmRequest(button, agent.id, agent.asked.number);
+        }) : null;
+        const refuse = CFG.offers.refuseAgent ? _renderRefuse('refuse:' + agent.id, function (button) {
+            act(button, 'refuseAgent', { id: agent.id }, function () { sayRefused(agent); });
+        }) : null;
+        return el('div', { class: 'agent-row agent-row--asks' }, [
+            el('div', { class: 'agent-row__main' }, [
+                _renderTitle(agent), second, _renderChanged(agent), _renderNumber(agent.asked.number), compare, _renderAsked(agent.asked)
+            ]),
+            _renderActions([confirm, CFG.offers.reconnectAgentToken ? _renderGap('agentAccess.actions.reconnect') : null], refuse)
+        ]);
+    }
+
+    /** That the number is another one than the page showed before, said until the person has answered; not beside a second asker, who asks for something else of them. */
+    function _renderChanged(agent) {
+        if (!changedRequests[agent.id] || agent.second) return null;
+        return el('p', { class: 'agent-row__alert', text: QSPanelWords.t('agentAccess.request.another') });
+    }
+
+    /**
+     * What a refusal did, and to whom: nothing was connected; or the request had been answered elsewhere, and what it ended was
+     * an agent that lived. The History is named to whoever may read it, for one of the projects the agent worked in.
+     */
+    function sayRefused(agent) {
+        const now = agentById(agent.id);
+        if (now && now.connected) {
+            toast(QSPanelWords.t('agentAccess.request.refusedLate', { name: agent.name })
+                + (readableOf(now).length ? ' ' + QSPanelWords.t('agentAccess.request.historySays') : ''), 'warning');
+        } else {
+            toast(QSPanelWords.t('agentAccess.request.refused', { name: agent.name }), 'success');
+        }
+    }
+
+    function _renderConnectedRow(agent) {
+        const main = [_renderTitle(agent)].concat(_renderWhere(agent), _renderChanges(agent), _renderUse(agent), [_renderSecond(agent, 'agent-row__alert')]);
+        return el('div', { class: 'agent-row' }, [
+            el('div', { class: 'agent-row__main' }, main),
+            _renderActions([_renderHistory(agent), CFG.offers.reconnectAgentToken ? _renderReconnect(agent) : null],
+                CFG.offers.revokeAgentToken ? _renderDisconnect(agent) : null)
+        ]);
+    }
+
+    /** One whose code waits for a program, or that was confirmed and waits for it to come back. */
+    function _renderWaitingRow(agent) {
+        const confirmed = agent.state === 'confirmed';
+        const word = confirmed ? 'agentAccess.waits.confirmed' : 'agentAccess.waits.code';
+        return el('div', { class: 'agent-row' }, [
+            el('div', { class: 'agent-row__main' }, [_renderTitle(agent)].concat(_renderWhere(agent), [
+                _renderSentence(word, { duration: QuickSiteAdmin.durationText(Math.max(1, agent.until - now())) }),
+                _renderSecond(agent, 'agent-row__alert')
+            ])),
+            _renderActions([CFG.offers.reconnectAgentToken ? _renderReconnect(agent) : null],
+                !CFG.offers.revokeAgentToken ? null : confirmed ? _renderDisconnect(agent) : _renderButton('outline', QSPanelWords.t('common.cancel'), 'cancel:' + agent.id, function (button) {
+                    act(button, 'revokeAgentToken', { id: agent.id }, function () {
+                        toast(QSPanelWords.t('agentAccess.actions.cancelled', { name: agent.name }), 'success');
+                    });
+                }))
+        ]);
+    }
+
+    function _renderEndedRow(agent) {
+        const total = spentBy(agent);
+        const line = el('p', { text: endedText(agent) + (total > 0 ? ' ' + QSPanelWords.count('agentAccess.ended.spent', total) : '') });
+        return el('div', { class: 'agent-row agent-row--ended' }, [
+            el('div', { class: 'agent-row__main' }, [_renderTitle(agent), line]),
+            _renderActions([CFG.offers.reconnectAgentToken ? _renderReconnect(agent) : null], null)
+        ]);
+    }
+
+    /** A row whose agent lacks what it is drawn from, in an implementation's own answer: its name, and the way to end it. */
+    function _renderBareRow(agent) {
+        return el('div', { class: 'agent-row' }, [
+            el('div', { class: 'agent-row__main' }, [el('div', { class: 'agent-row__title' }, [strong(agent.name)])]),
+            _renderActions([], CFG.offers.revokeAgentToken ? _renderDisconnect(agent) : null)
+        ]);
+    }
+
+    /** How each state is drawn; one the page has no word for is drawn bare. */
+    const ROWS = {
+        asked: _renderAskedRow, connected: _renderConnectedRow, waiting: _renderWaitingRow, confirmed: _renderWaitingRow, ended: _renderEndedRow
+    };
+
+    /** Each row by itself: one that can't be drawn keeps none of the others from it. */
+    function _renderRow(agent) {
+        let row;
+        try {
+            row = Object.hasOwn(ROWS, agent.state) ? ROWS[agent.state](agent) : _renderBareRow(agent);
+        } catch (e) {
+            row = _renderBareRow(agent);
+        }
+        row.dataset.agent = agent.id;
+        if (agent.state === 'ended' && heights[agent.id]) row.style.minHeight = heights[agent.id] + 'px';
+        return row;
+    }
+
+    /** The order a person needs, on a page just opened: who asks, the first first; who has made its changes; who is connected; who is waited for; any the page has no word for; who has ended, the last first. */
+    function inOrder(a, b) {
+        const rank = function (agent) {
+            if (agent.state === 'connected') return hasReached(agent) ? 1 : 2;
+            const at = ['asked', '', '', 'waiting', 'confirmed', '', 'ended'].indexOf(agent.state);
+            return at === -1 ? 5 : (at === 4 ? 3 : at);
+        };
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        if (a.state === 'asked') return ((a.asked || {}).at || 0) - ((b.asked || {}).at || 0);
+        return a.state === 'ended' ? ((b.ended || {}).at || 0) - ((a.ended || {}).at || 0) : 0;
+    }
+
+    /**
+     * Give a place to each agent that has none (places). ⚠ **A row keeps its place while the page is open, whatever becomes of
+     * its agent:** one that ends stays where it was, and one that asks does so there; an agent new to the page goes last. So
+     * nothing that comes puts one agent's buttons, or Confirm, where another's were. The next page opened puts them in order.
+     */
+    function place(agents) {
+        const sorted = agents.slice().sort(inOrder);
+        if (!places.asks) places.asks = sorted.filter(function (agent) { return agent.state === 'asked'; }).map(function (agent) { return agent.id; });
+        places.asks = places.asks.filter(agentById);
+        places.others = places.others.filter(agentById);
+        sorted.forEach(function (agent) {
+            if (places.asks.indexOf(agent.id) !== -1 || places.others.indexOf(agent.id) !== -1) return;
+            places.others.push(agent.id);
+            if (agent.state === 'ended' && ++endedCame > ENDED_FIRST) folded[agent.id] = true;
+        });
+    }
+
+    /** An agent the person has just made on this page goes below those that live: its dialog stands over the list as it comes. */
+    function placeMade(id) {
+        const others = places.others;
+        if (places.asks.indexOf(id) !== -1 || others.indexOf(id) !== -1) return;
+        const lives = others.map(function (other) { return (agentById(other) || { state: 'ended' }).state !== 'ended'; });
+        others.splice(lives.lastIndexOf(true) + 1, 0, id);
+    }
+
+    /** What the pointer is on, that a list drawn again could carry away: an agent's row, or a part of the page below the list. */
+    function underPointer() {
+        const on = pointer && document.elementFromPoint(pointer.x, pointer.y);
+        const row = on && on.closest('.agent-row');
+        const part = row || (on && on.closest('.admin-section'));
+        return part ? { id: row ? row.dataset.agent : null, part: part, top: part.getBoundingClientRect().top } : null;
+    }
+
+    /** A row above it has grown: the page scrolls by as much, so that it is still under the pointer. */
+    function keepStill(host, on) {
+        if (!on) return;
+        const part = on.id === null ? on.part : Array.from(host.querySelectorAll('.agent-row')).find(function (row) { return row.dataset.agent === on.id; });
+        if (part) window.scrollBy({ top: part.getBoundingClientRect().top - on.top, behavior: 'instant' });
+    }
+
+    /** The list, each agent at its row's place (place()). */
+    function drawList(first) {
+        const on = underPointer();
+        const host = document.getElementById('agents-list');
+        const inside = host.contains(document.activeElement);
+        const key = inside ? document.activeElement.getAttribute('data-focus-key') : null;
+        host.querySelectorAll('.agent-row:not(.agent-row--ended)').forEach(function (row) {
+            heights[row.dataset.agent] = row.getBoundingClientRect().height + parseFloat(window.getComputedStyle(row).marginBottom);
+        });
+        clearNode(host);
+        place(list.agents);
+        const drawn = function (id) { return _renderRow(agentById(id)); };
+        const connected = list.agents.filter(function (agent) { return agent.state === 'connected'; }).length;
+        places.asks.map(drawn).forEach(function (row) { host.appendChild(row); });
+        if (connected || counted) {
+            counted = true;
+            host.appendChild(el('p', { class: 'agents-note', text: connected ? QSPanelWords.count('agentAccess.list.connected', connected) : QSPanelWords.t('agentAccess.list.none') }));
+        }
+        const hidden = places.others.filter(function (id) { return !allEndedShown && folded[id] && agentById(id).state === 'ended'; });
+        const others = places.others.filter(function (id) { return hidden.indexOf(id) === -1; });
+        if (others.length) host.appendChild(el('div', null, others.map(drawn)));
+        if (hidden.length) {
+            host.appendChild(el('div', { class: 'agents-more' }, [
+                _renderButton('ghost', QSPanelWords.count('agentAccess.list.moreEnded', hidden.length), 'more:', function () {
+                    allEndedShown = true;
+                    drawList();
+                })
+            ]));
+        }
+        if (!list.agents.length && !counted) host.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('agentAccess.list.none') }));
+        // The focus goes back to the same button of the same agent, else to the list: never to another agent's Disconnect,
+        // which asks nothing.
+        if (inside) (window.QSDom.byFocusKey(key) || host).focus({ preventScroll: true });
+        keepStill(host, on);
+        if (!first) settle(host);
+    }
+
+    // ============================================================
+    // What a click asks of an agent
+    // ============================================================
+
+    /** Confirm, from the list: the number is the one its row shows. The dialog then waits for the program to come back. */
+    async function confirmRequest(button, id, number) {
+        const res = await whileActing(button, function () { return answered(door('confirmAgent', { id: id, number: number })); });
+        takeList(res);
+        if (res.ok) {
+            const agent = agentById(id);
+            showList();
+            if (agent && agent.state !== 'ended') openConnection(id, agent.name, null);
+            return;
+        }
+        if (codeOf(res) === 'account.agent_unknown') takeList(await door('listAgentTokens', {}));
+        showList();
+        toast(refusedText(res, id), 'error');
+    }
+
+    /** What is said when a confirmation confirmed nothing: whether there is still a number to compare. */
+    function refusedText(res, id) {
+        if (codeOf(res) !== 'account.agent_request_changed') return says(res);
+        const agent = agentById(id);
+        return QSPanelWords.t(agent && agent.state === 'asked' ? 'agentAccess.request.changed' : 'agentAccess.request.gone');
+    }
+
+    /** A new code for the same agent. One that is connected loses its access at once, so the person is asked first. */
+    async function reconnect(button, agent, live) {
+        let made = null;
+        const ask = async function () {
+            const res = await answered(door('reconnectAgentToken', { id: agent.id }));
+            if (!res.ok) return { ok: false, message: says(res) };
+            made = res;
+            return true;
+        };
+        if (live) {
+            await QuickSiteUtils.confirm('', {
+                title: QSPanelWords.t('agentAccess.reconnect.title', { name: agent.name }),
+                body: [el('p', { text: QSPanelWords.t('agentAccess.reconnect.body') })],
+                confirmText: QSPanelWords.t('agentAccess.actions.reconnect'),
+                type: 'danger',
+                action: ask
+            });
+        } else {
+            const done = await whileActing(button, ask);
+            if (done !== true) toast(done.message, 'error');
+        }
+        // Once the question is closed, which gives the focus back: the dialog then takes it.
+        if (made) begin(made, agent.name);
+    }
+
+    /** A connection code was made: the list is drawn with the agent that waits, and the dialog opens on the text. */
+    function begin(res, name) {
+        const made = res.data.data;
+        takeList(res);
+        placeMade(made.id);
+        showList();
+        openConnection(made.id, name, made.code);
+    }
+
+    // ============================================================
+    // The dialog of the three moments
+    // ============================================================
+
+    /** The text for the assistant: its values put in their places, whatever they hold. */
+    function fillText() {
+        const minutes = list.allows.connect_minutes;
+        const values = {
+            name: String((window.QUICKSITE_CONFIG.access && window.QUICKSITE_CONFIG.access.name) || '').replace(/\s+/g, ' ').trim() || 'the person',
+            address: new URL(window.QUICKSITE_CONFIG.apiBase + '/', window.location.href).href,
+            code: connection.code,
+            // The text is in English, whatever the panel's language; only the page it sends the person to is named in theirs.
+            time: minutes === 1 ? '1 minute' : minutes + ' minutes',
+            page: QSPanelWords.t('agentAccess.title')
+        };
+        return CFG.text.trim().replace(/\{(name|address|code|time|page)\}/g, function (place, which) { return values[which]; });
+    }
+
+    function openConnection(id, name, connectionCode) {
+        if (connection) closeConnection();
+        const titleId = 'agent-dialog-title';
+        const body = el('div', { class: 'admin-modal__body', tabindex: '-1' });
+        const foot = el('div', { class: 'admin-modal__footer agent-foot' });
+        const box = el('div', { class: 'admin-modal__content agent-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId }, [
+            el('div', { class: 'admin-modal__header' }, [
+                el('h3', { class: 'admin-modal__title', id: titleId, text: QSPanelWords.t('agentAccess.dialog.title', { name: name }) }),
+                window.QSControls.close(null, closeConnection)
+            ]),
+            body, foot
+        ]);
+        // `until` is the end of this very code: another one means that a newer text was made for the same agent.
+        const agent = agentById(id);
+        connection = {
+            id: id, name: name, code: connectionCode, until: agent ? agent.until : null, body: body, foot: foot, drawn: '', left: null,
+            timer: 0, clock: 0, sure: 0, said: null, after: ASK_AFTER
+        };
+        connection.shown = QuickSiteUtils.openModal(box, {
+            focusable: function () { return QuickSiteUtils.focusables(box); },
+            first: body,
+            dismiss: closeConnection,
+            returnFocus: function () { return document.getElementById('agents-list'); }
+        });
+        // The second click of the double one that opened it falls beside the box: it doesn't close it.
+        connection.shown.overlay.addEventListener('click', function (e) {
+            if (e.detail > 1 && e.target === e.currentTarget) e.stopImmediatePropagation();
+        }, true);
+        connection.clock = window.setInterval(drawLeft, 1000);
+        drawConnection();
+        askLater();
+    }
+
+    /** Closes the dialog. The code goes with it at once: the text is taken out before the box fades. */
+    function closeConnection() {
+        if (!connection) return;
+        const was = connection;
+        connection = null;
+        was.code = null;
+        window.clearTimeout(was.timer);
+        window.clearInterval(was.clock);
+        window.clearTimeout(was.sure);
+        if (was.drawn === 'text') clearNode(was.body);
+        was.shown.close();
+        showList();
+        // Closed on an agent that is connected: asked once more, for somebody who would have come with the same code.
+        if (was.drawn === 'connected') askOnce();
+    }
+
+    /** The list, asked for once, and drawn where no dialog stands over it. */
+    async function askOnce() {
+        const res = await door('listAgentTokens', {});
+        if (res.ok && !connection && takeList(res)) showList();
+    }
+
+    /** What the dialog shows for the agent's state. */
+    function momentOf(agent) {
+        if (!agent) return 'gone';
+        if (agent.state === 'waiting') return connection.code && agent.until === connection.until ? 'text' : 'replaced';
+        return { asked: 'number', confirmed: 'coming', connected: 'connected', ended: 'ended' }[agent.state] || 'gone';
+    }
+
+    /** Whether the dialog waits for somebody: the one time the page asks the door by itself. Once connected, a few times more. */
+    function dialogWaits() {
+        const agent = connection && agentById(connection.id);
+        if (!agent || connection.drawn === 'replaced') return false;
+        return WAITS.indexOf(agent.state) !== -1 || (agent.state === 'connected' && connection.after > 0);
+    }
+
+    /** Ask the door again in a moment, while the dialog waits and the tab is shown. */
+    function askLater(soon) {
+        if (!connection) return;
+        window.clearTimeout(connection.timer);
+        if (!dialogWaits() || document.hidden) return;
+        const asking = connection;
+        connection.timer = window.setTimeout(async function () {
+            const res = await door('listAgentTokens', {});
+            if (connection !== asking) return;
+            if (asking.drawn === 'connected') asking.after--;
+            asking.said = res.ok ? null : says(res);
+            const moved = takeList(res);
+            if (moved) showList();
+            drawConnection();
+            // Not signed in any more: nothing to wait for.
+            if (res.status !== 401) askLater();
+        }, soon ? 0 : ASK_EVERY_MS);
+    }
+
+    /** The three steps, the one the dialog is at marked. */
+    function _renderSteps(at) {
+        return el('ol', { class: 'agent-steps', 'aria-label': QSPanelWords.t('agentAccess.dialog.steps') }, [
+            QSPanelWords.t('agentAccess.dialog.stepText'), QSPanelWords.t('agentAccess.dialog.stepNumber'), QSPanelWords.t('agentAccess.dialog.stepConnected')
+        ].map(function (word, i) { return el('li', i === at ? { 'aria-current': 'step', text: word } : { text: word }); }));
+    }
+
+    /** The line that counts down, under the word given: `left` is filled each second. */
+    function _renderLeft(word) {
+        connection.left = { word: word, line: el('p', { class: 'agents-muted' }) };
+        return connection.left.line;
+    }
+
+    function drawLeft() {
+        const agent = connection && connection.left && agentById(connection.id);
+        if (!agent || agent.until === null) return;
+        const seconds = Math.max(0, agent.until - now());
+        const minutes = Math.floor(seconds / 60);
+        const left = minutes > 0
+            ? QSPanelWords.t('agentAccess.dialog.minutesSeconds', { minutes: minutes, seconds: seconds % 60 })
+            : QSPanelWords.t('agentAccess.dialog.seconds', { seconds: seconds });
+        const text = connection.said !== null
+            ? QSPanelWords.t('agentAccess.dialog.unanswered', { message: connection.said })
+            : QSPanelWords.t(connection.left.word, { left: left });
+        if (connection.left.line.textContent !== text) connection.left.line.textContent = text;
+    }
+
+    /**
+     * Draw the dialog for the agent as it stands. What is drawn already is left alone, so a text being selected or a button
+     * being pressed stays: only a new moment, a new number or a second asker draws it again.
+     */
+    function drawConnection() {
+        const agent = agentById(connection.id);
+        const now_ = momentOf(agent);
+        const mark = [now_, agent && agent.asked ? agent.asked.number : '', agent && agent.second ? agent.second.at : ''].join(' ');
+        if (connection.mark !== mark) {
+            connection.mark = mark;
+            connection.drawn = now_;
+            connection.left = null;
+            window.clearTimeout(connection.sure);
+            // The code has served, or never will: it is held no longer.
+            if (now_ !== 'text') connection.code = null;
+            const hadFocus = connection.shown.overlay.contains(document.activeElement);
+            clearNode(connection.body);
+            clearNode(connection.foot);
+            ({ text: drawText, number: drawNumber, coming: drawComing, connected: drawConnected, ended: drawEnded, gone: drawEnded, replaced: drawEnded })[now_](agent);
+            settle(connection.foot);
+            connection.body.scrollTop = 0;
+            // The focus goes to what the dialog now says, never to Confirm: a key meant for the last moment's button confirms nothing.
+            if (hadFocus) connection.body.focus({ preventScroll: true });
+        }
+        drawLeft();
+    }
+
+    /**
+     * What the dialog says, and its buttons in places that never change: at the left Copy, or a new text; at the right what ends
+     * (Refuse, Disconnect), then Confirm, whose place is left empty while the program comes back, and is Done's once it has.
+     * ⚠ So in the dialog no pointer that rests where another button was finds Confirm under it, nor Disconnect where Confirm
+     * was; one click too many on Confirm closes a window whose agent is connected, and no more. On a phone there is no room beside for Copy: it is above the text (responsive.css, agent-foot--text).
+     * @param {HTMLElement|null} goes the button at the left
+     * @param {{ends: HTMLElement|null, last: HTMLElement|null}|null} answer the two at the right, where the moment has them
+     */
+    function fillDialog(at, parts, goes, answer) {
+        const foot = connection.foot;
+        connection.body.appendChild(_renderSteps(at));
+        parts.forEach(function (part) { if (part) connection.body.appendChild(part); });
+        if (goes) foot.appendChild(el('div', { class: 'agent-foot__goes' }, [goes]));
+        if (answer) {
+            foot.appendChild(el('div', { class: 'agent-foot__answer' }, [
+                _renderPlace(['agentAccess.actions.refuse', 'agentAccess.actions.disconnect'], answer.ends),
+                _renderPlace(['common.confirm', 'agentAccess.dialog.done'], answer.last)
+            ]));
+        }
+        foot.classList.toggle('agent-foot--text', connection.drawn === 'text');
+        foot.hidden = !foot.querySelector('button');
+    }
+
+    function drawText() {
+        const text = fillText();
+        fillDialog(0, [
+            el('p', { text: QSPanelWords.count('agentAccess.dialog.paste', list.allows.connect_minutes) }),
+            window.isSecureContext ? null : el('div', { class: 'admin-alert admin-alert--warning', text: QSPanelWords.t('agentAccess.dialog.notHttps') }),
+            el('pre', { class: 'agent-text', tabindex: '0', role: 'region', 'aria-label': QSPanelWords.t('agentAccess.dialog.textLabel'), text: text }),
+            el('p', { class: 'admin-hint', text: QSPanelWords.t('agentAccess.dialog.giveOnly') }),
+            _renderLeft('agentAccess.dialog.waiting')
+        ], _renderCopy(), null);
+    }
+
+    /** Copy the text: it can be pressed at once, since it neither confirms nor ends (settle()). */
+    function _renderCopy() {
+        const copy = _renderButton('primary', QSPanelWords.t('agentAccess.dialog.copy'), 'dialog:copy', function (button) {
+            // Read from the dialog at the click: the button keeps no copy of the text.
+            const shown = connection && connection.body.querySelector('.agent-text');
+            if (!shown) return;
+            QuickSiteUtils.copyToClipboard(shown.textContent, QSPanelWords.t('agentAccess.dialog.copied')).then(function () {
+                // Over plain HTTP the text is copied from a field of the moment, which takes the focus with it.
+                if (document.activeElement === document.body) button.focus();
+            });
+        });
+        copy.dataset.atOnce = '';
+        return copy;
+    }
+
+    /** The number to compare; or, once somebody else came with the same code, what to do then, alone (_renderAskedRow()). */
+    function drawNumber(agent) {
+        const second = _renderSecondAlert(agent);
+        const confirm = CFG.offers.confirmAgent ? _renderConfirm(second, 'dialog:confirm', agent.asked.number, function (button) {
+            decide(button, 'confirmAgent', { id: agent.id, number: agent.asked.number });
+        }) : null;
+        const refuse = CFG.offers.refuseAgent ? _renderRefuse('dialog:refuse', function (button) {
+            decide(button, 'refuseAgent', { id: agent.id });
+        }) : null;
+        if (confirm) {
+            confirm.disabled = true;
+            // Who hears the page is told that it is a matter of a moment; the word on the button doesn't move.
+            confirm.setAttribute('aria-label', QSPanelWords.t('agentAccess.dialog.notReady'));
+            connection.sure = window.setTimeout(function () {
+                confirm.disabled = false;
+                confirm.removeAttribute('aria-label');
+            }, SETTLE_MS);
+        }
+        fillDialog(1, [
+            second,
+            el('div', { class: 'agent-ask', role: 'status' }, [
+                el('p', { text: QSPanelWords.t('agentAccess.request.intro') }),
+                _renderChanged(agent),
+                _renderNumber(agent.asked.number),
+                second ? null : el('p', null, [strong(QSPanelWords.t('agentAccess.request.compare'))]),
+                second ? null : el('p', { class: 'agents-muted', text: QSPanelWords.t('agentAccess.request.otherwise') }),
+                _renderAskedHint(agent.asked)
+            ])
+        ], null, { ends: refuse, last: confirm });
+    }
+
+    function _renderAskedHint(asked) {
+        const line = _renderAsked(asked);
+        line.className = 'agents-note';
+        return line;
+    }
+
+    function _renderSecondAlert(agent) {
+        const line = _renderSecond(agent);
+        return line ? el('div', { class: 'admin-alert admin-alert--warning', role: 'alert' }, [line]) : null;
+    }
+
+    /** Confirm or Refuse, in the dialog. While the door is asked the other one can be pressed, and the dialog goes on asking who came. */
+    async function decide(button, name, fields) {
+        const asking = connection;
+        const res = await whileActing(button, function () { return answered(door(name, fields)); });
+        const moved = takeList(res);
+        if (connection !== asking) {
+            if (moved) showList();
+            return;
+        }
+        if (res.ok && name === 'refuseAgent') {
+            closeConnection();
+            sayRefused(asking);
+            return;
+        }
+        if (!res.ok) {
+            toast(refusedText(res, asking.id), 'error');
+            // Drawn anew, whether or not the request is another one: Confirm waits again.
+            asking.mark = null;
+        }
+        if (moved) showList();
+        drawConnection();
+        askLater(!res.ok && !holdsList(res));
+    }
+
+    function drawComing(agent) {
+        fillDialog(1, [
+            _renderSecondAlert(agent),
+            _renderLeft('agentAccess.dialog.coming'),
+            el('p', { class: 'agents-note', text: QSPanelWords.t('agentAccess.dialog.closeSafe') })
+        ], null, {
+            ends: CFG.offers.revokeAgentToken ? _renderButton('outline', QSPanelWords.t('agentAccess.actions.disconnect'), 'dialog:cancel', endFromDialog) : null,
+            last: null
+        });
+    }
+
+    /** Disconnect, in the dialog: it closes on an agent that has ended. */
+    async function endFromDialog(button) {
+        const asking = connection;
+        const res = await whileActing(button, function () { return answered(door('revokeAgentToken', { id: asking.id })); });
+        takeList(res);
+        if (!res.ok) {
+            toast(says(res), 'error');
+            return;
+        }
+        if (connection === asking) closeConnection();
+        toast(QSPanelWords.t('agentAccess.actions.disconnected', { name: asking.name }), 'success');
+    }
+
+    function drawConnected(agent) {
+        const names = projectNames(reached(agent));
+        // Counted by hand, as the sentence holds elements: one change, several, or none, which is an agent that only reads.
+        const given = 'agentAccess.dialog.' + (agent.changes === 0 ? 'givenReads' : (agent.changes === 1 ? 'given.one' : 'given.other'));
+        fillDialog(2, [
+            el('div', { class: 'admin-alert admin-alert--success admin-alert--icon', role: 'status' }, [
+                window.QSDom.iconEl(QuickSiteUtils.ICON_PATHS.check, 0, 'admin-alert__icon'),
+                el('div', { text: QSPanelWords.t('agentAccess.dialog.connected', { name: agent.name }) })
+            ]),
+            _renderSecondAlert(agent),
+            _renderSentence(given, {
+                projects: el('span', null, joined(names)), role: QuickSiteUtils.roleChip(agent.role),
+                count: QSPanelWords.number(agent.changes), duration: minutesText(agent.idle_minutes)
+            }),
+            el('p', { class: 'agents-note', text: QSPanelWords.t('agentAccess.dialog.everyPage') })
+        ], null, {
+            ends: CFG.offers.revokeAgentToken ? _renderButton('danger', QSPanelWords.t('agentAccess.actions.disconnect'), 'dialog:disconnect', endFromDialog) : null,
+            last: _renderButton('primary', QSPanelWords.t('agentAccess.dialog.done'), 'dialog:done', closeConnection)
+        });
+    }
+
+    /** It ended while the dialog waited, or a newer text took the place of this one: said, and a new text for whoever wants one. */
+    function drawEnded(agent) {
+        const text = !agent ? QSPanelWords.t('door.account.agent_unknown')
+            : (agent.state === 'ended' ? endedText(agent) : QSPanelWords.t('agentAccess.dialog.replaced'));
+        fillDialog(-1, [el('p', { role: 'status', text: text })], agent && CFG.offers.reconnectAgentToken ? _renderButton('primary', QSPanelWords.t('agentAccess.dialog.again'), 'dialog:again', async function (button) {
+            const res = await whileActing(button, function () { return answered(door('reconnectAgentToken', { id: agent.id })); });
+            if (!res.ok) {
+                toast(says(res), 'error');
+                return;
+            }
+            begin(res, agent.name);
+        }) : null, null);
+    }
+
+    // ============================================================
+    // The two forms
+    // ============================================================
+
+    /** A number of changes as a field holds it, or null, said: a whole number from 0 to the most the installation allows. */
+    function changesOf(field) {
+        const typed = field.value.trim();
+        const changes = /^[0-9]+$/.test(typed) ? Number(typed) : -1;
+        if (changes >= 0 && changes <= list.allows.changes) return changes;
+        complain(field, QSPanelWords.t('agentAccess.form.needsChanges', { max: QSPanelWords.number(list.allows.changes) }));
+        return null;
+    }
+
+    function complain(field, message) {
+        toast(message, 'warning');
+        field.focus();
+    }
+
+    function fillIdle(select, chosen) {
+        clearNode(select);
+        list.allows.idle_minutes.forEach(function (minutes) {
+            select.appendChild(el('option', { value: String(minutes), text: minutesText(minutes) }));
+        });
+        select.value = String(chosen);
+    }
+
+    /** The form's two figures, from the person's own defaults. */
+    function fillDefaults() {
+        [['agents-idle', 'agents-changes'], ['agents-default-idle', 'agents-default-changes']].forEach(function (pair) {
+            const idle = document.getElementById(pair[0]);
+            const changes = document.getElementById(pair[1]);
+            if (!idle || !changes) return;
+            fillIdle(idle, list.defaults.idle_minutes);
+            changes.max = String(list.allows.changes);
+            changes.value = String(list.defaults.changes);
+        });
+    }
+
+    /** A role as the form offers it: what it may do, for the shipped implementation's; its name alone for any other. */
+    function roleText(id) {
+        const word = 'agentAccess.roles.' + id;
+        return QSPanelWords.has(word) ? QSPanelWords.t(word) : QuickSiteUtils.roleName(id);
+    }
+
+    /** One project of the form, with what is said beside it (sayRoles()). */
+    function _renderProjectChoice(project) {
+        const box = el('input', { type: 'checkbox', value: project.id });
+        box.checked = project.id === CFG.editing;
+        return el('label', { class: 'admin-checkbox' }, [
+            box, el('span', null, [project.name + ' ', el('small', { class: 'agents-aside', dataset: { project: project.id } })])
+        ]);
+    }
+
+    /** Beside each project: the edited one, and where the person's own role is below the one chosen, that the agent does no more than they do. */
+    function sayRoles() {
+        const roles = list.allows.roles;
+        const chosen = roles.indexOf(document.getElementById('agents-role').value);
+        document.querySelectorAll('#agents-projects [data-project]').forEach(function (aside) {
+            const project = projectById(aside.dataset.project);
+            const own = roles.indexOf(project.role);
+            const said = [];
+            if (project.id === CFG.editing) said.push(QSPanelWords.t('agentAccess.form.editing'));
+            if (own !== -1 && own < chosen) {
+                said.push(project.role === 'viewer'
+                    ? QSPanelWords.t('agentAccess.form.viewerThere')
+                    : QSPanelWords.t('agentAccess.form.lowerThere', { role: QuickSiteUtils.roleName(project.role) }));
+            }
+            aside.textContent = said.join(QSPanelWords.t('common.join.semicolon'));
+        });
+    }
+
+    function setupForm() {
+        const form = document.getElementById('agents-form');
+        if (!form) return;
+        const role = document.getElementById('agents-role');
+        list.allows.roles.forEach(function (id) { role.appendChild(el('option', { value: id, text: roleText(id) })); });
+        // The lowest role that changes anything, where the installation has it.
+        role.value = list.allows.roles.indexOf('editor') !== -1 ? 'editor' : list.allows.roles[0];
+        role.addEventListener('change', sayRoles);
+        const projects = document.getElementById('agents-projects');
+        CFG.projects.forEach(function (project) { projects.appendChild(_renderProjectChoice(project)); });
+        sayRoles();
+        document.getElementById('agents-idle-hint').textContent = QSPanelWords.t('agentAccess.form.idleHint', {
+            duration: minutesText(list.allows.last_end_hours * 60)
+        });
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            connect(form);
+        });
+    }
+
+    /** The most projects one agent is given, as the door has it. */
+    const PROJECTS_MOST = 50;
+
+    async function connect(form) {
+        const button = document.getElementById('agents-connect');
+        const nameField = document.getElementById('agents-name');
+        const name = nameField.value.trim();
+        if (name === '') {
+            complain(nameField, QSPanelWords.t('agentAccess.form.needsName', { max: nameField.maxLength }));
+            return;
+        }
+        const boxes = Array.from(form.querySelectorAll('#agents-projects input'));
+        const projects = boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; });
+        if (projects.length < 1 || projects.length > PROJECTS_MOST) {
+            complain(boxes[0], QSPanelWords.t('agentAccess.form.needsProject', { max: PROJECTS_MOST }));
+            return;
+        }
+        const changes = changesOf(document.getElementById('agents-changes'));
+        if (changes === null || button.disabled) return;
+        button.disabled = true;
+        const res = await answered(door('createAgentToken', {
+            name: name,
+            role: document.getElementById('agents-role').value,
+            projects: projects,
+            idle_minutes: Number(document.getElementById('agents-idle').value),
+            changes: changes,
+            same_address: document.getElementById('agents-same-address').checked
+        }));
+        button.disabled = false;
+        if (!res.ok) {
+            toast(says(res), 'error');
+            return;
+        }
+        nameField.value = '';
+        begin(res, name);
+    }
+
+    function setupDefaults() {
+        const form = document.getElementById('agents-defaults');
+        if (!form) return;
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const changes = changesOf(document.getElementById('agents-default-changes'));
+            if (changes === null || button.disabled) return;
+            button.disabled = true;
+            const res = await answered(door('setAgentDefaults', { idle_minutes: Number(document.getElementById('agents-default-idle').value), changes: changes }));
+            button.disabled = false;
+            if (!res.ok) {
+                toast(says(res), 'error');
+                return;
+            }
+            if (takeList(res)) showList();
+            fillDefaults();
+            toast(QSPanelWords.t('agentAccess.defaults.saved'), 'success');
+        });
+    }
+
+    /** The tab is shown again: the dialog asks at once, and without one the list is asked for once, since the person may come back from their assistant. */
+    async function onShown() {
+        if (document.hidden) {
+            if (connection) window.clearTimeout(connection.timer);
+            return;
+        }
+        if (connection) {
+            askLater(true);
+            return;
+        }
+        if (Date.now() - lastAskedAt < ASK_EVERY_MS) return;
+        lastAskedAt = Date.now();
+        askOnce();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!list) return;
+        fillDefaults();
+        setupForm();
+        setupDefaults();
+        guard();
+        drawList(true);
+        document.addEventListener('visibilitychange', onShown);
+        // A page the browser kept and shows again (Back) holds no dialog's code: nothing of one is left in it.
+        window.addEventListener('pagehide', closeConnection);
+    });
+})();

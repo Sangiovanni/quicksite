@@ -130,6 +130,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | `js/core/controls.js` | `window.QSControls`: the panel's edit, delete and close controls, one look each (*Edit, delete and close: one look each*, below): `edit()` and `bin()` (an item's pencil and bin), `close()` (a dialog's ×), `removeRow()` (the small × of a form row), and `drawIcons()`, which gives a template's `data-qs-icon` buttons their icon once the page has loaded. Every icon is `QuickSiteUtils.ICON_PATHS`'. Loaded in `<head>`. |
 | `js/core/bubble.js` + `css/bubble.css` | The panel's hover bubble: every `title` in the panel shows through it (*Tooltips* below). Loaded in `<head>`; exposes nothing — it listens on the document. |
 | `js/core/members-badge.js` | Your memberships, for every script that shows them: `window.QSMyMemberships` (a Promise of your memberships, a row for each project, by its id) and `window.QSMembershipCounts` (a Promise of the counts: what awaits me, the queue awaiting my adjudication, in all and per project, `adjudicationByProject`, which the Project members page names), with the `quicksite:membership-counts-updated` event. Both come from what the page was drawn with (`QUICKSITE_CONFIG.memberships`), so a page load asks nothing; on `quicksite:memberships-changed` it asks `listMyMemberships` once and writes the Members nav badge, and each share on its entry (My memberships, Project members), again. A refusal leaves what the page had. Where the user interface keeps no members (`QUICKSITE_CONFIG.keepsMembers`) it asks and counts nothing. |
+| `js/core/agents.js` | `window.QSAgents`, on the pages of somebody whom the user interface offers the list of their agents: `changed(list, spent)` draws the header's mark again after a change made on the page, as the server draws it with one (`qs_admin_agent_mark()`), and `beforeSignOut()` asks what becomes of the agents that live before an ordinary sign-out (§9.24). A page load asks nothing. |
 | `js/core/searchable-select.js` | Type-ahead select widget for long option lists; loaded by `layout.php` and used by the header's project list, the visual editor's pickers, the console's pickers of project data, and the lists of the Dashboard's New Project dialog and of the Project members, Social previews and Translations pages. Named by its select's label, which opens it; an option's description shows as a line under it and, whole, in the bubble (§9.9.2). In a dialog its list opens in the dialog's layer, above the dialog (`QuickSiteUtils.popupHost()`, *Dialogs* below), and Tab from its search closes it, as from a native select. Opening a list focuses its search field. Closing it returns focus to the trigger, from which Tab moves on. An option of empty value is the list's placeholder, never a row, unless the list makes it a choice of its own (`emptyChoice`: Social previews' *The whole site* or *No territory*, chosen again after another, §9.19). |
 | `js/core/panel-mode.js` | The mode (*The mode: simple or advanced* below): the account menu's **Mode** row, the chooser for an account with no mode, and what follows the first pick (the account menu open, the row's glow, the bubble). Loaded on every page of a signed-in account, after `admin.js`, where the user interface keeps the person's preferences. |
 | `js/core/project-file.js` | `window.QSProjectFile.url(path)`: the address the panel draws a file of the edited project from, by its path in the project's `public/` (§9.15, *Where the panel draws a project's files from*). The one place a script makes such an address. Loaded on every signed-in page. |
@@ -213,7 +214,7 @@ Where the user interface keeps no members, the group is not drawn (§9.12).
 
 **The mode: simple or advanced.** Each account chooses the menu it sees. **Simple** shows Dashboard,
 Build (Visual Editor, Builds), Media, Site (Sitemap, Translations; its word opens Sitemap), Members (My memberships, Project members) and Settings
-(Project Settings, AI). **Advanced** shows every page: Commands, History and API Endpoints in
+(Project Settings, AI, Agent access). **Advanced** shows every page: Commands, History and API Endpoints in
 Build, Social previews in the **Site** group beside Sitemap and Translations, Authentication, Compliance (Storage, Privacy), Optimize, and Embed Security in Settings besides. The mode
 decides the menu and nothing else: every page opens at its address for anyone its gate lets in (§1),
 in either mode, and no permission, control or command reads the mode. A page the advanced menu reaches
@@ -298,6 +299,7 @@ panel's one question: no page builds a confirm of its own, and every delete asks
 | Keys | While it is open no key reaches the page: not the editor's shortcuts (Delete, Escape), not the panel's (`g d`, `?`), not a modal underneath. A key aimed inside it reaches the control it was aimed at first (a list's arrows, a field's Enter) and stops at the dialog. The × at its top right, Escape and a click on the backdrop answer no, as **Cancel** does; Escape is the dialog's only when no control inside used it, so an open searchable list closes its own dropdown first. A list or popup one of its controls opens (a searchable list, the visual editor's property picker, colour picker and keyframe list) is drawn in the dialog's layer, above it (`QuickSiteUtils.popupHost()`), its keys the dialog's too: Escape there closes the list or popup alone. Should the focus get out, a key aimed outside reaches nothing: Escape still closes, and any other key brings the focus back inside. |
 | Words | The question's own: its `title` names the thing (*Delete the key “cartItems”?*), or, with none, its message is the question; its button says the verb (`confirmText`: *Delete*, *Remove*, *Unset*), never *Confirm* on a red one. The message keeps its line breaks and is shown as text; **Cancel** is `common`'s, or the `cancelText` given. A prompt has no title unless given, its question is the field's label, and `defaultValue` / `placeholder` fill the field. |
 | Body and action | A question may carry a `body` under its message: what it is about (a word in each language, the links a removal breaks) or what it asks to choose (a language, a role, a reason, a date). With an `action`, its button runs it with the question still open and busy: the question closes when it succeeds, and stays open with the server's words when it is refused, so a choice made in its body is not lost. A question that needs something first (a date picked and what it would delete read) keeps its button disabled until its body allows it (`onOpen`). A form has no question icon (`icon: false`), takes a wider box for two columns (`wide: true`), and hides its button until its last step (`onOpen` hands it over as `verb`). |
+| Two answers | A question with two verbs and no *no* (`otherText`, in **Cancel**'s place) answers `'other'` for the second, and `false` for the ×, Escape and the backdrop, which alone leave it unanswered: what *Logout* asks while an agent is connected (§9.24). |
 | The one modal | Both are drawn in `QuickSiteUtils.openModal(box, options)`, which does the layer, the focus, Tab and the keys for any content, and so is every dialog a page draws: the Dashboard's (§9, §9.23), the APIs page's (§9.1), the Sitemap's (§9.7, §9.8), the Storage page's item and consent dialogs, the Privacy page's dialogs, Media's picture shown large, History's Details (§9.18), Optimize's Auto-refine (§9), the AI connections dialog (§9.21), the keyboard-shortcuts help (`?`), and the visual editor's: the page description (`preview.js`) and a template's preview (`core/template-picker.js`), Translate from CSV (§8.7), and the Motion tab's and the State & Animation Editor's (§8.11), the easing picker among them. A box a page's template holds waits there hidden, a dialog named by its title (`role="dialog"`, `aria-modal`, `aria-labelledby`); it is shown in the layer when it opens and put back where it was, hidden again, once it has faded out. A box a script builds goes with its layer. A page closes a dialog one way, whatever closed it (its ×, its **Cancel**, Escape, a click on the backdrop), and the focus goes back to what opened it. The mode chooser uses it with no dismissal, so Escape and the backdrop do nothing there and only its own buttons close it. |
 | The one exception | Leaving the page with unsaved CSS Source edits (closing the tab, reloading) is the browser's own `beforeunload` question: a page cannot replace it (§8.10). |
 
@@ -334,6 +336,7 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/memberships.js` | My Memberships page: my projects / invitation inbox / my join requests / my proposals / notices / request-to-join, on commands open to anyone signed in: `listProjects`, `listMyInvitations`, `listMyProposals`, and one for each action (§9.12). |
 | `pages/members.js` | Project Members page: roster, pending queue, invite + propose (each naming somebody by a search, by their account id or from the people you have worked with), join-policy toggle, ownership transfer for the edited project. It draws the answer the page came with, and asks the same one command again only after a change (§9.12). |
 | `pages/account.js` | My Account page: the account's sessions, change password, sign out everywhere, delete account, each an operation of the account door (§9.13). |
+| `pages/agent-access.js` | Agent access page: the agents connected to the account, the form that connects one, the dialog of its three moments, and the person's own defaults, each an operation of the account door (§9.24). |
 | `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned; on the way to a preview, a sign-in asks the same address again (§9.14). |
 | `pages/register.js` | Registration page: sends the display name and the password to the account door, keeps the assigned username in this browser, and goes to the sign-in page (§9.14). |
 | `pages/setup.js` | First-run page: asks the account door for the setup key's file, then sends the key, the display name and the password (§9.14). |
@@ -498,6 +501,7 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `editedProject`, `buildsUrl`, `createUrl` (the Dashboard's *New Project* dialog; `null` for someone who may not run `createProject`), `trustWord` (the key of the sentence said where an invitation is accepted, §9.12); the parts of `memberships` its script reads, that sentence and `membershipAnswers` (a member command's refusals, below) |
 | `templates/pages/members.php` | `window.QS_MEMBERS_CONFIG` + `QSPanelWords` | `project`, `projectLabel` ("Name #id"), `myUserId`, `command` (the one command the page reads its lists with, §9.12: `listMembers` or `getProjectRoster`), `answer` (that command's whole answer, as it was when the page was drawn), `keepsContacts` (whether the user interface keeps the people you have worked with, §9.12), `trustWord` (the key of the sentence said where somebody is let in, §9.12); the parts of `members` its script reads, those of `memberships` that say how a proposal is withdrawn, and `membershipAnswers` (a member command's refusals, below) |
 | `templates/pages/account.php` | `window.QS_ACCOUNT_CONFIG` (through `qs_inline_script_json()`) + `QSPanelWords` | `loginUrl`; `account.password`, `account.sessions`, `account.delete`. Never the username — the deletion's typed confirmation is checked by the user interface (§9.13) |
+| `templates/pages/agent-access.php` | `window.QS_AGENT_ACCESS` (through `qs_inline_script_json()`) + `QSPanelWords` | `list` (the whole answer of `listAgentTokens`), `spent` (by agent's id, how many changes each has made), `offers` (which operations are offered), `projects` (the person's, with their role in each and whether they read its history), `editing`, `historyUrl`, `text` (the text to give, its places empty); `agentAccess`. Never a token nor a connection code (§9.24) |
 | `templates/pages/command-form.php` | `window.QS_COMMAND_GROUPS`, `QS_SNIPPET_CATEGORIES`, `QS_TAG_GROUPS` + `QSPanelWords` | the console's command groups (each category's name a word in the panel's language, resolved by the server), the snippet categories and the tag groups, as data through `qs_inline_script_json()`; the parts of `commandForm` its script reads and each snippet category's word |
 | `templates/pages/oauth-providers.php`, `social-previews.php`, `translations.php` | `QSPanelWords` (Social previews also `window.QS_SOCIAL_CONFIG`) | `oauthProviders`, `socialPreviews`, `translations` |
 | `templates/pages/login.php`, `register.php`, `setup.php` | `QSPanelWords` | `login.showPassword`, `login.hidePassword` (the password field's eye); the sign-in page `login.registered` (the assigned username's note); registration `register.passwordMismatch`, `register.usernameNotice`; the first run `setup.tokenWhere.file`, `setup.passwordMismatch`, `register.usernameNotice` |
@@ -1444,6 +1448,7 @@ The AI call is browser-direct via `QSAiCall.call(...)` (see `public/admin/assets
 | **Settings** (`settings.js`) | System information (QuickSite's version, from the `VERSION` file as the footer's is, and how many commands `help` documents), the caller's permissions in the project they edit, drawn with the page (§1: their role, a sentence on what it does, or *Custom role* for one the panel has no sentence for, and the commands they may run), admin preferences (keyboard shortcuts, toast duration), and the number and default name of the browser’s saved AI connections. |
 | **AI connections** (`pages/ai/ai-connections.js`) | The browser's AI connections, cloud (a key of your own) and local, that the Workflows tool calls — see §9.21. No command: the connections live in this browser (§6). |
 | **My account** (`account.js`) | The caller's own account — its sessions, change password, sign out everywhere, delete the account. See §9.13. No command: each is an operation of the account door. |
+| **Agent access** (`agent-access.js`) | The AI assistants a person lets work in their name: connect one, compare its number, see what each does, end it. See §9.24. No command: each is an operation of the account door. |
 | **My memberships** (`memberships.js`) | Your own memberships: the projects, the invitations, your join requests and proposals, the notices — see §9.12. |
 | **Project members** (`members.js`) | The edited project's roster, queue, invitations and join policy — see §9.12. |
 | **APIs** (`apis.js`) | External API registry, and the keys its APIs ask for — see §9.1. Commands: `listApiEndpoints`, `addApi`, `editApi`, `deleteApi`, `setApiKey`, `testApiEndpoint`; `listStorageItems` for the storage-key picker. |
@@ -4752,7 +4757,7 @@ list your projects, which close it. The sessions' table and the projects' lists 
 `templates/pages/account.php` (en/fr).
 
 **The account menu's two sign-outs** are operations of the door too, each drawn only
-while it is offered: *Sign out* (`signOut`) and *Sign out everywhere*
+while it is offered (*Sign out* asks first while an agent is connected, §9.24): *Sign out* (`signOut`) and *Sign out everywhere*
 (`signOutEverywhere`). `admin.js` (`initAccountSignOut()`) sends them as a POST with
 the page's token — never a link, which any foreign page could follow. The page goes to
 the sign-in page when the door signed the person out, or already recognizes nobody;
@@ -5150,7 +5155,7 @@ Each row is one command the project answered: when, which command, the HTTP meth
 
 "Who" is the name the person has today, with the user id on hover: the log keeps the id alone, and the name is read with the history. For an account that is gone it says *A former member*. The detail view shows the two separately, since a name can change, or go with its account, and a user id cannot.
 
-**When an agent called for that person** ([ARCHITECTURE.md](ARCHITECTURE.md) §3), its name stands under theirs, as it was at the call, whether or not the agent has ended since; the detail view gives its id too. A click on that name shows that agent's lines alone: **Agent** then stands among the filters with the name, and its ×, or **Reset**, brings everybody's back. What an agent was refused has a line as well, whatever the reason, marked **Refused** where a person's says *Error*; its details say that nothing of what was sent is kept, in the place of the request body. While no line names an agent, nothing on the page speaks of one.
+**When an agent called for that person** ([ARCHITECTURE.md](ARCHITECTURE.md) §3), its name stands under theirs, as it was at the call, whether or not the agent has ended since; the detail view gives its id too. A click on that name shows that agent's lines alone: **Agent** then stands among the filters with the name, and its ×, or **Reset**, brings everybody's back. The page opens so, on every day, from an agent's **History** on Agent access (§9.24), which names it in the address (`?agent=`). What an agent was refused has a line as well, whatever the reason, marked **Refused** where a person's says *Error*; its details say that nothing of what was sent is kept, in the place of the request body. While no line names an agent, nothing on the page speaks of one.
 
 Refused lines have a bound of two hundred an hour, a person's and each agent's counted apart (*Command history storage* in `COMMAND_API.md`): the one that takes the last place says so in its row, and its details say why the next ones are missing.
 
@@ -5379,6 +5384,106 @@ presses the page's main button, and Escape goes one step back (from a preview, f
 | The cards, the preview, the fields' checks | `public/admin/assets/js/core/template-picker.js` |
 | The run | `public/admin/assets/js/core/workflow-runner.js` |
 | Styles | `public/admin/assets/css/new-project.css`, over the cards' own in `css/preview-ai-tools.css` |
+
+---
+
+### 9.24 Agent access (/admin/agent-access)
+
+Where a person lets a program of theirs, an AI assistant for instance, work on their sites in their name: an **agent**
+([ARCHITECTURE.md](ARCHITECTURE.md) §3, *An agent that calls for a person*). It is about the person, as My account is, so the page asks no right of a
+project. Its entry is in the Settings group, after AI connections, in the simple menu too, and is drawn only where the user
+interface offers a person the list of their agents (`listAgentTokens`); elsewhere the page, opened at its address, says that this
+installation offers no agent access. Everything on it is an operation of the account door
+([COMMAND_API.md](COMMAND_API.md), *Connecting an agent*), sent by `QuickSiteAPI.accountDoor()`; none is a command.
+
+AI connections (§9.21) is the other way round: there, the panel calls an AI with a key of yours; here, an AI calls the installation.
+
+**To connect one:**
+
+1. Fill in *Connect an agent* and press **Connect an agent**.
+2. Press **Copy the text for your assistant**, and paste it in a conversation with your assistant. It holds the installation's address
+   and a **connection code**, which works once and for ten minutes, as shipped; no password, and nothing that stays.
+3. Your assistant asks to connect, and tells you a **number**. The dialog shows the number of the request it received. **Confirm only if they
+   are the same.** If your assistant gave you another, or says that it could not connect, refuse: somebody else may have read your
+   text and come first. When a second request came with the same code before you answered, the dialog says so and asks you to refuse;
+   **Confirm** stays beside it, for a person who gave their text twice themselves.
+4. The dialog says that it is connected, once your assistant has come back for its token. The token goes from the installation to
+   the program: it is never on this page.
+
+Closing the dialog loses nothing but the text: a request that came waits in the list, with its number, and the header says so. The text
+is shown once; **Reconnect** makes a new one.
+
+**The form** starts from the safest choices that are still useful:
+
+| Field | What it decides |
+|---|---|
+| **Its name** | How you tell it from another. It is shown in the History of the projects it works in, to whoever reads that page. |
+| **What it may do** | One of the roles below the owner's, *editor* to begin with. It never does more than you may do in a project yourself, which the form says beside a project where your own role is lower, and whatever its role it is refused your account, the members, the keys, the History and deleting a project. |
+| **In which projects** | The one you are editing, until you tick others. |
+| **It ends when it has asked nothing for** | One of the times the installation offers: four hours to begin with. Whatever its use, it also ends some days after it connects, thirty as shipped. |
+| **How many changes it may make** | A hundred to begin with, in all. A command that changes something counts, a read does not; with 0 it only reads. |
+| **Only from the address it connects from** | Not ticked. For an assistant that runs on your own computer: a request from another address is refused, and the page says that one came. |
+
+**My defaults** keeps your own time and number, which the form starts from; they are kept with your account, not in the browser, and no agent
+you have moves by them.
+
+**The list** shows, in this order: each request that waits for you, the first that came first, with its number, **Confirm** and **Refuse**; an agent that has made its changes; those
+connected; those whose code still waits for your assistant; those that have ended, with how, for thirty days (the last five, and a button for the
+others). A connected one says where it works, when its last request came and from which address, said to be another than yours when it is,
+when it ends, and how many of its changes it has made, with a field to change the number while it works. **Disconnect** ends it at once;
+**Reconnect** makes a new text for the same agent, which keeps its name, its projects and its count, and ends the access it had: the page asks first
+when it is connected. **History** opens the History of the project you are editing, or of another it works in, on what that agent did.
+
+**Rows and buttons keep their places.** While the page is open a row stays where it is, whatever becomes of its agent: one you end stays there,
+greyed; a request is shown in its agent's row, set in a frame; an agent connected from another window comes last. A row that has more to say
+grows, and the page scrolls by as much, so that what is under your pointer stays there. Opened again, the page puts them in order. On a row and in the dialog, what ends an agent (**Refuse**,
+**Disconnect**) has one place, and **Confirm** has one of its own.
+
+**What the page holds.** The connection code is in the page while the dialog shows the text, and is gone when a program has asked with it or the dialog
+closes: it is in no storage of the browser. The list is asked again every few seconds only while the dialog waits, never in a hidden
+tab; a few times more once your assistant is connected, and as the dialog closes on it; and once when the tab is shown again. A click on
+**Confirm** carries the number that was on the screen, so a page out of date confirms nothing and shows the request as it is now. What the
+page has just drawn again waits a second before its buttons can be pressed; **Refuse** never waits, and **Confirm** waits again when you come back to the window from
+another one. The second click of a double one is heard by no button. When the server does not answer a click within five seconds, the page says so,
+and the button can be pressed again. A request that became another one while the page
+was open says so beside its number, until you have answered. What a program says it is, a name and an address are shown as text; anybody
+can write anything there.
+
+**When somebody comes with the code of an agent that is connected,** its row and the open dialog say so: your text may have been read by
+somebody else, and if you are not sure that the one connected is yours, disconnect it and connect again. One who comes long after the code has
+served is told of too, as what it is: they were given nothing.
+
+**On every page, a mark in the header** says, in either menu, the first of these that is true: an assistant asks to connect; somebody else came with the code of an agent
+that is connected, soon after it was; an agent has made its changes; an agent is connected, by its name, or how many are. It leads to Agent access. It is drawn with the page, from the one list the page asks before its first
+byte, and drawn again when something changes on Agent access; a list that can't be read draws no mark, and the page all the same.
+
+**Logout leaves an agent connected,** so it asks first while one is: **Disconnect and sign out**, or **Sign out, leave it**. The × and Escape
+leave you signed in, and so does a disconnection that fails, which is said. It can't ask when your session is over already, nor when the list
+of your agents can't be read: you are then signed out, and told that an agent may still be connected. *Logout everywhere* asks nothing: it
+ends them all.
+
+**Before you let an assistant work on a site:**
+
+- An assistant reads what others wrote there: a page, a file, the answer of an API. Any of them may hold a text meant to steer
+  it. What it can then do is what its role and its projects let it do: so give it the lowest role and the fewest projects its work needs, and
+  disconnect it as soon as that work is done.
+- Make a backup before it changes a site, and read the History after.
+- Where strangers write what your site shows (comments, an outside API), give it a role that only reads, or none. The role
+  *admin* lets it set up and test the APIs, and what they answer is shown to it.
+- Use an AI account of your own, under its provider's terms: each person connects theirs. What your assistant can do depends on
+  its product, your plan and your country. QuickSite never asks for the login, the key or the session of your AI account.
+- What you write to an assistant, and what the installation answers it, goes to its provider, who may keep it: read your provider's settings
+  first, above all where a project holds other people's data. You remain responsible for what your assistant does.
+- Where the installation has one address for the panel and every project's pages ([ARCHITECTURE.md](ARCHITECTURE.md) §7), whoever can change the pages of
+  a project you open could act in your name in the panel, and connect an agent of theirs; an agent that may change pages counts among them, so give it a role that
+  only reads, or give each project an address of its own: the page says so there. Over plain HTTP, on a name
+  that is not the computer's own, the dialog says that what your assistant sends can be read on the way.
+
+The static shell is `templates/pages/agent-access.php`, the rows and the dialog are built with `QSDom` helpers, and the text to give is
+`<secure>/admin/texts/agent-short-text.txt`, the same on every installation and in English: the browser fills in your name, the address, the code, how
+long it waits and this page's name.
+
+---
 
 ## 10. Data attribute reference
 

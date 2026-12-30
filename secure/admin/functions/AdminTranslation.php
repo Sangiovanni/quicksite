@@ -367,6 +367,21 @@ function __adminCount(string $path, int|float $n, array $params = []): string {
 }
 
 /**
+ * How long ago something was, in the panel's words: "3 minutes ago". The PHP twin of QuickSiteAdmin.agoText() (admin.js),
+ * the same units and the same rounding, to the nearest: change the two together.
+ */
+function __adminAgo(int $seconds): string {
+    $s = max(1, $seconds);
+    [$n, $unit] = match (true) {
+        $s < 60                         => [$s, 'second'],
+        (int) round($s / 60) < 60       => [(int) round($s / 60), 'minute'],
+        (int) round($s / 3600) < 24     => [(int) round($s / 3600), 'hour'],
+        default                         => [(int) round($s / 86400), 'day'],
+    };
+    return __admin('common.ago', ['duration' => __adminCount('common.duration.' . $unit, $n)]);
+}
+
+/**
  * A role's name in the panel's language: the word of one of the shipped implementation's roles (roles.<id>), and any other
  * implementation's role by its id, as no word names it. The server-side twin of QuickSiteUtils.roleName() (core/utils.js).
  */

@@ -525,6 +525,9 @@ window.QuickSiteUtils = (function() {
         return !el.isConnected || typeof el.getClientRects !== 'function' || el.getClientRects().length > 0;
     }
 
+    /** What openDialog() answers for a question's second verb. */
+    const OTHER_ANSWER = Symbol('the second verb');
+
     /**
      * The content behind confirm() and prompt(), in the one modal (openModal): the × at
      * its top right, a title when one is given, the message (its line breaks kept) or a
@@ -539,7 +542,8 @@ window.QuickSiteUtils = (function() {
      * @param {string} message
      * @param {Object} options   see confirm() and prompt()
      * @param {boolean} withInput true: a text field (prompt)
-     * @returns {Promise<string|null>} the field's text ('' for a confirm) once done, null on cancel
+     * @returns {Promise<string|null|Symbol>} the field's text ('' for a confirm) once done, null on cancel,
+     *          OTHER_ANSWER for the second verb of a question that has two (otherText)
      */
     function openDialog(message, options, withInput) {
         return new Promise((resolve) => {
@@ -587,7 +591,7 @@ window.QuickSiteUtils = (function() {
             const cancelBtn = QSDom.el('button', {
                 type: 'button',
                 class: 'admin-btn admin-modal-dialog__cancel',
-                text: options.cancelText || tCommon('cancel')
+                text: options.otherText || options.cancelText || tCommon('cancel')
             });
             const confirmBtn = QSDom.el('button', {
                 type: 'button',
@@ -657,8 +661,11 @@ window.QuickSiteUtils = (function() {
                 if (!modal.contains(document.activeElement)) confirmBtn.focus();
             };
 
-            cancelBtn.addEventListener('click', cancel);
-            confirmBtn.addEventListener('click', ok);
+            // The second click of the double one that opened the question answers nothing, wherever it falls (detail counts
+            // the clicks of a series).
+            const once = (answer) => (e) => { if (e.detail < 2) answer(); };
+            cancelBtn.addEventListener('click', once(options.otherText ? () => close(OTHER_ANSWER) : cancel));
+            confirmBtn.addEventListener('click', once(ok));
             shown = openModal(modal, {
                 focusable: () => focusables(modal),
                 first: first,
@@ -699,6 +706,8 @@ window.QuickSiteUtils = (function() {
      * @param {boolean} [options.wide=false] - A form with two columns of its own
      * @param {string} [options.confirmText='Confirm'] - The verb on the button: required for a 'danger' one
      * @param {string} [options.cancelText='Cancel'] - Cancel button text
+     * @param {string} [options.otherText] - A second verb, in Cancel's place: the question then has two answers,
+     *        and the ×, Escape and the backdrop alone leave it unanswered
      * @param {string} [options.confirmClass] - Confirm button class ('danger' for a 'danger'
      *        dialog, else 'primary')
      * @param {Node|Node[]} [options.body] - What the question shows or asks to choose, under the message
@@ -712,7 +721,8 @@ window.QuickSiteUtils = (function() {
      *        once the dialog is open, for a question that needs something first: setReady(false) disables
      *        the verb until the body calls setReady(true); a form of several steps hides it (verb.hidden),
      *        and clears what a refused save said when it goes to another step
-     * @returns {Promise<boolean>} True once confirmed (and its action done), false if cancelled
+     * @returns {Promise<boolean|string>} True once confirmed (and its action done), false if cancelled, 'other' for
+     *          the second verb of a question that has one
      *
      * @example
      * const deleted = await QuickSiteUtils.confirm('', {
@@ -723,7 +733,8 @@ window.QuickSiteUtils = (function() {
      * });
      */
     async function confirm(message, options = {}) {
-        return (await openDialog(message, options, false)) !== null;
+        const answer = await openDialog(message, options, false);
+        return answer === OTHER_ANSWER ? 'other' : answer !== null;
     }
 
     /**

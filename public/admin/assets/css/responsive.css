@@ -290,6 +290,7 @@
     .admin-header__wordmark,
     .admin-project-badge > .admin-btn__icon,
     .admin-user-badge > .admin-nav__group-arrow,
+    .admin-agent-mark__text,
     .admin-write-rate__figure {
         display: none;
     }
@@ -751,6 +752,16 @@
         justify-content: space-between;
         align-items: baseline;
         gap: var(--space-sm);
+    }
+
+    /* Agent access: the button that copies the text is above it, far from where Confirm comes a moment later */
+    .agent-dialog .admin-modal__header {
+        order: -2;
+    }
+    .agent-foot--text {
+        order: -1;
+        border-top: 0;
+        border-bottom: 1px solid var(--admin-border);
     }
 
     /* My account: a label above its value */

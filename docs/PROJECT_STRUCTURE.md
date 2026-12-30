@@ -52,8 +52,12 @@ quicksite/
 │   ├── admin/                    # Admin panel backend
 │   │   ├── AdminRouter.php       # Admin routing and page rendering
 │   │   ├── functions/            # Admin helper functions; the reader the panel draws a
-│   │   │                         #   project's files through (projectFiles.php)
+│   │   │                         #   project's files through (projectFiles.php); what the panel
+│   │   │                         #   shows of a person's agents (agentAccess.php)
 │   │   ├── templates/            # Admin panel page templates
+│   │   ├── texts/                # What an agent reads, in English, the same everywhere:
+│   │   │                         #   agent-short-text.txt, which a person gives to their
+│   │   │                         #   program, and agent-guide.md, which the account door answers it
 │   │   ├── translations/         # Admin UI translations
 │   │   └── workflows/            # Workflow specs, prompt templates and their schema — the
 │   │       │                     #   manual and AI-assisted runs offered on /admin/workflows
@@ -68,6 +72,7 @@ quicksite/
 │   │   │                         #     keeps, and the engine's one caller of it
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
 │   │   │                         #   accountDoor.php answers the account door,
+│   │   │                         #   agentGuide.php what an agent reads there,
 │   │   │                         #   memberVerbs.php the member commands;
 │   │   │                         #   projectDeletion.php deletes projects, for the
 │   │   │                         #   command and for the user interface;

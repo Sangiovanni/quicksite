@@ -1,0 +1,271 @@
+/**
+ * Agent access: the page's own rules, for its list, its two forms and its dialog. The role chips and the state chips
+ * are the Members pages' (members-admin.css); the mark every page shows is the header's (admin.css).
+ * Every layout here wraps by itself: no rule needs a width.
+ */
+
+.agents-lead {
+    max-width: 70ch;
+    margin-bottom: var(--space-xl);
+    color: var(--admin-text-muted);
+}
+.agents-lead p {
+    margin: 0 0 var(--space-sm);
+}
+
+.agents-note {
+    margin: 0 0 var(--space-md);
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-light);
+}
+
+.agents-aside {
+    color: var(--admin-text-light);
+}
+
+/* ---- The list ---- */
+.agent-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-md);
+    padding: var(--space-md) 0;
+    border-bottom: 1px solid var(--admin-border);
+}
+.agent-row:first-child {
+    padding-top: 0;
+}
+.agent-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+.agent-row__main {
+    display: grid;
+    flex: 1 1 min(26rem, 100%);
+    gap: var(--space-xs);
+    min-width: 0;
+}
+.agent-row__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+    overflow-wrap: anywhere;
+}
+.agent-row__title .members-chip {
+    margin-left: 0;
+}
+.agent-row p {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-muted);
+    overflow-wrap: anywhere;
+}
+.agent-row p strong,
+.agent-ask strong {
+    color: var(--admin-text);
+}
+.agent-row p.agent-row__alert,
+.agent-ask p.agent-row__alert {
+    color: var(--admin-warning);
+}
+/* At the right at every width, on a line of its own where there is no room: what ends an agent is under the same spot on each row. */
+.agent-row__actions,
+.agent-row__others {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    min-width: 0;
+}
+.agent-row__actions {
+    margin-left: auto;
+}
+/* A button's place: as wide as the widest word it may hold, each of them there and unseen. */
+.agent-place {
+    display: grid;
+    flex: none;
+}
+.agent-place > * {
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-content: center;
+}
+.agent-place > span {
+    visibility: hidden;
+}
+.agent-row--asks .agent-row__others {
+    flex-wrap: nowrap;
+}
+.agent-row--asks .agent-row__others > .admin-btn:first-child {
+    flex: none;
+}
+.agent-gap {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    visibility: hidden;
+}
+/* One that ended while the page was open keeps its height (agent-access.js), its words at the top. */
+.agent-row--ended {
+    box-sizing: border-box;
+    align-content: flex-start;
+    opacity: .62;
+}
+/* A request that waits for the person: set apart, before anything else. */
+.agent-row--asks,
+.agent-row--asks:first-child,
+.agent-row--asks:last-child {
+    margin-bottom: var(--space-md);
+    padding: var(--space-md);
+    border: 1px solid var(--admin-warning);
+    border-radius: var(--radius-md);
+    background: var(--admin-warning-bg);
+}
+.agent-row + .agent-row--asks {
+    margin-top: var(--space-md);
+}
+.agents-more {
+    margin-top: var(--space-md);
+}
+
+/* The number the person compares by eye. */
+.agent-number {
+    font-size: clamp(2rem, 8vw, 2.75rem);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .08em;
+    line-height: 1.1;
+    color: var(--admin-text);
+}
+
+.agent-changes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    margin: 0;
+}
+.agent-changes .admin-input {
+    width: 6.5rem;
+}
+.agent-bar {
+    width: min(14rem, 100%);
+    height: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--admin-surface);
+}
+.agent-bar span {
+    display: block;
+    height: 100%;
+    background: var(--admin-accent);
+}
+
+/* ---- The two forms ---- */
+.agents-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-md) var(--space-lg);
+}
+.agents-form .admin-form-group {
+    min-width: 0;
+    margin: 0;
+}
+.agents-form .admin-hint {
+    margin-bottom: 0;
+}
+/* A person of many projects: the list scrolls, the form keeps its height. */
+.agents-projects {
+    display: grid;
+    gap: var(--space-xs);
+    max-height: 14rem;
+    overflow-y: auto;
+}
+.agents-projects .admin-checkbox,
+.agents-same-address {
+    display: flex;
+    align-items: baseline;
+    overflow-wrap: anywhere;
+}
+.agents-same-address,
+.agents-submit {
+    margin-top: var(--space-md);
+}
+
+/* ---- The dialog of the three moments ---- */
+.agent-dialog {
+    max-width: 600px;
+}
+.agent-dialog .admin-modal__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.agent-dialog .admin-modal__body {
+    overflow-y: auto;
+}
+.agent-dialog .admin-modal__body:focus {
+    outline: none;
+}
+.agent-foot__goes {
+    margin-right: auto;
+}
+.agent-foot__answer {
+    display: flex;
+    gap: var(--space-sm);
+    margin-left: auto;
+}
+.agent-dialog p {
+    margin: 0 0 var(--space-md);
+}
+.agent-dialog p:last-child {
+    margin-bottom: 0;
+}
+.agent-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    list-style: none;
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-light);
+}
+.agent-steps li + li::before {
+    content: "›";
+    margin-right: var(--space-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--admin-text-light);
+}
+.agent-steps [aria-current] {
+    font-weight: var(--font-weight-bold);
+    color: var(--admin-text);
+}
+.agent-text {
+    max-height: 15rem;
+    margin: 0 0 var(--space-md);
+    padding: var(--space-md);
+    overflow: auto;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-md);
+    background: var(--admin-bg-secondary);
+    font-family: var(--font-mono);
+    font-size: .8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.agent-ask {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-sm);
+    text-align: center;
+}
+.agent-ask p {
+    margin: 0;
+}
+.agent-dialog .agents-muted {
+    color: var(--admin-text-muted);
+}

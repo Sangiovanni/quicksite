@@ -56,7 +56,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
 
     // A clone is a new project, whose owner the cloner becomes: it takes the right to create one, beside
     // project.data in the source. Asked before anything is read or copied.
-    if (!qs_caller_may('createProject')) {
+    if (!qs_caller_may(QS_COMMANDS_ASK_BESIDES['cloneProject'])) {
         return ApiResponse::create(403, 'auth.forbidden')
             ->withMessage('Insufficient permissions for this command: a clone is a new project, and you may not create one')
             ->withData(['command' => 'cloneProject']);

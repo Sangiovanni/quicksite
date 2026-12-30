@@ -42,7 +42,8 @@
     let historyContent, pagination, pageInfo, firstBtn, prevBtn, nextBtn, lastBtn, pageField;
     let detailModal, detailContent;
     let detailShown = null;   // the open Details ({close} from QuickSiteUtils.openModal), or null
-    // The agent whose lines alone are shown, {id, name}, or null: picked by its name in a row (showAgent()).
+    // The agent whose lines alone are shown, {id, name}, or null: picked by its name in a row (showAgent()), or by its id
+    // in the page's address (?agent=<id>, Agent access's History).
     let agentShown = null;
     // The Clear question's date and preview, while it is open; setClearReady allows its Delete (onOpen).
     let clearBefore, clearPreview;
@@ -142,6 +143,21 @@
         if (!box) return;
         box.hidden = !agent;
         box.querySelector('[data-role="agent-name"]').textContent = agent ? String(agent.name || agent.id) : '';
+        // Everybody again: the address says so too, or the page would come back to the agent when loaded again.
+        const address = new URL(window.location.href);
+        if (!agent && address.searchParams.has('agent')) {
+            address.searchParams.delete('agent');
+            window.history.replaceState(null, '', address);
+        }
+    }
+
+    /** The agent the page's address names, shown from the first line on: whatever the day, and by its name once a line gives it. */
+    function showAgentOfAddress() {
+        const id = new URLSearchParams(window.location.search).get('agent') || '';
+        // An agent's id and nothing else: what a link puts there is drawn beside the filter's name.
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+        if (filterDate) filterDate.value = '';
+        setAgentShown({ id: id, name: '' });
     }
 
     async function loadHistory() {
@@ -168,6 +184,7 @@
                 totalPages = pg.pages || Math.ceil(totalEntries / pageSize);
                 currentPage = pg.page || currentPage;
                 loadedEntries = entries;
+                if (agentShown && !agentShown.name && entries.length) setAgentShown({ id: agentShown.id, name: entryAgent(entries[0])?.name || '' });
 
                 if (entries.length === 0) { renderEmpty(); return; }
                 renderHistoryTable(entries);
@@ -723,6 +740,7 @@
         document.querySelectorAll('[data-action="close-detail"]')
             .forEach(n => n.addEventListener('click', closeDetail));
 
+        showAgentOfAddress();
         loadHistory();
     }
 

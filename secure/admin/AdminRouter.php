@@ -73,6 +73,7 @@ class AdminRouter {
         'privacy',     // Privacy helper — data-sharing / API surface
         'memberships', // My Memberships — inbox / requests / proposals / notices (any authenticated user)
         'members',     // Project Members — roster / queue / invite / policy for the EDITED project
+        'agent-access', // Agent access — the programs a person lets call for them (any authenticated user)
         'account',     // My Account — password, sign out everywhere, delete account (any authenticated user)
         'media',       // Media page. ⚠ NOT 'assets' — see the
                        //   reserved-segment note above.
@@ -313,6 +314,34 @@ class AdminRouter {
         return ['mine' => $count('invitations') + $count('notices'), 'queue' => $count('to_decide')];
     }
 
+    /** What the panel shows of the caller's agents, once asked (agentAccess()). */
+    private ?array $agentAccess = null;
+
+    /**
+     * The caller's agents, the programs they let call for them: what the Agent access page draws from, and what the
+     * header of every page says while one lives (qs_admin_agent_mark()). Asked once, before the page's first byte
+     * (render()).
+     *
+     *   offered  whether the user interface offers their list, the account door's listAgentTokens
+     *   list     that operation's whole `data`; null where it is not offered, and where it refused or failed: the page is
+     *            drawn all the same
+     *   spent    by agent's id, how much of its number of changes each has spent: the engine's own count
+     *
+     * @return array{offered: bool, list: array<string, mixed>|null, spent: array<string, int>}
+     */
+    public function agentAccess(): array {
+        if ($this->agentAccess !== null) {
+            return $this->agentAccess;
+        }
+        require_once SECURE_FOLDER_PATH . '/admin/functions/agentAccess.php';
+        $list = qs_admin_agents();
+        return $this->agentAccess = [
+            'offered' => qs_admin_agents_offered(),
+            'list'    => $list,
+            'spent'   => qs_admin_agents_spent($list),
+        ];
+    }
+
     /** What the caller may run with the project they edit, once asked (allowedCommands()). */
     private ?array $allowedCommands = null;
 
@@ -392,10 +421,11 @@ class AdminRouter {
     /**
      * The commands a page asks about in each of the caller's projects, by page, for one that
      * speaks of projects other than the edited one: My memberships offers the Builds page of
-     * each project whose build they may read, and the Dashboard's My total space the deletion
-     * of each project they may delete.
+     * each project whose build they may read, the Dashboard's My total space the deletion
+     * of each project they may delete, and Agent access the History of each project whose
+     * history they may read.
      */
-    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild'], 'dashboard' => ['deleteProject']];
+    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild'], 'dashboard' => ['deleteProject'], 'agent-access' => ['getCommandHistory']];
 
     /** The ONE list of what the page may say and offer, once asked (access()). */
     private ?array $access = null;
@@ -953,6 +983,7 @@ class AdminRouter {
         // user interface still gets its crash page whole.
         adminAccess($this->access());
         $this->panelChoices();
+        $this->agentAccess();
         if ($this->page === 'members') {
             $this->members();
         }

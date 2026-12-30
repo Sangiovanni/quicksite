@@ -14,7 +14,13 @@ namespace QuickSite;
  * Optional: an implementation that recognizes people elsewhere, behind a
  * sign-in service for example, doesn't implement it, and offers no operation.
  * The operations, their fields and their refusals are the implementation's,
- * and the engine reads none of them.
+ * and the engine reads none of them but one. Where listAgentTokens is offered,
+ * the panel asks it by itself, for somebody signed in, once for each page and
+ * before its first byte, and reads of its data what COMMAND_API.md says
+ * (Connecting an agent). A refusal, a fault or another shape is no list there,
+ * and stops no page; a slow answer holds each of them. The cookies its answer
+ * asks for are sent with the page; one it clears ends no preview's pass there,
+ * as one cleared at the account door does.
  */
 interface UserAccounts
 {
@@ -65,9 +71,9 @@ interface UserAccounts
      *
      * The name has OPERATION_NAME's shape, and may be one the implementation
      * doesn't know or doesn't offer: answering it is the implementation's, the
-     * engine checking no list. Seven names never come here, being the engine's
+     * engine checking no list. Eight names never come here, being the engine's
      * to answer: whoAmI, accountOptions, allowance, selectProject, starProject,
-     * setPreference and disconnect. fields are what the request sent, as the request
+     * setPreference, disconnect and guide. fields are what the request sent, as the request
      * holds them: unchecked, their shape is the implementation's to check.
      * userId is who identify() answered for this request, or null for nobody;
      * never anything the client sent.

@@ -130,15 +130,20 @@ if (!function_exists('qs_admin_menu')) {
              'icon' => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'],
 
             // Settings: no check on the group; the entries carry their own where they need one. AI connections
-            // stays in simple because the editor's Workflows need a key.
+            // stays in simple because the editor's Workflows need a key, and Agent access because an assistant that
+            // works on the site is for whoever would rather not do it alone.
             ['group' => 'settings', 'page' => 'settings', 'label' => 'nav.settings',
-             'active' => ['settings', 'ai-settings', 'ai-connections', 'embed-security'],
+             'active' => ['settings', 'ai-settings', 'ai-connections', 'agent-access', 'embed-security'],
              'icon' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
              'entries' => [
                 ['page' => 'settings', 'label' => 'nav.projectSettings', 'simple' => true,
                  'icon' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4"/>'],
                 ['page' => 'ai-connections', 'label' => 'nav.ai', 'active' => ['ai-connections', 'ai-settings'], 'simple' => true,
                  'icon' => '<path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/><circle cx="7.5" cy="14.5" r="1.5"/><circle cx="16.5" cy="14.5" r="1.5"/>'],
+                // The programs a person lets call for them: about the person, so no command is asked for. Not drawn
+                // where the user interface offers no list of them.
+                ['page' => 'agent-access', 'label' => 'nav.agent-access', 'offered' => 'agents', 'simple' => true,
+                 'icon' => '<path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'],
                 // An installation can decline to show it (embed-security.php; absent means shown).
                 ['page' => 'embed-security', 'label' => 'nav.embed-security', 'requires' => 'getIframeSandbox', 'offered' => 'embed-security',
                  'icon' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'],
@@ -167,6 +172,10 @@ if (!function_exists('qs_admin_menu_offered')) {
         if ($switch === 'members') {
             require_once SECURE_FOLDER_PATH . '/src/functions/memberVerbs.php';
             return qs_keeps_members();
+        }
+        if ($switch === 'agents') {
+            require_once SECURE_FOLDER_PATH . '/admin/functions/agentAccess.php';
+            return qs_admin_agents_offered();
         }
         return false;
     }

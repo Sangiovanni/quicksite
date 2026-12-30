@@ -92,6 +92,9 @@ $panelAccess = adminAccess();
 $panelUserName = $panelAccess['name'] ?? __admin('nav.unknownUser');
 $panelUserRole = $panelAccess['role'];
 
+// Whether they may have agents, the programs they let call for them (AdminRouter::agentAccess()).
+$agentsOffered = !$isLoginPage && $router->agentAccess()['offered'];
+
 // Get available admin languages and current language
 $adminLang = AdminTranslation::getInstance();
 $availableLangs = $adminLang->getAvailableLanguages();
@@ -154,14 +157,15 @@ $langNames = [
     <link rel="stylesheet" href="<?= $versionedAsset('/css/preview-ai-tools.css') ?>">
     <link rel="stylesheet" href="<?= $versionedAsset('/css/preview-srcset-field.css') ?>">
     <link rel="stylesheet" href="<?= $versionedAsset('/css/new-project.css') ?>">
+    <link rel="stylesheet" href="<?= $versionedAsset('/css/agent-access.css') ?>">
     <!-- The three views: every media query of the panel. Stays the last stylesheet. -->
     <link rel="stylesheet" href="<?= $versionedAsset('/css/responsive.css') ?>">
     <!-- The panel's words (QSPanelWords): the one way a script reads a panel word, first of every script. The sections
          the scripts of every page read are handed here (the header's, admin.js's, api.js's, the mode's, the roles'
-         names, and the account door's, which every page says a refusal of the door in); a page hands its own in
+         names, the agents' mark, and the account door's, which every page says a refusal of the door in); a page hands its own in
          its template, before its scripts (__adminWords). -->
     <script src="<?= $versionedAsset('/js/core/panel-words.js') ?>"></script>
-    <?= __adminWords(['common', 'nav', 'writeRate', 'shortcuts', 'panelMode', 'commands', 'roles', 'door']) ?>
+    <?= __adminWords(['common', 'nav', 'writeRate', 'shortcuts', 'panelMode', 'commands', 'roles', 'agentMark', 'door']) ?>
     <!-- Storage key registry — must load before any page script that references QuickSiteStorageKeys -->
     <script src="<?= $versionedAsset('/js/core/storage-keys.js') ?>"></script>
     <!-- Shared DOM factory — must load before any page script that references QSDom -->
@@ -254,9 +258,27 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
                 : '<span class="admin-user-badge__role"' . ($panelUserRole === null ? '' : ' data-role="' . adminAttr($panelUserRole) . '"') . '>'
                 . adminEscape($panelUserRole === null ? __admin('nav.noProject') : __adminRole($panelUserRole)) . '</span>';
         ?>
-        <!-- The actions, on band one, and on a phone's row: there the write rate shows only what is left,
-             the project as much of its name as the row leaves, Back to Site its icon. -->
+        <!-- The actions, on band one, and on a phone's row: there the agents' mark and Back to Site show their
+             icon, the write rate only what is left, the project as much of its name as the row leaves. -->
         <div class="admin-header__actions">
+            <?php
+            // The mark of the person's agents, on every page while one lives or asks to connect, in both menus: a warning, and
+            // no entry of the menu. It leads to their page. Drawn hidden while there is nothing to say, where they may have
+            // agents at all: js/core/agents.js writes it again after a change on that page.
+            if ($agentsOffered):
+                $agentMark = qs_admin_agent_mark($router->agentAccess()['list'], $router->agentAccess()['spent']);
+                $agentWords = $agentMark === null ? ['text' => '', 'title' => ''] : adminAgentMarkWords($agentMark);
+            ?>
+            <a href="<?= adminAttr($router->url('agent-access')) ?>" id="admin-agent-mark"
+               class="admin-btn admin-btn--ghost admin-agent-mark<?= $agentMark !== null && $agentMark['kind'] !== 'lives' ? ' admin-agent-mark--calls' : '' ?>"
+               title="<?= adminAttr($agentWords['title']) ?>" aria-label="<?= adminAttr($agentWords['title']) ?>" data-connected="<?= $agentMark['count'] ?? 0 ?>"<?= $agentMark === null ? ' hidden' : '' ?>>
+                <svg class="admin-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M9 2v6"/><path d="M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>
+                </svg>
+                <span class="admin-agent-mark__dot" aria-hidden="true"></span>
+                <span class="admin-agent-mark__text"><?= adminEscape($agentWords['text']) ?></span>
+            </a>
+            <?php endif; ?>
             <?php
             // EDITED-project picker: which project this user is authoring right now
             // (= getCurrentProject = the one they selected). Changing it writes
@@ -595,6 +617,10 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
     <script src="<?= $versionedAsset('/js/core/workflow-runner.js') ?>"></script>
     <!-- The person's own memberships, for every script that shows them, and the menu's counts after a change -->
     <script src="<?= $versionedAsset('/js/core/members-badge.js') ?>"></script>
+    <?php endif; ?>
+    <?php if ($agentsOffered): ?>
+    <!-- The person's agents in the header: their mark after a change, and what Logout asks while one lives (QSAgents) -->
+    <script src="<?= $versionedAsset('/js/core/agents.js') ?>"></script>
     <?php endif; ?>
 
     <!-- Admin JavaScript -->

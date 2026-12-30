@@ -68,6 +68,13 @@
                 "other": "{count} jours"
             }
         },
+        "ago": "il y a {duration}",
+        "moment": {
+            "today": "à {time}",
+            "yesterday": "hier à {time}",
+            "tomorrow": "demain à {time}",
+            "day": "le {date} à {time}"
+        },
         "size": {
             "bytes": "{size} o",
             "kilobytes": "{size} Ko",
@@ -1606,7 +1613,10 @@
             "managed_elsewhere": "Ce compte n'a pas de mot de passe ici.",
             "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets.",
             "project_not_yours": "Ce projet ne fait pas partie des vôtres.",
-            "contacts_full": "Votre liste est pleine. Oubliez d'abord quelqu'un."
+            "contacts_full": "Votre liste est pleine. Oubliez d'abord quelqu'un.",
+            "agents_full": "Vous avez autant d'agents connectés ou en attente que possible. Déconnectez-en un d'abord.",
+            "agent_unknown": "Cet agent n'est plus parmi les vôtres.",
+            "agent_request_changed": "La demande a changé\u00a0: rien n'a été confirmé."
         },
         "access": {
             "not_recognized": "Vous n'êtes plus connecté. Connectez-vous à nouveau."
@@ -1905,6 +1915,7 @@
         "memberships": "Mes adhésions",
         "embed-security": "Sécurité d'intégration",
         "ai-connections": "Connexions IA",
+        "agent-access": "Accès des agents",
         "register": "Inscription",
         "setup": "Installation",
         "404": "404"
@@ -5586,6 +5597,220 @@
                 "xhigh": "xhigh",
                 "max": "max"
             }
+        }
+    },
+    "agentMark": {
+        "asks": "Un assistant demande à se connecter",
+        "asksTitle": "Un assistant demande à se connecter en tant que {name}\u00a0: confirmez-le ou refusez-le.",
+        "doubt": "Regardez l'un de vos agents",
+        "doubtTitle": "Quelqu'un d'autre est venu avec le code de {name}\u00a0: regardez-le, et déconnectez-le si vous n'êtes pas sûr.",
+        "reached": "Un agent a fait ses modifications",
+        "reachedTitle": "{name} a fait les modifications que vous lui aviez permises\u00a0: augmentez leur nombre, ou déconnectez-le.",
+        "oneTitle": "{name} est connecté\u00a0; sa dernière requête\u00a0: {ago}. Déconnectez-le quand son travail est fini.",
+        "several": {
+            "one": "{count} agent connecté",
+            "other": "{count} agents connectés"
+        },
+        "severalTitle": {
+            "one": "{count} agent est connecté\u00a0; sa dernière requête\u00a0: {ago}. Déconnectez-le quand son travail est fini.",
+            "other": "{count} agents sont connectés\u00a0; la dernière requête\u00a0: {ago}. Déconnectez chacun quand son travail est fini."
+        },
+        "signOut": {
+            "title": {
+                "one": "Un agent est encore connecté",
+                "other": "{count} agents sont encore connectés"
+            },
+            "one": "{name} travaille encore en votre nom, et continue après votre déconnexion.",
+            "oneEnds": "Son accès prend fin {when} s'il ne demande plus rien.",
+            "several": "{names} travaillent encore en votre nom, et continuent après votre déconnexion.",
+            "severalEnd": "Le dernier accès prend fin {when} s'ils ne demandent plus rien.",
+            "disconnect": "Déconnecter l'agent et sortir",
+            "leave": {
+                "one": "Sortir, le laisser",
+                "other": "Sortir, les laisser"
+            },
+            "sessionOver": "Votre session est terminée, et {name} est encore connecté. Connectez-vous de nouveau pour le déconnecter.",
+            "mayLive": "Un agent est peut-être encore connecté\u00a0: regardez Accès des agents.",
+            "failed": "{name} n'a pas pu être déconnecté, et votre session reste ouverte. {message}"
+        }
+    },
+    "agentAccess": {
+        "title": "Accès des agents",
+        "subtitle": "Laissez votre propre assistant IA travailler sur vos sites, en votre nom, pour une durée et un nombre de modifications que vous choisissez.",
+        "lead": "Vous ne lui donnez jamais votre mot de passe\u00a0: vous lui donnez un code qui ne sert qu'une fois, il vous dit un numéro, et vous confirmez ici la demande qui montre le même. Chaque personne connecte un compte IA qui lui appartient.",
+        "steer": "Un assistant lit ce que d'autres ont écrit sur votre site, et un texte peut chercher à le détourner. Donnez-lui donc le rôle le plus bas et le moins de projets que son travail demande.",
+        "oneAddress": "Cette installation n'a qu'une adresse\u00a0: quiconque peut modifier les pages d'un projet que vous ouvrez pourrait agir ici en votre nom, et connecter un agent à lui. Ne partagez un projet qu'avec des personnes en qui vous avez confiance comme en vous-même.",
+        "oneAddressAgent": "Un agent qui peut modifier des pages en fait partie\u00a0: donnez-lui un rôle qui ne fait que lire, ou donnez à chaque projet une adresse à lui.",
+        "notOffered": "Cette installation ne propose pas l'accès des agents.",
+        "unreadable": "Vos agents ne peuvent pas être lus pour le moment. Rechargez cette page.",
+        "full": {
+            "one": "{count} agent au plus peut être connecté ou en attente. Déconnectez-le d'abord.",
+            "other": "{count} agents au plus peuvent être connectés ou en attente à la fois. Déconnectez-en un d'abord."
+        },
+        "list": {
+            "title": "Vos agents",
+            "none": "Aucun agent n'est connecté à votre compte.",
+            "connected": {
+                "one": "{count} connecté. Déconnectez-le dès que son travail est fini\u00a0: votre propre déconnexion le laisse connecté.",
+                "other": "{count} connectés. Déconnectez chacun dès que son travail est fini\u00a0: votre propre déconnexion les laisse connectés."
+            },
+            "in": "Dans {projects}.",
+            "gone": "Plus à vous, et hors de sa portée\u00a0: {projects}.",
+            "nowhere": "Il n'atteint plus aucun projet\u00a0: déconnectez-le.",
+            "raise": "Augmentez le nombre, ou déconnectez-le.",
+            "moreEnded": {
+                "one": "Afficher {count} autre, terminé",
+                "other": "Afficher {count} autres, terminés"
+            }
+        },
+        "state": {
+            "waiting": "attend votre assistant",
+            "asked": "demande à se connecter",
+            "confirmed": "confirmé",
+            "connected": "connecté",
+            "reached": {
+                "one": "a fait {count} modification, son maximum",
+                "other": "a fait ses {count} modifications"
+            },
+            "ended": "terminé"
+        },
+        "request": {
+            "intro": "Un assistant demande à se connecter.",
+            "compare": "Ne confirmez que si votre assistant vous a donné ce même numéro.",
+            "otherwise": "S'il vous en a donné un autre, ou dit qu'il n'a pas pu se connecter, refusez.",
+            "asked": "Demande faite {ago}.",
+            "askedFrom": "Demande faite {ago}, depuis {address}.",
+            "askedOther": "Demande faite {ago}, depuis {address}\u00a0: {other}.",
+            "says": "Il dit être {program}.",
+            "changed": "La demande a changé\u00a0: rien n'a été confirmé. Comparez de nouveau le numéro.",
+            "another": "La demande a changé\u00a0: comparez de nouveau le numéro.",
+            "gone": "Cette demande n'est plus là\u00a0: rien n'a été confirmé.",
+            "refused": "{name} a été refusé. Rien n'a été connecté.",
+            "refusedLate": "{name} était déjà connecté\u00a0: son accès vient de prendre fin.",
+            "historySays": "L'Historique dit ce qu'il a fait."
+        },
+        "noAnswer": "Le serveur n'a pas répondu. Réessayez.",
+        "otherAddress": "une autre adresse que la vôtre",
+        "second": {
+            "asked": "Une deuxième demande est venue avec ce code {ago}\u00a0: votre texte a peut-être été lu par quelqu'un d'autre. Refusez, et recommencez.",
+            "lives": "Une autre demande est venue avec son code {ago}\u00a0: votre texte a peut-être été lu par quelqu'un d'autre. Si vous n'êtes pas sûr que celui-ci est le vôtre, déconnectez-le, et recommencez.",
+            "late": "Quelqu'un est venu avec son code {ago}, bien après qu'il a servi\u00a0: rien ne lui a été donné."
+        },
+        "use": {
+            "changes": "{spent} sur {field} modifications",
+            "changesLabel": "Combien de modifications {name} peut faire",
+            "last": "Dernière requête {ago}.",
+            "lastFrom": "Dernière requête {ago}, depuis {address}.",
+            "lastOther": "Dernière requête {ago}, depuis {address}\u00a0: {other}.",
+            "ends": "Prend fin {when} s'il ne demande plus rien, et {last} au plus tard.",
+            "endsLast": "Prend fin {when} au plus tard.",
+            "lastDay": "le {date}",
+            "elsewhere": "Il a aussi été utilisé depuis {address}, qui n'est pas l'adresse d'où il s'est connecté, {ago}.",
+            "connectedFrom": "Il s'est connecté depuis {address}, qui n'est pas cette adresse.",
+            "elsewhereRefused": "Une requête venue de {address}, qui n'est pas l'adresse d'où il s'est connecté, a été refusée {ago}.",
+            "saved": "{name} peut maintenant faire {count} modifications en tout."
+        },
+        "waits": {
+            "code": "Son code attend encore {duration} votre assistant. Le texte n'est montré qu'une fois\u00a0: reconnectez pour en avoir un autre.",
+            "confirmed": "Vous l'avez confirmé. Il attend encore {duration} que votre assistant revienne."
+        },
+        "ended": {
+            "unused": "Terminé {when}\u00a0: il n'avait rien demandé pendant {duration}.",
+            "last_end": "Terminé {when}\u00a0: un agent ne va pas au-delà, quel que soit son usage.",
+            "person": "Terminé {when}, par vous.",
+            "itself": "Terminé {when}, par l'agent lui-même.",
+            "signed_out": "Terminé {when}, quand vous vous êtes déconnecté partout ou avez changé de mot de passe.",
+            "refused": "Vous l'avez refusé {when}.",
+            "no_request": "Aucun assistant n'est venu avec son code, qui a expiré {when}.",
+            "no_answer": "Sa demande est restée sans réponse, et a expiré {when}.",
+            "not_fetched": "Vous l'avez confirmé, mais votre assistant n'est pas revenu\u00a0: la demande a expiré {when}.",
+            "other": "Terminé {when}.",
+            "spent": {
+                "one": "{count} modification.",
+                "other": "{count} modifications."
+            }
+        },
+        "actions": {
+            "refuse": "Refuser",
+            "history": "Historique",
+            "historyTitle": "Ce que {name} a fait dans {project}",
+            "reconnect": "Reconnecter",
+            "disconnect": "Déconnecter",
+            "disconnected": "{name} est déconnecté.",
+            "cancelled": "{name} ne sera pas connecté."
+        },
+        "reconnect": {
+            "title": "Reconnecter {name}\u00a0?",
+            "body": "Son accès prend fin maintenant, et il lui faut un nouveau texte de votre part pour continuer. Il garde ses projets, son rôle et le compte de ses modifications."
+        },
+        "form": {
+            "title": "Connecter un agent",
+            "name": "Son nom",
+            "nameHint": "Montré dans l'Historique des projets où il travaille\u00a0: qui lit cette page le voit.",
+            "role": "Ce qu'il peut faire",
+            "roleHint": "Jamais plus que ce que vous pouvez faire vous-même. Quel que soit son rôle, on lui refuse votre compte, les membres, les clés, l'Historique et la suppression d'un projet.",
+            "projects": "Dans quels projets",
+            "editing": "celui que vous modifiez",
+            "viewerThere": "vous y êtes lecteur\u00a0: il ne fera que lire",
+            "lowerThere": "votre rôle y est {role}\u00a0: il n'y fait pas plus que vous",
+            "noProjects": "Vous n'avez pas encore de projet, et un agent travaille dans un projet.",
+            "idle": "Il prend fin quand il n'a rien demandé pendant",
+            "idleHint": "Quel que soit son usage, il prend fin {duration} après sa connexion.",
+            "changes": "Combien de modifications il peut faire",
+            "changesHint": "Vous pouvez augmenter ce nombre ici pendant qu'il travaille.",
+            "sameAddress": "Seulement depuis l'adresse d'où il se connecte",
+            "sameAddressHint": "pour un assistant qui tourne sur votre propre ordinateur",
+            "submit": "Connecter un agent",
+            "needsName": "Donnez-lui un nom, de {max} caractères au plus.",
+            "needsProject": "Choisissez au moins un projet, et {max} au plus.",
+            "needsChanges": "Le nombre de modifications est un nombre entier, de 0 à {max}."
+        },
+        "roles": {
+            "viewer": "Lecteur\u00a0: lit le site, ne change rien",
+            "editor": "Rédacteur\u00a0: pages, textes, images",
+            "designer": "Designer\u00a0: les styles aussi",
+            "developer": "Développeur\u00a0: les builds aussi",
+            "admin": "Admin\u00a0: les API et les sauvegardes aussi"
+        },
+        "defaults": {
+            "title": "Mes valeurs par défaut",
+            "hint": "Ce dont part le formulaire ci-dessus. Aucun de vos agents n'en est changé.",
+            "idle": "Prend fin quand il n'a rien demandé pendant",
+            "changes": "Modifications qu'il peut faire",
+            "saved": "Vos valeurs par défaut sont enregistrées."
+        },
+        "dialog": {
+            "title": "Connecter {name}",
+            "steps": "Les trois étapes",
+            "stepText": "1. Donner le texte",
+            "stepNumber": "2. Comparer le numéro",
+            "stepConnected": "3. Connecté",
+            "paste": {
+                "one": "Collez ce texte dans une conversation avec votre assistant. Il contient un code qui ne sert qu'une fois, dans {count} minute, et aucun mot de passe.",
+                "other": "Collez ce texte dans une conversation avec votre assistant. Il contient un code qui ne sert qu'une fois, dans les {count} minutes, et aucun mot de passe."
+            },
+            "textLabel": "Le texte pour votre assistant",
+            "giveOnly": "Ne le donnez qu'à un assistant que vous utilisez vous-même, avec un compte à vous. Une fois qu'un assistant a demandé à se connecter avec, le code ne sert à personne d'autre.",
+            "notHttps": "Cette installation n'est pas servie en HTTPS\u00a0: ce que votre assistant lui envoie peut être lu en chemin.",
+            "copy": "Copier le texte pour votre assistant",
+            "copied": "Le texte est copié.",
+            "waiting": "En attente de la demande de votre assistant… Encore {left}.",
+            "coming": "Vous l'avez confirmé. En attente du retour de votre assistant… Encore {left}.",
+            "closeSafe": "Vous pouvez fermer cette fenêtre\u00a0: rien n'est perdu. Votre assistant est connecté dès qu'il revient, et sa ligne dit où il en est.",
+            "notReady": "Confirmer\u00a0: prêt dans une seconde, comparez d'abord le numéro",
+            "minutesSeconds": "{minutes} min {seconds} s",
+            "seconds": "{seconds} s",
+            "connected": "{name} est connecté.",
+            "given": {
+                "one": "Il peut travailler dans {projects}, avec le rôle {role}, et faire {count} modification. Il prend fin quand il n'a rien demandé pendant {duration}.",
+                "other": "Il peut travailler dans {projects}, avec le rôle {role}, et faire {count} modifications. Il prend fin quand il n'a rien demandé pendant {duration}."
+            },
+            "givenReads": "Il peut travailler dans {projects}, avec le rôle {role}, et ne fait que lire. Il prend fin quand il n'a rien demandé pendant {duration}.",
+            "everyPage": "Tant qu'il est connecté, chaque page du panneau porte en haut une marque, qui mène ici. Vous pouvez fermer cette fenêtre.",
+            "done": "Terminé",
+            "replaced": "Un nouveau texte a été fait pour cet agent dans une autre fenêtre\u00a0: celui qui était ici ne sert plus.",
+            "again": "Faire un nouveau texte",
+            "unanswered": "Le panneau n'a pas pu demander si votre assistant est venu. Il réessaie. {message}"
         }
     },
     "media": {

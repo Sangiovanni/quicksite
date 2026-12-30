@@ -68,6 +68,13 @@
                 "other": "{count} days"
             }
         },
+        "ago": "{duration} ago",
+        "moment": {
+            "today": "at {time}",
+            "yesterday": "yesterday at {time}",
+            "tomorrow": "tomorrow at {time}",
+            "day": "on {date} at {time}"
+        },
         "size": {
             "bytes": "{size} B",
             "kilobytes": "{size} KB",
@@ -1606,7 +1613,10 @@
             "managed_elsewhere": "This account has no password here.",
             "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects.",
             "project_not_yours": "This project is not among yours.",
-            "contacts_full": "Your list is full. Forget somebody first."
+            "contacts_full": "Your list is full. Forget somebody first.",
+            "agents_full": "You have as many agents connected or waiting as you may. Disconnect one first.",
+            "agent_unknown": "This agent is no longer among yours.",
+            "agent_request_changed": "The request changed: nothing was confirmed."
         },
         "access": {
             "not_recognized": "You are no longer signed in. Sign in again."
@@ -1905,6 +1915,7 @@
         "memberships": "My memberships",
         "embed-security": "Embed Security",
         "ai-connections": "AI Connections",
+        "agent-access": "Agent access",
         "register": "Register",
         "setup": "Setup",
         "404": "404"
@@ -5586,6 +5597,220 @@
                 "xhigh": "xhigh",
                 "max": "max"
             }
+        }
+    },
+    "agentMark": {
+        "asks": "An assistant asks to connect",
+        "asksTitle": "An assistant asks to connect as {name}: confirm it or refuse it.",
+        "doubt": "Look at one of your agents",
+        "doubtTitle": "Somebody else came with the code of {name}: look at it, and disconnect it if you are not sure.",
+        "reached": "An agent has made its changes",
+        "reachedTitle": "{name} has made the changes you allowed: raise the number, or disconnect it.",
+        "oneTitle": "{name} is connected; its last request was {ago}. Disconnect it when its work is done.",
+        "several": {
+            "one": "{count} agent connected",
+            "other": "{count} agents connected"
+        },
+        "severalTitle": {
+            "one": "{count} agent is connected; its last request was {ago}. Disconnect it when its work is done.",
+            "other": "{count} agents are connected; the last request was {ago}. Disconnect each when its work is done."
+        },
+        "signOut": {
+            "title": {
+                "one": "An agent is still connected",
+                "other": "{count} agents are still connected"
+            },
+            "one": "{name} is still at work in your name, and goes on after you sign out.",
+            "oneEnds": "It ends {when} if it asks nothing more.",
+            "several": "{names} are still at work in your name, and go on after you sign out.",
+            "severalEnd": "The last of them ends {when} if they ask nothing more.",
+            "disconnect": "Disconnect and sign out",
+            "leave": {
+                "one": "Sign out, leave it",
+                "other": "Sign out, leave them"
+            },
+            "sessionOver": "Your session is over, and {name} is still connected. Sign in again to disconnect it.",
+            "mayLive": "An agent may still be connected: look at Agent access.",
+            "failed": "{name} could not be disconnected, and you are still signed in. {message}"
+        }
+    },
+    "agentAccess": {
+        "title": "Agent access",
+        "subtitle": "Let your own AI assistant work on your sites, in your name, for a time and a number of changes that you choose.",
+        "lead": "You never give it your password: you give it a code that works once, it tells you a number, and you confirm here the request that shows the same one. Each person connects an AI account of their own.",
+        "steer": "An assistant reads what others wrote on your site, and a text may be meant to steer it. So give it the lowest role and the fewest projects its work needs.",
+        "oneAddress": "This installation has one address: whoever can change the pages of a project you open could act in your name here, and connect an agent of theirs. Share a project only with people you trust as yourself.",
+        "oneAddressAgent": "An agent that may change pages counts among them: give it a role that only reads, or give each project an address of its own.",
+        "notOffered": "This installation offers no agent access.",
+        "unreadable": "Your agents can't be read at the moment. Load this page again.",
+        "full": {
+            "one": "{count} agent at most may be connected or waiting at once. Disconnect it first.",
+            "other": "{count} agents at most may be connected or waiting at once. Disconnect one first."
+        },
+        "list": {
+            "title": "Your agents",
+            "none": "No agent is connected to your account.",
+            "connected": {
+                "one": "{count} connected. Disconnect it as soon as its work is done: signing out leaves it connected.",
+                "other": "{count} connected. Disconnect each as soon as its work is done: signing out leaves them connected."
+            },
+            "in": "In {projects}.",
+            "gone": "No longer yours, and out of its reach: {projects}.",
+            "nowhere": "It reaches no project any more: disconnect it.",
+            "raise": "Raise the number, or disconnect it.",
+            "moreEnded": {
+                "one": "Show {count} more that has ended",
+                "other": "Show {count} more that have ended"
+            }
+        },
+        "state": {
+            "waiting": "waits for your assistant",
+            "asked": "asks to connect",
+            "confirmed": "confirmed",
+            "connected": "connected",
+            "reached": {
+                "one": "has made its {count} change",
+                "other": "has made its {count} changes"
+            },
+            "ended": "ended"
+        },
+        "request": {
+            "intro": "An assistant asks to connect.",
+            "compare": "Confirm only if your assistant gave you this same number.",
+            "otherwise": "If it gave you another, or says that it could not connect, refuse.",
+            "asked": "Asked {ago}.",
+            "askedFrom": "Asked {ago}, from {address}.",
+            "askedOther": "Asked {ago}, from {address}: {other}.",
+            "says": "It says it is {program}.",
+            "changed": "The request changed: nothing was confirmed. Compare the number again.",
+            "another": "The request changed: compare the number again.",
+            "gone": "That request is no longer there: nothing was confirmed.",
+            "refused": "{name} was refused. Nothing was connected.",
+            "refusedLate": "{name} was connected already: its access has now ended.",
+            "historySays": "The History says what it did."
+        },
+        "noAnswer": "The server has not answered. Try again.",
+        "otherAddress": "another address than yours",
+        "second": {
+            "asked": "A second request came with this code {ago}: your text may have been read by somebody else. Refuse, and connect again.",
+            "lives": "Another request came with its code {ago}: your text may have been read by somebody else. If you are not sure that this one is yours, disconnect it, and connect again.",
+            "late": "Somebody came with its code {ago}, long after it had served: they were given nothing."
+        },
+        "use": {
+            "changes": "{spent} of {field} changes",
+            "changesLabel": "How many changes {name} may make",
+            "last": "Last request {ago}.",
+            "lastFrom": "Last request {ago}, from {address}.",
+            "lastOther": "Last request {ago}, from {address}: {other}.",
+            "ends": "Ends {when} if it asks nothing more, and {last} at the latest.",
+            "endsLast": "Ends {when} at the latest.",
+            "lastDay": "on {date}",
+            "elsewhere": "It was also used from {address}, which is not the address it connected from, {ago}.",
+            "connectedFrom": "It connected from {address}, which is not that address.",
+            "elsewhereRefused": "A request from {address}, which is not the address it connected from, was refused {ago}.",
+            "saved": "{name} may now make {count} changes in all."
+        },
+        "waits": {
+            "code": "Its code waits {duration} more for your assistant. The text is shown once: reconnect for a new one.",
+            "confirmed": "You confirmed it. It waits {duration} more for your assistant to come back."
+        },
+        "ended": {
+            "unused": "Ended {when}: it had asked nothing for {duration}.",
+            "last_end": "Ended {when}: an agent goes no further, whatever its use.",
+            "person": "Ended {when}, by you.",
+            "itself": "Ended {when}, by the agent itself.",
+            "signed_out": "Ended {when}, when you signed out everywhere or changed your password.",
+            "refused": "You refused it {when}.",
+            "no_request": "No assistant came with its code, which ran out {when}.",
+            "no_answer": "Its request was not answered, and ran out {when}.",
+            "not_fetched": "You confirmed it, but your assistant did not come back: it ran out {when}.",
+            "other": "Ended {when}.",
+            "spent": {
+                "one": "{count} change.",
+                "other": "{count} changes."
+            }
+        },
+        "actions": {
+            "refuse": "Refuse",
+            "history": "History",
+            "historyTitle": "What {name} did in {project}",
+            "reconnect": "Reconnect",
+            "disconnect": "Disconnect",
+            "disconnected": "{name} is disconnected.",
+            "cancelled": "{name} will not be connected."
+        },
+        "reconnect": {
+            "title": "Reconnect {name}?",
+            "body": "Its access ends now, and it needs a new text from you to go on. It keeps its projects, its role, and the changes it has made."
+        },
+        "form": {
+            "title": "Connect an agent",
+            "name": "Its name",
+            "nameHint": "Shown in the History of the projects it works in: whoever reads that page sees it.",
+            "role": "What it may do",
+            "roleHint": "Never more than you may do yourself. Whatever its role, it is refused your account, the members, the keys, the History and deleting a project.",
+            "projects": "In which projects",
+            "editing": "the one you are editing",
+            "viewerThere": "there you are a viewer: it will only read",
+            "lowerThere": "there your role is {role}: it does no more than you",
+            "noProjects": "You have no project yet, and an agent works in a project.",
+            "idle": "It ends when it has asked nothing for",
+            "idleHint": "Whatever its use, it ends {duration} after it connects.",
+            "changes": "How many changes it may make",
+            "changesHint": "You can raise it here while it works.",
+            "sameAddress": "Only from the address it connects from",
+            "sameAddressHint": "for an assistant that runs on your own computer",
+            "submit": "Connect an agent",
+            "needsName": "Give it a name, of {max} characters at most.",
+            "needsProject": "Choose at least one project, and {max} at most.",
+            "needsChanges": "The number of changes is a whole number, from 0 to {max}."
+        },
+        "roles": {
+            "viewer": "Viewer: reads the site, changes nothing",
+            "editor": "Editor: pages, words, pictures",
+            "designer": "Designer: the styles too",
+            "developer": "Developer: the builds too",
+            "admin": "Admin: the APIs and the backups too"
+        },
+        "defaults": {
+            "title": "My defaults",
+            "hint": "What the form above starts from. No agent you have moves by it.",
+            "idle": "Ends when it has asked nothing for",
+            "changes": "Changes it may make",
+            "saved": "Your defaults are saved."
+        },
+        "dialog": {
+            "title": "Connect {name}",
+            "steps": "The three steps",
+            "stepText": "1. Give the text",
+            "stepNumber": "2. Compare the number",
+            "stepConnected": "3. Connected",
+            "paste": {
+                "one": "Paste this text in a conversation with your assistant. It holds a code that works once, within {count} minute, and no password.",
+                "other": "Paste this text in a conversation with your assistant. It holds a code that works once, within {count} minutes, and no password."
+            },
+            "textLabel": "The text for your assistant",
+            "giveOnly": "Give it only to an assistant you run yourself, on an account of your own. Once an assistant has asked to connect with it, the code works for nobody else.",
+            "notHttps": "This installation is not served over HTTPS: what your assistant sends it can be read on the way.",
+            "copy": "Copy the text for your assistant",
+            "copied": "The text is copied.",
+            "waiting": "Waiting for your assistant to ask… {left} left.",
+            "coming": "You confirmed it. Waiting for your assistant to come back… {left} left.",
+            "closeSafe": "You can close this window: nothing is lost. Your assistant is connected when it comes back, and its row says where it stands.",
+            "notReady": "Confirm: ready in a second, compare the number first",
+            "minutesSeconds": "{minutes} min {seconds} s",
+            "seconds": "{seconds} s",
+            "connected": "{name} is connected.",
+            "given": {
+                "one": "It may work in {projects}, with the role {role}, and make {count} change. It ends when it has asked nothing for {duration}.",
+                "other": "It may work in {projects}, with the role {role}, and make {count} changes. It ends when it has asked nothing for {duration}."
+            },
+            "givenReads": "It may work in {projects}, with the role {role}, and only reads. It ends when it has asked nothing for {duration}.",
+            "everyPage": "While it is connected, every page of the panel has a mark at its top, which leads here. You can close this window.",
+            "done": "Done",
+            "replaced": "A new text was made for this agent in another window: the one that was here no longer serves.",
+            "again": "Make a new text",
+            "unanswered": "The panel could not ask whether your assistant came. It tries again. {message}"
         }
     },
     "media": {

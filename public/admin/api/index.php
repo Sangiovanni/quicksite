@@ -127,7 +127,7 @@ const QS_API_STATIC_ARMS = [
 // gate, as nothing but what is theirs is ever answered. No command is asked
 // about, and no project is bound: a marker in the address changes nothing.
 const QS_API_PERSON_ARMS = [
-    'space-usage',
+    'space-usage', 'agents-spent',
 ];
 
 // Arms about ONE project of the caller's that run no command: what they ask is whether it is theirs
@@ -448,6 +448,21 @@ switch ($action) {
             $callerId,
             filter_var($_GET['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN)
         )]);
+        break;
+
+    case 'agents-spent':
+        // What each agent of the caller's has spent of its number of changes, by its id: the
+        // engine's count, which the account door's list doesn't hold; null while the user
+        // interface offers no such list, or where it can't be read. A reading: GET alone.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+            http_response_code(405);
+            header('Allow: GET');
+            echo json_encode(['error' => __admin('answers.api.methodNotAllowed')]);
+            break;
+        }
+        require_once SECURE_FOLDER_PATH . '/admin/functions/agentAccess.php';
+        $agents = qs_admin_agents();
+        echo json_encode(['success' => true, 'data' => ['spent' => $agents === null ? null : (object) qs_admin_agents_spent($agents)]]);
         break;
 
     case 'aliases':
