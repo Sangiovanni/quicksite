@@ -360,7 +360,9 @@
             return;
         }
         // What whoever accepts is told, where they do it: the one sentence the server chose for this installation.
-        root.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t(CFG.trustWord) }));
+        root.appendChild(el('div', { class: 'members-row' }, [
+            el('p', { class: 'admin-hint', text: QSPanelWords.t(CFG.trustWord) }),
+        ]));
         invitations.forEach(function (inv) { root.appendChild(_renderInviteRow(inv)); });
     }
 
@@ -565,7 +567,24 @@
             root.appendChild(_renderEmpty(QSPanelWords.t('memberships.notices.empty')));
             return;
         }
-        notices.forEach(function (n) { root.appendChild(_renderNoticeRow(n)); });
+        var changes = [];
+        notices.forEach(function (n) {
+            var row = _renderNoticeRow(n);
+            root.appendChild(row);
+            if (n.status === 'role_changed') changes.push({ project: n.project, row: row });
+        });
+        if (!changes.length) return;
+
+        // Measure after drawing. Each answer belongs to the rows it was asked for.
+        QuickSiteAPI.fetchSpaceUsage().then(function (usage) {
+            if (!usage?.quota?.configured || !usage.quota.over) return;
+            var charged = new Set(usage.projects.map(function (p) { return p.project; }));
+            changes.forEach(function (change) {
+                if (!charged.has(change.project) || !root.contains(change.row)) return;
+                change.row.querySelector('.members-row__main').appendChild(
+                    el('span', { class: 'members-row__subtle', text: QSPanelWords.t('memberships.notices.overLimit') }));
+            });
+        }, function () { /* A failed measurement leaves the notices as drawn. */ });
     }
 
     /** Dismiss one notice, named by its kind and, for a refused proposal, by the person proposed: a project can hold several at once. */

@@ -684,6 +684,13 @@ what a pull runs (`.git` and its hooks are not its own).
 account, and nothing it may not change has become its own. If your umask closes new
 files to others, the check says which; `sudo ./setup.sh` opens them to PHP's account.
 
+With the shipped user interface, the check also names a project folder with no roster,
+a deletion left without one and a project standing at both addresses. These are notes.
+If the account that asks cannot look into the rosters, the check names the folder closed to
+it and says nothing of the projects. Root can look into all of them.
+Wait for any creation or deletion to finish before following the steps in
+[Project structure](docs/PROJECT_STRUCTURE.md#a-folder-named-removing-projectid).
+
 **Coming from a beta, once.** Where one account owns everything (`setup.sh` was never run as
 root), take back what the beta's README had you do, which git counts as a change of yours,
 then pull; the script comes executable from now on:

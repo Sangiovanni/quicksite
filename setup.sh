@@ -4148,6 +4148,50 @@ place_of() {
     case "$dir" in init.php|.htaccess|admin|management|p|admin/*|management/*|p/*) if [ "$dir" != "$path" ]; then PLACE=code; fi ;; esac
 }
 
+# Only the shipped interface keeps one roster per project here. A creation or deletion
+# may still be in progress, so a folder by itself is a reason to look, never to act.
+check_project_folders() {
+    local projects="$SECURE_DIR/${STARTER%/*}" rosters="$SECURE_DIR/data/user-examples/memberships/rosters"
+    local folder name id path
+    local -a closed=()
+    if own_users || [ ! -d "$projects" ] || [ -L "$projects" ]; then return 0; fi
+    # A roster this account cannot see is not a roster that is missing. One folder closed to it, on the way to
+    # the rosters or among the projects, and nothing is said of any project: a whole one would be taken for abandoned.
+    if [ ! -r "$projects" ] || [ ! -x "$projects" ]; then closed+=("$projects"); fi
+    for folder in "$SECURE_DIR/data" "${rosters%/*/*}" "${rosters%/*}" "$rosters"; do
+        if [ -d "$folder" ] && [ ! -x "$folder" ]; then closed+=("$folder"); fi
+    done
+    for folder in "$projects"/.removing-*; do
+        folder="$projects/${folder##*/.removing-}"
+        if [ -d "$folder" ] && [ ! -x "$folder" ]; then closed+=("$folder"); fi
+    done
+    if [ "${#closed[@]}" -gt 0 ]; then
+        check_note "Whether a project is nobody's was not looked at: this account cannot look into"
+        check_list "${closed[@]}"
+        echo "      Root can: sudo ./setup.sh check"
+        return 0
+    fi
+    for folder in "$projects"/* "$projects"/.removing-*; do
+        [ -d "$folder" ] && [ ! -L "$folder" ] || continue
+        name="${folder##*/}"
+        [ "$name" != "${STARTER##*/}" ] || continue
+        id="${name#.removing-}"
+        path="$(shown "${SECURE_FOLDER_NAME}/${STARTER%/*}/$name")"
+        if [ "$id" != "$name" ]; then
+            if [ -f "$projects/$id/config.php" ] && [ ! -L "$projects/$id" ]; then
+                check_note "$path and $(shown "$SECURE_FOLDER_NAME/${STARTER%/*}/$id") both exist."
+                echo "      Look at the two and remove by hand the one that is not to stay."
+            elif [ ! -e "$rosters/$id.json" ] && [ ! -L "$rosters/$id.json" ]; then
+                check_note "$path was set aside for deletion and has no roster."
+                echo "      Once the deletion has ended, finish it by removing the folder."
+            fi
+        elif [ ! -e "$rosters/$id.json" ] && [ ! -L "$rosters/$id.json" ]; then
+            check_note "$path has no roster."
+            echo "      Once creation has ended, write its roster and bring its people's lists in line, or remove the abandoned folder."
+        fi
+    done
+}
+
 item_check() {
     local path flags dir line n lists owner other
     local seen=0 listed last_change="" last_unread="" last_site=""
@@ -4169,6 +4213,7 @@ item_check() {
             echo ""
             # Whoever owns everything reads hosts.php as PHP does, so this much is asked here too; and where PHP is
             # another account after all, a file closed to it is said.
+            check_project_folders
             check_hosts_kind
             if hosts_closed; then say_hosts_closed; fi
             check_hosts_fault
@@ -4366,6 +4411,7 @@ item_check() {
     check_hosts_fault ${unread[@]+"${unread[@]}"}
 
     # 4. Said, and no fault.
+    check_project_folders
     if [ "${#site[@]}" -gt 0 ]; then
         check_note "In the public folder, beside QuickSite's own, $WEB_USER can also change:"
         check_list "${site[@]}"

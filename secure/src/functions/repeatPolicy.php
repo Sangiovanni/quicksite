@@ -406,16 +406,34 @@ function qs_repeat_component_change_error(string $project, array $replacements):
     return null;
 }
 
+/**
+ * Read the page's namespace with the position of each source in place of its values.
+ * A sign-in step occupies its position but exposes no data.
+ */
+function qs_repeat_sources(array $configs): array
+{
+    $flat = $indexed = [];
+    foreach ($configs as $index => $config) {
+        $names = ($config['kind'] ?? 'data') === 'data' ? ($config['expose'] ?? []) : [];
+        $indexed[$index] = array_fill_keys(array_keys((array) $names), $index);
+        $flat += $indexed[$index];
+    }
+    return qs_resolver_namespace(['exposed' => $flat, 'exposedByIndex' => $indexed]);
+}
+
+/** Which source supplies a resolved repeat, before following any path into its data. */
+function qs_repeat_source_index(array $reference, array $sources): ?int
+{
+    [, $name, $parts] = $reference;
+    $source = $sources[$name] ?? null;
+    return is_array($source) ? ($source[$parts[0] ?? ''] ?? null) : $source;
+}
+
 /** Find unresolved declarations without contacting a source. */
 function qs_repeat_source_warnings(array $structure, string $route): array
 {
     require_once __DIR__ . '/resolverRegistry.php';
-    $exposed = [];
-    foreach (qs_resolvers_for_route($route) as $resolver) {
-        if (is_array($resolver['expose'] ?? null)) {
-            $exposed += $resolver['expose'];
-        }
-    }
+    $exposed = qs_repeat_sources(qs_resolvers_for_route($route));
 
     $warnings = [];
     $walk = static function (array $nodes, string $parent = '') use (&$walk, &$warnings, $route, $exposed): void {
@@ -427,7 +445,7 @@ function qs_repeat_source_warnings(array $structure, string $route): array
             if (isset($node['repeat']['from'])) {
                 $from = $node['repeat']['from'];
                 $reference = qs_repeat_reference($from, true);
-                if (($reference[0] ?? null) === 'resolved' && !array_key_exists($reference[1], $exposed)) {
+                if (($reference[0] ?? null) === 'resolved' && qs_repeat_source_index($reference, $exposed) === null) {
                     $warnings[] = [
                         'route' => $route,
                         'node' => $path,

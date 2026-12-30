@@ -110,6 +110,11 @@ $targetIsPage = resolvePageJsonPath($targetPath) !== null;
 
 $targetIsAlias = isset($aliases[$target]);
 
+if ($type === 'internal' && $targetIsAlias && !$targetIsRoute && !$targetIsPage) {
+    ApiResponse::create(400, 'api.error.invalid_parameter')
+        ->withMessage("An internal alias leads straight to a page. Use a redirect to follow the alias '$target'.")
+        ->send();
+}
 if (!$targetIsRoute && !$targetIsPage && !$targetIsAlias) {
     ApiResponse::create(400, 'api.error.invalid_parameter')
         ->withMessage("Target '$target' does not exist as a route or page")

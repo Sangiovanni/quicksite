@@ -235,6 +235,7 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
             ->withMessage('Failed to create project directory');
     }
     $projectPath = SECURE_FOLDER_PATH . '/projects/' . $projectName;
+    $finishCreation = qs_project_creation_guard($projectPath);
     
     // Create required subdirectories
     $requiredDirs = [
@@ -372,6 +373,7 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
     
     // The user interface is told last, when nothing of the project can fail any more;
     // should that fault, the folder goes, and the request ends on the crash answer.
+    $finishCreation();
     qs_user_tell(
         static fn (\QuickSite\People $people) => $people->projectCreated($projectName, $importerId),
         static function () use ($projectPath): void {
@@ -841,9 +843,9 @@ function importFirstSharedPage(array $routes, array $pages): ?array {
 }
 
 /**
- * The first alias of an archive that createAlias would not have made, or null: its name (qs_alias_name_problem()), written
- * as it is stored, the way it leads, and a target that is an address of a site. Whether the target is still there is not
- * asked: an alias of an alias outlives the one that is deleted.
+ * The first alias that cannot be stored, or null: its name (qs_alias_name_problem()), written
+ * as it is stored, the way it leads, and a target that is an address of a site. An archive can hold addresses the router skips,
+ * since adding a language or another alias can change which addresses a visitor reaches.
  *
  * @param array $aliases data/aliases.json decoded
  * @param array $routes  the archive's routes
@@ -855,7 +857,7 @@ function importFirstInvalidAlias(array $aliases, array $routes): ?array {
         $alias = (string) $alias;
         $target = is_array($info) ? ($info['target'] ?? null) : null;
         $problem = qs_alias_path($alias) !== $alias ? "The alias '{$alias}' is not written as an address: one slash before it, none after"
-            : (qs_alias_name_problem($alias, $routes)['message'] ?? null);
+            : (qs_alias_name_problem($alias, $routes, stored: true)['message'] ?? null);
         if ($problem === null && (!is_string($target) || qs_alias_path($target) !== $target || qs_alias_target($target) === $alias
             || (qs_page_name_shape_error(trim(qs_alias_target($target), '/')) !== null && !RegexPatterns::match('url_alias', $target)))) {
             $problem = "The alias '{$alias}' has no target that is another address of the site";
@@ -1131,8 +1133,7 @@ function importFirstInvalidSetting(array $config): ?array {
  * and routes.json also `invalid_name`, a route no command could have named
  * (importFirstInvalidRoute()) or one that leads to another's page file
  * (importFirstSharedPage()), in `value`;
- * and data/aliases.json also `invalid_name`, an alias createAlias would not have
- * made (importFirstInvalidAlias()), in `value`;
+ * and data/aliases.json also `invalid_name`, an alias that cannot be stored (importFirstInvalidAlias()), in `value`;
  * and a snippet also `invalid_type`, a part of another kind than createSnippet
  * stores, and `invalid_name`, a category that is none of QuickSite's, an id that is
  * not its file's name or one another snippet of the archive has, in `value`;

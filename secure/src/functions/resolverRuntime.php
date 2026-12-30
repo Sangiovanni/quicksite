@@ -91,11 +91,7 @@ if (!function_exists('qs_resolve_route_data')) {
         }
 
         if ($result['ok']) {
-            $namespace = $result['exposed'];
-            foreach ($result['exposedByIndex'] as $idx => $vars) {
-                $namespace['r' . $idx] = $vars;
-            }
-            qs_set_resolved_vars($namespace);
+            qs_set_resolved_vars(qs_resolver_namespace($result));
             if ($repeatPage) {
                 $GLOBALS['__qs_repeat_unavailable'] = $result['unavailable'] ?? [];
                 $GLOBALS['__qs_repeat_answer_near_limit'] = $context['answerBudget']->nearLimit();

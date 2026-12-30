@@ -8,7 +8,7 @@
  * copy: no project is privileged, so nothing is mirrored anywhere else.
  *
  * Entry points:
- *   - qs_public_artifact_targets($relPath) / qs_write_public_artifact($relPath,$content):
+ *   - qs_public_artifact_targets($relPath):
  *       the absolute path a generated artifact must be written to in the CURRENT command
  *       context — the bound project's own folder. Used by the event-driven command writers.
  *   - qs_regenerate_project_scripts($projectPath,$projectName): (re)build all three
@@ -32,25 +32,6 @@ function qs_public_artifact_targets(string $relPath): array {
         return [];
     }
     return [PROJECT_PATH . '/public/' . ltrim($relPath, '/\\')];
-}
-
-/**
- * Write $content to every target for $relPath (creating dirs). Returns true iff all ok.
- */
-function qs_write_public_artifact(string $relPath, string $content): bool {
-    $ok = true;
-    foreach (qs_public_artifact_targets($relPath) as $target) {
-        $dir = dirname($target);
-        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
-            $ok = false;
-            continue;
-        }
-        require_once __DIR__ . '/jsonIo.php';
-        if (!qs_write_file_whole($target, $content, false)) {
-            $ok = false;
-        }
-    }
-    return $ok;
 }
 
 /**

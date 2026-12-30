@@ -149,20 +149,29 @@ function countProjectFiles(string $dir): array {
     }
     
     // Not what a request writes at this moment, gone the next (jsonIo.php).
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveCallbackFilterIterator(
-            new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
-            static fn (SplFileInfo $item): bool => $item->getFilename() !== QS_WRITING_FOLDER
-        ),
-        RecursiveIteratorIterator::SELF_FIRST
-    );
-    
+    try {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveCallbackFilterIterator(
+                new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
+                static fn (SplFileInfo $item): bool => $item->getFilename() !== QS_WRITING_FOLDER
+            ),
+            RecursiveIteratorIterator::SELF_FIRST,
+            RecursiveIteratorIterator::CATCH_GET_CHILD
+        );
+    } catch (UnexpectedValueException) {
+        return $stats;
+    }
+
     foreach ($iterator as $item) {
         if ($item->isDir()) {
             $stats['directories']++;
         } else {
-            $stats['files']++;
-            $stats['size'] += $item->getSize();
+            // Another deletion can take a file after its name was listed.
+            $bytes = @filesize($item->getPathname());
+            if ($bytes !== false) {
+                $stats['files']++;
+                $stats['size'] += $bytes;
+            }
         }
     }
     

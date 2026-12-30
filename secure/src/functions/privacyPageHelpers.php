@@ -172,7 +172,7 @@ function privacyDurationKey(string $duration): string {
  * @param string|null $route the privacy page's route (no slash at either end), null for the one the registry holds
  * @return array the builder's input, and `undeclaredHosts`: the outside servers the page will not mention
  */
-function privacyPolicyInputs(array $reg, ?string $route = null): array {
+function privacyPolicyInputs(array $reg, ?string $route = null, ?array $oauthLinks = null): array {
     $route = $route ?? (is_string($reg['privacyRoute'] ?? null) ? trim($reg['privacyRoute'], '/') : '');
     $siteHosts = privacySiteHosts($reg);
     $cookieRoute = loadConsentConfig()['policyRoute'] ?? null;
@@ -263,7 +263,7 @@ function privacyPolicyInputs(array $reg, ?string $route = null): array {
     }
 
     // What the browser keeps: the registry's keys and what QuickSite itself keeps (the cookie page's own list).
-    $oauthLinks = consentOAuthLinks();
+    $oauthLinks ??= consentOAuthLinks();
     $cookies = 0;
     $others = 0;
     foreach (loadStorageRegistry()['items'] as $item) {
@@ -700,7 +700,7 @@ function privacyPolicyGenerate(array $segments, bool $overwrite, bool $rebuild):
     require_once __DIR__ . '/nodeParamPolicy.php';
     require_once __DIR__ . '/quota.php';
     $reg = loadPrivacyRegistry();
-    $in = privacyPolicyInputs($reg, implode('/', $segments));
+    $in = privacyPolicyInputs($reg, implode('/', $segments), consentOAuthLinks(true));
     $built = privacyPolicyBlocks($in);
     $blocks = $built['blocks'];
     // The page carries values the author set elsewhere (a third party's privacy link, the legal notice), so it is

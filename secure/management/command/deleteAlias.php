@@ -37,10 +37,8 @@ if (!$alias || !is_string($alias)) {
         ->send();
 }
 
-// Normalize path
-$alias = '/' . ltrim($alias, '/');
-$alias = rtrim($alias, '/');
-if ($alias === '') $alias = '/';
+require_once SECURE_FOLDER_PATH . '/src/functions/aliasPolicy.php';
+$alias = qs_alias_path($alias);
 
 // Load existing aliases
 $aliasesFile = PROJECT_PATH . '/data/aliases.json';

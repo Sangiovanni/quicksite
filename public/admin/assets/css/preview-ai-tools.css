@@ -596,8 +596,10 @@
     flex: 1;
 }
 
+/* As wide as its words where they fit, else on as many lines as they need: why a run stopped is a whole sentence. */
 .preview-contextual-ai-tools__runner-section-state {
-    flex-shrink: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: 10px;
     font-weight: normal;
     color: var(--admin-text-muted);

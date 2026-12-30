@@ -18296,3 +18296,15 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: roles of an agent's own (five more lists to keep beside the five, and a person would have to learn them). The refusals written in the code (a deployer who wants an agent to set a key would have to replace the implementation). A list of what is refused (above).
 
 **Source**: the 1.0.0 line, with the entry above. Code: `secure/user-examples/settings/roles.php.example`, `secure/user-examples/classes/Roles.php` (`agents()`), `RolesAndMemberships.php` (`agentAllowed()`). Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3 (*Roles and permissions*).
+
+---
+
+### Cleanup of a new project ends at the ownership call (locked 2026-12-29)
+
+**Decision**: The request marks the folder it makes for a creation, clone or import and removes that folder at shutdown if it stops before telling the user interface. It drops the mark just before the call. A fault reported by the call still undoes the creation.
+
+**Reasoning**: The interface may record the owner before it returns. Only the request that made the folder knows which creation it can undo.
+
+**Alternatives considered**: Waiting for the call to return risks deleting an owned project. Checking the folder name alone risks removing another creation under the same id.
+
+**Source**: the 1.0.0 line.

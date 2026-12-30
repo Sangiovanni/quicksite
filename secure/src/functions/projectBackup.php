@@ -78,18 +78,19 @@ function qs_backup_measure(string $root, ?array $items = null): int {
  * failure. It never writes through a link: an item that is a link where it would
  * land is not copied, and is named.
  *
- * @return array{ok: bool, files: int, failed: string[]} `failed` names paths
+ * @return array{ok: bool, files: int, failed: string[], unread: bool} `failed` names paths
  *         relative to the folders, starting with the item (at most 50).
  */
 function qs_backup_copy_item(string $fromRoot, string $toRoot, string $item): array {
     $from = $fromRoot . '/' . $item;
     $to = $toRoot . '/' . $item;
     if ((file_exists($to) || is_link($to)) && qs_delete_tree_leads_elsewhere($toRoot, $item, $to)) {
-        return ['ok' => false, 'files' => 0, 'failed' => [$item]];
+        return ['ok' => false, 'files' => 0, 'failed' => [$item], 'unread' => false];
     }
     if (!is_dir($from)) {
-        $ok = @copy($from, $to);
-        return ['ok' => $ok, 'files' => $ok ? 1 : 0, 'failed' => $ok ? [] : [$item]];
+        $unread = false;
+        $ok = qs_copy_file($from, $to, $unread);
+        return ['ok' => $ok, 'files' => $ok ? 1 : 0, 'failed' => $ok ? [] : [$item], 'unread' => $unread];
     }
     $leftOut = $item === 'config' ? QS_BACKUP_CONFIG_KEPT : ($item === 'data' ? qs_project_key_names_in($from, true) : []);
     $copy = qs_copy_tree($from, $to, $leftOut);
@@ -101,6 +102,7 @@ function qs_backup_copy_item(string $fromRoot, string $toRoot, string $item): ar
     return [
         'ok' => $copy['ok'],
         'files' => $copy['files'],
+        'unread' => $copy['unread'],
         'failed' => array_map(static fn(string $rel): string => $rel === '.' ? $item : $item . '/' . $rel, $copy['failed']),
     ];
 }
@@ -120,6 +122,10 @@ function qs_backup_copy(string $from, string $to): array {
         if ($copy['ok']) {
             $report['copied'][] = $item;
             continue;
+        }
+        if ($copy['unread']) {
+            require_once __DIR__ . '/dataFolders.php';
+            qs_data_folder_note('projects/' . basename($from));
         }
         $report['failed'][] = $item;
         $report['errors'][] = $copy['failed'] === [$item]

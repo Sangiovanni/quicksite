@@ -157,13 +157,24 @@ final class QsRepeatContext
         return self::lookup($source, $parts);
     }
 
+    /**
+     * The name a source exposes a list by, which is how an unavailable one is told. A reference by the source's number
+     * (resolved:r0/items) holds that name one part further, in the group of the page's own namespace (qs_resolver_namespace()).
+     */
+    private function exposedName(string $name, array $parts): string
+    {
+        $numbered = $name === 'r' . (int) substr($name, 1) && is_array($this->resolved[$name] ?? null);
+        return $numbered && array_key_exists($parts[0] ?? '', $this->resolved[$name]) ? $parts[0] : $name;
+    }
+
     public function entries(array $repeat, string $node): iterable
     {
         if ($this->sample) {
             yield [($repeat['key'] ?? '0'), null, 1];
             return;
         }
-        [$kind, $name] = qs_repeat_reference($repeat['from'], true);
+        [$kind, $name, $parts] = qs_repeat_reference($repeat['from'], true);
+        $name = $this->exposedName($name, $parts);
         if ($kind === 'resolved' && array_key_exists($name, $this->unavailable)) {
             // Null is a resolver that asked to draw nothing (onMiss: render-empty): nothing to report.
             if ($this->unavailable[$name] !== null) {
@@ -198,8 +209,8 @@ final class QsRepeatContext
      */
     public function notice(array $repeat, string $tag, ?string $lang): string
     {
-        [$kind, $name] = qs_repeat_reference($repeat['from'], true);
-        $resolver = $this->unavailable[$name] ?? null;
+        [$kind, $name, $parts] = qs_repeat_reference($repeat['from'], true);
+        $resolver = $this->unavailable[$this->exposedName($name, $parts)] ?? null;
         if ($this->sample || $kind !== 'resolved' || $resolver === null || isset($this->noticed[$resolver])) {
             return '';
         }

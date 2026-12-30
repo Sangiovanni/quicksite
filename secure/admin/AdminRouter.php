@@ -44,7 +44,7 @@ class AdminRouter {
      *
      * That is why the Media page is routed as `media`. The same
      * reserved-name idea already exists for project aliases — see
-     * $reservedPaths in secure/management/command/createAlias.php.
+     * QS_ALIAS_RESERVED in secure/src/functions/aliasPolicy.php.
      *
      * Check this list against what is actually on disk whenever a directory is
      * added under public/admin/, so a new collision is caught here rather than

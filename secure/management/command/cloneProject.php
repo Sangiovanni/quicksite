@@ -28,7 +28,7 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tree, qs_delete_tree_rollback, countDirectoryFiles
+require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_copy_tree, qs_delete_tree_rollback, qs_tree_measure
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
@@ -99,7 +99,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     // What a clone never carries: the source's backups, build and saved exports (they belong to
     // the source), and its files of keys (QS_PROJECT_KEY_FILES). A build and a
     // saved export hold the keys too, so leaving them is also what keeps the keys from travelling.
-    $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS];
+    $notCarried = ['backups', 'exports', 'qs_build', ...QS_PROJECT_WRITE_SIDECARS, ...qs_project_creation_marks($sourcePath)];
     $keyFiles = qs_project_key_names_in($sourcePath . '/data');
 
     // The storage question, before the clone exists: a clone is a new project, so its
@@ -134,6 +134,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
             ->withMessage('Failed to clone project files');
     }
     $targetPath = SECURE_FOLDER_PATH . '/projects/' . $newName;
+    $finishCreation = qs_project_creation_guard($targetPath);
     $copied = qs_copy_tree($sourcePath, $targetPath, array_merge($notCarried, ['data']))['ok'];
     if ($copied && is_dir($sourcePath . '/data') && !qs_delete_tree_leads_elsewhere($sourcePath, 'data', $sourcePath . '/data')) {
         $copied = qs_copy_tree($sourcePath . '/data', $targetPath . '/data', $keyFiles, 'qs_project_key_names_in')['ok'];
@@ -169,6 +170,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
         return ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to initialise cloned project membership');
     }
+    $finishCreation();
     qs_user_tell(
         static fn (\QuickSite\People $people) => $people->projectCreated($newName, $clonerId),
         static function () use ($targetPath): void {
@@ -180,7 +182,7 @@ function __command_cloneProject(array $params = [], array $urlParams = []): ApiR
     qs_space_changed($newName);
 
     // Count cloned files for the response
-    $fileCount = countDirectoryFiles($targetPath);
+    $fileCount = qs_tree_measure($targetPath, qs_project_creation_marks($targetPath))['files'];
 
     $result = [
         'project' => $newName,

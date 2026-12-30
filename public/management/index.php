@@ -365,7 +365,11 @@ if ($commandScope === 'project') {
         qs_opcache_invalidate(SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/routes.php');
     }
     // Authorized only: bind PROJECT_PATH to the project for the command.
-    qs_load_project_context($requestedProject, true);
+    qs_load_project_context($requestedProject, true, static function () use ($requestedProject, $command): void {
+        if (!qs_project_is_there($requestedProject)) {
+            sendForbiddenResponse($command);
+        }
+    });
 } else {
     // Global command: it concerns no project, and is given none. Its context is the
     // empty one, defined so that nothing it loads meets a missing constant: the

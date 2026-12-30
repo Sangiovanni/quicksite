@@ -244,7 +244,7 @@ const PreviewRepeatForm = (() => {
      *   read     getRepeatEntry for a reference and a key: a promise of its data, or null
      *   save     the save, given this form
      */
-    function open({ target, lists, more, parts, source, named, read, needsAddress, used, save }) {
+    function open({ target, lists, listName, more, parts, source, named, read, needsAddress, used, save }) {
         const saved = target.tag.repeat;
         const stage = el('div', { class: 'preview-repeat-form' });
         const alias = input(saved?.as || '');
@@ -459,7 +459,7 @@ const PreviewRepeatForm = (() => {
             confirmText: QSPanelWords.t('common.save'),
             onOpen: dialog => {
                 ({ verb, setReady, clearError } = dialog);
-                const known = saved && (saved.from.startsWith('row:') || lists.includes(saved.from.split('/')[0]));
+                const known = saved && (saved.from.startsWith('row:') || lists.includes(listName(saved.from).split('/')[0]));
                 if (known) showFields(saved.from, false);
                 else if (!saved && lists.length === 1 && !target.outer.length) showFields(lists[0], true);
                 else showLists();

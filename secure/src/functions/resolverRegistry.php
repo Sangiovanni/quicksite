@@ -123,6 +123,16 @@ if (!function_exists('qs_resolver_normalize_entry')) {
     }
 }
 
+/** The values a page reads by name and by source number. A numbered group owns its name. */
+function qs_resolver_namespace(array $result): array
+{
+    $namespace = $result['exposed'];
+    foreach ($result['exposedByIndex'] as $index => $values) {
+        $namespace['r' . $index] = $values;
+    }
+    return $namespace;
+}
+
 if (!function_exists('qs_resolvers_for_route')) {
     /**
      * Every resolver configured for one route, as a list. Empty when none.

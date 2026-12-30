@@ -488,12 +488,12 @@ function extractSnippetCss(array $structure, string $projectName): array {
 
 /**
  * Save a new snippet to the appropriate directory based on scope. The caller has looked for its ID, and holds what
- * keeps another from taking it meanwhile: the project, and for a personal one qs_personal_snippets_hold() too
+ * keeps another from taking it in the project. A personal save checks again with the library held.
  * 
  * @param array $snippetData Snippet data to save
  * @param string $projectName Project name
  * @param string $scope Save scope: "project" (default) or "personal"
- * @return array ['success' => bool, 'path' => string, 'error' => string|null], and 'refused' => true when that is why
+ * @return array ['success' => bool, 'path' => string, 'error' => string|null], with 'refused' for quota or 'refusal' for a personal library conflict or lock failure
  */
 function saveProjectSnippet(array $snippetData, string $projectName, string $scope = 'project'): array {
     $category = $snippetData['category'] ?? 'other';
@@ -514,14 +514,7 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
         if ($basePath === null) {
             return ['success' => false, 'path' => '', 'error' => 'This caller has no personal snippets'];
         }
-        if (!is_dir($basePath) && !@mkdir($basePath, 0755, true) && !is_dir($basePath)) {
-            return ['success' => false, 'path' => '', 'error' => 'Failed to create the personal snippets directory'];
-        }
     } else {
-        // Ensure project snippets directory exists
-        if (!ensureProjectSnippetsDir($projectName)) {
-            return ['success' => false, 'path' => '', 'error' => 'Failed to create snippets directory'];
-        }
         $basePath = getProjectSnippetsPath($projectName);
     }
     
@@ -539,6 +532,24 @@ function saveProjectSnippet(array $snippetData, string $projectName, string $sco
     require_once __DIR__ . '/quota.php';
     if (!qs_small_write_guard($filePath, qs_json_size($snippetData, $flags))) {
         return ['success' => false, 'path' => '', 'error' => 'refused', 'refused' => true];
+    }
+
+    if ($scope === 'personal') {
+        // The lock lives in the library. Take it only once the write fits, then check the ID again:
+        // the same person can save it from another project between the first search and the lock.
+        $library = qs_personal_snippets_hold();
+        if ($library === null) {
+            $refusal = ApiResponse::create(500, 'server.lock_failed')
+                ->withMessage('The server could not hold your personal snippets for the change, so it was not made: nothing was changed.');
+        } elseif (findSnippetInPath($snippetId, $basePath, $scope) !== null) {
+            $refusal = ApiResponse::create(409, 'snippets.already_exists')
+                ->withMessage('A snippet with this ID already exists in your personal snippets');
+        }
+        if (isset($refusal)) {
+            return ['success' => false, 'path' => '', 'error' => 'refused', 'refusal' => $refusal];
+        }
+    } elseif (!ensureProjectSnippetsDir($projectName)) {
+        return ['success' => false, 'path' => '', 'error' => 'Failed to create snippets directory'];
     }
 
     // Create category directory if needed

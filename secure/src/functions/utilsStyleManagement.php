@@ -375,7 +375,7 @@ function cssWriteAllTargets(string $content, string $livePath, string $projectPa
         throw new Exception('Failed to write live style file');
     }
 
-    if ($projectPath !== $livePath) {
+    if (str_replace(DIRECTORY_SEPARATOR, '/', $projectPath) !== str_replace(DIRECTORY_SEPARATOR, '/', $livePath)) {
         $projectDir = dirname($projectPath);
         if (!is_dir($projectDir) && !mkdir($projectDir, 0755, true)) {
             throw new Exception('Failed to create project style directory');

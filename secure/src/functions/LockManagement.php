@@ -76,33 +76,3 @@ function releaseLock(array $lock): bool {
     
     return true;
 }
-
-/**
- * Check if a lock is currently held
- * 
- * @param string $lockFileName Name of the lock file
- * @param string|null $folder The folder the lock's file stands in (<secure>/tmp unless named)
- * @return bool True if locked, false if available
- */
-function isLocked(string $lockFileName, ?string $folder = null): bool {
-    $lockFile = lockFilePath($lockFileName, $folder);
-    
-    if (!file_exists($lockFile)) {
-        return false;
-    }
-    
-    $lockHandle = @fopen($lockFile, 'r');
-    if (!$lockHandle) {
-        return false;
-    }
-    
-    $canLock = flock($lockHandle, LOCK_EX | LOCK_NB);
-    if ($canLock) {
-        flock($lockHandle, LOCK_UN);
-        fclose($lockHandle);
-        return false;
-    }
-    
-    fclose($lockHandle);
-    return true;
-}

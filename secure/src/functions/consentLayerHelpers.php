@@ -321,7 +321,7 @@ function buildConsentPopupStructure(array $categories): array {
  * `privacy_url`); a provider without a link is listed by name. A project that wires no sign-in
  * returns [] (no third-party section).
  */
-function consentOAuthLinks(): array {
+function consentOAuthLinks(bool $writing = false): array {
     if (!defined('PROJECT_PATH')) return [];
     require_once SECURE_FOLDER_PATH . '/src/functions/oauthProviderHelpers.php';
     $offered = qs_oauth_providers();
@@ -330,7 +330,12 @@ function consentOAuthLinks(): array {
     foreach (qs_oauth_project_routes() as $route) {
         $id = $route['provider'];
         if ($id === null) {
-            $keys = $keys ?? qs_oauth_keys_read();
+            if ($keys === null) {
+                $keys = qs_oauth_keys_read($why);
+                if ($writing && $why !== null) {
+                    qs_project_key_file_refusal(QS_PROJECT_KEY_FILES['oauth'], $why)->send();
+                }
+            }
             foreach (array_keys($offered) as $offeredId) {
                 if (isset($keys[$offeredId])) $ids[$offeredId] = true;
             }
@@ -661,9 +666,10 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
     // Whether the page may be written at all, decided before anything is: a refusal writes nothing.
     $asks = consentAsksNow();
     $layerOn = consentLayerOn();
+    $links = consentOAuthLinks(true);
     $registry = loadStorageRegistry();
     $plan = policyPlanGeneration($segments, 'cookie-policy', COOKIE_POLICY_GENERATOR,
-        cookiePolicyBlocks($registry['items'], consentOAuthLinks(), $layerOn), COOKIE_POLICY_PAGE_CLASS,
+        cookiePolicyBlocks($registry['items'], $links, $layerOn), COOKIE_POLICY_PAGE_CLASS,
         COOKIE_POLICY_RETIRED_CLASSES, $overwrite, $rebuild);
     if ($plan['refused'] !== null) {
         return ['refused' => $plan['refused'], 'answer' => null];
@@ -680,7 +686,7 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
 
     $items = $registry['items'];
     $setterSeeds = [];
-    $blocks = cookiePolicyBlocks($items, consentOAuthLinks(), $layerOn, $setterSeeds);
+    $blocks = cookiePolicyBlocks($items, $links, $layerOn, $setterSeeds);
     // The page carries values the author set elsewhere, so it is checked before any route or page is written.
     $unsafe = qs_first_unsafe_structure_param(array_values(array_filter($blocks)));
     if ($unsafe !== null) {
@@ -706,7 +712,7 @@ function cookiePolicyGenerate(array $segments, bool $overwrite, bool $rebuild): 
         'rebuilt'         => $plan['rebuilt'],
         'blocks'          => $plan['blocks'],
         'rows'            => count($items),
-        'builtIn'         => array_column(consentBuiltInEntries(consentOAuthLinks(), $asks), 'name'),
+        'builtIn'         => array_column(consentBuiltInEntries($links, $asks), 'name'),
         'asks'            => $asks,
         'consentParts'    => $layerOn,
         'languagesSeeded' => $seeded['languagesSeeded'],

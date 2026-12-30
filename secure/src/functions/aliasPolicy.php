@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../classes/RegexPatterns.php';
+require_once __DIR__ . '/projectLanguage.php';
 require_once __DIR__ . '/utilsManagement.php'; // routeExists, SPECIAL_PAGES
 
 /** The first parts of an address that are the installation's own. */
@@ -58,12 +59,12 @@ function qs_alias_in_the_way(array $segments, array $routes): ?array
 }
 
 /**
- * Why no alias can have this address among these pages, or null when one can. $alias as it is stored (qs_alias_path()).
+ * Why this address is refused, or null when allowed. Stored aliases keep their address even if the router skips it. $alias as it is stored (qs_alias_path()).
  *
  * @param array $routes the project's routes, as routes.php holds them
  * @return array{status: int, code: string, message: string, errors?: list<array>}|null
  */
-function qs_alias_name_problem(string $alias, array $routes): ?array
+function qs_alias_name_problem(string $alias, array $routes, bool $stored = false): ?array
 {
     if (!RegexPatterns::match('url_alias', $alias)) {
         return ['status' => 400, 'code' => 'api.error.invalid_parameter',
@@ -79,7 +80,16 @@ function qs_alias_name_problem(string $alias, array $routes): ?array
         return ['status' => 409, 'code' => 'api.error.conflict',
                 'message' => "Alias '$alias' is the address of the page '$route', which it would hide"];
     }
-    if (in_array(explode('/', $route)[0], QS_ALIAS_RESERVED, true)) {
+    if (!$stored && str_contains($route, '//')) {
+        return ['status' => 400, 'code' => 'api.error.invalid_parameter',
+                'message' => "Alias '$alias' contains an empty part: the router skips it before looking for an alias"];
+    }
+    $first = explode('/', $route)[0];
+    if (!$stored && qs_project_is_multilingual() && in_array($first, qs_project_language_codes(), true)) {
+        return ['status' => 409, 'code' => 'api.error.conflict',
+                'message' => "Alias '$alias' starts with the language '$first', which the router takes off before looking for an alias"];
+    }
+    if (in_array($first, QS_ALIAS_RESERVED, true)) {
         return ['status' => 409, 'code' => 'api.error.conflict', 'message' => "Alias '$alias' uses a reserved path"];
     }
     return null;

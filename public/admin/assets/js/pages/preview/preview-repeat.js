@@ -34,12 +34,22 @@ const PreviewRepeat = (() => {
         return { tag, outer, places };
     }
 
+    // A numbered source names the same list. Keep the saved spelling, and use the short one for labels and suggestions.
+    function listName(from, route, routes = PreviewConfig.routeResolvers) {
+        const [head, field, ...rest] = from.split('/');
+        const match = /^resolved:r(0|[1-9][0-9]*)$/.exec(head);
+        if (!match) return from;
+        const config = [].concat(routes?.[route] || [])[Number(match[1])];
+        if (!field || !Object.hasOwn(config?.expose || {}, field)) return from;
+        return ['resolved:' + field, ...rest].join('/');
+    }
+
     // The names a description gives the fields of each list, a list in an entry followed from the entry around.
     function hints(target) {
         const sources = new Map(Object.entries(PreviewConfig.rowFields[target.info.name] || {})
             .map(([name, paths]) => ['resolved:' + name, paths]));
         target.rows.slice().reverse().forEach(row => {
-            const [head, ...parts] = row.from.split('/');
+            const [head, ...parts] = listName(row.from, target.info.name).split('/');
             const prefix = [...parts.map(decode), null];
             const names = (sources.get(head) || []).filter(path => path.length > prefix.length
                 && prefix.every((key, index) => key === path[index])).map(path => path.slice(prefix.length));
@@ -80,6 +90,11 @@ const PreviewRepeat = (() => {
     }
 
     const TOKEN = /\{\{(row:[^{}]*)\}\}/g;
+
+    // The tag registry also decides which elements offer alt in a repeat.
+    function offersAlt(tag) {
+        return PreviewConfig.tagInfo.TRANSLATION_KEY_PARAMS[tag.toLowerCase()]?.includes('alt');
+    }
 
     /** A row value as the panel names it: the name of its entry, then what it takes from it. */
     function valueName(reference) {
@@ -207,6 +222,8 @@ const PreviewRepeat = (() => {
         }
         for (const name of attributes(tag.tag)) {
             const key = Object.keys(tag.params || {}).find(key => key.toLowerCase() === name) || name;
+            // Keep a stored binding reachable, even on a tag where the editor offers no new alt text.
+            if (name === 'alt' && !offersAlt(tag.tag) && !tag.params?.[key]?.match(TOKEN)) continue;
             places.push({ role: name, label: key, value: tag.params?.[key], raw: PreviewConfig.tagInfo.TRANSLATABLE_ATTRIBUTES.includes(key),
                 set(copy, value) { copy.params = { ...copy.params, [key]: value }; }, clear(copy) { delete copy.params?.[key]; } });
         }
@@ -235,7 +252,7 @@ const PreviewRepeat = (() => {
             const rank = place => ['src', 'alt', 'href'].indexOf(place.role) + 1 || 9;
             for (const place of destinations(node, components).sort((one, other) => rank(one) - rank(other))) {
                 const { role } = place;
-                if (role !== 'slot' && role !== 'text' && !(role === 'src' || role === 'href') && !(role === 'alt' && name === 'img')) continue;
+                if (role !== 'slot' && role !== 'text' && !(role === 'src' || role === 'href') && !(role === 'alt' && offersAlt(name))) continue;
                 const said = role === 'text' ? saidBy(place.value, words) : '';
                 if (role === 'text' && said !== '' && said.trim() === '') continue;
                 const at = root => trail.reduce((above, index) => above.children[index], root);
@@ -392,7 +409,7 @@ const PreviewRepeat = (() => {
         function sourceOf(target, routes = PreviewConfig.routeResolvers) {
             const refs = panel.sources(target.info.name, routes);
             return from => {
-                const [head, ...parts] = from.split('/');
+                const [head, ...parts] = listName(from, target.info.name, routes).split('/');
                 if (from.startsWith('row:')) return { name: parts.map(decode).join(' \u203a ') || word('value'), entry: head.slice(4, -6) };
                 const name = [head.slice(9), ...parts.map(decode)].join(' \u203a ');
                 const ref = refs.get(head.slice(9)) || '';
@@ -534,10 +551,11 @@ const PreviewRepeat = (() => {
             })).then(found => ({ limit: found.find(one => one.limit)?.limit, lists: found.reverse().flatMap(one => one.lists) }));
             return PreviewRepeatForm.open({
                 target, lists, more, used, read, save,
+                listName: from => listName(from, target.info.name, routes),
                 parts: partsOf(target.tag, target.components || [], target.words, target.tag.repeat?.as),
                 source: sourceOf(target, routes),
                 named: from => {
-                    const [head, ...parts] = from.split('/');
+                    const [head, ...parts] = listName(from, target.info.name, routes).split('/');
                     const inside = [...parts.map(decode), null];
                     return namedFields((named.get(head) || []).filter(path => path.length > inside.length && inside.every((name, i) => name === path[i]))
                         .map(path => path.slice(inside.length)));

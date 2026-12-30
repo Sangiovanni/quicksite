@@ -130,15 +130,11 @@ function __command_getRepeatEntry(array $params = [], array $urlParams = []): Ap
                 "No repeat around node {$nodeId} names its entry {$reference[1]}.");
         }
     }
-    $name = $chain === [] ? $reference[1] : qs_repeat_reference($chain[0]['from'], true)[1];
-
-    // The one source that exposes the name. A sign-in step exposes none, and is never run here.
-    $source = null;
-    foreach (qs_resolvers_for_route($page) as $index => $config) {
-        if (($config['kind'] ?? 'data') === 'data' && is_array($config['expose'] ?? null) && array_key_exists($name, $config['expose'])) {
-            [$source, $place] = [$config, $index];
-        }
-    }
+    $root = $chain === [] ? $reference : qs_repeat_reference($chain[0]['from'], true);
+    $name = $root[1];
+    $configs = qs_resolvers_for_route($page);
+    $place = qs_repeat_source_index($root, qs_repeat_sources($configs));
+    $source = $place === null ? null : $configs[$place];
     if ($source === null) {
         return qs_repeat_entry_refusal(404, 'file.not_found', 'from', "Page '{$page}' exposes no data named {$name}.");
     }
@@ -185,12 +181,13 @@ function __command_getRepeatEntry(array $params = [], array $urlParams = []): Ap
         }
         return qs_repeat_entry_answer($data);
     }
-    if (array_key_exists($name, $result['unavailable'] ?? [])) {
+    // Only the requested source ran. Its unavailable fields are keyed by exposed name even for a numbered list.
+    if (!empty($result['unavailable'])) {
         $data['state'] = 'down';
         return qs_repeat_entry_answer($data);
     }
 
-    $drawn = new QsRepeatContext($result['exposed'], $page, true, [], true);
+    $drawn = new QsRepeatContext(qs_resolver_namespace($result), $page, true, [], true);
     foreach ($chain as $outer) {
         [$row] = $drawn->editorEntry($outer);
         $drawn->push($outer['as'], $row);

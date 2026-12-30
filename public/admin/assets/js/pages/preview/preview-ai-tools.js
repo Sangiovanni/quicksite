@@ -2394,8 +2394,9 @@ window.PreviewAiTools = (function () {
         var body = section.querySelector('.preview-contextual-ai-tools__runner-section-body');
         var header = section.querySelector('.preview-contextual-ai-tools__runner-section-header');
         if (body && body.style.display === 'none' && header) header.click();
-        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        if (_generalPromptTextarea) _generalPromptTextarea.focus();
+        // At once, as in _focusKept(): in Firefox the field's caret, brought into view with the focus, ends a slow scroll before the section is there.
+        section.scrollIntoView({ block: 'start' });
+        if (_generalPromptTextarea) _generalPromptTextarea.focus({ preventScroll: true });
     }
 
     /** The block Run brought into view, its Batch open: where a kept rest goes on, started from the banner at the top. */

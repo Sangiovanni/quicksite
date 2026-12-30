@@ -221,8 +221,7 @@ if (!file_exists($templateFile)) {
     }
 }
 
-// Final check - if still not found, 404
-if (!file_exists($templateFile)) {
+$qsMissingTemplate = static function () use ($qsNotFoundHeading, $templateFile, $trimParameters): never {
     http_response_code(404);
     $notFoundFile = PROJECT_PATH . '/templates/pages/404.php';
     if (file_exists($notFoundFile)) {
@@ -238,6 +237,9 @@ if (!file_exists($templateFile)) {
         echo '<p>Template file not found: ' . htmlspecialchars(qs_scrub_path_string($templateFile)) . '</p>';
     }
     exit;
+};
+if (!file_exists($templateFile)) {
+    $qsMissingTemplate();
 }
 
 // ============================================================================
@@ -383,6 +385,13 @@ if (!empty($__resolverConfigs)) {
 
 try {
     require_once $templateFile;
+} catch (Error $error) {
+    // Deleting a route may take its template between the lookup and the open. An error in the page itself stays an error.
+    clearstatcache();
+    if ($error->getFile() !== __FILE__ || is_file($templateFile)) {
+        throw $error;
+    }
+    $qsMissingTemplate();
 } catch (QsRepeatRenderError $error) {
     qs_repeat_render_error_page();
 }

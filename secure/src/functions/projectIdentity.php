@@ -115,6 +115,64 @@ function qs_project_id_claim(?callable $draw = null): ?string
     return null;
 }
 
+const QS_PROJECT_CREATION_PREFIX = '.creating-';
+
+/** A mark left behind by a busy filesystem is neither copied nor counted as a cloned file. */
+function qs_project_creation_marks(string $path): array
+{
+    $marks = [];
+    foreach (@scandir($path) ?: [] as $entry) {
+        if (str_starts_with($entry, QS_PROJECT_CREATION_PREFIX)
+            && preg_match('/^[0-9a-f]{32}$/D', substr($entry, strlen(QS_PROJECT_CREATION_PREFIX)))) {
+            $marks[] = $entry;
+        }
+    }
+    return $marks;
+}
+
+/**
+ * Guard a newly claimed folder until the ownership call, which may publish the
+ * project even if the request ends inside it. A random file identifies this
+ * creation even on systems whose stat gives every directory the same inode.
+ */
+function qs_project_creation_guard(string $path): Closure
+{
+    $mark = $path . '/' . QS_PROJECT_CREATION_PREFIX . bin2hex(random_bytes(16));
+    $file = @fopen($mark, 'x');
+    if ($file === false) {
+        qs_delete_tree_rollback($path, 'project creation');
+        throw new RuntimeException('Cannot mark the new project folder');
+    }
+    fclose($file);
+    $pending = true;
+    register_shutdown_function(static function () use (&$pending, $path, $mark): void {
+        if (!$pending) {
+            return;
+        }
+        clearstatcache(true);
+        if (is_dir($path) && !qs_delete_tree_leads_elsewhere(dirname($path), basename($path), $path)
+            && is_file($mark) && !is_link($mark)) {
+            qs_delete_tree_rollback($path, 'project creation');
+        }
+    });
+    return static function () use (&$pending, $mark): void {
+        // Ownership can be published even when a scanner holds the mark open.
+        $pending = false;
+        $until = hrtime(true) + (int) (QS_RENAME_WAIT * 1e9);
+        while (!@unlink($mark)) {
+            clearstatcache(true, $mark);
+            if (!file_exists($mark)) {
+                return;
+            }
+            if (hrtime(true) >= $until) {
+                error_log('Cannot clear the creation mark for project ' . basename(dirname($mark)));
+                return;
+            }
+            usleep(random_int(100, 1500));
+        }
+    };
+}
+
 /**
  * A project id as a person typed it: surrounding spaces and one leading `#` removed (a project is
  * shown as "Name #id", so the id is often copied with its `#`). The case is kept: a drawn id is

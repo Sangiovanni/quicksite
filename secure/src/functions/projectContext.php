@@ -21,6 +21,7 @@
  *                             comes from request input (this function only
  *                             builds paths; it does not re-validate — that is the
  *                             dispatcher's job before membership is confirmed).
+ * @param callable|null $onMissing A command can answer for a project deleted as it took its lock.
  * @param bool   $strict       true  → a missing config.php / routes.php is a
  *                                     fatal install error (die with a diagnostic
  *                                     page) — the served-site + project-command
@@ -31,7 +32,7 @@
  *                                     project, and for the panel of somebody who
  *                                     belongs to none. Never dies, never leaks.
  */
-function qs_load_project_context(string $projectName, bool $strict = true): void
+function qs_load_project_context(string $projectName, bool $strict = true, ?callable $onMissing = null): void
 {
     if (!defined('PROJECT_PATH')) {
         define('PROJECT_PATH', SECURE_FOLDER_PATH . DIRECTORY_SEPARATOR . 'projects' . DIRECTORY_SEPARATOR . $projectName);
@@ -55,7 +56,9 @@ function qs_load_project_context(string $projectName, bool $strict = true): void
         define('CONFIG_PATH', PROJECT_PATH . DIRECTORY_SEPARATOR . 'config.php');
     }
     if (!defined('CONFIG')) {
-        if (!file_exists(CONFIG_PATH)) {
+        $config = qs_project_file(CONFIG_PATH);
+        if ($config === null) {
+            if ($onMissing !== null) $onMissing();
             if (!$strict) {
                 qs_define_empty_project_context();
                 return;
@@ -63,7 +66,7 @@ function qs_load_project_context(string $projectName, bool $strict = true): void
             http_response_code(500);
             qs_project_context_die('config.php', CONFIG_PATH, PROJECT_NAME);
         }
-        define('CONFIG', require CONFIG_PATH);
+        define('CONFIG', $config);
     }
 
     // The switch is the language count (qs_project_is_multilingual()): two or more
@@ -89,7 +92,9 @@ function qs_load_project_context(string $projectName, bool $strict = true): void
         define('ROUTES_PATH', PROJECT_PATH . DIRECTORY_SEPARATOR . 'routes.php');
     }
     if (!defined('ROUTES')) {
-        if (!file_exists(ROUTES_PATH)) {
+        $routes = qs_project_file(ROUTES_PATH);
+        if ($routes === null) {
+            if ($onMissing !== null) $onMissing();
             if (!$strict) {
                 define('ROUTES', []);
                 return;
@@ -97,7 +102,24 @@ function qs_load_project_context(string $projectName, bool $strict = true): void
             http_response_code(500);
             qs_project_context_die('routes.php', ROUTES_PATH, PROJECT_NAME);
         }
-        define('ROUTES', require ROUTES_PATH);
+        define('ROUTES', $routes);
+    }
+}
+
+/** A deletion can take the folder between the check and the open. An error inside the file is its own. */
+function qs_project_file(string $file)
+{
+    if (!is_file($file)) {
+        return null;
+    }
+    try {
+        return require $file;
+    } catch (Error $error) {
+        clearstatcache();
+        if ($error->getFile() !== __FILE__ || is_file($file)) {
+            throw $error;
+        }
+        return null;
     }
 }
 

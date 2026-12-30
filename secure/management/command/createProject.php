@@ -93,6 +93,7 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
             ->withData(['failed_path' => '']);
     }
     $projectPath = SECURE_FOLDER_PATH . '/projects/' . $projectName;
+    $finishCreation = qs_project_creation_guard($projectPath);
     $fail = static function (ApiResponse $response) use ($projectPath): ApiResponse {
         qs_delete_tree($projectPath);
         return $response;
@@ -175,6 +176,7 @@ function __command_createProject(array $params = [], array $urlParams = []): Api
         return $fail(ApiResponse::create(500, 'server.file_write_failed')
             ->withMessage('Failed to initialise project membership'));
     }
+    $finishCreation();
     qs_user_tell(
         static fn (\QuickSite\People $people) => $people->projectCreated($projectName, $creatorId),
         static function () use ($projectPath): void {

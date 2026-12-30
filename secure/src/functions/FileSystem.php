@@ -8,6 +8,30 @@
  */
 
 /**
+ * A failed copy can mean either end. Only a source that fails a separate
+ * read counts against it. Check in chunks so a large file still fits.
+ */
+function qs_copy_file(string $from, string $to, bool &$unread): bool {
+    if (@copy($from, $to)) {
+        return true;
+    }
+    $input = @fopen($from, 'rb');
+    if ($input === false) {
+        $unread = true;
+        return false;
+    }
+    while (!feof($input)) {
+        $chunk = @fread($input, 65536);
+        if ($chunk === false || ($chunk === '' && !feof($input))) {
+            $unread = true;
+            break;
+        }
+    }
+    fclose($input);
+    return false;
+}
+
+/**
  * Recursively copy a directory, reporting what could NOT be copied.
  *
  * THE ONE COPY. Every command that copies a tree calls this, or copyDirectory(),
@@ -33,12 +57,12 @@
  * @param string   $dest    Directory to copy into; made when missing.
  * @param string[] $skipTop Top-level entry names to leave out.
  * @param callable|null $skipBelow handed each folder below the first, answers the names left out of it
- * @return array{ok: bool, files: int, dirs: int, failed: string[], links: string[]}
+ * @return array{ok: bool, files: int, dirs: int, failed: string[], links: string[], unread: bool}
  *         `ok` is true only when every file and folder was copied. `failed` and
  *         `links` are capped at 50 entries each.
  */
 function qs_copy_tree(string $source, string $dest, array $skipTop = [], ?callable $skipBelow = null): array {
-    $report = ['ok' => false, 'files' => 0, 'dirs' => 0, 'failed' => [], 'links' => []];
+    $report = ['ok' => false, 'files' => 0, 'dirs' => 0, 'failed' => [], 'links' => [], 'unread' => false];
     if (is_link($source)) {
         qs_copy_tree_note($report['links'], '.');
         return $report;
@@ -61,6 +85,7 @@ function qs_copy_tree_walk(string $source, string $dest, string $rel, array $ski
     }
     $items = @scandir($source);
     if ($items === false) {
+        $report['unread'] = true;
         qs_copy_tree_note($report['failed'], $rel === '' ? '.' : $rel);
         return false;
     }
@@ -83,7 +108,7 @@ function qs_copy_tree_walk(string $source, string $dest, string $rel, array $ski
             } else {
                 $ok = false;
             }
-        } elseif (@copy($from, $to)) {
+        } elseif (qs_copy_file($from, $to, $report['unread'])) {
             $report['files']++;
         } else {
             qs_copy_tree_note($report['failed'], $childRel);
