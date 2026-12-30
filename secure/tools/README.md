@@ -103,7 +103,7 @@ Give a new tool its section in this file.
 
 ### What it does
 
-It sweeps three stores, each by its own rule.
+It sweeps four stores, each by its own rule.
 
 **The panel's sessions.** With the shipped example of the user interface, every
 sign-in leaves a small session file in `secure/data/user-examples/sessions/`. A
@@ -117,6 +117,14 @@ settings are the example's (`secure/user-examples/settings/accounts.php.example`
 each replaced by `secure/user/settings/accounts.php` when it gives one). An
 installation that runs its own implementation (`secure/user/implementation.php`)
 keeps its own sessions: the sweep reads and touches nothing of them, and says so.
+
+**The agents people connected** to their accounts, programs that call the API for them
+(`ARCHITECTURE.md` §3, *Agents*), which the same example keeps in
+`secure/data/user-examples/agents/`, one file a person. One that has ended stays there
+thirty days, so that its person can read how it ended and connect it again; the sweep
+takes out the older ones, and those of an account that is gone. One that lives, or waits
+to be connected, is never touched. Nothing depends on it: an agent that has ended is
+refused whether the sweep has run or not.
 
 **The visitors' sessions** of the sites previewed on the installation, in
 `secure/tmp/visitor-sessions/`: a file not written for thirty days goes.

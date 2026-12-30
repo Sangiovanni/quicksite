@@ -306,21 +306,17 @@ if (!function_exists('qs_agent_token_miscopied')) {
      * Asked where nobody is recognized, to say which 401 it is. It reads what
      * was sent and nothing else, never what the user interface found: a token
      * that lives, one that ended and one that never was, each copied wrongly,
-     * read alike. A space inside one is a wrong copy too, so what follows the
-     * scheme is taken whole.
+     * read alike. A space inside one is a wrong copy too
+     * (QuickSite\UserRequest::agentToken()).
      */
     function qs_agent_token_miscopied(): bool
     {
-        $sent = trim(\QuickSite\Caller::current()?->userRequest->headers['authorization'] ?? '');
-        if (preg_match('/^Bearer\s+/i', $sent, $scheme) !== 1) {
+        $bearer = \QuickSite\Caller::current()?->userRequest->agentToken();
+        if ($bearer === null) {
             return false;
         }
-        $bearer = substr($sent, strlen($scheme[0]));
         $mark = \QuickSite\UserAgentAccess::AGENT_TOKEN_MARK;
         $check = \QuickSite\UserAgentAccess::AGENT_TOKEN_CHECK;
-        if (!str_starts_with($bearer, $mark)) {
-            return false;
-        }
         return strlen($bearer) < strlen($mark) + $check
             || !hash_equals(qs_agent_token_check(substr($bearer, 0, -$check)), substr($bearer, -$check));
     }

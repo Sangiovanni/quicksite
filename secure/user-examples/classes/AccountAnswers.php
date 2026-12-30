@@ -14,7 +14,7 @@ use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 
 /**
- * Turns a call at the account door into the example's answer: the thirteen names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions; then the answer the door sends, a refusal's bound or wait as its data.
+ * Turns a call at the account door into the example's answer: the names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions, and by AgentOperations for the nine about a person's agents; then the answer the door sends, a refusal's bound or wait as its data.
  *
  * In one order: a name it doesn't know, 404; nobody, where someone is
  * needed, 401; fields that don't fit, 400, its errors naming each field and
@@ -22,15 +22,28 @@ use QuickSite\UserRequest;
  * offers() doesn't list, 403, and for the first run's two, once the first
  * run is over, 409; then the operation.
  *
- * No refusal quotes a value the client sent; a person's own list of
+ * No refusal quotes what a field held; a person's own list of
  * contacts is answered as they wrote it. The username is in one answer
  * only, the 201 that creates its account; the token in signIn's 200 alone;
- * a cookie's value in no answer's data.
+ * a cookie's value in no answer's data. So for an agent: its connection code
+ * is in the 201 that makes it, what proves that the same program asks again in
+ * the 202 to its first request, and its token in the one 200 that gives it.
  */
 final class AccountAnswers
 {
     /**
-     * Each operation: the fields it takes, each with its fewest and most characters and whether it is free text (a password), a line (no control character) or a person (a user id as the contract shapes one, the white space typed around it dropped); and whether it answers only someone signed in. One field is a list of projects' ids, and may be left out.
+     * Each operation: the fields it takes, each with its fewest and most and its kind; and whether it answers only someone signed in.
+     *
+     * The kinds, whose fewest and most are characters but where it is said:
+     *
+     *   text      free text (a password)
+     *   line      no control character
+     *   person    a user id as the contract shapes one, the white space typed around it dropped
+     *   value     one that was given to be copied, the white space around it dropped; null when it may be left out, its fewest being 0, and is
+     *   digits    that many digits, the spaces they are shown with dropped
+     *   projects  a list of projects' ids, its fewest and most how many; empty when it may be left out, and is
+     *   whole     a whole number, from the first figure to the second
+     *   boolean   true or false; false when it is left out
      *
      * A password takes any text up to 4096 characters here: the rules of a
      * password to make are the operation's own, with their own refusals, and
@@ -45,11 +58,20 @@ final class AccountAnswers
         'firstRun' => ['fields' => ['key' => [1, 512, 'line'], 'display_name' => [1, 400, 'line'], 'password' => [1, 4096, 'text']], 'someone' => false],
         'listSessions' => ['fields' => [], 'someone' => true],
         'changePassword' => ['fields' => ['current_password' => [1, 4096, 'text'], 'new_password' => [1, 4096, 'text']], 'someone' => true],
-        'deleteAccount' => ['fields' => ['password' => [1, 4096, 'text'], 'login' => [1, 255, 'line'], 'delete_projects' => [0, 0, 'projects']], 'someone' => true],
+        'deleteAccount' => ['fields' => ['password' => [1, 4096, 'text'], 'login' => [1, 255, 'line'], 'delete_projects' => [0, PHP_INT_MAX, 'projects']], 'someone' => true],
         'findPeople' => ['fields' => ['display_name' => [1, 400, 'line']], 'someone' => true],
         'listContacts' => ['fields' => [], 'someone' => true],
         'addContact' => ['fields' => ['user_id' => [1, 400, 'person'], 'display_name' => [1, 400, 'line']], 'someone' => true],
         'removeContact' => ['fields' => ['user_id' => [1, 400, 'person']], 'someone' => true],
+        'listAgentTokens' => ['fields' => [], 'someone' => true],
+        'createAgentToken' => ['fields' => ['name' => [1, 400, 'line'], 'role' => [1, 64, 'line'], 'projects' => [1, 50, 'projects'], 'idle_minutes' => [0, PHP_INT_MAX, 'whole'], 'changes' => [0, PHP_INT_MAX, 'whole'], 'same_address' => [0, 0, 'boolean']], 'someone' => true],
+        'connectAgent' => ['fields' => ['code' => [1, 400, 'value'], 'request' => [0, 400, 'value']], 'someone' => false],
+        'confirmAgent' => ['fields' => ['id' => [1, 64, 'line'], 'number' => [6, 6, 'digits']], 'someone' => true],
+        'refuseAgent' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
+        'revokeAgentToken' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
+        'reconnectAgentToken' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
+        'setAgentBudget' => ['fields' => ['id' => [1, 64, 'line'], 'changes' => [0, PHP_INT_MAX, 'whole']], 'someone' => true],
+        'setAgentDefaults' => ['fields' => ['idle_minutes' => [0, PHP_INT_MAX, 'whole'], 'changes' => [0, PHP_INT_MAX, 'whole']], 'someone' => true],
     ];
 
     /** The first run's two names: offered by first_run, listed nowhere. */
@@ -97,15 +119,24 @@ final class AccountAnswers
             'listContacts' => self::contacts($part->contacts((string) $userId), 'account.contacts', 'The people this account keeps.'),
             'addContact' => self::contactAdded($part->addContact((string) $userId, $taken['user_id'], $taken['display_name'])),
             'removeContact' => self::contacts($part->removeContact((string) $userId, $taken['user_id']), 'account.contact_removed', 'This person is not among the people this account keeps.'),
+            'listAgentTokens' => self::agents($part->agents()->listed((string) $userId, $request), 'account.agents', 'The agents of this account.'),
+            'createAgentToken' => self::agentCode($part->agents()->create((string) $userId, $taken['name'], $taken['role'], $taken['projects'], $taken['idle_minutes'], $taken['changes'], $taken['same_address'], $request)),
+            'connectAgent' => self::agentConnecting($part->agents()->connect($taken['code'], $taken['request'], $request)),
+            'confirmAgent' => self::agents($part->agents()->confirm((string) $userId, $taken['id'], $taken['number'], $request), 'account.agent_confirmed', 'The request is confirmed: the program is given its token when it next asks.'),
+            'refuseAgent' => self::agents($part->agents()->refuse((string) $userId, $taken['id'], $request), 'account.agent_request_refused', 'The request is refused, and no token of this agent lives.'),
+            'revokeAgentToken' => self::agents($part->agents()->end((string) $userId, $taken['id'], $request), 'account.agent_ended', 'The agent is disconnected: nothing it sends from now on is recognized.'),
+            'reconnectAgentToken' => self::agentCode($part->agents()->reconnect((string) $userId, $taken['id'], $request)),
+            'setAgentBudget' => self::agents($part->agents()->setChanges((string) $userId, $taken['id'], $taken['changes'], $request), 'account.agent_changes_set', 'The number of changes is set, from the agent\'s next request.'),
+            'setAgentDefaults' => self::agents($part->agents()->setDefaults((string) $userId, $taken['idle_minutes'], $taken['changes'], $request), 'account.agent_defaults_set', 'What the form of a new agent starts from is kept.'),
         };
     }
 
     /**
-     * Returns the fields an operation takes, as text, with the errors of those that don't fit: one missing, one that is no text, one too short or too long, a line holding a control character, a person's that is no user id, and a field the operation doesn't take. A list of projects is taken as a list of text: empty when it is left out, refused when one is no project's id.
+     * Returns the fields an operation takes, each as its kind reads it, with the errors of those that don't fit, and of a field the operation doesn't take.
      *
      * @param array<string, array{0: int, 1: int, 2: string}> $takes
      * @param array<array-key, mixed> $fields
-     * @return array{0: array<string, string|list<string>>, 1: list<array{field: string, code: string, message: string}>}
+     * @return array{0: array<string, string|list<string>|int|bool|null>, 1: list<array{field: string, code: string, message: string}>}
      */
     private static function fields(array $takes, #[\SensitiveParameter] array $fields): array
     {
@@ -113,43 +144,21 @@ final class AccountAnswers
         $errors = [];
         foreach ($takes as $field => [$fewest, $most, $kind]) {
             $value = $fields[$field] ?? null;
-            if ($kind === 'projects') {
-                $value ??= [];
-                // Texts and nothing else before the shape is asked: an object the client sent is one of PHP's here, which no shape takes.
-                $texts = is_array($value) ? array_filter($value, is_string(...)) : null;
-                if ($texts !== $value || (new Schema(['type' => 'array', 'items' => UserAccess::PROJECT], 'a list of projects'))->check($texts) !== []) {
-                    $errors[] = self::error($field, 'validation.format', 'This field is a list of projects\' ids.');
-                    continue;
-                }
-                $taken[$field] = array_values($value);
-                continue;
+            if ($kind === 'value' && $value === null && array_key_exists($field, $fields)) {
+                // Sent, and null: as one sent empty, a value that was lost on the way.
+                $value = '';
             }
-            if ($value === null) {
-                $errors[] = self::error($field, 'validation.required', 'This field is required.');
-                continue;
+            $read = match ($kind) {
+                'projects' => self::projects($value, $fewest, $most),
+                'whole' => self::whole($value, $fewest, $most),
+                'boolean' => self::boolean($value),
+                default => self::text($value, $fewest, $most, $kind),
+            };
+            if (isset($read['code'])) {
+                $errors[] = self::error($field, $read['code'], $read['message']);
+            } else {
+                $taken[$field] = $read['value'];
             }
-            if (!is_string($value)) {
-                $errors[] = self::error($field, 'validation.type', 'This field is text.');
-                continue;
-            }
-            $length = (int) preg_match_all('/./su', $value);
-            if ($length < $fewest || $length > $most) {
-                $errors[] = self::error($field, $length < $fewest ? 'validation.required' : 'validation.too_long', $length < $fewest ? 'This field is required.' : 'This field is too long.');
-                continue;
-            }
-            if ($kind === 'line' && preg_match('/\p{Cc}/u', $value) === 1) {
-                $errors[] = self::error($field, 'validation.characters', 'This field holds a character it cannot hold.');
-                continue;
-            }
-            if ($kind === 'person') {
-                // An id's own shape is all that is checked: whether it is an account's is never said.
-                $value = trim($value);
-                if ((new Schema(UserRecognition::USER_ID, 'a user id'))->check($value) !== []) {
-                    $errors[] = self::error($field, $value === '' ? 'validation.required' : 'validation.format', $value === '' ? 'This field is required.' : 'This field is a user id.');
-                    continue;
-                }
-            }
-            $taken[$field] = $value;
         }
         foreach (array_keys($fields) as $field) {
             if (!is_string($field) || !isset($takes[$field])) {
@@ -158,6 +167,99 @@ final class AccountAnswers
             }
         }
         return [$taken, $errors];
+    }
+
+    /**
+     * Reads a field that is text, of the kind given: one missing, one that is no text, one too short or too long, a line holding a control character and a person's that is no user id don't fit.
+     *
+     * @return array{value: string|null}|array{code: string, message: string}
+     */
+    private static function text(#[\SensitiveParameter] mixed $value, int $fewest, int $most, string $kind): array
+    {
+        $required = ['code' => 'validation.required', 'message' => 'This field is required.'];
+        if ($value === null) {
+            return $kind === 'value' && $fewest === 0 ? ['value' => null] : $required;
+        }
+        if (!is_string($value)) {
+            return ['code' => 'validation.type', 'message' => 'This field is text.'];
+        }
+        if ($kind === 'digits') {
+            $value = (string) preg_replace('/[\p{Z}\s]+/u', '', $value);
+            return preg_match('/^[0-9]{' . $fewest . ',' . $most . '}\z/', $value) === 1 ? ['value' => $value] : ['code' => 'validation.format', 'message' => 'This field is ' . $most . ' digits.'];
+        }
+        if ($kind === 'value') {
+            $value = (string) preg_replace('/^[\p{Z}\s]+|[\p{Z}\s]+\z/u', '', $value);
+            if ($value === '') {
+                // Sent, and empty: a value that was lost on the way, never one that was left out.
+                return $required;
+            }
+        }
+        $length = (int) preg_match_all('/./su', $value);
+        if ($length < $fewest || $length > $most) {
+            return $length < $fewest ? $required : ['code' => 'validation.too_long', 'message' => 'This field is too long.'];
+        }
+        if ($kind === 'line' && preg_match('/\p{Cc}/u', $value) === 1) {
+            return ['code' => 'validation.characters', 'message' => 'This field holds a character it cannot hold.'];
+        }
+        if ($kind === 'person') {
+            // An id's own shape is all that is checked: whether it is an account's is never said.
+            $value = trim($value);
+            if ((new Schema(UserRecognition::USER_ID, 'a user id'))->check($value) !== []) {
+                return $value === '' ? $required : ['code' => 'validation.format', 'message' => 'This field is a user id.'];
+            }
+        }
+        return ['value' => $value];
+    }
+
+    /**
+     * Reads a field that is a list of projects' ids: one left out is an empty list, and one that isn't a list, that holds what is no project's id, or that names too few or too many doesn't fit.
+     *
+     * @return array{value: list<string>}|array{code: string, message: string}
+     */
+    private static function projects(mixed $value, int $fewest, int $most): array
+    {
+        $value ??= [];
+        // Texts and nothing else before the shape is asked: an object the client sent is one of PHP's here, which no shape takes.
+        $texts = is_array($value) ? array_filter($value, is_string(...)) : null;
+        if ($texts !== $value || (new Schema(['type' => 'array', 'items' => UserAccess::PROJECT], 'a list of projects'))->check($texts) !== []) {
+            return ['code' => 'validation.format', 'message' => 'This field is a list of projects\' ids.'];
+        }
+        return match (true) {
+            count($texts) < $fewest => ['code' => 'validation.required', 'message' => 'This field names one project at least.'],
+            count($texts) > $most => ['code' => 'validation.too_long', 'message' => 'This field names ' . $most . ' projects at most.'],
+            default => ['value' => array_values($texts)],
+        };
+    }
+
+    /**
+     * Reads a field that is a whole number: one missing, one that isn't a whole number and one out of its range don't fit. A form sends it as text, its digits.
+     *
+     * @return array{value: int}|array{code: string, message: string}
+     */
+    private static function whole(mixed $value, int $least, int $greatest): array
+    {
+        if (is_string($value) && preg_match('/^[0-9]{1,15}\z/', $value) === 1) {
+            $value = (int) $value;
+        }
+        return match (true) {
+            $value === null => ['code' => 'validation.required', 'message' => 'This field is required.'],
+            !is_int($value) => ['code' => 'validation.type', 'message' => 'This field is a whole number.'],
+            $value < $least || $value > $greatest => ['code' => 'validation.invalid_value', 'message' => 'This field is a whole number from ' . $least . '.'],
+            default => ['value' => $value],
+        };
+    }
+
+    /**
+     * Reads a field that is true or false: false when it is left out, and what is neither doesn't fit. A form sends it as text, as the door's own names take it.
+     *
+     * @return array{value: bool}|array{code: string, message: string}
+     */
+    private static function boolean(mixed $value): array
+    {
+        if (is_string($value) && in_array(strtolower($value), ['true', 'false'], true)) {
+            $value = strtolower($value) === 'true';
+        }
+        return is_bool($value ?? false) ? ['value' => $value ?? false] : ['code' => 'validation.type', 'message' => 'This field is true or false.'];
     }
 
     /**
@@ -263,9 +365,49 @@ final class AccountAnswers
     }
 
     /**
+     * Returns the answer of an operation about a person's agents: the list as it is then; or its refusal.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private static function agents(array $result, string $code, string $message): array
+    {
+        return isset($result['refused']) ? self::refused($result, 'This could not be done.') : self::said(200, $code, $message, $result);
+    }
+
+    /**
+     * Returns the answer to a connection code made, for a new agent or for one connected again: the only answer that holds it, with the list; or its refusal.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private static function agentCode(#[\SensitiveParameter] array $result): array
+    {
+        return isset($result['refused'])
+            ? self::refused($result, 'This could not be done.')
+            : self::said(201, 'account.agent_code', 'The connection code is in this answer, and nowhere else. It works once: give it to the program you connect.', $result);
+    }
+
+    /**
+     * Returns connectAgent's answer, to a program nobody is recognized behind: its number, then that its person has not answered yet, then its token, in the only answer that holds it; or its refusal.
+     *
+     * @param array<string, mixed> $result
+     * @return array<string, mixed>
+     */
+    private static function agentConnecting(#[\SensitiveParameter] array $result): array
+    {
+        return match (true) {
+            isset($result['refused']) => self::refused($result, 'This could not be done.'),
+            isset($result['token']) => self::said(200, 'account.agent_connected', 'You are connected. The token is in this answer, and nowhere else: keep it where you will find it again.', $result),
+            isset($result['request']) => self::said(202, 'account.agent_waiting', 'Tell the number to the person who gave you the code: they compare it with the one their panel shows, and confirm there. Then ask again, with the code and the value of request.', $result, retryAfter: $result['retry_after']),
+            default => self::said(202, 'account.agent_waiting', 'The person has not answered yet: ask again in a moment.', $result, retryAfter: $result['retry_after']),
+        };
+    }
+
+    /**
      * Returns the answer to a refusal of an operation: each code with its status and its sentence, the refusal's detail as the answer's data, and a wait as retry_after too.
      *
-     * @param array{refused: string, detail?: array<string, mixed>} $result
+     * @param array{refused: string, detail?: array<string, mixed>, wrong?: array<string, string>, field?: string} $result
      * @return array<string, mixed>
      */
     private static function refused(array $result, string $wrong, int $wrongStatus = 403, string $wrongCode = 'account.password_refused'): array
@@ -277,7 +419,7 @@ final class AccountAnswers
             'password_too_short' => [400, 'account.password_too_short', 'The password is too short.'],
             'password_too_long' => [400, 'account.password_too_long', 'The password is too long.'],
             'password_invalid' => [400, 'account.password_invalid', 'The password holds a character it cannot hold.'],
-            'name_invalid', 'contact_self' => [400, 'request.invalid_parameters', 'The fields are not valid.'],
+            'name_invalid', 'contact_self', 'agent_choices' => [400, 'request.invalid_parameters', 'The fields are not valid.'],
             'contacts_full' => [409, 'account.contacts_full', 'This account keeps as many people as it may: take one off first.'],
             'gone' => [401, 'access.not_recognized', 'This operation answers only someone signed in.'],
             'full' => [403, 'account.registration_full', 'No more accounts can be created here.'],
@@ -290,10 +432,20 @@ final class AccountAnswers
             'projects_changed' => [409, 'account.projects_changed', 'This account\'s projects are not the ones sent: nothing was deleted. Read them again first.'],
             'project_busy' => [409, 'account.project_busy', 'A project is in use: one of its files is held open. Nothing was deleted. Try again in a moment.'],
             'detach_failed' => [500, 'account.detach_failed', 'The account could not be taken out of a project, and is not deleted. It may already have left other projects.'],
+            'project_not_yours' => [403, 'account.project_not_yours', 'A project is not among the caller\'s projects.'],
+            'agents_full' => [409, 'account.agents_full', 'This account has as many agents as it may: disconnect one first.'],
+            'agent_unknown' => [404, 'account.agent_unknown', 'No agent of this account has this id.'],
+            'agent_request_changed' => [409, 'account.agent_request_changed', 'This is not the request that waits now: nothing was confirmed. Read the list again first.'],
+            'agent_refused' => [403, 'account.agent_refused', 'The person refused this request: stop here, and tell them.'],
+            'agent_code_miscopied' => [400, 'account.agent_code_miscopied', 'This was copied wrongly: read it again where you were given it, and send it whole.'],
+            // One answer whatever became of the code, so that it says nothing of one that exists.
+            'agent_code_spent' => [410, 'account.agent_code_spent', 'Nothing waits under this code: it was used, it ran out, or it never was. Tell the person who gave it to you, who can make another.'],
         };
         $errors = match ($result['refused']) {
             'name_invalid' => [self::error('display_name', 'validation.characters', 'A name holds 1 to 100 characters, and no control character.')],
             'contact_self' => [self::error('user_id', 'validation.self', 'Nobody is their own contact.')],
+            'agent_choices' => array_map(static fn (string $field, string $message): array => self::error($field, 'validation.invalid_value', $message), array_keys($result['wrong'] ?? []), $result['wrong'] ?? []),
+            'agent_code_miscopied' => [self::error($result['field'], 'validation.format', 'This field was copied wrongly.')],
             default => [],
         };
         // What did happen is said in words too, for whoever reads no data.

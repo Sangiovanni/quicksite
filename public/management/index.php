@@ -156,7 +156,7 @@ if ($callerId === null) {
     }
     sendUnauthorizedResponse(
         'Not signed in, or the session has ended.',
-        'Sign in at the account door, POST /management/account/signIn, then send its session cookie plus the header: Authorization: Bearer <token>',
+        'Sign in at the account door, POST /management/account/signIn, then send its session cookie plus the header: Authorization: Bearer <token>. An agent, a program that calls for a person, sends its own token in that header and no cookie: where that is what you sent, stop, and tell the person.',
         'auth.unauthorized',
         $earlyCommand
     );

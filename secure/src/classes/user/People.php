@@ -201,7 +201,7 @@ final class People
                 $errors[] = self::error('/ends_in', 'contract.ends_in_without_user');
             }
             $answer += ['agent' => null];
-            $errors = [...$errors, ...self::cookieErrors($answer['cookies'], $request->https), ...self::agentErrors($answer, $request->surface, $implementation instanceof UserAgentAccess)];
+            $errors = [...$errors, ...self::cookieErrors($answer['cookies'], $request->https), ...self::agentErrors($answer, $request, $implementation instanceof UserAgentAccess)];
         }
         self::refuse('identify', $errors);
         $this->keepCookies($request, $answer['cookies']);
@@ -987,26 +987,28 @@ final class People
     }
 
     /**
-     * Returns the errors of the agent identify()'s answer names, the answer's shape checked: with nobody, with a token, with a cookie to set or clear, for a request that isn't of the surface api, or from an implementation that doesn't keep UserAgentAccess. None when it names none.
+     * Returns the errors of the agent identify()'s answer names, the answer's shape checked: with nobody, with a token, with a cookie to set or clear, for a request that isn't of the surface api, or from an implementation that doesn't keep UserAgentAccess. When it names none: a person named for a bearer that begins as an agent's token does, by an implementation that keeps that part.
      *
      * An agent is a credential that counts for less than its person: with
      * nobody it has no person to stay under; a token is for a page, which no
      * agent is served; a cookie would make a session of it; and without the part
-     * that says what it may do, nothing would hold it.
+     * that says what it may do, nothing would hold it. Where agents are known,
+     * such a bearer is read first and alone, so a person named for it is an agent
+     * that was left out, and the program would be taken for them, whole.
      *
      * @param array{user_id: string|null, token: string|null, cookies: list<array{name: string, value: string, max_age: int}>, agent: array{id: string, name: string, budget: int|null}|null} $answer
      * @return list<array{field: string, code: string}>
      */
-    private static function agentErrors(#[\SensitiveParameter] array $answer, string $surface, bool $kept): array
+    private static function agentErrors(#[\SensitiveParameter] array $answer, #[\SensitiveParameter] UserRequest $request, bool $kept): array
     {
         if ($answer['agent'] === null) {
-            return [];
+            return $kept && $answer['user_id'] !== null && $request->surface === 'api' && $request->agentToken() !== null ? [self::error('/agent', 'contract.agent_left_out')] : [];
         }
         $wrong = [
             'contract.agent_without_user' => $answer['user_id'] === null,
             'contract.agent_with_token' => $answer['token'] !== null,
             'contract.agent_with_cookies' => $answer['cookies'] !== [],
-            'contract.agent_on_page' => $surface !== 'api',
+            'contract.agent_on_page' => $request->surface !== 'api',
             'contract.not_implemented' => !$kept,
         ];
         return array_map(static fn (string $code): array => self::error('/agent', $code), array_keys(array_filter($wrong)));

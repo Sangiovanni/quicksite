@@ -98,4 +98,34 @@ return [
     // refused, once it is answered; 0 for never. The deployer's session-sweep
     // tool removes them whatever this says.
     'sweep_one_in' => 10,
+    // Whether a person signed in may connect an agent, a program that calls
+    // for them with a token of its own, which never does more than they may
+    // and ends by itself. Off, none is offered, and those that exist are
+    // refused while it is.
+    'agent_tokens' => true,
+    // The most agents one person has that live or wait to be connected, from
+    // 1 to 50.
+    'agent_tokens_each' => 5,
+    // How long each step of a connection waits for the next one, in minutes,
+    // from 1 to 60: a connection code for its agent, a request for its person,
+    // one they confirmed for its agent to come back.
+    'agent_connect_minutes' => 10,
+    // The times a person may choose among, in minutes: an agent that asks
+    // nothing for that long is disconnected. A list of 1 to 6 integers, each
+    // from 5 to 43200. None counts for longer than session_idle_minutes: a
+    // longer one is cut to it.
+    'agent_idle_minutes' => [60, 120, 240, 480, 1440],
+    // The one of them chosen for a person who has kept no default of their
+    // own. One that is not in the list stops every request.
+    'agent_idle_minutes_chosen' => 240,
+    // The number of changes an agent may make in all, chosen for a person who
+    // has kept no default of their own; past agent_changes_most it is cut to
+    // it.
+    'agent_changes' => 100,
+    // The most changes a person may allow one agent, from 1. The write rate of
+    // their account (quota.php) counts each of them all the same.
+    'agent_changes_most' => 10000,
+    // How long an agent stays connected however much it is used, in days, from
+    // 1 to 366. Never longer than session_lifetime_hours: it is cut to it.
+    'agent_token_days' => 30,
 ];

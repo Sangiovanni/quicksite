@@ -100,7 +100,9 @@ quicksite/
 │   │                             #   session), memberships/ (who belongs to each project:
 │   │                             #   see below), contacts/ (each person's own list of the
 │   │                             #   people they work with, one file each, named by the
-│   │                             #   SHA-256 of their user id), sign-in-limits.json,
+│   │                             #   SHA-256 of their user id), agents/ (the programs each
+│   │                             #   person connected, one file each, named by the start of
+│   │                             #   the same), sign-in-limits.json,
 │   │                             #   registration-limits.json, lookup-limits.json,
 │   │                             #   setup-key.txt (while no account exists), trail-key.txt,
 │   │                             #   each changed under a .lock
@@ -161,7 +163,8 @@ quicksite/
 │   │                             #   installation rather than on one project — tools.php lists
 │   │                             #   them by their headers and runs one; log-prune.php and
 │   │                             #   cache-prune.php remove what the logs and caches no longer
-│   │                             #   need, session-sweep.php tidies the session stores,
+│   │                             #   need, session-sweep.php tidies the session stores and the
+│   │                             #   agents that ended,
 │   │                             #   template-previews.php builds the site templates' previews,
 │   │                             #   template-from-project.php writes a site template from a
 │   │                             #   project; README.md says how to run each
@@ -214,7 +217,7 @@ operator's own site.
 - **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
 - **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, who belongs to each project (*Who belongs to a project*, below), what each role grants and how much a person may keep on the disk — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, the agents each connected, who belongs to each project (*Who belongs to a project*, below), what each role grants and how much a person may keep on the disk — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
 - **`secure/management/config/`** holds the installation's own configuration — CORS, the upload and write limits, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants or how much disk a person may keep: those are the implementation of the user interface's. No request writes there. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
 - **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".

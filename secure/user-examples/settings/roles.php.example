@@ -12,7 +12,8 @@
  * <secure>/user/settings/roles.php, which git ignores: it returns only the
  * keys it changes, each with its whole list, and every other keeps its list
  * here. The roles are these six, in this order: the file adds none, removes
- * none and moves none. A key unknown, or a value that is no list of
+ * none and moves none. Two keys are no role: signed_in, and agents, what a
+ * person's agents may be given at all. A key unknown, or a value that is no list of
  * categories' names, in either file, stops every request, and PHP's error log
  * names the file and the key.
  *
@@ -27,6 +28,22 @@ return [
     // project and that a person must be given. Creating a project, importing
     // one included. An empty list gives them to nobody.
     'signed_in' => ['projects.create'],
+
+    // What an agent, a program that calls for a person, may be given at all,
+    // which is no role either. Its person gives it one of the roles below the
+    // owner's: in each of its projects it may do what that role grants, what
+    // stands here and what its person may do there, never more. A category
+    // missing here is no agent's, one the engine gains later included.
+    // Left out as shipped: the keys (api.keys, oauth.manage), and so an export
+    // or a build that carries them; who belongs to a project and its settings;
+    // giving a project away and deleting it; its history; and making one.
+    'agents' => [
+        'documentation', 'projects.list',
+        'content.read', 'config.read', 'content.write', 'translation.write',
+        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'style.write', 'build', 'resolver.manage', 'api.manage',
+        'project.data',
+    ],
 
     // The roles, the lowest first. Each lists all it grants: none takes
     // another's list.

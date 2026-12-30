@@ -5,7 +5,7 @@
  * lists it by the three lines below.
  *
  * @qs-tool   session-sweep
- * @qs-line   Remove the sessions the installation already refuses, its sites' visitor sessions and its previews' passes past their time
+ * @qs-line   Remove the sessions the installation already refuses, the agents that ended long ago, its sites' visitor sessions and its previews' passes past their time
  * @qs-usage  [--dry-run] [--quiet]
  *
  *   php secure/tools/session-sweep.php              sweep now
@@ -22,7 +22,7 @@
  * here is "you can run PHP on this box", enforced by living outside the web
  * root and refusing to run under a web SAPI.
  *
- * THREE STORES, each swept by its own rule:
+ * FOUR STORES, each swept by its own rule:
  *
  *   1. The sessions of the people who sign in to the panel, kept by the
  *      shipped example of the user interface (<secure>/data/user-examples/sessions/).
@@ -37,13 +37,22 @@
  *      (<secure>/user/implementation.php), its sessions are its own: nothing of
  *      it is read or touched here.
  *
- *   2. The session files of the visitors of the sites previewed here, kept by
+ *   2. The agents people connected to their accounts, programs that call for
+ *      them, kept by the same example (<secure>/data/user-examples/agents/,
+ *      one file a person): one that ended is kept thirty days, so that its
+ *      person can read how it ended, then leaves its file; so do those of an
+ *      account that is gone. One that lives, or waits to be connected, stays.
+ *      The pass also writes down each end that nobody had seen, with its line in
+ *      the security trail; its count is of those that left alone.
+ *      The example runs this pass beside the first.
+ *
+ *   3. The session files of the visitors of the sites previewed here, kept by
  *      the OAuth state store (<secure>/tmp/visitor-sessions/, oauthStateStore.php):
  *      a file not written for QS_OAUTH_STORE_KEEP_SECONDS goes. PHP's own
  *      collector does the same on servers that run it; many run none in a
  *      folder that is not PHP's own.
  *
- *   3. The passes to the previews, where the installation declares its hosts
+ *   4. The passes to the previews, where the installation declares its hosts
  *      (<secure>/tmp/preview-passes/, previewPass.php): a pass past its end, a
  *      ticket past its minute, and what a stopped request left half written.
  *      The engine also does it by itself, for one ticket spent in
@@ -74,9 +83,10 @@ if (in_array('--help', $argvList, true) || in_array('-h', $argvList, true)) {
        . "  php " . basename(__FILE__) . " --dry-run    report only, delete nothing\n"
        . "  php " . basename(__FILE__) . " --quiet      exit code only\n\n"
        . "Removes the panel sessions the shipped example of the user interface\n"
-       . "already refuses, the session files of previewed sites' visitors that\n"
-       . "were not written for thirty days, and the passes to the previews past\n"
-       . "their time. Leaves everything else alone.\n"
+       . "already refuses, the agents of its people that ended more than thirty\n"
+       . "days ago, the session files of previewed sites' visitors that were not\n"
+       . "written for thirty days, and the passes to the previews past their time.\n"
+       . "Leaves everything else alone.\n"
        . "Run it as the account PHP runs as, never as root.\n";
     exit(0);
 }
@@ -92,10 +102,10 @@ $failed = false;
 
 $say('QuickSite session sweep' . ($dryRun ? ' (dry run)' : ''));
 
-// 1. The panel's sessions: the shipped example's, unless the deployer runs an implementation of their own.
+// 1 and 2. The panel's sessions and people's agents: the shipped example's, unless the deployer runs an implementation of their own.
 if (file_exists(SECURE_FOLDER_PATH . '/user/implementation.php') || is_link(SECURE_FOLDER_PATH . '/user/implementation.php')) {
     $say('  panel      this installation runs its own implementation of the user interface');
-    $say('             (<secure>/user/implementation.php): its sessions are its own, nothing was read');
+    $say('             (<secure>/user/implementation.php): its sessions and its agents are its own, nothing was read');
 } else {
     try {
         require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
@@ -109,6 +119,10 @@ if (file_exists(SECURE_FOLDER_PATH . '/user/implementation.php') || is_link(SECU
         $say(sprintf('  panel      %d session file%s in <secure>/data/user-examples/sessions', $held, $held === 1 ? '' : 's'));
         $say(sprintf('             %s %d%s (past a limit, of an account gone, or of a generation passed)',
             $verb, $removed, $dryRun && $removed >= \QuickSite\UserExamples\Sessions::SWEEP_MOST ? ' or more' : ''));
+        $held = $example->agentFiles();
+        $left = $example->sweepAgents($dryRun);
+        $say(sprintf('  agents     %d file%s in <secure>/data/user-examples/agents, one a person', $held, $held === 1 ? '' : 's'));
+        $say(sprintf('             %s %d agent%s (ended more than %d days ago, or of an account gone)', $verb, $left, $left === 1 ? '' : 's', intdiv(\QuickSite\UserExamples\AgentTokens::ENDED_KEPT, 86400)));
     } catch (Throwable $fault) {
         // The example says in PHP's error log which file stopped it; its message may name a path.
         $failed = true;
@@ -116,7 +130,7 @@ if (file_exists(SECURE_FOLDER_PATH . '/user/implementation.php') || is_link(SECU
     }
 }
 
-// 2. The visitors' session files of the sites previewed here.
+// 3. The visitors' session files of the sites previewed here.
 require_once SECURE_FOLDER_PATH . '/src/functions/oauthStateStore.php';
 $folder = SECURE_FOLDER_PATH . '/' . QS_OAUTH_STORE_FOLDER;
 if (!is_dir($folder)) {
@@ -143,7 +157,7 @@ if (!is_dir($folder)) {
     }
 }
 
-// 3. The passes to the previews, where the installation declares its hosts; without, there is no folder.
+// 4. The passes to the previews, where the installation declares its hosts; without, there is no folder.
 require_once SECURE_FOLDER_PATH . '/src/functions/previewPass.php';
 if (!is_dir(SECURE_FOLDER_PATH . '/' . QS_PASS_FOLDER)) {
     $say('  previews   no pass: <secure>/' . QS_PASS_FOLDER . ' does not exist');

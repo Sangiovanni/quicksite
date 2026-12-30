@@ -33,6 +33,16 @@ final class Files
     /** How long a lock is waited for, in seconds: past it the call stops, so a lock left held never hangs a request for good. */
     private const LOCK_WAIT = 10;
 
+    /**
+     * How long a rename Windows refuses is tried again, in seconds: there, a file somebody reads at that very moment can't be replaced, and one being replaced can't be opened.
+     *
+     * Each lasts a few milliseconds at most. Elsewhere neither happens, and what is refused once is refused for good.
+     */
+    private const REPLACE_WAIT = 1;
+
+    /** How many times more a file that is there and that Windows doesn't open is read, a short wait before each, before it can't be read. */
+    private const READ_AGAIN = 10;
+
     /** The secure folder, from which name() spells a path; none until an implementation is built. */
     private static ?string $secure = null;
 
@@ -64,6 +74,8 @@ final class Files
      * missing, the same rule applied up to a folder that can be searched. A
      * folder that can't be searched, or something that is no folder on the
      * way, can't tell: what can't be seen is never taken for what isn't there.
+     * Nor is a file that Windows doesn't see while it is being replaced: one
+     * that opens is there.
      *
      * @throws RuntimeException when whether it is there can't be told
      */
@@ -71,6 +83,11 @@ final class Files
     {
         clearstatcache();
         if (file_exists($path) || is_link($path)) {
+            return true;
+        }
+        // Windows may say that a file isn't there at the instant another takes its place, and open it all the same.
+        if (PHP_OS_FAMILY === 'Windows' && ($opened = @fopen($path, 'rb')) !== false) {
+            fclose($opened);
             return true;
         }
         $folder = dirname($path);
@@ -108,6 +125,8 @@ final class Files
     /**
      * Returns the value a JSON file holds, once it fits a shape, or null when the file is surely absent; a file that can't be read, isn't JSON or doesn't fit stops the call.
      *
+     * A file removed between the look and the reading is absent too.
+     *
      * An object is read as a PHP array by its members' names, so an empty
      * object and an empty list read alike: a shape that takes either says so.
      *
@@ -119,6 +138,17 @@ final class Files
             return null;
         }
         $text = @file_get_contents($file);
+        for ($again = PHP_OS_FAMILY === 'Windows' ? self::READ_AGAIN : 0; $text === false && $again > 0; $again--) {
+            // The wait comes before the look: by then a file that was being replaced is back, and one that isn't there was removed.
+            usleep(1000);
+            if (!self::present($file)) {
+                return null;
+            }
+            $text = @file_get_contents($file);
+        }
+        if ($text === false && !self::present($file)) {
+            return null;
+        }
         if ($text === false) {
             self::stop(self::name($file) . ' can\'t be read.' . self::REPAIR);
         }
@@ -169,13 +199,18 @@ final class Files
             @unlink($temporary);
             self::stop(self::name($file) . ' could not be written whole.');
         }
-        // On Windows a rename can't replace a file another process holds open for a moment (a reader, a scan): once more.
-        if (!@rename($temporary, $file)) {
-            usleep(50000);
-            if (!@rename($temporary, $file)) {
-                @unlink($temporary);
-                self::stop(self::name($file) . ' could not be replaced.' . self::REPAIR);
+        // Windows refuses the rename while another process holds the file open (a reader, a scan): tried again, unless the file is one that may not be written.
+        $until = hrtime(true) + self::REPLACE_WAIT * 1_000_000_000;
+        while (!($replaced = @rename($temporary, $file)) && PHP_OS_FAMILY === 'Windows' && hrtime(true) < $until) {
+            clearstatcache(true, $file);
+            if (file_exists($file) && !is_writable($file)) {
+                break;
             }
+            usleep(random_int(100, 1500));
+        }
+        if (!$replaced) {
+            @unlink($temporary);
+            self::stop(self::name($file) . ' could not be replaced.' . self::REPAIR);
         }
     }
 

@@ -54,6 +54,11 @@ namespace QuickSite;
  * usual 401. That is said from what was sent alone, so it tells nothing of a
  * token that exists; and identify() is asked first, and answers nobody for it.
  * A token of another shape loses that word and nothing else.
+ *
+ * An implementation that keeps this part, whatever the shape of its own agents'
+ * tokens, reads a bearer that begins with the mark before any other credential
+ * of the request, and alone: whether it lives, has ended or never was, a session's cookie sent beside it names nobody, and is neither
+ * renewed nor cleared.
  */
 interface UserAgentAccess
 {

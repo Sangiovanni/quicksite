@@ -151,6 +151,14 @@
 # deliberately NO public/index.php and no FallbackResource at the root: the web
 # root is FREE, so your own hand-made site can live there and QuickSite never
 # squats the domain root.
+#
+# ⚠ AN APACHE THAT READS NO .htaccess FILE (AllowOverride None) needs the rules of
+# each of the four in a <Directory> block of its folder. One line there is easily
+# left out: with a FastCGI PHP (PHP-FPM, mod_fcgid) Apache keeps Authorization to
+# itself, and this line, of /management/ and of /admin/api/, hands it to PHP.
+# Without it nobody is recognized there, neither the panel's own calls nor an
+# agent's, a program that calls for a person:
+#   SetEnvIf Authorization .+ HTTP_AUTHORIZATION=$0
 # =============================================================================
 
 # ---- the install's own hostname — the authoring surface ---------------------

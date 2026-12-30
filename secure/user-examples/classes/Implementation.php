@@ -10,6 +10,7 @@ namespace QuickSite\UserExamples;
 use Closure;
 use QuickSite\UserAccess;
 use QuickSite\UserAccounts;
+use QuickSite\UserAgentAccess;
 use QuickSite\UserCapabilities;
 use QuickSite\UserMemberships;
 use QuickSite\UserPreferences;
@@ -19,21 +20,23 @@ use QuickSite\UserStars;
 use QuickSite\UserStorage;
 
 /**
- * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the memberships, the stars, the preferences and the storage by handing each question to the part that answers it, and decides nothing itself.
+ * The implementation an installation runs as shipped: it keeps the three required interfaces, the account door's, the agents', the memberships, the stars, the preferences and the storage by handing each question to the part that answers it, and decides nothing itself.
  *
  * Three parts, each a class a deployer's entry can build alone:
  * AccountsAndSessions (what is offered, who calls, the display names, the
- * operations at the account door), RolesAndMemberships (which commands a
- * person may run, their projects, who belongs to each, the one they selected,
- * their stars and their preferences) and Storage (whether a write may add
- * bytes, and a person's figure).
+ * operations at the account door, the agents a person connected),
+ * RolesAndMemberships (which commands a person may run, or an agent of a role,
+ * their projects, who belongs to each, the one they selected, their stars and
+ * their preferences) and Storage (whether a write may add bytes, and a
+ * person's figure).
  *
  * Where a part needs another, or the installation, it is given a function
  * for it here and nothing else crosses: both write their events in the
  * installation's journal; accounts and sessions asks roles and memberships what
  * a person owns and whether a roster that names them is in use, and has it
  * delete those projects with their account and take the person out of every
- * other; roles and memberships asks accounts and
+ * other; it asks it too which projects are a person's, to choose an agent's
+ * among them; roles and memberships asks accounts and
  * sessions whether a user id is an account's, to keep one there while a project
  * is made its own, and what the accounts' names are, and has the engine say a
  * project's name, whether a person may delete it here, and delete projects; accounts and sessions tells the engine of
@@ -41,7 +44,7 @@ use QuickSite\UserStorage;
  * for the figure its settings give, roles and memberships who owns a project and
  * which ones a person owns, and the engine what each takes on the disk.
  */
-final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences, UserMemberships, UserStorage
+final class Implementation implements UserCapabilities, UserRecognition, UserAccess, UserAccounts, UserStars, UserPreferences, UserMemberships, UserStorage, UserAgentAccess
 {
     private readonly AccountsAndSessions $accounts;
 
@@ -102,6 +105,12 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
                 require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
                 \qs_person_gone($userId);
             },
+            projects: fn (string $userId): array => $this->roles->projects($userId)['projects'],
+            agentsKept: static function (): bool {
+                require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
+                // Asked of the implementation this installation runs, which may be an entry of a deployer's that hands everything on to this one.
+                return (\QuickSite\Caller::current()?->people ?? \qs_people())->keepsAgentAccess();
+            },
         );
         $this->storage = new Storage(
             limit: fn (): int => $this->accounts->storageBytes(),
@@ -149,6 +158,24 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     public function allowed(string $userId, ?string $project, array $commands): array
     {
         return $this->roles->allowed($userId, $project, $commands);
+    }
+
+    public function agentAllowed(string $userId, string $agent, ?string $project, array $commands): array
+    {
+        $given = $this->accounts->agentGiven($userId, $agent);
+        return $given === null || ($project !== null && !in_array($project, $given['projects'], true))
+            ? []
+            : $this->roles->agentAllowed($given['role'], $project !== null, $commands);
+    }
+
+    public function agentProjects(string $userId, string $agent): array
+    {
+        return $this->accounts->agentGiven($userId, $agent)['projects'] ?? [];
+    }
+
+    public function disconnectAgent(string $userId, string $agent): void
+    {
+        $this->accounts->disconnectAgent($userId, $agent);
     }
 
     public function projectCreated(string $project, string $userId): void
@@ -230,5 +257,21 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
     public function sessionCount(): int
     {
         return $this->accounts->sessionCount();
+    }
+
+    /**
+     * Takes out of their files the agents that ended long ago, or whose account is gone, and returns how many went, or would go when $dryRun is true: asked by the same tool.
+     */
+    public function sweepAgents(bool $dryRun = false): int
+    {
+        return $this->accounts->sweepAgents($dryRun);
+    }
+
+    /**
+     * Returns how many people have a file of agents.
+     */
+    public function agentFiles(): int
+    {
+        return $this->accounts->agentFiles();
     }
 }

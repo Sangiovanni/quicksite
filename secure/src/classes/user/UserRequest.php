@@ -51,4 +51,17 @@ final class UserRequest
             }
         }
     }
+
+    /**
+     * Returns the bearer the request sent when it begins as an agent's token does (UserAgentAccess::AGENT_TOKEN_MARK), whole or not, or null.
+     *
+     * What follows the scheme is taken whole: a space inside a token is a wrong
+     * copy of it, and not another credential.
+     */
+    public function agentToken(): ?string
+    {
+        $sent = trim($this->headers['authorization'] ?? '');
+        $bearer = preg_match('/^Bearer\s+/i', $sent, $scheme) === 1 ? substr($sent, strlen($scheme[0])) : '';
+        return str_starts_with($bearer, UserAgentAccess::AGENT_TOKEN_MARK) ? $bearer : null;
+    }
 }

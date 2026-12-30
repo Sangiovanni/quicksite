@@ -1,7 +1,8 @@
 <?php
 /**
  * The example's roles: the six there are, in order, and the categories of
- * commands each grants, as the shipped file and the deployer's give them.
+ * commands each grants, as the shipped file and the deployer's give them; and
+ * what an agent may be given at all.
  */
 
 declare(strict_types=1);
@@ -15,8 +16,11 @@ use RuntimeException;
  * The roles a person may hold in a project, and what each grants: the six and their order are fixed here; the categories each grants are read from the shipped file, each list replaced by the deployer's file's when it gives one, both files checked whole.
  *
  * Each file returns an array of lists of categories' names, by key: the
- * roles, and signed_in, which is no role but everyone signed in, for what
- * concerns no project. The shipped file gives every key; the deployer's, when
+ * roles; signed_in, which is no role but everyone signed in, for what
+ * concerns no project; and agents, which is none either, but what an agent, a
+ * program that calls for a person, may be given at all: a role grants it the
+ * categories of its own list that are in that one too. The shipped file gives
+ * every key; the deployer's, when
  * it is there, any of them. The owner's role is always given every category,
  * '*', and no other key may be. A key unknown, or another value, in either
  * file, stops the call, and PHP's error log names the file and the key, never
@@ -40,11 +44,14 @@ final class Roles
     /** The key of what everyone signed in may run that concerns no project: it is no role. */
     public const SIGNED_IN = 'signed_in';
 
+    /** The key of what an agent may be given at all, whatever its role: it is no role. A category missing from it is no agent's, one the engine gains later included. */
+    public const AGENTS = 'agents';
+
     /** What the owner's role is given in place of a list: every category, one added later included. */
     public const EVERY_CATEGORY = '*';
 
     /**
-     * @param array<string, list<string>|string> $lists what each key is given: signed_in, then the roles, the lowest first
+     * @param array<string, list<string>|string> $lists what each key is given: signed_in and agents, then the roles, the lowest first
      */
     private function __construct(private readonly array $lists)
     {
@@ -59,7 +66,7 @@ final class Roles
     public static function read(string $shippedFile, ?string $deployerFile): self
     {
         $given = self::checked($shippedFile);
-        foreach ([self::SIGNED_IN, ...self::NAMES] as $key) {
+        foreach ([self::SIGNED_IN, self::AGENTS, ...self::NAMES] as $key) {
             if (!array_key_exists($key, $given)) {
                 Files::stop('the roles file ' . Files::name($shippedFile) . ' is wrong: it gives nothing to the key ' . $key . '.');
             }
@@ -68,7 +75,7 @@ final class Roles
             $given = self::checked($deployerFile) + $given;
         }
         $lists = [];
-        foreach ([self::SIGNED_IN, ...self::NAMES] as $key) {
+        foreach ([self::SIGNED_IN, self::AGENTS, ...self::NAMES] as $key) {
             $lists[$key] = $given[$key];
         }
         return new self($lists);
@@ -95,7 +102,15 @@ final class Roles
     }
 
     /**
-     * Returns what each key is given: signed_in, then the roles, the lowest first, each with its categories, or EVERY_CATEGORY.
+     * Tells whether an agent may be given a category at all: what its role grants besides is no agent's.
+     */
+    public function agents(string $category): bool
+    {
+        return in_array($category, $this->lists[self::AGENTS], true);
+    }
+
+    /**
+     * Returns what each key is given: signed_in and agents, then the roles, the lowest first, each with its categories, or EVERY_CATEGORY.
      *
      * @return array<string, list<string>|string>
      */
@@ -174,8 +189,8 @@ final class Roles
             Files::stop('the roles file ' . Files::name($file) . ' is wrong: it returns ' . get_debug_type($given) . ', not an array of lists of categories, by role.');
         }
         foreach ($given as $key => $value) {
-            if ($key !== self::SIGNED_IN && self::rank((string) $key) === 0) {
-                Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . Files::quote($key) . ' is none of the roles, ' . implode(', ', self::NAMES) . ', nor ' . self::SIGNED_IN . '.');
+            if ($key !== self::SIGNED_IN && $key !== self::AGENTS && self::rank((string) $key) === 0) {
+                Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . Files::quote($key) . ' is none of the roles, ' . implode(', ', self::NAMES) . ', nor ' . self::SIGNED_IN . ' nor ' . self::AGENTS . '.');
             }
             if ($key === self::OWNER && $value !== self::EVERY_CATEGORY) {
                 Files::stop('the roles file ' . Files::name($file) . ' is wrong: the key ' . $key . ' must be \'' . self::EVERY_CATEGORY . '\', every category.');

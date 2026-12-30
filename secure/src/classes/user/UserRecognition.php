@@ -40,7 +40,7 @@ interface UserRecognition
     ];
 
     /**
-     * A token, what a page's script sends back as Authorization: Bearer, or null: at most 8000 of the characters a bearer token holds, letters, digits and - . _ ~ + /, then any number of =.
+     * A token, what a page's script sends back as Authorization: Bearer, or null. From an implementation that knows agents (UserAgentAccess) it never begins with AGENT_TOKEN_MARK. It is at most 8000 of the characters a bearer token holds, letters, digits and - . _ ~ + /, then any number of =.
      *
      * The limit is what a request's header line carries, a default nginx or
      * Apache taking 8 KB of one: the engine's own transport's, no guess at an
@@ -144,7 +144,9 @@ interface UserRecognition
      * for them with, and which may do less than they may: user_id is then that
      * person's, and ends_in the credential's own. It is said in this answer and
      * nowhere else, so that the two never part: an agent the engine isn't told
-     * of is its person, whole. With one, any of these is a wrong answer:
+     * of is its person, whole. So an implementation that hands the request on to
+     * another hands it on as it came, and the answer back as it is, agent with
+     * it, never written again from the members it knows. With one, any of these is a wrong answer:
      *
      *   - nobody in user_id;
      *   - a token: it is what a page's script sends back, and no page is served
@@ -153,6 +155,10 @@ interface UserRecognition
      *     session;
      *   - a request on the surface page: an agent is named on api alone;
      *   - an implementation that doesn't keep UserAgentAccess.
+     *
+     * And from one that keeps it, so is a person with no agent for a request on
+     * api whose bearer begins with AGENT_TOKEN_MARK: such a bearer is read first
+     * and alone, so an agent was left out of the answer.
      *
      * For that caller the engine then asks UserAgentAccess beside UserAccess
      * and keeps the lower of the two answers, refuses whatever is the person's

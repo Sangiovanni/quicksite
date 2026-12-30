@@ -657,7 +657,7 @@ Setup item 14 writes it when you give it your names, and `none` there removes it
 Nor are the two files that settle accounts and roles: with none, the shipped
 settings apply. Write one to change something, with only the keys you change:
 
-- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits, the search for somebody by their name, how much one person may keep on the disk; setup items 5, 7 and 10 write it too.
+- `secure/user/settings/accounts.php` — sessions, registration, sign-in limits, the search for somebody by their name, the programs a person may let call for them, how much one person may keep on the disk; setup items 5, 7 and 10 write it too.
 - `secure/user/settings/roles.php` — what a role may run, by category of commands: each role you name there, with its whole list. `secure/user-examples/settings/roles.php.example` lists what each role grants as shipped, and says how to change it.
 
 ## Keeping QuickSite up to date
@@ -784,7 +784,7 @@ GET /management/help              # full docs for every command, plus the live c
 GET /management/help/addRoute     # docs for one command
 ```
 
-One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed, and each request is checked for what its caller may run **in the target project**: as shipped, what their role there grants.
+One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed. A program you let call for you, an AI assistant for instance, needs neither: it has a token of its own, which counts for less than you do and which you can end at any moment. Each request is checked for what its caller may run **in the target project**: as shipped, what their role there grants.
 
 Full reference — endpoint shape, response envelope, command catalogue, auth, internals: **[docs/COMMAND_API.md](docs/COMMAND_API.md)**.
 

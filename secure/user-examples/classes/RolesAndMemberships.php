@@ -171,6 +171,25 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
+     * Returns which of the commands named an agent of a role may run for its person: in a project, those of the categories the role grants that an agent may be given at all; with none, those of the categories an agent may be given, whatever its role, which says nothing outside a project.
+     *
+     * What the person may do is not looked at: the engine asks it beside this
+     * one, and keeps the lower.
+     *
+     * @param array<string, string> $commands each command's name, with its category's name
+     * @return list<string>
+     * @throws RuntimeException when a roles file is wrong or can't be read
+     */
+    public function agentAllowed(string $role, bool $inProject, array $commands): array
+    {
+        $roles = $this->roles();
+        return array_map(strval(...), array_keys(array_filter(
+            $commands,
+            static fn (string $category): bool => $roles->agents($category) && (!$inProject || $roles->grants($role, $category))
+        )));
+    }
+
+    /**
      * Answers a member command: who belongs to a project, what changes it, and what a person does about their own memberships (MembershipAnswers). Joining a project by an invitation, declining one and leaving are written in the installation's journal.
      *
      * @param array<string, mixed> $fields

@@ -1,7 +1,8 @@
 <?php
 /**
- * The example's first part: what it offers a request, who calls, the display
- * names of the accounts it knows, and what it answers at the account door.
+ * The example's first part: what it offers a request, who calls, themselves or
+ * by an agent of theirs, the display names of the accounts it knows, and what
+ * it answers at the account door.
  */
 
 declare(strict_types=1);
@@ -27,18 +28,26 @@ use RuntimeException;
  * door (AccountAnswers says what each answers); each does its work in the
  * method of its name below, which answers its result or a refusal,
  * `{"refused": "<code>"}` with a `detail` when the code has one, never an
- * exception.
+ * exception. Connecting an agent and what follows are operations too, whose
+ * work is AgentOperations'.
  *
  * A page and a preview (surface page) are a navigation, recognized by the
  * cookie alone; a request to the API (surface api) is someone only when
  * Authorization: Bearer holds the session's token as well, which a page of
  * another site can neither read nor send.
  *
+ * An agent, a program a person connected (AgentTokens), is recognized on the
+ * API by its own token alone: a bearer that begins as one does is read before
+ * the cookie, and decides by itself. Whether it lives, has ended or never was,
+ * the cookie sent beside it is not read, and is neither renewed nor cleared.
+ *
  * What it tells the rest of an installation goes through the functions it
  * is built with, each doing nothing by default: the journal's line of an
  * account's event, the projects a person owns and what deletes them with
- * their account, what a deleted account leaves behind here and elsewhere, and
- * what runs once an answer is out. A test builds it on throwaway
+ * their account, the ones they belong to, what a deleted account leaves behind
+ * here and elsewhere, and what runs once an answer is out. Built without the
+ * one that says which projects are a person's, it knows no agents: it offers
+ * none, and recognizes none. A test builds it on throwaway
  * folders with a clock of its own.
  */
 final class AccountsAndSessions implements UserCapabilities, UserRecognition, UserAccounts
@@ -63,6 +72,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly Contacts $contacts;
 
+    private readonly AgentTokens $agentTokens;
+
     private readonly Closure $clock;
 
     private readonly Closure $die;
@@ -83,8 +94,15 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly Closure $afterAnswer;
 
+    private readonly ?Closure $projects;
+
+    private readonly Closure $agentsKept;
+
     /** The settings, read once per request. */
     private ?array $settings = null;
+
+    /** The work of the operations about agents, made on the first of them. */
+    private ?AgentOperations $agents = null;
 
     /**
      * @param string|null $secure the secure folder: the installation's by default
@@ -101,6 +119,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(Closure): void)|null $afterAnswer runs a piece of work once the request's answer is out, or never when the server can't
      * @param (Closure(string, list<string>, Closure): array{outcome: string, project: string|null, deleted: list<array<string, mixed>>, aside?: list<array<string, mixed>>})|null $deleteOwned deletes all the projects a person owns, while they are the ones named, then runs the piece of work given, with whether every one went (RolesAndMemberships::deleteOwned()): by default it deletes none
      * @param (Closure(string): (string|null))|null $inUse makes ready, before the accounts' lock is taken, what taking a person out of every project will ask, and returns the first project of theirs that is in use, or null: null by default
+     * @param (Closure(string): list<string>)|null $projects the ids of the projects that are a person's now, among which they choose an agent's: without it nobody connects an agent, and a token is nobody's
+     * @param (Closure(): bool)|null $agentsKept tells whether the implementation that runs keeps UserAgentAccess: an entry that hands everything on to this one, and was written before agents, may lose the word that names one, and would take it for its person. Where it doesn't, none is offered and a token is nobody's. False by default: whoever builds this part says so
      */
     public function __construct(
         ?string $secure = null,
@@ -117,6 +137,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ?Closure $afterAnswer = null,
         ?Closure $deleteOwned = null,
         ?Closure $inUse = null,
+        ?Closure $projects = null,
+        ?Closure $agentsKept = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
@@ -128,6 +150,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->setupKey = new SetupKey($this->folder);
         $this->clock = $clock ?? time(...);
         $this->contacts = new Contacts($this->folder, $this->clock);
+        $this->agentTokens = new AgentTokens($this->folder, $this->clock, $this->settings(...), $this->standing(...), $this->agentEnded(...));
         $this->die = $die ?? static fn (int $sides): int => random_int(1, $sides);
         $this->pause = $pause ?? static function (int $seconds): void {
             sleep($seconds);
@@ -141,6 +164,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->gone = $gone ?? static function (string $userId): void {
         };
         $this->afterAnswer = $afterAnswer ?? self::onceAnswered(...);
+        $this->projects = $projects;
+        $this->agentsKept = $agentsKept ?? static fn (): bool => false;
     }
 
     public function contract(): int
@@ -168,6 +193,9 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         if ($any) {
             array_push($operations, 'listSessions', 'listContacts', 'addContact', 'removeContact');
         }
+        if ($any && $this->agentsOffered()) {
+            array_push($operations, 'listAgentTokens', 'createAgentToken', 'connectAgent', 'confirmAgent', 'refuseAgent', 'revokeAgentToken', 'reconnectAgentToken', 'setAgentBudget', 'setAgentDefaults');
+        }
         return [
             'operations' => $operations,
             // While no account exists the first one waits: the first run takes it, whatever the settings say.
@@ -181,6 +209,13 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     public function identify(#[\SensitiveParameter] UserRequest $request): array
     {
         $nobody = ['user_id' => null, 'token' => null, 'ends_in' => null, 'cookies' => []];
+        // An agent's token decides alone, whatever it is worth: a cookie beside it is somebody's own session, which a
+        // program that calls for them neither uses, nor keeps alive, nor ends. A page is recognized by the cookie alone.
+        $token = $request->surface === 'api' ? $request->agentToken() : null;
+        if ($token !== null) {
+            $known = $this->projects !== null && ($this->agentsKept)() ? $this->agentTokens->recognize($token, $request) : null;
+            return $known === null ? $nobody : $known + $nobody;
+        }
         $cookie = Sessions::cookieName($request->https);
         $id = $request->cookies[$cookie] ?? null;
         if ($id === null) {
@@ -301,7 +336,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     }
 
     /**
-     * Signs a person out everywhere: their account's generation raised, which ends every session of theirs at its next request, then this session removed and its cookie cleared.
+     * Signs a person out everywhere: their account's generation raised, which ends every session and every agent of theirs at its next request, then this session removed and its cookie cleared.
      *
      * @return list<array{name: string, value: string, max_age: int}> the cookie cleared
      */
@@ -316,6 +351,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             }
             return [null, null];
         });
+        $this->agentsEnded($userId);
         $this->signedOut($userId, true);
         return $this->endSession($request);
     }
@@ -479,7 +515,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * password; then the new one's rules, so a new password refused was no
      * guess. The new hash is written, and the generation raised, only while
      * the account still holds the hash just checked. Every other session of
-     * the account ends at its next request.
+     * the account, and every agent of theirs, ends at its next request.
      *
      * @return array<string, mixed>
      */
@@ -523,6 +559,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             return ['refused' => 'refused'];
         }
         ($this->trail)('account.password_changed', ['other_sessions_ended' => true], $userId);
+        $this->agentsEnded($userId);
         $cookie = Sessions::cookieName($request->https);
         try {
             $moved = $this->sessions->keep($request->cookies[$cookie] ?? '', $userId, $passed, $passed + 1);
@@ -741,7 +778,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * once more, for what was written about them between the two, or is being
      * written by a change that found the account just before it went: from the
      * account's end on, a change finds nobody under its id. Then their own
-     * list of contacts goes, and their line in everybody else's; a file that
+     * list of contacts goes, and their line in everybody else's, and the file
+     * of their agents, whose tokens stand for nobody already; a file that
      * can't be written then is said in PHP's error log, and the account is
      * deleted all the same. So is what the installation keeps of the person
      * elsewhere, told that they are gone.
@@ -765,6 +803,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             $late = ['memberships' => 0, 'invitations' => 0];
         }
         $this->contacts->forget($userId);
+        $this->agentTokens->forget($userId);
         ($this->gone)($userId);
         ($this->trail)('account.deleted', [
             'memberships_removed' => $forgotten['memberships'] + $late['memberships'],
@@ -865,6 +904,55 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     public function removeContact(string $userId, string $contactId): array
     {
         return $this->contacts->remove($userId, $contactId);
+    }
+
+    /**
+     * Returns the operations about a person's agents, on this part's store and journal.
+     */
+    public function agents(): AgentOperations
+    {
+        return $this->agents ??= new AgentOperations($this->agentTokens, $this->projects ?? static fn (string $userId): array => [], $this->trail, $this->clock);
+    }
+
+    /**
+     * Returns what one of a person's agents was given, its role and its projects, or null when its token does not live: as things are now, whatever this request read before.
+     *
+     * @return array{role: string, projects: list<string>}|null
+     * @throws RuntimeException when a file can't be read
+     */
+    public function agentGiven(string $userId, string $agent): ?array
+    {
+        return $this->projects === null ? null : $this->agentTokens->given($userId, $agent);
+    }
+
+    /**
+     * Ends an agent, at its own request, and writes it in the journal; one that has ended already changes nothing.
+     *
+     * @throws RuntimeException when its file can't be read or written, or the lock taken
+     */
+    public function disconnectAgent(string $userId, string $agent): void
+    {
+        if ($this->agentTokens->end($userId, $agent, 'itself')) {
+            ($this->trail)('agent.changed', ['action' => 'ended_itself', 'agent' => $agent], $userId);
+        }
+    }
+
+    /**
+     * Takes out of their files the agents that ended more than thirty days ago, and those of an account that is gone; returns how many went, or would go when $dryRun is true.
+     *
+     * @throws RuntimeException when the folder can't be read, or a file can't be written or removed
+     */
+    public function sweepAgents(bool $dryRun = false): int
+    {
+        return $this->agentTokens->sweep($dryRun);
+    }
+
+    /**
+     * Returns how many people have a file of agents here.
+     */
+    public function agentFiles(): int
+    {
+        return $this->agentTokens->count();
     }
 
     /**
@@ -1031,7 +1119,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     }
 
     /**
-     * Runs the sweep on one sign-in in `sweep_one_in`, once its answer is out: it can neither delay nor change the sign-in that drew it.
+     * Runs the sweeps, the sessions' and the agents', on one sign-in in `sweep_one_in`, once its answer is out: they can neither delay nor change the sign-in that drew them.
      */
     private function maybeSweep(): void
     {
@@ -1040,10 +1128,12 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             return;
         }
         ($this->afterAnswer)(function (): void {
-            try {
-                $this->sweep();
-            } catch (\Throwable) {
-                // Said in PHP's error log by Files: the next pass tries again.
+            foreach ([$this->sweep(...), $this->sweepAgents(...)] as $sweep) {
+                try {
+                    $sweep();
+                } catch (\Throwable) {
+                    // Said in PHP's error log by Files: the next pass tries again.
+                }
             }
         });
     }
@@ -1088,7 +1178,49 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     }
 
     /**
-     * @return array<string, bool|int|string|null>
+     * Tells whether a person may connect an agent here: the setting is on, this part was told which projects are a person's, and the implementation that runs says what agents may do.
+     */
+    private function agentsOffered(): bool
+    {
+        return $this->projects !== null && $this->settings()['agent_tokens'] && ($this->agentsKept)();
+    }
+
+    /**
+     * Writes in the journal an end of an agent that nobody asked for, the first time it is seen: a time that passed, a step of its connection that ran out, or its account's generation. With its own time, since the line has that of whichever request saw it, which may be somebody else's.
+     */
+    private function agentEnded(string $userId, string $agent, string $by, int $at): void
+    {
+        ($this->trail)('agent.changed', ['action' => 'ended_' . $by, 'agent' => $agent, 'ended_at' => gmdate('Y-m-d\TH:i:s\Z', $at)], $userId);
+    }
+
+    /**
+     * Writes that a person's agents ended with their account's generation, which has ended them already: a file that can't be written is said in PHP's error log, and stops nothing.
+     */
+    private function agentsEnded(string $userId): void
+    {
+        try {
+            $this->agentTokens->settle($userId);
+        } catch (RuntimeException) {
+            // Said in PHP's error log by Files: the list will say it at its next reading.
+        }
+    }
+
+    /**
+     * Returns an account's generation and whether it is active, or null when no account has the id: from what the request read already, or with $now true from the accounts read again.
+     *
+     * @return array{generation: int, active: bool}|null
+     */
+    private function standing(string $userId, bool $now): ?array
+    {
+        if ($now) {
+            $this->accounts->fresh();
+        }
+        $account = $this->accounts->find($userId);
+        return $account === null ? null : ['generation' => $account['generation'], 'active' => $account['status'] === 'active'];
+    }
+
+    /**
+     * @return array<string, bool|int|string|list<int>|null>
      */
     private function settings(): array
     {
