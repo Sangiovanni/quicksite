@@ -75,7 +75,8 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     $toPrune = qs_backup_prune_plan($backupsDir, $maxBackups);
 
     // The storage question, before anything is written: what the backup copies, less
-    // the older backups it removes. The sizes are only worth a walk while it is asked.
+    // the older backups it removes. The shipped user interface keeps storage figures
+    // even without a ceiling, so it always asks for these sizes.
     if (qs_storage_kept()) {
         $freed = 0;
         foreach ($toPrune as $old) {

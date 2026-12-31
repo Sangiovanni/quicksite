@@ -590,7 +590,7 @@ window.QuickSiteUtils = (function() {
             if (options.action) content.appendChild(error);
             const cancelBtn = QSDom.el('button', {
                 type: 'button',
-                class: 'admin-btn admin-modal-dialog__cancel',
+                class: 'admin-btn admin-btn--outline admin-modal-dialog__cancel',
                 text: options.otherText || options.cancelText || tCommon('cancel')
             });
             const confirmBtn = QSDom.el('button', {

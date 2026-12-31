@@ -18343,3 +18343,27 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: a second's wait alone (seen to confirm another request, one click later). A new request above every agent as it comes (their rows go down, and the click a second later was seen to confirm it, or to end the agent above the one meant; the header's mark says already that somebody asks). *Refuse* and *Confirm* changing places once somebody else came with the code, so that the strong button is first (a click meant to refuse confirmed). A list that is not drawn again while the pointer is on it, with a line that says that something changed (one more thing to understand, and the change it hides may be the request the person waits for). A question after each *Disconnect* (asked every time, it is answered without being read; what is ended by mistake is connected again with all it had).
 
 **Source**: the 1.0.0 line; four outside readings of the page, 2026-12-30. After *A person connects a program by a handshake, and never holds its token* (above). Code: `public/admin/assets/js/pages/agent-access.js` (`place()`, `_renderPlace()`, `fillDialog()`, `settle()`, `guard()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) (*Agent access*).
+
+---
+
+### An id that is shown is the id an edit takes (locked 2026-12-30)
+
+**Decision**: Each `_nodeId` that `getStructure` gives, with `showIds`, with `summary` or for one part, is the id the editing commands take for that very node. A component's root and the nodes inside `slots`, which no id reaches, carry none. The console's picker of a node offers the same ids and no other. An id is given when it is asked for and never kept with its node: one saved with it would name another node after the next insertion.
+
+**Reasoning**: An id is read to be handed back. `getStructure` numbered a component's root `0`, while an edit of `0` in a component reaches the root's first child: whoever read an id and used it changed another node than the one they had chosen, without a word. An AI assistant works that way, since it is told to read the ids before each edit.
+
+**Alternatives considered**: Making the edits count from the root as the display did: every call already written for a component would reach another node. An empty id on the root: it reads as one that can be sent. Keeping the paths of the nodes in `slots`: no editing command takes one.
+
+**Source**: the 1.0.0 line, 2026-12-30. Code: `secure/src/classes/NodeNavigator.php` (`addNodeIds()`, `getSummary()`, `withoutNodeIds()`), `public/admin/api/index.php` (`structure-nodes`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*Which node an id names*).
+
+---
+
+### History keeps the small fields of a large request (locked 2026-12-30)
+
+**Decision**: In the command log, a body that weighs over 20,000 bytes as JSON is kept shortened, whatever the command: each field of more than 2,000 bytes becomes its size, its first 500 characters and a note, and the shorter ones stay whole. The body is shortened last, once the secrets and the addresses were looked for in all of it.
+
+**Reasoning**: A page written whole filled the log with a copy of itself, for a line whose use is to say who changed what, and when. The page's name, the language and the node are short fields: they stay, wherever they stand in the body. Cut first, a body could keep the half of a secret that no rule would know any more.
+
+**Alternatives considered**: The first bytes of the whole body: the page's name is lost whenever it comes after the page. A list of the commands to shorten: a new command that takes a large field would be missing from it.
+
+**Source**: the 1.0.0 line, 2026-12-30. Code: `secure/src/functions/LoggingManagement.php` (`sanitizeLogBody()`). Behaviour: [COMMAND_API.md](COMMAND_API.md) (*What is recorded, and what is stripped*).

@@ -22,10 +22,7 @@ function qs_sitemap_config_path(string $projectPath): string {
 function qs_sitemap_config_load(string $projectPath): array {
     $default = ['excludedRoutes' => [], 'customUrls' => []];
     $path = qs_sitemap_config_path($projectPath);
-    if (!is_file($path)) {
-        return $default;
-    }
-    $data = json_decode((string)@file_get_contents($path), true);
+    $data = json_decode((string) qs_project_json_read($path), true);
     return is_array($data) ? array_merge($default, $data) : $default;
 }
 

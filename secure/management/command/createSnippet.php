@@ -23,6 +23,7 @@
  */
 
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
+require_once SECURE_FOLDER_PATH . '/src/classes/NodeNavigator.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/SnippetManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/PathManagement.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
@@ -83,6 +84,7 @@ function __command_createSnippet(array $params = [], array $urlParams = []): Api
     if (!is_array($structure)) {
         return qs_type_refusal('structure', 'object');
     }
+    $structure = NodeNavigator::withoutNodeIds($structure); // an id getStructure gave with a node is not kept with it
     
     // Where the snippet is saved: the marker project's folder, or the caller's own
     // personal library. Any other value is refused rather than read as 'project': a

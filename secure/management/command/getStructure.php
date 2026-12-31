@@ -260,10 +260,8 @@ function __command_getStructure(array $params = [], array $urlParams = []): ApiR
             ]);
     }
 
-    // Handle showIds - add _nodeId to all nodes
-    if ($showIds) {
-        $structure = NodeNavigator::addNodeIds($structure);
-    }
+    // showIds gives each node its id. Without it none is given: one that a file kept is a position of another day.
+    $structure = $showIds ? NodeNavigator::addNodeIds($structure) : NodeNavigator::withoutNodeIds($structure);
 
     // Success
     return ApiResponse::create(200, 'operation.success')

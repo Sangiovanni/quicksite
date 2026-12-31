@@ -109,8 +109,13 @@ of the project and no size counts; a later write takes away what has been there 
 over an hour. Windows refuses to rename over a file somebody is reading: it is tried
 again for a second, then the file is written where it stands, and PHP's error log
 says so. A shorter text needs the old one shortened first: where Windows refuses that
-too, nothing is written, and the command answers that it could not save. Two commands that change a project at the same moment are made one after the
-other (§6.2).
+too, nothing is written, and the command answers that it could not save. Windows can
+also say, for the instant of a rename, that the file is not there. The readers of the
+storage registry and of the sitemap's settings therefore open it without asking first
+(`qs_project_json_read()`), and try again for a moment while it is there and does not
+open, or while `.writing/` says that a write is under way in the project; a file that is
+absent with no write under way costs no wait. Two commands that change a project at the
+same moment are made one after the other (§6.2).
 
 What a read makes in a project never replaces an edit. The empty registry of the APIs
 or of the layouts, made where there is none, is made only while there is none; the
@@ -2294,7 +2299,9 @@ Then:
 14. Compile the 404 page, then every route, via `JsonToPhpCompiler`. Param
     segments are written as `__name` folders, because a filesystem cannot hold
     the `:` that `routes.php` uses. The compiler and the renderer are two
-    implementations of one contract — see §4.2.
+    implementations of one contract — see §4.2. Which pages show the menu and the
+    footer is read once for the whole build (`RouteLayoutManager`, which keeps what
+    it read for the request and reads the file again after a save).
 15. Write `README.txt` with deployment instructions, and `nginx_routes.conf`
     describing **this site** for servers that do not read `.htaccess`.
 16. Compose `build_manifest.json`, which names nothing of the installation

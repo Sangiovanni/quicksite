@@ -527,6 +527,8 @@ The rate axes count in windows that open at the account's first counted upload o
 
 Sizes come from each project's last measurement, kept for five minutes and read so that growth always counts: the project a write lands in is measured afresh as the ceiling is checked (with no ceiling, nothing is measured before the write), and a command that adds or frees a copy's worth of bytes — every write the ceiling is checked for but an upload and a small edit, and `deleteBackup`, `deleteBuild`, `clearExports` and `deleteAsset` — has its project measured again as its request ends. So a **deletion** of a backup, an export, a build or an asset frees its bytes at once. An upload and a small edit add what they wrote to the measurement kept, so a series of uploads measures the project once, and what an edit takes off counts at the next measurement; the first change made once the five minutes are over has its project measured again. A figure that is old therefore reads high, which makes the quota briefly stricter than reality and never looser. Re-measuring on the spot is what the dashboard's refresh control does (`GET /admin/api/space-usage?refresh=1`). A project one folder of which the server cannot read has no measurement, and neither have personal snippets it cannot read: the report gives `null` for their sizes (a project's row says `unread: true`), the ceiling is checked against the last size known, and PHP's error log names the folder.
 
+The size `listProjects` gives of each project is that same measurement, the one the dashboard shows. For a project that has none less than five minutes old, the command counts the files itself.
+
 ### Small files
 
 Each kind of small file has a size cap, checked on the bytes a command is about to write. A page’s size includes the indentation in the stored JSON. The capped kinds are `page` (a page's structure), `structure` (the menu, the footer, a component, the consent layer), `stylesheet`, `translation` (one language's file), `routes`, `snippet` (a project's or a personal one) and `settings` (every other project file a command writes — `config.php`, aliases, page events, layouts, the registries). A write that would take a file over its cap and make it larger is refused and **nothing is written**; a file already over a cap that was lowered after it was written may still shrink or keep its size, so its author can always bring it back under. The stylesheet's cap never exceeds what the CSS parser reads back. Files the engine derives from another — a page's PHP wrapper, a generated script, the sitemap — and uploaded assets have no cap: their source is capped, or the storage ceiling bounds them. Nothing caps how many pages, components or snippets an account makes: the file caps and the storage ceiling already bound them.
@@ -636,6 +638,14 @@ A standalone build outside the original installation can use an explicit `buildE
 an anonymous server-callable HTTPS GET endpoint serving the same help response. The live view and builds under
 the original installation root use the in-process source.
 
+## Which node an id names
+
+A command that edits one node takes its id: its position, counted from zero at each level. `0.2` is the third child of the first node. Read the ids just before an edit, since an insertion, a move or a deletion shifts those that follow. `getStructure` writes each one as `_nodeId`, the same with `showIds`, with `summary` and in the part it answers when it is given an id.
+
+- **In a page, the menu or the footer,** `0` is the first node at the top.
+- **In a component,** `0` is the first child of its one root. No id reaches the root, so it carries none.
+- **In the `slots` of a placed component,** no node carries an id: none of these commands reaches it.
+
 ## Repeating a part of a page
 
 Use `editStructure` to put `repeat` on a page tag. The tag and its children are rendered once per entry in the supplied list or map. The route resolver exposes the collection. `from` takes `resolved:NAME` (also `resolved:r0/NAME` for the first source, `resolved:r1/NAME` for the second) or the value of an enclosing alias, `row:ALIAS.value`. A slash separates literal path names. Use `~1` for a slash and `~0` for a tilde. A dot in a path name stays a dot. `as` names the row and must differ from each enclosing alias. With `key`, the tag is drawn for that one literal key when present.
@@ -659,7 +669,7 @@ An unknown exposed name produces a warning in the `editStructure` and `build` an
 
 `repeat_address`, `repeat_choice`, `repeat_class`, `repeat_component_target`, `repeat_cycle`, `repeat_declaration`, `repeat_default`, `repeat_depth`, `repeat_element`, `repeat_enum`, `repeat_generated`, `repeat_hidden`, `repeat_id`, `repeat_literal`, `repeat_missing`, `repeat_name`, `repeat_options`, `repeat_placement`, `repeat_reference`, `repeat_root`, `repeat_scope`, `repeat_source`, `repeat_state`, `repeat_tag`, `repeat_unused`.
 
-The node identifiers in structure commands are those of the authored template. Changes that need a full editor preview return `reloadPreview` in place of a usable `html` fragment.
+The node identifiers in structure commands are those of the authored template (*Which node an id names*). Changes that need a full editor preview return `reloadPreview` in place of a usable `html` fragment.
 
 ### What an entry holds
 
@@ -1112,6 +1122,12 @@ never stored.** Sanitization is deny-by-default and command-independent:
   take, the name with it, and anything typed in its path, where a note may have been
   put by mistake.
   The other fields it takes, the ids and the roles among them, are recorded as sent.
+- A number too large for PHP to hold is recorded as `[number out of range]`.
+- Last, once every rule above has read the whole body, one that still weighs over
+  20,000 bytes as JSON is shortened: a field of more than 2,000 bytes becomes its
+  size (`bytes`), its first 500 characters (`preview`) and a `_note`. The shorter
+  fields stay whole, however many there are, so the entry still says which page or
+  which language was written.
 
 Because the rule keys on the *shape of the body* rather than on a list of known
 commands, every command carrying a credential is protected, whatever its name.

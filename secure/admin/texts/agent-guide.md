@@ -97,7 +97,7 @@ Read this guide again: `GET {address}account/guide`, with your token. It always 
 
 ## Traps
 
-- **A node's id is its position** (`0.2.1`). Each insertion, move and deletion shifts others. Read `getStructure` with `showIds` before each, and delete from the last to the first.
+- **A node's id is its position** (`0.2.1`). Each insertion, move and deletion shifts others. Read `getStructure` with `showIds` before each, and delete from the last to the first. A component's ids begin inside its root: `0` is the root's first child, and the root has no id.
 - **`deleteNode` also removes the words nothing else uses,** unless you send `"keepTranslationKeys": true`.
 - **`editStructure` keeps no copy.** Read the tree, and keep it, before you replace it.
 - **A tree's key with no word shows `{translation missing: …}`** to the visitor. So does a sentence written in `textKey`: a fixed text begins with `__RAW__`.

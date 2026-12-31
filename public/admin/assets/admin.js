@@ -970,7 +970,10 @@ const QuickSiteAdmin = {
                     // Plain text inputs/textareas stay as strings to avoid type coercion bugs
                     if (input?.hasAttribute('data-json-editor') || input?.tagName === 'SELECT') {
                         try {
-                            data[key] = JSON.parse(value);
+                            const parsed = JSON.parse(value);
+                            // A node's id reads as a number and is none: 0.10 would be sent as 0.1, and
+                            // 0.0 as 0. A number that does not write the same text again stays the text.
+                            data[key] = typeof parsed === 'number' && String(parsed) !== value ? value : parsed;
                         } catch {
                             data[key] = value;
                         }

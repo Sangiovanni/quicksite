@@ -54,10 +54,7 @@ function getStorageRegistryPath(): string {
 /** Load the registry. Always returns `['items' => array]`. */
 function loadStorageRegistry(): array {
     $path = getStorageRegistryPath();
-    if (!file_exists($path)) {
-        return ['items' => []];
-    }
-    $raw = @file_get_contents($path);
+    $raw = qs_project_json_read($path);
     if ($raw === false || $raw === '') {
         return ['items' => []];
     }

@@ -16,7 +16,7 @@
 require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
-require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // getDirectorySize
+require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_kept, getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
@@ -150,8 +150,8 @@ function getProjectInfo(string $projectPath, string $projectName): array {
         }, $langFiles);
     }
     
-    // Get folder size (approximate)
-    $info['size_bytes'] = getDirectorySize($projectPath, QS_PROJECT_WRITE_SIDECARS);
+    // Share the dashboard's fresh total, including growth since the measurement.
+    $info['size_bytes'] = qs_space_kept($projectName)['total'] ?? getDirectorySize($projectPath, QS_PROJECT_WRITE_SIDECARS);
     $info['size_human'] = qs_format_size($info['size_bytes']);
     
     // Get modification time

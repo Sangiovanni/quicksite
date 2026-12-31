@@ -236,6 +236,45 @@ function qs_writing_folder_leave(string $folder): void
 }
 
 /**
+ * Read the bytes of a project's JSON file, false when it is absent.
+ *
+ * On Windows, while a file is replaced, its name can lead nowhere for some milliseconds:
+ * nobody finds it, nor opens it. So it is opened without a look first, and tried again,
+ * a millisecond apart, while it is there and does not open, ten times, or while it is
+ * not there and a write is under way in its project (QS_WRITING_FOLDER stands). A request
+ * waits a tenth of a second at most for files that are absent after all, however many it
+ * looks for; with no write under way one costs no wait.
+ */
+function qs_project_json_read(string $path): string|false
+{
+    if (PHP_OS_FAMILY !== 'Windows') {
+        return is_file($path) ? @file_get_contents($path) : false;
+    }
+
+    static $left = 100_000_000; // nanoseconds
+    $bytes = @file_get_contents($path);
+    $start = hrtime(true);
+    $waited = 0;
+    for ($busy = 10; $bytes === false;) {
+        clearstatcache();
+        if (is_file($path)) {
+            if ($busy-- === 0) {
+                break;
+            }
+        } elseif (!is_dir((string) qs_writing_folder($path)) || $waited >= $left) {
+            // The write may have ended between the two looks: the file is then there.
+            $bytes = @file_get_contents($path);
+            $left -= $bytes === false ? $waited : 0;
+            return $bytes;
+        }
+        usleep(1000);
+        $bytes = @file_get_contents($path);
+        $waited = hrtime(true) - $start;
+    }
+    return $bytes;
+}
+
+/**
  * Encode $data as JSON and write it whole to $path, refusing to write at all when the
  * encode fails: THE one place in the tree that pairs json_encode with a project's file.
  *

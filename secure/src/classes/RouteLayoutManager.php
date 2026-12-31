@@ -26,6 +26,9 @@ class RouteLayoutManager {
     /** @var string Path to route-layout.json config */
     private string $configPath;
     
+    /** @var array<string, array> Layouts read in this request, shared by managers of the same project. */
+    private static array $layouts = [];
+
     /** @var array Default layout when no entry exists */
     private array $defaultLayout = ['menu' => true, 'footer' => true];
     
@@ -79,6 +82,10 @@ class RouteLayoutManager {
      * @return array
      */
     public function load(): array {
+        if (isset(self::$layouts[$this->configPath])) {
+            return self::$layouts[$this->configPath];
+        }
+
         if (!file_exists($this->configPath)) {
             return [
                 'version' => '1.0',
@@ -101,7 +108,7 @@ class RouteLayoutManager {
             $data['routes'] = [];
         }
         
-        return $data;
+        return self::$layouts[$this->configPath] = $data;
     }
     
     /**
@@ -122,7 +129,12 @@ class RouteLayoutManager {
             return false;
         }
         
-        return qs_json_write($this->configPath, $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        if (!qs_json_write($this->configPath, $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) {
+            return false;
+        }
+        // Read back the saved JSON on demand, including an empty routes object as an array.
+        unset(self::$layouts[$this->configPath]);
+        return true;
     }
     
     /**

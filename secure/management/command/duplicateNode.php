@@ -333,7 +333,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
         foreach ($children as $child) {
             $cloned = json_decode(json_encode($child), true);
             if (is_array($cloned)) {
-                removeNodeIdFields($cloned);
+                $cloned = NodeNavigator::withoutNodeIds($cloned);
                 $keyMappings = [];
                 $processed = processNodeTranslationKeys($cloned, $keyPrefix, $existingKeys, $keyMappings, $pairs);
                 $clonedChildren[] = $processed;
@@ -403,7 +403,7 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
     $clonedNode = json_decode(json_encode($sourceNode), true);
     
     // Remove _nodeId fields if present
-    removeNodeIdFields($clonedNode);
+    $clonedNode = NodeNavigator::withoutNodeIds($clonedNode);
     
     // Determine key prefix based on structure type
     if (($type === 'page' || $type === 'component') && $name) {
@@ -500,20 +500,6 @@ function __command_duplicateNode(array $params = [], array $urlParams = []): Api
             'reloadPreview' => $reloadPreview,
             'html' => $renderedHtml
         ]);
-}
-
-/**
- * Recursively remove _nodeId fields from a node structure
- */
-function removeNodeIdFields(array &$node): void {
-    unset($node['_nodeId']);
-    if (isset($node['children']) && is_array($node['children'])) {
-        foreach ($node['children'] as &$child) {
-            if (is_array($child)) {
-                removeNodeIdFields($child);
-            }
-        }
-    }
 }
 
 // Execute via HTTP

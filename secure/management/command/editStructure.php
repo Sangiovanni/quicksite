@@ -414,7 +414,7 @@ if ($nodeId !== null) {
     }
 
     // Encode and write
-    $json_content = json_encode($structure, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json_content = json_encode(NodeNavigator::withoutNodeIds($structure), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json_content === false) {
         ApiResponse::create(500, 'server.internal_error')
             ->withMessage("Failed to encode structure to JSON")
@@ -476,7 +476,7 @@ if ($unsafeStructureParam !== null) {
 }
 
 // Encode structure to JSON
-$json_content = json_encode($structure, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$json_content = json_encode(NodeNavigator::withoutNodeIds($structure), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if ($json_content === false) {
     ApiResponse::create(500, 'server.internal_error')
         ->withMessage("Failed to encode structure to JSON")

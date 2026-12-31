@@ -18,67 +18,88 @@ require_once __DIR__ . '/TagRegistry.php';
 class NodeNavigator {
     
     /**
-     * Add _nodeId to every node in the structure
+     * Add _nodeId to each addressable node in the structure
      * 
      * @param mixed $structure The structure (array or object)
      * @param string $prefix Current node ID prefix
-     * @return mixed Structure with _nodeId added to each node
+     * @return mixed Structure with _nodeId added to each addressable node
      */
     public static function addNodeIds($structure, string $prefix = ''): mixed {
         // Handle array of root nodes
         if (is_array($structure) && !self::isAssociativeArray($structure)) {
             $result = [];
             foreach ($structure as $index => $node) {
-                $nodeId = $prefix === '' ? (string)$index : "$prefix.$index";
+                $nodeId = self::childId($prefix, $index);
                 $result[] = self::addNodeIdToNode($node, $nodeId);
             }
             return $result;
         }
         
-        // Single root node
-        return self::addNodeIdToNode($structure, $prefix === '' ? '0' : $prefix);
+        // A component root holds the first list. A subtree already has its own path.
+        return self::addNodeIdToNode($structure, $prefix);
     }
     
     /**
+     * A structure without the _nodeId of its nodes, those of slots included. An id is a position at the
+     * moment it was read: one kept with its node is wrong once another node is put before it.
+     *
+     * @param mixed $structure A structure, a list of nodes or one node
+     */
+    public static function withoutNodeIds(mixed $structure): mixed {
+        if (!is_array($structure)) {
+            return $structure;
+        }
+        if (array_is_list($structure)) {
+            return array_map(self::withoutNodeIds(...), $structure);
+        }
+        unset($structure['_nodeId']);
+        if (is_array($structure['children'] ?? null)) {
+            $structure['children'] = array_map(self::withoutNodeIds(...), $structure['children']);
+        }
+        if (is_array($structure['slots'] ?? null)) {
+            $structure['slots'] = array_map(self::withoutNodeIds(...), $structure['slots']);
+        }
+        return $structure;
+    }
+
+    private static function nodeLabel(?string $nodeId): array {
+        return $nodeId === null || $nodeId === '' ? [] : ['_nodeId' => $nodeId];
+    }
+
+    private static function childId(?string $parent, int|string $index): ?string {
+        // A slot and everything below it are outside the numeric edit paths.
+        if ($parent === null) {
+            return null;
+        }
+        return $parent === '' ? (string)$index : "$parent.$index";
+    }
+
+    /**
      * Add _nodeId to a single node and its children
      */
-    private static function addNodeIdToNode($node, string $nodeId): mixed {
+    private static function addNodeIdToNode($node, ?string $nodeId): mixed {
         if (!is_array($node)) {
             return $node;
         }
         
-        // Add nodeId to this node
-        $result = ['_nodeId' => $nodeId];
+        $result = self::nodeLabel($nodeId);
         
         foreach ($node as $key => $value) {
             if ($key === 'children' && is_array($value)) {
                 // Process children array
                 $result['children'] = [];
                 foreach ($value as $childIndex => $child) {
-                    $childNodeId = "$nodeId.$childIndex";
+                    $childNodeId = self::childId($nodeId, $childIndex);
                     $result['children'][] = self::addNodeIdToNode($child, $childNodeId);
                 }
             } elseif ($key === 'slots' && is_array($value)) {
-                // Process component slots - each slot can have children
                 $result['slots'] = [];
-                foreach ($value as $slotName => $slotContent) {
-                    if (is_array($slotContent)) {
-                        // Slot content is typically an array of nodes
-                        if (!self::isAssociativeArray($slotContent)) {
-                            $result['slots'][$slotName] = [];
-                            foreach ($slotContent as $slotIndex => $slotNode) {
-                                $slotNodeId = "$nodeId.slots.$slotName.$slotIndex";
-                                $result['slots'][$slotName][] = self::addNodeIdToNode($slotNode, $slotNodeId);
-                            }
-                        } else {
-                            // Single node in slot
-                            $result['slots'][$slotName] = self::addNodeIdToNode($slotContent, "$nodeId.slots.$slotName");
-                        }
-                    } else {
-                        $result['slots'][$slotName] = $slotContent;
-                    }
+                foreach ($value as $slotName => $content) {
+                    $result['slots'][$slotName] = is_array($content) && array_is_list($content)
+                        ? array_map(fn($child) => self::addNodeIdToNode($child, null), $content)
+                        : self::addNodeIdToNode($content, null);
                 }
-            } else {
+            } elseif ($key !== '_nodeId') {
                 $result[$key] = $value;
             }
         }
@@ -567,28 +588,26 @@ class NodeNavigator {
         return self::summarizeNode($structure, '', 0, $maxDepth);
     }
     
-    private static function summarizeNode($node, string $nodeId, int $depth, int $maxDepth): array {
+    private static function summarizeNode($node, ?string $nodeId, int $depth, int $maxDepth): array {
         if ($depth > $maxDepth) {
-            return ['_truncated' => true, '_nodeId' => $nodeId];
+            return ['_truncated' => true] + self::nodeLabel($nodeId);
         }
         
         // Handle array of root nodes
         if (is_array($node) && !self::isAssociativeArray($node)) {
             $result = [];
             foreach ($node as $index => $child) {
-                $childId = $nodeId === '' ? (string)$index : "$nodeId.$index";
+                $childId = self::childId($nodeId, $index);
                 $result[] = self::summarizeNode($child, $childId, $depth, $maxDepth);
             }
             return $result;
         }
         
         if (!is_array($node)) {
-            return ['_nodeId' => $nodeId, '_type' => 'text'];
+            return self::nodeLabel($nodeId) + ['_type' => 'text'];
         }
         
-        $summary = [
-            '_nodeId' => $nodeId ?: '0'
-        ];
+        $summary = self::nodeLabel($nodeId);
         
         // Identify node type
         if (isset($node['tag'])) {
@@ -610,25 +629,22 @@ class NodeNavigator {
         // Process children
         if (isset($node['children']) && is_array($node['children'])) {
             $summary['children'] = [];
-            $currentId = $nodeId ?: '0';
             foreach ($node['children'] as $childIndex => $child) {
-                $summary['children'][] = self::summarizeNode($child, "$currentId.$childIndex", $depth + 1, $maxDepth);
+                $summary['children'][] = self::summarizeNode($child, self::childId($nodeId, $childIndex), $depth + 1, $maxDepth);
             }
         }
         
         // Process slots
         if (isset($node['slots']) && is_array($node['slots'])) {
             $summary['slots'] = [];
-            $currentId = $nodeId ?: '0';
             foreach ($node['slots'] as $slotName => $slotContent) {
-                $slotId = "$currentId.slots.$slotName";
                 if (is_array($slotContent) && !self::isAssociativeArray($slotContent)) {
                     $summary['slots'][$slotName] = [];
-                    foreach ($slotContent as $slotIndex => $slotNode) {
-                        $summary['slots'][$slotName][] = self::summarizeNode($slotNode, "$slotId.$slotIndex", $depth + 1, $maxDepth);
+                    foreach ($slotContent as $slotNode) {
+                        $summary['slots'][$slotName][] = self::summarizeNode($slotNode, null, $depth + 1, $maxDepth);
                     }
                 } else {
-                    $summary['slots'][$slotName] = self::summarizeNode($slotContent, $slotId, $depth + 1, $maxDepth);
+                    $summary['slots'][$slotName] = self::summarizeNode($slotContent, null, $depth + 1, $maxDepth);
                 }
             }
         }

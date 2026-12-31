@@ -325,7 +325,7 @@ function qs_log_reduce_address_parameters(string $command, array $values): array
  * warning. The per-command cases below only RESHAPE bulky bodies; the command's
  * addresses are then cut to what the log keeps of one, its own secret
  * parameters replaced whole, a member command's note with them, and the
- * universal redaction runs last, so no case can bypass it — including any case
+ * universal redaction runs before any general preview, so no case can bypass it — including any case
  * added later.
  */
 function sanitizeLogBody(string $command, array $body): ?array {
@@ -353,8 +353,35 @@ function sanitizeLogBody(string $command, array $body): ?array {
             break;
     }
 
-    // The gate every body passes through, whatever the command.
-    return qs_log_redact_secrets(qs_log_reduce_parameters($command, $body));
+    // Cut only after the whole value has passed every gate, including nested keys.
+    $body = qs_log_redact_secrets(qs_log_reduce_parameters($command, $body));
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+    $json = json_encode($body, $flags);
+    if ($json === false && json_last_error() === JSON_ERROR_INF_OR_NAN) {
+        // A JSON exponent can overflow PHP's float range. Keep the rest of the log entry.
+        array_walk_recursive($body, static function (&$value): void {
+            if (is_float($value) && !is_finite($value)) {
+                $value = '[number out of range]';
+            }
+        });
+        $json = json_encode($body, $flags);
+    }
+    if ($json === false || strlen($json) <= 20000) {
+        return $body;
+    }
+
+    // Keep the command's short fields (the page, language, node, action) beside the preview.
+    foreach ($body as $key => $value) {
+        $text = is_string($value) ? $value : json_encode($value, $flags);
+        if (strlen($text) > 2000) {
+            $body[$key] = [
+                'bytes' => strlen($text),
+                'preview' => mb_substr($text, 0, 500, 'UTF-8'),
+                '_note' => 'Full value truncated (> 2000 bytes)'
+            ];
+        }
+    }
+    return $body;
 }
 
 /**

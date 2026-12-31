@@ -653,8 +653,13 @@ switch ($action) {
         
         $result = makeInternalApiCall($endpoint);
         if ($result['success']) {
-            $structure = $result['data']['structure'] ?? [];
-            $nodes = buildHierarchicalNodeOptions($structure);
+            $structure = $result['data']['structure'] ?? null;
+            // One node and not a list: a component's root. No id reaches it, so its children are
+            // offered, under the ids showIds gives them.
+            if (is_array($structure) && !array_is_list($structure)) {
+                $structure = $structure['children'] ?? null;
+            }
+            $nodes = is_array($structure) ? buildHierarchicalNodeOptions($structure) : [];
             echo json_encode(['success' => true, 'data' => $nodes]);
         } else {
             echo json_encode(['success' => false, 'error' => $result['error']]);
