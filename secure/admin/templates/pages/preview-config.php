@@ -289,6 +289,11 @@ window.PreviewConfig = {
 <!-- A translation's markers (QSTextMarkers): the snippet preview and the update of a saved text read them; the page the frame shows loads the same file (surfaceB.php), and its inline edit writes a sentence back with them -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/core/text-markers.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/core/text-markers.js') ?>"></script>
 
+<?php if ($agentsKnown): ?>
+<!-- The band that says an assistant is working on this site (PreviewAgentBand): before preview.js, which starts it and tells it when the frame goes to a page. Only where the installation knows agents -->
+<script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-agent-band.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-agent-band.js') ?>"></script>
+<?php endif; ?>
+
 <!-- Preview JavaScript (Main) -->
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-repeat-form.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-repeat-form.js') ?>"></script>
 <script src="<?= rtrim(BASE_URL, '/') ?>/admin/assets/js/pages/preview/preview-repeat.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/preview/preview-repeat.js') ?>"></script>

@@ -951,9 +951,10 @@ function qs_small_write_rollback(array $journal): void
 //   upload   {start, count}                 the upload rate
 //   refused  {start, count}                 the lines written of the person's own
 //                                           refused commands (qs_refused_line_place())
-//   agents   {"<key>": {spent, at, refused}}  what each agent of theirs weighed
-//            since it began, when its entry was last written, and its own refused
-//            lines (qs_rate_agent_entry()). An agent has no file of its own: one
+//   agents   {"<key>": {spent, at, refused, ended}}  what each agent of theirs
+//            weighed since it began, when its entry was last written, its own
+//            refused lines, and when it last ended
+//            itself (qs_rate_agent_entry()). An agent has no file of its own: one
 //            named by its id would outlive the person.
 //
 // A window OPENS at the account's first counted upload or command and lasts its
@@ -996,8 +997,11 @@ function qs_rate_store_read(string $userId): array
  * that opens the new one: so once it holds its lock, a writer checks that the
  * lock is still the file at its path, and opens it again when not
  * (qs_rate_lock_is_current()).
+ *
+ * @param bool $wait false for a note nothing depends on (qs_rate_agent_end()): while another writer holds the lock it is
+ *                   tried again a moment later, and then given up, so that the request never waits for it
  */
-function qs_rate_store_mutate(string $userId, callable $fn)
+function qs_rate_store_mutate(string $userId, callable $fn, bool $wait = true)
 {
     $dir = qs_rate_store_dir();
     if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
@@ -1020,7 +1024,14 @@ function qs_rate_store_mutate(string $userId, callable $fn)
             usleep(20000);
             continue;
         }
-        flock($lock, LOCK_EX);
+        if (!flock($lock, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            if ($last) {
+                return false;
+            }
+            usleep(20000);
+            continue;
+        }
         if ($last || qs_rate_lock_is_current($lock, $path . '.lock')) {
             break;
         }
@@ -1212,9 +1223,9 @@ function qs_rate_agent_key(string $agentId): string
 }
 
 /**
- * An agent's entry in its person's rate data: what its commands weighed since it began, and the counter of its refused lines, null before the first.
+ * An agent's entry in its person's rate data: what its commands weighed since it began, the counter of its refused lines, null before the first, and when it last ended itself, null when it never did (qs_rate_agent_end()).
  *
- * @return array{spent: int, refused: array|null}
+ * @return array{spent: int, refused: array|null, ended: int|null}
  */
 function qs_rate_agent_entry(array $data, string $agentId): array
 {
@@ -1222,21 +1233,62 @@ function qs_rate_agent_entry(array $data, string $agentId): array
     return [
         'spent'   => is_int($entry['spent'] ?? null) ? $entry['spent'] : 0,
         'refused' => is_array($entry['refused'] ?? null) ? $entry['refused'] : null,
+        'ended'   => is_int($entry['ended'] ?? null) ? $entry['ended'] : null,
     ];
 }
 
 /**
  * Writes an agent's entry in its person's rate data, dated now, and drops the ones that are over: a person's file never gathers every agent they ever had.
  *
- * @param array{spent: int, refused: array|null} $entry as qs_rate_agent_entry() answers it
+ * @param array{spent: int, refused: array|null, ended: int|null} $entry as qs_rate_agent_entry() answers it
  */
 function qs_rate_agent_write(array &$data, string $agentId, array $entry, int $now): void
 {
     $agents = array_filter(is_array($data['agents'] ?? null) ? $data['agents'] : [],
         static fn($one) => !qs_rate_agent_ended($one, $now));
     $agents[qs_rate_agent_key($agentId)] = ['spent' => $entry['spent'], 'at' => $now]
-        + ($entry['refused'] === null ? [] : ['refused' => $entry['refused']]);
+        + ($entry['refused'] === null ? [] : ['refused' => $entry['refused']])
+        + ($entry['ended'] === null ? [] : ['ended' => $entry['ended']]);
     $data['agents'] = $agents;
+}
+
+/**
+ * Notes in its entry when an agent ended itself, so that the editor no longer says that it is at work (agentsAtWork.php): a change of its own later than that says it again.
+ *
+ * It decides nothing: whether an agent is one still is the user interface's to say. So nothing waits for it and nothing
+ * fails with it: where it can't be written, the agent is at work until its two minutes are over. An agent with no entry has
+ * been counted no change, and gets none.
+ */
+function qs_rate_agent_end(string $userId, string $agentId): void
+{
+    if (isset(qs_rate_store_read($userId)['agents'][qs_rate_agent_key($agentId)])) {
+        qs_rate_store_mutate($userId, static function (array &$data) use ($agentId): bool {
+            $now = time();
+            qs_rate_agent_write($data, $agentId, ['ended' => $now] + qs_rate_agent_entry($data, $agentId), $now);
+            return true;
+        }, false);
+    }
+}
+
+/**
+ * Takes that note away when a change of the agent's is written after it with the same second, asked once its line is there: the log's times are whole seconds, so of that second they can't say which came last.
+ *
+ * It is the change that was under way as the agent ended. One with a later second needs nothing, and nothing is written for it.
+ *
+ * @param int $at the second its line holds
+ */
+function qs_rate_agent_goes_on(string $userId, string $agentId, int $at): void
+{
+    if (qs_rate_agent_entry(qs_rate_store_read($userId), $agentId)['ended'] !== $at) {
+        return;
+    }
+    qs_rate_store_mutate($userId, static function (array &$data) use ($agentId, $at): bool {
+        $entry = qs_rate_agent_entry($data, $agentId);
+        if ($entry['ended'] === $at) {
+            qs_rate_agent_write($data, $agentId, ['ended' => null] + $entry, time());
+        }
+        return true;
+    }, false);
 }
 
 /** Whether an agent's entry is over: last written QS_RATE_AGENT_KEPT seconds ago or before. One in another form is not the store's to judge, and is not. */

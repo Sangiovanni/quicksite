@@ -431,12 +431,89 @@ function sanitizeLogParams(string $command, array $urlParams, array $query): ?ar
         // Positional and unkeyed: re-indexed so the JSON is an array, never an
         // object with numeric-looking keys.
         $nothingThere = isset(QS_MEMBER_VERBS[$command]) || qs_secret_parameters($command) !== [];
-        $out['url'] = array_values($nothingThere ? array_fill(0, count($urlParams), '[redacted]') : $urlParams);
+        $out['url'] = qs_log_bounded($command, array_values($nothingThere ? array_fill(0, count($urlParams), '[redacted]') : $urlParams), QS_LOG_PARAMS_MOST);
     }
     if ($query !== []) {
-        $out['query'] = qs_log_redact_secrets(qs_log_reduce_parameters($command, $query));
+        $out['query'] = qs_log_bounded($command, qs_log_redact_secrets(qs_log_reduce_parameters($command, $query)), QS_LOG_PARAMS_MOST);
     }
     return $out === [] ? null : $out;
+}
+
+/** How a line of a log is written: every character beyond ASCII escaped, and a byte that is not UTF-8 replaced. */
+const QS_LOG_JSON = JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
+
+/**
+ * The most a line of the command log holds of what a caller sent, in bytes as the line writes them: of the body, of the
+ * path's parameters and of the query's. The rest of a line is the engine's own, or as long as a name may be, so no line is
+ * longer than some 82,000 bytes, whatever was sent: the end of a day's log always holds several (agentsAtWork.php).
+ */
+const QS_LOG_BODY_MOST = 60000;
+const QS_LOG_PARAMS_MOST = 10000;
+
+/**
+ * What was sent with a command, within a number of bytes as the line writes it: whole while it holds in them. Else the
+ * fields the command takes, the shortest first, then the others in their order, each whole or not at all, and how many were
+ * left out, in `_note`, or as the last item of a list. A field's name counts with its value.
+ *
+ * The command's own come first because the caller chooses the order: a change must not be able to hide what it changed
+ * behind fields made for that.
+ *
+ * It is the last thing done to what is kept: the secrets, the addresses and the notes were looked for in all of it.
+ */
+function qs_log_bounded(string $command, array $sent, int $most): array {
+    $whole = json_encode($sent, QS_LOG_JSON);
+    if ($whole === false || strlen($whole) <= $most) {
+        return $sent;
+    }
+    $bytes = static fn (int|string $name): int => strlen((string) json_encode([$name => $sent[$name]], QS_LOG_JSON));
+    $own = [];
+    foreach (array_is_list($sent) ? [] : qs_log_command_fields($command) as $name) {
+        if (array_key_exists($name, $sent)) {
+            $own[$name] = $bytes($name);
+        }
+    }
+    asort($own);
+    $most -= 100;       // for the note
+    $kept = [];
+    foreach ($own + $sent as $name => $value) {
+        $size = $own[$name] ?? $bytes($name);
+        if ($size <= $most) {
+            $most -= $size;
+            $kept[$name] = true;
+        } elseif ($most < 6) {
+            break;      // no field is as short
+        }
+    }
+    $kept = array_intersect_key($sent, $kept);
+    $note = (count($sent) - count($kept)) . ' more left out (too long)';
+    if (array_is_list($sent)) {
+        return [...array_values($kept), "[$note]"];
+    }
+    $kept['_note'] = (is_string($kept['_note'] ?? null) ? $kept['_note'] . '; ' : '') . $note;
+    return $kept;
+}
+
+/**
+ * The names of the parameters a command takes, as help documents them, their other names included. help is a large file: it is
+ * read for a line that has to be shortened alone. None where it can't be read: what is logged never stops a request.
+ *
+ * @return list<string>
+ */
+function qs_log_command_fields(string $command): array {
+    if (!isset($GLOBALS['__help_commands'])) {
+        $qsHelpResolverLoad = true;     // its entries are defined, and nothing is answered
+        try {
+            require_once SECURE_FOLDER_PATH . '/management/command/help.php';
+        } catch (Throwable $fault) {
+            error_log('QuickSite log: the parameters of ' . $command . ' could not be read in help: ' . $fault->getMessage());
+        }
+    }
+    $names = [];
+    foreach ($GLOBALS['__help_commands'][$command]['parameters'] ?? [] as $name => $its) {
+        // {name}: a part of the address, which a query may name too
+        array_push($names, trim((string) $name, '{}'), ...array_filter((array) ($its['alias'] ?? []), 'is_string'));
+    }
+    return $names;
 }
 
 /**
@@ -464,14 +541,15 @@ function createLogEntry(
     ?array $agent = null
 ): array {
     $duration = round((microtime(true) - $startTime) * 1000, 2);
+    $kept = sanitizeLogBody($command, $body);
 
     return [
         'id' => generateLogId(),
         'timestamp' => date('c'), // ISO 8601 format
         'command' => $command,
-        'method' => $method,
+        'method' => substr($method, 0, 20), // any word a web server hands on
         'params' => sanitizeLogParams($command, $urlParams, $query),
-        'body' => sanitizeLogBody($command, $body),
+        'body' => $kept === null ? null : qs_log_bounded($command, $kept, QS_LOG_BODY_MOST),
         'publisher' => [
             'user_id' => $userId !== '' ? $userId : null
         ] + ($agent === null ? [] : ['agent' => ['id' => $agent['id'], 'name' => $agent['name']]]),
@@ -554,7 +632,7 @@ function writeLogEntry(array $entry, ?string $project = null): bool {
  * @param array  $entry   The record to append.
  */
 function qs_log_append(string $logFile, array $entry): bool {
-    $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    $line = json_encode($entry, QS_LOG_JSON);
     if ($line === false) {
         return qs_log_dropped($logFile, $entry, 'it could not be encoded (' . json_last_error_msg() . ')');
     }
@@ -665,6 +743,76 @@ function qs_log_read_day(string $file): Generator {
     } finally {
         fclose($h);
     }
+}
+
+/** How much of a day file is read at once from its end, in bytes. */
+const QS_LOG_BACK_BLOCK = 65536;
+
+/**
+ * The entries of the end of a day file, the last written first: those of its last `$most` bytes, read a block at a time
+ * and only as far back as they are asked for. The file is never read whole, so what this costs does not grow with the day.
+ *
+ * A last line without its newline is a write in progress and is left; no lock is taken, and what is appended meanwhile is not
+ * looked at. The line the first byte read
+ * falls in is left too, since its beginning is not known: a line longer than `$most` hides those before it.
+ *
+ * @param callable(string): ?array $read what is wanted of a line, its newline left out, or null to pass it over:
+ *                                       json_decode() reads it whole, qs_log_line_ends() without what was sent
+ * @return Generator<int, array>
+ */
+function qs_log_read_day_back(string $file, int $most, callable $read): Generator {
+    $h = @fopen($file, 'rb');
+    if ($h === false) {
+        return;
+    }
+    try {
+        $at = (int) (@fstat($h)['size'] ?? 0);
+        $stop = max(0, $at - $most);
+        $held = null;       // what was read of a line whose beginning is further back; null before the last newline is met
+        while ($at > $stop) {
+            $size = min(QS_LOG_BACK_BLOCK, $at - $stop);
+            $at -= $size;
+            $block = fseek($h, $at) === 0 ? fread($h, $size) : false;
+            if ($block === false || strlen($block) !== $size) {
+                return;     // cut shorter meanwhile: not a file that is only appended to
+            }
+            $lines = explode("\n", $block);
+            if ($held === null) {
+                if (count($lines) === 1) {
+                    continue;
+                }
+                array_pop($lines);
+            } else {
+                $lines[] = array_pop($lines) . $held;
+            }
+            $held = $at === 0 ? '' : array_shift($lines);
+            foreach (array_reverse($lines) as $line) {
+                $entry = $read($line);
+                if (is_array($entry)) {
+                    yield $entry;
+                }
+            }
+        }
+    } finally {
+        fclose($h);
+    }
+}
+
+/**
+ * A line of the command log without what was sent: its id, its time and its command, which stand before the parameters and
+ * the body, and all that stands after them, from who ran it on (createLogEntry()). Null for a line of another shape.
+ *
+ * The body is not decoded, whatever its size and whatever it says of itself: text within it holds its quotes escaped, and
+ * a member of its own named as one of these stands before the line's, which is the last.
+ *
+ * ⚠ OF A WHOLE LINE. One that a write cut short may end within its body, and the last is then what somebody sent. Whoever
+ * believes what an end says asks json_validate() of the line first: it reads all of it, and builds nothing.
+ */
+function qs_log_line_ends(string $line): ?array {
+    $sent = strpos($line, ',"method":');
+    $who = strrpos($line, ',"publisher":');
+    $entry = $sent === false || $who === false || $who < $sent ? null : json_decode(substr($line, 0, $sent) . substr($line, $who), true);
+    return is_array($entry) ? $entry : null;
 }
 
 /** How many whole lines a day file holds: its entries, read a block at a time. */
@@ -803,7 +951,14 @@ function logCommand(
     if ($place === 'last') {
         $entry['last_of_hour'] = true;
     }
-    return writeLogEntry($entry, $project);
+    $written = writeLogEntry($entry, $project);
+    if ($agent !== null && $isSuccess) {
+        require_once __DIR__ . '/quota.php';
+        if (qs_command_weight($command) > 0) {
+            qs_rate_agent_goes_on($userId, $agent['id'], (int) strtotime($entry['timestamp']));
+        }
+    }
+    return $written;
 }
 
 /**

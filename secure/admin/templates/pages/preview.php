@@ -68,6 +68,10 @@ foreach (['404'] as $sp) {
 }
 $routes = array_merge($routes, $specialPagesListed);
 
+// Whether this installation knows agents at all: where it does not, the band that says one is working is neither drawn
+// nor asked for (preview/agent-band.php, preview-agent-band.js).
+$agentsKnown = \QuickSite\Caller::current()->people->keepsAgentAccess();
+
 // Get available components (from the EDITED project)
 $components = [];
 $componentsDir = $editProjectPath . '/templates/model/json/components';

@@ -474,6 +474,54 @@
     .preview-container--device .preview-frame-handle {
         display: none;
     }
+    /* The element's row is too narrow for the band beside it, which stands at the bottom of the screen: the last thing in
+       the column, so the page's end is still reached by scrolling, and nothing above it moves. The row's box is given up
+       for it, and its toggle takes the row's look. */
+    .preview-element-info {
+        display: contents;
+    }
+    .preview-element-info__toggle,
+    .preview-element-info:has(> .agent-band--shown) > .preview-element-info__toggle {
+        flex: none;
+        order: 1;
+        border-bottom: 1px solid var(--admin-border);
+        background: var(--admin-surface);
+    }
+    .agent-band {
+        flex-shrink: 0;
+        order: 2;
+    }
+    .agent-band--shown {
+        position: sticky;
+        bottom: 0;
+        z-index: 10;
+        flex-wrap: wrap;
+        gap: 0 var(--space-sm);
+        padding-left: var(--space-md);
+        border-top: 2px solid var(--admin-info);
+        border-left: none;
+        background: var(--admin-surface);
+        font-size: var(--font-size-sm);
+        white-space: normal;
+    }
+    .agent-band__who {
+        display: block;
+        flex: 1 1 calc(100% - 3rem);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .agent-band__who:not(:empty) {
+        padding: var(--space-sm) var(--space-sm) var(--space-sm) 0;
+    }
+    /* With its button, a line of its own under the names */
+    .agent-band__changed {
+        flex: 1 1 50%;
+        min-width: 0;
+        white-space: normal;
+    }
+    .agent-band__load {
+        min-height: 2.75rem;
+    }
     .preview-element-info__row {
         align-items: baseline;
     }

@@ -5668,6 +5668,91 @@ summary.preview-repeat__title {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════
+   AGENT BAND - At the end of the element's row while an assistant works on the site (preview/agent-band.php)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+/* The row is always there, and as tall with the band as without: nothing moves when it comes or goes. Empty, the band is a
+   box of no size in it. */
+.preview-element-info:has(> .agent-band--shown) {
+    flex-direction: row;
+}
+
+.preview-element-info:has(> .agent-band--shown) > .preview-element-info__toggle {
+    flex: 1 1 0;
+    min-width: 4rem;
+}
+
+.agent-band {
+    display: flex;
+    min-width: 0;
+}
+
+.agent-band--shown {
+    align-items: center;
+    gap: var(--space-sm);
+    padding-left: var(--space-md);
+    border-left: 2px solid var(--admin-info);
+    background: var(--admin-info-bg);
+    color: var(--admin-text);
+    font-size: var(--font-size-xs);
+    white-space: nowrap;
+}
+
+.agent-band__dot {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--admin-success);
+}
+
+/* One line: the names alone give way, and are read whole in the title */
+.agent-band__who {
+    display: flex;
+    min-width: 0;
+    white-space: pre;
+}
+
+.agent-band__who > span {
+    flex-shrink: 0;
+}
+
+.agent-band__who > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.agent-band__changed {
+    flex-shrink: 0;
+    color: var(--admin-text-muted);
+}
+
+/* As tall as the row, so a finger has room for it where the row has */
+.agent-band__load {
+    flex-shrink: 0;
+    align-self: stretch;
+    margin-left: var(--space-xs);
+    padding: 0 var(--space-md);
+    border: none;
+    background: var(--admin-info-bg);
+    color: var(--admin-info);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.agent-band__load:hover {
+    background: var(--admin-info-border);
+}
+
+.agent-band__dot[hidden],
+.agent-band__load[hidden] {
+    display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
    COMPONENT WARNING BANNER - Shown when editing a component template
    ═══════════════════════════════════════════════════════════════════════════════ */
 

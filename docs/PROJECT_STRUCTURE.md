@@ -73,6 +73,7 @@ quicksite/
 │   │   ├── functions/            # Utility functions (auth, paths, logging, etc.);
 │   │   │                         #   accountDoor.php answers the account door,
 │   │   │                         #   agentGuide.php what an agent reads there,
+│   │   │                         #   agentsAtWork.php which agents change a project now,
 │   │   │                         #   memberVerbs.php the member commands;
 │   │   │                         #   projectDeletion.php deletes projects, for the
 │   │   │                         #   command and for the user interface;

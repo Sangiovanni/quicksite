@@ -1559,12 +1559,14 @@
         layoutToReveal = null;
         // Rebuild the address without adding a history entry. Page and
         // component previews use the current emulation values.
+        window.PreviewAgentBand?.pageSent();
         EditorBridge.go(buildUrl(currentEditType, currentEditName));
     }
 
     /** The page loaded again where it stands, its scroll kept: a save changed what it shows, not its address. */
     function refreshPage() {
         layoutToReveal = null;
+        window.PreviewAgentBand?.pageSent();
         EditorBridge.reload();
     }
     
@@ -1611,6 +1613,7 @@
         currentEditName = editName;
         // Reveal a layout once the frame has loaded, since it can be below the fold.
         layoutToReveal = editType === 'layout' ? editName : null;
+        window.PreviewAgentBand?.pageSent();
         EditorBridge.go(buildUrl(editType, editName));
     }
 
@@ -4474,6 +4477,7 @@
         }
         
         reloadBtn.addEventListener('click', reloadPreview);
+        window.PreviewAgentBand?.start({ load: reloadPreview });
 
         // The button beside Reload: the rows and the panel away, and back as they were. Not stored: a
         // page opened anew has the editor's rows. Where the column scrolls (a tablet, a phone), it comes

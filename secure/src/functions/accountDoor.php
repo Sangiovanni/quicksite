@@ -442,6 +442,8 @@ if (!function_exists('qs_account_door_disconnect')) {
         qs_account_door_agent_alone($caller);
         qs_account_door_takes([], $fields);
         $caller->people->disconnectAgent($caller->userId, $caller->agent['id']);
+        require_once __DIR__ . '/quota.php';
+        qs_rate_agent_end($caller->userId, $caller->agent['id']);
         qs_account_door_answer(200, 'account.agent_disconnected', 'The agent is disconnected: nothing it sends from now on is recognized.');
     }
 }

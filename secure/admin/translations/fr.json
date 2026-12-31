@@ -3119,6 +3119,20 @@
         "language": "Langue"
     },
     "preview": {
+        "agentBand": {
+            "yours": "Votre agent {name} travaille sur ce site.",
+            "other": "{name} ({person}) travaille sur ce site.",
+            "gone": "{name}, d'un ancien membre, travaille sur ce site.",
+            "two": "{first} et {second} travaillent sur ce site.",
+            "several": "{first}, {second} et {more} travaillent sur ce site.",
+            "more": {
+                "one": "{count} autre",
+                "other": "{count} autres"
+            },
+            "changed": "Cette page a peut-être changé.",
+            "changedAfter": "Un assistant a peut-être modifié cette page.",
+            "load": "La recharger"
+        },
         "language": "Langue",
         "pageTitle": "Titre",
         "pageTitleHint": "Le titre de la page dans l'onglet du navigateur, dans la langue affichée. Enregistré quand vous appuyez sur Entrée ou quittez le champ.",
@@ -5748,7 +5762,7 @@
             "canTitle": "Votre assistant doit pouvoir envoyer lui-même des requêtes à cette adresse.",
             "can": "Un assistant qui tourne sur votre ordinateur ou dans un terminal, comme Claude Code ou Codex, le peut dès que vous lui laissez l'accès au réseau. Un chatbot ouvert dans un navigateur peut lire le texte, mais la plupart ne peuvent rien en faire.",
             "name": "Son nom",
-            "nameHint": "Montré dans l'Historique des projets où il travaille\u00a0: qui lit cette page le voit.",
+            "nameHint": "Tous ceux qui travaillent sur un projet qu'il modifie voient ce nom\u00a0: dans l'éditeur pendant qu'il travaille, et dans l'Historique pour qui peut le lire.",
             "role": "Ce qu'il peut faire",
             "roleHint": "Jamais plus que ce que vous pouvez faire vous-même. Quel que soit son rôle, on lui refuse votre compte, les membres, les clés, l'Historique et la suppression d'un projet.",
             "projects": "Dans quels projets",

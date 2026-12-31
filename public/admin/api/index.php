@@ -132,13 +132,16 @@ const QS_API_PERSON_ARMS = [
 
 // Arms about ONE project of the caller's that run no command: what they ask is whether it is theirs
 // (qs_caller_projects()), as the previews' gate does, since reading a project's preview is what everybody it
-// belongs to may do, whatever their role, and no command stands for it. They are there only where the
-// installation declares its hosts (previewHosts.php): on one address the session opens the previews, and the
-// name is one nobody wrote. Each with the data folders it writes in (dataFolders.php).
+// belongs to may do, whatever their role, and no command stands for it. Each with the data folders it writes
+// in (dataFolders.php).
 const QS_API_MEMBER_ARMS = [
     'preview-ticket' => ['tmp'],
+    'agents-working' => [],
 ];
-$__qsMemberArm = isset(QS_API_MEMBER_ARMS[$action]) && qs_hosts() !== null;
+// Of these, the ones that are there only where the installation declares its hosts (previewHosts.php): on one
+// address the session opens the previews, and the name is one nobody wrote.
+const QS_API_HOSTS_ARMS = ['preview-ticket'];
+$__qsMemberArm = isset(QS_API_MEMBER_ARMS[$action]) && (!in_array($action, QS_API_HOSTS_ARMS, true) || qs_hosts() !== null);
 
 // A projects/ the server closed to PHP is said before the rights are asked for, to an arm that
 // looks for a project: it would read as "you may not", or as no project (dataFolders.php). So is
@@ -182,7 +185,7 @@ if (isset(QS_API_ARM_COMMANDS[$action])) {
         echo json_encode(['error' => __admin('answers.api.forbidden')]);
         exit;
     }
-    // Nothing of the project is read here.
+    // No such arm reads the project itself, so none is given it.
     qs_load_project_context('', false);
 } elseif (in_array($action, QS_API_STATIC_ARMS, true) || in_array($action, QS_API_PERSON_ARMS, true)) {
     // It concerns no project of the address, and is given none. Its context is the
@@ -214,6 +217,22 @@ switch ($action) {
             break;
         }
         echo json_encode(['success' => true, 'data' => ['ticket' => $ticket]]);
+        break;
+
+    case 'agents-working':
+        // Which agents are changing the project, and how long ago one last did: what the editor says above the page,
+        // to everybody the project belongs to, whether or not they may read its history. Nobody is at work where the
+        // user interface knows no agents. A reading: GET alone.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+            http_response_code(405);
+            header('Allow: GET');
+            echo json_encode(['error' => __admin('answers.api.methodNotAllowed')]);
+            break;
+        }
+        require_once SECURE_FOLDER_PATH . '/src/functions/agentsAtWork.php';
+        echo json_encode(['success' => true, 'data' => \QuickSite\Caller::current()->people->keepsAgentAccess()
+            ? qs_agents_at_work($__qsApiProject, time())
+            : ['working' => [], 'changed' => null]]);
         break;
 
     case 'structure-types':

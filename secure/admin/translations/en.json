@@ -3119,6 +3119,20 @@
         "language": "Language"
     },
     "preview": {
+        "agentBand": {
+            "yours": "Your agent {name} is working on this site.",
+            "other": "{name}, of {person}, is working on this site.",
+            "gone": "{name}, of a former member, is working on this site.",
+            "two": "{first} and {second} are working on this site.",
+            "several": "{first}, {second} and {more} are working on this site.",
+            "more": {
+                "one": "{count} more",
+                "other": "{count} more"
+            },
+            "changed": "This page may have changed.",
+            "changedAfter": "An assistant may have changed this page.",
+            "load": "Load it again"
+        },
         "language": "Language",
         "pageTitle": "Title",
         "pageTitleHint": "The page's title in the browser tab, in the language shown. Saved when you press Enter or leave the field.",
@@ -5748,7 +5762,7 @@
             "canTitle": "Your assistant must be able to send requests to this address by itself.",
             "can": "One that runs on your computer or in a terminal, such as Claude Code or Codex, can once you let it use the network. A chatbot open in a browser can read the text, but most can't act on it.",
             "name": "Its name",
-            "nameHint": "Shown in the History of the projects it works in: whoever reads that page sees it.",
+            "nameHint": "Everyone who works on a project it changes sees this name: in the editor while it works, and in the History for whoever may read it.",
             "role": "What it may do",
             "roleHint": "Never more than you may do yourself. Whatever its role, it is refused your account, the members, the keys, the History and deleting a project.",
             "projects": "In which projects",

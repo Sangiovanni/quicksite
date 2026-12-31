@@ -1126,8 +1126,14 @@ never stored.** Sanitization is deny-by-default and command-independent:
 - Last, once every rule above has read the whole body, one that still weighs over
   20,000 bytes as JSON is shortened: a field of more than 2,000 bytes becomes its
   size (`bytes`), its first 500 characters (`preview`) and a `_note`. The shorter
-  fields stay whole, however many there are, so the entry still says which page or
-  which language was written.
+  fields stay whole, so the entry still says which page or which language was
+  written.
+- One entry has a most, whatever was sent: 60,000 bytes for the body as the file
+  writes it, 10,000 for the path's parameters and 10,000 for the query's. Past
+  that, a body or a query keeps the fields the command takes, the shortest first,
+  then the others in the order they were sent, each whole or not at all, and says
+  how many were left out in its `_note`; a list of path parameters says it as its
+  last item.
 
 Because the rule keys on the *shape of the body* rather than on a list of known
 commands, every command carrying a credential is protected, whatever its name.
@@ -1264,6 +1270,18 @@ the server closed that folder to PHP, the answer is a `500` with the code `serve
 whatever the project (*A folder the server closed*). On an installation of one address there is no such
 name, and it answers `404`.
 
+It also says which agents are changing a project, for the same members and with the same `403`, on every
+installation. `GET /admin/api/p/<projectId>/agents-working` answers in `data`:
+
+| Member | What it is |
+|---|---|
+| `working` | each agent whose last change of the project is less than two minutes old and that has not disconnected itself since, the last to have changed something first: `name`, its own as it was then; `person`, the display name its person has now, `null` once their account is gone; `yours`, whether that is you; `left`, for how many seconds more it is said to work when it changes nothing else, 1 to 120: a client that is answered no more stops saying it then |
+| `changed` | the last change of any agent, at work or not: `ago`, how many seconds ago, and `mark`, four characters that tell it from the change before, but for one in 65,536, so that a client knows whether it has seen this one. `null` when the end of today's history and of yesterday's hold none |
+
+A change is a command that succeeded and that the write rate counts, a backup or an export among them. What the command was, and anything
+else of the history, is `getCommandHistory`'s to answer, to whoever may read it. Both members are empty
+where the installation's user interface knows no agents. Any method but `GET` is refused `405`.
+
 Every other row of the table below is the account door's, listed here for the same reason:
 it answers as the door's tables say, in the envelope (a POST another site's page sent is refused
 `403 request.cross_site`). An installation's user interface may not offer every one of them.
@@ -1274,6 +1292,7 @@ it answers as the door's tables say, in the envelope (a POST another site's page
 | See what each of your agents has spent of its number of changes | `GET /admin/api/agents-spent`, `data: {spent: {<id>: <number>}}` |
 | Read how much you may keep, and what counts against it, without the projects | `GET /management/account/allowance` (the account door) |
 | Show a project's pages in the visual editor, where each project has a host of its own | `POST /admin/api/p/<projectId>/preview-ticket` |
+| See whether an agent is changing a project now | `GET /admin/api/p/<projectId>/agents-working` |
 | Look someone up to invite them | `POST /management/account/findPeople` — `{display_name}` (the account door; their whole public display name, in any case; answers `{user_id, name}` matches, never the private username) |
 | Keep, read or forget the people you have worked with | `POST /management/account/addContact` — `{user_id, display_name}`, `POST /management/account/listContacts`, `POST /management/account/removeContact` — `{user_id}` (the account door; your own list, which the panel adds to when you invite or propose somebody, so you need not type their exact name again) |
 | Change which project the panel edits | `POST /management/account/selectProject` — `{project}` (the account door) |
