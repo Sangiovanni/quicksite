@@ -5745,13 +5745,15 @@
         },
         "form": {
             "title": "Connect an agent",
+            "canTitle": "Your assistant must be able to send requests to this address by itself.",
+            "can": "One that runs on your computer or in a terminal, such as Claude Code or Codex, can once you let it use the network. A chatbot open in a browser can read the text, but most can't act on it.",
             "name": "Its name",
             "nameHint": "Shown in the History of the projects it works in: whoever reads that page sees it.",
             "role": "What it may do",
             "roleHint": "Never more than you may do yourself. Whatever its role, it is refused your account, the members, the keys, the History and deleting a project.",
             "projects": "In which projects",
             "editing": "the one you are editing",
-            "viewerThere": "there you are a viewer: it will only read",
+            "readsThere": "there you are a {role}: it will only read",
             "lowerThere": "there your role is {role}: it does no more than you",
             "noProjects": "You have no project yet, and an agent works in a project.",
             "idle": "It ends when it has asked nothing for",
@@ -5760,9 +5762,31 @@
             "changesHint": "You can raise it here while it works.",
             "sameAddress": "Only from the address it connects from",
             "sameAddressHint": "for an assistant that runs on your own computer",
+            "found": {
+                "all": "Your {count} projects.",
+                "some": {
+                    "one": "{count} of your {all} projects.",
+                    "other": "{count} of your {all} projects."
+                },
+                "ticked": "The ones you ticked stay at the top."
+            },
+            "more": "More options",
+            "now": {
+                "role": "{role}.",
+                "ends": "Ends after {duration} without a request.",
+                "changes": {
+                    "one": "{count} change.",
+                    "other": "{count} changes."
+                },
+                "reads": "No change: it only reads.",
+                "wrong": "Its number of changes needs correcting.",
+                "sameAddress": "Only from the address it connects from."
+            },
             "submit": "Connect an agent",
             "needsName": "Give it a name, of {max} characters at most.",
-            "needsProject": "Choose at least one project, and {max} at most.",
+            "needsProject": "Choose at least one project.",
+            "needsProjects": "Choose at least one project, and {max} at most.",
+            "refusedField": "{field}: {message}",
             "needsChanges": "The number of changes is a whole number, from 0 to {max}."
         },
         "roles": {
@@ -5778,6 +5802,18 @@
             "idle": "Ends when it has asked nothing for",
             "changes": "Changes it may make",
             "saved": "Your defaults are saved."
+        },
+        "backup": {
+            "saveFirst": "Save a backup first.",
+            "saveWhy": "If you don't like what the agent did, you restore the backup from the Dashboard.",
+            "askFirst": "Ask for a backup first.",
+            "askWhy": "If you don't like what the agent did, the project can then be put back as it was.",
+            "save": "Save a backup",
+            "saving": "Saving…",
+            "saved": "Saved {when}",
+            "savedLate": "{name}: a backup is saved.",
+            "failedLate": "{name}: no backup was saved. {message}",
+            "others": "Its owner or an admin can save one."
         },
         "dialog": {
             "title": "Connect {name}",

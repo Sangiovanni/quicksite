@@ -20,6 +20,11 @@
  * What is drawn again waits a second all the same (settle()), so does Confirm when the window comes back, and no button hears
  * the second click of a double one.
  *
+ * THE FORM asks for a name and the projects; the rest is folded, its values said on the fold's line (sayNow()). It says of a role,
+ * and of how many projects an agent may have, only what the list told: `allows.ranks`, `allows.reads_only` and `allows.projects`,
+ * each of which an implementation may leave out (rankOf(), onlyReads(), projectsMost()). A BACKUP of each project
+ * chosen is offered above the text, in the first moment alone; it holds nothing back, and moves no button of the dialog's foot.
+ *
  * What an agent, its program or another person wrote (a name, an address, what a program says it is) is drawn as text.
  * Times are counted from the door's clock (`now`), never from the browser's.
  */
@@ -70,6 +75,8 @@
     const heights = {};
     /** Where the pointer was last seen in the window, or null. */
     let pointer = null;
+    /** The projects ticked in the form, by id, whether or not its search shows them. */
+    const ticked = new Set();
     /** Whether the list has said how many are connected: it then says it when none is any more, in the same place. */
     let counted = false;
 
@@ -359,6 +366,35 @@
     /** The project as the page's configuration has it, or null for one that is not the person's. */
     function projectById(id) {
         return CFG.projects.find(function (project) { return project.id === id; }) || null;
+    }
+
+    /** A project's name, with its id where another of the person's has the same one. */
+    function nameOf(project) {
+        const alike = CFG.projects.some(function (other) { return other !== project && other.name === project.name; });
+        return alike ? QuickSiteAdmin.projectLabel(project.id, project.name) : project.name;
+    }
+
+    /** A role's rank, where the list gives one: a role does no more than one of a higher rank. null where it gives none, and nothing else is read in the number. */
+    function rankOf(role) {
+        const ranks = list.allows.ranks;
+        return ranks && !Array.isArray(ranks) && Object.hasOwn(ranks, role) && Number.isInteger(ranks[role]) ? ranks[role] : null;
+    }
+
+    /** The roles the list says let an agent change nothing, or null where it doesn't say it. */
+    function readingRoles() {
+        const roles = list.allows.reads_only;
+        return Array.isArray(roles) && roles.every(function (role) { return typeof role === 'string'; }) ? roles : null;
+    }
+
+    /** Whether the list says that a role lets an agent change nothing. */
+    function onlyReads(role) {
+        return (readingRoles() || []).indexOf(role) !== -1;
+    }
+
+    /** How many projects one agent may be given, or null where the list doesn't say it: the door's refusal then does. */
+    function projectsMost() {
+        const most = list.allows.projects;
+        return Number.isInteger(most) && most > 0 ? most : null;
     }
 
     function projectNames(ids) {
@@ -995,6 +1031,7 @@
             // The code has served, or never will: it is held no longer.
             if (now_ !== 'text') connection.code = null;
             const hadFocus = connection.shown.overlay.contains(document.activeElement);
+            connection.body.style.height = '';
             clearNode(connection.body);
             clearNode(connection.foot);
             ({ text: drawText, number: drawNumber, coming: drawComing, connected: drawConnected, ended: drawEnded, gone: drawEnded, replaced: drawEnded })[now_](agent);
@@ -1029,15 +1066,86 @@
         foot.hidden = !foot.querySelector('button');
     }
 
-    function drawText() {
+    function drawText(agent) {
         const text = fillText();
         fillDialog(0, [
+            _renderBackups(agent),
             el('p', { text: QSPanelWords.count('agentAccess.dialog.paste', list.allows.connect_minutes) }),
             window.isSecureContext ? null : el('div', { class: 'admin-alert admin-alert--warning', text: QSPanelWords.t('agentAccess.dialog.notHttps') }),
             el('pre', { class: 'agent-text', tabindex: '0', role: 'region', 'aria-label': QSPanelWords.t('agentAccess.dialog.textLabel'), text: text }),
             el('p', { class: 'admin-hint', text: QSPanelWords.t('agentAccess.dialog.giveOnly') }),
             _renderLeft('agentAccess.dialog.waiting')
         ], _renderCopy(), null);
+    }
+
+    /**
+     * A backup first: a line for each project the agent works in, with what saves one where the person may. Nothing for an agent
+     * that can change nothing, as far as the list says it.
+     */
+    function _renderBackups(agent) {
+        if (!agent || agent.changes === 0 || onlyReads(agent.role) || !Array.isArray(agent.reaches || agent.projects)) return null;
+        const projects = reached(agent).map(projectById);
+        if (!projects.length) return null;
+        const words = 'agentAccess.backup.' + (projects.some(function (project) { return project.backup; }) ? 'save' : 'ask');
+        const box = el('div', { class: 'agent-backups' }, [
+            el('p', null, [strong(QSPanelWords.t(words + 'First')), ' ', QSPanelWords.t(words + 'Why')]),
+            el('div', { class: 'agent-backups__lines' }, projects.map(_renderBackup))
+        ]);
+        settle(box);
+        return box;
+    }
+
+    function _renderBackup(project) {
+        const line = el('div', { class: 'agent-backup' }, [strong(nameOf(project))]);
+        line.appendChild(project.backup
+            ? _renderButton('outline', QSPanelWords.t('agentAccess.backup.save'), 'backup:' + project.id, function (button) { saveBackup(project, line, button); })
+            : el('span', { class: 'agents-aside', text: QSPanelWords.t('agentAccess.backup.others') }));
+        return line;
+    }
+
+    /**
+     * Save a backup of one project (backupProject), for as long as it takes: the text can be copied meanwhile. Its line says when
+     * it was saved, or the server's own words for why it was not, beside the same button. When the dialog has gone on to another
+     * moment, a notice says it.
+     */
+    async function saveBackup(project, line, button) {
+        const asking = connection;
+        // What a line becomes scrolls in the dialog, and moves neither its foot nor what the pointer is on.
+        asking.body.style.height = asking.body.getBoundingClientRect().height + 'px';
+        QSDom.setButtonBusy(button, QSPanelWords.t('agentAccess.backup.saving'), { disabled: false });
+        const res = await whileActing(button, function () { return QuickSiteAdmin.apiRequest('backupProject', 'POST', null, [], {}, { project: project.id }); });
+        const why = res.ok ? '' : ((res.data && res.data.message) || QSPanelWords.t('agentAccess.noAnswer'));
+        if (!line.isConnected) {
+            const said = { name: nameOf(project), message: why };
+            toast(QSPanelWords.t(res.ok ? 'agentAccess.backup.savedLate' : 'agentAccess.backup.failedLate', said), res.ok ? 'success' : 'error');
+            return;
+        }
+        holdStill(asking.body, function () {
+            const failed = line.querySelector('.agent-backup__failed');
+            if (failed) failed.remove();
+            if (!res.ok) {
+                button.replaceChildren(QSPanelWords.t('agentAccess.backup.save'));
+                line.appendChild(el('p', { class: 'agent-backup__failed', role: 'alert', text: why }));
+                return;
+            }
+            const saved = el('span', { class: 'agent-backup__saved', role: 'status', tabindex: '-1' }, [
+                el('span', { 'aria-hidden': 'true', text: '\u2713 ' }), QSPanelWords.t('agentAccess.backup.saved', { when: moment(now()) })
+            ]);
+            const hadFocus = document.activeElement === button;
+            button.replaceWith(saved);
+            if (hadFocus) saved.focus({ preventScroll: true });
+        });
+    }
+
+    /** Change a part of the dialog, and scroll by as much as that moved what the pointer is on, as keepStill() does for the page. */
+    function holdStill(body, change) {
+        const on = pointer && document.elementFromPoint(pointer.x, pointer.y);
+        const top = on ? on.getBoundingClientRect().top : 0;
+        change();
+        if (!on || !body.contains(on)) return;
+        [on.closest('.agent-backups__lines'), body].forEach(function (host) {
+            if (host) host.scrollTop += on.getBoundingClientRect().top - top;
+        });
     }
 
     /** Copy the text: it can be pressed at once, since it neither confirms nor ends (settle()). */
@@ -1184,17 +1292,25 @@
     // The two forms
     // ============================================================
 
-    /** A number of changes as a field holds it, or null, said: a whole number from 0 to the most the installation allows. */
-    function changesOf(field) {
+    /** A number of changes as a field holds it, a whole number from 0 to the most the installation allows, or null. */
+    function changesIn(field) {
         const typed = field.value.trim();
         const changes = /^[0-9]+$/.test(typed) ? Number(typed) : -1;
-        if (changes >= 0 && changes <= list.allows.changes) return changes;
-        complain(field, QSPanelWords.t('agentAccess.form.needsChanges', { max: QSPanelWords.number(list.allows.changes) }));
-        return null;
+        return changes >= 0 && changes <= list.allows.changes ? changes : null;
     }
 
+    /** The same, a null said. */
+    function changesOf(field) {
+        const changes = changesIn(field);
+        if (changes === null) complain(field, QSPanelWords.t('agentAccess.form.needsChanges', { max: QSPanelWords.number(list.allows.changes) }));
+        return changes;
+    }
+
+    /** What is wrong with a field, which takes the focus; the fold it is in opens. */
     function complain(field, message) {
         toast(message, 'warning');
+        const fold = field.closest('details');
+        if (fold) fold.open = true;
         field.focus();
     }
 
@@ -1206,15 +1322,15 @@
         select.value = String(chosen);
     }
 
-    /** The form's two figures, from the person's own defaults. */
+    /** The figures of both forms, from the person's own defaults; what they changed in the first one stays (setupForm()). */
     function fillDefaults() {
         [['agents-idle', 'agents-changes'], ['agents-default-idle', 'agents-default-changes']].forEach(function (pair) {
             const idle = document.getElementById(pair[0]);
             const changes = document.getElementById(pair[1]);
             if (!idle || !changes) return;
-            fillIdle(idle, list.defaults.idle_minutes);
+            if (idle.dataset.own === undefined) fillIdle(idle, list.defaults.idle_minutes);
             changes.max = String(list.allows.changes);
-            changes.value = String(list.defaults.changes);
+            if (changes.dataset.own === undefined) changes.value = String(list.defaults.changes);
         });
     }
 
@@ -1224,31 +1340,92 @@
         return QSPanelWords.has(word) ? QSPanelWords.t(word) : QuickSiteUtils.roleName(id);
     }
 
-    /** One project of the form, with what is said beside it (sayRoles()). */
+    /** One project of the form, with what is said beside it. A tick is kept, and draws nothing (drawProjects()). */
     function _renderProjectChoice(project) {
         const box = el('input', { type: 'checkbox', value: project.id });
-        box.checked = project.id === CFG.editing;
+        box.checked = ticked.has(project.id);
+        box.addEventListener('change', function () {
+            if (box.checked) ticked.add(project.id);
+            else ticked.delete(project.id);
+        });
         return el('label', { class: 'admin-checkbox' }, [
-            box, el('span', null, [project.name + ' ', el('small', { class: 'agents-aside', dataset: { project: project.id } })])
+            box, el('span', null, [QuickSiteAdmin.starredLabel(project.id, nameOf(project)) + ' ', el('small', { class: 'agents-aside', dataset: { project: project.id }, text: besideText(project) })])
         ]);
     }
 
-    /** Beside each project: the edited one, and where the person's own role is below the one chosen, that the agent does no more than they do. */
+    /**
+     * What is said beside a project: that it is the edited one, and, where the person's own role lets less be done than the one
+     * chosen, that the agent only reads there, or does no more than they do. Nothing where the list doesn't say it.
+     */
+    function besideText(project) {
+        const role = document.getElementById('agents-role').value;
+        const own = rankOf(project.role);
+        const chosen = rankOf(role);
+        const said = [];
+        if (project.id === CFG.editing) said.push(QSPanelWords.t('agentAccess.form.editing'));
+        const reads = onlyReads(project.role) && !onlyReads(role);
+        if (reads || (own !== null && chosen !== null && own < chosen)) {
+            said.push(QSPanelWords.t(reads ? 'agentAccess.form.readsThere' : 'agentAccess.form.lowerThere', { role: QuickSiteUtils.roleName(project.role) }));
+        }
+        return said.join(QSPanelWords.t('common.join.semicolon'));
+    }
+
+    /** The same, once another role is chosen. */
     function sayRoles() {
-        const roles = list.allows.roles;
-        const chosen = roles.indexOf(document.getElementById('agents-role').value);
-        document.querySelectorAll('#agents-projects [data-project]').forEach(function (aside) {
-            const project = projectById(aside.dataset.project);
-            const own = roles.indexOf(project.role);
-            const said = [];
-            if (project.id === CFG.editing) said.push(QSPanelWords.t('agentAccess.form.editing'));
-            if (own !== -1 && own < chosen) {
-                said.push(project.role === 'viewer'
-                    ? QSPanelWords.t('agentAccess.form.viewerThere')
-                    : QSPanelWords.t('agentAccess.form.lowerThere', { role: QuickSiteUtils.roleName(project.role) }));
-            }
-            aside.textContent = said.join(QSPanelWords.t('common.join.semicolon'));
+        document.querySelectorAll('#agents-form [data-project]').forEach(function (aside) {
+            aside.textContent = besideText(projectById(aside.dataset.project));
         });
+    }
+
+    /**
+     * The form's projects, the starred ones first, as in every project list. Past a few, a search stands over them, by name or
+     * by id as My total space has it, and the ones ticked stand above the list, whatever is typed.
+     * ⚠ **A tick moves nothing:** the row stays under the pointer, ticked, and goes to its place when the list is next drawn,
+     * by a search, by a star or once an agent is made.
+     */
+    function drawProjects() {
+        const many = CFG.projects.length > QuickSiteAdmin.PROJECT_LIST_SHORT;
+        const typed = many ? document.getElementById('agents-search').value.trim() : '';
+        const query = QuickSiteAdmin.projectQuery(typed);
+        const idOf = function (project) { return project.id; };
+        const all = QuickSiteAdmin.starredFirst(CFG.projects, idOf);
+        const found = query === '' ? all : QuickSiteAdmin.matchingProjects(all, query, idOf, function (project) { return project.name; });
+        const above = many ? all.filter(function (project) { return ticked.has(project.id); }) : [];
+        const below = found.filter(function (project) { return above.indexOf(project) === -1; });
+        [['agents-ticked', above], ['agents-projects', below]].forEach(function (part) {
+            const host = document.getElementById(part[0]);
+            host.replaceChildren.apply(host, part[1].map(_renderProjectChoice));
+            host.hidden = !part[1].length;
+        });
+        document.getElementById('agents-search-wrap').hidden = !many;
+        const line = document.getElementById('agents-found');
+        line.hidden = !many;
+        const count = query === ''
+            ? QSPanelWords.t('agentAccess.form.found.all', { count: QSPanelWords.number(CFG.projects.length) })
+            : found.length ? QSPanelWords.count('agentAccess.form.found.some', found.length, { all: QSPanelWords.number(CFG.projects.length) })
+                : QSPanelWords.t('dashboard.storage.noMatch', { query: typed });
+        line.textContent = count + (above.length ? ' ' + QSPanelWords.t('agentAccess.form.found.ticked') : '');
+    }
+
+    /** What the fold holds, said on its line: the role, the time unused, the number of changes, and the one address when it is asked for. */
+    function sayNow() {
+        const role = document.getElementById('agents-role').value;
+        const changes = changesIn(document.getElementById('agents-changes'));
+        const said = [
+            QSPanelWords.t('agentAccess.form.now.role', { role: roleText(role) }),
+            QSPanelWords.t('agentAccess.form.now.ends', { duration: minutesText(Number(document.getElementById('agents-idle').value)) })
+        ];
+        if (changes === null) said.push(QSPanelWords.t('agentAccess.form.now.wrong'));
+        else if (!onlyReads(role)) said.push(changes === 0 ? QSPanelWords.t('agentAccess.form.now.reads') : QSPanelWords.count('agentAccess.form.now.changes', changes));
+        if (document.getElementById('agents-same-address').checked) said.push(QSPanelWords.t('agentAccess.form.now.sameAddress'));
+        document.getElementById('agents-options-now').textContent = said.join(' ');
+    }
+
+    /** The role the form begins with: the lowest that changes something, where the list says both the ranks and who only reads; else the first. */
+    function firstRole() {
+        const changing = readingRoles() === null ? [] : list.allows.roles.filter(function (role) { return rankOf(role) !== null && !onlyReads(role); });
+        changing.sort(function (a, b) { return rankOf(a) - rankOf(b); });
+        return changing[0] || list.allows.roles[0];
     }
 
     function setupForm() {
@@ -1256,25 +1433,61 @@
         if (!form) return;
         const role = document.getElementById('agents-role');
         list.allows.roles.forEach(function (id) { role.appendChild(el('option', { value: id, text: roleText(id) })); });
-        // The lowest role that changes anything, where the installation has it.
-        role.value = list.allows.roles.indexOf('editor') !== -1 ? 'editor' : list.allows.roles[0];
+        role.value = firstRole();
         role.addEventListener('change', sayRoles);
-        const projects = document.getElementById('agents-projects');
-        CFG.projects.forEach(function (project) { projects.appendChild(_renderProjectChoice(project)); });
-        sayRoles();
+        if (projectById(CFG.editing)) ticked.add(CFG.editing);
+        drawProjects();
+        const search = document.getElementById('agents-search');
+        search.addEventListener('input', drawProjects);
+        document.addEventListener('quicksite:stars-changed', drawProjects);
+        // Enter in the search looks for a project: it connects no agent.
+        search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
         document.getElementById('agents-idle-hint').textContent = QSPanelWords.t('agentAccess.form.idleHint', {
             duration: minutesText(list.allows.last_end_hours * 60)
         });
+        ['input', 'change'].forEach(function (type) {
+            document.getElementById('agents-options').addEventListener(type, function (e) {
+                e.target.dataset.own = '';
+                sayNow();
+            });
+        });
+        sayNow();
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            connect(form);
+            connect();
         });
     }
 
-    /** The most projects one agent is given, as the door has it. */
-    const PROJECTS_MOST = 50;
+    /** Where the projects are chosen: the search, or the first of them where there is none. */
+    function projectsField() {
+        const search = document.getElementById('agents-search');
+        return search.closest('[hidden]') ? document.querySelector('#agents-projects input') : search;
+    }
 
-    async function connect(form) {
+    /** The form's fields, by the name the door gives each: the field, and its word. */
+    function fieldNamed(name) {
+        const fields = {
+            name: ['agents-name', 'agentAccess.form.name'], role: ['agents-role', 'agentAccess.form.role'],
+            idle_minutes: ['agents-idle', 'agentAccess.form.idle'], changes: ['agents-changes', 'agentAccess.form.changes'],
+            same_address: ['agents-same-address', 'agentAccess.form.sameAddress']
+        };
+        if (name === 'projects') return { field: projectsField(), word: 'agentAccess.form.projects' };
+        return Object.hasOwn(fields, name) ? { field: document.getElementById(fields[name][0]), word: fields[name][1] } : null;
+    }
+
+    /** A refusal of the form: the first field it names, with the door's own words for it, or its sentence when it names none. */
+    function sayRefusal(res) {
+        const errors = (res.data && Array.isArray(res.data.errors)) ? res.data.errors : [];
+        const error = errors.find(function (one) { return one && typeof one.message === 'string' && fieldNamed(one.field); });
+        if (!error) {
+            toast(says(res), 'error');
+            return;
+        }
+        const named = fieldNamed(error.field);
+        complain(named.field, QSPanelWords.t('agentAccess.form.refusedField', { field: QSPanelWords.t(named.word), message: error.message }));
+    }
+
+    async function connect() {
         const button = document.getElementById('agents-connect');
         const nameField = document.getElementById('agents-name');
         const name = nameField.value.trim();
@@ -1282,10 +1495,10 @@
             complain(nameField, QSPanelWords.t('agentAccess.form.needsName', { max: nameField.maxLength }));
             return;
         }
-        const boxes = Array.from(form.querySelectorAll('#agents-projects input'));
-        const projects = boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; });
-        if (projects.length < 1 || projects.length > PROJECTS_MOST) {
-            complain(boxes[0], QSPanelWords.t('agentAccess.form.needsProject', { max: PROJECTS_MOST }));
+        const projects = CFG.projects.map(function (project) { return project.id; }).filter(function (id) { return ticked.has(id); });
+        const most = projectsMost();
+        if (!projects.length || (most !== null && projects.length > most)) {
+            complain(projectsField(), most === null ? QSPanelWords.t('agentAccess.form.needsProject') : QSPanelWords.t('agentAccess.form.needsProjects', { max: QSPanelWords.number(most) }));
             return;
         }
         const changes = changesOf(document.getElementById('agents-changes'));
@@ -1301,11 +1514,13 @@
         }));
         button.disabled = false;
         if (!res.ok) {
-            toast(says(res), 'error');
+            sayRefusal(res);
             return;
         }
         nameField.value = '';
+        document.getElementById('agents-search').value = '';
         begin(res, name);
+        drawProjects();
     }
 
     function setupDefaults() {
@@ -1325,6 +1540,7 @@
             }
             if (takeList(res)) showList();
             fillDefaults();
+            if (document.getElementById('agents-form')) sayNow();
             toast(QSPanelWords.t('agentAccess.defaults.saved'), 'success');
         });
     }

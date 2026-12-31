@@ -674,7 +674,6 @@
     // largest first (the answer's order): five of them, every one after "Show all",
     // or every match of its search; the total, the bar and the legend always count
     // every project owned.
-    const OWNER_SPACE_TOP = 5;
     /** The projects this person made on this page since it was drawn, by their ids. */
     const madeSince = new Set();
     let ownerSpaceRows = [];
@@ -689,17 +688,16 @@
         const search = document.getElementById('owner-space-search');
         const more = document.getElementById('owner-space-more');
         const noMatch = document.getElementById('owner-space-no-match');
+        const top = QuickSiteAdmin.PROJECT_LIST_SHORT;
         const rows = QuickSiteAdmin.starredFirst(ownerSpaceRows, p => p.project);
-        const many = rows.length > OWNER_SPACE_TOP;
+        const many = rows.length > top;
         const typed = many && search ? search.value.trim() : '';
-        // a project id may be typed as it is shown, after a #
-        const query = typed.replace(/^#/, '').toLowerCase();
+        const query = QuickSiteAdmin.projectQuery(typed);
         let shown;
         if (query !== '') {
-            shown = rows.filter(p => String(p.project || '').toLowerCase().includes(query)
-                || String(p.name || '').toLowerCase().includes(query));
+            shown = QuickSiteAdmin.matchingProjects(rows, query, p => p.project, p => p.name);
         } else {
-            shown = (ownerSpaceExpanded || !many) ? rows : rows.slice(0, OWNER_SPACE_TOP);
+            shown = (ownerSpaceExpanded || !many) ? rows : rows.slice(0, top);
         }
         list.replaceChildren(...shown.map(p => _renderOwnerSpaceRow(p, ownerSpaceGrandTotal)));
         if (searchWrap) searchWrap.hidden = !many;
@@ -711,7 +709,7 @@
         if (more) {
             more.hidden = !many || query !== '';
             more.textContent = ownerSpaceExpanded
-                ? QSPanelWords.t('dashboard.storage.showTop', { n: QSPanelWords.number(OWNER_SPACE_TOP) })
+                ? QSPanelWords.t('dashboard.storage.showTop', { n: QSPanelWords.number(top) })
                 : QSPanelWords.t('dashboard.storage.showAll', { n: QSPanelWords.number(rows.length) });
             more.setAttribute('aria-expanded', ownerSpaceExpanded ? 'true' : 'false');
         }

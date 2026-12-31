@@ -36,7 +36,8 @@ use QuickSite\UserStorage;
  * a person owns and whether a roster that names them is in use, and has it
  * delete those projects with their account and take the person out of every
  * other; it asks it too which projects are a person's, to choose an agent's
- * among them; roles and memberships asks accounts and
+ * among them, and which roles let an agent change nothing, the engine saying
+ * what counts as a change; roles and memberships asks accounts and
  * sessions whether a user id is an account's, to keep one there while a project
  * is made its own, and what the accounts' names are, and has the engine say a
  * project's name, whether a person may delete it here, and delete projects; accounts and sessions tells the engine of
@@ -110,6 +111,10 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
                 require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
                 // Asked of the implementation this installation runs, which may be an entry of a deployer's that hands everything on to this one.
                 return (\QuickSite\Caller::current()?->people ?? \qs_people())->keepsAgentAccess();
+            },
+            changesNothing: function (string $role): bool {
+                require_once dirname(__DIR__, 2) . '/src/functions/quota.php';
+                return $this->roles->agentAllowed($role, true, \qs_changing_commands()) === [];
             },
         );
         $this->storage = new Storage(

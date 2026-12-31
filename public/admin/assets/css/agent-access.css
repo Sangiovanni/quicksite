@@ -177,12 +177,34 @@
 .agents-form .admin-hint {
     margin-bottom: 0;
 }
+/* Which assistants can do it, above the form's first fields. */
+.agents-can {
+    max-width: 78ch;
+    margin: 0 0 var(--space-lg);
+    font-size: var(--font-size-sm);
+    color: var(--admin-text-muted);
+}
+.agents-can strong {
+    color: var(--admin-text);
+}
+.agents-search {
+    margin-bottom: var(--space-sm);
+}
 /* A person of many projects: the list scrolls, the form keeps its height. */
 .agents-projects {
     display: grid;
     gap: var(--space-xs);
     max-height: 14rem;
     overflow-y: auto;
+}
+.agents-projects[hidden] {
+    display: none;
+}
+/* The ones ticked, above the list a search changes. */
+.agents-projects--ticked {
+    margin-bottom: var(--space-sm);
+    padding-bottom: var(--space-sm);
+    border-bottom: 1px solid var(--admin-border);
 }
 .agents-projects .admin-checkbox,
 .agents-same-address {
@@ -195,6 +217,29 @@
     margin-top: var(--space-md);
 }
 
+/* The rest of the form, folded: what it holds is said on its line while it is closed. */
+.agents-options {
+    margin-top: var(--space-md);
+}
+.agents-options .admin-details__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-sm);
+    overflow-wrap: anywhere;
+}
+.agents-options__now {
+    min-width: 0;
+    font-weight: var(--font-weight-normal);
+    color: var(--admin-text-light);
+}
+.agents-options[open] .agents-options__now {
+    display: none;
+}
+.agents-options > div {
+    padding-top: var(--space-md);
+}
+
 /* ---- The dialog of the three moments ---- */
 .agent-dialog {
     max-width: 600px;
@@ -204,6 +249,7 @@
     overflow-wrap: anywhere;
 }
 .agent-dialog .admin-modal__body {
+    box-sizing: border-box;     /* its height is held while a backup's line changes (saveBackup()) */
     overflow-y: auto;
 }
 .agent-dialog .admin-modal__body:focus {
@@ -242,6 +288,50 @@
 .agent-steps [aria-current] {
     font-weight: var(--font-weight-bold);
     color: var(--admin-text);
+}
+/* A backup first: a line for each project. Many of them scroll, and the text stays in sight. */
+.agent-backups {
+    display: grid;
+    gap: var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: var(--space-md);
+    border: 1px solid var(--admin-border);
+    border-radius: var(--radius-md);
+}
+.agent-dialog .agent-backups p {
+    margin: 0;
+}
+.agent-backups__lines {
+    display: grid;
+    grid-auto-rows: max-content;     /* each line whole, however many: the height that scrolls would squeeze them */
+    gap: var(--space-sm);
+    max-height: 12rem;
+    overflow-y: auto;
+}
+.agent-backup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-md);
+    min-width: 0;
+    min-height: 2.25rem;
+    overflow-wrap: anywhere;
+}
+.agent-backup > strong {
+    min-width: 0;
+}
+.agent-backup .agents-aside,
+.agent-backup__saved {
+    font-size: var(--font-size-sm);
+}
+.agent-backup__saved {
+    color: var(--admin-success);
+}
+.agent-backup .agent-backup__failed {
+    flex: 1 1 100%;
+    font-size: var(--font-size-sm);
+    color: var(--admin-warning);
 }
 .agent-text {
     max-height: 15rem;

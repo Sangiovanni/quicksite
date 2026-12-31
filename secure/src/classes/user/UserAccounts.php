@@ -17,7 +17,11 @@ namespace QuickSite;
  * and the engine reads none of them but one. Where listAgentTokens is offered,
  * the panel asks it by itself, for somebody signed in, once for each page and
  * before its first byte, and reads of its data what COMMAND_API.md says
- * (Connecting an agent). A refusal, a fault or another shape is no list there,
+ * (Connecting an agent). Three members of its `allows` may be left out: ranks,
+ * a number for each role, one doing no more than one of a higher number;
+ * reads_only, the roles offered that let an agent change nothing; and projects,
+ * how many one agent may be given. The panel says of a role, and of that limit,
+ * only what they say. A refusal, a fault or another shape is no list there,
  * and stops no page; a slow answer holds each of them. The cookies its answer
  * asks for are sent with the page; one it clears ends no preview's pass there,
  * as one cleared at the account door does.

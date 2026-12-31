@@ -336,7 +336,7 @@ acts once the answer is yes, and a refusal is its error toast.
 | `pages/memberships.js` | My Memberships page: my projects / invitation inbox / my join requests / my proposals / notices / request-to-join, on commands open to anyone signed in: `listProjects`, `listMyInvitations`, `listMyProposals`, and one for each action (§9.12). |
 | `pages/members.js` | Project Members page: roster, pending queue, invite + propose (each naming somebody by a search, by their account id or from the people you have worked with), join-policy toggle, ownership transfer for the edited project. It draws the answer the page came with, and asks the same one command again only after a change (§9.12). |
 | `pages/account.js` | My Account page: the account's sessions, change password, sign out everywhere, delete account, each an operation of the account door (§9.13). |
-| `pages/agent-access.js` | Agent access page: the agents connected to the account, the form that connects one, the dialog of its three moments, and the person's own defaults, each an operation of the account door (§9.24). |
+| `pages/agent-access.js` | Agent access page: the agents connected to the account, the form that connects one, the dialog of its three moments, and the person's own defaults, each an operation of the account door (§9.24); and, before the text is given, a backup of each project chosen (`backupProject`). |
 | `pages/login.js` | Sign-in page: sends the username and the password to the account door, shows a refusal in place, and shows the username a registration or the first run just assigned; on the way to a preview, a sign-in asks the same address again (§9.14). |
 | `pages/register.js` | Registration page: sends the display name and the password to the account door, keeps the assigned username in this browser, and goes to the sign-in page (§9.14). |
 | `pages/setup.js` | First-run page: asks the account door for the setup key's file, then sends the key, the display name and the password (§9.14). |
@@ -501,7 +501,7 @@ The panel's pages set one cookie of their own: `qs_admin_lang`, the language pic
 | `templates/pages/memberships.php` | `window.QS_MEMBERSHIPS_CONFIG` + `QSPanelWords` | `editedProject`, `buildsUrl`, `createUrl` (the Dashboard's *New Project* dialog; `null` for someone who may not run `createProject`), `trustWord` (the key of the sentence said where an invitation is accepted, §9.12); the parts of `memberships` its script reads, that sentence and `membershipAnswers` (a member command's refusals, below) |
 | `templates/pages/members.php` | `window.QS_MEMBERS_CONFIG` + `QSPanelWords` | `project`, `projectLabel` ("Name #id"), `myUserId`, `command` (the one command the page reads its lists with, §9.12: `listMembers` or `getProjectRoster`), `answer` (that command's whole answer, as it was when the page was drawn), `keepsContacts` (whether the user interface keeps the people you have worked with, §9.12), `trustWord` (the key of the sentence said where somebody is let in, §9.12); the parts of `members` its script reads, those of `memberships` that say how a proposal is withdrawn, and `membershipAnswers` (a member command's refusals, below) |
 | `templates/pages/account.php` | `window.QS_ACCOUNT_CONFIG` (through `qs_inline_script_json()`) + `QSPanelWords` | `loginUrl`; `account.password`, `account.sessions`, `account.delete`. Never the username — the deletion's typed confirmation is checked by the user interface (§9.13) |
-| `templates/pages/agent-access.php` | `window.QS_AGENT_ACCESS` (through `qs_inline_script_json()`) + `QSPanelWords` | `list` (the whole answer of `listAgentTokens`), `spent` (by agent's id, how many changes each has made), `offers` (which operations are offered), `projects` (the person's, with their role in each and whether they read its history), `editing`, `historyUrl`, `text` (the text to give, its places empty); `agentAccess`. Never a token nor a connection code (§9.24) |
+| `templates/pages/agent-access.php` | `window.QS_AGENT_ACCESS` (through `qs_inline_script_json()`) + `QSPanelWords` | `list` (the whole answer of `listAgentTokens`), `spent` (by agent's id, how many changes each has made), `offers` (which operations are offered), `projects` (the person's, with their role in each, whether they read its history and whether they may save a backup of it), `editing`, `historyUrl`, `text` (the text to give, its places empty); `agentAccess`, `dashboard.storage.noMatch`. Never a token nor a connection code (§9.24) |
 | `templates/pages/command-form.php` | `window.QS_COMMAND_GROUPS`, `QS_SNIPPET_CATEGORIES`, `QS_TAG_GROUPS` + `QSPanelWords` | the console's command groups (each category's name a word in the panel's language, resolved by the server), the snippet categories and the tag groups, as data through `qs_inline_script_json()`; the parts of `commandForm` its script reads and each snippet category's word |
 | `templates/pages/oauth-providers.php`, `social-previews.php`, `translations.php` | `QSPanelWords` (Social previews also `window.QS_SOCIAL_CONFIG`) | `oauthProviders`, `socialPreviews`, `translations` |
 | `templates/pages/login.php`, `register.php`, `setup.php` | `QSPanelWords` | `login.showPassword`, `login.hidePassword` (the password field's eye); the sign-in page `login.registered` (the assigned username's note); registration `register.passwordMismatch`, `register.usernameNotice`; the first run `setup.tokenWhere.file`, `setup.passwordMismatch`, `register.usernameNotice` |
@@ -5400,9 +5400,10 @@ AI connections (§9.21) is the other way round: there, the panel calls an AI wit
 
 **To connect one:**
 
-1. Fill in *Connect an agent* and press **Connect an agent**.
-2. Press **Copy the text for your assistant**, and paste it in a conversation with your assistant. It holds the installation's address
-   and a **connection code**, which works once and for ten minutes, as shipped; no password, and nothing that stays.
+1. In *Connect an agent*, give it a name, tick its projects, and press **Connect an agent**. What else you may choose is folded under
+   **More options**, whose line says what it holds while it is closed.
+2. The dialog offers **Save a backup** for each project you ticked (below). Press **Copy the text for your assistant**, and paste it in a
+   conversation with your assistant. It holds the installation's address and a **connection code**, which works once and for ten minutes, as shipped; no password, and nothing that stays.
 3. Your assistant asks to connect, and tells you a **number**. The dialog shows the number of the request it received. **Confirm only if they
    are the same.** If your assistant gave you another, or says that it could not connect, refuse: somebody else may have read your
    text and come first. When a second request came with the same code before you answered, the dialog says so and asks you to refuse;
@@ -5413,19 +5414,28 @@ AI connections (§9.21) is the other way round: there, the panel calls an AI wit
 Closing the dialog loses nothing but the text: a request that came waits in the list, with its number, and the header says so. The text
 is shown once; **Reconnect** makes a new one.
 
-**The form** starts from the safest choices that are still useful:
+**Which assistants can do it.** The page says it above the form: one that can send requests to your installation's address by itself. A program on
+your computer or in a terminal can, such as Claude Code or Codex, once you let it use the network: some ask you each time, others have it off until you open it in their
+settings. A chatbot open in a browser can read the text, and most can't act on it.
+
+**The form** asks for the first two; the others are under **More options** and start from the safest choices that are still useful. A field in there that is refused
+opens it.
 
 | Field | What it decides |
 |---|---|
 | **Its name** | How you tell it from another. It is shown in the History of the projects it works in, to whoever reads that page. |
+| **In which projects** | The one you are editing, until you tick others. Past five projects, a search stands over them, by name or by id (a `#` before the id is allowed): the ones you ticked stay at the top, whatever you type. A row does not move as you tick it, and goes to its place at your next search. |
 | **What it may do** | One of the roles below the owner's, *editor* to begin with. It never does more than you may do in a project yourself, which the form says beside a project where your own role is lower, and whatever its role it is refused your account, the members, the keys, the History and deleting a project. |
-| **In which projects** | The one you are editing, until you tick others. |
 | **It ends when it has asked nothing for** | One of the times the installation offers: four hours to begin with. Whatever its use, it also ends some days after it connects, thirty as shipped. |
 | **How many changes it may make** | A hundred to begin with, in all. A command that changes something counts, a read does not; with 0 it only reads. |
 | **Only from the address it connects from** | Not ticked. For an assistant that runs on your own computer: a request from another address is refused, and the page says that one came. |
 
 **My defaults** keeps your own time and number, which the form starts from; they are kept with your account, not in the browser, and no agent
-you have moves by them.
+you have moves by them, nor a value you have changed in the form.
+
+**A backup first.** Above the text, the dialog has a line for each project you ticked: **Save a backup** makes one, as the Dashboard's *Backup* does
+(`backupProject`), and the line then says when. Where you may not save one, it says who can; one that fails says why, beside the same button. Nothing waits for it: you
+can copy the text at once, and the code's ten minutes run meanwhile. An agent that only reads is offered none. You restore a backup from the Dashboard.
 
 **The list** shows, in this order: each request that waits for you, the first that came first, with its number, **Confirm** and **Refuse**; an agent that has made its changes; those
 connected; those whose code still waits for your assistant; those that have ended, with how, for thirty days (the last five, and a button for the
@@ -5467,7 +5477,7 @@ ends them all.
 - An assistant reads what others wrote there: a page, a file, the answer of an API. Any of them may hold a text meant to steer
   it. What it can then do is what its role and its projects let it do: so give it the lowest role and the fewest projects its work needs, and
   disconnect it as soon as that work is done.
-- Make a backup before it changes a site, and read the History after.
+- Save a backup before it changes a site, which the dialog offers, and read the History after.
 - Where strangers write what your site shows (comments, an outside API), give it a role that only reads, or none. The role
   *admin* lets it set up and test the APIs, and what they answer is shown to it.
 - Use an AI account of your own, under its provider's terms: each person connects theirs. What your assistant can do depends on

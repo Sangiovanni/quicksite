@@ -5745,13 +5745,15 @@
         },
         "form": {
             "title": "Connecter un agent",
+            "canTitle": "Votre assistant doit pouvoir envoyer lui-même des requêtes à cette adresse.",
+            "can": "Un assistant qui tourne sur votre ordinateur ou dans un terminal, comme Claude Code ou Codex, le peut dès que vous lui laissez l'accès au réseau. Un chatbot ouvert dans un navigateur peut lire le texte, mais la plupart ne peuvent rien en faire.",
             "name": "Son nom",
             "nameHint": "Montré dans l'Historique des projets où il travaille\u00a0: qui lit cette page le voit.",
             "role": "Ce qu'il peut faire",
             "roleHint": "Jamais plus que ce que vous pouvez faire vous-même. Quel que soit son rôle, on lui refuse votre compte, les membres, les clés, l'Historique et la suppression d'un projet.",
             "projects": "Dans quels projets",
             "editing": "celui que vous modifiez",
-            "viewerThere": "vous y êtes lecteur\u00a0: il ne fera que lire",
+            "readsThere": "vous y êtes {role}\u00a0: il ne fera que lire",
             "lowerThere": "votre rôle y est {role}\u00a0: il n'y fait pas plus que vous",
             "noProjects": "Vous n'avez pas encore de projet, et un agent travaille dans un projet.",
             "idle": "Il prend fin quand il n'a rien demandé pendant",
@@ -5760,9 +5762,31 @@
             "changesHint": "Vous pouvez augmenter ce nombre ici pendant qu'il travaille.",
             "sameAddress": "Seulement depuis l'adresse d'où il se connecte",
             "sameAddressHint": "pour un assistant qui tourne sur votre propre ordinateur",
+            "found": {
+                "all": "Vos {count} projets.",
+                "some": {
+                    "one": "{count} de vos {all} projets.",
+                    "other": "{count} de vos {all} projets."
+                },
+                "ticked": "Ceux que vous avez cochés restent en haut."
+            },
+            "more": "Plus d'options",
+            "now": {
+                "role": "{role}.",
+                "ends": "Prend fin après {duration} sans requête.",
+                "changes": {
+                    "one": "{count} modification.",
+                    "other": "{count} modifications."
+                },
+                "reads": "Aucune modification\u00a0: il ne fait que lire.",
+                "wrong": "Son nombre de modifications est à corriger.",
+                "sameAddress": "Seulement depuis l'adresse d'où il se connecte."
+            },
             "submit": "Connecter un agent",
             "needsName": "Donnez-lui un nom, de {max} caractères au plus.",
-            "needsProject": "Choisissez au moins un projet, et {max} au plus.",
+            "needsProject": "Choisissez au moins un projet.",
+            "needsProjects": "Choisissez au moins un projet, et {max} au plus.",
+            "refusedField": "{field}\u00a0: {message}",
             "needsChanges": "Le nombre de modifications est un nombre entier, de 0 à {max}."
         },
         "roles": {
@@ -5778,6 +5802,18 @@
             "idle": "Prend fin quand il n'a rien demandé pendant",
             "changes": "Modifications qu'il peut faire",
             "saved": "Vos valeurs par défaut sont enregistrées."
+        },
+        "backup": {
+            "saveFirst": "Faites d'abord une sauvegarde.",
+            "saveWhy": "Si ce que l'agent a fait ne vous plaît pas, vous restaurez la sauvegarde depuis le Tableau de bord.",
+            "askFirst": "Demandez d'abord une sauvegarde.",
+            "askWhy": "Si ce que l'agent a fait ne vous plaît pas, le projet pourra alors être remis comme il était.",
+            "save": "Faire une sauvegarde",
+            "saving": "Sauvegarde en cours…",
+            "saved": "Sauvegardé {when}",
+            "savedLate": "{name}\u00a0: une sauvegarde est faite.",
+            "failedLate": "{name}\u00a0: aucune sauvegarde n'a été faite. {message}",
+            "others": "Son propriétaire ou un admin peut en faire une."
         },
         "dialog": {
             "title": "Connecter {name}",

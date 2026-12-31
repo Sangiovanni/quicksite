@@ -1446,6 +1446,26 @@ function qs_command_weight(string $command): int
 }
 
 /**
+ * Every command of a project that weighs something, by its name, with its category's name: whoever may run none of them changes
+ * nothing there.
+ *
+ * @return array<string, string>
+ */
+function qs_changing_commands(): array
+{
+    qs_write_rate_reads();      // it loads the categories
+    $changing = [];
+    foreach (loadCategoriesConfig() as $category => $definition) {
+        foreach (($definition['scope'] ?? 'project') === 'global' ? [] : ($definition['commands'] ?? []) as $command) {
+            if (qs_command_weight($command) > 0) {
+                $changing[$command] = $category;
+            }
+        }
+    }
+    return $changing;
+}
+
+/**
  * Where each window of the write rate stands for one account — read only.
  * $data and $now let the admission compute it inside the store's lock.
  *

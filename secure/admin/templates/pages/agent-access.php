@@ -7,8 +7,8 @@
  * the user interface offers what it needs (qs_user_offered()).
  *
  *   the list           what waits for the person first, then what is connected, then what has ended
- *   Connect an agent   the form, and the dialog of the three moments (agent-access.js): the text to give, the number
- *                      to compare, connected
+ *   Connect an agent   the form: a name and the projects, the rest folded with its values said on the fold's line; and the
+ *                      dialog of the three moments (agent-access.js): the text to give, the number to compare, connected
  *   My defaults        what the form starts from, kept with the person's account
  *
  * ⚠ NO TOKEN COMES HERE: it goes from the installation to the program that asked for it. The page holds a connection
@@ -33,7 +33,7 @@ foreach (['createAgentToken', 'confirmAgent', 'refuseAgent', 'revokeAgentToken',
 }
 
 // The person's projects as the form offers them, in the header's order: their role in each where it is told, and
-// whether they may read its history.
+// whether they may read its history and save a backup of it.
 $__projects = [];
 if ($__drawn) {
     $__roles = array_column($router->myMemberships()['memberships'] ?? [], 'role', 'project');
@@ -44,6 +44,7 @@ if ($__drawn) {
             'name'    => qs_project_display_name($__id),
             'role'    => is_string($__roles[$__id] ?? null) ? $__roles[$__id] : null,
             'history' => in_array('getCommandHistory', $__may[$__id] ?? [], true),
+            'backup'  => in_array('backupProject', $__may[$__id] ?? [], true),
         ];
     }
 }
@@ -63,7 +64,7 @@ window.QS_AGENT_ACCESS = <?= qs_inline_script_json([
     'text'       => $__offers['createAgentToken'] ? (string) file_get_contents(SECURE_FOLDER_PATH . '/admin/texts/agent-short-text.txt') : '',
 ]) ?>;
 </script>
-<?= __adminWords(['agentAccess']) ?>
+<?= __adminWords(['agentAccess', 'dashboard.storage.noMatch']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/agent-access.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/agent-access.js') ?>"></script>
 <?php endif; ?>
 
@@ -111,36 +112,52 @@ window.QS_AGENT_ACCESS = <?= qs_inline_script_json([
         <p class="admin-hint"><?= adminEscape(__admin('agentAccess.form.noProjects')) ?></p>
         <?php else: ?>
         <form id="agents-form" novalidate>
+            <p class="agents-can"><strong><?= adminEscape(__admin('agentAccess.form.canTitle')) ?></strong> <?= adminEscape(__admin('agentAccess.form.can')) ?></p>
             <div class="agents-form">
                 <div class="admin-form-group">
                     <label class="admin-label admin-label--required" for="agents-name"><?= adminEscape(__admin('agentAccess.form.name')) ?></label>
                     <input type="text" id="agents-name" class="admin-input" maxlength="64" autocomplete="off" aria-describedby="agents-name-hint">
                     <p class="admin-hint" id="agents-name-hint"><?= adminEscape(__admin('agentAccess.form.nameHint')) ?></p>
                 </div>
-                <div class="admin-form-group">
-                    <label class="admin-label" for="agents-role"><?= adminEscape(__admin('agentAccess.form.role')) ?></label>
-                    <select id="agents-role" class="admin-input admin-select" aria-describedby="agents-role-hint"></select>
-                    <p class="admin-hint" id="agents-role-hint"><?= adminEscape(__admin('agentAccess.form.roleHint')) ?></p>
-                </div>
+                <!-- Past a few projects a search over them, and the ones ticked above the list: agent-access.js shows both (drawProjects()). -->
                 <div class="admin-form-group" role="group" aria-labelledby="agents-projects-label">
                     <span class="admin-label" id="agents-projects-label"><?= adminEscape(__admin('agentAccess.form.projects')) ?></span>
+                    <div class="agents-search" id="agents-search-wrap" hidden>
+                        <input type="search" id="agents-search" class="admin-input" autocomplete="off" aria-describedby="agents-found"
+                               placeholder="<?= adminAttr(__admin('dashboard.storage.searchProjects')) ?>"
+                               aria-label="<?= adminAttr(__admin('dashboard.storage.searchProjectsLabel')) ?>">
+                    </div>
+                    <div class="agents-projects agents-projects--ticked" id="agents-ticked" hidden></div>
                     <div class="agents-projects" id="agents-projects"></div>
-                </div>
-                <div class="admin-form-group">
-                    <label class="admin-label" for="agents-idle"><?= adminEscape(__admin('agentAccess.form.idle')) ?></label>
-                    <select id="agents-idle" class="admin-input admin-select" aria-describedby="agents-idle-hint"></select>
-                    <p class="admin-hint" id="agents-idle-hint"></p>
-                </div>
-                <div class="admin-form-group">
-                    <label class="admin-label" for="agents-changes"><?= adminEscape(__admin('agentAccess.form.changes')) ?></label>
-                    <input type="number" id="agents-changes" class="admin-input" min="0" step="1" inputmode="numeric" aria-describedby="agents-changes-hint">
-                    <p class="admin-hint" id="agents-changes-hint"><?= adminEscape(__admin('agentAccess.form.changesHint')) ?></p>
+                    <p class="admin-hint" id="agents-found" role="status" hidden></p>
                 </div>
             </div>
-            <label class="admin-checkbox agents-same-address">
-                <input type="checkbox" id="agents-same-address">
-                <span><?= adminEscape(__admin('agentAccess.form.sameAddress')) ?> <small class="agents-aside"><?= adminEscape(__admin('agentAccess.form.sameAddressHint')) ?></small></span>
-            </label>
+            <details class="admin-details agents-options" id="agents-options">
+                <summary class="admin-details__summary"><span><?= adminEscape(__admin('agentAccess.form.more')) ?></span> <span class="agents-options__now" id="agents-options-now"></span></summary>
+                <div>
+                    <div class="agents-form">
+                        <div class="admin-form-group">
+                            <label class="admin-label" for="agents-role"><?= adminEscape(__admin('agentAccess.form.role')) ?></label>
+                            <select id="agents-role" class="admin-input admin-select" aria-describedby="agents-role-hint"></select>
+                            <p class="admin-hint" id="agents-role-hint"><?= adminEscape(__admin('agentAccess.form.roleHint')) ?></p>
+                        </div>
+                        <div class="admin-form-group">
+                            <label class="admin-label" for="agents-idle"><?= adminEscape(__admin('agentAccess.form.idle')) ?></label>
+                            <select id="agents-idle" class="admin-input admin-select" aria-describedby="agents-idle-hint"></select>
+                            <p class="admin-hint" id="agents-idle-hint"></p>
+                        </div>
+                        <div class="admin-form-group">
+                            <label class="admin-label" for="agents-changes"><?= adminEscape(__admin('agentAccess.form.changes')) ?></label>
+                            <input type="number" id="agents-changes" class="admin-input" min="0" step="1" inputmode="numeric" aria-describedby="agents-changes-hint">
+                            <p class="admin-hint" id="agents-changes-hint"><?= adminEscape(__admin('agentAccess.form.changesHint')) ?></p>
+                        </div>
+                    </div>
+                    <label class="admin-checkbox agents-same-address">
+                        <input type="checkbox" id="agents-same-address" autocomplete="off">
+                        <span><?= adminEscape(__admin('agentAccess.form.sameAddress')) ?> <small class="agents-aside"><?= adminEscape(__admin('agentAccess.form.sameAddressHint')) ?></small></span>
+                    </label>
+                </div>
+            </details>
             <button type="submit" id="agents-connect" class="admin-btn admin-btn--primary agents-submit"><?= adminEscape(__admin('agentAccess.form.submit')) ?></button>
         </form>
         <?php endif; ?>

@@ -54,12 +54,14 @@ final class AgentOperations
      * @param Closure(string): list<string> $projects the ids of the projects that are a person's now
      * @param Closure(string, array<string, mixed>, ?string): void $trail writes an event in the installation's journal: its name, its detail, and the account's user id
      * @param Closure(): int $clock the time now, in whole seconds since 1970-01-01 UTC
+     * @param (Closure(string): bool)|null $changesNothing tells whether a role lets an agent change nothing: without it the list doesn't say which do
      */
     public function __construct(
         private readonly AgentTokens $tokens,
         private readonly Closure $projects,
         private readonly Closure $trail,
         private readonly Closure $clock,
+        private readonly ?Closure $changesNothing = null,
     ) {
     }
 
@@ -80,6 +82,8 @@ final class AgentOperations
      * whoever reads the list counts what is left of each with no clock of its
      * own. An address says whether it is the one this very request comes from, as
      * the limits of a sign-in tell one: an IPv6 address by its first 64 bits.
+     * `ranks` has a number for each role, a role doing no more than one of a
+     * higher number, and `reads_only` the roles that let an agent change nothing.
      *
      * @return array{now: int, agents: list<array<string, mixed>>, count: int, defaults: array{idle_minutes: int, changes: int}, allows: array<string, mixed>}
      */
@@ -105,7 +109,9 @@ final class AgentOperations
                 'changes' => $allows['changes_most'],
                 'last_end_hours' => $allows['last_end_hours'],
                 'connect_minutes' => $allows['connect_minutes'],
-            ],
+                'projects' => AgentTokens::PROJECTS_MOST,
+                'ranks' => array_combine(self::roles(), array_map(Roles::rank(...), self::roles())),
+            ] + ($this->changesNothing === null ? [] : ['reads_only' => array_values(array_filter(self::roles(), $this->changesNothing))]),
         ];
     }
 

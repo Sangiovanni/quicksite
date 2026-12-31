@@ -423,9 +423,9 @@ class AdminRouter {
      * speaks of projects other than the edited one: My memberships offers the Builds page of
      * each project whose build they may read, the Dashboard's My total space the deletion
      * of each project they may delete, and Agent access the History of each project whose
-     * history they may read.
+     * history they may read, and a backup of each they may save one of.
      */
-    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild'], 'dashboard' => ['deleteProject'], 'agent-access' => ['getCommandHistory']];
+    private const COMMANDS_PER_PROJECT = ['memberships' => ['getBuild'], 'dashboard' => ['deleteProject'], 'agent-access' => ['getCommandHistory', 'backupProject']];
 
     /** The ONE list of what the page may say and offer, once asked (access()). */
     private ?array $access = null;

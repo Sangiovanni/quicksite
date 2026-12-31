@@ -752,6 +752,32 @@ const QuickSiteAdmin = {
         return items.filter(isOn).concat(items.filter((item) => !isOn(item)));
     },
 
+    /** How many projects a list shows with no search over it. */
+    PROJECT_LIST_SHORT: 5,
+
+    /**
+     * What a search over a project list looks for: a project id may be typed as it is shown, after a #.
+     *
+     * @param {string} typed
+     * @returns {string} '' when there is nothing to look for
+     */
+    projectQuery(typed) {
+        return typed.trim().replace(/^#/, '').toLowerCase();
+    },
+
+    /**
+     * The projects of a list whose id or name holds what a search looks for, in the order they came.
+     *
+     * @param {Array} items
+     * @param {string} query  as projectQuery() answers it
+     * @param {function(*): string} idOf  an item's project id
+     * @param {function(*): string} nameOf  its name
+     * @returns {Array} a new array
+     */
+    matchingProjects(items, query, idOf, nameOf) {
+        return items.filter((item) => [idOf(item), nameOf(item)].some((text) => String(text || '').toLowerCase().includes(query)));
+    },
+
     /** A project's label in a list: the star before it when the account starred it. */
     starredLabel(id, label) {
         return this.isProjectStarred(id) ? this.PROJECT_STAR + ' ' + label : label;

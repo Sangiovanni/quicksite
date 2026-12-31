@@ -215,7 +215,7 @@ curl -X POST -H "Authorization: Bearer $AGENT_TOKEN" https://your-domain/managem
 | Name | Fields | Success | Refusals |
 |---|---|---|---|
 | `listAgentTokens` | none | `200 account.agents`, the list (below) | |
-| `createAgentToken` | `name` (1 to 64 characters); `role`, one below `owner`; `projects`, 1 to 50 ids of projects of theirs; `idle_minutes`, one of the times offered; `changes`, a whole number from 0, which makes an agent that only reads; `same_address`, true or false, false when it is left out | `201 account.agent_code`, `data: {id, code, ends_in}` and the list: `code` is the connection code, `ends_in` the seconds it waits | `403 account.project_not_yours`; `409 account.agents_full`, `data: {max}`: as many live or wait as may |
+| `createAgentToken` | `name` (1 to 64 characters); `role`, one below `owner`; `projects`, 1 to 50 ids of projects of theirs (`allows.projects`); `idle_minutes`, one of the times offered; `changes`, a whole number from 0, which makes an agent that only reads; `same_address`, true or false, false when it is left out | `201 account.agent_code`, `data: {id, code, ends_in}` and the list: `code` is the connection code, `ends_in` the seconds it waits | `403 account.project_not_yours`; `409 account.agents_full`, `data: {max}`: as many live or wait as may |
 | `confirmAgent` | `id`, `number` | `200 account.agent_confirmed`. No token exists yet | `409 account.agent_request_changed`, with the list: that number is not, or no longer, the one of a request that waits, and nothing was confirmed; `404 account.agent_unknown` |
 | `refuseAgent` | `id` | `200 account.agent_request_refused`. The program is answered `403 account.agent_refused` when it next asks. Should it have come for its token a moment before, that token is ended | `404 account.agent_unknown` |
 | `revokeAgentToken` | `id` | `200 account.agent_ended`: its token is nobody's from then on | `404 account.agent_unknown` |
@@ -227,7 +227,7 @@ An id that is no agent of theirs answers `404` whether somebody else has it or n
 
 **`connectAgent`** answers anybody: it takes `code`, then `code` and `request`.
 
-**The list** is `data: {now, agents, count, defaults, allows}`: `now`, the time of this answer; `agents`, the most recently made first; `count`, how many live or wait; `defaults`, `{idle_minutes, changes}`; `allows`, what the installation allows: `agents` (how many may live or wait), `roles`, `idle_minutes` (the times offered), `changes` (the most), `last_end_hours`, `connect_minutes`. Every time is in seconds since 1970. An agent is
+**The list** is `data: {now, agents, count, defaults, allows}`: `now`, the time of this answer; `agents`, the most recently made first; `count`, how many live or wait; `defaults`, `{idle_minutes, changes}`; `allows`, what the installation allows: `agents` (how many may live or wait), `roles`, `idle_minutes` (the times offered), `changes` (the most), `last_end_hours`, `connect_minutes`, `projects` (how many one agent may be given), `ranks` (a number for each role: a role does no more than one of a higher number) and `reads_only` (the roles that let an agent change nothing). An implementation of your own may leave the last three out: the panel then says of a role, and of that limit, nothing it was not told. Every time is in seconds since 1970. An agent is
 
 | Member | Holds |
 |---|---|

@@ -64,7 +64,7 @@ final class AccountAnswers
         'addContact' => ['fields' => ['user_id' => [1, 400, 'person'], 'display_name' => [1, 400, 'line']], 'someone' => true],
         'removeContact' => ['fields' => ['user_id' => [1, 400, 'person']], 'someone' => true],
         'listAgentTokens' => ['fields' => [], 'someone' => true],
-        'createAgentToken' => ['fields' => ['name' => [1, 400, 'line'], 'role' => [1, 64, 'line'], 'projects' => [1, 50, 'projects'], 'idle_minutes' => [0, PHP_INT_MAX, 'whole'], 'changes' => [0, PHP_INT_MAX, 'whole'], 'same_address' => [0, 0, 'boolean']], 'someone' => true],
+        'createAgentToken' => ['fields' => ['name' => [1, 400, 'line'], 'role' => [1, 64, 'line'], 'projects' => [1, AgentTokens::PROJECTS_MOST, 'projects'], 'idle_minutes' => [0, PHP_INT_MAX, 'whole'], 'changes' => [0, PHP_INT_MAX, 'whole'], 'same_address' => [0, 0, 'boolean']], 'someone' => true],
         'connectAgent' => ['fields' => ['code' => [1, 400, 'value'], 'request' => [0, 400, 'value']], 'someone' => false],
         'confirmAgent' => ['fields' => ['id' => [1, 64, 'line'], 'number' => [6, 6, 'digits']], 'someone' => true],
         'refuseAgent' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
