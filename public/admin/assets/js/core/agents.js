@@ -164,6 +164,9 @@ window.QSAgents = (function () {
         }
         const living = rowsOf(list).filter((agent) => agent.state === 'connected' || agent.state === 'confirmed');
         if (living.length === 0) return { go: true, notice: '' };
+        if (!window.QUICKSITE_CONFIG?.canDisconnectAgent) {
+            return { go: true, notice: QSPanelWords.t('agentMark.signOut.mayLive') };
+        }
         const answer = await window.QuickSiteUtils.confirm(stillThere(living), {
             title: QSPanelWords.count('agentMark.signOut.title', living.length),
             confirmText: QSPanelWords.t('agentMark.signOut.disconnect'),

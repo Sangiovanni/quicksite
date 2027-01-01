@@ -364,8 +364,7 @@ function cssWriteAllTargets(string $content, string $livePath, string $projectPa
     // The single enforcement point for the write cap. Every rule-level
     // writer (setStyleRule / setRootVariables / setKeyframes / delete*) reaches disk
     // through here, so capping here caps all of them at a size the CssParser can
-    // read back. editStyles and injectSnippetCss write directly for their own
-    // backup/response reasons and check CSS_MAX_BYTES at their own boundary.
+    // read back. injectSnippetCss checks CSS_MAX_BYTES at its own write boundary.
     if (strlen($content) > CSS_MAX_BYTES) {
         throw new Exception('Stylesheet exceeds the maximum size ('
             . (int) round(CSS_MAX_BYTES / 1024) . ' KB)');

@@ -31,5 +31,11 @@ return [
     'allowed_origins' => [],
     'allowed_methods' => ['POST', 'OPTIONS'],
     'allowed_headers' => ['Content-Type', 'Authorization', 'Accept-Language'],
+    // The headers of an answer that a page of an allowed origin may read, besides those every browser lets it read.
+    'expose_headers' => [],
     'max_age' => 3600,
+    // true: a page of an allowed origin may call with the cookies the browser holds for this installation. Never beside '*'.
+    'allow_credentials' => false,
+    // true: a page at localhost or 127.0.0.1 is allowed too, on any port. For the computer you develop on, never for a server.
+    'development_mode' => false,
 ];

@@ -562,6 +562,8 @@ $panelSimple = !$isLoginPage && $panelModes && $panelMode !== 'advanced';
         'starredProjects' => $starredProjects,
         // Whether the user interface keeps who belongs to a project: without, the panel counts nobody who waits.
         'keepsMembers' => !$isLoginPage && $router->keepsMembers(),
+        // Logout can offer to disconnect only where Agent access can.
+        'canDisconnectAgent' => $agentsOffered && qs_user_offered('revokeAgentToken'),
         // The person's memberships, listMyMemberships' own data asked once for the page (AdminRouter::myMemberships()): their
         // role in each project and how much waits for them. null when nobody told. js/core/members-badge.js hands it to
         // the page's scripts, and asks again once something changed.

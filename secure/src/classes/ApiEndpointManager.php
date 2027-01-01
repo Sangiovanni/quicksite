@@ -893,6 +893,9 @@ class ApiEndpointManager {
                 return ['valid' => false, 'error' => "Endpoint $field must be text"];
             }
         }
+        if (($endpoint['id'] ?? null) === '0') {
+            return ['valid' => false, 'error' => 'Endpoint ID cannot be 0'];
+        }
         if (empty($endpoint['id'])) {
             return ['valid' => false, 'error' => 'Endpoint ID is required'];
         }

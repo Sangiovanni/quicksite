@@ -918,14 +918,17 @@
             // to say what is optional, and the author typed this URL by hand, so
             // a stray colon is far more likely to be theirs than a placeholder
             // they forgot.
+            const consumed = [];
             url = url.replace(/:([a-zA-Z][a-zA-Z0-9_]*)/g, function (m, name) {
                 const val = opts[name];
                 if (val !== undefined && val !== null && val !== '') {
-                    delete opts[name];
+                    consumed.push(name);
                     return encodeURIComponent(val);
                 }
                 return m;
             });
+            // A name can fill several places before it leaves the options.
+            consumed.forEach(function (name) { delete opts[name]; });
         }
 
         // Build request options
@@ -3756,6 +3759,13 @@
      * re-render. Reuses QS.fetch (auth, refresh-on-401, responseBindings).
      */
     QS.fetchState = function (storeId) {
+        return _fetchState(storeId, false);
+    };
+
+    // `replaceSeed` is the page's own start alone (_initStores): the answer
+    // then takes the place of what the server gave, an `append` list included.
+    // A call written in a page has no way to it: it would empty the list.
+    function _fetchState(storeId, replaceSeed) {
         var store = QS._stores[storeId];
         if (!store) { console.warn('[QS] fetchState: unknown store', storeId); return Promise.resolve(); }
         // Skip if a previous fetchState for this store is still in flight —
@@ -3773,12 +3783,16 @@
             if (!Object.prototype.hasOwnProperty.call(fields, name)) continue;
             var dir = fields[name].dir;
             if (dir === 'request' || dir === 'both') {
-                var val = store.state[name];
+                // A seed can already contain the next page's cursor. Refresh
+                // the first page with its initial inputs, keeping the seed visible.
+                var val = replaceSeed && dir === 'both'
+                    ? _resolveInit(fields[name].init, fields[name].default)
+                    : store.state[name];
                 if (val !== undefined && val !== null && val !== '') {
                     opts.push(name + '=' + val);
                 }
             }
-            if (dir === 'both') preCursor[name] = store.state[name];
+            if (dir === 'both') preCursor[name] = val;
         }
         // The store renders its own DOM (data-state-value / data-state-list),
         // so suppress the endpoint's responseBindings for this call.
@@ -3793,7 +3807,7 @@
                     if ((f.dir === 'response' || f.dir === 'both') && f.from) {
                         var rv = getNestedValue(data, f.from);
                         if (f.append) {
-                            var cur = Array.isArray(store.state[n]) ? store.state[n] : [];
+                            var cur = !replaceSeed && Array.isArray(store.state[n]) ? store.state[n] : [];
                             store.state[n] = cur.concat(
                                 Array.isArray(rv) ? rv : (rv === undefined || rv === null ? [] : [rv])
                             );
@@ -3834,7 +3848,7 @@
                 store._inFlight = false;
                 throw err;
             });
-    };
+    }
 
     // Per-store registration guard for QS.onScrollFetchState (idempotent).
     var _ssScrollRegistered = {};
@@ -3884,18 +3898,8 @@
     // Build live stores from the per-page definitions, seed initial values,
     // render scalars, and fire fetchOnLoad stores.
     //
-    // Hydration handoff. When the server-side resolver
-    // fired against the same endpoint a store is bound to, window.QS_RESOLVED
-    // arrives populated as { storeId: { fieldName: value, ... } }. Stores
-    // that have hydration data:
-    //   - seed state[fieldName] from the resolved values instead of the
-    //     default/init source (only for response/both fields — request-dir
-    //     fields still come from init: query/param/storage/literal),
-    //   - SKIP the initial fetchOnLoad fetch (the data is already on screen,
-    //     no point round-tripping for the same response on first paint),
-    //   - keep subsequent fetchState() calls working normally — Load More,
-    //     search, paginate all hit the upstream as before.
-    // Stores without hydration follow the unchanged client-only path.
+    // A seed supplies fields from the store's own endpoint. Show any
+    // values it has and fetch on load if a response field is missing.
     function _initStores() {
         var defs = window.QS_STATE_STORES || {};
         var hydrationAll = window.QS_RESOLVED || {};
@@ -3907,6 +3911,7 @@
             var hydration = (hydrationAll && typeof hydrationAll === 'object' && hydrationAll[storeId])
                 ? hydrationAll[storeId]
                 : null;
+            var complete = !!hydration;
             for (var name in fields) {
                 if (!Object.prototype.hasOwnProperty.call(fields, name)) continue;
                 var f = fields[name];
@@ -3916,7 +3921,10 @@
                     // resolver's expose mapping, so we use it directly
                     // without consulting `default` or `init`.
                     state[name] = hydration[name];
-                } else if (f.dir === 'response') {
+                    continue;
+                }
+                if (f.dir === 'response' || f.dir === 'both') complete = false;
+                if (f.dir === 'response') {
                     state[name] = ('default' in f) ? f.default : (f.append ? [] : null);
                 } else {
                     state[name] = _resolveInit(f.init, f.default);
@@ -3927,8 +3935,8 @@
             // Skip fetchOnLoad when hydration covered this store. Any
             // subsequent QS.fetchState(storeId) (e.g. from a Load-More
             // button or a search input handler) fires upstream normally.
-            if (def.fetchOnLoad && !hydration) {
-                QS.fetchState(storeId).catch(function () { /* QS.fetch already surfaced the error */ });
+            if (def.fetchOnLoad && !complete) {
+                _fetchState(storeId, !!hydration).catch(function () { /* QS.fetch already surfaced the error */ });
             }
         }
     }

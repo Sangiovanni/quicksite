@@ -335,6 +335,15 @@ window.QuickSiteAPI = (function() {
     // Core API Methods
     // ============================================
 
+    // Commands return an envelope. An empty success, including 204, gives
+    // the caller no answer to read and must never announce a completed change.
+    function commandResult(response, result) {
+        if (result === null) {
+            return clientError('client.empty_response', nonJsonMessage(response.status), response.status);
+        }
+        return { ok: response.ok, status: response.status, data: result };
+    }
+
     /**
      * @typedef {Object} ApiResponse
      * @property {boolean} ok - True if HTTP response was successful (2xx)
@@ -462,12 +471,8 @@ window.QuickSiteAPI = (function() {
             noteWriteRate(response);
             localizeRefusal(result, response.status);
 
-            // Every command answers an envelope, so an empty 2xx (a 204 included) did not
-            // come from one. It is an error the caller can show: reading it as a success
-            // would report work nobody did, and `data: null` would throw in the caller.
-            if (result === null) {
-                return clientError('client.empty_response', nonJsonMessage(response.status), response.status);
-            }
+            const answer = commandResult(response, result);
+            if (result === null) return answer;
 
             // A 401 means the session is over (signed out, past a limit, or
             // ended elsewhere): the person goes to the sign-in page. An embedding
@@ -489,11 +494,7 @@ window.QuickSiteAPI = (function() {
             }
 
             announceAnswer(command, method, response, opts);
-            return {
-                ok: response.ok,
-                status: response.status,
-                data: result
-            };
+            return answer;
         } catch (error) {
             logRequestError('API request error:', error);
             return noAnswer('client.network_error');
@@ -691,11 +692,7 @@ window.QuickSiteAPI = (function() {
                 return { ok: false, status: 401, data: result };
             }
 
-            return {
-                ok: response.ok,
-                status: response.status,
-                data: result
-            };
+            return response.ok ? commandResult(response, result) : { ok: false, status: response.status, data: result };
         } catch (error) {
             logRequestError('API upload error:', error);
             return noAnswer('client.upload_failed');

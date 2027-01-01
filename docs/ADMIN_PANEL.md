@@ -122,7 +122,7 @@ File lists are grouped by role. Where useful, the entry point or main exported f
 | File | Purpose |
 |---|---|
 | `js/core/panel-words.js` | `window.QSPanelWords`: the one way a script reads a panel word, by its key's whole path (`t(path, params)`), and a language's name in the panel's language (`languageName(code, own)`, the browser's `Intl.DisplayNames`: *Dutch* for `nl`; empty when the browser names none, or names it as the picker already does), which a picker of the installation's languages shows beside the language's own name and searches; a page hands it the word sections its scripts read (`__adminWords()`), the layout those every page reads. The first script file of every page. |
-| `js/core/api.js` | `QuickSiteAPI.request` + `upload`; announces each answered command on the page (`quicksite:command-answered`: its name, whether it succeeded, the project and its sender's mark, nothing it carried or answered); in-memory session token sent with the session cookie (`setTokenSource` seam for embedders); keeps the write allowance current from each answer's headers (`getWriteRate`, `countsAsWrite`) and emits `quicksite:write-rate`. The two refusals any command may give are said in the panel's language: another change to the project still being saved (`project.being_changed`), and a write rate used up. A request still out when the page leaves, a reload included, answers `client.network_error` like any failed request, without a console error. A command answers an envelope, so an empty 2xx, a 204 included, answers `client.empty_response`: it came from something in between, and it is never read as a success. A value in a command's address with a part of one or two dots answers `client.address_refused`, and nothing is sent: a browser takes such a part out of the address, which would then name another command. The panel's own endpoint, `/admin/api`, is asked through `fetchHelper(action, params, query)` and `postHelper(action, body, project)` alone: a value goes into the address encoded, part by part between its own slashes (a nested page keeps its name), one with such a part is refused the same way, and `fetchHelper()` throws a sentence a page can show, the panel's own when nothing comes back. The account door's client: `accountDoor(name, fields)` (a POST of JSON to `/management/account/<name>`, with the page's token when it has one; a promise of `{ok, status, data}`, never a rejection), `doorSays(result, own, otherwise)` (the sentence for an answer: the page's own word for its code, else the panel's `door` word, else the answer's `message`, else the page's own sentence, `otherwise`, else the panel's *Error*) and `assignedLogin` (`keep()`, `read()`, `forget()`: the username just assigned, kept in this browser, §6). `membershipSays(result, own, otherwise)` says a member command's refusal by the same rule, from the panel's `membershipAnswers` words (§7): both are one function, `answerSays()`. The wait of a refusal that gives it as the `Retry-After` header alone, a command's or the door's, is put in the answer's `data.retry_after`, where every reader looks for it. `fetchSpaceUsage(refresh)` reads the storage total of the projects charged to you from the panel's own endpoint (`/admin/api/space-usage`), for the Dashboard, the Builds page and My memberships: a promise of the figures, `null` where the installation's user interface keeps no storage, rejected with a refusal's sentence. A person's own state of the panel goes to the door too: `setSelectedProject()`, `setProjectStar()` and `setPanelMode()` ask its `selectProject`, `starProject` and `setPreference` (§8.0; *The mode: simple or advanced* above). |
+| `js/core/api.js` | `QuickSiteAPI.request` + `upload`; announces each answered command on the page (`quicksite:command-answered`: its name, whether it succeeded, the project and its sender's mark, nothing it carried or answered); in-memory session token sent with the session cookie (`setTokenSource` seam for embedders); keeps the write allowance current from each answer's headers (`getWriteRate`, `countsAsWrite`) and emits `quicksite:write-rate`. The two refusals any command may give are said in the panel's language: another change to the project still being saved (`project.being_changed`), and a write rate used up. A request still out when the page leaves, a reload included, answers `client.network_error` like any failed request, without a console error. A command answers an envelope, so an empty 2xx, a 204 included, answers `client.empty_response`, to an upload too: it came from something in between, and it is never read as a success. A value in a command's address with a part of one or two dots answers `client.address_refused`, and nothing is sent: a browser takes such a part out of the address, which would then name another command. The panel's own endpoint, `/admin/api`, is asked through `fetchHelper(action, params, query)` and `postHelper(action, body, project)` alone: a value goes into the address encoded, part by part between its own slashes (a nested page keeps its name), one with such a part is refused the same way, and `fetchHelper()` throws a sentence a page can show, the panel's own when nothing comes back. The account door's client: `accountDoor(name, fields)` (a POST of JSON to `/management/account/<name>`, with the page's token when it has one; a promise of `{ok, status, data}`, never a rejection), `doorSays(result, own, otherwise)` (the sentence for an answer: the page's own word for its code, else the panel's `door` word, else the answer's `message`, else the page's own sentence, `otherwise`, else the panel's *Error*) and `assignedLogin` (`keep()`, `read()`, `forget()`: the username just assigned, kept in this browser, §6). `membershipSays(result, own, otherwise)` says a member command's refusal by the same rule, from the panel's `membershipAnswers` words (§7): both are one function, `answerSays()`. The wait of a refusal that gives it as the `Retry-After` header alone, a command's or the door's, is put in the answer's `data.retry_after`, where every reader looks for it. `fetchSpaceUsage(refresh)` reads the storage total of the projects charged to you from the panel's own endpoint (`/admin/api/space-usage`), for the Dashboard, the Builds page and My memberships: a promise of the figures, `null` where the installation's user interface keeps no storage, rejected with a refusal's sentence. A person's own state of the panel goes to the door too: `setSelectedProject()`, `setProjectStar()` and `setPanelMode()` ask its `selectProject`, `starProject` and `setPreference` (§8.0; *The mode: simple or advanced* above). |
 | `js/core/utils.js` | `QuickSiteUtils`: toasts, the panel's one modal (`openModal()`, which its questions `confirm()` and `prompt()` and every dialog a page draws are drawn in: *Dialogs* below) and where a list or popup a control opens is drawn (`popupHost()`: the dialog's layer the control sits in, else the page's body), escaping, prefs storage, pending messages, a role's name and the one chip a script shows it in (`roleName()`, `roleChip()`), a storage key's fixed prefix and its chip (`storageKeyPrefix()`, `renderStorageKeyPrefixChip()`: §9.10). |
 | `js/core/storage-keys.js` | Constants for the panel's localStorage / sessionStorage keys (`window.QuickSiteStorageKeys`); the admin language's key, `quicksite_admin_lang`, is written in `layout.php` (§6). |
 | `js/core/duration.js` | `window.QSDuration` reads, validates and names the retention durations on the Storage and Privacy pages. |
@@ -1248,7 +1248,7 @@ Its **Properties** setting is **All Properties** — one duration, delay and tim
 
 The editor shows one frame per position on the timeline. A key naming several positions (`0%, 100%`, `from, to`) opens as one frame per position, each with the same declarations — the same animation — and is saved that way, `from` and `to` as `0%` and `100%`. A position named by two keys becomes one frame, the later key winning for a property both set. A decimal position (`12.5%`) is kept, and a frame's position can be typed as a decimal. An animation with a key the editor cannot place — neither `from`, `to` nor a percentage up to 100% — does not open. A frame's × and a property's × take it out of the form, written only on **Save**; the last frame and a frame's last property stay (a toast says so); saving under a name another keyframe already holds asks first (*Replace the keyframe “fadeIn”?*, a red **Replace**).
 
-If the keyframe is used by ≥ 1 selector, a **used by N** chip appears next to the frame count. Clicking it expands an inline list below the row, each line showing a selector and its bin, which asks first (*Remove animation from .btn?*, a red **Remove**) and strips the `animation:` declaration from that rule (via `setStyleRule` with `removeProperties: ['animation']`). The data is pivoted from the same `animatedSelectorsData.animations` cache that drives the Animations sub-group, so the badge count updates immediately on any apply / remove inside the session.
+If the keyframe is used by ≥ 1 selector, a **used by N** chip appears next to the frame count. Clicking it expands an inline list below the row, each line showing a selector and its bin, which asks first (*Remove animation from .btn?*, a red **Remove**). Removing one, here or in the State & Animation Editor, takes every animation out of that rule, written as `animation` or in properties of its own (`animation-name`, `animation-duration` and the like); what you change of an animation in that editor is written as the one `animation`. The data is pivoted from the same `animatedSelectorsData.animations` cache that drives the Animations sub-group, so the badge count updates immediately on any apply / remove inside the session.
 
 **Transition wizard** (modal opened from "+ Add transition" at the top of the Transitions sub-group):
 
@@ -1280,7 +1280,7 @@ Picking a rule reads it (`getStyleRule`, inside its block when it has one) and i
 | Its words | the `preview` section (the keyframes', transitions' and easing picker's words), handed by `preview-config.php` through `__adminWords()` (§7) |
 | CSS | `public/admin/assets/admin.css` (`.preview-keyframe-item*`, `.preview-animations-*`, `.preview-keyframe-modal*`, `.transition-editor*`, `.animation-picker-dropdown*`, `.apply-keyframe-modal*`, `.add-transition-modal*`, `.qs-easing-picker*`) |
 | Server: read | `listKeyframes`, `getAnimatedSelectors`; `getKeyframes` (one keyframe's frames, for its preview and its editor) |
-| Server: write | `setStyleRule` (apply-keyframe, remove-from-selector, add-transition all go through it; the remove path uses `removeProperties: ['animation']`); `setKeyframes`, `deleteKeyframes`. A new animation, and a rule that did not exist, are written before the stylesheet's first `@media` block |
+| Server: write | `setStyleRule` (apply-keyframe, remove-from-selector, add-transition all go through it; both animation bins pass the shorthand and its individual properties in `removeProperties`); `setKeyframes`, `deleteKeyframes`. A new animation, and a rule that did not exist, are written before the stylesheet's first `@media` block |
 
 ### 8.12 Workflows (mode `ai-tools`)
 
@@ -1605,7 +1605,9 @@ an option of its own, which Save keeps; an object is set through `editApi`. An e
 `qs-api-config.js` when it differs from its API's. `none` under an API-key API stays server-only unless `callableFrom` says otherwise.
 
 **Path templating** — `:name` placeholders in the `path` are
-substituted at fetch time. Example:
+substituted at fetch time, in a registered endpoint's path and in a direct
+URL alike. A name that stands twice is filled at both places, and is not sent
+again with the other options. Example:
 
 ```
 path:       /users/:id/posts/:postId
@@ -1615,6 +1617,7 @@ result:     GET <baseUrl>/users/42/posts/7
 ```
 
 Validation rules (`ApiEndpointManager::validateEndpoint`):
+- The endpoint ID cannot be `0`.
 - Every `:name` in `path` must appear in `parameters`.
 - Parameter names start with a letter, then letters, digits or underscores; no duplicates.
 - Unknown types or shapes are rejected with a clear message.
@@ -1779,7 +1782,7 @@ the first two the picker explains instead; in the third the page's console does:
 | Condition | What you see |
 |---|---|
 | The endpoint declares no `responseSchema` | The Response Mapping section still appears, carrying the reason and where to fix it (`/admin/apis` → the endpoint → Response schema). The Add Mapping button is hidden — every field the picker offers comes from the schema, so there is nothing to choose. |
-| The selected field is not declared `array` | A note under the row naming the type it *is* declared as. List / Component per item / Count need an `array`. |
+| The selected field is not declared `array` | A note under the row naming the type it *is* declared as. List and Component per item need an `array`. A Count on a number or integer keeps its format controls. |
 | The fetch runs in direct-URL mode | `QS.fetch('GET', 'https://…')` carries no endpoint, so bindings never run. When the URL matches a registered endpoint that has bindings, the console says which one and how to call it (`QS.fetch('@api/endpoint')`). An unrelated direct URL stays quiet. |
 
 The field list is exactly what the saved schema declares: a test of the
@@ -1896,7 +1899,9 @@ zero/one/many branching and `{n}` substitution.
 
 Same picker as component list — when the binding's field is an
 array, the render-mode radio shows three options: `data-bind template`,
-`Component per item`, **`Count`**. Picking Count reveals:
+`Component per item`, **`Count`**. A Count saved on a field that is a number
+(a total the API gives) shows Count alone, with its settings. A new row on such
+a field is an ordinary binding. Picking Count reveals:
 
 - **Target** — the `selector` field is the element whose
   `textContent` gets the count. Reuses the same searchable picker
@@ -2147,10 +2152,19 @@ a **sibling interaction** on the same event. The shared
 `await` between awaitable steps (see
 `docs/ARCHITECTURE.md §9.0.1`).
 
-Save model is **replace-on-save**: when the user clicks Save, the
-picker deletes any existing sibling interactions for this event
-(those that come AFTER the main fetch's index) and re-adds the
-current state in order. The picker's state is the source of truth.
+On **Save** the fetch is saved first, then the list: the actions shown are
+added in order at the end of the event, and only once every one of them is in
+do the old ones go, the last first. So a refusal on the way loses none. When an
+addition is refused, those this save had added are taken back; when a deletion
+is refused, the save stops there. Either way the server's sentence is shown and
+the form stays open with what you typed: **Save** again edits the same fetch and
+finishes, whatever the refusal left. **Cancel** leaves the file as it is then,
+and the list above the form shows it. An answer that is lost on its way (the
+network drops) may leave an action written: it shows in that list too.
+
+An argument left empty before another one keeps its place; the empty ones at
+the end are left out. Choosing another element closes the form of an edit, and
+nothing more is written.
 
 Adding a row picks a verb from the available functions (excluding
 `fetch` — chained fetches are unusual and easier to author as a
@@ -3277,14 +3291,19 @@ window.QS_RESOLVED_BY_INDEX = {
 </script>
 ```
 
-- `QS_RESOLVED` is **store-keyed** for state-store skip-fetch
-  hydration. When a state store (§9.6) on the route is bound to an
-  endpoint that *any* resolver on the route also called, the store's
-  matching `response` / `both` fields seed from the resolver's
-  exposed values. `qs.js`'s `_initStores` reads this AND skips the
-  initial `fetchOnLoad`; the data is already in the DOM, no
-  duplicate round-trip. Subsequent `fetchState` calls (search,
-  paginate, refresh) work normally.
+- `QS_RESOLVED` is **store-keyed**: it gives each state store (§9.6) of the
+  route the values that the resolvers of its own endpoint expose under the
+  names of its `response` and `both` fields, and never another endpoint's.
+  The store shows them at once.
+  - When it has them all, it skips its first fetch (`fetchOnLoad`): the
+    data is already on the page.
+  - When one is missing, it shows those it has and fetches as the page loads.
+    That request asks for the first page again (each `both` field goes with its
+    initial value, not with the cursor the server gave), and its answer replaces
+    what was shown, a list marked `append` included. If it fails, what the
+    server gave stays.
+  - Every later fetch (search, paginate, load more) works as usual, and adds to
+    a list marked `append`.
 - `QS_RESOLVED_BY_INDEX` is **resolver-index-keyed**, mirroring the
   PHP-side `r0` / `r1` namespace (`{{resolved:r0.title}}`) for client-side code that wants
   explicit per-resolver addressing.
@@ -3292,8 +3311,7 @@ window.QS_RESOLVED_BY_INDEX = {
 A resolver with server delivery contributes to neither block. An unrecognised
 value in the file also keeps the data on the server. Shared resolvers
 keep their original indexes. When a route has a server-only resolver, a store
-is seeded only from shared resolvers on its own endpoint, and only when every
-response or both-direction field has one matching exposed value. A null value
+receives values only when every response or both-direction field has one matching exposed value. A null value
 counts as present. A store without a seed uses its own fetch settings. A block
 with no data is omitted. Titles, text, attributes and PHP templates can still
 read all exposed values. Anything the page prints is public.
@@ -5482,7 +5500,8 @@ byte, and drawn again when something changes on Agent access; a list that can't 
 
 **Logout leaves an agent connected,** so it asks first while one is: **Disconnect and sign out**, or **Sign out, leave it**. The × and Escape
 leave you signed in, and so does a disconnection that fails, which is said. It can't ask when your session is over already, nor when the list
-of your agents can't be read: you are then signed out, and told that an agent may still be connected. *Logout everywhere* asks nothing: it
+of your agents can't be read: you are then signed out, and told that an agent may still be connected. Nor does it ask on an installation
+that lists your agents and gives you no way to disconnect one: you are signed out, and told the same. *Logout everywhere* asks nothing: it
 ends them all.
 
 **Before you let an assistant work on a site:**

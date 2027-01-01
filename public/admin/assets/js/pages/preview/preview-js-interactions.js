@@ -24,6 +24,8 @@
     // The event picker offers common and lessCommon (populateEventDropdown).
     let currentAvailableEventsGrouped = null;
     let editingInteraction = null;
+    // Counts the form's openings and closings: what a refused save leaves to finish belongs to one opening, and goes with it.
+    let formOpening = 0;
     let currentInteractionsData = null;
     let currentPageName = null;
     let pageEventsExpanded = false;
@@ -374,6 +376,7 @@
         // Post-fetch actions list
         if (jsFormActionsAdd) {
             jsFormActionsAdd.addEventListener('click', function() {
+                _keepActionsTyped();
                 postFetchActionsState.push({ verb: '', paramValues: [] });
                 renderActionsList();
                 updatePreview();
@@ -524,12 +527,12 @@
             return;
         }
         
+        // An edit is about the element it was opened on: another one's selection closes it.
+        const chosen = { struct: element.struct, nodeId: element.node, tag: element.tag || 'unknown' };
+        if (editingInteraction && !_isShown(chosen)) hideAddForm();
+
         // Store context
-        currentJsContext = {
-            struct: element.struct,
-            nodeId: element.node,
-            tag: element.tag || 'unknown'
-        };
+        currentJsContext = chosen;
         
         // Build element display
         let elementDisplay = currentJsContext.tag + ' [' + currentJsContext.nodeId + ']';
@@ -563,6 +566,8 @@
      */
     function hide() {
         currentJsContext = null;
+        formOpening++;
+        editingInteraction = null;
         
         // Reset to default state
         if (jsDefault) jsDefault.style.display = '';
@@ -585,10 +590,14 @@
      * The structure of the element selected, as the interaction commands name it: its type, and in `pageName` a page's
      * or a component's name (null for the menu and the footer).
      */
-    function _structureShown() {
-        const { struct } = currentJsContext;
+    function _structureShown({ struct } = currentJsContext) {
         const parsed = PreviewState.utils.parseStruct(struct);
         return parsed ? { structType: parsed.type, pageName: parsed.name } : { structType: struct, pageName: null };
+    }
+
+    /** Whether an element is the one whose interactions the panel shows. */
+    function _isShown({ struct, nodeId }) {
+        return currentJsContext?.struct === struct && currentJsContext.nodeId === nodeId;
     }
 
     /**
@@ -773,8 +782,8 @@
      * Pre-fill an argument whose control is not the hidden input the collectors read: the
      * translation key, the storage key, the response path. The row's picker shows the saved value,
      * and an unknown one keeps it (a translation key's free text, a storage key the registry lacks,
-     * a path the schema does not list). Both editors' pre-fills come through here, or the field
-     * reads empty over a filled input. True when a picker took the value.
+     * a path the schema does not list). Both editors' pre-fills and an action row's come through
+     * here, or the field reads empty over a filled input. True when a picker took the value.
      */
     function _prefillHiddenArg(input, value) {
         if (input.type !== 'hidden' || !input.parentElement) return false;
@@ -813,6 +822,7 @@
         console.log('[PreviewJsInteractions] Found interaction to edit:', interaction);
         
         // Store edit state
+        formOpening++;
         editingInteraction = {
             event: eventName,
             index: index,
@@ -1035,6 +1045,7 @@
         console.log('[PreviewJsInteractions] Add interaction clicked');
         
         // Clear edit state
+        formOpening++;
         editingInteraction = null;
         
         // Show form, hide add button
@@ -1118,6 +1129,7 @@
         if (jsPanelActions) jsPanelActions.style.display = 'flex';
         if (elBindingsContainer) elBindingsContainer.style.display = 'none';
         if (elBindingsRows) elBindingsRows.replaceChildren();
+        formOpening++;
         editingInteraction = null;
     }
     
@@ -1584,16 +1596,14 @@
                 }, true);
                 argsContainer.appendChild(argRow);
             });
-            // Pre-fill from action.paramValues if present.
-            if (action.paramValues) {
-                argsContainer.querySelectorAll('input, select').forEach(function(inp) {
-                    var pi = inp.dataset && inp.dataset.paramIndex !== undefined
-                        ? parseInt(inp.dataset.paramIndex, 10) : -1;
-                    if (pi >= 0 && action.paramValues[pi] !== undefined) {
-                        inp.value = action.paramValues[pi];
-                    }
-                });
-            }
+            // Pre-fill from what the action holds, read first: a picker given its value has every value of the row read
+            // back, the ones not filled yet too.
+            const held = action.paramValues || [];
+            argsContainer.querySelectorAll('input[data-param-index], select[data-param-index]').forEach(input => {
+                const value = held[parseInt(input.dataset.paramIndex, 10)];
+                if (value !== undefined && !_prefillHiddenArg(input, value)) input.value = value;
+            });
+            action.paramValues = held;
         }
         verbSelect.addEventListener('change', function() {
             action.verb = verbSelect.value;
@@ -1604,6 +1614,7 @@
 
         // The row's ×: the action leaves the list (nothing is written until Save)
         var del = QSControls.removeRow(QSPanelWords.t('common.remove'), function() {
+            _keepActionsTyped();
             postFetchActionsState.splice(idx, 1);
             renderActionsList();
             updatePreview();
@@ -1650,9 +1661,10 @@
 
     /**
      * Read action values from the DOM. Source of truth at preview /
-     * save time — the cached `postFetchActionsState` is only used for
-     * the INITIAL row layout (which rows exist and what verb each
-     * holds on first render). Values come from the inputs themselves.
+     * save time — the cached `postFetchActionsState` only draws the
+     * rows (which exist, what each holds as it is drawn), and is read
+     * from them again before the list is drawn anew
+     * (`_keepActionsTyped`). Values come from the inputs themselves.
      *
      * Why DOM-source: the selector picker (used for selector/class/
      * matchTarget args) has its own event handlers that don't fire
@@ -1660,20 +1672,29 @@
      * DOM at use-time avoids that whole class of sync bugs.
      */
     function _collectActionsFromDom() {
-        var actions = [];
-        if (!jsFormActionsList) return actions;
-        jsFormActionsList.querySelectorAll('.preview-contextual-js-form-action-row').forEach(function(row) {
-            var verbSelect = row.querySelector('.preview-contextual-js-form-action-verb');
-            var verb = verbSelect ? verbSelect.value : '';
-            if (!verb) return;
-            var paramValues = [];
-            row.querySelectorAll('input[data-param-index], select[data-param-index]').forEach(function(inp) {
-                var pi = parseInt(inp.dataset.paramIndex, 10);
-                if (!isNaN(pi)) paramValues[pi] = inp.value;
+        return _readActionRows()
+            .filter(action => action.verb)
+            .map(action => ({ verb: action.verb, paramValues: _collectPositionalParams(action.inputs) }));
+    }
+
+    /** Every row drawn, one with no function chosen yet included: its function, and its inputs by their place. */
+    function _readActionRows() {
+        const rows = jsFormActionsList?.querySelectorAll('.preview-contextual-js-form-action-row') || [];
+        return Array.from(rows, row => {
+            const inputs = [];
+            row.querySelectorAll('input[data-param-index], select[data-param-index]').forEach(input => {
+                const place = parseInt(input.dataset.paramIndex, 10);
+                if (!isNaN(place)) inputs[place] = input;
             });
-            actions.push({ verb: verb, paramValues: paramValues });
+            return { verb: row.querySelector('.preview-contextual-js-form-action-verb')?.value || '', inputs };
         });
-        return actions;
+    }
+
+    /** What the rows hold now, kept before the list is drawn again: a picker's choice is in its own input alone. */
+    function _keepActionsTyped() {
+        postFetchActionsState = _readActionRows().map(({ verb, inputs }) => ({
+            verb, paramValues: Array.from(inputs, input => input?.value ?? '')
+        }));
     }
 
     /**
@@ -1684,88 +1705,80 @@
         return _collectActionsFromDom()
             .filter(function(a) { return a && a.verb; })
             .map(function(a) {
-                var args = (a.paramValues || [])
-                    .map(function(v) { return (v || '').trim(); })
-                    .filter(function(v) { return v !== ''; })
-                    .join(',');
+                var args = a.paramValues.join(',');
                 return ';{{call:' + a.verb + (args ? ':' + args : '') + '}}';
             }).join('');
     }
 
+    async function _savedInteractions({ structType, pageName, nodeId }) {
+        const segments = pageName ? [structType, pageName, nodeId] : [structType, nodeId];
+        const list = await QuickSiteAdmin.apiRequest('listInteractions', 'GET', null, segments);
+        if (!list.ok || !Array.isArray(list.data?.data?.interactions)) {
+            throw new Error(list.data?.message || QSPanelWords.t('preview.interactionsLoadError'));
+        }
+        return list.data.data.interactions;
+    }
+
     /**
-     * Persist the post-fetch action list as sibling interactions on
-     * the same event. Replace-on-save semantics: existing siblings
-     * after the main interaction are deleted, then the picker's
-     * current state is added in order.
+     * Save the actions that follow a fetch, once the fetch itself is saved. The new ones are added at the end of its
+     * event first, then the old ones go, the last first: a refusal on the way loses none.
      *
-     * Why replace-on-save: the picker treats the actions list as the
-     * source of truth. Trying to diff-edit each row would be much
-     * more complex (matching old siblings to new rows by verb/params,
-     * detecting moves, etc.). For a small chain (~2-5 actions),
-     * delete+add is acceptable.
-     *
-     * Indices: deleting from highest-to-lowest keeps the remaining
-     * indices stable. After the main save, the just-saved interaction
-     * sits at some position within its event's list; siblings AFTER it
-     * (higher index) are the "post-fetch" chain.
+     * `saved` says where the fetch is now, and in `pending`, for each event it was moved from, the place where the
+     * actions it left there begin. `keep(saved)` hands it to the form before anything can fail, so that another Save
+     * edits that fetch and finishes, in place of adding it again.
      */
-    async function _persistPostFetchActions(ctx) {
-        if (!currentJsContext) return;
-        var eventName = ctx.eventName;
-        var structType = ctx.structType;
-        var nodeId     = ctx.nodeId;
-        var pageName   = ctx.pageName;
+    async function _persistPostFetchActions(body, actions, pending, keep) {
+        const { structType, pageName, nodeId, event, newEvent, index } = body;
+        const eventName = newEvent || event;
+        if (newEvent) pending.set(event, Math.min(index, pending.get(event) ?? index));
+        const saved = { event: eventName, index: newEvent ? null : index, pending };
+        keep(saved);
+        const interactions = await _savedInteractions(body);
+        const sameEvent = interactions.filter(i => i.event === eventName);
+        saved.index ??= sameEvent.length - 1;
+        const target = { structType, nodeId, event: eventName };
+        if (pageName) target.pageName = pageName;
 
-        // Refresh interactions list so we work from the latest server state.
-        await loadInteractions();
-        var sameEvent = (currentInteractionsData && Array.isArray(currentInteractionsData.interactions))
-            ? currentInteractionsData.interactions.filter(function(i) { return i.event === eventName; })
-            : [];
-
-        // Where is the main interaction in this event's list?
-        // - On Edit: ctx.mainIndex (caller passes body.index used in PUT).
-        // - On Add:  always the last one (it was just appended).
-        var mainIdx = (ctx.mainIndex !== null && ctx.mainIndex !== undefined)
-            ? ctx.mainIndex
-            : (sameEvent.length - 1);
-
-        // Delete old siblings AFTER mainIdx, highest-first to keep
-        // indices stable as we go.
-        for (var j = sameEvent.length - 1; j > mainIdx; j--) {
-            var delBody = { structType: structType, nodeId: nodeId, event: eventName, index: j };
-            if (pageName) delBody.pageName = pageName;
-            try {
-                await QuickSiteAdmin.apiRequest('deleteInteraction', 'DELETE', delBody);
-            } catch (e) {
-                console.warn('[PreviewJsInteractions] failed to delete sibling action at index ' + j, e);
+        async function remove(index) {
+            const answer = await QuickSiteAdmin.apiRequest('deleteInteraction', 'DELETE', { ...target, index });
+            if (!answer.ok) {
+                throw new Error(answer.data?.message || QSPanelWords.t('preview.interactionDeleteFailed'));
             }
         }
 
-        // Add new siblings in picker-state order. Read from the DOM
-        // (truth source) instead of the cached state — see
-        // _collectActionsFromDom for the rationale.
-        var actionsToSave = _collectActionsFromDom();
-        for (var k = 0; k < actionsToSave.length; k++) {
-            var action = actionsToSave[k];
-            if (!action || !action.verb) continue;
-            var actionParams = (action.paramValues || [])
-                .map(function(v) { return v == null ? '' : String(v); })
-                .filter(function(v) { return v.trim() !== ''; });
-
-            var addBody = {
-                structType: structType,
-                nodeId:     nodeId,
-                event:      eventName,
-                function:   action.verb,
-                params:     actionParams,
-            };
-            if (pageName) addBody.pageName = pageName;
-
-            try {
-                await QuickSiteAdmin.apiRequest('addInteraction', 'POST', addBody);
-            } catch (e) {
-                console.warn('[PreviewJsInteractions] failed to add post-fetch action #' + k, e);
+        let nextIndex = sameEvent.length;
+        try {
+            for (const action of actions) {
+                const answer = await QuickSiteAdmin.apiRequest('addInteraction', 'POST', {
+                    ...target, function: action.verb, params: action.paramValues
+                });
+                if (!answer.ok) {
+                    throw new Error(answer.data?.message || QSPanelWords.t('preview.interactionAddFailed'));
+                }
+                nextIndex++;
             }
+        } catch (error) {
+            // Only confirmed appends belong to this save. A lost reply can
+            // also mean the server wrote the action before the link broke.
+            for (let index = nextIndex - 1; index >= sameEvent.length; index--) {
+                await remove(index);
+            }
+            throw error;
+        }
+
+        // A retry can have both a partial destination chain and old
+        // siblings at the source. Remove each range from the end.
+        for (let index = sameEvent.length - 1; index > saved.index; index--) {
+            await remove(index);
+        }
+        for (const [source, first] of pending) {
+            target.event = source;
+            const end = source === eventName ? saved.index : interactions.filter(i => i.event === source).length;
+            for (let index = end - 1; index >= first; index--) {
+                await remove(index);
+                if (source === eventName) saved.index--;
+            }
+            pending.delete(source);
         }
     }
 
@@ -3758,7 +3771,7 @@
     }
 
     function _collectPositionalParams(paramInputs) {
-        const values = Array.from(paramInputs).map(input => (input.value || '').trim());
+        const values = Array.from(paramInputs, input => (input?.value || '').trim());
         while (values.length > 0 && values[values.length - 1] === '') {
             values.pop();
         }
@@ -3807,6 +3820,11 @@
     async function handleSave() {
         const eventName = jsFormEvent?.value || '';
         const actionType = jsFormActionType?.value || 'function';
+        // Another element may be chosen, or the form closed or opened anew, before the last answer: what this save is about is read now.
+        const opening = formOpening;
+        const element = currentJsContext;
+        const editing = editingInteraction;
+        const actions = actionType === 'api' ? _collectActionsFromDom() : [];
         
         let fnName, params;
         
@@ -3874,7 +3892,7 @@
         } else {
             fnName = jsFormFunction?.value || '';
 
-            if (!eventName || !fnName || !currentJsContext) {
+            if (!eventName || !fnName || !element) {
                 if (showToastFn) {
                     showToastFn(QSPanelWords.t('preview.selectEventAndFunction'), 'error');
                 }
@@ -3900,19 +3918,19 @@
             params = _collectPositionalParams(paramInputs);
         }
         
-        if (!currentJsContext) {
+        if (!element) {
             if (showToastFn) {
                 showToastFn(QSPanelWords.t('preview.noElementSelected'), 'error');
             }
             return;
         }
         
-        const isEdit = editingInteraction !== null;
-        const { structType, pageName } = _structureShown();
+        const isEdit = editing !== null;
+        const { structType, pageName } = _structureShown(element);
         
         const body = {
             structType: structType,
-            nodeId: currentJsContext.nodeId,
+            nodeId: element.nodeId,
             event: eventName,
             function: fnName,
             params: params
@@ -3923,10 +3941,10 @@
         }
         
         if (isEdit) {
-            body.index = editingInteraction.index;
-            body.event = editingInteraction.event;
+            body.index = editing.index;
+            body.event = editing.event;
             // If the user changed the event, send newEvent
-            if (eventName !== editingInteraction.event) {
+            if (eventName !== editing.event) {
                 body.newEvent = eventName;
             }
         }
@@ -3937,6 +3955,13 @@
                 jsFormSave.textContent = QSPanelWords.t('common.saving');
             }
             
+            if (isEdit && body.index == null) {
+                // Add and move append at the destination. Its index is
+                // unknown until the first successful list after the write.
+                const interactions = await _savedInteractions(body);
+                body.index = interactions.filter(i => i.event === body.event).length - 1;
+                editing.index = body.index;
+            }
             const command = isEdit ? 'editInteraction' : 'addInteraction';
             const method = isEdit ? 'PUT' : 'POST';
 
@@ -3948,19 +3973,9 @@
                 throw new Error(result.message || QSPanelWords.t(isEdit ? 'preview.interactionEditFailed' : 'preview.interactionAddFailed'));
             }
             
-            // Post-fetch actions: only relevant when the main interaction
-            // is a fetch (API mode). Persist them as sibling interactions
-            // on the same event so the renderer compiles them into the
-            // chain. On Edit, the truth is the picker's state — old
-            // siblings are deleted, current state re-added in order.
             if (actionType === 'api') {
-                await _persistPostFetchActions({
-                    eventName: eventName,
-                    isEdit: isEdit,
-                    structType: body.structType,
-                    nodeId: body.nodeId,
-                    pageName: body.pageName,
-                    mainIndex: isEdit ? body.index : null,
+                await _persistPostFetchActions(body, actions, editing?.pending || new Map(), saved => {
+                    if (opening === formOpening && _isShown(element)) editingInteraction = saved;
                 });
             }
 
@@ -3971,7 +3986,7 @@
                 );
             }
 
-            hideAddForm();
+            if (opening === formOpening) hideAddForm();
             await loadInteractions();
 
             if (reloadPreviewFn) {
@@ -3983,6 +3998,8 @@
             if (showToastFn) {
                 showToastFn(QSPanelWords.t('preview.errorDetail', { error: error.message }), 'error');
             }
+            // Part of it may be written: the list above the form says what is there, and the next edit starts from it.
+            await loadInteractions();
         } finally {
             if (jsFormSave) {
                 jsFormSave.disabled = false;
@@ -6435,7 +6452,7 @@
          *   scalar         → attribute label + input
          *   array+list     → empty text + hint
          *   array+compL    → component picker + fieldMap table + empty text
-         *   array+count    → format radio + (optional sentence subblock) + fallback
+         *   array or numeric count → format radio + (optional sentence subblock) + fallback
          */
         function updateRowMode(fieldType, mode) {
             bottomRow.replaceChildren();
@@ -6445,9 +6462,13 @@
             // modifier class kept in admin.css.
             bottomRow.classList.remove('preview-contextual-js-response-bindings__row-bottom--column');
 
-            if (fieldType === 'array') {
+            var resolved = mode || row.dataset.renderMode || 'list';
+            // Keep a count when its source is a total supplied by the API.
+            var numericCount = resolved === 'count' && (fieldType === 'number' || fieldType === 'integer');
+            if (fieldType === 'array' || numericCount) {
                 modeRow.style.display = '';
-                var resolved = mode || row.dataset.renderMode || 'list';
+                modeListLbl.style.display = numericCount ? 'none' : '';
+                modeCompLbl.style.display = numericCount ? 'none' : '';
                 row.dataset.renderMode = resolved;
                 // Sync radio selection
                 var resolvedLbl =
@@ -6501,15 +6522,14 @@
         }
 
         // Determine initial mode
-        var initialType = '';
+        var selOpt = fieldSelect.options[fieldSelect.selectedIndex];
+        var initialType = selOpt?.dataset.fieldType || '';
         var initialRenderMode = (existing && existing.renderMode) || null;
         if (initialRenderMode === 'list'
             || initialRenderMode === 'componentList'
-            || initialRenderMode === 'count') {
+            || (initialRenderMode === 'count' && !initialType)) {
             initialType = 'array';
         } else {
-            var selOpt = fieldSelect.options[fieldSelect.selectedIndex];
-            if (selOpt) initialType = selOpt.dataset.fieldType || '';
 
             // Backward-compat: scalar binding loaded but the field is actually
             // array → upgrade to list mode (existing behavior preserved).

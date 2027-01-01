@@ -12967,8 +12967,6 @@ summary.preview-repeat__title {
 .qsac-probe--busy { border-left-color: #6366f1; background: #eef2ff; color: #1e1b4b; }
 .qsac-probe--ok   { border-left-color: #16a34a; background: #f0fdf4; color: #064e3b; }
 .qsac-probe--err  { border-left-color: #dc2626; background: #fef2f2; color: #7f1d1d; }
-.qsac-probe__msg  { font-size: var(--font-size-sm); color: inherit #16a34a; background: #f0fdf4; color: #064e3b; }
-.qsac-probe--err  { border-left-color: #dc2626; background: #fef2f2; color: #7f1d1d; }
 .qsac-probe__msg  { font-size: var(--font-size-sm); color: inherit; }
 
 .qsac-models { margin-top: var(--space-sm); }

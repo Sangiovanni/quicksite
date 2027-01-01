@@ -29,8 +29,8 @@ if (!is_string($newContent)) {
 // An empty content empties the stylesheet, as one space does: the panel's CSS Source asks
 // before it saves one.
 
-$styleFile = PUBLIC_CONTENT_PATH . '/style/style.css';
-$projectStyleFile = PROJECT_PATH . '/public/style/style.css';
+$styleFile = cssLivePath();
+$projectStyleFile = cssProjectPath();
 
 // Check if live file exists
 if (!file_exists($styleFile)) {
@@ -75,24 +75,11 @@ if ($refusal !== null) {
     $refusal->send();
 }
 
-// Ensure project style directory exists (kept in sync with live stylesheet)
-$projectStyleDir = dirname($projectStyleFile);
-if (!is_dir($projectStyleDir) && !mkdir($projectStyleDir, 0755, true)) {
+try {
+    cssWriteAllTargets($newContent, $styleFile, $projectStyleFile);
+} catch (Exception $e) {
     ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage("Failed to create project style directory")
-        ->send();
-}
-
-// Write new content to live stylesheet and project stylesheet copy
-if (!qs_write_file_whole($styleFile, $newContent)) {
-    ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage("Failed to write live style file")
-        ->send();
-}
-
-if ($projectStyleFile !== $styleFile && !qs_write_file_whole($projectStyleFile, $newContent)) {
-    ApiResponse::create(500, 'server.file_write_failed')
-        ->withMessage("Failed to write project style file")
+        ->withMessage($e->getMessage())
         ->send();
 }
 

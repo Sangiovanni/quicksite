@@ -191,9 +191,8 @@ function qs_project_scripts_sources(string $projectPath): array {
 }
 
 /**
- * True when any qs-*.js is missing, or older than a source that feeds it. Cheap
- * (stat-only). Directory sources are checked by their own mtime (catches add/remove of
- * components; a bare edit inside is covered by the editor-mode force-regen at serve time).
+ * A component edit can leave its directory's date untouched. Check each
+ * source file as well as the directory, which records removals.
  */
 function qs_project_scripts_stale(string $projectPath): bool {
     $scriptsDir = $projectPath . '/public/scripts';
@@ -206,14 +205,11 @@ function qs_project_scripts_stale(string $projectPath): bool {
         }
         $genMtime = min($genMtime, (int) @filemtime($p));
     }
-    $sources = [
-        $projectPath . '/data/api-endpoints.json',
-        $projectPath . '/routes.php',
-        $projectPath . '/templates/model/json/components',
-    ];
-    foreach ($sources as $s) {
-        $m = @filemtime($s);
-        if ($m !== false && $m > $genMtime) {
+    if (@filemtime($projectPath . '/templates/model/json/components') > $genMtime) {
+        return true;
+    }
+    foreach (qs_project_scripts_sources($projectPath) as $stat) {
+        if ($stat !== null && $stat[2] > $genMtime) {
             return true;
         }
     }

@@ -1809,8 +1809,11 @@
         animations.forEach(item => {
             const sel = item.baseSelector || item.selector;
             if (!sel) return;
-            const parsedArr = Array.isArray(item.parsed) ? item.parsed : [];
-            parsedArr.forEach(p => {
+            const names = item.properties?.['animation-name'];
+            const animations = names
+                ? names.split(',').map(name => ({ name: name.trim() }))
+                : item.parsed || [];
+            animations.forEach(p => {
                 if (!p || !p.name) return;
                 if (!map[p.name]) map[p.name] = [];
                 // De-duplicate — a selector with two animations referencing
@@ -1829,14 +1832,10 @@
         }))) return;
 
         try {
-            // Empty styles + removeProperties:['animation'] tells setStyleRule
-            // to strip the `animation` declaration while leaving every other
-            // declaration on the rule untouched. The whole rule is removed
-            // server-side only if the resulting declaration list is empty.
             const body = {
                 selector: selector,
                 styles: '',
-                removeProperties: ['animation']
+                removeProperties: PreviewState.animationProperties
             };
             let ok = false;
             let errMsg = '';

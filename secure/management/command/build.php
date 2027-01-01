@@ -1549,7 +1549,12 @@ $readme = str_replace('%PAGES%', implode(', ', $compiledPages), $readme);
 $langMode = MULTILINGUAL_SUPPORT ? 'Multilingual (all language files included)' : 'Mono-language (default.json only)';
 $readme = str_replace('%LANG_MODE%', $langMode, $readme);
 
-file_put_contents($buildFullPath . '/README.txt', $readme);
+if (file_put_contents($buildFullPath . '/README.txt', $readme) === false) {
+    abort_build(
+        ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage('Failed to write README.txt')
+    );
+}
 
 // Step 6a: Generate nginx config snippet for nginx users.
 //
@@ -1561,7 +1566,12 @@ file_put_contents($buildFullPath . '/README.txt', $readme);
 // project URL answers 500". A deployer must not be handed configuration for
 // namespaces that do not exist.
 $nginxConfig = qs_site_nginx_config($buildPublicName, $buildSecureName, $buildPublicSpace);
-file_put_contents($buildFullPath . '/' . $buildSecureName . '/nginx_routes.conf', $nginxConfig);
+if (file_put_contents($buildFullPath . '/' . $buildSecureName . '/nginx_routes.conf', $nginxConfig) === false) {
+    abort_build(
+        ApiResponse::create(500, 'server.file_write_failed')
+            ->withMessage('Failed to write nginx_routes.conf')
+    );
+}
 
 // Step 6b: The build's manifest. Composed here and WRITTEN AFTER THE LAST CHECK
 // below, on purpose: its presence is what marks the build COMPLETE

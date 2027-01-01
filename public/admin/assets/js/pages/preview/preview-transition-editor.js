@@ -320,17 +320,13 @@ window.PreviewTransitionEditor = (function() {
                     parseExistingTransition(transitionEditorBaseProperties.transition);
                 }
 
-                if (transitionEditorBaseProperties.animation) {
-                    transitionEditorBaseAnimation = parseAnimationValue(transitionEditorBaseProperties.animation);
-                }
+                transitionEditorBaseAnimation = parseAnimationValue(transitionEditorBaseProperties);
             }
 
             if (hoverData.status === 200 && hoverData.data?.styles) {
                 transitionEditorHoverProperties = parseStylesString(hoverData.data.styles);
 
-                if (transitionEditorHoverProperties.animation) {
-                    transitionEditorTriggerAnimation = parseAnimationValue(transitionEditorHoverProperties.animation);
-                }
+                transitionEditorTriggerAnimation = parseAnimationValue(transitionEditorHoverProperties);
             }
 
             // Render property panels (the transition's rows are the author's: a reload leaves them)
@@ -353,7 +349,8 @@ window.PreviewTransitionEditor = (function() {
     /**
      * Parse animation CSS value into structured object
      */
-    function parseAnimationValue(animationValue) {
+    function parseAnimationValue(properties) {
+        const animationValue = properties.animation || properties['animation-name'];
         if (!animationValue || animationValue === 'none') return null;
 
         const parts = animationValue.trim().split(/\s+/);
@@ -363,6 +360,9 @@ window.PreviewTransitionEditor = (function() {
         let iterations = 1;
         let infinite = false;
 
+        for (const key of ['animation-duration', 'animation-iteration-count']) {
+            if (properties[key]) parts.push(properties[key].split(',')[0].trim());
+        }
         for (const part of parts) {
             if (part === 'infinite') {
                 infinite = true;
@@ -375,11 +375,23 @@ window.PreviewTransitionEditor = (function() {
             }
         }
 
-        if (!name && transitionEditorBaseProperties['animation-name']) {
-            name = transitionEditorBaseProperties['animation-name'];
-        }
+        if (properties['animation-name']) name = properties['animation-name'];
 
         return name ? { name, duration, iterations, infinite } : null;
+    }
+
+    /** The names of an animation's own properties (animation-duration and its like), which the editor writes as the one `animation`. */
+    function _animationNames() {
+        return PreviewState.animationProperties.filter(name => name !== 'animation');
+    }
+
+    /** The state's properties once its animation was written, in the one `animation`, or taken out (null): their rows follow. */
+    function _showAnimationWritten(target, value) {
+        const properties = target === 'base' ? transitionEditorBaseProperties : transitionEditorHoverProperties;
+        for (const name of PreviewState.animationProperties) delete properties[name];
+        if (value !== null) properties.animation = value;
+        if (target === 'base') renderTransitionBaseProperties();
+        else renderTransitionHoverProperties();
     }
 
     /**
@@ -1123,7 +1135,8 @@ window.PreviewTransitionEditor = (function() {
             const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: selector,
-                styles: `animation: ${animationValue};`
+                styles: `animation: ${animationValue};`,
+                removeProperties: _animationNames()
             });
 
             const result = response.data || {};
@@ -1132,12 +1145,11 @@ window.PreviewTransitionEditor = (function() {
 
                 if (target === 'base') {
                     transitionEditorBaseAnimation = { name: keyframeName, duration: 1000, iterations: 1, infinite: false };
-                    transitionEditorBaseProperties.animation = animationValue;
                 } else {
                     transitionEditorTriggerAnimation = { name: keyframeName, duration: 1000, iterations: 1, infinite: false };
-                    transitionEditorHoverProperties.animation = animationValue;
                 }
 
+                _showAnimationWritten(target, animationValue);
                 renderAnimationSection(target);
                 refreshPreviewFrame();
                 // + Add Animation is hidden now: the focus goes to the state's ▶, shown in its place.
@@ -1175,7 +1187,7 @@ window.PreviewTransitionEditor = (function() {
                         ...ruleMediaQuery(),
                         selector: selector,
                         styles: '',
-                        removeProperties: ['animation']
+                        removeProperties: PreviewState.animationProperties
                     });
                     const result = response.data || {};
                     if (result.status !== 200) return { ok: false, message: result.message || failed };
@@ -1184,14 +1196,12 @@ window.PreviewTransitionEditor = (function() {
                     return { ok: false, message: failed };
                 }
                 showToast(QSPanelWords.t('preview.animationRemoved'), 'success');
-                if (target === 'base') {
-                    transitionEditorBaseAnimation = null;
-                    delete transitionEditorBaseProperties.animation;
-                } else {
-                    transitionEditorTriggerAnimation = null;
-                    delete transitionEditorHoverProperties.animation;
-                }
+                if (target === 'base') transitionEditorBaseAnimation = null;
+                else transitionEditorTriggerAnimation = null;
                 renderAnimationSection(target);
+                _showAnimationWritten(target, null);
+                window.PreviewSelectorBrowser?.reset();
+                if (window.PreviewStyleMotion?.isLoaded()) await PreviewStyleMotion.load();
                 refreshPreviewFrame();
                 return true;
             }
@@ -1255,19 +1265,19 @@ window.PreviewTransitionEditor = (function() {
             const response = await QuickSiteAdmin.apiRequest('setStyleRule', 'PATCH', {
                 ...ruleMediaQuery(),
                 selector: selector,
-                styles: `animation: ${animationValue};`
+                styles: `animation: ${animationValue};`,
+                removeProperties: _animationNames()
             });
 
             const result = response.data || {};
             if (result.status === 200) {
                 if (target === 'base') {
                     transitionEditorBaseAnimation = { ...animation, duration: parseInt(duration), iterations: infinite ? 'infinite' : parseInt(iterationsEl?.value || 1), infinite };
-                    transitionEditorBaseProperties.animation = animationValue;
                 } else {
                     transitionEditorTriggerAnimation = { ...animation, duration: parseInt(duration), iterations: infinite ? 'infinite' : parseInt(iterationsEl?.value || 1), infinite };
-                    transitionEditorHoverProperties.animation = animationValue;
                 }
 
+                _showAnimationWritten(target, animationValue);
                 refreshPreviewFrame();
             }
         } catch (error) {

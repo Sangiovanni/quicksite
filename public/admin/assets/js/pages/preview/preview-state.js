@@ -163,6 +163,13 @@
     // ==================== Public API ====================
     
     window.PreviewState = {
+        // Removing the animation from a rule clears both ways of writing it.
+        animationProperties: [
+            'animation', 'animation-name', 'animation-duration', 'animation-timing-function',
+            'animation-delay', 'animation-iteration-count', 'animation-direction', 'animation-fill-mode',
+            'animation-play-state', 'animation-composition', 'animation-timeline',
+            'animation-range', 'animation-range-start', 'animation-range-end'
+        ],
         /**
          * Initialize state with DOM element references
          * Called by preview.js during setup

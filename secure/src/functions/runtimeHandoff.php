@@ -454,15 +454,9 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
     /**
      * `window.QS_RESOLVED` and `window.QS_RESOLVED_BY_INDEX`.
      *
-     * QS_RESOLVED is store-keyed and exists to SKIP work: when the server-side
-     * resolver already fetched the endpoint a state store is bound to, the
-     * store seeds itself from these values and does not fetch again on load.
-     * The data is already in the DOM; a second request for it on first paint is
-     * pure waste. Later fetches (search, paginate, load more) are unaffected.
-     *
-     * The match is "same endpoint, same field name". An author who exposes a
-     * resolver key under a different name than the store's field gets no
-     * hydration and a normal fetch — a silent no-op, not an error.
+     * A store receives exposed fields from its own endpoint. Only a
+     * complete seed saves the first request. With server delivery on
+     * the route the page omits incomplete or ambiguous seeds entirely.
      *
      * QS_RESOLVED_BY_INDEX mirrors the PHP-side `r0` / `r1` namespace, so client
      * code can address values the same way a template does. It is emitted
@@ -488,46 +482,50 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
         $byIndex = [];
         $byEndpoint = [];
         $ambiguous = [];
-        if ($restricted) {
-            foreach ($shared as $index => $config) {
-                if (empty($config['endpoint'])) {
-                    continue;
-                }
-                $key = 'r' . $index;
-                $values = $resolvedVars[$key] ?? null;
-                if (!is_array($values) || $values === []) {
-                    continue;
-                }
-                $byIndex[$key] = $values;
-                $endpoint = $config['endpoint'];
-                $previous = $byEndpoint[$endpoint] ?? [];
-                $ambiguous[$endpoint] = ($ambiguous[$endpoint] ?? []) + array_intersect_key($previous, $values);
-                $byEndpoint[$endpoint] = $previous + $values;
+        foreach ($shared as $index => $config) {
+            if (empty($config['endpoint'])) {
+                continue;
             }
+            $key = 'r' . $index;
+            $values = $resolvedVars[$key] ?? null;
+            if (!is_array($values) || $values === []) {
+                continue;
+            }
+            if ($restricted) {
+                $byIndex[$key] = $values;
+            }
+            $endpoint = $config['endpoint'];
+            // Stores always name the API. Resolve shorthand exactly as the
+            // server request does, keeping restricted routes on exact matches.
+            if (!$restricted && $stateStores && !str_contains($endpoint, '/')) {
+                require_once __DIR__ . '/apiRegistry.php';
+                $match = qs_api_endpoint_named($endpoint);
+                if ($match) {
+                    $endpoint = '@' . $match['apiId'] . '/' . $match['id'];
+                }
+            } elseif (!$restricted) {
+                $endpoint = '@' . ltrim($endpoint, '@');
+            }
+            $previous = $byEndpoint[$endpoint] ?? [];
+            $ambiguous[$endpoint] = ($ambiguous[$endpoint] ?? []) + array_intersect_key($previous, $values);
+            // On a fully shared page the last resolver wins a repeated name.
+            $byEndpoint[$endpoint] = $values + $previous;
         }
 
         $out = '';
 
         // --- store-keyed hydration ---
         if (!empty($stateStores)) {
-            $resolverEndpoints = [];
-            foreach ($resolverConfigs as $cfg) {
-                if (is_array($cfg) && !empty($cfg['endpoint'])) {
-                    $resolverEndpoints[] = (string) $cfg['endpoint'];
-                }
-            }
-            $resolverEndpoints = array_unique($resolverEndpoints);
-
             $byStore = [];
             foreach ($stateStores as $storeId => $store) {
                 if (!is_array($store)) {
                     continue;
                 }
                 $storeEndpoint = (string) ($store['endpoint'] ?? '');
-                if ($storeEndpoint === '' || !in_array($storeEndpoint, $resolverEndpoints, true)) {
+                $source = $byEndpoint[$storeEndpoint] ?? [];
+                if (!$source) {
                     continue;
                 }
-                $source = $restricted ? ($byEndpoint[$storeEndpoint] ?? []) : $resolvedVars;
                 $hydration = [];
                 foreach (($store['fields'] ?? []) as $fieldName => $fieldDef) {
                     // Request-only fields carry nothing back from the server.
@@ -537,7 +535,7 @@ if (!function_exists('qs_resolved_hydration_scripts')) {
                     }
                     if ($restricted && (!array_key_exists($fieldName, $source)
                         || array_key_exists($fieldName, $ambiguous[$storeEndpoint] ?? []))) {
-                        // A partial store seed would suppress the fetch for the missing fields.
+                        // Restricted routes only publish complete, unambiguous seeds.
                         continue 2;
                     }
                     if (array_key_exists($fieldName, $source)) {
