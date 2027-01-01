@@ -129,10 +129,12 @@ refused whether the sweep has run or not.
 **The visitors' sessions** of the sites previewed on the installation, in
 `secure/tmp/visitor-sessions/`: a file not written for thirty days goes.
 
-**The passes to the previews**, on an installation that declares its hosts
-(`secure/management/config/hosts.php`), in `secure/tmp/preview-passes/`: a pass past its
-end goes, a ticket past its minute, and what a stopped request left half written. QuickSite
-also does this by itself, for one ticket spent in twenty.
+**The passes to the previews**, in `secure/tmp/preview-passes/`: a person's, on an
+installation that declares its hosts (`secure/management/config/hosts.php`), and an
+agent's, on every installation (`ARCHITECTURE.md` §7, *The pages an agent reads*). A pass
+past its end goes, a ticket past its minute, the marks and digests kept beside them once
+they serve no more, and what a stopped request left half written. QuickSite also does this
+by itself, for one ticket spent in twenty and at an agent's first call.
 
 ### When you need it
 
@@ -562,5 +564,5 @@ Every other store keeps itself small, so no tool prunes it:
 - **backups**: each backup removes the oldest beyond the number it is told to keep
   (`max_backups`, five by default);
 - **sessions**: `session-sweep.php`, above, which a sign-in also runs now and then;
-- **the passes to the previews**: the same tool, whose work one ticket spent in twenty
-  does too.
+- **the passes to the previews**, a person's and an agent's: the same tool, whose work one
+  ticket spent in twenty does too.

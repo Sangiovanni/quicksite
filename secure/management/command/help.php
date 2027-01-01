@@ -1161,6 +1161,61 @@ $GLOBALS['__help_commands'] = [
         'notes' => 'Performs a BFS (breadth-first search) starting from the home route. Each route\'s outgoing links are computed from: (1) internal hrefs in the page JSON structure, (2) menu links (if menu is visible on that route per route-layout.json), (3) footer links (if footer is visible). The graph field shows the full adjacency list. Routes in orphans[] have no navigation path from home.'
     ],
     
+    'getPreviewLink' => [
+        'description' => 'For an agent alone: answers a link that opens a page of the project once, as it is now, unpublished pages too. An agent\'s token opens no page, so it asks for a link and opens it with a program that keeps cookies, or with a browser. A person signed in opens the page itself, and is refused here.',
+        'method' => 'GET',
+        'url_structure' => '/management/p/<projectId>/getPreviewLink',
+        'parameters' => [
+            'page' => [
+                'required' => false,
+                'type' => 'string',
+                'description' => 'The page, by its route path, nested and parameter routes included: guides/installation, products/:slug. Without it, the first page.',
+                'example' => 'guides/installation',
+                'validation' => 'The rule every page command shares: each segment letters, digits, hyphens and underscores, or ":" and a parameter name; an existing route, or the special page 404; at most 200 bytes; no "..", backslash or NUL byte.'
+            ],
+            'routeParams' => [
+                'required' => 'conditional',
+                'type' => 'object',
+                'description' => 'Required for a page whose own address holds values, one for each. In the address each is written by its name, as routeParams[slug]=oak-table.',
+                'example' => '{"slug": "oak-table"}',
+                'validation' => 'Every parameter of the page\'s address and no other, each a text or a number of 1 to 200 bytes, with no slash, backslash or control character, and neither "." nor "..".'
+            ],
+            'language' => [
+                'required' => false,
+                'type' => 'string',
+                'description' => 'The language to show the page in, on a site that has several. Without it, the site\'s default language.',
+                'example' => 'fr',
+                'validation' => 'One of the project\'s languages (getLangList).'
+            ]
+        ],
+        'example_get' => 'GET /management/p/<projectId>/getPreviewLink (the first page) [HTTP 200 operation.success] or GET /management/p/<projectId>/getPreviewLink?page=guides/installation&language=fr [HTTP 200 operation.success] or GET /management/p/<projectId>/getPreviewLink?page=products/:slug&routeParams[slug]=oak-table [HTTP 200 operation.success]',
+        'success_response' => [
+            'status' => 200,
+            'code' => 'operation.success',
+            'message' => 'Open this link now: it opens once.',
+            'data' => [
+                'url' => '(the page\'s address, with what opens it once)',
+                'page' => 'guides/installation',
+                'language' => 'fr',
+                'opens_within' => '(the seconds the link waits to be opened)',
+                'opens_for' => '(the seconds the project\'s pages and files can then be read)'
+            ]
+        ],
+        'error_responses' => [
+            '400.validation.invalid' => 'routeParams leaves out a value of the page\'s address, has a name it does not have, or a value that cannot stand in an address. errors[0].expected lists the names.',
+            '400.validation.invalid_type' => 'page is not text.',
+            '400.validation.invalid_length' => 'page is longer than 200 bytes.',
+            '400.validation.invalid_format' => 'page holds "..", a backslash or a NUL byte (reason path_traversal_attempt), or a segment outside the page-name rule.',
+            '400.validation.unsupported_language' => 'language is not one of the project\'s.',
+            '403.preview.agents_only' => 'The caller is a person and no agent. Nothing was made.',
+            '404.route.not_found' => 'page is no route of the project, or a special page that no address shows (500, 403, 401).',
+            '404.file.not_found' => 'The page has no structure file.',
+            '409.preview.no_address' => 'The installation gives each project a host of its own, and this project\'s id cannot be the name of one, so its pages are shown to nobody. A clone of the project gets an id that can.',
+            '503.preview.link_not_made' => 'The link could not be kept, or the agent was ended meanwhile.'
+        ],
+        'notes' => 'It changes nothing and counts for nothing, in the write rate and in an agent\'s number. A page it opens is drawn as for any visitor, though: one that reads an outside API calls it each time, with the project\'s key. **The link opens once, within opens_within seconds:** the first request spends it, and is answered a redirect to the same address without it, with a cookie. Follow the redirect and send the cookie back: a browser does both, a program is told to. Give it to a browser as the address of a new tab: on an installation of one address, a link that a browser says another page led to is used up and opens nothing. For opens_for seconds that cookie then reads this one project\'s pages and files, and nothing else: no other project, no command, nothing of the panel. It ends with the agent, at once. When a page stops opening, ask for another link. **Whoever opens the link first reads the project**, so open it at once and write it nowhere: it is in this answer alone. The project\'s history says that a link was asked for, by whom and to which page, and never holds the link. The agent\'s token never goes in an address, nor in a browser. The page 404 is answered with the status 404, as a visitor gets it.'
+    ],
+
     'getStructure' => [
         'description' => 'Retrieves the JSON structure for a page, menu, footer, or component. Supports node identifiers for targeted retrieval.',
         'method' => 'GET',

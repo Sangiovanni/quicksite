@@ -23,9 +23,11 @@ namespace QuickSite;
  * names it too, in a project agentProjects() names. An implementation of this
  * part answers what the agent was given, and need not know what its person may
  * do today: a role lowered, a project left or deleted, need nothing told to
- * anybody. That the person's account still stands is identify()'s to say, and
- * no answer of this part's: one suspended or closed has no agents
- * (UserRecognition).
+ * anybody. That the person's account still stands is identify()'s to say for a
+ * command: one suspended or closed has no agents (UserRecognition). But
+ * agentProjects() says it too, for the pages an agent reads, where identify() is
+ * asked nothing about it: none, for an agent whose person's account is suspended
+ * or closed, or whose agents have ended with a sign-out.
  *
  * WHAT NO ANSWER OF THIS PART OPENS, the engine closing it to an agent itself:
  *
@@ -36,14 +38,40 @@ namespace QuickSite;
  *     project is deleted, by the person the agent calls for (UserMemberships);
  *   - the person's own snippets, the project they selected, their stars and
  *     their preferences;
- *   - the panel's JSON endpoint, and a pass to a preview;
- *   - the panel's pages and a project's own, whose requests are handed over with
- *     no Authorization, whatever it holds (UserRecognition);
+ *   - the panel's JSON endpoint, and any pass to a preview but its own, below;
+ *   - the panel's pages, and a project's own by its token: their requests are
+ *     handed over with no Authorization, whatever it holds (UserRecognition);
  *   - a request a browser says a page of another origin sent, whatever the CORS
  *     settings allow, but one for `help`, which answers anybody.
  *
+ * ITS PROJECTS' PAGES, IT READS BY A LINK. An agent that agentAllowed() lets run
+ * getPreviewLink, a command that reads, is answered a link to a page of that
+ * project: the engine opens it once, within a minute, and gives whoever opened it
+ * a pass of its own making to that project's pages and files, to read, for an hour
+ * at most and never past the ends_in of the request that asked. The pass holds the
+ * person's user id and the agent's id, and nothing else of them. So at every page
+ * and every file it asks for, projects() is asked about the person and
+ * agentProjects() about the two, in a request whose identify() named nobody, or
+ * was not asked: an agent that has ended, a project taken from it or from its
+ * person, are refused from the next one.
+ *
+ * AN ID THAT GOES ON WITH ANOTHER CREDENTIAL. The engine knows an agent by its id
+ * alone. An implementation that takes an agent's credential back and lets it go on
+ * under the same id, with a new one, tells the engine in between, once the former
+ * one is dead and before anybody has the next: qs_agent_previews_end(), a function
+ * of the engine's (<secure>/src/functions/userInterface.php). It closes at once the
+ * pages the former credential had opened. Without that word they open again from
+ * the moment the new credential lives, for whoever held the former, until the
+ * agent's first request with the new one: the engine reads the Authorization header
+ * of each of an agent's requests, and closes then what another had opened. An agent
+ * known by something else than that header has the word alone. One that ends needs
+ * none. And of two credentials that live under one id, each closes what the other
+ * had opened, as it comes: an agent has one at a time.
+ *
  * AN AGENT'S TOKEN is the implementation's own, of any shape a bearer token
- * has. The engine knows one thing of one shape, which any implementation may
+ * has. It is drawn at random, 128 bits at least, since the engine keeps a digest
+ * of it for two hours after the agent calls (<secure>/tmp/preview-passes/).
+ * The engine knows one thing of one shape, which any implementation may
  * take: a token that begins with AGENT_TOKEN_MARK ends with its check, six
  * characters, the first six hexadecimal ones, in lower case, of the SHA-256 of
  * all that stands before them. qs_agent_token_check(), a function of the
@@ -106,7 +134,9 @@ interface UserAgentAccess
      *
      * It answers from the user id and the agent's id alone, as things are when
      * it is asked, as agentAllowed() does. An agent it doesn't know, or one that
-     * has ended, has none.
+     * has ended, has none; and so has one whose person's account is suspended or
+     * closed. This is what closes the pages it had opened, at the next of them
+     * (above): nothing else is asked there of whether the agent lives.
      *
      * @return list<string>
      */

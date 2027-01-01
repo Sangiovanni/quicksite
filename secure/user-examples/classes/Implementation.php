@@ -41,7 +41,8 @@ use QuickSite\UserStorage;
  * sessions whether a user id is an account's, to keep one there while a project
  * is made its own, and what the accounts' names are, and has the engine say a
  * project's name, whether a person may delete it here, and delete projects; accounts and sessions tells the engine of
- * a person whose account is gone, and what it kept of theirs goes; storage asks accounts and sessions
+ * a person whose account is gone, and what it kept of theirs goes, and of an agent
+ * given a new code under its id, and the pages it had opened are closed; storage asks accounts and sessions
  * for the figure its settings give, roles and memberships who owns a project and
  * which ones a person owns, and the engine what each takes on the disk.
  */
@@ -115,6 +116,10 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
             changesNothing: function (string $role): bool {
                 require_once dirname(__DIR__, 2) . '/src/functions/quota.php';
                 return $this->roles->agentAllowed($role, true, \qs_changing_commands()) === [];
+            },
+            agentTakenBack: static function (string $userId, string $agent): void {
+                require_once dirname(__DIR__, 2) . '/src/functions/userInterface.php';
+                \qs_agent_previews_end($userId, $agent);
             },
         );
         $this->storage = new Storage(

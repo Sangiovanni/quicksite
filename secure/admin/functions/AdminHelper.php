@@ -107,7 +107,7 @@ function getCommandCategories(): array {
         'route_management' => [
             'label' => __admin('commands.categoryNames.route_management'),
             'icon' => 'route',
-            'commands' => ['addRoute', 'deleteRoute', 'setRouteLayout', 'setRouteResolver', 'getRoutes', 'getSiteMap', 'setSiteMapConfig', 'getSocialPreview', 'setSocialPreview', 'analyzeReachability']
+            'commands' => ['addRoute', 'deleteRoute', 'setRouteLayout', 'setRouteResolver', 'getRoutes', 'getSiteMap', 'setSiteMapConfig', 'getSocialPreview', 'setSocialPreview', 'getPreviewLink', 'analyzeReachability']
         ],
         'structure_management' => [
             'label' => __admin('commands.categoryNames.structure_management'),

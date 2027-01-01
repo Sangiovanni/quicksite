@@ -96,7 +96,8 @@ function qs_data_folders_refuse(): bool
 
 /**
  * The data folders a command cannot do without, its project's own aside: none for one that
- * only reads, whose line of the history can be missing. Every other needs its line, in
+ * only reads, whose line of the history can be missing, but for getPreviewLink, whose link is
+ * kept in tmp/ until it is opened. Every other needs its line, in
  * logs/, and cache/, where the write rate counts it when one is set, and where what is kept
  * of a project is dropped once it changes.
  *
@@ -107,7 +108,7 @@ function qs_data_folders_of(string $command, array $params): array
 {
     require_once __DIR__ . '/quota.php';
     if (!qs_write_rate_counts($command)) {
-        return [];
+        return $command === 'getPreviewLink' ? ['tmp'] : [];
     }
     $folders = ['logs', 'cache'];
     if (in_array($command, QS_PROJECTS_FOLDER_COMMANDS, true)) {

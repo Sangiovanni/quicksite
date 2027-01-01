@@ -17,6 +17,10 @@
  *   qs_user_boot_by_pass()
  *                    the same on a project's own host, where the user interface
  *                    is never asked who calls: a pass of the engine's says it.
+ *   qs_user_take_pass()
+ *                    on an installation of one address, for a page of a project,
+ *                    once the user interface has named nobody: an agent's pass
+ *                    says that it reads.
  *   qs_caller_id()   who calls: the user id identify() answered, or null.
  *                    Never a value a client sent.
  *   qs_caller_agent()
@@ -44,6 +48,10 @@
  *                    once they are gone, that it goes too, and what is left.
  *                    Their projects are deleted before, by qs_projects_delete()
  *                    (projectDeletion.php).
+ *   qs_agent_previews_end()
+ *                    what an implementation tells the engine as it takes an
+ *                    agent's credential back while the agent keeps its id: the
+ *                    pages that credential opened are closed.
  *   qs_person_names(), qs_person_ref()
  *                    the display names the user interface answers for user
  *                    ids: how a page and an answer name somebody they hold
@@ -177,6 +185,11 @@ if (!function_exists('qs_user_boot')) {
         } catch (\Throwable $fault) {
             qs_user_crash($fault, $crashShape);
         }
+        if ($caller->agent !== null) {
+            // The credential an agent comes with is noted: what was asked with another opens nothing more.
+            require_once __DIR__ . '/previewPass.php';
+            qs_agent_passes_follow($caller);
+        }
         if (headers_sent()) {
             return;
         }
@@ -196,7 +209,7 @@ if (!function_exists('qs_user_boot_by_pass')) {
      * Authorization, which are the site's own there, and no cookie of its is
      * written.
      *
-     * @param \Closure(): (string|null) $holder the user id of the request's pass, or null
+     * @param \Closure(): (array{user_id: string, agent: string|null}|null) $holder whom the request's pass stands for (qs_pass_holder()), or null
      * @param string $crashShape the shape of the entry's crash answer, one of the QS_FATAL_SHAPE_* constants
      */
     function qs_user_boot_by_pass(\Closure $holder, string $crashShape): void
@@ -206,6 +219,24 @@ if (!function_exists('qs_user_boot_by_pass')) {
             \QuickSite\Caller::fromPass(qs_people(), qs_user_request('page', false), $holder);
         } catch (\Throwable $fault) {
             qs_user_crash($fault, $crashShape);
+        }
+    }
+}
+
+if (!function_exists('qs_user_take_pass')) {
+    /**
+     * Makes the agent a pass stands for the caller of a request the user interface has just named nobody in (QuickSite\Caller::takePass()): for a page of a project on an installation of one address, and nowhere else (surfaceB.php).
+     *
+     * A fault answers the entry's crash answer: nobody else becomes the caller by it.
+     *
+     * @param array{user_id: string, agent: string|null} $holder whom the pass stands for (qs_pass_holder())
+     */
+    function qs_user_take_pass(array $holder): void
+    {
+        try {
+            \QuickSite\Caller::takePass($holder);
+        } catch (\Throwable $fault) {
+            qs_user_crash($fault, qs_user_crash_shape());
         }
     }
 }
@@ -454,8 +485,10 @@ if (!function_exists('qs_user_note')) {
  * qs_person_kept() and qs_person_gone() answer:
  *
  *   snippets  the snippets they saved for themselves
- *   previews  what opens their projects' previews on the projects' own hosts:
- *             passes and tickets, each of which ends by itself within the hour
+ *   previews  what opens their projects' previews, on the projects' own hosts
+ *             for them and everywhere for their agents: passes and tickets, each
+ *             of which ends by itself within the hour, and what is noted of an
+ *             agent, which opens nothing and goes within about two
  *   rates     how many commands and uploads they sent in the current windows
  *
  * The words may grow with what QuickSite does: one you do not know is
@@ -529,7 +562,7 @@ if (!function_exists('qs_person_gone')) {
         }
         // Where projects have hosts of their own, a request of theirs under way may be about to make the first pass: the mark that ends them stops it.
         if (qs_hosts() !== null || qs_passes_kept($userId)) {
-            qs_passes_end($userId);
+            qs_passes_end($userId, whole: true);
         }
         qs_rate_store_forget($userId);
         $left = qs_person_kept($userId);
@@ -537,6 +570,33 @@ if (!function_exists('qs_person_gone')) {
             error_log('QuickSite: a person is gone, and the count of what they sent could not be removed from ' . qs_rate_store_dir() . ': the tool cache-prune takes it once its windows are over.');
         }
         return $left;
+    }
+}
+
+if (!function_exists('qs_agent_previews_end')) {
+    /**
+     * Closes the pages an agent of a person's had opened, and the links it had asked for (qs_preview_link()): what an implementation of the user interface calls as it takes the credential of an agent back while the agent keeps its id, before anybody is given another credential for it.
+     *
+     * The engine knows an agent by its id. While the implementation says that
+     * an agent has no project (UserAgentAccess::agentProjects()), what it had
+     * opened is refused, so an agent that ends needs no word here. But once it
+     * goes on under the same id with another credential, whatever the former one
+     * opened within the hour opens again, for whoever held that one, until the
+     * agent first comes with the new one: the engine sees that by itself
+     * (qs_agent_passes_follow()). This closes it at once. Said of an agent that
+     * ends, it takes away at once what is kept of it here.
+     *
+     * A request under way that the former credential made opens nothing after
+     * this either. It never throws, and may be called again. PHP's error log
+     * says what could not be taken away, in a folder the server closed: it opens
+     * one project until its own time is over, within the hour.
+     */
+    function qs_agent_previews_end(string $userId, string $agent): void
+    {
+        if (\QuickSite\People::isUserId($userId) && \QuickSite\People::isAgentId($agent)) {
+            require_once __DIR__ . '/previewPass.php';
+            qs_passes_end($userId, $agent);
+        }
     }
 }
 

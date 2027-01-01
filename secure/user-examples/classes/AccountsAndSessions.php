@@ -100,6 +100,8 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
 
     private readonly ?Closure $changesNothing;
 
+    private readonly ?Closure $agentTakenBack;
+
     /** The settings, read once per request. */
     private ?array $settings = null;
 
@@ -124,6 +126,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      * @param (Closure(string): list<string>)|null $projects the ids of the projects that are a person's now, among which they choose an agent's: without it nobody connects an agent, and a token is nobody's
      * @param (Closure(): bool)|null $agentsKept tells whether the implementation that runs keeps UserAgentAccess: an entry that hands everything on to this one, and was written before agents, may lose the word that names one, and would take it for its person. Where it doesn't, none is offered and a token is nobody's. False by default: whoever builds this part says so
      * @param (Closure(string): bool)|null $changesNothing tells whether a role lets an agent change nothing, which the list of a person's agents says of the roles offered: without it the list doesn't say it
+     * @param (Closure(string, string): void)|null $agentTakenBack is told, by its person's user id and its own id, of an agent whose token is dead: taken back while the agent goes on, before anybody has the code of the next one, or ended by its person or by itself. Nobody by default
      */
     public function __construct(
         ?string $secure = null,
@@ -143,6 +146,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         ?Closure $projects = null,
         ?Closure $agentsKept = null,
         ?Closure $changesNothing = null,
+        ?Closure $agentTakenBack = null,
     ) {
         $secure = rtrim(str_replace('\\', '/', $secure ?? dirname(__DIR__, 2)), '/');
         Files::within($secure);
@@ -171,6 +175,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
         $this->projects = $projects;
         $this->agentsKept = $agentsKept ?? static fn (): bool => false;
         $this->changesNothing = $changesNothing;
+        $this->agentTakenBack = $agentTakenBack;
     }
 
     public function contract(): int
@@ -916,7 +921,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
      */
     public function agents(): AgentOperations
     {
-        return $this->agents ??= new AgentOperations($this->agentTokens, $this->projects ?? static fn (string $userId): array => [], $this->trail, $this->clock, $this->changesNothing);
+        return $this->agents ??= new AgentOperations($this->agentTokens, $this->projects ?? static fn (string $userId): array => [], $this->trail, $this->clock, changesNothing: $this->changesNothing, takenBack: $this->agentTakenBack);
     }
 
     /**
@@ -939,6 +944,9 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
     {
         if ($this->agentTokens->end($userId, $agent, 'itself')) {
             ($this->trail)('agent.changed', ['action' => 'ended_itself', 'agent' => $agent], $userId);
+            if ($this->agentTakenBack !== null) {
+                ($this->agentTakenBack)($userId, $agent);
+            }
         }
     }
 

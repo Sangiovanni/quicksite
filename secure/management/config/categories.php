@@ -35,7 +35,7 @@ return [
     'content.read' => [
         'scope' => 'project',
         'commands' => [
-            'getRoutes', 'getSiteMap', 'getStructure', 'getComponent', 'listComponents',
+            'getRoutes', 'getSiteMap', 'getPreviewLink', 'getStructure', 'getComponent', 'listComponents',
             'listPages', 'findComponentUsages', 'getTranslation', 'getTranslations',
             'getTranslationKeys', 'getLangList', 'checkStructureMulti',
             'validateTranslations', 'getUnusedTranslationKeys', 'analyzeTranslations',

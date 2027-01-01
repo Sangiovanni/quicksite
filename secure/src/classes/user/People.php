@@ -1141,9 +1141,9 @@ final class People
     }
 
     /**
-     * Tells whether a value is an agent's id, as the contract shapes one.
+     * Tells whether a value is an agent's id, as the contract shapes one. It asks nothing of the implementation.
      */
-    private static function isAgentId(mixed $value): bool
+    public static function isAgentId(mixed $value): bool
     {
         return is_string($value) && Schema::isUtf8($value) && self::validator('agent id', UserRecognition::AGENT_ID)->check($value) === [];
     }

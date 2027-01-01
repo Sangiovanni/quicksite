@@ -17,7 +17,10 @@
  * WHAT IT IS FOR
  *   On one address, a browser takes the panel and every project's pages for one
  *   site: a script that ran in a page could act in the panel as the person who
- *   opened it, and read what any other project keeps in the browser. With this
+ *   opened it, and read what any other project keeps in the browser. And a link
+ *   that an agent asks for (getPreviewLink) shows a page its author made at the
+ *   panel's own address, to whoever opens it, signed in nowhere and in no
+ *   project: nobody should type a password in a page that a link opened. With this
  *   file, a project's pages answer on that project's host and nowhere else, and
  *   the panel and the commands on the panel's host and nowhere else: the browser
  *   keeps each apart from the others, as it keeps two sites apart. Have it

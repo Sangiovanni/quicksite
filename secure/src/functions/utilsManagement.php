@@ -962,6 +962,62 @@ function qs_page_key(string $name): string
 }
 
 /**
+ * The names of the values a page's own address holds, in its order: ['slug'] for 'products/:slug', none for most pages.
+ *
+ * @return list<string>
+ */
+function qs_page_address_names(string $page): array
+{
+    return array_values(array_map(static fn(string $part): string => substr($part, 1),
+        array_filter(explode('/', $page), static fn(string $part): bool => strlen($part) > 1 && $part[0] === ':')));
+}
+
+/**
+ * The values given for a page's own address, by name and as text; null when what came is no such set: a name the address does
+ * not have, or a value that is neither a text nor a number.
+ *
+ * @param mixed $given what a command received, by name
+ * @return array<string, string>|null
+ */
+function qs_page_address_values(string $page, mixed $given): ?array
+{
+    $names = qs_page_address_names($page);
+    $values = [];
+    foreach (is_array($given) ? $given : ['' => $given] as $name => $value) {
+        if (!in_array((string) $name, $names, true) || !(is_string($value) || is_int($value) || is_float($value))) {
+            return null;
+        }
+        $values[(string) $name] = (string) $value;
+    }
+    return $values;
+}
+
+/**
+ * The address of a page, after the site's base and its language: '' for the first page, 'products/red%20vase' for
+ * 'products/:slug' with that value. Null when a value is missing, or cannot stand between two slashes: an empty one, a dot or
+ * two, one with a slash or a backslash, which a browser or a web server reads as another address, one with a control
+ * character, one that is no UTF-8, one of more than 200 bytes.
+ *
+ * @param string $page  a page's name, as qs_page_key() gives it
+ * @param mixed  $given qs_page_address_values()'s
+ */
+function qs_page_address(string $page, mixed $given = []): ?string
+{
+    $values = qs_page_address_values($page, $given);
+    if ($values === null) {
+        return null;
+    }
+    foreach (qs_page_address_names($page) as $name) {
+        $value = $values[$name] ?? '';
+        if ($value === '' || $value === '.' || $value === '..' || strlen($value) > 200 || preg_match('~^[^/\\\\\p{Cc}]+\z~u', $value) !== 1) {
+            return null;
+        }
+    }
+    return $page === 'home' ? '' : implode('/', array_map(
+        static fn(string $part): string => $part[0] === ':' ? rawurlencode($values[substr($part, 1)]) : $part, explode('/', $page)));
+}
+
+/**
  * What the shape of a page's name breaks, whether or not the project has the page, or null.
  *
  * THE ONE RULE OF THE SHAPE: qs_page_name_refusal() asks it for every command that opens a page,

@@ -97,7 +97,9 @@ interface UserRecognition
      *
      * The id and the name are written in the line of each command the agent sent, in
      * the project's history, and stay there once it has ended; the security trail
-     * holds the id alone. So a new agent has a new id, never one that was used.
+     * holds the id alone. So a new agent has a new id, never one that was used; and one
+     * that goes on under its id with another credential is told to the engine
+     * (UserAgentAccess).
      */
     public const AGENT = [
         'type' => 'object',
@@ -132,7 +134,9 @@ interface UserRecognition
      * came over HTTPS, its headers, its cookies and the client's address.
      * One place differs, a project's own host, where the installation declares
      * its hosts: a pass the engine made of an earlier answer says there who
-     * reads, and this is not asked (Caller::fromPass()).
+     * reads, and this is not asked (Caller::fromPass()). Elsewhere this is asked
+     * first, and speaks first: where it names nobody, and there alone, a page of
+     * a project may be read by an agent's pass (UserAgentAccess).
      *
      * ends_in, for someone recognized, is the seconds left before they stop
      * being recognized if no other request comes, an integer from 0, in
@@ -162,7 +166,8 @@ interface UserRecognition
      *
      * For that caller the engine then asks UserAgentAccess beside UserAccess
      * and keeps the lower of the two answers, refuses whatever is the person's
-     * own, their account first, and makes no pass to a preview.
+     * own, their account first, and makes no pass to a preview but one that says
+     * it is that agent's.
      *
      * NO PAGE IS DECIDED BY AN AUTHORIZATION HEADER. On the surface page the
      * request holds none, whoever sent it and of whatever scheme: one web server
@@ -174,11 +179,13 @@ interface UserRecognition
      * left out: the engine would take that for the person themselves, and serve
      * the program the panel and every project of theirs.
      *
-     * AN AGENT ENDS WITH ITS PERSON, and only this method can say so. The engine
-     * asks what the person may do, never whether their account still stands: when
-     * it is suspended or closed, and their own sessions are nobody's, answer
-     * nobody for their agents too. Whether they also end when the person signs out
-     * everywhere is the implementation's to choose, and to tell the person.
+     * AN AGENT ENDS WITH ITS PERSON, and for a command only this method can say
+     * so. The engine asks what the person may do, never whether their account
+     * still stands: when it is suspended or closed, and their own sessions are
+     * nobody's, answer nobody for their agents too. Whether they also end when the
+     * person signs out everywhere is the implementation's to choose, and to tell
+     * the person. For a page an agent reads, this method is asked nothing about it:
+     * UserAgentAccess::agentProjects() says the same there.
      *
      * @return array<string, mixed>
      */
@@ -202,8 +209,9 @@ interface UserRecognition
      * Returns the public face of the people asked about whom the implementation knows, as DESCRIBE says: each one's user id and display name, once; an id it doesn't know is left out.
      *
      * It answers from the ids alone: on a project's own host it is asked in a
-     * request whose identify() was never asked, and somebody it leaves out
-     * there reads nothing.
+     * request whose identify() was never asked, and for a page an agent reads
+     * in one whose identify() named nobody. Somebody it leaves out there reads
+     * nothing, nor does their agent.
      *
      * @param list<string> $userIds
      * @return list<array<string, string>>

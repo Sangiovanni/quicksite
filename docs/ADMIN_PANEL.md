@@ -2280,7 +2280,8 @@ brought them, within four limits. The Test panel's call carries none.
   (`qs_admin_lang`), the shipped user interface's session (`qs_session`), the
   OAuth state store's session (`qs_oauth_session`), a preview's pass on a
   project's own host (`qs_preview`, `qs_preview_e`), what answers for a browser on
-  its way to one (`qs_preview_ask_…`) and each project's own
+  its way to one (`qs_preview_ask_…`), an agent's pass to a project's pages, there
+  and on an installation of one address too (`qs_preview_a`), and each project's own
   (`qsp_<projectId>_…`). Outside a build a name starting `__Host-` or
   `__Secure-` never leaves either (the shipped session's `__Host-qs_session`
   among them); in a build those are the site's own and the registry decides. A
@@ -5440,7 +5441,7 @@ opens it.
 | **What it may do** | One of the roles below the owner's, *editor* to begin with. It never does more than you may do in a project yourself, which the form says beside a project where your own role is lower, and whatever its role it is refused your account, the members, the keys, the History and deleting a project. |
 | **It ends when it has asked nothing for** | One of the times the installation offers: four hours to begin with. Whatever its use, it also ends some days after it connects, thirty as shipped. |
 | **How many changes it may make** | A hundred to begin with, in all. A command that changes something counts, a read does not; with 0 it only reads. |
-| **Only from the address it connects from** | Not ticked. For an assistant that runs on your own computer: a request from another address is refused, and the page says that one came. |
+| **Only from the address it connects from** | Not ticked. For an assistant that runs on your own computer: a request from another address is refused, and the page says that one came. A link to a page that the assistant asked for ([COMMAND_API.md](COMMAND_API.md), *Looking at a page*) opens from any address, once and within its minute, since the browser that opens it may stand elsewhere than the assistant. |
 
 **My defaults** keeps your own time and number, which the form starts from; they are kept with your account, not in the browser, and no agent
 you have moves by them, nor a value you have changed in the form.

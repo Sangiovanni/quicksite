@@ -55,6 +55,7 @@ final class AgentOperations
      * @param Closure(string, array<string, mixed>, ?string): void $trail writes an event in the installation's journal: its name, its detail, and the account's user id
      * @param Closure(): int $clock the time now, in whole seconds since 1970-01-01 UTC
      * @param (Closure(string): bool)|null $changesNothing tells whether a role lets an agent change nothing: without it the list doesn't say which do
+     * @param (Closure(string, string): void)|null $takenBack is told, by its person's user id and its own id, of an agent whose token is dead: one that goes on, before it is given a new code, and one its person has ended. Nobody by default
      */
     public function __construct(
         private readonly AgentTokens $tokens,
@@ -62,6 +63,7 @@ final class AgentOperations
         private readonly Closure $trail,
         private readonly Closure $clock,
         private readonly ?Closure $changesNothing = null,
+        private readonly ?Closure $takenBack = null,
     ) {
     }
 
@@ -148,13 +150,19 @@ final class AgentOperations
      * Gives an agent of a person's a new connection code, whatever has become of it, and answers it as create() does; or a refusal: `agent_unknown`, `agents_full` when it had ended and there is no place left, `gone`.
      *
      * What it was given stays, and so do its id and what it has spent: it goes on
-     * as the same one, and its token is dead from this moment.
+     * as the same one, and its token is dead from this moment. So is what that
+     * token had opened elsewhere, a page of a project: under the same id it would
+     * open again with the next one.
      *
      * @return array<string, mixed>
      */
     public function reconnect(string $userId, string $agent, #[\SensitiveParameter] UserRequest $request): array
     {
-        return $this->coded($this->tokens->relink($userId, $agent), 'relinked', $userId, $request);
+        $made = $this->tokens->relink($userId, $agent);
+        if ($this->takenBack !== null && isset($made['code'])) {
+            ($this->takenBack)($userId, $agent);
+        }
+        return $this->coded($made, 'relinked', $userId, $request);
     }
 
     /**
@@ -221,7 +229,7 @@ final class AgentOperations
      */
     public function refuse(string $userId, string $agent, #[\SensitiveParameter] UserRequest $request): array
     {
-        return $this->done($this->tokens->refuse($userId, $agent), 'refused', $userId, $agent, $request);
+        return $this->done($this->over($this->tokens->refuse($userId, $agent), $userId, $agent), 'refused', $userId, $agent, $request);
     }
 
     /**
@@ -231,7 +239,7 @@ final class AgentOperations
      */
     public function end(string $userId, string $agent, #[\SensitiveParameter] UserRequest $request): array
     {
-        return $this->done($this->tokens->end($userId, $agent, 'person'), 'disconnected', $userId, $agent, $request);
+        return $this->done($this->over($this->tokens->end($userId, $agent, 'person'), $userId, $agent), 'disconnected', $userId, $agent, $request);
     }
 
     /**
@@ -279,6 +287,17 @@ final class AgentOperations
         }
         $this->said($action, $made['id'], $userId);
         return ['id' => $made['id'], 'code' => $made['code'], 'ends_in' => $this->left($made['until'])] + $this->listed($userId, $request);
+    }
+
+    /**
+     * Tells of an agent its person has just ended, and returns whether it was.
+     */
+    private function over(bool $ended, string $userId, string $agent): bool
+    {
+        if ($ended && $this->takenBack !== null) {
+            ($this->takenBack)($userId, $agent);
+        }
+        return $ended;
     }
 
     /**

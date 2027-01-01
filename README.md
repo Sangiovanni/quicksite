@@ -528,6 +528,13 @@ work of re-reading the page structure on every request, not what the site can do
 > project's pages and as the admin panel. Share such an installation only among
 > people who trust each other.
 >
+> A page of a project can also be shown there to somebody who is in no project.
+> An AI assistant that a person connected may ask for a link to a page, and
+> whoever opens the link sees that page at the panel's own address, without
+> signing in. Its author decides what it shows. So never type a password in a page
+> that a link opened. Hosts of their own, below, keep such a page apart from the
+> panel.
+>
 > Each project's preview can have a host of its own instead, which the browser
 > keeps apart from the panel and from the other projects. Run the setup script and
 > choose item 14, *Preview addresses*: it asks your names, says what they need

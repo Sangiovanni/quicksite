@@ -52,11 +52,13 @@
  *      collector does the same on servers that run it; many run none in a
  *      folder that is not PHP's own.
  *
- *   4. The passes to the previews, where the installation declares its hosts
- *      (<secure>/tmp/preview-passes/, previewPass.php): a pass past its end, a
- *      ticket past its minute, and what a stopped request left half written.
+ *   4. The passes to the previews (<secure>/tmp/preview-passes/,
+ *      previewPass.php), a person's where the installation declares its hosts,
+ *      an agent's everywhere: a pass past its end, a ticket past its minute,
+ *      what is noted of an agent that calls no more, and what a stopped
+ *      request left half written.
  *      The engine also does it by itself, for one ticket spent in
- *      QS_PASS_SWEEP_ONE_IN.
+ *      QS_PASS_SWEEP_ONE_IN and at an agent's first call.
  *
  * Exit codes: 0 = swept (or nothing to do), 1 = refused to run (a web request,
  * root), or a store could not be swept.
@@ -157,7 +159,7 @@ if (!is_dir($folder)) {
     }
 }
 
-// 4. The passes to the previews, where the installation declares its hosts; without, there is no folder.
+// 4. The passes to the previews: there is no folder until the first ticket.
 require_once SECURE_FOLDER_PATH . '/src/functions/previewPass.php';
 if (!is_dir(SECURE_FOLDER_PATH . '/' . QS_PASS_FOLDER)) {
     $say('  previews   no pass: <secure>/' . QS_PASS_FOLDER . ' does not exist');

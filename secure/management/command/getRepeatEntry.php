@@ -101,17 +101,12 @@ function __command_getRepeatEntry(array $params = [], array $urlParams = []): Ap
         $repeat['key'] = (string) $key;
     }
 
-    $routeParams = [];
-    $names = array_map(static fn(string $part): string => substr($part, 1),
-        array_filter(explode('/', $page), static fn(string $part): bool => strlen($part) > 1 && $part[0] === ':'));
-    $given = $params['routeParams'] ?? [];
-    foreach (is_array($given) ? $given : ['' => $given] as $name => $value) {
-        if (!in_array((string) $name, $names, true) || !(is_string($value) || is_int($value) || is_float($value))) {
-            return qs_repeat_entry_refusal(400, 'validation.invalid', 'routeParams',
-                'routeParams gives text to the parameters of the page\'s own address: '
-                . ($names === [] ? 'this page has none.' : implode(', ', $names) . '.'));
-        }
-        $routeParams[(string) $name] = (string) $value;
+    $routeParams = qs_page_address_values($page, $params['routeParams'] ?? []);
+    if ($routeParams === null) {
+        $names = qs_page_address_names($page);
+        return qs_repeat_entry_refusal(400, 'validation.invalid', 'routeParams',
+            'routeParams gives text to the parameters of the page\'s own address: '
+            . ($names === [] ? 'this page has none.' : implode(', ', $names) . '.'));
     }
 
     $chain = [];

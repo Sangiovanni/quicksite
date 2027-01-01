@@ -99,7 +99,9 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * WHERE THE INSTALLATION DECLARES ITS HOSTS (previewHosts.php) the reader is the only one
  * that asks it: a project's pages answer on the project's own host, where the session never
  * comes and a pass is read instead (qs_surface_b_host_gate()). This gate knows no pass: what
- * opens a project's pages on its own host opens nothing on the panel's.
+ * opens a project's pages on its own host opens nothing on the panel's. Nor does what an agent
+ * reads by on an installation of one address, which speaks after this gate, at a project's pages
+ * alone (qs_surface_b_one_gate()), and never for the panel's reader.
  *
  * A PAGE'S IDENTITY. The gate asks the user interface who calls on the page's
  * surface, where the example recognizes the panel's session cookie and
@@ -110,7 +112,7 @@ const QS_SB_STREAM_CHUNK = 262144; // 256 KiB
  * the user interface here, whatever it holds (qs_user_request()): nginx forwards
  * one to this surface and Apache may not, so the same code would answer
  * differently on the two. And an agent named here is a wrong answer
- * (QuickSite\People::identify()).
+ * (QuickSite\People::identify()): it reads a project's pages by a link of its own.
  *
  * WHAT IS NEVER KEPT. The question is asked at every request, a page's and each
  * of its files': somebody taken out of the project is refused from the next one.
@@ -157,6 +159,158 @@ function qs_surface_b_gate(string $id, string $secure): ?int {
 }
 
 /**
+ * The gate of a project's pages and files on an installation of one address: the caller's session first, as ever
+ * (qs_surface_b_gate()), and an agent's pass where that recognized nobody.
+ *
+ * AN AGENT, a program that calls for a person, has no session a page could be served by. It asks a command for a link
+ * (qs_preview_link()), an address of the project that holds a ticket; whoever opens it has a pass, a cookie that a browser sends to
+ * that project's addresses and to no other. It opens the project's pages and files, to read, while the agent has the project
+ * and its person does, which is asked at every request (qs_sb_pass_opens()).
+ *
+ * THE SESSION SPEAKS FIRST. Whoever the user interface recognized is answered by the gate as if no pass were there, a refusal
+ * included: a pass left in their browser opens nothing for them, closes nothing to them, and nothing they do is its agent's. So a
+ * link opened in a browser where somebody is signed in gives no pass either: its ticket is spent, and they read by their session.
+ *
+ * NO PAGE LEADS TO ONE. A link shows a page of its author's at the panel's own address, to somebody who is no member and accepted
+ * nothing from them, where a sign-in page would stand. It is made for a program, and for a browser that is given its address: where a
+ * browser says that another page led there (qs_sb_led_here()), its ticket is spent and gives nothing.
+ *
+ * EVERY TICKET THE ADDRESS HOLDS IS SPENT before anybody is asked, whatever the address names, whatever is asked and whatever comes
+ * of it. A page or a file asked with one that lived is answered by a redirect to the same address without it, whoever asks: nothing
+ * of a project is shown under a link. One that does not live, spent, late, another project's, of another kind or never made, is
+ * as if it were not there: the answer is what that address has always been answered, and says nothing of why.
+ *
+ * @param array{id: string, before: list<string>, after: list<string>} $address qs_surface_b_address()'s
+ * @return int|null as qs_surface_b_gate(): null for a reader admitted, 404 for anybody else
+ */
+function qs_surface_b_one_gate(array $address, string $secure): ?int {
+    $id      = $address['id'];
+    $tickets = qs_sb_tickets_spend($id, 'agent');
+    $refused = qs_surface_b_gate($id, $secure);
+    $nobody  = qs_caller_id() === null;
+
+    if ($tickets !== [] && qs_sb_reading()) {
+        $holder = $nobody && qs_sb_document() && !qs_sb_led_here() ? qs_pass_holder($tickets[0]) : null;
+        if ($holder !== null) {
+            qs_user_take_pass($holder);
+            $made = qs_sb_pass_opens($id) ? qs_pass_make($tickets[0]) : null;
+            if ($made !== null) {
+                header('Set-Cookie: ' . qs_pass_cookie_line('agent', $made['value'], $made['seconds'], qs_pass_cookie_path($id)), false);
+            }
+        }
+        qs_sb_without_ticket();
+    }
+
+    $pass   = $nobody && qs_sb_agent_may_ask($address) ? qs_sb_pass_sent($id, 'agent') : null;
+    $holder = $pass === null ? null : qs_pass_holder($pass);
+    if ($holder === null) {
+        return $refused;
+    }
+    qs_user_take_pass($holder);
+    if (qs_sb_pass_opens($id)) {
+        return null;
+    }
+    qs_pass_remove($pass);
+    return $refused;
+}
+
+/** Whether a page or a file is asked to be read, and nothing sent. */
+function qs_sb_reading(): bool {
+    return in_array(strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')), ['GET', 'HEAD'], true);
+}
+
+/**
+ * Whether an agent's pass may open what is asked, whichever the project: a page or a file of it, to read. Not what the visual
+ * editor asks under the same address, a page drawn for its frame, a component by itself, live data asked for a trial, or its own
+ * files; and nothing sent.
+ *
+ * The names are looked for as every reader of them does, in $_GET.
+ *
+ * @param array{id: string, before: list<string>, after: list<string>} $address qs_surface_b_address()'s
+ */
+function qs_sb_agent_may_ask(array $address): bool {
+    return qs_sb_reading()
+        && array_intersect_key($_GET, QS_SB_EDITOR_NAMES) === []
+        && !isset(QS_SB_EDITOR_FILES[implode('/', $address['after'])]);
+}
+
+/**
+ * The names the visual editor asks a project's page by, under the project's address (preview.js): the page for its frame, a component
+ * by itself, live data, the values given in their place, and a component to be looked at alone.
+ */
+const QS_SB_EDITOR_NAMES = ['_editor' => 1, '_component' => 1, '_live' => 1, '_emulate' => 1, '_look' => 1];
+
+/**
+ * Spend every ticket this request's address holds, each once and whichever its kind, and answer those that lived and serve here, in
+ * their order: of this project and of these kinds.
+ *
+ * They are looked for in the query as it came, wherever they stand in it (qs_sb_query_values()).
+ *
+ * @return list<array<string, mixed>> qs_ticket_spend()'s
+ */
+function qs_sb_tickets_spend(string $id, string ...$kinds): array {
+    $carried = qs_sb_query_values('_qs_ticket');
+    if ($carried === []) {
+        return [];
+    }
+    require_once __DIR__ . '/previewPass.php';
+    return array_values(array_filter(array_map(static fn (mixed $value): ?array => qs_ticket_spend($value, $id, ...$kinds), $carried)));
+}
+
+/**
+ * Whether the answer will be a document of its own, as a browser says it wherever it can, and as whatever says nothing is taken
+ * for: a ticket serves for one alone, so that no frame and no picture brings a browser its pass.
+ */
+function qs_sb_document(): bool {
+    return ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document';
+}
+
+/**
+ * Whether a browser says that a page led to this request, by a link or a script, through a redirect or not. False where a person or
+ * another program gave it an address, this one or one that redirects here; and where nothing is said: a program, and a browser over
+ * plain HTTP on a name that is no computer's own.
+ */
+function qs_sb_led_here(): bool {
+    return !in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'none', ['none', ''], true);
+}
+
+/** Answer a request whose address held a ticket: the same address without it, nothing of the way kept nor told to where it leads. */
+function qs_sb_without_ticket(): never {
+    header('Referrer-Policy: no-referrer');
+    header('Location: ' . qs_request_origin() . qs_sb_target('_qs_ticket'), true, 302);
+    exit;
+}
+
+/**
+ * The pass this request reads a project by, among those of these kinds its cookies hold: of several that live, the one that lasts
+ * the longest, and an agent's only where the person has none of their own.
+ *
+ * @return array<string, mixed>|null qs_pass_read()'s
+ */
+function qs_sb_pass_sent(string $id, string ...$kinds): ?array {
+    require_once __DIR__ . '/previewPass.php';
+    $pass = null;
+    foreach (qs_pass_cookies(...$kinds) as $sent) {
+        $found = qs_pass_read($sent['value'], $id, $sent['kind']);
+        if ($found !== null && ($pass === null || [$found['kind'] !== 'agent', $found['ends']] > [$pass['kind'] !== 'agent', $pass['ends']])) {
+            $pass = $found;
+        }
+    }
+    return $pass;
+}
+
+/**
+ * Whether the caller a pass made reads a project now: it is among their projects, an agent's own and its person's both
+ * (qs_caller_projects()), and the person is somebody, whatever the user interface still says of the projects of one who is not.
+ */
+function qs_sb_pass_opens(string $id): bool {
+    $callerId = qs_caller_id();
+    return $callerId !== null
+        && in_array($id, qs_caller_projects()['projects'], true)
+        && qs_person_names([$callerId])[$callerId] !== null;
+}
+
+/**
  * The gate on a project's own host, where the installation declares its hosts (previewHosts.php): the binding let through the
  * addresses of the project that host names, and nothing else (qs_hosts_bind()).
  *
@@ -178,14 +332,19 @@ function qs_surface_b_gate(string $id, string $secure): ?int {
  * A pass whose person has lost the project is removed, and gets the 404. A tab's pass past half its time takes the redirect too,
  * unseen by somebody still signed in: what they read never ends in the middle, and a session that ended is found out sooner.
  *
- * A TICKET COMES IN BY TWO DOORS, one for each kind, and is spent there before anything is answered:
+ * AN AGENT'S PASS (qs_surface_b_one_gate(), which says what it is) is read here too, for a page or a file, to read, and after the
+ * person's own: a browser that holds both reads by theirs, and one that holds theirs as it opens an agent's link is given none. It is
+ * never renewed. Once it opens the project no more, it is removed and the request is answered as one that carried none.
+ *
+ * A TICKET COMES IN BY TWO DOORS, the editor's by one, a tab's and an agent's by the other, and is spent there before anything is answered:
  *
  *   POST ?_qs_pass=1, the ticket as the whole body   the panel's page itself asks it, from its own origin, before it sends its
  *                                                    frame here. Answered {ok, ends_in}, which only that origin may read
  *   GET  ?_qs_ticket=…, whatever the address names   answered by a redirect to the same address without the ticket, whatever
  *                                                    became of it: nothing of a project is shown under an address that holds one.
  *                                                    It is looked for in the query as it came, since PHP reads so many names and
- *                                                    no more, and serves in the browser that began the way alone (qs_ask_begin())
+ *                                                    no more, and a tab's serves in the browser that began the way alone
+ *                                                    (qs_ask_begin()); an agent's, in whichever opens it first
  *
  * It returns for a reader admitted; for anybody else it answers, and ends the request.
  *
@@ -199,13 +358,14 @@ function qs_surface_b_host_gate(array $address): void {
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     // What is asked, told by the request alone.
     $taking = $method === 'POST' && ($_GET['_qs_pass'] ?? null) === '1';
-    $page   = in_array($method, ['GET', 'HEAD'], true) && !qs_sb_looks_static(implode('/', $address['after']));
+    $page   = qs_sb_reading() && !qs_sb_looks_static(implode('/', $address['after']));
     $framed = isset($_GET['_editor']) || isset($_GET['_component']);
-    // A browser says what it will do with the answer wherever it can: a tab's page is a document of its own.
-    $forTab = $page && !$framed && ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document';
+    // A tab's page is a document of its own.
+    $forTab = $page && !$framed && qs_sb_document();
     // Every ticket the address holds is spent here, before anybody is asked and whatever comes of it; the first that serves counts.
-    $carried = in_array($method, ['GET', 'HEAD'], true) ? qs_sb_query_values('_qs_ticket') : [];
-    $spent   = array_values(array_filter(array_map(static fn (mixed $value): ?array => qs_ticket_spend($value, $id, 'tab'), $carried)));
+    $tickets = qs_sb_tickets_spend($id, 'tab', 'agent');
+    $ticket  = qs_sb_document() ? $tickets[0] ?? null : null;
+    $sent    = qs_sb_reading() && qs_sb_query_values('_qs_ticket') !== [];
 
     if ($taking) {
         // The panel's page reads the answer, whichever it is, and no other page can.
@@ -214,27 +374,22 @@ function qs_surface_b_host_gate(array $address): void {
         header('Vary: Origin');
     }
 
-    // For a document of its own alone: no frame and no picture brings a browser its pass.
-    $ticket = ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') === 'document' ? $spent[0] ?? null : null;
-    $pass   = null;
-    qs_user_boot_by_pass(static function () use ($id, $taking, $carried, &$ticket, &$pass): ?string {
+    $pass = null;
+    qs_user_boot_by_pass(static function () use ($address, $id, $taking, $sent, &$ticket, &$pass): ?array {
         if ($taking) {
             // The panel's page alone, where the browser says whose request it is: it says so of every POST a page sends.
             $ticket = in_array($_SERVER['HTTP_ORIGIN'] ?? null, [null, qs_panel_origin()], true)
                 ? qs_ticket_spend((string) file_get_contents('php://input', false, null, 0, 65), $id, 'editor') : null;
-            return $ticket['user_id'] ?? null;
         }
-        if ($carried !== []) {
-            return $ticket['user_id'] ?? null;
+        if ($sent && ($ticket['kind'] ?? null) === 'agent' && qs_sb_pass_sent($id, 'tab', 'editor') !== null) {
+            // A browser where the person reads by a pass of their own is given no agent's: theirs opens the page, and a sign-out leaves nothing there.
+            $ticket = null;
         }
-        // Of several passes that live, the one that lasts the longest.
-        foreach (qs_pass_cookies() as $sent) {
-            $found = qs_pass_read($sent['value'], $id, $sent['kind']);
-            if ($found !== null && ($pass === null || $found['ends'] > $pass['ends'])) {
-                $pass = $found;
-            }
+        if ($taking || $sent) {
+            return qs_pass_holder($ticket);
         }
-        return $pass['user_id'] ?? null;
+        $pass = qs_sb_pass_sent($id, 'tab', 'editor', ...(qs_sb_agent_may_ask($address) ? ['agent'] : []));
+        return qs_pass_holder($pass);
     }, QS_FATAL_SHAPE_HTML);
 
     // As the other gate: one person's view of a project of theirs, never kept, and the same lines for every name.
@@ -242,13 +397,9 @@ function qs_surface_b_host_gate(array $address): void {
     header('Cache-Control: no-store, no-cache, must-revalidate');
     header('Pragma: no-cache');
 
-    $callerId = qs_caller_id();
-    $theirs = $callerId !== null
-        && in_array($id, qs_caller_projects()['projects'], true)
-        // Somebody nobody is any more reads nothing, whatever the user interface still says of their projects.
-        && qs_person_names([$callerId])[$callerId] !== null;
+    $theirs = qs_sb_pass_opens($id);
 
-    if ($taking || $carried !== []) {
+    if ($taking || $sent) {
         $made = $theirs && $ticket !== null ? qs_pass_make($ticket) : null;
         if ($made !== null) {
             header('Set-Cookie: ' . qs_pass_cookie_line($ticket['kind'], $made['value'], $made['seconds']), false);
@@ -260,12 +411,10 @@ function qs_surface_b_host_gate(array $address): void {
             echo json_encode(['ok' => $made !== null, 'ends_in' => $made['seconds'] ?? 0]);
             exit;
         }
-        if ($ticket !== null) {
+        if (($ticket['browser'] ?? null) !== null) {
             header('Set-Cookie: ' . qs_ask_cookie_line($ticket['browser'], '', 0), false);
         }
-        header('Referrer-Policy: no-referrer');
-        header('Location: ' . qs_request_origin() . qs_sb_target('_qs_ticket'), true, 302);
-        exit;
+        qs_sb_without_ticket();
     }
 
     if ($theirs) {
@@ -276,6 +425,8 @@ function qs_surface_b_host_gate(array $address): void {
     }
     if ($pass !== null) {
         qs_pass_remove($pass);
+        // An agent's is gone as if it had never been there: a tab the person opens in the same browser finds its way.
+        $pass = $pass['kind'] === 'agent' ? null : $pass;
     }
     if ($page && $framed) {
         qs_sb_no_pass();
@@ -430,7 +581,7 @@ function qs_surface_b_maybe_handle(): void {
     if (qs_at_project_host()) {
         qs_surface_b_host_gate($address);
     } else {
-        $denyStatus = qs_surface_b_gate($id, $secure);
+        $denyStatus = qs_surface_b_one_gate($address, $secure);
         if ($denyStatus !== null) {
             qs_sb_deny($denyStatus, 'This site is not available.');
         }

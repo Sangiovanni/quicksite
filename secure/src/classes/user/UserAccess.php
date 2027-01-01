@@ -33,7 +33,9 @@ interface UserAccess
      *
      * It answers from the user id alone, as projects() does: on a project's own
      * host, where the installation declares its hosts, both are asked in a
-     * request whose identify() was never asked (Caller::fromPass()).
+     * request whose identify() was never asked (Caller::fromPass()), and
+     * everywhere, for a page an agent of theirs reads, in one whose identify()
+     * named nobody (Caller::takePass()).
      *
      * And it answers for the person, whole, whoever calls for them. An agent
      * identify() names is no business of this method's nor of projects()':
