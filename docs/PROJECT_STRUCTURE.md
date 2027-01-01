@@ -327,4 +327,5 @@ All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx t
 
 - [docs/ARCHITECTURE.md](ARCHITECTURE.md) — three-layer model and request lifecycle.
 - [docs/COMMAND_API.md](COMMAND_API.md) — Management API surface.
+- [docs/USER_INTERFACE.md](USER_INTERFACE.md) — bringing the people of another system to QuickSite: the PHP object to write, with working examples of it, and what it must protect.
 - [docs/ADMIN_PANEL.md](ADMIN_PANEL.md) — admin panel internals.

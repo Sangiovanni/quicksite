@@ -29,6 +29,7 @@ For a deeper view of how QuickSite is organized:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — three-layer model (Project / Management / Admin), JSON-to-HTML pipeline, translation system, request lifecycle, multi-project model, security boundary, interactions, style management, build and deploy.
 - [docs/ADMIN_PANEL.md](docs/ADMIN_PANEL.md) — admin panel internals: boot flow, page modules, storage keys, visual editor, preview subsystem, `data-*` attribute reference.
 - [docs/COMMAND_API.md](docs/COMMAND_API.md) — Management API surface and command catalogue.
+- [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md) — bringing the people of another system to QuickSite: the PHP object to write, with working examples of it, and what it must protect.
 - [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) — on-disk layout.
 - [docs/WORKFLOW_SYSTEM.md](docs/WORKFLOW_SYSTEM.md) — workflow engine reference.
 - [docs/PANEL_TRANSLATION.md](docs/PANEL_TRANSLATION.md) — translating the admin panel: its word files, how a word is written, the French glossary.
@@ -44,7 +45,7 @@ For a deeper view of how QuickSite is organized:
 - **Production Builds** — one-command compilation, optimization, and ZIP packaging
 - **File-Based** — no database, no migrations. JSON + PHP files, deployable anywhere
 - **Role-Based Access** — signing in with a username and a password establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner), and one file where you change what a role may do
-- **Your own accounts, or none of ours** — accounts, sessions and signing in belong to an implementation of the user interface; the shipped one keeps them in files, and a deployer can put their own in its place
+- **Your own accounts, or none of ours** — accounts, sessions and signing in belong to an implementation of the user interface; the shipped one keeps them in files, and a deployer can [put their own in its place](docs/USER_INTERFACE.md)
 - **AI Integration (BYOK)** — the admin panel calls AI providers **directly from the browser** with your own API keys; no key ever reaches the server. Presets for OpenAI, Anthropic, Google, Mistral, DeepSeek, Groq, xAI and OpenRouter, any other OpenAI-compatible endpoint, and local runtimes such as Ollama and LM Studio
 
 ## Requirements
