@@ -73,7 +73,8 @@ secure/projects/<projectId>/
 ├── config.php           # languages, default lang, theme, etc.
 ├── config/              # Settings that are not page content;
 │                        # project.json holds the project's name
-├── routes.php           # ['home' => …, 'about' => …, 'docs/install' => …]
+├── routes.php           # A tree, a key for each segment:
+│                        # ['home' => [], 'docs' => ['install' => []]]
 ├── templates/
 │   ├── model/json/      # Source of truth: the JSON
 │   │   ├── pages/       # One folder per route
@@ -192,7 +193,6 @@ Page structure is JSON rather than HTML for a handful of pragmatic reasons:
 - **Tree addressability.** Every node has a stable path (`data-qs-node="0.1.2"` in editor mode). The visual editor maps an iframe click back to the exact JSON node and back again — trivial on a tree, painful on free-form HTML.
 - **Single source, two outputs.** The same JSON feeds the runtime renderer (`JsonToHtmlRenderer`) and the build-time compiler (`JsonToPhpCompiler`). Editing HTML twice is exactly the bit-rot we want to avoid.
 - **Git-friendly diffs.** Tree-shaped JSON diffs tell you what changed semantically; HTML diffs are string diffs.
-- **Future formats reuse the tree.** Sitemaps, JSON-LD, RSS, build-time PDF exports all consume the same structure.
 
 #### Node kinds
 
@@ -217,7 +217,7 @@ A small vocabulary of markers controls rendering. They are described by intent �
 - **`{{var}}` and `{{$var}}`** — placeholders interpolated from the caller's `data` when a component is inlined. Variable names accept letters, digits, underscores, and hyphens.
 - **`{{__system__}}` placeholders** — request-time values (`{{__lang}}`, `{{__current_page}}`, `{{__current_route}}`, `{{__public_folder}}`, and the language-switch form `{{__current_page;lang=en}}`, which is read in an attribute alone). Substituted in text AND in attributes, identically on the served site and in a build, in one pass with the other placeholders — see §4.2 for why that matters. An address naming one of the site's files in the page's language (`/assets/images/shot-{{__lang}}.webp`) shows the default language's file when the page's language has none (§4.2, *A file in the page's language*).
 - **`{{word:KEY}}`** — in an attribute alone, a word of the site: filled with the site's word at `KEY` in the page's language, in the same pass as the other placeholders and before the address is checked, identically on the served site and in a build (§4.2). An address that differs by language names its word this way, as a link to a site with one address per language does. A key with no word, and the form in a text, stay as written.
-- **Translatable attributes** (`placeholder`, `title`, `alt`, `aria-label`, `aria-placeholder`, `aria-description`: one list, `TagRegistry::TRANSLATABLE_ATTRIBUTES`, which the renderer, the compiler and the commands that copy or remove a node's keys all read) auto-resolve their value as a translation key when it looks like one — lowercase identifiers separated by dots, e.g. `form.contact.placeholder`. Prefix with `__RAW__` to opt out. Where an attribute is meaningful on a tag, the visual editor offers it as a translation-key picker rather than a text box — `alt` on `img` and `area`, `title` on `iframe`. Both commands that write nodes (`addNode`, `editNode`) treat these as ordinary optional params: whatever the author chose is stored verbatim, and choosing nothing writes no attribute.
+- **Translatable attributes** (`placeholder`, `title`, `alt`, `aria-label`, `aria-placeholder`, `aria-description`: one list, `TagRegistry::TRANSLATABLE_ATTRIBUTES`, which the renderer, the compiler and the commands that copy or remove a node's keys all read) auto-resolve their value as a translation key when it looks like one — two or more groups of letters, digits and underscores joined by dots and nothing else, e.g. `form.contact.placeholder`. A file's name (`Photo.JPG`) or a number with a point has that shape too: prefix with `__RAW__` to keep a value as written. Where an attribute is meaningful on a tag, the visual editor offers it as a translation-key picker rather than a text box — `alt` on `img` and `area`, `title` on `iframe`. Both commands that write nodes (`addNode`, `editNode`) treat these as ordinary optional params: whatever the author chose is stored verbatim, and choosing nothing writes no attribute.
 - **URL attributes** (`href`, `src`, `data`, `poster`, `action`, `formaction`, `cite`, `srcset`, `imagesrcset`) get base-URL and language-prefix processing automatically. EVERY placeholder inside them is substituted before the URL policy inspects the value, so the policy sees what the browser will receive (§4.2). A `srcset`, and the `imagesrcset` of a `<link>` that preloads a picture, is a list of files: each file's address gets the same processing and the same policy, its descriptors (`2x`, `480w`) and the commas and spaces between files kept as written. A link's `ping` lists addresses with whitespace between them: each is held to the policy, and none is composed.
 
 This is the single source of truth for page content. Everything the admin panel does ultimately writes back to one of these JSON files (or to `routes.php` / `translate/*.json` / `style/style.css`).
@@ -226,14 +226,19 @@ This is the single source of truth for page content. Everything the admin panel 
 
 ## 3. Management layer — the API
 
-Every operation in QuickSite runs through one HTTP endpoint:
+Every command runs through one HTTP entry point, at one of two addresses:
 
 ```
-{GET|POST|PUT|PATCH|DELETE} /management/<command>
+{GET|POST|PUT|PATCH|DELETE} /management/p/<projectId>/<command>   about a project
+{GET|POST|PUT|PATCH|DELETE} /management/<command>                 about none
 Cookie: qs_session=…               ← the session, from /management/account/signIn
 Authorization: Bearer <token>      ← that session's token, from the same response
 Content-Type: application/json
 ```
+
+A command about a project sent without its marker, `p/<projectId>`, is refused
+(`400 project.required`). What is about a person alone is no command: it is answered at
+`/management/account/<name>` (*The account door*, below).
 
 Each command declares the verb it is meant to be called with, and the catalogue in
 [COMMAND_API.md](COMMAND_API.md) gives them per command. The distribution follows the
@@ -291,10 +296,12 @@ The full list of 160 commands is registered in `secure/management/routes.php`. S
 {
   "status": 201,
   "code":   "route.created",
-  "message":"Route created successfully",
+  "message":"Route 'contact' created successfully",
   "data":   { "route": "contact" }
 }
 ```
+
+(`data` is shortened here.)
 
 Errors include a structured `errors` array with `field` / `value` / `reason`. Any file or directory the envelope names is relative to the targeted project where it lives inside one, written `<secure>/…` or `<public>/…` under the secure or the public folder, and relative to the installation root otherwise, so a response never discloses where the installation sits on disk nor what a deployment named its folders. A command that acts on a set can also answer `207` when some members succeeded and some did not. Both are specified in [COMMAND_API.md](COMMAND_API.md).
 
@@ -315,7 +322,7 @@ Everything true of the **installation** rather than of one project lives in one 
 | `embed-policy.json` | the install-wide iframe embed sandbox policy | setup, then by hand |
 | `assetCategories.php` | the upload categories | ships fixed |
 
-**No request writes any of them.** A file that is absent stands at what its `.example` says or at the engine's own default, and nothing copies one into place. They are code to the account PHP runs as: on a Linux server set up as root it reads them and cannot change them (§8, *Who writes the installation*).
+**No request writes any of them.** A file that is absent stands at what its `.example` says or at the engine's own default, and no request copies one into place; setup does, for `embed-policy.json` when it is missing and for the files its items write. They are code to the account PHP runs as: on a Linux server set up as root it reads them and cannot change them (§8, *Who writes the installation*).
 
 No account, session or setting of a person lives here, nor what a role grants: those are the implementation of the user interface's (*The shipped implementation*, below).
 
@@ -346,7 +353,7 @@ Everything the engine knows about who calls, it asks of **the user interface**: 
   | Where | What an agent gets |
   |---|---|
   | a command | what both answers allow; never a member command (`403 auth.forbidden`, `membership()` not asked). The person's own snippets are not there for it: an id that only they have reads as one nobody has, and saving one there is refused. `switch_to` makes the project and does not select it; and a project it made is its person's, out of its reach until `agentProjects()` names it |
-  | the history | a line for each of its commands, naming it beside its person, and one for each it was refused, which holds nothing of what it sent ([COMMAND_API.md](COMMAND_API.md), *Command history storage*) |
+  | the history | a line for each of its commands but the reads that belong to no project, naming it beside its person, and one for each it was refused, 200 an hour at most, which holds nothing of what it sent ([COMMAND_API.md](COMMAND_API.md), *Command history storage*) |
   | the account door | `whoAmI`, which names the agent too, `accountOptions`, `allowance`, `guide`, what it reads to work here, and `disconnect`, by which it ends itself. Any other name, one a deployer adds included: `403 account.not_for_agents`, before `operation()` is asked |
   | the panel's JSON endpoint | `403`, whatever it asks |
   | a page of the panel | nothing: a page's request is handed to `identify()` with no `Authorization`, and to name an agent on the surface `page` is a wrong answer |
@@ -356,7 +363,7 @@ Everything the engine knows about who calls, it asks of **the user interface**: 
   The two answers come from the user id and the agent's id alone, as `allowed()` and `projects()` come from the user id. So `agentProjects()` is asked at every page and every file that an agent's pass asks for, up to an hour after the agent asked for its link: `identify()` named nobody in that request, or was not asked, and the two ids are all there is to answer from (§7). It is then the only one that can say that the agent ended with its person: it names no project for an agent whose person's account is suspended or closed, or whose agents ended with a sign-out, as `identify()` names nobody for one's command. An answer that names an agent is a wrong one with nobody, with a `token`, with a cookie to set or clear, on the surface `page`, or from an implementation that does not keep the part, so an agent is never taken for its person by being half understood. Nor by being forgotten: from an implementation that keeps the part, an answer that names a person and no agent for a bearer that begins with the mark below is a wrong one too, since such a bearer is read first and alone. The engine checks the shape of `budget`, how much the agent may spend in all, and holds the agent to it. The implementation says the number at each request, or `null` for none; the engine counts what each command weighs, one for each that is not a read, in the person's own rate file and in the same change as their windows, so that a command either refuses is counted in neither. Once the number is reached every change is refused, `403 quota.agent_budget_reached`, and reads go on ([COMMAND_API.md](COMMAND_API.md), *An agent's number of changes*). `disconnectAgent()` is handed the two ids `identify()` answered for that very request, never one a client sent. An agent's token is the implementation's own; one thing of one shape is the engine's to know: a token that begins with `qsa_` and ends with its check, the first six hexadecimal characters, in lower case, of the SHA-256 of all that stands before them (`qs_agent_token_check()`), is told apart when it was copied wrongly. Where nobody is recognized, a command and the names of the door the engine answers itself then say `401 auth.token_miscopied` in place of their usual `401`, from what was sent alone, so it says nothing of a token that exists. The shipped implementation keeps the part, and lets a person connect one (*Agents*, below).
 - **What it tells the engine of an agent connected again.** The engine knows an agent by its id alone. An implementation that takes an agent's credential back, and lets the agent go on under the same id with another one, says so in between, once the former one is dead and before anybody has the next: it calls `qs_agent_previews_end($userId, $agent)` (`secure/src/functions/userInterface.php`), which closes at once the pages the former credential had opened, and takes away the links it had asked for (§7). Without that word they open again from the moment the new credential lives, for whoever held the former, until the agent's first request with the new one: the engine reads the `Authorization` header of each of an agent's requests, and closes then what another had opened. An agent known by something else than that header has the word alone. The credential is drawn at random, 128 bits at least, since a digest of it is kept for two hours after it calls (§7, *What is kept*). One that ends needs none: `agentProjects()` names no project for it, and its next page is refused. Of two credentials alive under one id, each closes what the other had opened as it comes: an agent has one at a time. The function answers nothing, never throws and may be called again. The shipped implementation calls it when a person connects an agent again (*Agents*, below).
 - **Who belongs to a project.** An optional part, `UserMemberships`, answers the member commands whole, by one method, `membership()`, handed the command's name, its fields, who calls and the project: eleven act on a project's people, nine are a person's own, about the projects they belong to, are invited to or ask to join. Who belongs and with which role, who may change it, what a person must agree to and what they are told are the implementation's; so are its refusals. A member command is a name, a scope and the fields it takes (`QS_MEMBER_VERBS`, `secure/src/functions/memberVerbs.php`): once `allowed()` has let the caller run it, the engine checks that a required field is there and that each is of its kind, adds the project's name (`project_name`), hands them on, and sends the answer as the command's own. For a person's own, open to anyone signed in, `allowed()` is asked nothing and the method is handed no project: the one it is about is a field, checked for the shape of an id and never for whether it exists, which is the implementation's to say or to keep. Of that answer it checks the general shape alone, as of an operation's at the account door (below): a `status`, a `code` and a `message`, with `data`, `errors` or a wait (`retry_after`, sent as `Retry-After`) when it has any, and no cookie, since a command sets none; a status of 204, 205 or from 300 to 399, or `data` that is a list, is a wrong answer. The *Project members* page draws who is there, who waits and what it offers from the `data` of `listMembers` and `getProjectRoster`, as `help` describes them: what an implementation leaves out of them, the page does not offer. The panel asks `listMyMemberships` once for each page, before its first byte (`AdminRouter::myMemberships()`), and draws from its `data` the person's role and the menu's counts; a page is drawn all the same when that answer is a refusal, with neither. **Without the part**, each of the twenty answers `404 memberships.not_kept`, and the panel draws no menu entry, no count and no block on the Dashboard about members; the *Project members* and *My memberships* pages, opened at their address, say that this installation does not manage who belongs to a project.
-- **What they chose of the panel.** Two optional parts keep what is a person's alone and grants nothing. `UserStars` keeps the projects they starred: `stars()` is read among the person's `projects()`, and a star on any other project is dropped. `UserPreferences` keeps what they chose of the panel itself, a list of `{name, value}`: the engine declares every name and the values it takes (`QS_PANEL_PREFERENCES`, `secure/admin/functions/panelMenu.php`: one, `menu_mode`, the menu the panel draws, `simple` or `advanced`), and the implementation stores short text under a short name and holds no rule. A name the engine does not declare, or a value its name does not take, in an answer is dropped and reads as not chosen; a name twice is a wrong answer. A panel page asks both once, before its first byte (`AdminRouter::panelChoices()`), and the door's `starProject` and `setPreference` write them. Without `UserStars` no page draws a star; without `UserPreferences` the panel draws its whole menu, with no Mode row and no chooser. Every command and every page asks `allowed()`, whatever is chosen.
+- **What they chose of the panel.** Two optional parts keep what is a person's alone and grants nothing. `UserStars` keeps the projects they starred: `stars()` is read among the person's `projects()`, and a star on any other project is dropped. `UserPreferences` keeps what they chose of the panel itself, a list of `{name, value}`: the engine declares every name and the values it takes (`QS_PANEL_PREFERENCES`, `secure/admin/functions/panelMenu.php`: one, `menu_mode`, the menu the panel draws, `simple` or `advanced`), and the implementation stores short text under a short name and holds no rule. A name the engine does not declare, or a value its name does not take, in an answer is dropped and reads as not chosen; a name twice is a wrong answer. A panel page asks both once, before its first byte (`AdminRouter::panelChoices()`), and the door's `starProject` and `setPreference` write them. Without `UserStars` no page draws a star; without `UserPreferences` the panel draws its whole menu, with no Mode row and no chooser. What somebody may run is asked of `allowed()` as ever, whatever is chosen.
 - **How much they may keep.** An optional part, `UserStorage`, holds a person to a total on the disk. The engine measures what a project takes and knows nothing more: whom those bytes are charged to, how much that person may hold and who may read their figure are the implementation's. `mayGrow()` is asked, for the caller, before a write that adds a copy's worth of bytes, with the project they land in and their net growth, or with no project for what is the caller's own: their snippets, and a project they are about to make. Zero bytes asks whether the person charged is over their total already: before a small edit, before a project is made, and of a build once it is on the disk. It answers whether the write goes on and, with a refusal, the figure of the person charged when this caller may read it. `storage()` answers a person's own figure: their total, or `null` for no limit; what counts against it, this installation's own entry first, then what other apps hold of the same total; and the projects charged to them, which *My total space* lists on the Dashboard and the *Builds* page reads. `projectHolds()` and `personHolds()` tell it what a project holds, once a command that added, freed or moved bytes has ended or a page has measured it again (after an upload, an edit or a file moved, the last measure and what was written since), and what a person's own snippets hold, once a command has changed them: the whole size, never a change. An implementation keeps those figures, or keeps none and asks the engine as it answers, by two functions of `spaceUsage.php`: `qs_project_size()`, which measures afresh the project a write being asked about lands in, and `qs_personal_snippets_space()`. No project is measured before a question unless it is asked for that way, but for the one a build has just been written in. One put in place on an installation that has projects has been told of none of them, and asks for each. A project or a person's snippets the engine cannot read whole are told as nothing at all, never as a smaller size: the figure told before stands. The limit is soft: nothing is reserved between the answer and the write. A `mayGrow()` that throws or answers wrongly refuses the command with the crash answer, and the command undoes what it did; a fault of `storage()` stops the request that asked; what `projectHolds()` or `personHolds()` throws changes no answer, and PHP's error log says it. **Without the part** there is no limit: nothing is asked and nothing told, and the panel draws no *My total space* and no space section on *Builds*. What each write is held to is in [COMMAND_API.md](COMMAND_API.md), *Per-user resource limits*. A small edit is asked about in the middle of the command, while the project is held (§6.2): an implementation answers from what it knows, and never by a request that changes the same project here, which would wait for its own answer.
 - **What it is told.** `projectCreated()`, once every file of a new project is written; `projectDeleted()`, once the folder of a deleted one is set aside and before its files are removed. That says the id alone, so an implementation that keeps members is handed `deleteProject` by `membership()` just before, with the project's name and who deletes it, to tell the project's people; its answer changes nothing. Who belongs to a project is the implementation's to keep: nothing in the project's folder says it. If creation stops before the call, the engine removes the folder it marked when it made it at request shutdown. Once the call begins, shutdown leaves the folder in place because the implementation may already have recorded its owner. When the implementation faults there, the engine undoes what it did on the disk, the new folder removed or the one set aside put back, and the request ends on the crash answer.
 - **What it asks of the engine, to delete a person.** The accounts, and who owns a project, are the implementation's; the engine keeps the projects' files and a few things of a person's outside every project. Three functions settle it, for a person who asks for it, or for another application of the same people, such as a hub, at an operation of the implementation's own that it authenticates itself:
@@ -401,7 +408,7 @@ POST /management/account/<name>   (GET for whoAmI, accountOptions, allowance and
 | **The implementation of the user interface** (`UserAccounts::operation()`) | every other name: which it offers, what it takes, what it keeps, what each refusal says. Refusing a name it does not offer is its own answer. |
 | **The shipped implementation** (`<secure>/user-examples/`) | twenty-three names: the thirteen the panel's pages ask, and ten about the agents a person connects (*The shipped implementation*, below). A deployer's own implementation answers its own. |
 
-**A POST from a page of another origin is refused by the door, whatever the CORS settings allow** (an `Origin` naming another origin than the panel's, or `Sec-Fetch-Site` saying `cross-site` or `same-site`). An origin `cors.php` lists may call commands for a person, which also need the session's token; the door is where a session's cookie is set, and every name takes POST so that this refusal covers every call an implementation gets. A script or another server sends neither header and passes; an operation meant for one authenticates it itself. Because nothing of the implementation is loaded before these checks, a request they refuse answers the same on an installation whose implementation cannot be used, sets no cookie and names nobody.
+**A POST from a page of another origin is refused by the door, whatever the CORS settings allow** (an `Origin` naming another origin than the panel's, or `Sec-Fetch-Site` saying `cross-site` or `same-site`). An origin `cors.php` lists may call commands for a person, which also need the session's token; the door is where a session's cookie is set, and every operation an implementation answers takes POST so that this refusal covers each of them (the four names that take GET are answered by the engine). A script or another server sends neither header and passes; an operation meant for one authenticates it itself. Because nothing of the implementation is loaded before these checks, a request they refuse answers the same on an installation whose implementation cannot be used, sets no cookie and names nobody.
 
 The door writes no entry in the command log. No command may be named `account` or `p`: those two path segments are the door's and a project's marker. Where the installation declares its hosts, an answer that clears a cookie of somebody the engine had recognized, as a sign-out's does, or replaces its value, as a password change's does, also ends their previews (§7). So does an operation of theirs that fails half way, which may have ended their session first. [COMMAND_API.md](COMMAND_API.md) (*Authentication*) gives every name and answer a client meets; `help`'s `authentication` entry says the same to a caller.
 
@@ -605,8 +612,8 @@ for.
 A differential harness holds them to it. Each rule below is shared outright or
 mirrored on both sides, and each says where its single definition lives.
 
-**Placeholders.** Five kinds. A translation key is looked up first; the other
-four are then filled together, in one pass.
+**Placeholders.** Six kinds. A translation key is looked up first; the other
+five are then filled together, in one pass.
 
 | Kind | Value known at | Substituted in |
 |---|---|---|
@@ -614,6 +621,7 @@ four are then filled together, in one pass.
 | `{{resolved:NAME}}` | request time (a server-side fetch) | text and attributes |
 | `{{param:NAME}}` | request time (the URL) | text and attributes |
 | `{{word:KEY}}` | request time (the language) | attributes alone |
+| `{{row:NAME.value}}`, `{{row:NAME.key}}`, `{{row:NAME.position}}` | request time (an entry of a list) | inside a `repeat` alone (§2, *Page repeats*): a text, and the attributes a repeat may fill |
 | a translation key | request time (the language) | text and translatable attributes |
 
 ⚠ **One pass is a security property.** Every placeholder of a text or an
@@ -659,12 +667,11 @@ default language instead, when that file exists; when neither exists, the page's
 language stays. So a picture uploaded once per language needs no copy for a language
 added later: that language shows the default language's, as a language with no word
 file of its own reads the default language's words. One function decides it,
-`qs_fill_address_placeholders()` in `runtimePlaceholders.php`, called where the
-address is filled: the renderer for every address attribute and for a component's
-data (which it fills before the data lands), a built page for every address
-attribute (its component data kept as written until there). It reads the site's
-public folder (`PUBLIC_CONTENT_PATH`: the project's when served, the build's own in a
-build, which holds every file of `assets/`), never an address with a `..` segment,
+`qs_fill_address_placeholders()` in `runtimePlaceholders.php`, which the renderer
+and a built page both call where an address attribute is filled; a component's data
+is kept as written until it lands there. It reads the site's public folder
+(`PUBLIC_CONTENT_PATH`: the project's when served, the build's own in a build, which
+holds the files of `assets/` that it publishes, §11.3), never an address with a `..` segment,
 and nothing on a page in the default language. A `{{__lang}}` in a `style` attribute
 or a stylesheet, and an address a page's script builds, are not read.
 
@@ -719,9 +726,10 @@ by the same rule).
 
 The rule has one home, `qs_resolve_component_placeholders()` in
 `componentPolicy.php`, beside the rule for what a component *reference* is
-(below). Six readers ask it: the renderer, the compiler, the two preview
-commands (`getSnippet`, `getComponent`), the site-keys reader, which reads a
-placed component's keys as the renderer draws it, and the snippet CSS
+(below). Whoever reads a component asks it: the renderer, the compiler, the two
+preview commands (`getSnippet`, `getComponent`), the site-keys reader, which reads a
+placed component's keys as the renderer draws it, the reader of a site's sources,
+the check of a repeat's component, and the snippet CSS
 extractor, which binds slots so the rules it captures are the ones the
 rendered page will use.
 Both spellings bind on both surfaces. A surface accepting only `{{var}}` would
@@ -738,9 +746,9 @@ bound they are merged into the root: the root's class tokens, then the call's,
 each once; the root's style, then the call's, joined by `; `; any other name,
 the call's value. A root that is itself a call passes them on to that call's
 root. The merge has one home, `qs_component_call_params()` in
-`componentPolicy.php`, and three readers: the renderer, the compiler and the
-site-keys reader, so a served page and a build give a placed component the same
-root. Each surface then writes the merged params by its own attribute rules, as
+`componentPolicy.php`, which the renderer and the compiler both ask, so a served
+page and a build give a placed component the same root, and which the readers of a
+site's keys and sources and the check of a repeat ask too. Each surface then writes the merged params by its own attribute rules, as
 it writes the root's own.
 
 **Attribute names.** A name is an *identifier*, not text. It may hold letters,
@@ -891,8 +899,8 @@ was asked.
 
 **This is the author's site's language, not the admin panel's.** The panel runs
 a separate system — `AdminTranslation`, files under
-`secure/admin/translations/`, chosen by `?lang=` then the admin session then
-`Accept-Language`. The two share no code, no files and no configuration. See
+`secure/admin/translations/`, chosen by `?lang=`, then the choice this
+browser keeps in a cookie (`qs_admin_lang`), then `Accept-Language`, else English. The two share no code, no files and no configuration. See
 [ADMIN_PANEL.md](ADMIN_PANEL.md) for the panel's own language handling.
 
 Health is checked by dedicated commands — four of the translation set, which [COMMAND_API.md](COMMAND_API.md) lists in full alongside the read/write ones:
@@ -920,7 +928,7 @@ Key-format validation lives in `secure/src/functions/translationHelpers.php`'s `
 
 Every project is served under `/p/<projectId>/`, from its own folder — in development and
 for preview, which is the whole of a project's life on the authoring install. The path is the same
-on every installation; the host is the installation's one address, or a host of the project's own
+on every installation, after its URL space when it has one; the host is the installation's one address, or a host of the project's own
 where the installation declares its hosts (§7, *Previews on hosts of their own*). The web root is
 deliberately **free**: QuickSite installs no fallback there, so an operator can put their own
 site at the domain root. Production is a **build** (§11): a project reaches the public as a
@@ -1030,8 +1038,10 @@ in a deployed build.
 
 A request for a **static sub-resource** under `/p/<projectId>/` — an image, a stylesheet, the
 shared `qs.js` runtime, or the three files the editor's version of a page loads
-(`scripts/qs-editor.*`, ADMIN_PANEL §8.5) — is served by the same entry point through a prefix-checked passthrough
-that cannot escape that project's `public/` folder (§8). The passthrough serves the website as it
+(`scripts/qs-editor.*`, ADMIN_PANEL §8.5) — is served by the same entry point. `qs.js` and the editor's three are the engine's and the
+panel's own files, each answered by that fixed name, so a project's file of the same name is never
+served. Every other goes through a prefix-checked passthrough that cannot escape that project's
+`public/` folder (§8). The passthrough serves the website as it
 is: **hidden paths are never served** — no path segment may begin with a dot, so neither a hidden
 file nor anything inside a hidden directory is reachable. A deployment that needs to publish
 something at a hidden path, such as a TLS challenge under `/.well-known/`, places it in its own web
@@ -1090,7 +1100,7 @@ addRoute.php
   └── ApiResponse::create(201, 'route.created')->send()
 ```
 
-The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 160 commands.
+Every command that changes a project follows the same pattern — parse → validate → mutate files → `ApiResponse`. A read changes no file, a command about who belongs to a project hands the rest to the user interface (§3), and a download sends its file in place of the `ApiResponse`.
 
 **One project, one change at a time.** A command reads a file, changes it and writes it back, so two of them side by side would each read the same text and the second would undo the first. A command that changes a project therefore holds it (`secure/src/functions/projectLock.php`) from before it reads anything of it to its last write, what a refused command takes back included. There is one lock a project, never one a file, taken in one place, the dispatcher: every command that counts against the write rate takes it, but the few the file names, which read the project for long and write elsewhere, write nothing in it, or call another server; `uploadMedia` takes it itself, once its file is there. A read does not take it. The lock is let go just before the answer is sent: the line of the history, the measure of the project's size and a slow caller keep nobody waiting, and a process that dies lets it go. What the caller may run is asked before the wait, and again after it, or after a file that `uploadMedia` fetched by its link: somebody who left the project meanwhile, or lost the right to the command, and an agent ended or given less, is answered `403 auth.forbidden` and changes nothing. Who calls is not asked again: the change of somebody whose session ends while it waits is made.
 
@@ -1105,7 +1115,7 @@ The dispatcher asks for the copies' lock first, then the project's. The third, t
 A route declared in a project's own `routes.php` is one of:
 
 - **Exact** — a literal path like `'about'` or `'blog/2026/announcement'`. Matches the URL bit-for-bit. The historical default; still the right choice for one-off pages.
-- **Parameterised** — a path with one or more `:name` segments, like `'products/:slug'` or `'users/:id/posts/:postId'`. One template serves many URLs; the captured values are exposed to PHP (`$slug`, `$id`) and to qs.js (`QS.routeParams.slug`).
+- **Parameterised** — a path with one or more `:name` segments, like `'products/:slug'` or `'users/:id/posts/:post_id'`. One template serves many URLs; the captured values are exposed to PHP (`TrimParameters::routeParams()`) and to qs.js (`QS.routeParams.slug`).
 
 #### Param syntax
 
@@ -1136,7 +1146,7 @@ Worked example — three registered routes: `shop/sale/clearance`, `shop/sale/:i
 | `/shop/sale/red-vase` | `shop`, `sale` literal; no literal child for `red-vase`, so `:item` captures it | `shop/sale/:item` |
 | `/shop/winter/jacket` | `shop` literal; no `winter` child, so `:cat` captures it, then `:item` | `shop/:cat/:item` |
 
-Captured values are URL-decoded before exposure, matching PHP's `$_GET` convention: `/products/red%20vase` exposes `slug = 'red vase'`. A value that is not valid UTF-8 once decoded names no page: the address is a 404, on `/p/` and in a build alike.
+Captured values are URL-decoded before exposure, matching PHP's `$_GET` convention: `/products/red%20vase` exposes `slug = 'red vase'`. A value that is not valid UTF-8 once decoded names no page: the address is a 404, on `/p/` and in a build alike. An address whose last part holds a dot (`/products/v1.0`) is taken for a file's on `/p/`, and is a 404 there when no such file exists; in a build it is the page.
 
 #### How captured params flow
 
@@ -1156,7 +1166,7 @@ The response carries a `warnings` array of `{ type, message }` entries. The site
 
 - **Wildcards** (`:*`, `**`). A param captures one segment.
 - **Per-param type matching** beyond string. The schema's optional `type` field is reserved for a future `'integer'` form but unused by the router today.
-- **Param defaults**. A route with required params 404s when the URL is missing a segment. Users who want optional captures hand-author both shapes (`/products/:product` and `/products/:product/:variant`).
+- **Param defaults**. No value stands in for a missing segment: an address that stops earlier is the page of the route above. `addRoute` makes the routes above that are missing (`data.cascade_created`), each with an empty page that answers `200`. So `/products/:product/:variant` brings `/products` and `/products/:product` with it, and their pages are the author's to fill.
 - **Case-insensitive matching**. Paths are case-sensitive, matching Unix filesystem + HTTP convention.
 
 ### 6.4 Link previews — the tags a shared link's card is drawn from
@@ -1229,7 +1239,7 @@ secure/projects/
 
 **A project always has exactly one owner, and may have any number of members.** Whoever runs `createProject` owns the result from its first moment; no project is made without an owner, and there is no way to walk away from one without handing it on first. Everybody else who works on it is a **member**, holding one of the shipped implementation's six roles (§3) on that project and nowhere else — the same account can be an owner here, an editor there and a stranger to a third. The shipped implementation keeps one roster a project, outside the project's folder, and that roster is the only place a person's role is read from ([PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md), *Who belongs to a project*). So a clone, an export, a backup or a build says nothing of who belongs to the project it came from.
 
-Who may change a membership, and how, is the user interface's to answer, each member command being handed to it whole (§3, *Who belongs to a project*). The shipped implementation's rules are a **consent model**: a member granted `project.members` (as shipped, an admin or the owner) *invites* an existing account to a role (rank-checked at send), the invitee sees the offer in their own invitation inbox, and the grant materializes only when the invitee accepts — where the inviter's authority is **re-validated** (a demoted or removed inviter's offer is void). The offer is the project's decision and the answer the person's: `acceptInvitation` and `declineInvitation` are global commands open to anyone signed in, since an invitee belongs to no project yet, and each acts on the caller's own invitation alone. Pending invitations live in a separate `invitations` block of the roster, so a pending entry is structurally unable to grant access — a role is read from `members` only. Users are targeted by their opaque `user_id` (found by their whole display name, an operation of the account door, `findPeople`, where it is offered, or given by the person, who reads it on their own account's page); membership output references people as `{user_id, name}` and never exposes the private login username. Ownership rotates atomically via `transferOwnership` (owner-only, member-only target, confirmation required); removals and project deletions leave the affected person a dismissable notice, and a proposal refused leaves one to whoever made it, while self-initiated exits (leave, decline, withdraw) leave none. A notice is part of the change it tells of: both are written, or neither. A role changed by someone else (`changeMemberRole`, and the new owner of a transfer) leaves a dismissable notice too, beside any other the member has about that project: the project, the role they were last told of, the new one and the account that changed it; the one who made a change is never told of it.
+Who may change a membership, and how, is the user interface's to answer, each member command being handed to it whole (§3, *Who belongs to a project*). The shipped implementation's rules are a **consent model**: a member granted `project.members` (as shipped, an admin or the owner) *invites* an existing account to a role (rank-checked at send), the invitee sees the offer in their own invitation inbox, and the grant materializes only when the invitee accepts — where the inviter's authority is **re-validated** (an offer is void once its inviter has left the project, or no longer holds a role above the one offered). The offer is the project's decision and the answer the person's: `acceptInvitation` and `declineInvitation` are global commands open to anyone signed in, since an invitee belongs to no project yet, and each acts on the caller's own invitation alone. Pending invitations live in a separate `invitations` block of the roster, so a pending entry is structurally unable to grant access — a role is read from `members` only. Users are targeted by their opaque `user_id` (found by their whole display name, an operation of the account door, `findPeople`, where it is offered, or given by the person, who reads it on their own account's page); membership output references people as `{user_id, name}` and never exposes the private login username. Ownership rotates atomically via `transferOwnership` (owner-only, member-only target, confirmation required); removals and project deletions leave the affected person a dismissable notice, and a proposal refused leaves one to whoever made it, while self-initiated exits (leave, decline, withdraw) leave none. A notice is part of the change it tells of: both are written, or neither. A role changed by someone else (`changeMemberRole`, and the new owner of a transfer) leaves a dismissable notice too, beside any other the member has about that project: the project, the role they were last told of, the new one and the account that changed it; the one who made a change is never told of it.
 
 Membership can also start from the **other side**. With the project's `join_policy` set to `open` (`setJoinPolicy`, default `closed`), an authenticated outsider may knock (`requestToJoin`) — a mandatory-note ask, fixed at the lowest role, `viewer` — that a member granted `project.members` answers with `approveJoinRequest` (for the role asked for or another the approver names, below the approver's own either way; joins immediately: both consents now exist; a dismissable notice names the role given) or `denyJoinRequest` (mandatory reason, dismissable `refused` notice; re-asking is blocked until the notice is dismissed). Separately, a member granted `project.propose` (as shipped, every one) may `proposeMember` — vouch an outsider with a mandatory note, at a role no higher than the sponsor's own rank (a viewer proposes viewers, an editor up to editors); the proposal grants nothing, the person is told nothing, a refusal is told with its reason to the sponsor alone (one notice for each person they proposed), and on validation it *converts into a normal invitation* carried by the approver's rank (`sponsored_by` preserved), which the person accepts or declines like any invite — membership always materializes on exactly two consents: the person's and a ranking authority's. Enumeration posture: a project with a closed policy answers a knock identically to a nonexistent one; opening the policy deliberately makes it knockable-by-id (flagged by the command). A requester's own inbox shows the project's *id*, never its name, until they are a member. Two read surfaces complete the picture: `getProjectRoster`, in a category of its own which every shipped role grants (`project.roster`), answers the active members (no pending queue — adjudication data is `listMembers`', in `project.members`), and a sponsor reads their own outgoing proposals with `listMyProposals` (pending validation, or approved and awaiting the person's answer).
 
@@ -1252,7 +1262,7 @@ pages rather than JSON re-parsed on every request, and it means the authoring in
 projects are not reachable from a production domain at all — there is no path between them to
 secure.
 
-Three per-vhost variables remain, and none selects a project:
+Beside `QS_ERROR_PAGE_<status>` (above), three per-vhost variables remain, and none selects a project:
 
 - `QS_PUBLIC_BASE_URL` declares the public base that absolute-by-spec artifacts (`sitemap.txt`)
   are generated against. A sitemap has to name the URL the site will be *deployed* at, which the
@@ -1292,8 +1302,10 @@ address of a project is under that scheme too, on the project's own host (below)
 
 Copy-paste vhosts for both servers ship in `secure/deploy/apache-vhosts.conf.example` and
 `secure/deploy/nginx-vhosts.conf.example` (shared hosting can put the same `SetEnv` lines in a
-`.htaccess`). A misdeclared variable never takes a site down: the engine logs it and degrades to
-the derived base.
+`.htaccess`). A malformed `QS_PUBLIC_BASE_URL` is logged, and the derived base used in its place. An
+entry of `QS_TRUSTED_HOSTS` that is no host is left out, with no line in the log; with none left, no
+host is pinned. A mistyped `QS_HTTPS_ONLY` turns it **on** (above): an install served over plain HTTP
+then answers nobody until the value is corrected.
 
 The **web root carries no QuickSite fallback**: it serves real files only. Nothing is rendered
 there, so an operator can place their own hand-made site at the domain root without QuickSite
@@ -1586,7 +1598,7 @@ Other layered protections:
 | CORS | Configurable per deployment, in `<secure>/management/config/cors.php`; the account door refuses a cross-origin POST, the panel's JSON endpoint any cross-origin request, and a command but `help`, and the door, any one an agent sent, whatever it says. Its `allowed_methods` holds, as shipped, every method a command takes, for the origins it lists alone. Turned off, it allows no origin. A refused origin gets the API's ordinary envelope, `403 cors.origin_not_allowed`, which repeats nothing of its `Origin` header. |
 | What the panel shows | The panel's mode (simple or advanced) and the setup switches (`console.php`, `embed-security.php`) decide which entries the menu draws and whether two pages are offered. **None is a permission:** a page left out of the menu opens at its address for anyone who may run what it needs, a page switched off says so, and every command answers on `/management/` exactly as before. They remove reach, never access, and nothing that authorizes reads them. |
 | Previews on hosts of their own | **Where the installation declares its hosts (§7), the browser keeps a project's page apart from the panel and from every other project's.** The page is of another origin: it can read neither the panel's pages nor what the panel keeps in the browser (the keys of the AI providers), nor what another project's pages hold or keep, and it can call no command with the person's session, its request being another site's (*CSRF on admin*, above). The engine holds each request to its host before anybody is asked, so no panel page and no command is ever answered at a project's origin. On a project's host the policy's `frame-ancestors` names that host and the panel's, whose editor shows its pages; `X-Frame-Options`, which can name no other origin, is not sent; and `Cross-Origin-Resource-Policy: same-origin` keeps another project's page from drawing its files with the reader's cookie. The panel's host keeps `X-Frame-Options: SAMEORIGIN`. **On one address there is no such wall:** what holds is that no project can put a script of its own in a page (the rows above), and such an installation is for people one would give one's own password. |
-| Per-project serving (`/p/<projectId>/`) | Static sub-resources are served **only** from the project's own `public/` subtree via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/`, `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, asked of the session on an installation of one address and of a pass on a project's own host (§7). An agent reads by a pass of its own on either, and only a project that is both its person's and its own. A link gives that pass to whoever opens it first, once and within a minute: the engine cannot know whose program or browser that is (§7, *The pages an agent reads*). Who reads is decided before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
+| Per-project serving (`/p/<projectId>/`) | A project's own files are served **only** from its `public/` subtree (beside them, four fixed names of the engine's and the editor's: §6.1) via a `realpath` canonicalisation + prefix check (a jail): any path resolving outside `…/public/` is refused, so `config/`, `data/` (api-endpoints.json), `routes.php`, `config.php`, `templates/`, `translate/` are unreachable, and encoded / backslash / absolute traversals are rejected. Hidden paths are refused as well — no segment of a served path may begin with a dot, so neither a dotfile nor anything inside a hidden directory such as `.git/` is reachable (§6.1). HTML is always live-rendered, never served as raw project files; the view runs the same render/compile sanitisation as the built site, plus the Content-Security-Policy described below — the same one a built site sends, from the same writer. Every project requires membership, asked of the session on an installation of one address and of a pass on a project's own host (§7). An agent reads by a pass of its own on either, and only a project that is both its person's and its own. A link gives that pass to whoever opens it first, once and within a minute: the engine cannot know whose program or browser that is (§7, *The pages an agent reads*). Who reads is decided before a single byte is read: conditional and range requests are answered inside the same passthrough, so `Range` and `If-None-Match` reach no file the caller could not have fetched whole. |
 | A project's files in the panel (`/admin/files/<projectId>/`) | The panel draws a project's files at an address of its own, answered through the row above: the same gate, asked first and of the session alone, so that no pass opens anything here; the same jail, the same sender. These answers are on the panel's origin, so they are fewer and more closed. **The kinds are a list fixed in the code** (`QS_PANEL_FILE_KINDS`: the pictures, fonts, sounds and videos Media accepts as shipped, and stylesheets), never the installation's import policy, which may be wider; the kind judged is the found file's own. **Every answer**, a `206`, a `304` and a `416` included, carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy: same-origin`: opened by itself, a file has an origin of its own and runs nothing, and no page of another origin can draw it. A sound's and a video's policy differs by two words, `media-src 'self'` and `sandbox allow-same-origin`: opened by itself, one is a document that asks its own file again, which a browser refuses to a document of another origin. It runs no script either: `allow-scripts` is given to none. Every refusal, whatever its reason, is the gate's own `404`, the same bytes and headers. |
 | Error + path disclosure | A PHP fatal happens outside every `try` a program can write, so all four entry points (`/management`, `/admin/api`, `/admin`, and the per-project view at `/p/<projectId>/`) register a shared shutdown handler (`secure/src/functions/errorHygiene.php`) that discards the partial output and answers `500` — as a JSON envelope on the API surfaces, as a plain page on the panel and on the per-project view. An implementation of the user interface that cannot be used, or an answer of it that does not keep the contract, is answered the same way on every one of them (§3). The error's type, message, file and line reach the response **only** on an install that declares itself development (`environment.php`); otherwise they go to the PHP error log. The project view registers it inside `init.php`'s `/p/` block rather than in its own entry file, because that entry file cannot name `secure/` until `SECURE_FOLDER_PATH` has been resolved; registering there also puts the membership gate itself inside the handler's reach. Separately, no response publishes where the installation lives: paths in a response body are rewritten before the envelope is assembled (`secure/src/functions/publicPaths.php`): relative to the project or to the installation, the secure and the public folder written `<secure>` and `<public>` whatever a deployment named them and however it is reached, so neither the disk layout nor the folders' names are disclosed by an ordinary success either. See the note below on `display_errors`. |
 | Who writes the installation | On a Linux server set up by `setup.sh` run as root, **the account PHP runs as writes in six folders of the secure folder and nowhere else**: `projects/`, `data/`, `logs/`, `cache/`, `tmp/` and `snippets/custom/`. Everything else is the code, the top folder's owner's (root, when root cloned): the engine, the settings, `<secure>/user/`, the workflows, the starter project, what QuickSite ships in the public folder, the setup scripts, `.git`. That account reads it, through its group, and cannot change it. So whoever makes PHP write a file where it should not changes nothing of the engine or its settings, nor anything root, the web server or the next update reads or runs. **It is no wall around the data:** that account still writes every project, whose pages, `config.php` and `routes.php` are PHP it runs itself, the accounts and the logs. `projects/` is the code owner's, open to that account's group with the sticky bit, so that it makes and removes its projects there and cannot move the starter, which an update writes. `./setup.sh check`, as root, asks that account itself what it can read and write, and changes nothing. What stays open is said rather than hidden: a folder above the installation that belongs to that account (a hosting panel's site folder) lets it move the whole installation aside, and where one account does everything nothing can be separated ([README](../README.md), *Linux servers: who owns the files*). |
@@ -1679,9 +1691,9 @@ A single argument can contain literal commas by escaping them with `\,`. For exa
 
 The core registry exposes 27 built-ins, grouped by what they act on: element visibility and classes, form fields and validation, navigation, fetching and rendering data, user feedback, browser storage and the auth-token verbs, and the state-store verbs of §9.3. The catalogue with every verb, its arguments and the picker UI each argument gets is in [ADMIN_PANEL.md §9.9](ADMIN_PANEL.md), and `listJsFunctions` returns the same data at runtime.
 
-Use the live `listJsFunctions` command for the authoritative list. The catalog itself is declared **once** in `secure/src/functions/qsVerbCatalog.php` (the single source of truth) and is read by three consumers: the `listJsFunctions` command (picker payload), `JsonToHtmlRenderer` (runtime `{{call:fn:...}}` allowlist), and `JsonToPhpCompiler` (build-time allowlist). Add a new QS.* verb by adding an entry to that catalog file — the picker, the renderer, and the compiler all pick it up automatically; an unknown verb wired anyway is dropped with a `console.warn('[QS] unknown verb …')` in the rendered page. (The renderer allowlist also accepts `applyAuthState` for hand-authored manual re-scans; it is intentionally not surfaced in the picker.)
+Use the live `listJsFunctions` command for the authoritative list. The catalog itself is declared **once** in `secure/src/functions/qsVerbCatalog.php` (the single source of truth) and is read by the `listJsFunctions` command (picker payload), `JsonToHtmlRenderer` (runtime `{{call:fn:...}}` allowlist), `JsonToPhpCompiler` (build-time allowlist) and the check of an interaction command's arguments. Add a new QS.* verb by writing it in `secure/src/runtime/qs.js`, then its entry in that catalog file — the picker, the renderer, and the compiler all pick the entry up automatically. One that the rest of a chain must wait for, or that must stop the event, goes in a list of `CallTransformer` too (§9.0.1). An unknown verb wired anyway is dropped with a `console.warn('[QS] unknown verb …')` in the rendered page. (The renderer allowlist also accepts `applyAuthState` for hand-authored manual re-scans; it is intentionally not surfaced in the picker.)
 
-Beyond the `{{call:…}}` verbs, the auth-flows runtime adds **declarative bindings** read by `qs.js` on load + on `qs:auth:*` events — `data-auth-show` (with four modes: `in` / `out` for token presence, `connecting` / `failed` for the Tier 3 magic-link exchange lifecycle) / `data-auth-source` and the generic `data-storage-show` / `data-storage-value` (any storage key) and `data-consent-show="granted|denied:<category>"` (visibility gated on cookie-consent state) and `data-consent-action` (the consent controls: every action inside the banner and the popup, only `customize` — which reopens the preferences — anywhere else) — plus the `QS.isAuthed(source)` query. The Tier 3 magic-link verbs (`exchangeMagicLink`, `requestMagicLink`, `logoutServer`) dispatch `qs:auth:exchange-started` / `qs:auth:exchange-failed` to drive the connecting/failed modes. All documented in `ADMIN_PANEL.md §9.5`.
+Beyond the `{{call:…}}` verbs, the auth-flows runtime adds **declarative bindings** read by `qs.js` on load + on `qs:auth:*` events — `data-auth-show` (with four modes: `in` / `out` for token presence, `connecting` / `failed` for the Tier 3 magic-link exchange lifecycle) / `data-auth-source` and the generic `data-storage-show` / `data-storage-value` (any storage key) and `data-consent-show="granted|denied:<category>"` (visibility gated on cookie-consent state) and `data-consent-action` (the consent controls: every action inside the banner and the popup, only `customize` — which reopens the preferences — anywhere else) — plus the `QS.isAuthed(source)` query. Of the Tier 3 magic-link verbs (`exchangeMagicLink`, `requestMagicLink`, `logoutServer`), `exchangeMagicLink` alone dispatches `qs:auth:exchange-started` / `qs:auth:exchange-failed`, which drive the connecting/failed modes. All documented in `ADMIN_PANEL.md §9.5`.
 
 **An API's `auth` block travels into the client config, so it may hold no secret.** `auth.type` is one of `none` / `bearer` / `basic` / `cookie` / `apiKey`; `apiKey` is the shape whose credential belongs server-side, in a file of the project's own (*An API's key*, §9.4), and endpoints deriving it are filtered out of `qs-api-config.js` entirely (see *callableFrom*, §9.4). `cookie` accepts one optional extra: `csrf: {from: "cookie:NAME", to: "header:NAME"}`, which makes `QS.fetch` echo the named cookie into the named request header — the double-submit token most session-cookie APIs require. A cookie name and a header name are not secrets; the token itself is read from the browser at call time and never stored in the config. This is the **author's API's** auth, never QuickSite's own session. Details in `ADMIN_PANEL.md §9.5`. The block keeps the keys a runtime reads and no other (`QS_API_AUTH_KEYS` in `apiRegistry.php`), where it is saved and again where it is written into `qs-api-config.js`, so a key an author adds beside them is never published; and the CSRF cookie's name never starts with `qs_` or `qsp_`, in any letter case: those are QuickSite's own cookies.
 
@@ -1705,7 +1717,7 @@ Calls in a handler attribute (`{{call:a}};{{call:b}};…`) are compiled by `Call
 2. **Async wrap** — if the remaining body contains at least one verb from `CHAIN_AWAITABLE` (`fetch`, plus the Tier 3 magic-link verbs `exchangeMagicLink` / `requestMagicLink` / `logoutServer`), the body is wrapped in `(async()=>{await A;await B;…})().catch(e=>console.warn('[QS] chain aborted:',e))`. Every call gets `await`'d, so "fetch then hide" — or "exchangeMagicLink then saveToken then redirect" — actually waits for the response. One awaitable verb is enough: a handler holding only `{{call:fetch:…}}` is wrapped too, which is why a failing lone fetch surfaces as `[QS] chain aborted` in the console rather than an unhandled rejection.
 3. **No wrap without an awaitable verb** — a chain of purely synchronous verbs stays as-is and doesn't pay the microtask cost.
 
-Side channel: `QS.fetch` also dispatches `qs:fetch:loaded` / `qs:fetch:error` DOM events (with `detail.{ref, data}` or `detail.{ref, error}`) and caches the latest result per ref in `QS._fetchCache`. Use this when an action must react to a fetch fired from a different handler/page — see `QS.after(eventSuffix, handler)` and `QS.onceCached(eventSuffix, handler)` in `qs.js`. The chain rules above stay the default UX; events are the escape hatch.
+Side channel: `QS.fetch` also dispatches `qs:fetch:loaded` / `qs:fetch:error` DOM events (with `detail.{ref, data}` or `detail.{ref, error}`) and caches the latest result per ref in `QS._fetchCache`. Use this when an action must react to a fetch fired from another handler of the same page, with `QS.after(eventSuffix, handler)`, which waits for the next event, or `QS.onceCached(eventSuffix, handler)`, which first replays the answers kept since this page loaded (both in `qs.js`). The chain rules above stay the default UX; events are the escape hatch.
 
 `event.preventDefault()` caveat: after the chain enters its async IIFE, calling preventDefault is a no-op (the default action has already fired). `prevent` and `validate` are in the sync prelude precisely for this reason. Any future verb that needs preventDefault must be added to `CHAIN_SYNC_PRELUDE`.
 
@@ -1768,16 +1780,16 @@ this section covers the back-end synchronisation.
 **The invariant**
 
 ```
-binding references  ⊆  qs-enums.js contents  ⊆  union of all components' __enums__
+qs-enums.js contents  =  the enums a binding references  ∩  the enums a component defines
 ```
 
 - Components' `__enums__` blocks (in `<projectId>/templates/model/json/components/*.json`) are the source of truth. Each entry: `{ source, map: {key: '__RAW__TEXT' | 'a.translation.key' | 'value'} }`: a raw text, a translation key, or a value written as it is (an attribute's, a class).
-- Each project's own `public/scripts/qs-enums.js` is its runtime registry. Contains **exactly** the enums that at least one binding references — no more, no less. Loaded by every page (when present) as `window.QS_ENUMS`.
+- Each project's own `public/scripts/qs-enums.js` is its runtime registry. Contains **exactly** the enums that at least one binding references and a component defines — no more, no less. Loaded by every page (when present) as `window.QS_ENUMS`.
 - Bindings reference enums by fully-qualified name: `<componentFilename>.<shortKey>` (e.g. `component-command-card.method_text`). Resolved at runtime via `QS.enum(name, value, fallback)`.
 
 **The helper**
 
-`secure/src/classes/EnumSyncHelper.php` exposes one method:
+`secure/src/classes/EnumSyncHelper.php` has one method to call:
 
 ```php
 EnumSyncHelper::sync($projectPath = null, $publicScriptsPath = null)
@@ -1795,7 +1807,7 @@ Algorithm (per call):
    ```
 
 Forgiving by design: a bad binding doesn't block the save. The
-helper returns `{ ok, written, count, warnings, unreferenced }` so
+helper returns `{ ok, written, count, warnings, unreferenced, targetPath }` so
 the calling command can surface warnings in the API response.
 
 **Hooks**
@@ -1836,8 +1848,8 @@ Interactions are otherwise stateless — a fetch fires, a response renders, noth
 is remembered. A **state store** gives them memory: a named, **page-scoped** client
 view-model bound to **one** endpoint, whose fields seed from somewhere, mutate on
 triggers, and update from responses. It underpins pagination, search, filters and
-infinite scroll, and is the client half of the server-side data resolver
-(the definition is runtime-agnostic JSON — one shape, two executors).
+infinite scroll, and is the client's counterpart of the server-side data resolver
+(§9.4), which can read the same endpoint but is declared in a shape of its own.
 
 | Concern | Where |
 |---|---|
@@ -1888,8 +1900,9 @@ Verbs:
   (appending where flagged), then re-render. Skipped while a previous call for
   the same store is in flight (`_inFlight` guard) — overlapping triggers are a
   no-op until the first settles. After settle, marks the store **exhausted**
-  if any of: explicit `hasMore:false` in the response · any append-mode field
-  returned 0 items · a `both` cursor came back unchanged. Compose them for real
+  if any of: the call failed · explicit `hasMore:false` in the response · any
+  append-mode field returned 0 items, or something that is no list · a `both`
+  cursor came back unchanged. Compose them for real
   flows, e.g. `{{call:setState:results,q,#searchBox}};{{call:fetchState:results}}`.
 - `QS.onScrollFetchState(storeId, triggerPx=200, debounceMs=100)` — register
   (once per store) a debounced window-scroll listener that fires `fetchState`
@@ -1951,7 +1964,9 @@ flow through the same `getResolversForRoute()` accessor which returns a normalis
 array. Single resolvers stay scalar on disk for backward compat.
 
 Multi-resolver semantics:
-- **Parallel execution** via `curl_multi_*`. Total latency = max(individuals).
+- **Parallel execution** via `curl_multi_*`. The requests wait side by side, as long
+  as the slowest; looking up each host's name and reading each answer come on top,
+  one after the other.
 - **A kept answer is the endpoint's and its inputs'**, route-agnostic. Two routes — or two
   resolvers on one route — of one project that hit the same endpoint with the same
   inputs share the cached entry.
@@ -1962,8 +1977,11 @@ Multi-resolver semantics:
   or `$r0['NAME']` in templates and `window.QS_RESOLVED_BY_INDEX.r0.NAME` in JS).
 - **Per-resolver `onMiss`** applies independently. `render-empty` on a failed
   resolver exposes its vars as null and the page continues rendering. Any
-  failure WITHOUT `onMiss='render-empty'` short-circuits the whole page (404 or
-  500 driven by the **first** unrecovered failure). Two cases of a source that is down
+  failure WITHOUT `onMiss='render-empty'` short-circuits the whole page, and the
+  **first** unrecovered one decides its answer: the 404 page when the source
+  answered a 4xx, the 500 page otherwise. On a page with a repeat, a call that a
+  wrong setting prevents is the 500 page whatever its `onMiss`, and comes before
+  any other failure. Two cases of a source that is down
   do not: a good copy is kept, or the page has a repeat (*Page repeats*).
 
 **An API's key.** A project keeps the keys its APIs ask for in its `data/api-keys.json`,
@@ -2041,11 +2059,12 @@ told in the place of the page to somebody who may read the project's APIs, in th
 editor's live-data mode, and to anybody on a development installation or a built site run
 in development.
 
-The headline architectural payoff: state-store JSON and resolver JSON are
-**runtime-agnostic** — one shape, two executors. The same declaration that drives
-a client-side store can drive a server-side resolver with minor extensions (the
-optional `cacheTTL`, `onMiss` and `delivery` keys; a `session:` source is accepted and always
-reads as nothing, because a resolver is given no session).
+A state store and a resolver can name the same endpoint, and both write where a value
+comes from the same way (`param:`, `query:`, a literal), but neither declaration can be
+pasted for the other: what a store says in `fields`, each with its direction, a
+resolver says in `inputs` (what the call sends) and `expose` (what the page gets), with
+the optional `cacheTTL`, `onMiss` and `delivery`. A resolver's `session:` source is
+accepted and always reads as nothing, because a resolver is given no session.
 
 **Delivery** controls the browser handoff of a data resolver's exposed values.
 Only omission and `browser` share them. Any other stored value, including
@@ -2055,20 +2074,20 @@ server delivery, a store receives a seed only when shared resolvers for its
 endpoint supply all its response fields unambiguously. This rule and the
 omission of empty script blocks apply to both page shells.
 
-**Auth gate vs auth data** — two distinct concepts that share a token/cookie
-but operate at different lifecycle positions:
+**Auth gate vs auth data** — two distinct concepts, at different lifecycle
+positions:
 
-- The **auth gate** (yes/no decision: is this user allowed to access this
-  route?) is framework-hardwired middleware running EARLIEST in the request
+- The **auth gate** (yes/no decision: is this project among the caller's? §7;
+  a built site has none) is framework-hardwired middleware running EARLIEST in the request
   lifecycle — before any resolver. No resolver reads the session it checks.
 - The **auth data fetch** (who is this user? populate `$user` for the
   template) is just a regular resolver, sitting in the standard resolver
   lifecycle position (AFTER auth gate, BEFORE template render). It takes its
   inputs from the address and the query string, or a literal: it does not read
-  the gate's session, and a `cookie` API's call carries the visitor's own
-  cookies.
+  the gate's session, and a `cookie` API's call carries the visitor's other
+  cookies, never QuickSite's own.
 
-They share the token; they don't share the model. Treating both as
+Treating both as
 user-configurable resolvers would have overloaded the resolver concept with
 framework-special behaviour at the earliest position. Treating them as one
 mechanism (e.g. auth-gate-as-resolver) would have coupled the gate's
@@ -2172,7 +2191,7 @@ CSS is modelled as four addressable layers, all manipulated through commands rat
 | `:root` variables | `getRootVariables`, `setRootVariables` |
 | Global selectors | `listStyleRules`, `getStyleRule`, `setStyleRule`, `deleteStyleRule`, `getAnimatedSelectors` |
 | `@keyframes` | `listKeyframes`, `getKeyframes`, `setKeyframes`, `deleteKeyframes` |
-| `@media` queries | `getStyleRule` / `setStyleRule` with a `mediaQuery` parameter (selectors and keyframes can be scoped) |
+| `@media` queries | `getStyleRule`, `setStyleRule` and `deleteStyleRule` with a `mediaQuery` parameter. The keyframes commands take none: an animation is its name, and setting one sets every block of that name, inside an `@media` or not |
 
 `secure/src/classes/CssParser.php` parses the targeted project's CSS into an AST so any of those layers can be queried or mutated atomically.
 
@@ -2206,7 +2225,7 @@ reaches the public as a build with its own deployment.
 
 ```
 your-server/
-├── <public>/[<space>/]        document root — the site answers from here
+├── <public>/[<space>/]        the site answers from here; <public>/ is the document root
 │   ├── index.php              the front controller
 │   ├── qs-site.php            its parameters (project id, folder names, space, the
 │   │                          `?v=` number, the icon, the visitor's words)
@@ -2369,8 +2388,9 @@ the site's home. The same rule holds on `/p/<projectId>/` and in a build.
 
 The post-auth record and the pre-auth sign-in state both carry the id of the
 project that wrote them, and every read verifies it. Two built sites on one
-origin open the same PHP session store — same session name, same save path,
-cookie at `/` because a built site lives at the root — so without the stamp the
+origin, each under a URL space of its own, usually open the same PHP session
+store — same session name, the save path of the PHP they share, and a cookie at
+`/` whatever the space — so without the stamp the
 only thing separating two tenants' visitors would be each site reading its own
 project-namespaced cookie name, which is a lookup key and not a check. A record
 carrying no stamp is refused rather than trusted.
@@ -2429,7 +2449,10 @@ Then:
     `qs.js`.
 13. Load the project's page events and state stores, which compile inline into
     the pages that use them.
-14. Compile the 404 page, then every route, via `JsonToPhpCompiler`. Param
+14. Compile the 404 page, then every route that has a page file (the answer names
+    the others in `skipped_pages`), via `JsonToPhpCompiler`; then the project's 500
+    page, when a page reads data or repeats, and the list of the routes that
+    repeat, `data/repeat-routes.json`. Param
     segments are written as `__name` folders, because a filesystem cannot hold
     the `:` that `routes.php` uses. The compiler and the renderer are two
     implementations of one contract — see §4.2. Which pages show the menu and the
@@ -2464,7 +2487,9 @@ Anything missing makes the build a `500` whose `data.problems` names it, and
 the partial directory, never marked complete, is removed like any other
 failure. The check is
 structural: it proves the request path is complete, not that a given page
-renders.
+renders. So try the build before visitors do, in its place or on your own computer
+(`php -S localhost:8000` in its public folder): the home page, a page that reads
+data, a picture, and an address that does not exist.
 
 **Where a build lives, and how it is fetched.** The output goes to
 `secure/projects/<projectId>/qs_build/<name>/` — outside the project's `public/`, which
@@ -2507,14 +2532,15 @@ other, so moving a site between them needs no rebuild.
 | Apache | `<public>/[<space>/].htaccess` | `FallbackResource` into the front controller, `Options -Indexes`, the security headers when `mod_headers` is present |
 | Apache | `<public>/.htaccess` (spaced builds only) | makes the document root unbrowsable; deliberately does **not** funnel, because the root is not the site's |
 | Apache | `<secure>/.htaccess` | `Require all denied`: nothing in the secure folder is ever served, and this keeps it so where a document root is set one level too high |
-| nginx | `<secure>/nginx_routes.conf` | one `location` block for the deployer's own `server { }`: copied where only root writes and included from there, or pasted in. Never included from the site's own folder, where the account PHP runs as can write and nginx would load it as root; the file's own header and the build's `README.txt` say so |
+| nginx | `<secure>/nginx_routes.conf` | one `location` block and, before it, the lines that set the policy it sends, for the deployer's own `server { }`: copied where only root writes and included from there, or pasted in, all its lines together. Never included from the site's own folder, where the account PHP runs as can write and nginx would load it as root; the file's own header and the build's `README.txt` say so |
 
-**A build usually serves before the nginx file is included at all**, and an
-install does not — the same asymmetry as §11.1's "an install has no entry point
+**A build with no URL space usually serves before the nginx file is included at
+all**, and an install does not — the same asymmetry as §11.1's "an install has no entry point
 to copy". A panel-generated vhost carries `try_files $uri $uri/ /index.php…`
 plus `index index.php`, because that is what a front-controller application
 needs. A build **is** one: `index.php` sits in its document root and every asset
-is a real file beneath it, so the panel's own default already routes it. An
+is a real file beneath it, so the panel's own default already routes it. Under a
+URL space that default finds no `/index.php`, and the site needs its nginx file. An
 install's web root holds no `index.php` — only the `/admin/`, `/management/` and
 `/p/` namespaces — so that same fallback lands on a file that does not exist,
 and `/p/`'s files are outside the web root entirely, which is why an install
@@ -2535,8 +2561,9 @@ an included file — which is why the file itself states both:
   script. Apache does not have this behaviour.
 - A vhost split across **two** server blocks — a public one holding the
   static-asset regex, proxying to a backend one holding the PHP handler — puts
-  the include in the block that cannot answer assets. Pages then work while
-  every stylesheet, script and image 404s. The fix is in the public block, by
+  the include in the block that cannot answer assets. Where the public block's
+  root is not the build's `<public>/`, pages then work while every stylesheet,
+  script and image 404s. The fix is in the public block, by
   hand.
 
 **The funnel deliberately omits `$uri/`.** nginx's `try_files` resolves a

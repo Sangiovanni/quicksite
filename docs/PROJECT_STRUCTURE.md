@@ -101,8 +101,8 @@ quicksite/
 │   │                             #   implementation.php runs in place of the example; and
 │   │                             #   settings/accounts.php and settings/roles.php, what a
 │   │                             #   deployer changes of the shipped one's (gitignored)
-│   ├── data/                     # What an implementation writes: data, never PHP (gitignored)
-│   │   └── user-examples/        #   the shipped one's: accounts.json, sessions/ (one file per
+│   ├── data/                     # What an implementation writes: data, never PHP
+│   │   └── user-examples/        #   the shipped one's (gitignored): accounts.json, sessions/ (one file per
 │   │                             #   session), memberships/ (who belongs to each project:
 │   │                             #   see below), contacts/ (each person's own list of the
 │   │                             #   people they work with, one file each, named by the
@@ -120,7 +120,7 @@ quicksite/
 │   │       ├── config/           # Per-project settings that are not page content:
 │   │       │                     #   project.json (the project's name: {"name": "…"}; a project
 │   │       │                     #   without one is shown by its id),
-│   │       │                     #   route-layout.json, sitemap-config.json, custom-js-functions.json
+│   │       │                     #   route-layout.json, sitemap-config.json
 │   │       ├── routes.php        # Public route definitions
 │   │       ├── templates/        # Page and component JSON structures
 │   │       ├── translate/        # Translation files (en.json, fr.json, etc.)
@@ -175,8 +175,10 @@ quicksite/
 │   │                             #   template-from-project.php writes a site template from a
 │   │                             #   project; README.md says how to run each
 │   │   └── lib/                  #   what the tools share (not a tool: not listed)
-│   ├── cache/                    # Generated caches, safe to delete (gitignored)
-│   │   ├── rate/                 #   each account's write-rate and upload-rate windows
+│   ├── cache/                    # Generated caches (gitignored). Deleting one breaks nothing, but
+│   │   │                         #   rate/ is also a count of what was used
+│   │   ├── rate/                 #   each account's write-rate and upload-rate windows, and what
+│   │   │                         #   each of its agents has spent
 │   │   ├── resolver/<projectId>/ #   the answers each project's pages keep from the sources they
 │   │   │                         #     read on the server
 │   │   └── space/                #   measured per-project disk sizes
@@ -200,7 +202,6 @@ quicksite/
 │                                 #     marks a bucket no project id can collide with
 │
 ├── docs/                         # Documentation (this folder)
-├── tests/                        # Test suite
 ├── setup.sh                      # Interactive setup wizard (Linux/macOS/Git Bash)
 ├── setup.bat                     # Setup script (Windows)
 ├── VERSION                       # Current version
@@ -213,21 +214,22 @@ quicksite/
 ```
 
 Note what is **not** under `public/`: no site assets, styles, generated scripts,
-sitemap or builds. Those belong to a project and live in that project's own
-`secure/projects/<projectId>/public/`, reached through `/p/<projectId>/`. The web root holds
-QuickSite's entry points and nothing else, which is what leaves it free for an
-operator's own site.
+sitemap or builds. Those belong to a project and live in that project's own folder:
+its web files in `secure/projects/<projectId>/public/`, reached through `/p/<projectId>/`,
+and its build in `qs_build/` beside it, which no address reaches. The web root holds
+QuickSite's entry points and the panel's own files, and nothing else, which is what
+leaves it free for an operator's own site.
 
 ## Key concepts
 
-- **`public/`** is the only folder exposed to the web. Everything else is behind the firewall.
-- **`public/management/`** is the API gateway. Any client (admin panel, curl, Flutter app, custom UI) talks to QuickSite through this endpoint.
+- **`public/`** is the only folder exposed to the web. Everything else stands outside the web root.
+- **`public/management/`** is the API gateway. Every command goes through this endpoint, whoever sends it (admin panel, curl, Flutter app, custom UI).
 - **The shared `qs.js` runtime is engine-owned** (`secure/src/runtime/qs.js`) and served to every project. It handles front-end features like show/hide triggers, filtering, fetches, and state stores. What lands in a project's own `public/scripts/` is generated per-project config — the `qs-api-config` / `qs-enums` / `qs-route-schema` trio.
-- **`secure/src/runtime/` is what ships to a site**, as opposed to `src/classes/` and `src/functions/`, which run the engine. `qs.js` is its browser half; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. Neither is used by the install itself: the install's own web root is deliberately free of an entry point, so QuickSite never squats the domain.
-- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, the agents each connected, who belongs to each project (*Who belongs to a project*, below), what each role grants and how much a person may keep on the disk — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Neither `secure/user/` nor `secure/data/` is tracked: the shipped implementation writes its data under `secure/data/user-examples/`, and a deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
+- **`secure/src/runtime/` is written for a site**, where `src/classes/` and `src/functions/` are the engine's, a build taking from them only those that serve a page. `qs.js` is its browser half, the one file both the install and a build serve; `site/index.php` is its server half — the front controller a build copies verbatim into the site it produces. The install never runs that one: its own web root is deliberately free of an entry point, so QuickSite never squats the domain.
+- **`secure/user-examples/`** is the implementation of the user interface an installation runs as shipped: it says who calls and what they may run, and keeps the accounts, their sessions, their settings, each person's list of the people they work with, the agents each connected, who belongs to each project (*Who belongs to a project*, below), what each role grants and how much a person may keep on the disk — the engine holds no username, no password hash, no project's members and no role's rights. **`secure/user/`**, when a deployer creates it with an `implementation.php`, runs in its place, whole. Git ignores `secure/user/` and `secure/data/user-examples/`, where the shipped implementation writes its data; another implementation's data beside it needs an ignore rule of its own. A deployer changes its settings in `secure/user/settings/accounts.php` and what a role grants in `secure/user/settings/roles.php`, each holding only the keys it changes (a role's key, its whole list).
 - **`secure/management/config/`** holds the installation's own configuration — CORS, the upload and write limits, the import policy — and every file a deployer writes there is gitignored. No account, session or setting of a person lives here, nor what a role grants or how much disk a person may keep: those are the implementation of the user interface's. No request writes there. `categories.php` and `assetCategories.php` sit alongside them but are tracked engine registries rather than operator config.
 - **Projects** are fully isolated in `secure/projects/`. Each has its own pages, translations, routes, and assets; nothing in a project's folder says who belongs to it. When a project is copied, the generated Cookies table uses the copy's namespaced keys. Each project is served from its own folder under its own `/p/<projectId>/` view — no project is privileged. Change which one you are *editing* with the admin header picker.
-- **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and every command's marker; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
+- **A project has an id and a name.** The id is drawn when the project is made — nine characters, a letter first, then lowercase letters and digits — and is its folder, its `/p/<projectId>/` address and the marker of every command that works on the project; it never changes. The name is free text its owner chooses and can change, kept in the project's `config/project.json`; the panel shows a project as "Name #id".
 - **Snippets live in three tiers.** `secure/snippets/core/` ships with the engine and is read-only. `secure/snippets/custom/<hash>/` is one author's own library, its folder named by the SHA-256 of their user id — private to them, and available to them in every project they work on. `secure/projects/<projectId>/snippets/` belongs to that project alone. See [COMMAND_API.md](COMMAND_API.md) for how a snippet is saved to each and how reads resolve between them.
 
 ### Page repeat files
@@ -244,11 +246,11 @@ The engine writes in these folders of the secure folder, and nowhere else in the
 | `secure/projects/` | every project: its pages, settings, words, files, builds, exports and backups. All but `quicksite/`, the starter, which updates write and the engine never does |
 | `secure/data/` | what the shipped user interface keeps: the accounts, the sessions, who belongs to each project |
 | `secure/logs/` | the command history and the security trail |
-| `secure/cache/` | the caches, each of which can be deleted |
+| `secure/cache/` | the caches. Deleting one breaks nothing, but without `rate/` the write and upload limits, and what each agent has spent, start again from nothing: `php secure/tools/cache-prune.php` removes only what is over |
 | `secure/tmp/` | scratch files: a picture being fetched, each project's lock and a build's, the sessions of a previewed site's visitors, and what opens a project's pages where the panel's session does not |
 | `secure/snippets/custom/` | each author's own library of snippets |
 
-It also uses PHP's own temporary folder, outside the installation, for an archive being made. **Everything else is the code**, which no request changes: the engine, the settings under `secure/management/config/` and `secure/user/`, the workflows and the site templates, the shipped snippets, the public folder. On a Linux server, `setup.sh` run as root makes that a rule of the server's: the account PHP runs as owns the data folders, and reads the rest without being able to change it ([ARCHITECTURE.md](ARCHITECTURE.md) §8, *Who writes the installation*). A command that needs a data folder PHP cannot use is refused before it begins ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*).
+It also uses PHP's own temporary folder, outside the installation, for an archive being made. **Everything else is the code**, which no request changes: the engine, the settings under `secure/management/config/` and `secure/user/`, the workflows and the site templates, the shipped snippets, the public folder. On a Linux server, `setup.sh` run as root makes that a rule of the server's: the account PHP runs as owns the data folders, and reads the rest without being able to change it. `secure/projects/` alone stays the code owner's: that account makes and removes its projects there and owns each of them, but cannot move the starter ([ARCHITECTURE.md](ARCHITECTURE.md) §8, *Who writes the installation*). A command that needs a data folder PHP cannot use is refused before it begins, except on Windows, where PHP's error log alone says it ([COMMAND_API.md](COMMAND_API.md), *A folder the server closed*).
 
 ## Who belongs to a project
 
@@ -264,10 +266,10 @@ secure/data/user-examples/memberships/
 | In a roster | Means |
 |---|---|
 | `owner` | the owner's user id |
-| `members` | each member by their user id: their `role`, and `since`, the day they joined. The owner is one of them, and the only one whose role is `owner` |
+| `members` | each member by their user id: their `role`, and `since`, the day they joined (missing for somebody added by hand without it). The owner is one of them, and the only one whose role is `owner` |
 | `invitations` | who waits, by user id: the `role`, `direction` (`invite`; `request` for somebody who asked to join, or whom a member proposed), `by` (who invited, asked or proposed), `at` (the day), the `note`, `sponsor` when a proposal became the invitation, and, in an invitation, `project_name`, the project's name when it was sent |
 | `join_policy` | `open` when anybody may ask to join; `closed` otherwise, as without the field |
-| `version` | how many times the file has been written |
+| `version` | a whole number, one more each time QuickSite writes the file |
 
 | In a person's file | Means |
 |---|---|
@@ -287,9 +289,9 @@ Every file is JSON you can read as it is. To find a person's file, search `peopl
 1. Correct the roster. Never write `projects` in a person's file.
 2. Create `unfinished/<projectId>.json` holding `{}`. It names nobody, which means everybody. Until it is there, somebody you took out of the roster can run nothing in the project, and can still open its site.
 
-The next panel page anybody signed in opens brings every person's file in line with that roster, then removes the file you made. Do the second step alone, for each of their projects, when a person's file is lost: their projects come back, not their notices, their selection, their stars nor their preferences, which no roster holds. A person's file that is wrong stops the pages of that person and nobody else's, with a line in PHP's error log that names it: remove it, then do the same.
+The next panel page anybody signed in opens brings every person's file in line with that roster, then removes the file you made. If that file stays, a person's file could not be written: PHP's error log names it, and the next page tries again. Do the second step alone, for each of their projects, when a person's file is lost: their projects come back, not their notices, their selection, their stars nor their preferences, which no roster holds. A person's file that is wrong stops the pages of that person and nobody else's, with a line in PHP's error log that names it: remove it, then do the same.
 
-**A project's folder you put there by hand** belongs to nobody until it has a roster. Its folder's name is its id: a letter first, then letters, digits and `-`, 50 characters at most. Where the installation declares its hosts, write it in lowercase letters, with no `-` at its end: it is then a part of the project's host, and the pages of an id that cannot be one are shown to nobody ([ARCHITECTURE.md](ARCHITECTURE.md) §7). Write its roster, then do the second step; on an installation that has had no project yet, create the folders first. An owner, and a member with the role `owner`, are enough:
+**A project's folder you put there by hand** belongs to nobody until it has a roster. Its folder's name is its id: a letter first, then letters, digits and `-`, 50 characters at most. Where the installation declares its hosts, write it in lowercase, with no `-` at its end, and short enough to make 63 characters at most with whatever `hosts.php` writes before the star: it is then a part of the project's host, and the pages of an id that cannot be one are shown to nobody ([ARCHITECTURE.md](ARCHITECTURE.md) §7). Write its roster, then do the second step; on an installation that has had no project yet, create the folders first. An owner, and a member with the role `owner`, are enough:
 
 ```json
 {
@@ -309,7 +311,7 @@ A project being deleted, by `deleteProject` or with its owner's account, has its
 | is there | whole, and its people still belong to it | **Put it back**: rename the folder to its id. Or **finish**: remove the folder and the roster, then create `unfinished/<projectId>.json` holding `{}`, which takes the project out of everybody's list |
 | is gone | deleted for everybody, some of its files perhaps removed already | **Finish**: remove the folder |
 
-The project's command history, `secure/logs/p/<projectId>/`, may still be there once you have finished: `log-prune` removes it, and no new project is given that id before. While the folder is set aside `log-prune` leaves it, so a project put back has its history.
+The project's command history, `secure/logs/p/<projectId>/`, may still be there once you have finished: `log-prune` removes it whole, from the second day after its last line, and no new project is given that id before. While the folder is set aside `log-prune` takes from it only the days past their age, as from any project's, so a project put back has its history.
 
 ## Folder customization
 
@@ -321,7 +323,7 @@ The setup scripts (`setup.sh` / `setup.bat`) handle all folder customization:
 | **2. Secure folder** | Renames `secure/` for obscurity, supports nesting. Updates `init.php`. | `backend`, `app`, `backends/project1` |
 | **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, `init.php`, and the nginx routes when setup installed them. | `mysite` → `http://domain/mysite/` |
 
-All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx the routes carry the URL space: changing it as root writes them again and reloads nginx when setup installed them (its nginx item, which keeps them in a file only root writes, outside the installation); otherwise run that item again. On Apache, `.htaccess` changes take effect immediately.
+The public folder takes a single name; the secure folder and the URL space can each be a path, five folders deep at most, and go back to one name or to none. Every step can be run again. **Before you update an installation changed here, give the shipped names back**: git does not know the others ([README](../README.md#keeping-quicksite-up-to-date), *Keeping QuickSite up to date*). On nginx the routes carry the URL space: changing it as root writes them again and reloads nginx when setup installed them (its nginx item, which keeps them in a file only root writes, outside the installation); otherwise run that item again. On Apache, `.htaccess` changes take effect immediately.
 
 ## See also
 

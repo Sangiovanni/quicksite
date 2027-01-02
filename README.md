@@ -42,7 +42,7 @@ For a deeper view of how QuickSite is organized:
 - **JSON-Driven Templates** — page structures defined in JSON, compiled to optimized PHP for production
 - **Multilingual** — built-in translation system with validation and health checks; a site in one language or several, each page with an address per language once it has two
 - **Multi-Project** — host multiple independent sites from one installation
-- **Production Builds** — one-command compilation, optimization, and ZIP packaging
+- **Production Builds** — one command compiles a project into a site that runs by itself, another downloads it as a ZIP
 - **File-Based** — no database, no migrations. JSON + PHP files, deployable anywhere
 - **Role-Based Access** — signing in with a username and a password establishes a session; authority is **per project**, with six fixed roles (viewer, editor, designer, developer, admin, owner), and one file where you change what a role may do
 - **Your own accounts, or none of ours** — accounts, sessions and signing in belong to an implementation of the user interface; the shipped one keeps them in files, and a deployer can [put their own in its place](docs/USER_INTERFACE.md)
@@ -213,6 +213,7 @@ installation:
   scripts, `.git`. The account PHP runs as reads it, through its group, and **cannot change it**.
 - **The data folders belong to the account PHP runs as, and it writes nowhere else**: `projects/`, `data/`,
   `logs/`, `cache/`, `tmp/` and `snippets/custom/`, in the secure folder. Setup makes the ones that are missing.
+  `projects/` itself stays the code owner's, open to that account, which owns each project it makes there.
 - **Your own site in the public folder keeps its owners.**
 
 So a file PHP is made to write where it should not changes nothing of QuickSite, nor anything root, the web
@@ -433,10 +434,9 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
    >
    > Apache’s `LimitRequestBody` defaults to 1 GiB from 2.4.54 and is unlimited on earlier releases. Keep it above PHP’s `post_max_size` when configuring this limit.
 
-   **Both the routes and the named location are required.** Project pages
-   would still render without `@quicksite_project`, but every stylesheet, script
-   and image would fail — and once the routes are in place, project URLs answer
-   `500` with `could not find named location` in the nginx error log.
+   **Both the routes and the named location are required.** With the routes alone,
+   every address of a project, its pages and its files alike, answers `500`, with
+   `could not find named location` in the nginx error log.
 
    > **If your vhost already has a static-asset block** — panels usually add
    > something like `location ~* \.(css|js|png|…)$ { expires max; }` — you don't
@@ -462,11 +462,19 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
    > ```nginx
    > client_max_body_size 51m;   # match your PHP post_max_size — see above
    >
+   > # With a URL space, its prefix comes first: location ^~ /mysite/p/
    > location ^~ /p/ {
    >     COPY_THE_proxy_pass_LINE_FROM_YOUR_location_slash_BLOCK;
    >     proxy_set_header Host $host;
    > }
    > ```
+   >
+   > **Two more lines this layout often needs.** When the public block answers
+   > HTTPS, tell PHP so in the backend one, `fastcgi_param HTTPS on;` in each of
+   > its PHP locations (*Behind a proxy that ends HTTPS*, below): without it the
+   > panel asks for its styles over `http` and refuses every sign-in. And when
+   > browsers reach the public block on another port than 80 or 443, send that
+   > port too, in `location / { }` as well: `proxy_set_header Host $host:8443;`.
    >
    > This sends project URLs down the path every other request already takes. It
    > opens nothing — `proxy_pass` dials *out*, it does not listen, and the
@@ -480,7 +488,7 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
    ```bash
    sudo ./setup.sh nginx
    ```
-   It asks for the largest request body (see *Uploads* above) and, the first time, where to keep the routes file; it then prints the three things your server block needs: the `include` line, the `client_max_body_size` line with that figure, and the `@quicksite_project` block with your URL space in it. Without `sudo` it prints the routes instead: paste them where the `include` line stands above. On CloudPanel the usual place is right after the existing `include /etc/nginx/global_settings;` line — that's one example, not a requirement; anywhere inside `server { }` works.
+   It asks for the largest request body, with its unit (`51m`: a number alone is bytes; see *Uploads* above) and, the first time, where to keep the routes file; it then prints the three things your server block needs: the `include` line, the `client_max_body_size` line with that figure, and the `@quicksite_project` block with your URL space in it. Without `sudo` it prints the routes instead: paste them where the `include` line stands above. On CloudPanel the usual place is right after the existing `include /etc/nginx/global_settings;` line — that's one example, not a requirement; anywhere inside `server { }` works.
 
 3. **Test and reload** after you edit the server block:
    ```bash
@@ -488,7 +496,7 @@ nginx ignores `.htaccess` files, so QuickSite's routing is given to it as `locat
    ```
    > **CloudPanel users:** You can also just open the vhost tab in CloudPanel and click Save — it triggers a reload automatically.
 
-4. **Open `http://your-domain/admin/`.** On nginx, while nobody is signed in, that address first asks each of QuickSite's routes from your browser, and goes on to the first-run or sign-in page once they all answer. When one does not, the page says which, and gives the command to run. **If nginx itself answers 403 or 404 at `/admin/`**, the routes are not in the server block at all: open `http://your-domain/admin/index.php` instead, which reaches QuickSite on any server block that runs PHP and shows the same check.
+4. **Open `http://your-domain/admin/`** (with a URL space, `http://your-domain/mysite/admin/`). On nginx, while nobody is signed in, that address first asks each of QuickSite's routes from your browser, and goes on to the first-run or sign-in page once they all answer. When one does not, the page says which, and gives the command to run. **If nginx itself answers 403 or 404 at `/admin/`**, the routes are not in the server block at all: open `http://your-domain/admin/index.php` instead, which reaches QuickSite on any server block that runs PHP and shows the same check.
 
 **Renamed the public folder?** Run `setup.sh` — it handles everything on QuickSite's side; then point the server block's `root` at the new folder. Or manually update `PUBLIC_FOLDER_NAME` in `init.php`.
 
@@ -504,7 +512,7 @@ cd public
 php -S localhost:8000
 ```
 
-Open `http://localhost:8000/admin/`. Clean URLs (`/about`, `/en/contact`) won't work — use Apache or nginx for full functionality.
+Open `http://localhost:8000/admin/`. The panel, the API and each project's preview answer there, one request at a time: enough to try QuickSite, not to serve it.
 
 </details>
 
@@ -632,7 +640,7 @@ usernames they try (`sign_in_failures_per_address` and `sign_in_window_minutes`,
 of the shipped implementation of the user interface, changed in
 `secure/user/settings/accounts.php`). QuickSite reads the connection's own
 address, so behind a proxy have the server restore the visitor's address from
-the proxy it trusts — on nginx, `set_real_ip_from <the proxy's address>;` and
+the proxy it trusts — on nginx, in the server block that runs PHP, `set_real_ip_from <the proxy's address>;` and
 `real_ip_header X-Forwarded-For;` (the `real_ip` module); on Apache,
 `mod_remoteip` with `RemoteIPHeader X-Forwarded-For` and
 `RemoteIPTrustedProxy <the proxy's address>`. Otherwise every visitor shares the
@@ -690,6 +698,14 @@ git pull
 run as root on a clone of root's, that is root: `sudo git pull`. The account PHP runs
 as owns its data folders and nothing else, so it can neither pull an update nor change
 what a pull runs (`.git` and its hooks are not its own).
+
+**If you renamed the public or the secure folder, or set a URL space, give the shipped names back first.**
+Git knows QuickSite's files by those names alone: a pull says that all went well, writes what changed in a
+new `public/` and a new `secure/`, and what you run stays the old version. So run setup, give `public` and
+`secure` back (items 1 and 2) and `none` as the URL space (item 3), pull, then set yours again. Your sites
+and the panel do not answer in between. If a pull has already made the two new folders, move them out of the
+installation, give the shipped names back, then run `git checkout -- .`, which puts every file QuickSite
+ships at the version pulled: copy aside first what you changed in one of them.
 
 **Then ask** `sudo ./setup.sh check`: what the update brought is readable by PHP's
 account, and nothing it may not change has become its own. If your umask closes new
@@ -750,7 +766,8 @@ own implementation when you have one), the accounts, the
 sessions, who belongs to each project and the people each account works with in
 `secure/data/`, your logs, and every
 project you make under `secure/projects/`, with the keys of its APIs and of its
-sign-in. Git only knows tracked files, so it cannot reach any of them. What it *does*
+sign-in. A workflow or a panel language that you added beside the shipped ones,
+under a name of its own, stays too. Git only knows tracked files, so it cannot reach any of them. What it *does*
 replace is the `.example` template beside each of those configuration files,
 which is the shipped documentation of the defaults and is meant to move. The two
 in `secure/user-examples/settings/` are read as they stand, so what an update
@@ -777,9 +794,9 @@ install). Neither the panel nor the setup scripts check for one.
 
 QuickSite has a strict public/private split:
 
-- `public/` — web root. The `p/` per-project front controller, the admin UI, and the `management/` API gateway. Nothing else — the root itself serves real files only, so it stays free for your own site. (Setup may leave a deletable `index.html` placeholder there on a fresh install; it is gitignored, like anything else you put at the root.)
+- `public/` — web root. The `p/` per-project front controller, the admin UI, the `management/` API gateway and `init.php`. Nothing else — the root itself serves real files only, so it stays free for your own site. (Setup may leave a deletable `index.html` placeholder there on a fresh install. Git ignores a root `index.html`, `index.htm` or `index.php`; any other file of yours there shows as untracked, and an update leaves it alone.)
 - `secure/` — backend, outside the web root. API engine, admin backend, shared `src/`, isolated `projects/` (each holding its own public files, builds, exports and backups), snippets, logs.
-- `docs/`, `tests/`, `setup.sh`/`setup.bat`, `VERSION`, `LICENSE`, `README.md` at the repo root.
+- `docs/`, `setup.sh`/`setup.bat`, `VERSION`, `LICENSE`, `README.md` at the repo root.
 
 Full tree, key concepts, and folder-customization details: **[docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)**.
 
@@ -793,7 +810,7 @@ The setup scripts (`setup.sh` / `setup.bat`) handle all folder customization:
 | **2. Secure folder** | Renames `secure/` for obscurity, supports nesting. Updates `init.php`. | `backend`, `app`, `backends/project1` |
 | **3. URL space** | Moves files into a subdirectory, adjusts `.htaccess`, `init.php`, and the nginx routes when setup installed them. Refuses an empty segment, `.`, `..` and a segment named `p`. | `mysite` → `http://domain/mysite/` |
 
-All steps support renaming, nesting, un-nesting, and are re-runnable. On nginx, changing the space as root writes the routes again and reloads nginx when setup installed them (item 12); otherwise run item 12 again. On Apache, `.htaccess` changes take effect immediately.
+The public folder takes a single name; the secure folder and the URL space can each be a path, and go back to one name or to none. Every step can be run again. An update needs the shipped names back first: see *Keeping QuickSite up to date*. On nginx, changing the space as root writes the routes again and reloads nginx when setup installed them (item 12); otherwise run item 12 again. On Apache, `.htaccess` changes take effect immediately.
 
 ## API overview
 
@@ -804,7 +821,7 @@ GET /management/help              # full docs for every command, plus the live c
 GET /management/help/addRoute     # docs for one command
 ```
 
-One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other endpoint then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed. A program you let call for you, an AI assistant for instance, needs neither: it has a token of its own, which counts for less than you do and which you can end at any moment. Each request is checked for what its caller may run **in the target project**: as shipped, what their role there grants.
+One command is public — `help`. You sign in at the account door, `POST /management/account/signIn`, which is no command; every other command then requires the session it established: its cookie, plus the session token it returned (`data.token`) sent as `Authorization: Bearer`. Both are needed. A program you let call for you, an AI assistant for instance, needs neither: it has a token of its own, which counts for less than you do and which you can end at any moment. A command about a project names it in its address, `/management/p/<projectId>/<command>`, and is checked for what its caller may run **there**: as shipped, what their role there grants.
 
 Full reference — endpoint shape, response envelope, command catalogue, auth, internals: **[docs/COMMAND_API.md](docs/COMMAND_API.md)**.
 

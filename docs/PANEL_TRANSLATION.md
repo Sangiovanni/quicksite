@@ -7,23 +7,27 @@ words of the website an author builds) are a different system, described in `ARC
 ## 1. The word files
 
 - The panel's words live in `secure/admin/translations/`, one JSON file per language: `en.json`, `fr.json`. A file's name
-  is its language code; the panel offers every language it finds there. Only `*.json` files are read.
+  is its language code, in letters, digits and hyphens: `es.json`, `pt-br.json` (one with an underscore is offered, and never
+  shown). Only `*.json` files are read. One that is not valid JSON is offered too, and shows English throughout.
+- The panel offers every language it finds there in the account menu, at the top right, by its name when the panel knows it,
+  else by its code. `?lang=es` after the address of a page does the same (of the sign-in page, `/admin/login`, when nobody is
+  signed in). The browser keeps the choice.
 - `en.json` is the reference: every key the panel reads is in it. Another language's file holds the same keys, nested the
   same way, each with its word.
 - A key that a language's file does not hold shows its English word, key by key. A key that no file holds shows its own
   path (`section.key`), so a missing word is visible, never hidden.
 - A key that `en.json` lacks is never added to another language's file; a key is never written twice in one file.
 - QuickSite's own words on an author's site (the default toasts, the light / dark switch, a build's 404 page) are not
-  panel words: they live in `secure/src/translations/`, the starting-word files, one per language, a language with no
-  file taking English.
+  panel words: they live in `secure/src/translations/`, the starting-word files, one per language. Each
+  word is looked for in the site's language, then in its base language (`pt` for `pt-br`), then in English.
 
 ## 2. How a word is written
 
 | Part | Rule |
 |---|---|
 | Placeholders | `{name}` is filled by the panel with a value (a name, a number, an element). Keep every placeholder of the English, spelled exactly, as many times; move it where the language needs it. A server-side word may also use `:name`, kept the same way. |
-| Counted words | A word that depends on a number is two keys, `<key>.one` and `<key>.other`; the panel picks the form with the browser's plural rules for the panel's language. Write both. In French, 0 and 1 take `.one`. |
-| Numbers, dates, sizes | Numbers and dates are written by the browser in the panel's language, never as words. A size's unit is a word (`common.size.*`). |
+| Counted words | A word that depends on a number is two keys, `<key>.one` and `<key>.other`; the form is picked by the plural rules of the panel's language. Write both. In French, 0 and 1 take `.one` (but what the server draws takes `.one` for 1 alone where its PHP has no `intl`). |
+| Numbers, dates, sizes | Numbers and dates are written by the panel, in its language, never as words: by the browser, or by the server in what it draws, which needs PHP's `intl` to write a size's decimals the language's way. A size's unit is a word (`common.size.*`). |
 | Markup | Tags inside a word (`<code>`, `<b>`, `<strong>`, `<em>`, `<kbd>`, `<br>`, a link) are kept, as many as the English has, around the matching words. |
 | Joins | Where the panel writes a label, then punctuation, then a value, the punctuation is a word of its own: `common.join.colon` (the colon after a label) and `common.join.semicolon` (between messages in a list). A language that spaces its punctuation writes the space in these two words. |
 | Code | CSS, JSON, HTML tag and attribute names shown as code, HTTP methods, command names, key paths, URLs and a sample value a person types as it is stay as written. |
@@ -32,8 +36,8 @@ words of the website an author builds) are a different system, described in `ARC
 continue a cut answer), a command's own message from the server (but a member command's refusal, which the *Project members*
 and *My memberships* pages say by its code: the `membershipAnswers` words), a command's documentation (its description, parameters,
 validation rules and examples: the API's reference, the same on every installation), the verb and data-attribute catalogs'
-descriptions, the AI connection presets' instructions, the site templates' pictures in the Workflows tool's template picker
-(each shows its site in English), and the browser's own controls. In any panel language but English,
+descriptions, the AI connection presets' instructions, and the site templates' pictures in the Workflows tool's template picker
+(each shows its site in English). The browser's own controls, such as the button of a file field, are in the browser's language, whatever the panel's. In any panel language but English,
 the command console says so above each command (`commandForm.docsInEnglish`).
 
 **A new word:** add it to `en.json` first, then to each other language's file at the same path. A word one language

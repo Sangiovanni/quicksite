@@ -122,11 +122,13 @@ without it is refused with `400`:
 /admin/api/p/<projectId>/<action>
 ```
 
+Each takes the same session cookie and bearer token as a person's command.
+
 
 | Action | Method | Purpose |
 |----------|--------|---------|
 | `ai-spec-raw/<id>` | GET | Load the spec definition itself (parameter schema, metadata) |
-| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`), those the workflow does not allow and those whose `params` is no object left out and listed in `refused`, each with its reason. `resumed: true` says the run was stopped and is taken up again. A parameter the workflow's form would refuse answers `400`: `error`, a sentence naming each field at fault, and `errors`, a list of `{field, code, message}` (*How a run's parameters are checked*). `params` that is no object answers `400` too: read as none, it would plan the run on its defaults. The plan's `leftOut` lists each sub-workflow the run does not follow, `{workflowId, title, by, reason}` (*Sub-Workflows*), and is empty when there is none. When a reading the run needs is refused, the answer is `409` with no plan and no phase: `error`, a sentence naming the workflow and each reading with what it asked and why it was refused, and `refusedReadings`, a list of `{reading, command, asked, status, code, message}` (*`dataRequirements`*) |
+| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`), those the workflow does not allow and those whose `params` is no object left out and listed in `refused`, each with its reason. `resumed: true` says the run was stopped and is taken up again. A parameter the workflow's form would refuse answers `400`: `error`, a sentence naming each field at fault, and `errors`, a list of `{field, code, message}` (*How a run's parameters are checked*). `params` that is no object answers `400` too; left out, `null` or `[]`, it holds no parameter, and the run is planned on its defaults. The plan's `leftOut` lists each sub-workflow the run does not follow, `{workflowId, title, by, reason}` (*Sub-Workflows*), and is empty when there is none. When a reading the run needs is refused, the answer is `409` with no plan and no phase: `error`, a sentence naming the workflow and each reading with what it asked and why it was refused, and `refusedReadings`, a list of `{reading, command, asked, status, code, message}` (*`dataRequirements`*) |
 
 Resolved commands are **not** executed through a batch endpoint. The client runs
 them one at a time against the Management API at
@@ -251,15 +253,15 @@ Required: `id`, `version`, and a `meta` carrying `icon`, `category`, and one of
 `name` or `titleKey` — plus either `steps` or `promptTemplate`. Everything else
 above is optional.
 
-⚠ `schema.json` lists only `icon` and `category` as required inside `meta`, so an
-editor validating against the schema will accept a spec with no name. The engine
-will not: it refuses one at render time. Give every workflow a `name`.
+⚠ An editor that reads `schema.json` says what is missing as you type. The engine
+says it late, or not at all (*How you know it worked*, below): a manual workflow
+with no name is listed under its id, and runs. Give every workflow a `name`.
 
 ⚠ **Use `name` and `description`, not `titleKey` and `descriptionKey`.** The
 shipped workflows use translation keys because their text lives in the admin
-locale files. A key that resolves to nothing falls back to the workflow's raw id,
-so your own workflow will display as `my-workflow` until you add translations.
-Direct strings need none:
+locale files. A key that no such file holds is shown as it is written, so your own
+workflow would be listed as `my.workflow.title` until you add its words. Direct
+strings need none:
 
 ```json
 "meta": { "icon": "🎨", "name": "My Workflow", "description": "What it does", "category": "look" }
@@ -278,7 +280,7 @@ template resolves against something the spec named:
 | `{{> example.global-design-output}}` | `<secure>/admin/workflows/examples/global-design-output.md` |
 
 So the rule is: **a template can only reach data the spec asked for.** Adding
-`{{json somethingElse}}` to the template does nothing unless a
+`{{json somethingElse}}` to the template writes `(no data)` unless a
 `dataRequirements` entry with that `id` fetches it first. The same holds in the
 other direction for manual workflows — a step's `forEach` and `{{data.x}}`
 placeholders resolve against `dataRequirements` ids, not against arbitrary names.
@@ -301,9 +303,12 @@ placeholders resolve against `dataRequirements` ids, not against arbitrary names
    `{{> command.X}}` inlines the API documentation for command `X`, which is the
    most reliable way to tell an AI what a command actually accepts.
 
-4. **List `relatedCommands`.** Every command the workflow will end up calling.
-   This is what decides whether the workflow is offered to a given role — leave a
-   command out and the workflow is shown to people who cannot run it.
+4. **List `relatedCommands`.** Every command the workflow will end up calling. For
+   an AI workflow it is what the answer may send: a command left out is dropped
+   from the answer. It also decides who is offered the workflow, with the commands
+   of the steps, which count without being listed. One that only a
+   `dataRequirements` entry reads does not count, so list it too if some roles
+   cannot run it.
 
 5. **Reload the panel and run it.** Open the visual editor, switch to
    **Workflows**, and your workflow appears in the list under its group, its row
@@ -311,10 +316,11 @@ placeholders resolve against `dataRequirements` ids, not against arbitrary names
 
 ### How you know it worked
 
-**There is no validator, no linter and no dry run.** The only check the product
-offers is running the workflow and seeing whether it does what you intended. That
-is deliberate: a spec is only correct with respect to what you wanted, and
-nothing but a run can tell you that.
+**Opening the workflow shows its plan.** Open **Batch** to see each phase with its
+steps, as they stand for this project and the values in the form: nothing is sent
+before **Run**. The plan does not say what an AI will answer, nor whether a step
+will be accepted: a spec is only correct with respect to what you wanted, and only
+a run can tell you that.
 
 What the engine does check, and what it does not, decides where a mistake shows
 up:
@@ -322,10 +328,10 @@ up:
 | Mistake | Where you find out |
 |---|---|
 | The JSON does not parse, or has no `id` | The workflow never appears in the list at all. |
-| The shape is wrong — no `category`, a parameter with no `type`, neither `steps` nor `promptTemplate` | The card appears, and running it answers with the validation error list. |
-| A `dataRequirements` command name is misspelt, your role cannot run it, or it refuses (what it reads is not there, say) | No plan: the panel names the reading and the command's reason, and nothing runs. `mayBeMissing` lets what is not there yet pass (*`dataRequirements`*). For an AI workflow, a command beyond your role is told with the plan, and any other refusal when the run reaches its prompt. |
+| The shape is wrong — no `category`, a parameter with no `type`, neither `steps` nor `promptTemplate` | The workflow is listed like any other. A manual one is planned all the same, with nothing to run when it has no step; an AI one stops when the run reaches its prompt, with *Invalid spec*. `GET /admin/api/p/<projectId>/ai-spec-raw/<id>` says it without a run: its `validation` lists each fault. |
+| A `dataRequirements` command name is misspelt, your role cannot run it, or it refuses (what it reads is not there, say) | No plan: the panel names the reading and the command's reason (*Insufficient permissions for this command*, for a misspelt name too), and nothing runs. `mayBeMissing` lets what is not there yet pass (*`dataRequirements`*). For an AI workflow, a command beyond your role is told with the plan, and any other refusal when the run reaches its prompt. |
 | A sub-workflow's `id` names no workflow, or the files call each other in a circle | The run goes on without it, and the panel says which workflow was left out, and why. |
-| A template references data no `dataRequirements` entry fetched | The placeholder renders empty. |
+| A template references data no `dataRequirements` entry fetched | The prompt says `(no data)` in its place, for `{{json x}}` and `{{data.x}}`; a bare `{{x}}` stays as written, and a loop writes nothing. |
 | A partial name is misspelt | `{{> yourtypo}}` appears verbatim in the rendered prompt, and a line goes to the server's PHP error log. |
 | A step calls a command your role lacks | That step is refused when it executes; earlier steps have already run. |
 
@@ -623,8 +629,8 @@ The Workflows panel lists the workflows by what a person wants to do, in this or
 | `privacy` | Cookies and privacy | Your consent banner and pages |
 | `tools` | Tools | For when you know what you want |
 
-The list is `schema.json`'s enum, and its order is the panel's; a group's words are `ai.categories.<value>.title` and `.desc` in the
-panel's translations. A group with no workflow shows nothing. Another name still runs, as the engine checks only that `category`
+The list is `schema.json`'s enum, and its order is the panel's; a group's words are `workflows.categories.<value>.title` and `.desc` in
+the panel's translations. A group with no workflow shows nothing. Another name still runs, as the engine checks only that `category`
 names a group, and the panel lists it last, under its own name.
 
 ### What a workflow's row says
@@ -686,7 +692,7 @@ User input form fields. Each parameter:
 
 **Validation constraints**:
 - `minLength` / `maxLength` — character count limits (for `text` and `textarea`)
-- `pattern` — a JavaScript regular expression the value must match (for `text`). The browser anchors it automatically; for example, the pattern in the snippet above restricts input to lowercase letters only.
+- `pattern` — a regular expression that the whole value must match (for `text` and `textarea`); the pattern in the snippet above, for example, restricts input to lowercase letters. The browser reads it as JavaScript and the server as PHP, so write only what both understand: no character written by its code, no Unicode class. One the server cannot read is skipped there, with a line in PHP's error log.
 - `patternMessage` or `patternMessageKey` — a sentence shown for a pattern mismatch, either given directly or translated like a field label. A field without one uses the panel’s generic mismatch message.
 - `min` / `max` — numeric range limits (for `number`)
 - `minItems` / `maxItems` — array-length limits (for `tag-select`)
@@ -700,7 +706,6 @@ Hidden parameters (those failing their own `condition`) skip these constraints a
 - `tag-select` — multi-select (needs `optionsFrom`; backed by an array value)
 - `checkbox` — boolean toggle
 - `number` — numeric input (renders `<input type="number">`)
-- `nodeSelector` — visual node picker from page structures
 - `selector` — auto-fills from the visual editor's current iframe selection. Read-only display in the Workflows panel; the param value is a structured object `{ tag, classes, struct, node }`. Workflow steps reference subfields with `{{param.X.tag}}`, `{{param.X.struct}}`, etc.
 - `template` — a picker of site templates: one radio card per file of `templates/`, with its picture, its name and its line. Its value is the template's id. Its choices are not written in the file: the engine lists the folder. Its `options`, when it has some, are the kinds the cards are grouped under, never its values. See *Site templates*.
 - `hidden` — not shown in UI, neither a field nor a label; value set programmatically
@@ -776,7 +781,7 @@ Example: setup-languages's `defaultLanguage` uses `filterFrom: "languages"`. Wit
 **Fields that follow a picked template.** Beside a `template` parameter:
 - a condition reads the template picked as `chosen.<the parameter's id>`, which is empty until one is picked: `"condition": "chosen.template && chosen.template.dark === true"`. It holds the template's `languages` and `dark`.
 - `filterFrom` may name the `template` parameter: the options are then limited to the picked template's languages. `filterFrom` also takes a list of parameters, each narrowing the options in turn: `"filterFrom": ["template", "languages"]`.
-- when a template is picked, a `tag-select` its languages filter starts with all of them ticked.
+- when a template is picked, a `tag-select` its languages filter starts with all of them ticked, or, where `templateLanguageDefaults` names it, with those the project has too.
 
 #### `dataRequirements` (array)
 System data fetched before execution via `CommandRunner`:
@@ -787,21 +792,21 @@ System data fetched before execution via `CommandRunner`:
     "command": "getRoutes",               // API command name
     "extract": "data.flat_routes",        // optional: extract nested path from response
     "params": {},                         // optional: command params
-    "urlParams": ["addRoute"],            // optional: URL params (for help command)
+    "urlParams": ["addRoute"],            // optional: what the command reads from its address, in order
     "condition": "multilingual === true", // optional: skip if condition is false
     "mayBeMissing": true                  // optional: what it reads may not exist yet
 }
 ```
 
-The `extract` field navigates into the API response. Without it, the full `response.data` is stored.
+The `extract` field navigates into the API response. Without it, the full `response.data` is stored. What a command reads from its address goes in `urlParams`, in its order (`["component", "lang-switch"]` for `getStructure`), never in `params`: the reverse of a step, which puts everything in `params`.
 
 **A reading that is refused stops the run.** Nothing is planned and no prompt is written from data that could not be read: what is refused would read as what is not there, and a run would add a page again, or leave what it came to delete. It holds for each reading of a phase whose `condition` holds. The person reads the reading's `id`, what it asked and the command's reason, in the words that command gives them: *switchNow (getStructure/component/lang-switch): Invalid JSON in structure file: Syntax error*. Met when the run reaches a later phase, a refusal stops it there: what ran stays done, and the rest is kept. Whoever adds a workflow file to `core/` says with two words when a reading is not needed:
 
 - `condition`: the run does not need it with these parameters, so it is not read.
-- `mayBeMissing: true`: what it asks for may not exist yet. Its command's `404`, that the thing is not there, then reads as nothing, and the steps see to the rest: *Update Language Switch* reads the switch, and writes the first one on a project that has none. Any other refusal still stops the run: a switch that is there and cannot be read is not written over, and a command beyond your role is no missing thing.
+- `mayBeMissing: true`: what it asks for may not exist yet. Its command's `404`, that the thing is not there, then reads as nothing, and the steps see to the rest: a step with `"condition": "!data.switchNow"` runs only when there was nothing. *Update Language Switch* reads the switch, and writes the first one on a project that has none. Any other refusal still stops the run: a switch that is there and cannot be read is not written over, and a command beyond your role is no missing thing.
 
 #### `staticData` (object)
-Hardcoded data available as `data.*` in steps and templates:
+Hardcoded data that the steps and the sub-workflows' entries read as `data.*`. A `dataRequirements` entry of the same name takes its place. A Markdown prompt does not see it:
 
 ```json
 "staticData": {
@@ -821,9 +826,10 @@ Such a command counts for who sees the workflow whatever the run's options, but 
 its condition has a prompt that teaches it and an answer that may send it: with the condition unmet, its help is
 not in the prompt and an answer's step sending it is left out. The list is used for three things:
 
-1. **Deciding whether the workflow is listed at all.** The panel hides a workflow
-   from anyone whose role does not grant every command in `relatedCommands` — and
-   every command named by a `steps` entry. This is a visibility filter, not the
+1. **Deciding who is offered the workflow.** The panel offers it to whoever's role
+   grants every command in `relatedCommands` and every command named by a `steps`
+   entry, its sub-workflows' included. Anyone else sees it greyed, and only with
+   **Show workflows my role can't run** ticked. This is a filter, not the
    enforcement: each command is authorized again when it actually runs, once by
    the workflow engine for a data requirement and once by the Management API for
    a step. A workflow that slips through the filter still fails at the refused
@@ -877,7 +883,7 @@ Each step:
 { "$if": "param.darkMode === true", "component": "theme-switch", "data": {} }
 ```
 
-**What a placeholder in `params` becomes.** A `{{path}}` reads the run: `param.x`, `data.x`, `config.x`, a data requirement's id, a loop's `$value`, `$key` or `$item`, and a filter after `|`. A whole value takes what the path holds (a list stays a list); inside a longer text it is written in. One that nothing answers becomes empty. Four kinds are left as written for the reader that fills them later: a system placeholder (`{{__current_page;lang=en}}`, gotcha 7) and a request-time one (`{{param:NAME}}`, `{{resolved:NAME}}`), filled when the page is served; a starting word, filled in the step's language (gotcha 11); and a component's slot, below.
+**What a placeholder in `params` becomes.** A `{{path}}` reads the run: `param.x`, `data.x`, a data requirement's id, a loop's `$value`, `$key` or `$item`, and a filter after `|`. A whole value takes what the path holds (a list stays a list); inside a longer text it is written in. One that nothing answers becomes empty. Five kinds are left as written for the reader that fills them later: a system placeholder (`{{__current_page;lang=en}}`, gotcha 7), a request-time one (`{{param:NAME}}`, `{{resolved:NAME}}`) and a page repeat's row (`{{row:ALIAS.value}}`), filled when the page is served; a starting word, filled in the step's language (gotcha 11); and a component's slot, below.
 
 **A step that writes into a component keeps the component's slots.** In a step whose `type` is `component` (an `editStructure` of a component, an `addNode` or an `addComponentToNode` into one), a placeholder of a slot's shape — `{{name}}` or `{{$name}}`, the name letters, digits, `_` and `-` — is that component's slot. It stays as written, as a whole value or inside a text, and is filled where a page calls the component, from the call's `data`. The step's `type` and `name`, which name the component, resolve as in any step, and so does every other placeholder: a dotted path, a filter, a starting word. Where a loop gives them, `{{$value}}`, `{{$key}}` and `{{$item}}` are the loop's. So inside a component's step the run's data is read by a dotted path (`{{data.langData.languages}}`, `{{param.language}}`), never by a bare data requirement id, which has a slot's shape:
 
@@ -901,7 +907,7 @@ Each step:
 
 writes `{{tone}}`, `{{picture}}`, `{{alt}}` and `{{title}}` as they are, and `data-language` in the run's language.
 
-A step that fails is counted and the run carries on, unless it sets `abortOnFail: true`: the run then stops at that step — the later steps and phases do not run, and the rest is kept for later. `retryOn` lists the HTTP statuses that send the step again, up to `maxRetries` times (default 3), `retryDelayMs` apart (default 1000).
+A step that fails is counted and the run carries on, unless it sets `abortOnFail: true`: the run then stops at that step — the later steps and phases do not run, and the rest is kept for later. `retryOn` lists the HTTP statuses that send the step again, up to `maxRetries` times (1 to 10), `retryDelayMs` apart (100 to 30000); left out or outside those limits, they are 3 and 1000. A command the write rate refuses has not failed: the run waits for the limit to free, or stops and keeps the rest ([ADMIN_PANEL.md §8.12](ADMIN_PANEL.md), *The write rate*).
 
 **What a run warns about.** Before a step runs, the panel says what it deletes or changes, read from the step itself (`WorkflowManager::stepEffect()`): a read and a command that adds something are never warned; a step deletes when its command's name begins with delete, remove, clear, reset or purge, when its help marks it destructive, or when it deletes a node; any other write to the site's content changes it. There is nothing to declare: a new deleting step is warned as one. A step whose help marks it destructive and that deletes nothing stops a run the same way and says what it does (`restoreBackup`: it puts a backup back, over the project's current state).
 
@@ -988,7 +994,7 @@ Reusable prompt blocks. Resolved BEFORE conditionals/loops, so an inlined block 
 
 Recursion is depth-limited (max 5 levels). Cycles are detected and broken. Missing or mistyped partials are LEFT INTACT in the rendered prompt — you see `{{> yourtypo}}` in the output rather than a silent gap — and a line is written to the server's PHP error log.
 
-**`relatedCommands` decides who sees the workflow; `{{> command.X}}` decides what the prompt says.** Keep a command listed in `relatedCommands` even when you reference it only through a partial — otherwise the workflow is offered to people whose role cannot run it, and they find out when a step is refused.
+**`relatedCommands` decides who sees the workflow; `{{> command.X}}` decides what the prompt says.** Keep a command listed in `relatedCommands` even when you reference it only through a partial — otherwise the prompt teaches a command that the answer may not send, and the workflow is offered to people whose role cannot run it.
 
 ### Pass 1: Conditionals — `{{#if}}`
 
@@ -1061,10 +1067,10 @@ Outputs `json_encode($fetchedData[key], JSON_PRETTY_PRINT)`. Useful for showing 
 ### Pass 4: Data References — `{{data.xxx}}`
 
 ```markdown
-Current language: {{data.langData.defaultLang}}
+Default language: {{data.langData.default_language}}
 ```
 
-Accesses `$fetchedData['langData']['defaultLang']`. Supports arbitrary depth (e.g., `{{data.a.b.c.d}}`).
+Accesses `$fetchedData['langData']['default_language']`: a data requirement's id, alone or with one field under it. A longer path stays in the prompt as written; for a deeper value, name it in the requirement's `extract`. (An `{{#if}}`, and a step's placeholders and conditions, read any depth.)
 
 ### Pass 5: Parameter References — `{{param.xxx}}`
 
@@ -1102,7 +1108,7 @@ Fallback: checks `$fetchedData[key]`. Unknown placeholders are left as-is.
 4. **Include current state** via `{{json dataId}}` so the AI knows what exists
 5. **Show command docs** via `{{> command.$relatedCommands}}`
 6. **Be explicit about order** — AI needs to know command dependency order
-7. **Add examples** — concrete JSON examples help AI accuracy dramatically
+7. **Add examples** — a concrete JSON example shows the AI the form you expect
 
 ---
 
@@ -1160,7 +1166,7 @@ assets: replace it, or it may disappear." A run with none shows no list.
 
 ```
 1. Merge staticData into fetchedData
-2. Build context: { param, data, config }
+2. Build context: { param, data }
 3. For each main step:
    a. Evaluate condition → skip if false
    b. If forEach: expand into N steps (one per item)
@@ -1183,7 +1189,7 @@ What one part can say depends on where the condition is:
 
 | Context | `!` before one part | Comparison ops | Supported paths |
 |---------|-----|----------------|-----------------|
-| Step conditions, a sub-workflow's condition, `$if` | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, `config.x` |
+| Step conditions, a sub-workflow's condition, `$if` | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x` |
 | Data requirement conditions, `relatedCommands` conditions | ✅ | `=== == !== != > >= < <=` | Direct param names |
 | Template `{{#if}}` | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, bare |
 | Parameter visibility | ✅ | `=== !== > >= < <=` | Direct param IDs, `param.x`, `chosen.x` (the template picked in the field `x`), `.length`, `.indexOf(…)` |
@@ -1255,7 +1261,7 @@ A workflow preserves row placeholders in a page structure, including component p
 This generates an array of translation objects, one per language.
 
 ### 9. Naming convention
-- **Meta section:** `titleKey`/`descriptionKey` (translation keys) are preferred; `name`/`description` (direct strings) are accepted.
+- **Meta section:** `name`/`description` (direct strings) for a workflow of your own; the shipped ones use `titleKey`/`descriptionKey` (translation keys). Where a file holds both a `name` and a `titleKey`, the `name` is shown.
 - **Parameters:** Use `label` (direct text) OR `labelKey` (translation key). Non-hidden parameters must have one or the other. `labelKey` is resolved through the admin locale files, then returned as-is.
 
 ### 10. When a spec is checked, and when it is not
@@ -1263,12 +1269,13 @@ Loading a spec does **not** validate it. `loadWorkflow()` only requires the file
 to be valid JSON carrying an `id`, so a spec with a broken shape still appears in
 the workflow list and still looks runnable.
 
-The check happens when the runner asks for the rendered prompt. That request
+The check happens when the runner asks for the rendered prompt, so a manual
+workflow, which has none, is never checked. That request
 refuses an invalid spec outright, answering `500` with the error list rather than
 rendering half a prompt. `WorkflowManager::validateWorkflow()` checks:
 - Required fields: `id`, `version`, `meta`
 - Meta must have `titleKey` or `name`, and `category`
-- Category must be valid
+- `category` must be a text that is not blank; any name passes
 - Parameters need `id` and `type`
 - Data requirements need `id` and `command`
 - Must have either `steps` or `promptTemplate`
