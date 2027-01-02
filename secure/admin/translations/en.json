@@ -1623,6 +1623,7 @@
             "contacts_full": "Your list is full. Forget somebody first.",
             "agents_full": "You have as many agents connected or waiting as you may. Disconnect one first.",
             "agent_unknown": "This agent is no longer among yours.",
+            "agent_not_ended": "This agent is connected again, or waits to be: it stays in the list.",
             "agent_request_changed": "The request changed: nothing was confirmed."
         },
         "access": {
@@ -5778,7 +5779,10 @@
             "reconnect": "Reconnect",
             "disconnect": "Disconnect",
             "disconnected": "{name} is disconnected.",
-            "cancelled": "{name} will not be connected."
+            "cancelled": "{name} will not be connected.",
+            "remove": "Remove",
+            "removeWhich": "Remove {name} from the list",
+            "removed": "{name} is removed from the list."
         },
         "reconnect": {
             "title": "Reconnect {name}?",

@@ -16,7 +16,7 @@ use QuickSite\UserRequest;
 use RuntimeException;
 
 /**
- * The work of the nine operations about agents, the programs a person lets call for them: each checks what was chosen, asks the store for one change (AgentTokens), writes its line in the installation's journal, and answers its result or a refusal, `{"refused": "<word>"}`, never an exception.
+ * The work of the ten operations about agents, the programs a person lets call for them: each checks what was chosen, asks the store for one change (AgentTokens), writes its line in the installation's journal, and answers its result or a refusal, `{"refused": "<word>"}`, never an exception.
  *
  * A CONNECTION HAS TWO SIDES, and no token passes through the person's:
  *
@@ -240,6 +240,28 @@ final class AgentOperations
     public function end(string $userId, string $agent, #[\SensitiveParameter] UserRequest $request): array
     {
         return $this->done($this->over($this->tokens->end($userId, $agent, 'person'), $userId, $agent), 'disconnected', $userId, $agent, $request);
+    }
+
+    /**
+     * Takes an agent of a person's that has ended out of their list, and answers the list; or a refusal: `agent_unknown`; `agent_not_ended`, with the list as it is now, for one that lives or waits, which it leaves as it is.
+     *
+     * What it did stays where it is written, with its name: the history of each
+     * project it worked in, the journal. So does what the engine counted under
+     * its id, which no other agent is given.
+     *
+     * @return array<string, mixed>
+     */
+    public function remove(string $userId, string $agent, #[\SensitiveParameter] UserRequest $request): array
+    {
+        $kept = $this->tokens->remove($userId, $agent);
+        if ($kept === 'unknown') {
+            return ['refused' => 'agent_unknown'];
+        }
+        if ($kept === null) {
+            $this->said('removed', $agent, $userId);
+        }
+        $list = $this->listed($userId, $request);
+        return $kept === null ? $list : ['refused' => 'agent_not_ended', 'detail' => $list];
     }
 
     /**

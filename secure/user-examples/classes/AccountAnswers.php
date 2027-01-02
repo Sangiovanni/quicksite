@@ -14,7 +14,7 @@ use QuickSite\UserRecognition;
 use QuickSite\UserRequest;
 
 /**
- * Turns a call at the account door into the example's answer: the names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions, and by AgentOperations for the nine about a person's agents; then the answer the door sends, a refusal's bound or wait as its data.
+ * Turns a call at the account door into the example's answer: the names it knows, each with the fields it takes and whether it needs someone signed in; then the operation's own work, done by AccountsAndSessions, and by AgentOperations for the ten about a person's agents; then the answer the door sends, a refusal's bound or wait as its data.
  *
  * In one order: a name it doesn't know, 404; nobody, where someone is
  * needed, 401; fields that don't fit, 400, its errors naming each field and
@@ -70,6 +70,7 @@ final class AccountAnswers
         'refuseAgent' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
         'revokeAgentToken' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
         'reconnectAgentToken' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
+        'removeAgentToken' => ['fields' => ['id' => [1, 64, 'line']], 'someone' => true],
         'setAgentBudget' => ['fields' => ['id' => [1, 64, 'line'], 'changes' => [0, PHP_INT_MAX, 'whole']], 'someone' => true],
         'setAgentDefaults' => ['fields' => ['idle_minutes' => [0, PHP_INT_MAX, 'whole'], 'changes' => [0, PHP_INT_MAX, 'whole']], 'someone' => true],
     ];
@@ -126,6 +127,7 @@ final class AccountAnswers
             'refuseAgent' => self::agents($part->agents()->refuse((string) $userId, $taken['id'], $request), 'account.agent_request_refused', 'The request is refused, and no token of this agent lives.'),
             'revokeAgentToken' => self::agents($part->agents()->end((string) $userId, $taken['id'], $request), 'account.agent_ended', 'The agent is disconnected: nothing it sends from now on is recognized.'),
             'reconnectAgentToken' => self::agentCode($part->agents()->reconnect((string) $userId, $taken['id'], $request)),
+            'removeAgentToken' => self::agents($part->agents()->remove((string) $userId, $taken['id'], $request), 'account.agent_removed', 'The agent is no longer in this list. What it did stays in the history of its projects.'),
             'setAgentBudget' => self::agents($part->agents()->setChanges((string) $userId, $taken['id'], $taken['changes'], $request), 'account.agent_changes_set', 'The number of changes is set, from the agent\'s next request.'),
             'setAgentDefaults' => self::agents($part->agents()->setDefaults((string) $userId, $taken['idle_minutes'], $taken['changes'], $request), 'account.agent_defaults_set', 'What the form of a new agent starts from is kept.'),
         };
@@ -435,6 +437,7 @@ final class AccountAnswers
             'project_not_yours' => [403, 'account.project_not_yours', 'A project is not among the caller\'s projects.'],
             'agents_full' => [409, 'account.agents_full', 'This account has as many agents as it may: disconnect one first.'],
             'agent_unknown' => [404, 'account.agent_unknown', 'No agent of this account has this id.'],
+            'agent_not_ended' => [409, 'account.agent_not_ended', 'This agent has not ended: it stays in the list. Disconnect it first.'],
             'agent_request_changed' => [409, 'account.agent_request_changed', 'This is not the request that waits now: nothing was confirmed. Read the list again first.'],
             'agent_refused' => [403, 'account.agent_refused', 'The person refused this request: stop here, and tell them.'],
             'agent_code_miscopied' => [400, 'account.agent_code_miscopied', 'This was copied wrongly: read it again where you were given it, and send it whole.'],

@@ -17,6 +17,7 @@
  * confirms no other. So Confirm never takes the focus by itself. And things keep their places: what ends an agent has one, on a
  * row and in the dialog, and Confirm has one of its own in each (_renderPlace()); a row stays where it is among the others while
  * the page is open (place()), and when one above it grows, what is under the pointer stays there on the screen (keepStill()).
+ * A row goes only when its agent does (Remove), and then the others close up, but not while a request waits (drawList()).
  * What is drawn again waits a second all the same (settle()), and no button hears the second click of a double one (guard()).
  * Confirm's second begins when its number is in sight, and a warning that stands over it, drawn for the first time, drawn again or
  * shown again (holdConfirm()). Whichever window is in front: a person who compared it beside their assistant's window confirms by
@@ -56,6 +57,8 @@
     /** The states of an agent somebody still waits for. */
     const WAITS = ['waiting', 'asked', 'confirmed'];
 
+    /** The agents that the door said are gone, by id: an id is never given again, so an answer that comes late brings none of them back. */
+    const gone = {};
     let list = CFG.list ? keptOf(CFG.list) : null;
     let spent = CFG.spent || {};
     /** The door's clock less the browser's, in milliseconds, as of the last list. */
@@ -74,9 +77,14 @@
     const changedRequests = {};
     /** The rows' order, by their agents' ids: those that asked when the page was opened, and all the others. */
     const places = { asks: null, others: [] };
-    /** Of those that had ended when they first came, the ones behind the button that draws them, by id. */
-    const folded = {};
-    let endedCame = 0;
+    /** Those that had ended when they first came and are there still, by id, in their order: past the first ones (ENDED_FIRST) they stand behind the button that draws them. */
+    let cameEnded = [];
+    /** The rows whose agent is gone and whose place stays empty, by its id: how high each was (drawList()). */
+    const emptied = {};
+    /** The agents whose row had a Remove since the page was opened, by id: its place stays empty once they ask (_renderAskedRow()). */
+    const removable = {};
+    /** Whether a row went while the page was open: a key then waits for more on a Confirm (guard()). */
+    let rowWent = false;
     /** How high the row of each agent was while it had not ended, by id: ended, it stays so, and none of those below moves. */
     const heights = {};
     /** Where the pointer was last seen in the window, or null. */
@@ -239,7 +247,8 @@
      * one are a series, which the browser counts: once a button has heard one, none hears the others, wherever they fall (the
      * dialog or the question that has just opened under the pointer). Where none has yet, a later one is heard, so that somebody
      * who presses Refuse or Disconnect again and again is heard once. By Confirm, only in a series that began on it, as it was
-     * drawn then, with no other window between; and never for a press that began while it waited. A key held down presses nothing.
+     * drawn then, with no other window between; and never for a press that began while it waited. Once a row went, a key is heard
+     * by a Confirm that has had the focus for a second: Enter, Tab, Enter is how rows are removed one after another. A key held down presses nothing.
      * What Confirm holds, it says (sayHeld()), but while the door is being asked: the answer says what became of it.
      */
     function guard() {
@@ -249,6 +258,8 @@
         let clickedAt = 0;
         /** The press a click comes from, when it was made, however late the page hears it, and by what; or null: an assistive tool clicks without one. */
         let pressed = null;
+        let focusedAt = 0;
+        document.addEventListener('focusin', function (e) { focusedAt = e.timeStamp; }, true);
         document.addEventListener('keydown', function (e) {
             if (!e.repeat) pressed = { at: e.timeStamp, by: 'key' };
             else if (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button'))) e.preventDefault();
@@ -273,7 +284,8 @@
             const confirms = button.dataset.confirms !== undefined;
             const asks = acting[agentOf(button)];
             const waits = button.dataset.atOnce === undefined && (asks || button.closest('[data-settling]'));
-            const notYet = confirms && (began !== key || (press && press.at < button._freeAt));
+            const tooSoon = rowWent && !!press && press.by === 'key' && press.at - focusedAt < SETTLE_MS;
+            const notYet = confirms && (began !== key || (press && press.at < button._freeAt) || tooSoon);
             if (waits || notYet || (e.detail > 1 && heard)) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
@@ -365,7 +377,7 @@
     function keptOf(data) {
         const kept = {};
         LIST_MEMBERS.forEach(function (member) { kept[member] = data[member]; });
-        kept.agents = data.agents.filter(function (agent) { return agent && typeof agent.id === 'string'; }).map(function (agent) {
+        kept.agents = data.agents.filter(function (agent) { return agent && typeof agent.id === 'string' && !gone[agent.id]; }).map(function (agent) {
             return Object.assign({}, agent, { name: Array.from(String(agent.name || agent.id).slice(0, 2 * NAME_MOST)).slice(0, NAME_MOST).join('') });
         });
         return kept;
@@ -772,6 +784,17 @@
         });
     }
 
+    /**
+     * Remove, before Reconnect: never in the place of what ends an agent, where somebody may press again on Disconnect, nor so
+     * that Confirm could come under it once the row has gone (drawList()). Which agent is said to who hears the page.
+     */
+    function _renderRemove(agent) {
+        const button = _renderButton('ghost', QSPanelWords.t('agentAccess.actions.remove'), 'remove:' + agent.id, function (pressed) { remove(pressed, agent); });
+        button.setAttribute('aria-label', QSPanelWords.t('agentAccess.actions.removeWhich', { name: agent.name }));
+        removable[agent.id] = true;
+        return button;
+    }
+
     /** The projects of an agent whose History the person may read. */
     function readableOf(agent) {
         return reached(agent).map(projectById).filter(function (project) { return project.history; });
@@ -802,7 +825,8 @@
      * but the other, in outline, for a person who gave their text twice themselves. The dialog does the same (drawNumber()).
      * ⚠ The two never change places, here or there: whoever holds the code chooses when it comes again, and a pointer that
      * stands on Refuse must not find Confirm under it (_renderActions()). Nor does Confirm come where Reconnect was a moment
-     * before, pressed perhaps because the text had been read by somebody else: that place stays empty.
+     * before, pressed perhaps because the text had been read by somebody else: that place stays empty. So does Remove's, on a row
+     * that had one: an agent connected again in another window asks in the very answer that refuses to remove it.
      */
     function _renderAskedRow(agent) {
         const second = _renderSecond(agent, 'agent-row__alert');
@@ -817,7 +841,9 @@
             el('div', { class: 'agent-row__main' }, [
                 _renderTitle(agent), second, _renderChanged(agent), _renderNumber(agent.asked.number), compare, _renderAsked(agent.asked)
             ]),
-            _renderActions([confirm, CFG.offers.reconnectAgentToken ? _renderGap('agentAccess.actions.reconnect') : null], refuse, confirm && _renderHeld(agent, confirm))
+            _renderActions([
+                confirm, removable[agent.id] ? _renderGap('agentAccess.actions.remove') : null, CFG.offers.reconnectAgentToken ? _renderGap('agentAccess.actions.reconnect') : null
+            ], refuse, confirm && _renderHeld(agent, confirm))
         ]);
     }
 
@@ -873,7 +899,7 @@
         const line = el('p', { text: endedText(agent) + (total > 0 ? ' ' + QSPanelWords.count('agentAccess.ended.spent', total) : '') });
         return el('div', { class: 'agent-row agent-row--ended' }, [
             el('div', { class: 'agent-row__main' }, [_renderTitle(agent), line]),
-            _renderActions([CFG.offers.reconnectAgentToken ? _renderReconnect(agent) : null], null)
+            _renderActions([CFG.offers.removeAgentToken ? _renderRemove(agent) : null, CFG.offers.reconnectAgentToken ? _renderReconnect(agent) : null], null)
         ]);
     }
 
@@ -883,6 +909,11 @@
             el('div', { class: 'agent-row__main' }, [el('div', { class: 'agent-row__title' }, [strong(agent.name)])]),
             _renderActions([], CFG.offers.revokeAgentToken ? _renderDisconnect(agent) : null)
         ]);
+    }
+
+    /** The place of a row whose agent is gone, left empty and as high as the row was (emptied). */
+    function _renderEmptied(id) {
+        return el('div', { class: 'agent-row agent-row--ended', 'aria-hidden': 'true', style: 'height: ' + emptied[id] + 'px', dataset: { agent: id } });
     }
 
     /** How each state is drawn; one the page has no word for is drawn bare. */
@@ -919,16 +950,19 @@
      * Give a place to each agent that has none (places). ⚠ **A row keeps its place while the page is open, whatever becomes of
      * its agent:** one that ends stays where it was, and one that asks does so there; an agent new to the page goes last. So
      * nothing that comes puts one agent's buttons, or Confirm, where another's were. The next page opened puts them in order.
+     * One that is gone gives its place up, unless it stays empty (emptied), and then the next of those that had ended is drawn.
      */
     function place(agents) {
         const sorted = agents.slice().sort(inOrder);
+        const stands = function (id) { return !!agentById(id) || emptied[id] !== undefined; };
         if (!places.asks) places.asks = sorted.filter(function (agent) { return agent.state === 'asked'; }).map(function (agent) { return agent.id; });
-        places.asks = places.asks.filter(agentById);
-        places.others = places.others.filter(agentById);
+        places.asks = places.asks.filter(stands);
+        places.others = places.others.filter(stands);
+        cameEnded = cameEnded.filter(stands);
         sorted.forEach(function (agent) {
             if (places.asks.indexOf(agent.id) !== -1 || places.others.indexOf(agent.id) !== -1) return;
             places.others.push(agent.id);
-            if (agent.state === 'ended' && ++endedCame > ENDED_FIRST) folded[agent.id] = true;
+            if (agent.state === 'ended') cameEnded.push(agent.id);
         });
     }
 
@@ -955,25 +989,79 @@
         if (part) window.scrollBy({ top: part.getBoundingClientRect().top - on.top, behavior: 'instant' });
     }
 
-    /** The list, each agent at its row's place (place()). */
+    /** Where the focus is in the list, before it is drawn again: its button's key, its row's agent, and how many rows stand above that one; null when it is elsewhere. */
+    function focusIn(host) {
+        const at = document.activeElement;
+        if (!host.contains(at)) return null;
+        const row = at.closest('.agent-row');
+        return { key: at.getAttribute('data-focus-key'), agent: row && row.dataset.agent, above: rowsOf(host).indexOf(row), onRow: at === row };
+    }
+
+    /** The rows that hold an agent. */
+    function rowsOf(host) {
+        return Array.from(host.querySelectorAll('.agent-row:not([aria-hidden])'));
+    }
+
+    /**
+     * The focus goes back to the same button of the same agent, else to the list. Where its agent is gone it goes to the row that
+     * stands there next, the one above when there is none: to the row, never to a button of it, since neither Remove nor
+     * Disconnect asks anything; to one that asks, whose next button is Confirm, only when no other is left (guard()).
+     */
+    function focusAgain(host, was) {
+        let to = window.QSDom.byFocusKey(was.key);
+        if (!to && was.agent) {
+            const rows = rowsOf(host);
+            const own = rows.find(function (row) { return row.dataset.agent === was.agent; });
+            const near = rows.slice(was.above).concat(rows.slice(0, was.above).reverse());
+            to = own ? (was.onRow ? own : null) : near.find(function (row) { return agentById(row.dataset.agent).state !== 'asked'; }) || near[0];
+            if (to) {
+                to.tabIndex = -1;
+                to.setAttribute('role', 'group');
+                // Its name, its role and its state, as its first line shows them.
+                to.setAttribute('aria-label', Array.from(to.querySelector('.agent-row__title').children).map(function (part) { return part.textContent; }).join(', '));
+            }
+        }
+        (to || host).focus({ preventScroll: true });
+    }
+
+    /**
+     * The list, drawn again. ⚠ **While a request waits, a row that goes leaves its place empty,** and it stays so until the page is
+     * opened again: nothing else moves. Whoever presses Remove again and again would find Confirm under the next press, and a
+     * request confirmed that they never read, wherever it stands and even when it comes with the very answer. With none that
+     * waits, the rows close up over the one that went.
+     */
     function drawList(first) {
         const on = underPointer();
         const host = document.getElementById('agents-list');
-        const inside = host.contains(document.activeElement);
-        const key = inside ? document.activeElement.getAttribute('data-focus-key') : null;
-        host.querySelectorAll('.agent-row:not(.agent-row--ended)').forEach(function (row) {
-            heights[row.dataset.agent] = row.getBoundingClientRect().height + parseFloat(window.getComputedStyle(row).marginBottom);
+        const was = focusIn(host);
+        const waits = list.agents.some(function (agent) { return agent.state === 'asked'; });
+        host.querySelectorAll('.agent-row').forEach(function (row) {
+            const id = row.dataset.agent;
+            const high = row.getBoundingClientRect().height + parseFloat(window.getComputedStyle(row).marginBottom);
+            if (!row.classList.contains('agent-row--ended')) heights[id] = high;
+            if (agentById(id) || emptied[id] !== undefined) return;
+            rowWent = true;
+            if (waits) emptied[id] = high;
         });
+        fillList(host);
+        if (was) focusAgain(host, was);
+        keepStill(host, on);
+        if (first) holdConfirms();
+        else settle(host);
+    }
+
+    /** The rows, each at its agent's place (place()), and what is said among them. */
+    function fillList(host) {
         clearNode(host);
         place(list.agents);
-        const drawn = function (id) { return _renderRow(agentById(id)); };
+        const drawn = function (id) { return agentById(id) ? _renderRow(agentById(id)) : _renderEmptied(id); };
         const connected = list.agents.filter(function (agent) { return agent.state === 'connected'; }).length;
         places.asks.map(drawn).forEach(function (row) { host.appendChild(row); });
         if (connected || counted) {
             counted = true;
             host.appendChild(el('p', { class: 'agents-note', text: connected ? QSPanelWords.count('agentAccess.list.connected', connected) : QSPanelWords.t('agentAccess.list.none') }));
         }
-        const hidden = places.others.filter(function (id) { return !allEndedShown && folded[id] && agentById(id).state === 'ended'; });
+        const hidden = places.others.filter(function (id) { return !allEndedShown && cameEnded.indexOf(id) >= ENDED_FIRST && (agentById(id) || {}).state === 'ended'; });
         const others = places.others.filter(function (id) { return hidden.indexOf(id) === -1; });
         if (others.length) host.appendChild(el('div', null, others.map(drawn)));
         if (hidden.length) {
@@ -985,12 +1073,6 @@
             ]));
         }
         if (!list.agents.length && !counted) host.appendChild(el('p', { class: 'admin-hint', text: QSPanelWords.t('agentAccess.list.none') }));
-        // The focus goes back to the same button of the same agent, else to the list: never to another agent's Disconnect,
-        // which asks nothing.
-        if (inside) (window.QSDom.byFocusKey(key) || host).focus({ preventScroll: true });
-        keepStill(host, on);
-        if (first) holdConfirms();
-        else settle(host);
     }
 
     // ============================================================
@@ -1019,11 +1101,33 @@
         return QSPanelWords.t(agent && agent.state === 'asked' ? 'agentAccess.request.changed' : 'agentAccess.request.gone');
     }
 
+    /**
+     * Take one that has ended out of the list, and nobody is asked first: what is lost is its row. One that was removed already, in
+     * another window, is gone as was asked, and that is what is said; one that was connected again there stays.
+     */
+    async function remove(button, agent) {
+        const res = await whileActing(button, async function () {
+            const answer = await answered(door('removeAgentToken', { id: agent.id }));
+            const unknown = codeOf(answer) === 'account.agent_unknown';
+            if (answer.ok || unknown) {
+                gone[agent.id] = true;
+                list.agents = list.agents.filter(function (one) { return one.id !== agent.id; });
+            }
+            takeList(unknown ? await door('listAgentTokens', {}) : answer);
+            return answer;
+        });
+        showList();
+        if (gone[agent.id]) toast(QSPanelWords.t('agentAccess.actions.removed', { name: agent.name }), 'success');
+        else toast(says(res), 'error');
+    }
+
     /** A new code for the same agent. One that is connected loses its access at once, so the person is asked first. */
     async function reconnect(button, agent, live) {
         let made = null;
+        let unknown = false;
         const ask = async function () {
             const res = await answered(door('reconnectAgentToken', { id: agent.id }));
+            unknown = codeOf(res) === 'account.agent_unknown';
             if (!res.ok) return { ok: false, message: says(res) };
             made = res;
             return true;
@@ -1040,6 +1144,8 @@
             const done = await whileActing(button, ask);
             if (done !== true) toast(done.message, 'error');
         }
+        // Removed meanwhile in another window: its row goes here too.
+        if (unknown) askOnce();
         // Once the question is closed, which gives the focus back: the dialog then takes it.
         if (made) begin(made, agent.name);
     }

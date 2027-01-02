@@ -204,7 +204,7 @@ final class AccountsAndSessions implements UserCapabilities, UserRecognition, Us
             array_push($operations, 'listSessions', 'listContacts', 'addContact', 'removeContact');
         }
         if ($any && $this->agentsOffered()) {
-            array_push($operations, 'listAgentTokens', 'createAgentToken', 'connectAgent', 'confirmAgent', 'refuseAgent', 'revokeAgentToken', 'reconnectAgentToken', 'setAgentBudget', 'setAgentDefaults');
+            array_push($operations, 'listAgentTokens', 'createAgentToken', 'connectAgent', 'confirmAgent', 'refuseAgent', 'revokeAgentToken', 'reconnectAgentToken', 'removeAgentToken', 'setAgentBudget', 'setAgentDefaults');
         }
         return [
             'operations' => $operations,

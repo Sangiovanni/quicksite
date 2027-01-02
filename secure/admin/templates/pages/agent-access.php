@@ -28,7 +28,7 @@ $__agents = $router->agentAccess();
 // The list is the implementation's own answer: one that lacks what the page is drawn from can't be read.
 $__drawn  = $__agents['offered'] && is_array($__agents['list']['allows'] ?? null) && is_array($__agents['list']['defaults'] ?? null);
 $__offers = [];
-foreach (['createAgentToken', 'confirmAgent', 'refuseAgent', 'revokeAgentToken', 'reconnectAgentToken', 'setAgentBudget', 'setAgentDefaults'] as $__name) {
+foreach (['createAgentToken', 'confirmAgent', 'refuseAgent', 'revokeAgentToken', 'reconnectAgentToken', 'removeAgentToken', 'setAgentBudget', 'setAgentDefaults'] as $__name) {
     $__offers[$__name] = $__drawn && qs_user_offered($__name);
 }
 

@@ -1623,6 +1623,7 @@
             "contacts_full": "Votre liste est pleine. Oubliez d'abord quelqu'un.",
             "agents_full": "Vous avez autant d'agents connectés ou en attente que possible. Déconnectez-en un d'abord.",
             "agent_unknown": "Cet agent n'est plus parmi les vôtres.",
+            "agent_not_ended": "Cet agent est de nouveau connecté, ou attend de l'être\u00a0: il reste dans la liste.",
             "agent_request_changed": "La demande a changé\u00a0: rien n'a été confirmé."
         },
         "access": {
@@ -5778,7 +5779,10 @@
             "reconnect": "Reconnecter",
             "disconnect": "Déconnecter",
             "disconnected": "L'agent {name} est déconnecté.",
-            "cancelled": "L'agent {name} ne sera pas connecté."
+            "cancelled": "L'agent {name} ne sera pas connecté.",
+            "remove": "Retirer",
+            "removeWhich": "Retirer {name} de la liste",
+            "removed": "L'agent {name} est retiré de la liste."
         },
         "reconnect": {
             "title": "Reconnecter {name}\u00a0?",

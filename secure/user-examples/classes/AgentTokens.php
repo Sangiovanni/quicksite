@@ -40,7 +40,8 @@ use RuntimeException;
  * end is written the first time somebody sees it, and the token's digest goes
  * with it: a clock set back afterwards brings nothing back. An agent that has ended is
  * kept thirty days, fifty at most, so that its person can read when and
- * how, and connect it again under the same id.
+ * how, and connect it again under the same id, unless they take it out before
+ * (remove()).
  *
  * Each file is `<data folder>/agents/<the first 16 characters of the SHA-256
  * of its person's user id>.json`: the characters a token carries, so that its
@@ -411,6 +412,29 @@ final class AgentTokens
         return $this->changed($userId, $agent, static fn (array $entry, int $now): ?array => $entry['ended'] === null && ($digest === null || $digest === ($entry['token']['digest'] ?? null))
             ? self::ended($entry, ['at' => $now, 'by' => $by])
             : null);
+    }
+
+    /**
+     * Takes one of a person's agents that has ended out of their file, before its thirty days are over, and returns null; or why it did not: `unknown` when it is none of theirs, `not_ended` while it lives or waits.
+     *
+     * Looked at under the lock, on what the file holds then: one connected again
+     * a moment before stays. One whose end nobody had seen has ended, and that
+     * end is told as any other. Nothing it was given opens anything afterwards:
+     * its digests were all there was, and no file holds them any more.
+     *
+     * @return 'unknown'|'not_ended'|null
+     * @throws RuntimeException as link() does
+     */
+    public function remove(string $userId, string $agent): ?string
+    {
+        return $this->change($userId, 'unknown', static function (array $kept) use ($agent): array {
+            $index = self::index($kept['agents'], static fn (array $entry): bool => $entry['id'] === $agent);
+            if ($index === null || $kept['agents'][$index]['ended'] === null) {
+                return [null, $index === null ? 'unknown' : 'not_ended'];
+            }
+            unset($kept['agents'][$index]);
+            return [array_replace($kept, ['agents' => array_values($kept['agents'])]), null];
+        });
     }
 
     /**
