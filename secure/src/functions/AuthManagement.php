@@ -51,7 +51,7 @@ function qs_cors_config(): array {
 }
 
 /**
- * Get the master list of all commands from routes.php
+ * Get the master list of all commands from routes.php, which gives each its method
  *
  * @return array List of all command names
  */
@@ -62,7 +62,7 @@ function getAllCommands(): array {
         return [];
     }
     
-    return require $routesPath;
+    return array_keys(require $routesPath);
 }
 
 /**
@@ -306,7 +306,8 @@ function handleCors(?string $origin): bool {
     if (qs_cors_allows($origin, $corsConfig)) {
         // Set CORS headers
         header("Access-Control-Allow-Origin: {$origin}");
-        header("Access-Control-Allow-Methods: " . implode(', ', $corsConfig['allowed_methods'] ?? ['GET', 'POST', 'OPTIONS']));
+        // The same list as the shipped example's: every method a command takes (management/routes.php).
+        header("Access-Control-Allow-Methods: " . implode(', ', $corsConfig['allowed_methods'] ?? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']));
         header("Access-Control-Allow-Headers: " . implode(', ', $corsConfig['allowed_headers'] ?? ['Content-Type', 'Authorization']));
         header("Access-Control-Expose-Headers: " . implode(', ', $corsConfig['expose_headers'] ?? []));
         header("Access-Control-Max-Age: " . ($corsConfig['max_age'] ?? 86400));

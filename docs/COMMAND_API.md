@@ -45,7 +45,8 @@ A URL segment is percent-decoded before a command reads it. A value that is not 
 
 ### HTTP methods
 
-Each command declares one HTTP method in `help`: a read uses `GET`, and a command that deletes, removes, clears, cleans, cancels, leaves, withdraws or dismisses uses `DELETE`. Send the declared method even where the dispatcher accepts another.
+Each command declares one HTTP method in `<secure>/management/routes.php`, which `help` reports: a read uses `GET`, and a command that deletes, removes, clears, cleans, cancels, leaves, withdraws or dismisses uses `DELETE`. A command that takes `GET` takes `HEAD` too. Any other method is answered `405 request.method_not_allowed`, its `Allow` header naming what the command takes, and the message too: nothing has run, nothing is counted, and the command log keeps no line of it. `help` refuses another method in the same way, before it reads what was sent. For every other command the refusal comes once the caller is known and the request read: one that nobody signed is still answered `401`, one whose body cannot be read `400`. It comes before anything about the project, so it says nothing of what the caller may do there. `OPTIONS` is the browser's question before a request from another origin, answered by the CORS settings.
+
 `GET` carries parameters in the address. JSON parameters for `POST`, `PUT`, `PATCH` and `DELETE` go in the request body.
 
 | Method | Examples |
@@ -84,7 +85,7 @@ Every command but `help` answers only someone the installation recognizes. **Who
 
 **A program may call for a person, where the installation's implementation recognizes one**: an *agent*, with a credential of that person's own account that counts for less than they do ([ARCHITECTURE.md](ARCHITECTURE.md) §3, *An agent that calls for a person*). It runs a command when its person may at that moment and it was given it too, in the projects it is limited to; anything else answers the same `403 auth.forbidden`. No agent runs a command about who belongs to a project, whatever it was given, `listMyMemberships` and the eight others about one's own included. It has no personal snippets (*Snippet tiers*, below), and `switch_to` makes the project without selecting it: `switched_to` is `false`, and the new project, its person's, is out of its reach until it is given it. **It sends its own token, and no cookie.** The shipped implementation lets a person connect one (*Connecting an agent*, below).
 
-The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, or, while there is none, in the shipped `cors.php.example` as it stands (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `expose_headers`, `max_age`, `allow_credentials`, `development_mode`): a browser call from an origin that is neither the admin panel's nor listed is refused `403 cors.origin_not_allowed` before authentication, its preflight alike. The refusal is the usual envelope: the message *Origin not allowed by CORS policy*, and a `data.hint` naming the file to edit. Nothing of the `Origin` header is repeated, so the answer has a body whatever the header holds.
+The other sites that may call this API from a browser are listed in `<secure>/management/config/cors.php`, or, while there is none, in the shipped `cors.php.example` as it stands (`enabled`, `allowed_origins`, `allowed_methods`, `allowed_headers`, `expose_headers`, `max_age`, `allow_credentials`, `development_mode`): a browser call from an origin that is neither the admin panel's nor listed is refused `403 cors.origin_not_allowed` before authentication, its preflight alike. `allowed_methods` lists what a page of a listed origin may send, as shipped every method a command takes. A `cors.php` whose list holds `POST` alone keeps such a page from every command that takes `PUT`, `PATCH` or `DELETE`: add them. The refusal is the usual envelope: the message *Origin not allowed by CORS policy*, and a `data.hint` naming the file to edit. Nothing of the `Origin` header is repeated, so the answer has a body whatever the header holds.
 
 For cross-origin browser clients, list the caller's origin and the command methods it needs in the CORS settings. The example ships with an empty origin list and allows `POST` and `OPTIONS`. Add `GET`, `PUT`, `PATCH` and `DELETE` as used by the client, and keep `OPTIONS` for preflight requests. Every answer under `/management/` carries `Vary: Origin`, asked with an origin or without.
 
@@ -1005,7 +1006,7 @@ line holds the command, the method, the status and the code, the person and the 
 `params` and `body` are `null`, whatever was sent, and a `method` that is none of `GET`,
 `HEAD`, `POST`, `PUT`, `PATCH` and `DELETE` is `null` too. What is answered before the
 request is one of a command leaves no line, an agent's no more than anybody's: a command that
-does not exist, a body too large for the server or that cannot be read, a request from a page
+does not exist, a method the command does not take, a body too large for the server or that cannot be read, a request from a page
 of another origin, a caller nobody recognizes, a project named by what no project can be.
 
 **Refused lines have a bound: two hundred an hour** for a person's own, and two hundred for

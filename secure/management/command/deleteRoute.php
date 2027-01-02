@@ -5,7 +5,7 @@
  * Deletes a route and its associated files.
  * For routes with children, requires force=true to cascade delete.
  * 
- * @method POST
+ * @method DELETE
  * @route /management/deleteRoute
  * @auth required (write permission)
  * 

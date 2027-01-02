@@ -47,6 +47,7 @@ Each answer is `{status, code, message, data}`; a refusal adds `errors`, which n
 
 - `401 auth.token_miscopied`: you copied your token wrongly. Read it again where you keep it.
 - Any other `401`: your session has ended, by its time, by its person or by you. Stop, and tell the person.
+- `405`: another method than the command's. The message names the right one. Nothing has run.
 - `403`: that command, or that project, is not yours. Tell the person. Do not look for another way, and do not send it again.
 - `429`: wait the seconds that `data.retry_after` gives, then go on where you stopped.
 - Anything else: read `message` and `errors`, correct the call, and send it again only once it is corrected.

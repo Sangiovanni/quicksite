@@ -18440,3 +18440,15 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: a second begun again each time the window comes to the front (built, and taken back after its first person used it: two clicks each time one comes back from the assistant; and a browser may hand the page that click before it says that the window is back, so that it held one time and not the next). The panel's notice (far from the button, over another *Confirm* in the list, and told to no screen reader). A disabled button (a click on it reaches nobody, so nothing can be said of it). The browser's own observer of what is in sight (it speaks when the share in sight changes, and says nothing when the end of a tall warning comes: *Confirm* stayed held at a strong zoom). The sentence under the buttons of the dialog (on a phone *Confirm* then came where another button was a moment before). A question after each *Confirm* (asked every time, it is answered without being read).
 
 **Source**: the 1.0.0 line, 2027-01-02: the first connection of a real assistant, whose person clicked straight on *Confirm* as they came back from it, and saw nothing happen; an outside reading of the page; then that person's choice, one click. After *On Agent access, what can be pressed keeps its place, and a wait comes after that alone* (above). Code: `public/admin/assets/js/pages/agent-access.js` (`holdConfirm()`, `isRead()`, `showUnread()`, `guard()`, `sayHeld()`), `public/admin/assets/css/agent-access.css` (`.agent-held`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.24.
+
+---
+
+### A management command takes its declared method (locked 2027-01-02)
+
+**Decision**: The route map names each command and its HTTP method. Help reads that map. The dispatcher takes HEAD wherever it takes GET and answers other methods with 405 and Allow. OPTIONS belongs to preflight.
+
+**Reasoning**: A client can discover the method before it calls. A request using the wrong method stops before it can consume a write allowance or change a project.
+
+**Alternatives considered**: Checking in every handler would repeat the rule and reach it after logging. Checking inside the command runner would require an HTTP method even for an internal call.
+
+**Source**: the 1.0.0 line. Code: `secure/management/routes.php`, `public/management/index.php` and `secure/management/command/help.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (HTTP methods).

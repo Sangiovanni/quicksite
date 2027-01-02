@@ -14,11 +14,13 @@
 
 require_once dirname(__DIR__, 2) . '/src/classes/ApiResponse.php';
 
+$__help_methods = require __DIR__ . '/../routes.php';
+
 // Define commands in global scope for access from __command_help()
 $GLOBALS['__help_commands'] = [
     'addRoute' => [
         'description' => 'Creates a new route with PHP page template and an empty JSON structure ([]: the visual editor shows its empty-page placeholder). Supports nested routes (e.g., "guides/getting-started") and parameterised routes via ":name" segments (e.g., "products/:slug").',
-        'method' => 'POST',
+        'method' => $__help_methods['addRoute'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -76,7 +78,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteRoute' => [
         'description' => 'Deletes an existing route and its associated files (PHP and JSON). Also removes any URL aliases pointing to this route. For routes with children, requires force=true to cascade delete.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteRoute'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -126,7 +128,7 @@ $GLOBALS['__help_commands'] = [
     
     'setRouteLayout' => [
         'description' => 'Configures visibility of menu (header) and footer for a specific route. Supports inheritance from parent routes and propagation to descendants.',
-        'method' => 'POST',
+        'method' => $__help_methods['setRouteLayout'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -182,7 +184,7 @@ $GLOBALS['__help_commands'] = [
 
     'setRouteResolver' => [
         'description' => 'Attaches, patches or clears the server-side data resolver(s) on a route. One idempotent command covers six body shapes: replace the whole entry with a single resolver or with an array of them, patch or append one slot by index, remove one slot by index, or clear the route entirely. Resolvers run before the page renders and expose their results to the template. Whole numbers outside the PHP integer range are exposed as text to preserve their digits.',
-        'method' => 'POST',
+        'method' => $__help_methods['setRouteResolver'],
         'url_structure' => '/management/p/<projectId>/setRouteResolver',
         'parameters' => [
             'route' => [
@@ -248,7 +250,7 @@ $GLOBALS['__help_commands'] = [
 
     'cleanResolverCache' => [
         'description' => 'Deletes answers this project\'s pages kept from the sources they read on the server (a data resolver with a cacheTTL), and no other project\'s, whatever it is asked. With no parameters it keeps an expired response for 30 days after expiry, as does cache-prune; the other parameters target a single endpoint, a single API, everything stored before a timestamp, or all of them.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['cleanResolverCache'],
         'url_structure' => '/management/p/<projectId>/cleanResolverCache',
         'parameters' => [
             'endpoint' => [
@@ -300,7 +302,7 @@ $GLOBALS['__help_commands'] = [
     
     'build' => [
         'description' => 'Creates a production-ready build with compiled PHP files and optional folder renaming. One build per project: refuses while a build already exists. data.warnings reports each repeat whose source name the route does not expose.',
-        'method' => 'POST',
+        'method' => $__help_methods['build'],
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -411,7 +413,7 @@ $GLOBALS['__help_commands'] = [
     
     'getBuild' => [
         'description' => 'Returns the build of this project - manifest data, size, file count and completeness. Takes no parameters: there is one build or none.',
-        'method' => 'GET',
+        'method' => $__help_methods['getBuild'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getBuild [HTTP 200 operation.success]',
         'success_response' => [
@@ -474,7 +476,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteBuild' => [
         'description' => 'Deletes the build of this project. Takes no parameters: there is one build or none.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteBuild'],
         'parameters' => [],
         'example_delete' => 'DELETE /management/p/<projectId>/deleteBuild with an empty body [HTTP 200 operation.success]',
         'success_response' => [
@@ -498,7 +500,7 @@ $GLOBALS['__help_commands'] = [
     
     'downloadBuild' => [
         'description' => 'Streams the build of this project as a ZIP archive. Takes no parameters: there is one build or none.',
-        'method' => 'GET',
+        'method' => $__help_methods['downloadBuild'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/downloadBuild [HTTP 200 application/zip]',
         'success_response' => [
@@ -520,7 +522,7 @@ $GLOBALS['__help_commands'] = [
     
     'getCommandHistory' => [
         'description' => 'Retrieves command execution history with optional filtering and pagination. Useful for audit trails, debugging, and AI context.',
-        'method' => 'GET',
+        'method' => $__help_methods['getCommandHistory'],
         'parameters' => [
             'start_date' => [
                 'type' => 'string',
@@ -642,7 +644,7 @@ $GLOBALS['__help_commands'] = [
 
     'clearCommandHistory' => [
         'description' => 'Deletes command log files older than a specified date, for the project named by the URL marker only. Requires confirmation to execute.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['clearCommandHistory'],
         'parameters' => [
             'before' => [
                 'type' => 'string',
@@ -703,7 +705,7 @@ $GLOBALS['__help_commands'] = [
 
     'editFavicon' => [
         'description' => 'Points the site favicon at an existing image in assets/images. Writes CONFIG[FAVICON_PATH]; copies nothing.',
-        'method' => 'POST',
+        'method' => $__help_methods['editFavicon'],
         'parameters' => [
             'imageName' => [
                 'required' => true,
@@ -740,7 +742,7 @@ $GLOBALS['__help_commands'] = [
     
     'editTitle' => [
         'description' => 'Updates page title for a specific route and language in the translation file (page.titles.{route} structure)',
-        'method' => 'PATCH',
+        'method' => $__help_methods['editTitle'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -796,7 +798,7 @@ $GLOBALS['__help_commands'] = [
     
     'getRoutes' => [
         'description' => 'Returns all routes as both a nested structure and a flat list',
-        'method' => 'GET',
+        'method' => $__help_methods['getRoutes'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getRoutes [HTTP 200 operation.success]',
         'success_response' => [
@@ -821,7 +823,7 @@ $GLOBALS['__help_commands'] = [
     
     'getSiteMap' => [
         'description' => 'Generates a complete sitemap of all routes × all languages. Useful for SEO sitemap.txt generation and Dashboard insights.',
-        'method' => 'GET',
+        'method' => $__help_methods['getSiteMap'],
         'url_structure' => '/management/p/<projectId>/getSiteMap/{format?}',
         'parameters' => [
             '{format}' => [
@@ -916,7 +918,7 @@ $GLOBALS['__help_commands'] = [
 
     'setSiteMapConfig' => [
         'description' => 'Persists the sitemap configuration (routes excluded from the sitemap, extra custom URLs appended to it) and optionally publishes public/sitemap.txt. Split out of getSiteMap because both writes decide what the published sitemap contains, which is an authoring capability rather than a read.',
-        'method' => 'POST',
+        'method' => $__help_methods['setSiteMapConfig'],
         'url_structure' => '/management/p/<projectId>/setSiteMapConfig',
         'parameters' => [
             'excludedRoutes' => [
@@ -974,7 +976,7 @@ $GLOBALS['__help_commands'] = [
 
     'getSocialPreview' => [
         'description' => 'Reads what the card a shared link of the site gets is drawn from, and what each page\'s description, Open Graph and X tags will say: the site\'s social values; each page\'s values (or one page\'s), with its picture as Media holds it; per language, the page\'s title and description, its tags and the warnings per platform; and the platform table those warnings come from, each figure with its source and the date it was read.',
-        'method' => 'GET',
+        'method' => $__help_methods['getSocialPreview'],
         'url_structure' => '/management/p/<projectId>/getSocialPreview',
         'parameters' => [
             'route' => [
@@ -1035,7 +1037,7 @@ $GLOBALS['__help_commands'] = [
 
     'setSocialPreview' => [
         'description' => 'Writes what the card a shared link of the site gets is drawn from: the site\'s social values, or one page\'s, and a page\'s description in one language. A served page writes them as its description, Open Graph and X tags.',
-        'method' => 'POST',
+        'method' => $__help_methods['setSocialPreview'],
         'url_structure' => '/management/p/<projectId>/setSocialPreview',
         'parameters' => [
             'route' => [
@@ -1133,7 +1135,7 @@ $GLOBALS['__help_commands'] = [
 
     'analyzeReachability' => [
         'description' => 'Analyzes route reachability via BFS from the home page. Follows written internal links in page structures, menu, and footer to find orphan routes. An address filled by a parameter, resolver or row is excluded.',
-        'method' => 'GET',
+        'method' => $__help_methods['analyzeReachability'],
         'url_structure' => '/management/p/<projectId>/analyzeReachability',
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/analyzeReachability [HTTP 200 operation.success]',
@@ -1163,7 +1165,7 @@ $GLOBALS['__help_commands'] = [
     
     'getPreviewLink' => [
         'description' => 'For an agent alone: answers a link that opens a page of the project once, as it is now, unpublished pages too. An agent\'s token opens no page, so it asks for a link and opens it with a program that keeps cookies, or with a browser. A person signed in opens the page itself, and is refused here.',
-        'method' => 'GET',
+        'method' => $__help_methods['getPreviewLink'],
         'url_structure' => '/management/p/<projectId>/getPreviewLink',
         'parameters' => [
             'page' => [
@@ -1218,7 +1220,7 @@ $GLOBALS['__help_commands'] = [
 
     'getStructure' => [
         'description' => 'Retrieves the JSON structure for a page, menu, footer, or component. Supports node identifiers for targeted retrieval.',
-        'method' => 'GET',
+        'method' => $__help_methods['getStructure'],
         'url_structure' => '/management/p/<projectId>/getStructure/{type}/{name?}/{option?}',
         'parameters' => [
             '{type}' => [
@@ -1273,7 +1275,7 @@ $GLOBALS['__help_commands'] = [
 
     'getRepeatEntry' => [
         'description' => 'Answers what one entry of a list holds, before a page repeats an element over it: the first entry, or the one key names, each field with its path, its kind and its value. It runs the one source of the page that exposes the name, as a visit does.',
-        'method' => 'GET',
+        'method' => $__help_methods['getRepeatEntry'],
         'url_structure' => '/management/p/<projectId>/getRepeatEntry',
         'parameters' => [
             'page' => [
@@ -1351,7 +1353,7 @@ $GLOBALS['__help_commands'] = [
 
     'editStructure' => [
         'description' => 'Updates JSON structure for page/menu/footer/component. Supports targeted node editing via nodeId parameter.',
-        'method' => 'PATCH',
+        'method' => $__help_methods['editStructure'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -1429,7 +1431,7 @@ $GLOBALS['__help_commands'] = [
     
     'getTranslation' => [
         'description' => 'Retrieves translations for a single language',
-        'method' => 'GET',
+        'method' => $__help_methods['getTranslation'],
         'url_structure' => '/management/p/<projectId>/getTranslation/{lang}',
         'parameters' => [
             '{lang}' => [
@@ -1466,7 +1468,7 @@ $GLOBALS['__help_commands'] = [
     
     'getTranslations' => [
         'description' => 'Retrieves translations for all languages (mode-aware)',
-        'method' => 'GET',
+        'method' => $__help_methods['getTranslations'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getTranslations [HTTP 200 operation.success]',
         'success_response' => [
@@ -1494,7 +1496,7 @@ $GLOBALS['__help_commands'] = [
     
     'setTranslationKeys' => [
         'description' => 'Sets/updates specific translation keys (merge by default, or replace entire file)',
-        'method' => 'PATCH',
+        'method' => $__help_methods['setTranslationKeys'],
         'parameters' => [
             'language' => [
                 'required' => true,
@@ -1557,7 +1559,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteTranslationKeys' => [
         'description' => 'Deletes specific translation keys from a language file',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteTranslationKeys'],
         'parameters' => [
             'language' => [
                 'required' => true,
@@ -1604,7 +1606,7 @@ $GLOBALS['__help_commands'] = [
     
     'getLangList' => [
         'description' => 'Returns the project\'s languages, its default language, and whether it is multilingual',
-        'method' => 'GET',
+        'method' => $__help_methods['getLangList'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getLangList [HTTP 200 operation.success]',
         'success_response' => [
@@ -1629,7 +1631,7 @@ $GLOBALS['__help_commands'] = [
 
     'getLanguageList' => [
         'description' => 'Returns the installation\'s language list: every language a project can add, with its name — and the installation\'s default language, the one a new project starts in when none is chosen. It belongs to the installation, not to a project, so it is called without a project marker — for the languages a project has, use getLangList.',
-        'method' => 'GET',
+        'method' => $__help_methods['getLanguageList'],
         'url_structure' => '/management/getLanguageList',
         'parameters' => [],
         'example_get' => 'GET /management/getLanguageList [HTTP 200 operation.success]',
@@ -1653,7 +1655,7 @@ $GLOBALS['__help_commands'] = [
     
     'listSiteTemplates' => [
         'description' => 'Lists the site templates a site can start from, with the fields a run of one may ask for. Any signed-in caller can read the catalogue without a project.',
-        'method' => 'GET',
+        'method' => $__help_methods['listSiteTemplates'],
         'url_structure' => '/management/listSiteTemplates',
         'parameters' => [
             'lang' => [
@@ -1683,7 +1685,7 @@ $GLOBALS['__help_commands'] = [
 
     'checkStructureMulti' => [
         'description' => 'Scans all structures (pages, menu, footer, components) for lang-specific content. Use before removing a site\'s languages down to one with deleteLang.',
-        'method' => 'GET',
+        'method' => $__help_methods['checkStructureMulti'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/checkStructureMulti [HTTP 200 operation.success]',
         'success_response' => [
@@ -1720,7 +1722,7 @@ $GLOBALS['__help_commands'] = [
     
     'addLang' => [
         'description' => 'Adds a language to the project, from the installation\'s language list. Adding the second language makes the site multilingual: each page then has an address per language.',
-        'method' => 'POST',
+        'method' => $__help_methods['addLang'],
         'parameters' => [
             'code' => [
                 'required' => 'conditional',
@@ -1767,7 +1769,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteLang' => [
         'description' => 'Deletes one of the project\'s languages and its translation file. Removing down to one language makes the site one-language: its addresses lose their language.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteLang'],
         'parameters' => [
             'code' => [
                 'required' => true,
@@ -1802,7 +1804,7 @@ $GLOBALS['__help_commands'] = [
 
     'cleanOrphanTranslations' => [
         'description' => 'Deletes translation files for languages no longer declared in LANGUAGES_SUPPORTED. Preserves default.json. Used by fresh-start to keep disk in sync with config.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['cleanOrphanTranslations'],
         'destructive' => true,
         'parameters' => [
             'dry_run' => [
@@ -1837,7 +1839,7 @@ $GLOBALS['__help_commands'] = [
 
     'setDefaultLang' => [
         'description' => 'Sets the site\'s default language. On a multilingual site it must be one of the project\'s languages; on a one-language site it changes the site\'s one language.',
-        'method' => 'PATCH',
+        'method' => $__help_methods['setDefaultLang'],
         'parameters' => [
             'lang' => [
                 'required' => true,
@@ -1878,7 +1880,7 @@ $GLOBALS['__help_commands'] = [
     
     'getTranslationKeys' => [
         'description' => 'Lists the translation keys the site uses, by source. Optionally includes translation status per key.',
-        'method' => 'GET',
+        'method' => $__help_methods['getTranslationKeys'],
         'url_structure' => '/management/p/<projectId>/getTranslationKeys/{lang?}',
         'parameters' => [
             '{lang}' => [
@@ -1926,7 +1928,7 @@ $GLOBALS['__help_commands'] = [
     
     'validateTranslations' => [
         'description' => 'Validates translation completeness by comparing required keys with existing translations',
-        'method' => 'GET',
+        'method' => $__help_methods['validateTranslations'],
         'url_structure' => '/management/p/<projectId>/validateTranslations/{lang?}',
         'parameters' => [
             '{lang}' => [
@@ -1975,7 +1977,7 @@ $GLOBALS['__help_commands'] = [
     
     'getUnusedTranslationKeys' => [
         'description' => 'Finds translation keys that exist in translation files but that nothing on the site uses',
-        'method' => 'GET',
+        'method' => $__help_methods['getUnusedTranslationKeys'],
         'url_structure' => '/management/p/<projectId>/getUnusedTranslationKeys/{lang?}',
         'parameters' => [
             '{lang}' => [
@@ -2019,7 +2021,7 @@ $GLOBALS['__help_commands'] = [
     
     'analyzeTranslations' => [
         'description' => 'Complete translation health check - finds both missing AND unused keys',
-        'method' => 'GET',
+        'method' => $__help_methods['analyzeTranslations'],
         'url_structure' => '/management/p/<projectId>/analyzeTranslations/{lang?}',
         'parameters' => [
             '{lang}' => [
@@ -2070,7 +2072,7 @@ $GLOBALS['__help_commands'] = [
     
     'uploadAsset' => [
         'description' => 'Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Send a multipart file, an HTTPS URL, or the name of a photo QuickSite ships for its site templates. A category\'s folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders.',
-        'method' => 'POST',
+        'method' => $__help_methods['uploadAsset'],
         'content_type' => 'multipart/form-data or application/json',
         'parameters' => [
             'file' => [
@@ -2172,7 +2174,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteAsset' => [
         'description' => 'Deletes one or more files from the assets folder. Category is auto-detected from file extension. Supports single or batch deletion.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteAsset'],
         'parameters' => [
             'filename' => [
                 'required' => 'conditional',
@@ -2218,7 +2220,7 @@ $GLOBALS['__help_commands'] = [
     
     'listAssets' => [
         'description' => 'Lists all files in assets folder, optionally filtered by category',
-        'method' => 'GET',
+        'method' => $__help_methods['listAssets'],
         'url_structure' => '/management/p/<projectId>/listAssets/{category?}',
         'parameters' => [
             '{category}' => [
@@ -2272,7 +2274,7 @@ $GLOBALS['__help_commands'] = [
     
     'editAsset' => [
         'description' => 'Edit an existing asset: rename it, update its metadata (description, alt text), or both. Category is auto-detected from file extension.',
-        'method' => 'POST',
+        'method' => $__help_methods['editAsset'],
         'parameters' => [
             'filename' => [
                 'required' => true,
@@ -2354,7 +2356,7 @@ $GLOBALS['__help_commands'] = [
     
     'getStyles' => [
         'description' => 'Retrieves the content of the main SCSS/CSS file',
-        'method' => 'GET',
+        'method' => $__help_methods['getStyles'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getStyles [HTTP 200 operation.success]',
         'success_response' => [
@@ -2377,7 +2379,7 @@ $GLOBALS['__help_commands'] = [
     
     'editStyles' => [
         'description' => 'Updates the content of the main SCSS/CSS file',
-        'method' => 'PUT',
+        'method' => $__help_methods['editStyles'],
         'parameters' => [
             'content' => [
                 'required' => true,
@@ -2428,7 +2430,7 @@ $GLOBALS['__help_commands'] = [
     
     'getRootVariables' => [
         'description' => 'Retrieves all CSS custom properties (variables) defined in the :root selector',
-        'method' => 'GET',
+        'method' => $__help_methods['getRootVariables'],
         'parameters' => [
             'themeTarget' => [
                 'required' => false,
@@ -2464,7 +2466,7 @@ $GLOBALS['__help_commands'] = [
     
     'setRootVariables' => [
         'description' => 'Add or update CSS custom properties (variables) in the :root selector',
-        'method' => 'PATCH',
+        'method' => $__help_methods['setRootVariables'],
         'parameters' => [
             'variables' => [
                 'required' => true,
@@ -2517,7 +2519,7 @@ $GLOBALS['__help_commands'] = [
 
     'setThemeMode' => [
         'description' => 'Configures the project\'s dark-mode support: whether theme switching is available at all, which theme a visitor gets by default, and whether the site offers a visitor-facing toggle. All three parameters are optional and only the ones supplied are written.',
-        'method' => 'POST',
+        'method' => $__help_methods['setThemeMode'],
         'url_structure' => '/management/p/<projectId>/setThemeMode',
         'parameters' => [
             'enabled' => [
@@ -2574,7 +2576,7 @@ $GLOBALS['__help_commands'] = [
     
     'listStyleRules' => [
         'description' => 'Lists all CSS selectors in the stylesheet, organized by global and media query scopes',
-        'method' => 'GET',
+        'method' => $__help_methods['listStyleRules'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listStyleRules [HTTP 200 operation.success]',
         'success_response' => [
@@ -2612,7 +2614,7 @@ $GLOBALS['__help_commands'] = [
     
     'getStyleRule' => [
         'description' => 'Get CSS styles for a specific selector, optionally within a media query context',
-        'method' => 'GET',
+        'method' => $__help_methods['getStyleRule'],
         'url_structure' => '/management/p/<projectId>/getStyleRule/{selector} or /management/p/<projectId>/getStyleRule/{selector}/{mediaQuery}',
         'path_parameters' => ['selector' => 'twice', 'mediaQuery' => 'twice'],
         'parameters' => [
@@ -2651,7 +2653,7 @@ $GLOBALS['__help_commands'] = [
     
     'setStyleRule' => [
         'description' => 'Add, update, or selectively remove properties from a CSS rule',
-        'method' => 'PATCH',
+        'method' => $__help_methods['setStyleRule'],
         'parameters' => [
             'selector' => [
                 'required' => true,
@@ -2711,7 +2713,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteStyleRule' => [
         'description' => 'Remove a CSS rule from the stylesheet',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteStyleRule'],
         'parameters' => [
             'selector' => [
                 'required' => true,
@@ -2750,7 +2752,7 @@ $GLOBALS['__help_commands'] = [
     
     'listKeyframes' => [
         'description' => 'Returns every @keyframes animation by name, with how many frames it has and their keys (without their declarations)',
-        'method' => 'GET',
+        'method' => $__help_methods['listKeyframes'],
         'url_structure' => '/management/p/<projectId>/listKeyframes',
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listKeyframes [HTTP 200 operation.success]',
@@ -2783,7 +2785,7 @@ $GLOBALS['__help_commands'] = [
     
     'getAnimatedSelectors' => [
         'description' => 'Returns every selector with a transition or an animation, each grouped with its :hover, :active and :focus states, and the states that change properties with no transition to animate them',
-        'method' => 'GET',
+        'method' => $__help_methods['getAnimatedSelectors'],
         'url_structure' => '/management/p/<projectId>/getAnimatedSelectors',
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getAnimatedSelectors [HTTP 200 operation.success]',
@@ -2846,7 +2848,7 @@ $GLOBALS['__help_commands'] = [
     
     'getKeyframes' => [
         'description' => 'Retrieves all @keyframes animations defined in the stylesheet, or a specific one by name',
-        'method' => 'GET',
+        'method' => $__help_methods['getKeyframes'],
         'url_structure' => '/management/p/<projectId>/getKeyframes/{name?}',
         'parameters' => [
             '{name}' => [
@@ -2881,7 +2883,7 @@ $GLOBALS['__help_commands'] = [
     
     'setKeyframes' => [
         'description' => 'Add or update a @keyframes animation',
-        'method' => 'PATCH',
+        'method' => $__help_methods['setKeyframes'],
         'parameters' => [
             'name' => [
                 'required' => true,
@@ -2932,7 +2934,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteKeyframes' => [
         'description' => 'Remove a @keyframes animation from the stylesheet',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteKeyframes'],
         'parameters' => [
             'name' => [
                 'required' => true,
@@ -2962,7 +2964,7 @@ $GLOBALS['__help_commands'] = [
     
     'help' => [
         'description' => 'Returns documentation for all available commands, or for one. For one command, data is its entry with the category it is granted by (category) and how it is addressed (scope, access, endpoint), each parameter that carries a secret marked secret: true. For all of them, data holds every entry (commands), a list form of them (commandsList), how many (total), how to address the API (base_url, base_url_note), what the dispatcher routes (command_surface, command_categories), and the rules around every command: authentication, cors, limits, usage, note, workflows.',
-        'method' => 'GET',
+        'method' => $__help_methods['help'],
         'url_structure' => '/management/help or /management/help/{commandName}',
         'parameters' => [
             '{commandName}' => [
@@ -3002,7 +3004,7 @@ $GLOBALS['__help_commands'] = [
 
     'listComponents' => [
         'description' => 'Lists all reusable JSON components with metadata. Shows available slots (placeholders), typed variables, and component dependencies.',
-        'method' => 'GET',
+        'method' => $__help_methods['listComponents'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listComponents [HTTP 200 operation.success]',
         'success_response' => [
@@ -3062,7 +3064,7 @@ $GLOBALS['__help_commands'] = [
     
     'getComponent' => [
         'description' => 'Gets a single component by name with full structure, variables, and preview data. Expands nested component references for rendering.',
-        'method' => 'GET',
+        'method' => $__help_methods['getComponent'],
         'parameters' => [
             'name' => [
                 'required' => true,
@@ -3124,7 +3126,7 @@ $GLOBALS['__help_commands'] = [
     
     'findComponentUsages' => [
         'description' => 'Finds all pages, menu, footer, and other components that use a specific component. Essential for safe delete/rename operations.',
-        'method' => 'GET',
+        'method' => $__help_methods['findComponentUsages'],
         'parameters' => [
             '{component}' => [
                 'required' => 'conditional',
@@ -3186,7 +3188,7 @@ $GLOBALS['__help_commands'] = [
     
     'renameComponent' => [
         'description' => 'Renames a component and updates all references in pages, menu, footer, and other components.',
-        'method' => 'POST',
+        'method' => $__help_methods['renameComponent'],
         'parameters' => [
             'oldName' => [
                 'required' => true,
@@ -3242,7 +3244,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteComponent' => [
         'description' => 'Deletes a component definition. Refuses deletion while another component or a page repeat uses it. Warns about other page, menu and footer references.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteComponent'],
         'parameters' => [
             'name' => [
                 'required' => true,
@@ -3279,7 +3281,7 @@ $GLOBALS['__help_commands'] = [
 
     'duplicateComponent' => [
         'description' => 'Creates a copy of an existing component with a new name. References are NOT updated - creates independent copy.',
-        'method' => 'POST',
+        'method' => $__help_methods['duplicateComponent'],
         'parameters' => [
             'source' => [
                 'required' => true,
@@ -3328,7 +3330,7 @@ $GLOBALS['__help_commands'] = [
     
     'listPages' => [
         'description' => 'Lists all JSON page structures with metadata. Shows route status and components used.',
-        'method' => 'GET',
+        'method' => $__help_methods['listPages'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listPages [HTTP 200 operation.success]',
         'success_response' => [
@@ -3365,7 +3367,7 @@ $GLOBALS['__help_commands'] = [
     
     'moveNode' => [
         'description' => 'Moves a node from one position to another within a structure. Handles same-level reordering and cross-level moves with automatic index adjustment. The node is put back by the insert every command shares.',
-        'method' => 'PATCH',
+        'method' => $__help_methods['moveNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3436,7 +3438,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteNode' => [
         'description' => 'Deletes a node and all its children from a structure, with automatic cleanup of the translation keys nothing else on the site uses.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3505,7 +3507,7 @@ $GLOBALS['__help_commands'] = [
     
     'addNode' => [
         'description' => 'Adds a node to a structure. Two modes: TAG (default, nodeKind=tag) inserts an HTML tag element with its params; TEXT (nodeKind=text) inserts a bare text node — either a RAW literal or a translation key picked/created by the client. Validates mandatory params per tag.',
-        'method' => 'POST',
+        'method' => $__help_methods['addNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3619,7 +3621,7 @@ $GLOBALS['__help_commands'] = [
 
     'addComplexElement' => [
         'description' => 'Insert a wizard-built subtree (form scaffold, select, list, field row, etc.) atomically — single command dispatches to the right builder by kind, splices the produced subtree in one write.',
-        'method' => 'POST',
+        'method' => $__help_methods['addComplexElement'],
         'parameters' => [
             'kind' => [
                 'required' => true,
@@ -3703,7 +3705,7 @@ $GLOBALS['__help_commands'] = [
 
     'duplicateNode' => [
         'description' => 'Duplicates a node with all its children, generating new unique translation keys to prevent collisions.',
-        'method' => 'POST',
+        'method' => $__help_methods['duplicateNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3773,7 +3775,7 @@ $GLOBALS['__help_commands'] = [
     
     'editNode' => [
         'description' => 'Edits an existing tag node: change tag type, add/update/remove params, change textKey reference.',
-        'method' => 'POST',
+        'method' => $__help_methods['editNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3861,7 +3863,7 @@ $GLOBALS['__help_commands'] = [
     
     'addComponentToNode' => [
         'description' => 'Adds a component instance to a structure with auto-generated textKeys for text-type variables.',
-        'method' => 'POST',
+        'method' => $__help_methods['addComponentToNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -3965,7 +3967,7 @@ $GLOBALS['__help_commands'] = [
     
     'editComponentToNode' => [
         'description' => 'Edits parameters and row bindings in an existing component placement.',
-        'method' => 'POST',
+        'method' => $__help_methods['editComponentToNode'],
         'parameters' => [
             'type' => [
                 'required' => true,
@@ -4049,7 +4051,7 @@ $GLOBALS['__help_commands'] = [
     
     'createAlias' => [
         'description' => 'Creates a URL redirect alias that points to an existing route. Supports 301 redirects or internal (transparent) routing.',
-        'method' => 'POST',
+        'method' => $__help_methods['createAlias'],
         'parameters' => [
             'alias' => [
                 'required' => true,
@@ -4097,7 +4099,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteAlias' => [
         'description' => 'Deletes an existing URL redirect alias.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteAlias'],
         'parameters' => [
             'alias' => [
                 'required' => true,
@@ -4131,7 +4133,7 @@ $GLOBALS['__help_commands'] = [
     
     'listAliases' => [
         'description' => 'Lists all URL redirect aliases with their targets and types.',
-        'method' => 'GET',
+        'method' => $__help_methods['listAliases'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listAliases [HTTP 200 operation.success]',
         'success_response' => [
@@ -4167,7 +4169,7 @@ $GLOBALS['__help_commands'] = [
     
     'listProjects' => [
         'description' => 'Lists the CALLER\'s projects with metadata (id, name, routes, languages, size). The projects are those the user interface answers for the caller, whatever their role in each - there is no all-projects view.',
-        'method' => 'GET',
+        'method' => $__help_methods['listProjects'],
         'parameters' => [],
         'example_get' => 'GET /management/listProjects [HTTP 200 operation.success]',
         'success_response' => [
@@ -4208,7 +4210,7 @@ $GLOBALS['__help_commands'] = [
 
     'createProject' => [
         'description' => 'Creates a new empty project with basic structure and templates. Its id is drawn by the installation; the caller gives its name.',
-        'method' => 'POST',
+        'method' => $__help_methods['createProject'],
         'parameters' => [
             'name' => [
                 'required' => true,
@@ -4262,7 +4264,7 @@ $GLOBALS['__help_commands'] = [
 
     'cloneProject' => [
         'description' => 'Duplicates a project as a new one: a new id, always drawn by the installation, and the name the caller gives. Every file is copied as it is except what belongs to the source - its backups, its build, its saved exports and its keys; the caller is the clone\'s sole owner.',
-        'method' => 'POST',
+        'method' => $__help_methods['cloneProject'],
         'url_structure' => '/management/p/<projectId>/cloneProject',
         'parameters' => [
             'name' => [
@@ -4326,7 +4328,7 @@ $GLOBALS['__help_commands'] = [
     
     'renameProject' => [
         'description' => 'Gives the targeted project a new name, in the project.ownership category: as shipped, its owner\'s alone. The name is how the project is listed and shown ("Name #id"); its id, folder and /p/<projectId>/ address never change.',
-        'method' => 'POST',
+        'method' => $__help_methods['renameProject'],
         'url_structure' => '/management/p/<projectId>/renameProject',
         'parameters' => [
             'name' => [
@@ -4367,7 +4369,7 @@ $GLOBALS['__help_commands'] = [
 
     'deleteProject' => [
         'description' => 'Permanently deletes a project and all its files, or nothing of it. Project-scoped, in a category of its own (project.delete): as shipped, its owner\'s alone. Authorized in the project the URL marker names (/management/p/<projectId>/deleteProject). The deleted project is always the marker project; a body "name" that disagrees is refused.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteProject'],
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -4410,7 +4412,7 @@ $GLOBALS['__help_commands'] = [
 
     'listMembers' => [
         'description' => 'Who belongs to the project, the highest role first, and who waits: the invitations sent, the requests to join and the members\' proposals. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants). A person is named {user_id, name}, their display name and their public id; the name they sign in with never appears.',
-        'method' => 'GET',
+        'method' => $__help_methods['listMembers'],
         'parameters' => [
             'start' => [
                 'required' => false,
@@ -4464,7 +4466,7 @@ $GLOBALS['__help_commands'] = [
 
     'inviteMember' => [
         'description' => 'Offers an existing account a place in the project. The person belongs to it once they accept (acceptInvitation), and the offer is checked again then: one whose author may no longer make it is void. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['inviteMember'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4516,7 +4518,7 @@ $GLOBALS['__help_commands'] = [
 
     'cancelInvitation' => [
         'description' => 'Takes back an invitation nobody has answered yet. The person is left no notice: nothing was decided against them. A request to join or a proposal is not one: answer it with approveJoinRequest or denyJoinRequest. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'DELETE',
+        'method' => $__help_methods['cancelInvitation'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4547,7 +4549,7 @@ $GLOBALS['__help_commands'] = [
 
     'changeMemberRole' => [
         'description' => 'Gives a member another role. The one they hold and the new one are both strictly below the caller\'s own: an admin neither touches another admin nor makes one. The owner\'s role changes by transferOwnership alone. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['changeMemberRole'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4594,7 +4596,7 @@ $GLOBALS['__help_commands'] = [
 
     'removeMember' => [
         'description' => 'Takes a member whose role is strictly below the caller\'s own out of the project, at once. They are left a notice with the project\'s name, and the reason when one is given. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'DELETE',
+        'method' => $__help_methods['removeMember'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4632,7 +4634,7 @@ $GLOBALS['__help_commands'] = [
 
     'transferOwnership' => [
         'description' => 'Makes a member the project\'s owner and gives the caller, who owned it, another role: one change, both or neither. The new owner already belongs to the project: invite them first. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['transferOwnership'],
         'destructive' => true,
         'parameters' => [
             'user_id' => [
@@ -4694,7 +4696,7 @@ $GLOBALS['__help_commands'] = [
 
     'proposeMember' => [
         'description' => 'Vouches for somebody, for a role at most the caller\'s own: as shipped, any member may. The person is told nothing, and is given nothing, until somebody who manages the members approves the proposal (approveJoinRequest). The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['proposeMember'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4739,7 +4741,7 @@ $GLOBALS['__help_commands'] = [
 
     'approveJoinRequest' => [
         'description' => 'Says yes to a request to join, or to a member\'s proposal, for the role it holds or for another the caller names. A person who asked belongs to the project at once; a person who was proposed is sent an invitation, which they answer themselves. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['approveJoinRequest'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4786,7 +4788,7 @@ $GLOBALS['__help_commands'] = [
 
     'denyJoinRequest' => [
         'description' => 'Says no to a request to join, or to a member\'s proposal, with the reason. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['denyJoinRequest'],
         'parameters' => [
             'user_id' => [
                 'required' => true,
@@ -4822,7 +4824,7 @@ $GLOBALS['__help_commands'] = [
 
     'setJoinPolicy' => [
         'description' => 'Opens the project to requests to join, or closes it. Somebody outside asks by the project\'s id, with requestToJoin or in the admin panel. A project is closed until it is opened. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['setJoinPolicy'],
         'parameters' => [
             'policy' => [
                 'required' => true,
@@ -4860,7 +4862,7 @@ $GLOBALS['__help_commands'] = [
 
     'getProjectRoster' => [
         'description' => 'Who belongs to the project, the highest role first: what every member may read of the others, as shipped. Nothing in it says who waits, which is listMembers\'. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'GET',
+        'method' => $__help_methods['getProjectRoster'],
         'parameters' => [
             'start' => [
                 'required' => false,
@@ -4909,7 +4911,7 @@ $GLOBALS['__help_commands'] = [
 
     'listMyMemberships' => [
         'description' => 'What the caller belongs to: each of their projects with their role in it, how much waits for them, and the projects where somebody waits and they may read who. listProjects says what the projects are. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'GET',
+        'method' => $__help_methods['listMyMemberships'],
         'parameters' => [
             'start' => [
                 'required' => false,
@@ -4950,7 +4952,7 @@ $GLOBALS['__help_commands'] = [
 
     'listMyInvitations' => [
         'description' => 'What waits for the caller: the invitations they may accept or decline, their own requests to join that nobody answered yet, and their notices, which say what others decided about them. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'GET',
+        'method' => $__help_methods['listMyInvitations'],
         'parameters' => [
             'start' => [
                 'required' => false,
@@ -4996,7 +4998,7 @@ $GLOBALS['__help_commands'] = [
 
     'listMyProposals' => [
         'description' => 'The proposals the caller made (proposeMember) that still wait, in the projects they belong to. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'GET',
+        'method' => $__help_methods['listMyProposals'],
         'parameters' => [
             'start' => [
                 'required' => false,
@@ -5033,7 +5035,7 @@ $GLOBALS['__help_commands'] = [
 
     'acceptInvitation' => [
         'description' => 'Accepts an invitation: the caller belongs to the project from then on, with the role it offered. The offer is checked again at that moment. Share a project only with people you trust: whoever can change its pages could act in your name when you open them. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['acceptInvitation'],
         'parameters' => [
             'project' => [
                 'required' => true,
@@ -5064,7 +5066,7 @@ $GLOBALS['__help_commands'] = [
 
     'declineInvitation' => [
         'description' => 'Declines an invitation: it is taken away, and only another invitation brings it back. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['declineInvitation'],
         'destructive' => true,
         'parameters' => [
             'project' => [
@@ -5094,7 +5096,7 @@ $GLOBALS['__help_commands'] = [
 
     'leaveProject' => [
         'description' => 'Takes the caller out of a project they belong to, at once. They come back by an invitation or by a request somebody approves. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'DELETE',
+        'method' => $__help_methods['leaveProject'],
         'destructive' => true,
         'parameters' => [
             'project' => [
@@ -5125,7 +5127,7 @@ $GLOBALS['__help_commands'] = [
 
     'requestToJoin' => [
         'description' => 'Asks to join a project that is open to requests (setJoinPolicy), for the lowest role. Whoever manages its members answers with approveJoinRequest, which may give another role, or denyJoinRequest. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'POST',
+        'method' => $__help_methods['requestToJoin'],
         'parameters' => [
             'project' => [
                 'required' => true,
@@ -5165,7 +5167,7 @@ $GLOBALS['__help_commands'] = [
 
     'withdrawRequest' => [
         'description' => 'Takes back what the caller asked for and nobody answered yet: their own request to join or, with user_id, their proposal of that person. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'DELETE',
+        'method' => $__help_methods['withdrawRequest'],
         'parameters' => [
             'project' => [
                 'required' => true,
@@ -5200,7 +5202,7 @@ $GLOBALS['__help_commands'] = [
 
     'dismissNotice' => [
         'description' => 'Takes away the caller\'s notices about a project: the one named or, with none named, every one. Where they stand in the project never moves. The answer is the installation\'s user interface\'s: the rules, the data and the codes given here are the shipped one\'s (authentication.role_system says what each role grants).',
-        'method' => 'DELETE',
+        'method' => $__help_methods['dismissNotice'],
         'parameters' => [
             'project' => [
                 'required' => true,
@@ -5242,7 +5244,7 @@ $GLOBALS['__help_commands'] = [
 
     'exportProject' => [
         'description' => 'Exports the targeted project as a ZIP. Streams the archive by default; set save=true to store it in the project\'s exports folder and get a download URL instead.',
-        'method' => 'POST',
+        'method' => $__help_methods['exportProject'],
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -5308,7 +5310,7 @@ $GLOBALS['__help_commands'] = [
     
     'importProject' => [
         'description' => 'Imports a project from an uploaded ZIP file',
-        'method' => 'POST',
+        'method' => $__help_methods['importProject'],
         'content_type' => 'multipart/form-data',
         'parameters' => [
             'file' => [
@@ -5393,7 +5395,7 @@ $GLOBALS['__help_commands'] = [
     
     'downloadExport' => [
         'description' => 'Downloads a previously exported project ZIP file',
-        'method' => 'GET',
+        'method' => $__help_methods['downloadExport'],
         'parameters' => [
             'file' => [
                 'required' => true,
@@ -5430,7 +5432,7 @@ $GLOBALS['__help_commands'] = [
     
     'backupProject' => [
         'description' => 'Creates a timestamped backup of a project (internal backup, not for sharing)',
-        'method' => 'POST',
+        'method' => $__help_methods['backupProject'],
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -5487,7 +5489,7 @@ $GLOBALS['__help_commands'] = [
     
     'listBackups' => [
         'description' => 'Lists all available backups for a project',
-        'method' => 'GET',
+        'method' => $__help_methods['listBackups'],
         'parameters' => [
             'name' => [
                 'required' => false,
@@ -5533,7 +5535,7 @@ $GLOBALS['__help_commands'] = [
     
     'restoreBackup' => [
         'description' => 'Restores a project from a backup, overwriting its current state. The pre-restore snapshot is OPT-IN (create_backup) and is NOT taken by default.',
-        'method' => 'POST',
+        'method' => $__help_methods['restoreBackup'],
         'destructive' => true,
         'parameters' => [
             'backup' => [
@@ -5594,7 +5596,7 @@ $GLOBALS['__help_commands'] = [
 
     'deleteBackup' => [
         'description' => 'Deletes a specific backup',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteBackup'],
         'parameters' => [
             'backup' => [
                 'required' => true,
@@ -5635,7 +5637,7 @@ $GLOBALS['__help_commands'] = [
     
     'clearExports' => [
         'description' => 'Clears the exported project ZIP files belonging to the targeted project. Useful to free up disk space after exports have been downloaded.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['clearExports'],
         'parameters' => [
             'confirm' => [
                 'required' => true,
@@ -5679,7 +5681,7 @@ $GLOBALS['__help_commands'] = [
     
     'listJsFunctions' => [
         'description' => 'Lists all available QS.* JavaScript functions that can be used in {{call:...}} syntax for page interactions. Returns core built-in functions from qs.js.',
-        'method' => 'GET',
+        'method' => $__help_methods['listJsFunctions'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listJsFunctions [HTTP 200 operation.success]',
         'success_response' => [
@@ -5735,7 +5737,7 @@ $GLOBALS['__help_commands'] = [
 
     'listDataBindings' => [
         'description' => 'Lists the QuickSite-runtime `data-*` attribute catalog — what each attribute does, what value shape it expects, which attrs it pairs with. Consumed by the in-editor autocomplete in the Add Element wizard so users can discover which data-* attributes the runtime recognises (data-state-*, data-auth-*, data-storage-*, data-consent-*, data-bind, data-error-for, data-qs-complex, …). Single source of truth lives in <secure>/src/functions/qsDataAttributeCatalog.php.',
-        'method' => 'GET',
+        'method' => $__help_methods['listDataBindings'],
         'path_parameters' => ['all' => 'segments'],
         'parameters' => [],
         'url_segments' => [
@@ -5778,7 +5780,7 @@ $GLOBALS['__help_commands'] = [
     
     'listInteractions' => [
         'description' => 'Lists all interactions ({{call:...}} bindings) on a specific element. Returns parsed interactions grouped by event, available events for the element type, and element info.',
-        'method' => 'GET',
+        'method' => $__help_methods['listInteractions'],
         'path_parameters' => ['structType' => 'segments', 'pageName' => 'segments', 'nodeId' => 'segments'],
         'parameters' => [
             'structType' => [
@@ -5858,7 +5860,7 @@ $GLOBALS['__help_commands'] = [
     
     'addInteraction' => [
         'description' => 'Adds an interaction ({{call:...}}) to an element\'s event attribute. Generates the call syntax automatically from function name and params.',
-        'method' => 'POST',
+        'method' => $__help_methods['addInteraction'],
         'parameters' => [
             'structType' => [
                 'required' => true,
@@ -5937,7 +5939,7 @@ $GLOBALS['__help_commands'] = [
     
     'editInteraction' => [
         'description' => 'Edits an existing interaction on an element. Replaces the interaction at the specified index within the event.',
-        'method' => 'PUT',
+        'method' => $__help_methods['editInteraction'],
         'parameters' => [
             'structType' => [
                 'required' => true,
@@ -6029,7 +6031,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteInteraction' => [
         'description' => 'Deletes an interaction from an element. Can delete a specific interaction by index or all interactions on an event.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteInteraction'],
         'parameters' => [
             'structType' => [
                 'required' => true,
@@ -6096,7 +6098,7 @@ $GLOBALS['__help_commands'] = [
 
     'getPageEvents' => [
         'description' => 'Returns the page-level event interactions attached to one page — the document-level onload / onresize / onscroll handlers, as opposed to the element-level events listInteractions reports.',
-        'method' => 'GET',
+        'method' => $__help_methods['getPageEvents'],
         'url_structure' => '/management/p/<projectId>/getPageEvents/{pageName}',
         'parameters' => [
             '{pageName}' => [
@@ -6141,7 +6143,7 @@ $GLOBALS['__help_commands'] = [
 
     'addPageEvent' => [
         'description' => 'Appends a page-level event interaction — a QS.* call fired on the document\'s onload, onresize or onscroll for one page. The element-level counterpart is addInteraction.',
-        'method' => 'POST',
+        'method' => $__help_methods['addPageEvent'],
         'url_structure' => '/management/p/<projectId>/addPageEvent',
         'parameters' => [
             'pageName' => [
@@ -6201,7 +6203,7 @@ $GLOBALS['__help_commands'] = [
 
     'editPageEvent' => [
         'description' => 'Edits an existing page-level event interaction (onload/onresize/onscroll). Replaces the call at the given index, optionally moving it to a different page-level event.',
-        'method' => 'PUT',
+        'method' => $__help_methods['editPageEvent'],
         'parameters' => [
             'pageName' => [
                 'required' => true,
@@ -6279,7 +6281,7 @@ $GLOBALS['__help_commands'] = [
 
     'deletePageEvent' => [
         'description' => 'Removes one page-level event interaction, identified by its page, its event and its index within that event\'s list.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deletePageEvent'],
         'url_structure' => '/management/p/<projectId>/deletePageEvent',
         'parameters' => [
             'pageName' => [
@@ -6326,7 +6328,7 @@ $GLOBALS['__help_commands'] = [
 
     'importStructureTranslations' => [
         'description' => 'Bulk-write translation values for a complex-element subtree (currently: Table) by submitting a CSV-shaped grid in another language. Each value is written to the translation key of its corresponding cell. Cells without a single translation key are skipped. The target structure must exist on the named page and its header width and body row count must match the pasted grid.',
-        'method' => 'POST',
+        'method' => $__help_methods['importStructureTranslations'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -6406,7 +6408,7 @@ $GLOBALS['__help_commands'] = [
 
     'getStateStores' => [
         'description' => 'Reads per-page state-store definitions. A state store is a named, endpoint-bound client view-model that gives interactions memory (pagination, search, filters, infinite scroll, auth state). Returns the store-set for a single route, or every route when "route" is omitted.',
-        'method' => 'GET',
+        'method' => $__help_methods['getStateStores'],
         'parameters' => [
             'route' => [
                 'required' => false,
@@ -6451,7 +6453,7 @@ $GLOBALS['__help_commands'] = [
 
     'setStateStores' => [
         'description' => 'Replaces a page\'s state-store definitions (read-modify-write: the admin panel sends the route\'s FULL store-set). An empty "stores" object clears the route\'s entry. Each store binds ONE endpoint and declares fields with a direction, an init source, and/or a response path.',
-        'method' => 'POST',
+        'method' => $__help_methods['setStateStores'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -6505,7 +6507,7 @@ $GLOBALS['__help_commands'] = [
     
     'listApiEndpoints' => [
         'description' => 'Lists all registered external API endpoints, grouped by API. Can filter by specific API ID.',
-        'method' => 'GET',
+        'method' => $__help_methods['listApiEndpoints'],
         'path_parameters' => ['apiId' => 'segments'],
         'parameters' => [
             'apiId' => [
@@ -6586,7 +6588,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'listOAuthProviders' => [
         'description' => 'Lists the OAuth providers the installation offers, with this project\'s keys for each (the client id and whether a secret is stored, never the secret), the callback addresses each provider\'s console must know, and whether the routes the oauth-button wizard creates already exist. Drives the OAuth providers page and the oauth-button wizard\'s provider picker.',
-        'method' => 'GET',
+        'method' => $__help_methods['listOAuthProviders'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/listOAuthProviders [HTTP 200 operation.success]',
         'success_response' => [
@@ -6631,7 +6633,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setOAuthCredentials' => [
         'description' => 'Sets or clears one of this project\'s two key sets for an OAuth provider the installation offers: "preview" (the sign-in on this installation) or "build" (carried by a build to the deployed site). Writes only the project\'s data/oauth-secrets.json. The answer never contains the secret.',
-        'method' => 'POST',
+        'method' => $__help_methods['setOAuthCredentials'],
         'destructive' => true,
         'parameters' => [
             'provider' => ['required' => true, 'type' => 'string', 'description' => 'The id of a provider the installation offers (listOAuthProviders lists them).', 'example' => 'github'],
@@ -6662,7 +6664,7 @@ $GLOBALS['__help_commands'] = [
 
     'listStorageItems' => [
         'description' => 'List the project storage registry — every declared browser-storage key (localStorage / sessionStorage / cookie) with category, retention, its description in one language, and derived consentRequired — and what QuickSite itself keeps in a visitor\'s browser for the site (builtIn, read-only). Drives /admin/storage + the storageKey picker. The GDPR / cookie-consent data layer.',
-        'method' => 'GET',
+        'method' => $__help_methods['listStorageItems'],
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language each description, and each builtIn entry\'s retention and description, is answered in, as that language\'s pages show it. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
@@ -6690,7 +6692,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'addStorageItem' => [
         'description' => 'Declare a new storage key in the project registry. id is the key name; scope + category required. Cookie scope accepts domain/path/secure/sameSite/setBy. description is each language\'s own word, as a {lang: text} map.',
-        'method' => 'POST',
+        'method' => $__help_methods['addStorageItem'],
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'Storage key name: no whitespace, and never __proto__ (a page\'s consent map would lose it, so it could be neither read under its category nor removed when the category is refused). With scope cookie it is the cookie\'s own name: never holding ;, , or =, and never starting with qs_ or qsp_ (in any letter case, behind __Host- or __Secure- too), the names of QuickSite\'s own cookies.', 'example' => 'cartSession'],
             'scope' => ['required' => true, 'type' => 'string', 'enum' => ['localStorage', 'sessionStorage', 'cookie'], 'description' => 'Where the browser keeps the key: localStorage, sessionStorage or cookie.'],
@@ -6735,7 +6737,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'editStorageItem' => [
         'description' => 'Update (replace-all on the registry fields) and optionally rename a storage item. Pass newId to rename. Read the current entry first if you want a field-level merge. The description is each language\'s own word, and an edit touches only the languages it names.',
-        'method' => 'POST',
+        'method' => $__help_methods['editStorageItem'],
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'Existing key name.'],
             'newId' => ['required' => false, 'type' => 'string', 'description' => 'New key name (rename). The same rule as addStorageItem\'s id: no whitespace, never __proto__, and for a cookie the rule of its name.'],
@@ -6780,7 +6782,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'deleteStorageItem' => [
         'description' => 'Remove a storage item from the project registry.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteStorageItem'],
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The key name of the item to remove (listStorageItems gives them).']
         ],
@@ -6799,7 +6801,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'scanStorageUsage' => [
         'description' => 'Scan the build for storage-key references and reconcile against the declared registry. Triggered, warn-style check (not blocking). Walks structures (data-storage-* attrs + saveToken/store/clearToken chains), api-endpoints auth sources, page-events handler chains, and state-store init. Buckets keys into ok / incomplete (used but undeclared) / dangling_read (read but never written) / orphan (declared but unreferenced).',
-        'method' => 'GET',
+        'method' => $__help_methods['scanStorageUsage'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/scanStorageUsage [HTTP 200 success]',
         'success_response' => [
@@ -6813,7 +6815,7 @@ $GLOBALS['__help_commands'] = [
 
     'generateConsentLayer' => [
         'description' => 'Generate (or re-generate) the consent banner + popup structures from the registry and enable the consent layer (data/consent.json enabled=true). Writes templates/model/json/consent-banner.json + consent-popup.json — one popup row per category a visitor can choose, a category with no declared key marked hidden; on a page a row shows exactly while its category has a declared key, so a category declared later brings its row with it — and seeds the textKeys\' words in every language the site\'s pages read, only where a key has no text, so an edited text is never replaced (the words come from <secure>/src/translations/<lang>.json; a language with no file there takes English\'s). The banner links to the cookie-policy route recorded in consent.json (owned by generateCookiePolicy). Then the cookie page, when it exists and holds its generated blocks, has them written again as generateCookiePolicy writes them (never a rebuild), so its consent parts - the way back to the preferences, the consent record\'s row - are on it with the layer; a page at that route that holds none of its blocks is left as it is. The structures render globally like menu/footer and are styleable/editable in the visual editor.',
-        'method' => 'POST',
+        'method' => $__help_methods['generateConsentLayer'],
         'destructive' => true,
         'parameters' => [
             'askAgain' => [
@@ -6851,7 +6853,7 @@ $GLOBALS['__help_commands'] = [
 
     'generateCookiePolicy' => [
         'description' => 'Write the cookie page\'s blocks at an author-chosen route: a deterministic table built from the storage registry (one row per declared key) and from what QuickSite itself keeps in a visitor\'s browser for the site (listStorageItems\' builtIn), with the page\'s title and intro, the way back to the cookie preferences, the line that stands for an empty table, the note on a name\'s prefix and the sign-in providers\' privacy links. Each block is one node the generator marks as its own (a generatedBy key on the node, which nothing draws): on a page that exists, only the blocks change, and every other node on it is the author\'s and stays. Seeds the words the blocks show in every language the pages read, only where a key has no text, so an edited text is never replaced (the words come from <secure>/src/translations/<lang>.json; a language with no file there takes English\'s): the keys the blocks name, the page\'s title (page.titles.<route>) from the policy\'s own title word, and a key\'s retention when it is a preset or a duration (consent.policy.retention_<value>: a preset\'s word, or the duration\'s unit counted in each language, such as 13 months); no word the page does not show. A retention held as any other text is shown as written. Records the route in data/consent.json with what was written, so getConsentStatus can say when the page no longer matches the settings, and points the banner\'s link at the route, adding the link to a banner generated before the page (its link node alone: the rest of the banner, an author\'s edits included, stays). Per-item descriptions are not seeded here: they live in translate/ under storage.desc.<id>, authored via the storage registry and resolved live.',
-        'method' => 'POST',
+        'method' => $__help_methods['generateCookiePolicy'],
         'parameters' => [
             'route' => [
                 'required' => true,
@@ -6915,7 +6917,7 @@ $GLOBALS['__help_commands'] = [
 
     'getConsentStatus' => [
         'description' => 'Current consent-layer state for the project in the URL marker: whether it is enabled, whether the banner/popup structures are generated, the recorded cookie-policy route, whether that route still exists, whether the cookie page no longer matches the settings, whether it holds anything of the author\'s beside its blocks, whether the site asks its visitors anything, and the author\'s answer for a site with only essential keys. Read-only; drives the /admin/storage consent layer dialog and its cookie page section (Generate, Update, Delete, and the line saying the page no longer matches the settings).',
-        'method' => 'GET',
+        'method' => $__help_methods['getConsentStatus'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getConsentStatus [HTTP 200 success]',
         'success_response' => [
@@ -6929,7 +6931,7 @@ $GLOBALS['__help_commands'] = [
 
     'deleteCookiePolicy' => [
         'description' => 'Delete the generated cookie page (the route recorded in consent.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way, and the banner\'s link to it taken away (its link node alone: the rest of the banner stays). No body — the route is read from consent.json so an unrelated route can not be deleted by accident.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteCookiePolicy'],
         'parameters' => [],
         'example_delete' => 'DELETE /management/p/<projectId>/deleteCookiePolicy [HTTP 200 success]',
         'success_response' => [
@@ -6946,7 +6948,7 @@ $GLOBALS['__help_commands'] = [
 
     'getPrivacyStatus' => [
         'description' => 'Full privacy-helper state for /admin/privacy: the privacy registry (collected data, each outside server\'s declaration, the page\'s settings - who runs the site, what the servers keep, the supervisory authority, cookieSection - and privacyRoute) joined with a live scan of the API registry (data/api-endpoints.json) for outbound data atoms — (endpoint, field) pairs from declared parameters + requestSchema.properties (response schemas ignored) — plus every outside server the site names, once each (the API registry\'s base addresses, what its pages, stylesheet and head load from or link to: listSiteSources, and the notice link\'s server), coverage (unmapped atoms, body-bearing endpoints with no request schema, outside servers not declared), the cookie-page cross-link signal, the supervisory authorities an author picks from, the classic logs sentences as the page would write them, whether the generated page still matches the settings, and whether it holds anything of the author\'s beside its blocks. Read-only; the scan never guesses undeclared fields.',
-        'method' => 'GET',
+        'method' => $__help_methods['getPrivacyStatus'],
         'parameters' => [
             'lang' => ['required' => false, 'type' => 'string', 'description' => 'The language the collected data\'s label and purpose, the authorities\' countries, names, addresses and notes, and the classic logs sentences are answered in, as that language\'s pages show them. Left out, the project\'s default language.', 'validation' => 'One of the project\'s languages (getLangList returns them)', 'example' => 'fr']
         ],
@@ -6985,7 +6987,7 @@ $GLOBALS['__help_commands'] = [
 
     'listSiteSources' => [
         'description' => 'Every source of the site: each address a visitor\'s browser may ask a server for because of the site (a picture, a video or a sound, a frame, a stylesheet, a font, where a link or a form leads), listed where a page draws it, as internal or outside, with when it is asked for. Read from the site as it is written, at each call: each page\'s structure, the menu, the footer and the consent layer\'s two parts, a placed component followed as a page draws it (so an address a page hands a component is the address listed, and a component placed nowhere is no source of the site), then the stylesheet (each url() and @import) and the head (the stylesheet\'s link, the icon, each link-preview picture). Nothing is stored, so an address edited later leaves no stale answer. A repeated template is read once. A row-bound address is dynamic, and its destination may be unknown. THE RULE: an address is outside when it is absolute (http://, https:// or //) and its server is not one of the site\'s own (a server declared site with setPrivacyHost); a relative address, and one starting with a single /, never is.',
-        'method' => 'GET',
+        'method' => $__help_methods['listSiteSources'],
         'url_structure' => '/management/p/<projectId>/listSiteSources?struct={struct?}',
         'parameters' => [
             'struct' => ['required' => false, 'type' => 'string', 'description' => 'One structure alone, named as the visual editor names it: page-<route>, menu, footer, consent-banner, consent-popup, stylesheet, head; or component-<name>, a component\'s own file as it stands (its slots unfilled). Left out, the whole site.', 'example' => 'menu']
@@ -7012,7 +7014,7 @@ $GLOBALS['__help_commands'] = [
 
     'setCollectedDatum' => [
         'description' => 'Create or update a "data collected" entry in data/privacy.json. The id is a stable slug (atoms map to it); label + purpose are prose stored in translate/ under privacy.collected.<id>.label / .purpose, each language keeping its own: a call writes one language\'s words and leaves every other language\'s as they are. Editing label/purpose is live (no regenerate).',
-        'method' => 'POST',
+        'method' => $__help_methods['setCollectedDatum'],
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'Stable slug: letters, numbers, hyphens, underscores.'],
             'label' => ['required' => true, 'type' => 'string', 'description' => 'Display name in lang, e.g. "Email address".'],
@@ -7042,7 +7044,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'deleteCollectedDatum' => [
         'description' => 'Remove a "data collected" entry. Nulls any atom mappings that pointed at it and clears its label/purpose keys from translate/.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteCollectedDatum'],
         'parameters' => [
             'id' => ['required' => true, 'type' => 'string', 'description' => 'The id of the collected datum to remove (getPrivacyStatus gives them).']
         ],
@@ -7061,7 +7063,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyMapping' => [
         'description' => 'Map a scanned atom (endpoint, field) to a collected datum, or unset it. The atom comes from the API request-schema scan (getPrivacyStatus); the datum must already exist (setCollectedDatum). The recipient (your server vs a third party) is derived from the endpoint host classification, never stored on the mapping.',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyMapping'],
         'parameters' => [
             'endpoint' => ['required' => true, 'type' => 'string', 'description' => 'Atom endpoint key, "apiId/endpointId".'],
             'field' => ['required' => true, 'type' => 'string', 'description' => 'Field name sent by that endpoint.'],
@@ -7084,7 +7086,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyHost' => [
         'description' => 'Declare a server the site names, once: a server you operate ("self"), a third party, or the site itself under another of its names ("site"). One declaration covers every address on that server: an API\'s base address, what a page loads from it, a link to it. A third party carries an optional name (a word of the site, each language its own) and privacy-policy URL, both shown wherever the privacy page names it; a server you operate may keep its logs for its own time (retention), else as long as the site\'s. The declaration is the author\'s (QuickSite cannot derive it). Reduces the unclassified-hosts coverage count.',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyHost'],
         'parameters' => [
             'host' => ['required' => true, 'type' => 'string', 'description' => 'The server: its name (from getPrivacyStatus.hosts), or any address on it, whose server is taken.', 'validation' => 'A server\'s name (letters, digits, dots and hyphens, an optional port) or an absolute address (http://, https:// or //); kept in lower case', 'example' => 'hooks.x.com'],
             'kind' => ['required' => true, 'type' => 'string', 'enum' => ['site', 'self', 'third-party', 'none'], 'description' => 'Who runs this server: self for a server you operate, third-party for anyone else, site for the site itself reached under this name (an address on it is then internal, as a relative one is). none, or a JSON null, forgets the declaration.'],
@@ -7115,7 +7117,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyOperator' => [
         'description' => 'Say who runs the site, for the privacy page: its section Who runs this site (the name, whether a person or an organisation runs it, the contact, the link to the site\'s notice) and the contact its section Your rights gives. Each field is optional, and at least one is given: a field given replaces what is held, and an empty text clears it (noticeLabel has its own rule). Nothing is written into a page: the privacy page shows it once generated again.',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyOperator'],
         'parameters' => [
             'name' => ['required' => false, 'type' => 'string', 'description' => 'The person or the organisation running the site, as the page shows it in every language. With none, the page has no section Who runs this site (a contact still shows under Your rights).', 'validation' => 'One line, no control character, at most 200 characters; an empty text clears it', 'example' => 'Example Studio'],
             'kind' => ['required' => false, 'type' => 'string', 'enum' => ['natural', 'legal'], 'description' => 'natural for a person, legal for an organisation (a company, an association): the page says which after the name. A JSON null, or an empty text, says neither.'],
@@ -7145,7 +7147,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyLogs' => [
         'description' => 'Choose what the privacy page says the site\'s servers keep: QuickSite\'s classic sentences, the author\'s own text, or nothing. There is no default: until the author chooses, the page has no section What our servers keep. Nothing is written into a page: the privacy page shows it once generated again.',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyLogs'],
         'parameters' => [
             'mode' => ['required' => true, 'type' => 'string', 'enum' => ['classic', 'custom', 'none'], 'description' => 'classic: the classic sentences. Like any web server, the site\'s keep technical access logs, with the visitor\'s IP address, for retention; they cover the servers declared self (setPrivacyHost) that the pages load from, each with its own retention when it has one; the logs are kept only to keep the site secure and working (the site\'s legitimate interest) and shared with no one. The sentences state those things for the author: a site on a hosting company\'s server, whose logs that company keeps, writes its own text instead. Each sentence is a word of the site the author may reword. custom: the author\'s own text (text). none: no section.', 'example' => 'classic'],
             'retention' => ['required' => 'conditional', 'type' => 'string', 'description' => 'With classic, and needed by it: how long the logs are kept. Ignored with another mode.', 'validation' => 'A duration: a whole number from 1 to 9999 followed by a unit, d (days), w (weeks), mo (months) or y (years)', 'example' => '30d'],
@@ -7174,7 +7176,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyAuthority' => [
         'description' => 'Choose the supervisory authority the privacy page names as the one a visitor can complain to, from the list QuickSite ships and the operator extends, or none. No authority is chosen until the author chooses one: no entry is a default. Nothing is written into a page: the privacy page names it once generated again.',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyAuthority'],
         'parameters' => [
             'authority' => ['required' => true, 'type' => 'string', 'description' => 'An id of the list (getPrivacyStatus\'s authorities gives them; a shipped entry\'s id is its country\'s two-letter code in lower case), or "none" (a JSON null or an empty text alike) for no authority.', 'example' => 'be']
         ],
@@ -7204,7 +7206,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'generatePrivacyPolicy' => [
         'description' => 'Write the privacy page\'s blocks at an author-chosen route, deterministically from the privacy registry\'s settings, the site\'s sources (listSiteSources), the API scan and what the site keeps in the browser. Each block is one node the generator marks as its own (a generatedBy key on the node, which nothing draws), written only when it has something to say: the title and the intro; who runs the site (setPrivacyOperator); what the servers keep (setPrivacyLogs); the data collected; the data shared with third parties; the third-party sign-in; what the site keeps in the browser; content loaded from other sites before any click; links to other sites; the visitor\'s rights, with the chosen supervisory authority (setPrivacyAuthority). On a page that exists, only the blocks change, and every other node on it is the author\'s and stays. Records the route in data/privacy.json with what was written, so getPrivacyStatus can say when the page no longer matches the settings. Seeds the words the blocks show in every language the pages read, only where a key has no text, so an edited text is never replaced: the keys the blocks name (their words from <secure>/src/translations/<lang>.json; a language with no file there takes English\'s), the page\'s title (page.titles.<route>) from the policy\'s own title word, and the words a value of the page makes (a duration, a count, a third party\'s name, the notice link\'s words, the chosen authority\'s name, phrase and address); no word the page does not show. The labels and purposes of collected data are the author\'s, and are not seeded. It never refuses for an outside server nobody declared: the page does not mention it, and undeclaredHosts names it.',
-        'method' => 'POST',
+        'method' => $__help_methods['generatePrivacyPolicy'],
         'parameters' => [
             'route' => ['required' => true, 'type' => 'string', 'description' => 'Route to host the page (1-5 lowercase literal segments). A route that does not exist is created, its missing parents with it. On a route that exists, a page that holds this page\'s blocks is written again with no confirmation; a page that holds none of them (an empty page included), and a rebuild, need overwrite, else the command answers 409.', 'example' => 'privacy'],
             'overwrite' => ['required' => false, 'type' => 'boolean', 'description' => 'Accept that the page at a route that exists changes: needed when it holds none of this page\'s blocks yet (they are added to it; an empty page is written whole), and with rebuild. Without it the command refuses rather than touch the page, so the caller can re-send with overwrite:true once it knows.', 'example' => 'true', 'default' => false],
@@ -7246,7 +7248,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'deletePrivacyPolicy' => [
         'description' => 'Delete the generated privacy-policy page (the route recorded in data/privacy.json): its blocks are taken out, and the route and its page go when nothing of the author\'s is left on it; a page holding the author\'s own parts beside the blocks (a page the blocks were added to) keeps them, and its route. The recorded route is cleared either way. No body — the route is read from privacy.json so an unrelated route cannot be deleted by accident. Parent routes stay.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deletePrivacyPolicy'],
         'parameters' => [],
         'example_delete' => 'DELETE /management/p/<projectId>/deletePrivacyPolicy [HTTP 200 success]',
         'success_response' => ['status' => 200, 'code' => 'success', 'data' => ['translationsRemoved' => [], 'route' => '/privacy', 'routeDeleted' => true, 'pageKept' => false]],
@@ -7256,7 +7258,7 @@ $GLOBALS['__help_commands'] = [
     ],
     'setPrivacyCookieSection' => [
         'description' => 'Set whether the generated privacy page has its section What this site keeps in your browser: "auto" (written when the site keeps something in a visitor\'s browser, with a link to the cookie page when it exists) or "omit" (left out, for a site that says it elsewhere).',
-        'method' => 'POST',
+        'method' => $__help_methods['setPrivacyCookieSection'],
         'parameters' => [
             'cookieSection' => ['required' => true, 'type' => 'string', 'enum' => ['auto', 'omit'], 'description' => 'auto writes the section when the site keeps something in the browser (the storage registry\'s keys, or what QuickSite itself keeps: listStorageItems\' builtIn); omit leaves it out.']
         ],
@@ -7271,7 +7273,7 @@ $GLOBALS['__help_commands'] = [
 
     'getApiEndpoint' => [
         'description' => 'Gets a single endpoint by ID, including the parent API\'s auth configuration.',
-        'method' => 'GET',
+        'method' => $__help_methods['getApiEndpoint'],
         'path_parameters' => ['apiId' => 'segments', 'endpointId' => 'segments'],
         'parameters' => [
             'endpointId' => [
@@ -7341,7 +7343,7 @@ $GLOBALS['__help_commands'] = [
     
     'addApi' => [
         'description' => 'Creates a new API group for organizing external endpoints. Endpoints are added via editApi.',
-        'method' => 'POST',
+        'method' => $__help_methods['addApi'],
         'parameters' => [
             'apiId' => [
                 'required' => true,
@@ -7406,7 +7408,7 @@ $GLOBALS['__help_commands'] = [
     
     'editApi' => [
         'description' => 'Modifies an existing API group or manages its endpoints. Can update API properties, add/edit/delete individual endpoints, or replace all endpoints.',
-        'method' => 'POST',
+        'method' => $__help_methods['editApi'],
         'parameters' => [
             'apiId' => [
                 'required' => true,
@@ -7509,7 +7511,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteApi' => [
         'description' => 'Deletes an API group and all its endpoints. This action cannot be undone.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteApi'],
         'path_parameters' => ['apiId' => 'segments'],
         'parameters' => [
             'apiId' => [
@@ -7548,7 +7550,7 @@ $GLOBALS['__help_commands'] = [
     
     'setApiKey' => [
         'description' => 'Saves or removes one of the two keys this project holds for one of its APIs: "preview" (sent by the project\'s pages on this installation) or "build" (carried by a build to the deployed site). A key is saved for the server of the API\'s address and is sent to no other. Writes only the project\'s data/api-keys.json. No answer contains a key: one saved cannot be read back.',
-        'method' => 'POST',
+        'method' => $__help_methods['setApiKey'],
         'destructive' => true,
         'parameters' => [
             'apiId' => ['required' => true, 'type' => 'string', 'description' => 'An API of the project\'s registry whose calls carry an API key: its own authentication is one, or an endpoint\'s is (listApiEndpoints says so in keys.needed).', 'example' => 'catalogue'],
@@ -7580,7 +7582,7 @@ $GLOBALS['__help_commands'] = [
 
     'testApiEndpoint' => [
         'description' => 'Makes a real HTTP request to a registered external API endpoint for testing. Only registered endpoints can be tested - no arbitrary URLs allowed.',
-        'method' => 'POST',
+        'method' => $__help_methods['testApiEndpoint'],
         'parameters' => [
             'endpointId' => [
                 'required' => true,
@@ -7704,7 +7706,7 @@ $GLOBALS['__help_commands'] = [
     
     'listSnippets' => [
         'description' => 'Lists all available snippets (core + project). Returns snippets organized by category with metadata for display in the Visual Editor.',
-        'method' => 'GET',
+        'method' => $__help_methods['listSnippets'],
         'parameters' => [
             'project' => ['required' => false, 'type' => 'string', 'description' => 'Optional echo of the project in the URL marker. See project.mismatch.']
         ],
@@ -7789,7 +7791,7 @@ $GLOBALS['__help_commands'] = [
     
     'getSnippet' => [
         'description' => 'Gets a single snippet by ID with its structure, translations, the classes and ids it uses, and the CSS it saved. Used for preview and insertion.',
-        'method' => 'GET',
+        'method' => $__help_methods['getSnippet'],
         'parameters' => [
             'id' => [
                 'required' => true,
@@ -7850,7 +7852,7 @@ $GLOBALS['__help_commands'] = [
     
     'createSnippet' => [
         'description' => 'Creates a new user snippet in the project snippets folder. Used by "Save as Snippet" feature.',
-        'method' => 'POST',
+        'method' => $__help_methods['createSnippet'],
         'parameters' => [
             'id' => [
                 'required' => true,
@@ -7932,7 +7934,7 @@ $GLOBALS['__help_commands'] = [
     
     'deleteSnippet' => [
         'description' => 'Deletes a user snippet from the project. Core snippets cannot be deleted.',
-        'method' => 'DELETE',
+        'method' => $__help_methods['deleteSnippet'],
         'parameters' => [
             'id' => [
                 'required' => true,
@@ -7965,7 +7967,7 @@ $GLOBALS['__help_commands'] = [
     
     'duplicateSnippet' => [
         'description' => 'Duplicates a snippet (a core one, to make it editable) into the project snippets folder, under a new ID, in the category of the one it copies ("other" when that is none of QuickSite\'s).',
-        'method' => 'POST',
+        'method' => $__help_methods['duplicateSnippet'],
         'parameters' => [
             'id' => [
                 'required' => true,
@@ -8020,7 +8022,7 @@ $GLOBALS['__help_commands'] = [
     
     'insertSnippet' => [
         'description' => 'Inserts a snippet into a page or component structure. Generates unique textKeys for all nodes and merges translations into project files.',
-        'method' => 'POST',
+        'method' => $__help_methods['insertSnippet'],
         'parameters' => [
             'snippetId' => [
                 'required' => true,
@@ -8099,7 +8101,7 @@ $GLOBALS['__help_commands'] = [
 
     'injectSnippetCss' => [
         'description' => 'Injects a snippet\'s saved CSS into the stylesheet of the project in the URL marker. Two modes: "missing" adds only rules for selectors not found in the current stylesheet; "replace" removes existing matching rules and re-adds the snippet\'s full CSS block.',
-        'method' => 'POST',
+        'method' => $__help_methods['injectSnippetCss'],
         'parameters' => [
             'id' => [
                 'required' => true,
@@ -8151,7 +8153,7 @@ $GLOBALS['__help_commands'] = [
 
     'getIframeSandbox' => [
         'description' => 'Read the INSTALL-WIDE embed sandbox policy that governs every project\'s <iframe> elements. Returns the allowlisted hosts with the sandbox tokens each is granted, the default policy applied to unlisted hosts, and the tokens that are always allowed or never allowed.',
-        'method' => 'GET',
+        'method' => $__help_methods['getIframeSandbox'],
         'parameters' => [],
         'example_get' => 'GET /management/p/<projectId>/getIframeSandbox [HTTP 200 operation.success]',
         'success_response' => [
@@ -8198,7 +8200,7 @@ function __help_command_surface(): array {
         $routesPath = __DIR__ . '/../routes.php';
         $routed = file_exists($routesPath) ? require $routesPath : [];
     }
-    $routed = is_array($routed) ? array_values(array_unique($routed)) : [];
+    $routed = is_array($routed) ? array_keys($routed) : [];
 
     // loadCategoriesConfig() is the shared reader; it is
     // what the access check itself resolves a command through, so this

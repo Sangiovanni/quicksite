@@ -88,6 +88,26 @@ if ($__qsDoor !== null) {
 // read for it. Which commands they may run is asked of it too, below.
 qs_user_boot('api', QS_FATAL_SHAPE_ENVELOPE);
 
+/**
+ * Answer 405, with Allow, when the request's method is not the one its command takes
+ * ($method, its value in management/routes.php). HEAD goes where GET does. Asked as soon
+ * as the command is known, and before anything about the project: a refusal counts no
+ * change, takes no lock, and leaves no line in a project's history.
+ */
+function qs_require_command_method(string $method): void
+{
+    $sent = $_SERVER['REQUEST_METHOD'];
+    if ($sent === $method || ($sent === 'HEAD' && $method === 'GET')) {
+        return;
+    }
+
+    $allow = $method === 'GET' ? 'GET, HEAD' : $method;
+    header('Allow: ' . $allow);
+    ApiResponse::create(405, 'request.method_not_allowed')
+        ->withMessage('This method is not allowed: use ' . $allow . '.')
+        ->send();
+}
+
 // ============================================================================
 // Public Routes (no authentication required)
 // ============================================================================
@@ -111,6 +131,9 @@ foreach ($segments as $i => $seg) {
 }
 
 if ($earlyCommand && in_array($earlyCommand, $PUBLIC_COMMANDS, true)) {
+    // The method first: anybody may ask, and what they send is not read for a request that is refused.
+    $publicRoutes = require SECURE_FOLDER_PATH . '/management/routes.php';
+    qs_require_command_method($publicRoutes[$earlyCommand]);
     // Set up TrimParametersManagement so the command can read URL segments
     require_once SECURE_FOLDER_PATH . '/src/classes/TrimParametersManagement.php';
     $trimParametersManagement = new TrimParametersManagement();
@@ -124,7 +147,7 @@ if ($earlyCommand && in_array($earlyCommand, $PUBLIC_COMMANDS, true)) {
 // ============================================================================
 // Refused here, whatever the user interface checks: an implementation that
 // recognizes people by a cookie alone would otherwise run what any page makes
-// their browser send. Whatever the method, since a command answers any. One
+// their browser send. Whatever its method, which is looked at later. One
 // whose Origin the CORS settings allow goes on, and `help`, answered above,
 // never comes here. Only a browser says where a request comes from: a script,
 // another server and an address typed by hand pass (qs_request_cross_site()).
@@ -213,8 +236,9 @@ if(!defined('ROUTES_MANAGEMENT')){
 require_once SECURE_FOLDER_PATH . '/src/classes/TrimParametersManagement.php';
 $trimParametersManagement = new TrimParametersManagement();
 
-if(in_array($trimParametersManagement->command(), ROUTES_MANAGEMENT)){
+if(isset(ROUTES_MANAGEMENT[$trimParametersManagement->command()])){
     $command = $trimParametersManagement->command();
+    qs_require_command_method(ROUTES_MANAGEMENT[$command]);
 } else {
     // An unknown command is NOT answered with the routable command list: that
     // would hand the full catalogue to any authenticated caller. `help` describes

@@ -1011,7 +1011,7 @@ function makeInternalApiCall(string $endpoint): array {
         define('ROUTES_MANAGEMENT', require ROUTES_MANAGEMENT_PATH);
     }
     
-    if (!in_array($command, ROUTES_MANAGEMENT)) {
+    if (!isset(ROUTES_MANAGEMENT[$command])) {
         return ['success' => false, 'error' => __admin('answers.api.commandNotFound', ['command' => $command])];
     }
     

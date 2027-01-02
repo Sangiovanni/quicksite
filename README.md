@@ -651,6 +651,9 @@ On nginx the routes are the setup script's (item
 your browser that each of them answers before it shows the first-run or sign-in
 page.
 
+A `cors.php` copied from an older example lists `POST` alone in `allowed_methods`: add `PUT`, `PATCH`
+and `DELETE`, or a page of a site you allow cannot run the commands that take them.
+
 The account files are **not** created then, because they have no subject yet:
 
 - `secure/data/user-examples/` — the setup key and the accounts, written by the shipped implementation of the user interface when the first-run page opens and when you create your first account (the sessions follow, one per sign-in, who belongs to each project, from the first project on, and the people each account works with), so no credential ever ships in the repository.

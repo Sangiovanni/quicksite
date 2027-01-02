@@ -29,7 +29,8 @@
 return [
     'enabled' => true,
     'allowed_origins' => [],
-    'allowed_methods' => ['POST', 'OPTIONS'],
+    // The methods a page of an allowed origin may send: those the commands take, and OPTIONS. It counts for the origins named above alone.
+    'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     'allowed_headers' => ['Content-Type', 'Authorization', 'Accept-Language'],
     // The headers of an answer that a page of an allowed origin may read, besides those every browser lets it read.
     'expose_headers' => [],
