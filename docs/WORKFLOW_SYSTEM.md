@@ -126,7 +126,7 @@ without it is refused with `400`:
 | Action | Method | Purpose |
 |----------|--------|---------|
 | `ai-spec-raw/<id>` | GET | Load the spec definition itself (parameter schema, metadata) |
-| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`), those the workflow does not allow and those whose `params` is no object left out and listed in `refused`, each with its reason. `resumed: true` says the run was stopped and is taken up again. A parameter the workflow's form would refuse answers `400`: `error`, a sentence naming each field at fault, and `errors`, a list of `{field, code, message}` (*How a run's parameters are checked*). `params` that is no object answers `400` too: read as none, it would plan the run on its defaults |
+| `workflow-generate-steps` | POST | A workflow's phases, each with its steps resolved: the whole run (the plan), or one phase when the run reaches it — an AI phase's prompt (`prompt: true`), an AI answer's commands read back with what they delete or change (`answer`), those the workflow does not allow and those whose `params` is no object left out and listed in `refused`, each with its reason. `resumed: true` says the run was stopped and is taken up again. A parameter the workflow's form would refuse answers `400`: `error`, a sentence naming each field at fault, and `errors`, a list of `{field, code, message}` (*How a run's parameters are checked*). `params` that is no object answers `400` too: read as none, it would plan the run on its defaults. The plan's `leftOut` lists each sub-workflow the run does not follow, `{workflowId, title, by, reason}` (*Sub-Workflows*), and is empty when there is none. When a reading the run needs is refused, the answer is `409` with no plan and no phase: `error`, a sentence naming the workflow and each reading with what it asked and why it was refused, and `refusedReadings`, a list of `{reading, command, asked, status, code, message}` (*`dataRequirements`*) |
 
 Resolved commands are **not** executed through a batch endpoint. The client runs
 them one at a time against the Management API at
@@ -190,7 +190,7 @@ Workflows can reference other workflows via `preWorkflows` and `postWorkflows`:
 ]
 ```
 
-Every workflow runs in phases: each pre-workflow, then the workflow itself, then each post-workflow, in order — manual and AI workflows alike, and any of them may be an AI workflow. A sub-workflow's condition is decided when the run is planned, and again each time the run reaches a phase; a phase is resolved when the run reaches it, its own data requirements fetched against the project as the earlier phases left it, so it sees what they changed. Each phase has a key — the entries that lead to it and, for a repeated entry, its item — and the run asks for a phase by its key: when a condition or a `forEach` that reads the project's data now plans another phase in its place, the run stops there with *The run's plan changed: start the run again*. If a request for the next phase fails in the Visual Editor, the rest is kept for another attempt from that phase. An AI phase builds its prompt when it is reached: an AI workflow's pre-workflows run before its prompt is built, its post-workflows after its commands. A sub-workflow takes the parameters its parent passes it and its own defaults for the rest. An entry with `forEach` runs its sub-workflow once per item, read like a step's `forEach` and `filter`, whenever the condition is, `{{$value}}` in its `params`. An AI sub-workflow whose entry says `"request": "parent"` takes its parent's *Your prompt* instead of a field of its own; each review before it shows that request, editable for the phases still to run. A sub-workflow's own pre- and post-workflows are phases of their own; a cycle is left out where it closes. Between two phases the runner pauses for a review unless *Run without stopping* is on, and what a phase deletes or changes is confirmed before it runs ([ADMIN_PANEL.md §8.12](ADMIN_PANEL.md), *A run, phase by phase*).
+Every workflow runs in phases: each pre-workflow, then the workflow itself, then each post-workflow, in order — manual and AI workflows alike, and any of them may be an AI workflow. A sub-workflow's condition is decided when the run is planned, and again each time the run reaches a phase; a phase is resolved when the run reaches it, its own data requirements fetched against the project as the earlier phases left it, so it sees what they changed. Each phase has a key — the entries that lead to it and, for a repeated entry, its item — and the run asks for a phase by its key: when a condition or a `forEach` that reads the project's data now plans another phase in its place, the run stops there with *The run's plan changed: start the run again*. If a request for the next phase fails in the Visual Editor, the rest is kept for another attempt from that phase. An AI phase builds its prompt when it is reached: an AI workflow's pre-workflows run before its prompt is built, its post-workflows after its commands. A sub-workflow takes the parameters its parent passes it and its own defaults for the rest. An entry with `forEach` runs its sub-workflow once per item, read like a step's `forEach` and `filter`, whenever the condition is, `{{$value}}` in its `params`. An AI sub-workflow whose entry says `"request": "parent"` takes its parent's *Your prompt* instead of a field of its own; each review before it shows that request, editable for the phases still to run. A sub-workflow's own pre- and post-workflows are phases of their own, five levels deep at most, the run's own workflow being the first. **What a run does not follow is said:** a sub-workflow already on the way to itself (`cycle`), one nested deeper (`tooDeep`) and one that no file of `core/` holds or that cannot be read (`missing`) are left out, the rest of the run goes on, and the plan names each in `leftOut`, with the workflow that calls it (`by`). One whose condition does not hold, or whose `forEach` has no item, is not left out: it was not to run. Between two phases the runner pauses for a review unless *Run without stopping* is on, and what a phase deletes or changes is confirmed before it runs ([ADMIN_PANEL.md §8.12](ADMIN_PANEL.md), *A run, phase by phase*).
 
 ---
 
@@ -323,7 +323,8 @@ up:
 |---|---|
 | The JSON does not parse, or has no `id` | The workflow never appears in the list at all. |
 | The shape is wrong — no `category`, a parameter with no `type`, neither `steps` nor `promptTemplate` | The card appears, and running it answers with the validation error list. |
-| A `dataRequirements` command name is misspelt, or your role cannot run it | The run fails on that data requirement. |
+| A `dataRequirements` command name is misspelt, your role cannot run it, or it refuses (what it reads is not there, say) | No plan: the panel names the reading and the command's reason, and nothing runs. `mayBeMissing` lets what is not there yet pass (*`dataRequirements`*). For an AI workflow, a command beyond your role is told with the plan, and any other refusal when the run reaches its prompt. |
+| A sub-workflow's `id` names no workflow, or the files call each other in a circle | The run goes on without it, and the panel says which workflow was left out, and why. |
 | A template references data no `dataRequirements` entry fetched | The placeholder renders empty. |
 | A partial name is misspelt | `{{> yourtypo}}` appears verbatim in the rendered prompt, and a line goes to the server's PHP error log. |
 | A step calls a command your role lacks | That step is refused when it executes; earlier steps have already run. |
@@ -714,7 +715,7 @@ The form checks each field as it is filled, and the server checks the run's para
 4. A field that shows and reads its list from the project's data (`optionsFrom`) holds what that list offers, narrowed by `filterFrom` and `excludeFrom` as the form narrows it. What the project holds now, the field's own `default`, is a choice too, listed or not. This is asked as a run starts, for its plan and its first phase: a later phase and a run taken up again read a project the run has changed, and the commands read it as it is.
 5. A field that shows keeps to `required` and to its `validation`. A text that holds two opening braces side by side is refused: the run would read it as a placeholder of the file. A field that does not show keeps the value it was sent, and such a text there is emptied.
 
-A visibility condition is read by the browser as JavaScript and by the server through a small reader of what the *Condition Syntax* table lists. A condition neither can read shows its field, which is then checked: write only what the table lists.
+A visibility condition is read by the browser as JavaScript and by the server through a small reader of what the *Condition Syntax* table lists, its parts joined by the reader of every other condition. A condition neither can read shows its field, which is then checked: write only what the table lists.
 
 **Default values from data**: `default` accepts either a literal value or a template string referencing fetched `dataRequirements`. For example:
 
@@ -787,11 +788,17 @@ System data fetched before execution via `CommandRunner`:
     "extract": "data.flat_routes",        // optional: extract nested path from response
     "params": {},                         // optional: command params
     "urlParams": ["addRoute"],            // optional: URL params (for help command)
-    "condition": "multilingual === true"  // optional: skip if condition is false
+    "condition": "multilingual === true", // optional: skip if condition is false
+    "mayBeMissing": true                  // optional: what it reads may not exist yet
 }
 ```
 
 The `extract` field navigates into the API response. Without it, the full `response.data` is stored.
+
+**A reading that is refused stops the run.** Nothing is planned and no prompt is written from data that could not be read: what is refused would read as what is not there, and a run would add a page again, or leave what it came to delete. It holds for each reading of a phase whose `condition` holds. The person reads the reading's `id`, what it asked and the command's reason, in the words that command gives them: *switchNow (getStructure/component/lang-switch): Invalid JSON in structure file: Syntax error*. Met when the run reaches a later phase, a refusal stops it there: what ran stays done, and the rest is kept. Whoever adds a workflow file to `core/` says with two words when a reading is not needed:
+
+- `condition`: the run does not need it with these parameters, so it is not read.
+- `mayBeMissing: true`: what it asks for may not exist yet. Its command's `404`, that the thing is not there, then reads as nothing, and the steps see to the rest: *Update Language Switch* reads the switch, and writes the first one on a project that has none. Any other refusal still stops the run: a switch that is there and cannot be read is not written over, and a command beyond your role is no missing thing.
 
 #### `staticData` (object)
 Hardcoded data available as `data.*` in steps and templates:
@@ -901,7 +908,7 @@ A step that fails is counted and the run carries on, unless it sets `abortOnFail
 **Filter operators**:
 - `===`, `!==`, `==`, `!=` — equality comparison on the forEach `$value` / `$value.field` / `$key`. Right side accepts literals, `{{$value}}` placeholders, or `{{path}}` references resolved against the context.
 - `in`, `not_in` — membership check against an array. Left is a value, right is an array reference (typically `{{data.X}}` or `{{param.X}}`). The right side must resolve to an array; otherwise `in` returns false and `not_in` returns true (matches the intuitive read of an empty list).
-- Multiple sub-expressions can be chained with `&&` (AND). All must pass for the item to be kept.
+- Several comparisons join with `&&`, `||` and parentheses, as in every condition (*Condition Syntax*).
 
 The `in` / `not_in` operators are the foundation of diff-style workflows. For example, a "remove only the languages the user un-picked" step in setup-languages:
 
@@ -1001,7 +1008,7 @@ Content shown for single-language workflows.
 - Negation: `{{#if !param.skipStyles}}`
 - Boolean normalization: `"true"`, `"on"`, `"1"` → `true`
 
-**Note:** No `&&` / `||` support in template conditionals (unlike step conditions). Use nested `{{#if}}` blocks instead.
+- Several of them: `&&`, `||` and parentheses, read as in every condition (*Condition Syntax*)
 
 ### Pass 2: Loops — `{{#each}}`
 
@@ -1170,15 +1177,17 @@ assets: replace it, or it may disappear." A run with none shows no list.
 
 ## Condition Syntax
 
-Conditions are used in multiple places with slightly different capabilities:
+**Joining conditions is the same everywhere.** `&&` binds tighter than `||`, parentheses group, and `!` before a parenthesis turns its group round: `param.all === true || param.pages === true && param.texts === true` holds when `param.all` is true, whatever the two others are. A sign inside a text in quotes or inside `{{…}}` is part of it, and joins nothing. A part is read only when those before it leave the answer open.
 
-| Context | `&&` | `||` | `!` | Comparison ops | Supported paths |
-|---------|------|------|-----|----------------|-----------------|
-| Step conditions | ✅ | ✅ | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, `config.x` |
-| Data requirement conditions | ✅ | ✅ | ✅ | `=== == !== != > >= < <=` | Direct param names |
-| Template `{{#if}}` | ❌ | ❌ | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, bare |
-| Parameter visibility | ✅ | ✅ | ✅ | `=== !== > >= < <=` | Direct param IDs, `param.x`, `chosen.x` (the template picked in the field `x`), `.length`, `.indexOf(…)` |
-| forEach filter | ✅ | ❌ | ❌ | `=== == !== !=` | `$key`, `$value`, `$value.field` |
+What one part can say depends on where the condition is:
+
+| Context | `!` before one part | Comparison ops | Supported paths |
+|---------|-----|----------------|-----------------|
+| Step conditions, a sub-workflow's condition, `$if` | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, `config.x` |
+| Data requirement conditions, `relatedCommands` conditions | ✅ | `=== == !== != > >= < <=` | Direct param names |
+| Template `{{#if}}` | ✅ | `=== == !== != > >= < <=` | `param.x`, `data.x`, bare |
+| Parameter visibility | ✅ | `=== !== > >= < <=` | Direct param IDs, `param.x`, `chosen.x` (the template picked in the field `x`), `.length`, `.indexOf(…)` |
+| forEach filter | ❌ | `=== == !== !=`, `in`, `not_in` | `$key`, `$value`, `$value.field` |
 
 In a step condition and a sub-workflow's condition, the right side of a comparison is a literal (a quoted string, a number, `true`, `false`, `null`) or a `{{path}}`, read from the context as the left side is: `param.defaultLanguage !== {{langData.default_language}}` compares two values. A right side without braces is a literal. A forEach filter reads its right side the same way.
 
@@ -1206,8 +1215,8 @@ Available filters: `uppercase`/`upper`, `lowercase`/`lower`, `ucfirst`/`capitali
 
 ## Known Patterns & Gotchas
 
-### 1. Template conditionals don't support `&&`/`||`
-Use nested `{{#if}}` blocks instead of `{{#if param.x === true && param.y === true}}`. Step conditions and data conditions DO support `&&`/`||`.
+### 1. `&&` binds tighter than `||`
+`a || b && c` is `a`, or both `b` and `c`. Write `(a || b) && c` for the other reading.
 
 ### 2. `dataRequirements` conditions use bare param names
 In `dataRequirements`, write `"condition": "multilingual === true"` (not `param.multilingual`).
