@@ -122,11 +122,30 @@ or of the layouts, made where there is none, is made only while there is none; t
 scripts a page served makes again are made once more when what they come from has
 changed on the way.
 
-A backup restore is no such write: it removes each item and copies the backup's. It
-replaces config.php before restoring the other items and
-publishes routes.php after them. During the restore a visitor can see settings,
-routes and page files from different points in the restore. A route can
-temporarily refer to a page that is being replaced.
+A backup restore takes the project's place at once (`secure/src/functions/projectRestore.php`).
+It copies the backup's files into `.restore/`, a folder at the project's top that no size
+counts and no copy carries, then puts them in the place of the current ones by
+renames, some milliseconds in all. Whoever reads a project, a page, a command or the
+panel, holds its door meanwhile: a lock they share, `<secure>/tmp/.project_door_<projectId>.lock`,
+taken where a request is given its project and let go before a file is sent or another
+server is called. The restore holds it alone for those renames. So everybody meets the
+project as it was before, or as it is after. It waits five seconds at most for those who
+are inside, and is then refused with nothing changed; so is one on a server where the
+lock can't be made, while whoever reads is served as ever.
+
+A restore is whole or not made. One that is stopped halfway, by a file another program
+holds or by the end of its process, goes back: whoever comes next finds the word it left
+in `.restore/`, puts the former files back, and then reads. Where they can't be moved
+yet, nobody is shown half a project: the answer is a `503` that says so. After a power
+cut, whoever comes first compares the files a restore had just brought with its backup,
+and copies again those that had not reached the disk; a file somebody saved or put there
+since is left as it is. What is left in `.restore/` goes with the next command that
+changes the project.
+
+A rename is one step only where nothing is mounted. So a project with a folder mounted
+inside it, `public/assets` on a disk of its own for instance, is not restored: the restore
+names the folder and changes nothing. Unmount it, restore, and copy what was restored
+there into it before you mount it again: mounted, it hides what stands under it.
 
 Deleting a route writes the route table first and removes the page's files
 after: a table that cannot be written leaves the route with its page, and a
@@ -1073,9 +1092,13 @@ addRoute.php
 
 The same pattern — parse → validate → mutate files → `ApiResponse` — is used by all 160 commands.
 
-**One project, one change at a time.** A command reads a file, changes it and writes it back, so two of them side by side would each read the same text and the second would undo the first. A command that changes a project therefore holds it (`secure/src/functions/projectLock.php`) from before it reads anything of it to its last write, what a refused command takes back included. There is one lock a project, never one a file, taken in one place, the dispatcher: every command that counts against the write rate takes it, but the few the file names, which read the project for long and write elsewhere, write nothing in it, or call another server; `uploadMedia` takes it itself, once its file is there. A read takes none. The lock is let go just before the answer is sent: the line of the history, the measure of the project's size and a slow caller keep nobody waiting, and a process that dies lets it go. What the caller may run is asked before the wait, and again after it, or after a file that `uploadMedia` fetched by its link: somebody who left the project meanwhile, or lost the right to the command, and an agent ended or given less, is answered `403 auth.forbidden` and changes nothing. Who calls is not asked again: the change of somebody whose session ends while it waits is made.
+**One project, one change at a time.** A command reads a file, changes it and writes it back, so two of them side by side would each read the same text and the second would undo the first. A command that changes a project therefore holds it (`secure/src/functions/projectLock.php`) from before it reads anything of it to its last write, what a refused command takes back included. There is one lock a project, never one a file, taken in one place, the dispatcher: every command that counts against the write rate takes it, but the few the file names, which read the project for long and write elsewhere, write nothing in it, or call another server; `uploadMedia` takes it itself, once its file is there. A read does not take it. The lock is let go just before the answer is sent: the line of the history, the measure of the project's size and a slow caller keep nobody waiting, and a process that dies lets it go. What the caller may run is asked before the wait, and again after it, or after a file that `uploadMedia` fetched by its link: somebody who left the project meanwhile, or lost the right to the command, and an agent ended or given less, is answered `403 auth.forbidden` and changes nothing. Who calls is not asked again: the change of somebody whose session ends while it waits is made.
 
 It is an empty file, `<secure>/tmp/.project_<projectId>.lock`: outside the project's folder, which could otherwise not be renamed on Windows while a command is at work. It stays for the next command and goes with its project. It comes before every other lock: a command takes the small ones of the write rate, the sizes, the logs and the user interface while it holds this one, and whoever holds one of the user interface's never waits for this one. `createSnippet` also takes that of its caller's own snippets, which belong to no project, and gives up after two seconds, `500 server.lock_failed` with nothing changed, since the project's other edits wait meanwhile. So a deletion does not wait for a command at work: it sets the project's folder aside, or says that the project is in use. A command that was waiting then answers `403 auth.forbidden`, as for any project that is not there, and none makes a `config.php` again under the name of a project deleted while it was at work.
+
+**A restore and a copy, one at a time.** A command that copies a project, or makes a site of it (`build`, `exportProject`, `backupProject`, `cloneProject`), does not hold it: its edits go on meanwhile. A second lock keeps it apart from a restore alone, `<secure>/tmp/.project_copies_<projectId>.lock`, which the copies share and a restore holds by itself, each from before it reads anything to its answer. So a copy is the project from before a restore or from after it, never files of both. Whoever waits for it waits ten seconds at most, and is then refused with what was at work: `409 project.being_changed`, its `data.busy_with` being `restore` or `copy`. An export that is sent rather than saved lets it go before the first byte.
+
+The dispatcher asks for the copies' lock first, then the project's. The third, the door a restore closes while it puts the restored files in place, comes last, and is let go by whoever has to wait for the project's. Nobody asks for one of the three while holding a later one, so two commands never wait for each other. The head of `projectLock.php` gives the three and what each is for.
 
 ### 6.3 Routing — exact and parameterised routes
 

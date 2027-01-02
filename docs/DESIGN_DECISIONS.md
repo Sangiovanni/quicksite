@@ -18514,3 +18514,27 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: Warning and planning all the same: the harm is in the steps, and a warning beside them is passed over. Failing only when a step uses the refused reading: nearer to the need, but each place that reads data would have to ask, and the one forgotten is the same fault again; `condition` already says when a reading is not needed. A word `optional` that lets any refusal pass: a broken switch would be written over. Reading every AI phase's data with the plan: Translate Site reads the texts of a language that an earlier phase of the same run adds. Stopping a run that leaves a workflow out: the rest is sound, and the person decides once it is said.
 
 **Source**: the 1.0.0 line. Code: `secure/src/classes/WorkflowManager.php` (`requireReadings()`, `requireRights()`, `leaveOut()`), `secure/src/functions/workflowParameters.php` (`ConditionParts`), `public/admin/api/index.php` (`workflow-generate-steps`), `secure/admin/workflows/schema.json`. Behaviour: [WORKFLOW_SYSTEM.md](WORKFLOW_SYSTEM.md) (*`dataRequirements`*, *Sub-Workflows*, *Condition Syntax*).
+
+---
+
+### A restore takes a project's place at once, and readers hold a door (locked 2027-01-02)
+
+**Decision**: `restoreBackup` copies the backup's files into `.restore/` at the project's top, then puts them in the place of the current ones by renames. Whoever reads a project holds a lock of it, shared, from where the request is given its project; the restore holds it alone for the renames. A restore is whole or not made: refused, killed or cut by a power failure at any step, it leaves the former project or the restored one, and whoever comes next finishes putting it right. An edit sent while the files are prepared waits, as before, and is made on the restored project. A project with a folder mounted inside it, from another disk or another folder of the server, is not restored: the answer names the folder.
+
+**Reasoning**: A restore used to empty the project, then copy the backup back in the open, for seconds: a page lacked its style, a copy was made short of files, and a stop left a mix of two states. Renames are an instant, but there are about ten of them, since eight folders and two files change together and the builds, the exports, the backups and the project's name stay. Nothing in PHP makes several renames one step on both systems, so the readers have to take part; the lock costs a few thousandths of a millisecond on Linux and about a tenth of one on Windows. An edit made on the former files while the new ones are prepared would be answered as saved and then replaced, so it waits. A mounted folder can't be moved by a rename, and moving the one above it takes the mount away: restoring the rest without it would be a restore made in part.
+
+**Alternatives considered**: Renames with no lock: a reader meets half of them, and a process killed between two leaves half a project for good. Writing each file to the disk before the swap, against a power cut: it takes longer than the whole restore while the edits wait, so the restored files are compared with their backup after another start of the system instead. Hard links to the backup's files, which cost no copy: a file changed by hand in the project would change the backup too. Letting edits through and giving the restore up when one was made: a busy project would refuse it again and again.
+
+**Source**: the 1.0.0 line. Code: `secure/src/functions/projectRestore.php`, `secure/src/functions/projectContext.php` and `secure/management/command/restoreBackup.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §2 and §6.2, [COMMAND_API.md](COMMAND_API.md) (Two changes at the same moment).
+
+---
+
+### A copy of a project and a restore never overlap (locked 2027-01-02)
+
+**Decision**: A second lock of a project, which `build`, `exportProject`, `backupProject` and `cloneProject` share and a restore holds alone, is taken before the project's own. Each waits for the other, ten seconds at most together with the wait for the project, and is then refused with what was at work (`busy_with`). A backup is made aside in `.backup-in-progress/`, at the project's top, and is put among the backups by one rename once it is whole.
+
+**Reasoning**: These commands read a project for long and hold nothing, so that its edits go on. Beside a restore they answered that they were made with files of both states. A copy that took the project's own lock would stop every edit for as long as a build lasts. A restore that waited for a copy while it holds the project would stop them too, so this lock comes first. A backup killed in the middle stayed in the list and could be restored as if it were whole.
+
+**Alternatives considered**: Letting the copy finish and looking at its end whether a restore went by: a build of a minute would be thrown away. Telling a dead backup from a live one by its age: a slow disk makes any age wrong, and the lock says it at once.
+
+**Source**: the 1.0.0 line. Code: `secure/src/functions/projectLock.php`, `public/management/index.php` and `secure/management/command/backupProject.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §6.2, [COMMAND_API.md](COMMAND_API.md) (Two changes at the same moment).
