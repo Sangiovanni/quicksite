@@ -401,7 +401,7 @@
             "intro": "Un modèle d'IA écrit le site au moyen des commandes de QuickSite, et vous les vérifiez avant qu'elles ne s'exécutent. Votre clé reste dans votre navigateur. Il vous faut le rôle <b>designer</b> ou un rôle supérieur.",
             "s1": "Dans le menu, ouvrez <b>Paramètres</b> › <b>IA</b>, puis appuyez sur <b>Ajouter une connexion</b>.",
             "s2": "Choisissez votre fournisseur, ou un modèle sur votre propre ordinateur, donnez un <b>Nom</b> à la connexion, collez votre <b>Clé API</b>, puis appuyez sur <b>Ajouter la connexion</b>.",
-            "s3": "La clé reste dans ce navigateur, pour cette session seulement, sauf si vous cochez <b>Conserver les clés cloud après la fermeture du navigateur (localStorage)</b>. Elle n'atteint jamais le serveur.",
+            "s3": "La clé reste dans ce navigateur, pour cette session seulement, sauf si vous cochez <b>Conserver mes connexions après la fermeture du navigateur (localStorage)</b>. Elle n'atteint jamais le serveur.",
             "s4": "Ouvrez <b>Construire</b> › <b>Éditeur visuel</b>, appuyez sur <b>Workflows</b>, puis sur <b>Créer un site : une seule requête à l'IA</b>.",
             "s5": "Décrivez votre site dans <b>Votre prompt</b>, choisissez les options, puis appuyez sur <b>Envoyer à l'IA</b>. L'exécution vide d'abord le projet avec <b>Nouveau départ</b> : appuyez sur <b>Supprimer et continuer</b>.",
             "s6": "La réponse du modèle devient une liste de commandes. Lisez-la, puis appuyez sur le bouton en dessous, qui dit ce que font les commandes, par exemple <b>Exécuter les commandes</b>.",

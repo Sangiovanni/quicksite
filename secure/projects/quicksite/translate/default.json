@@ -401,7 +401,7 @@
             "intro": "An AI model writes the site through QuickSite's commands, and you review them before they run. Your key stays in your browser. You need the <b>designer</b> role or higher.",
             "s1": "In the menu, open <b>Settings</b> › <b>AI</b>, then press <b>Add connection</b>.",
             "s2": "Pick your provider, or a model on your own computer, give the connection a <b>Name</b>, paste your <b>API key</b>, and press <b>Add connection</b>.",
-            "s3": "The key stays in this browser, for this session only unless you tick <b>Keep cloud keys after closing the browser (localStorage)</b>. It never reaches the server.",
+            "s3": "The key stays in this browser, for this session only unless you tick <b>Keep my connections after closing the browser (localStorage)</b>. It never reaches the server.",
             "s4": "Open <b>Build</b> › <b>Visual Editor</b>, press <b>Workflows</b>, then <b>Create Website: one AI request</b>.",
             "s5": "Describe your site in <b>Your prompt</b>, choose the options, and press <b>Send to AI</b>. The run first empties the project with <b>Fresh Start</b>: press <b>Delete and continue</b>.",
             "s6": "The model's answer becomes a list of commands. Read it, then press the button under it, which names what the commands do, such as <b>Execute commands</b>.",
