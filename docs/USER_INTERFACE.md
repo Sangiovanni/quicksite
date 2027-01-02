@@ -792,7 +792,13 @@ If each connection gets a new id, you have nothing to do.
 
 ### The panel's own page for programs
 
-You may make the agents in your own system, and stop here. Or people can connect them in the panel, on its page *Agent access*. This takes `UserAccounts` too, with nine operations: `listAgentTokens`, `createAgentToken`, `connectAgent`, `confirmAgent`, `refuseAgent`, `revokeAgentToken`, `reconnectAgentToken`, `setAgentBudget` and `setAgentDefaults`. [Connecting an agent](COMMAND_API.md#connecting-an-agent) gives their fields, their answers and the order they come in.
+You may make the agents in your own system, and stop here. Or people can connect them in the panel, on its page *Agent access*. This takes `UserAccounts` too, with ten operations: `listAgentTokens`, `createAgentToken`, `connectAgent`, `confirmAgent`, `refuseAgent`, `revokeAgentToken`, `reconnectAgentToken`, `removeAgentToken`, `setAgentBudget` and `setAgentDefaults`. [Connecting an agent](COMMAND_API.md#connecting-an-agent) gives their fields, their answers and the order they come in.
+
+**You may leave `removeAgentToken` out.** It takes an agent that has ended out of its person's list, before you would do it yourself. Without it in `offers()`, the page has no *Remove* button, and nothing else of it changes. If you offer it:
+
+- **remove an agent that has ended, and no other.** Look at your records as they are at that moment: its person may have connected it again in another window, a second before. Refuse that one with `409 account.agent_not_ended`, and give the list;
+- **never give its id to another agent.** The engine keeps the history, and the number of changes spent, under that id;
+- **leave everything else as it is.** What the agent did stays in the History with its name: the engine wrote it there.
 
 Once `listAgentTokens` is in `offers()`, the panel asks it for **every** page, before it draws anything. So answer it quickly. A refusal, or an answer it can't read, stops no page: there is no list, and that is all.
 

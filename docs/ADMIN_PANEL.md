@@ -5480,10 +5480,13 @@ others). A connected one says where it works, when its last request came and fro
 when it ends, and how many of its changes it has made, with a field to change the number while it works. **Disconnect** ends it at once;
 **Reconnect** makes a new text for the same agent, which keeps its name, its projects and its count, and ends the access it had: the page asks first
 when it is connected. **History** opens the History of the project you are editing, or of another it works in, on what that agent did.
+**Remove**, on one that has ended, takes it out of the list at once, and asks nothing first: you lose its row and its **Reconnect**, and no more. What it did stays in the
+History, with its name. Your installation may not offer it: there is then no such button.
 
 **Rows and buttons keep their places.** While the page is open a row stays where it is, whatever becomes of its agent: one you end stays there,
 greyed; a request is shown in its agent's row, set in a frame; an agent connected from another window comes last. A row that has more to say
-grows, and the page scrolls by as much, so that what is under your pointer stays there. Opened again, the page puts them in order. On a row and in the dialog, what ends an agent (**Refuse**,
+grows, and the page scrolls by as much, so that what is under your pointer stays there. A row goes when you remove its agent: the next one comes in its place, and the next of those behind the button
+is drawn. While a request waits for you, nothing moves: the place stays empty until the page is opened again, so that no removal puts **Confirm** under your pointer. Opened again, the page puts them in order. On a row and in the dialog, what ends an agent (**Refuse**,
 **Disconnect**) has one place, and **Confirm** has one of its own.
 
 **What the page holds.** The connection code is in the page while the dialog shows the text, and is gone when a program has asked with it or the dialog
