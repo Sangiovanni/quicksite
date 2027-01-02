@@ -1040,6 +1040,11 @@ being written.
   aside; with `exact` true, that command alone: `build`, without `getBuild` and
   `deleteBuild`. `exact` is false unless it is sent, and filters nothing without
   `command`.
+- **`changes_only` leaves out the commands that only read.** With it true, what stays is
+  every command that counts against the write rate, refused or not, and `pagination`
+  counts what stays. `testApiEndpoint` and `getRepeatEntry` are among them: they change
+  nothing in the project and ask another server. A name that is no command any more, in
+  an older line, stays too. It is false unless it is sent, and nothing less is recorded.
 - **One question reads 366 days of history at most.** `getCommandHistory` reads the
   days from `start_date` to `end_date`, both included: without the first it begins
   seven days before today, and without the second it ends today. Only the days that have

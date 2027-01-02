@@ -153,7 +153,8 @@
                 </div>
                 <div class="preview-contextual-js-form-row" id="js-state-store-import-rename-row" style="display: none;">
                     <label class="preview-contextual-js-form-label"><?= adminEscape(__admin('preview.stateStoreImportRename')) ?></label>
-                    <input type="text" class="preview-contextual-js-form-input" id="js-state-store-import-rename-input" autocomplete="off">
+                    <input type="text" class="preview-contextual-js-form-input" id="js-state-store-import-rename-input" autocomplete="off" aria-describedby="js-state-store-import-rename-hint">
+                    <small class="preview-contextual-js-form-hint" id="js-state-store-import-rename-hint"><?= adminEscape(__admin('preview.stateStoreIdHint')) ?></small>
                 </div>
                 <div class="preview-contextual-js-form-actions">
                     <button type="button" class="admin-btn admin-btn--ghost" id="js-state-store-import-cancel"><?= adminEscape(__admin('common.cancel')) ?></button>
@@ -164,7 +165,8 @@
             <div class="preview-contextual-js-page-events__form" id="js-state-store-form" style="display: none;">
                 <div class="preview-contextual-js-form-row">
                     <label class="preview-contextual-js-form-label"><?= adminEscape(__admin('preview.stateStoreId')) ?></label>
-                    <input type="text" class="preview-contextual-js-form-input" id="js-state-store-id" placeholder="commandsList" autocomplete="off">
+                    <input type="text" class="preview-contextual-js-form-input" id="js-state-store-id" placeholder="commandsList" autocomplete="off" aria-describedby="js-state-store-id-hint">
+                    <small class="preview-contextual-js-form-hint" id="js-state-store-id-hint"><?= adminEscape(__admin('preview.stateStoreIdHint')) ?></small>
                 </div>
                 <div class="preview-contextual-js-form-row">
                     <label class="preview-contextual-js-form-label"><?= adminEscape(__admin('preview.interactionsApiLabel')) ?></label>

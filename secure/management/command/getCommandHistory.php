@@ -18,6 +18,7 @@
  *   - status: Filter by result status (success, error)
  *   - user_id: Filter by who ran the command, by their user id (publisher.user_id, exact)
  *   - agent: Filter by the agent that called for them, by its id (publisher.agent.id, exact)
+ *   - changes_only: If true, leave out the commands that only read. Default: false
  *   - page: Page number (default: 1)
  *   - limit: Entries per page (default: 100, max: 500)
  *   - dates_only: If true, only return list of available log dates
@@ -75,6 +76,7 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
         'status' => $params['status'] ?? null,
         'user_id' => $params['user_id'] ?? null,
         'agent' => $params['agent'] ?? null,
+        'changes_only' => $params['changes_only'] ?? null,
         'page' => $params['page'] ?? 1,
         'limit' => $params['limit'] ?? 100
     ];
@@ -84,12 +86,14 @@ function __command_getCommandHistory(array $params = [], array $urlParams = []):
 
     // Validate date formats
     // A filter of another kind is refused: read as a text, it would match no entry and answer an empty history.
-    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id', 'agent'], [], ['exact']);
+    $refusal = qs_param_type_refusal($filters, ['command', 'status', 'user_id', 'agent'], [], ['exact', 'changes_only']);
     if ($refusal !== null) {
         return $refusal;
     }
-    if (isset($filters['exact'])) {
-        $filters['exact'] = qs_param_yes($filters, 'exact');
+    foreach (['exact', 'changes_only'] as $flag) {
+        if (isset($filters[$flag])) {
+            $filters[$flag] = qs_param_yes($filters, $flag);
+        }
     }
     if (isset($filters['start_date']) && !RegexPatterns::match('date_iso', $filters['start_date'])) {
         return ApiResponse::create(400, 'validation.invalid_date')

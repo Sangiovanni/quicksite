@@ -196,8 +196,8 @@ window.QuickSiteAPI = (function() {
     }
 
     // Shared client-side error for a project-scoped call with no project selected.
-    function noProjectError(command) {
-        return clientError('client.project_required', QSPanelWords.t('common.request.projectRequired', { command: command }), 0);
+    function noProjectError() {
+        return clientError('client.project_required', QSPanelWords.t('common.request.projectRequired'), 0);
     }
 
     // Every failure this module answers WITHOUT reaching the server carries the
@@ -243,7 +243,7 @@ window.QuickSiteAPI = (function() {
     function commandAddress(command, urlParams, project) {
         const commandPath = buildCommandPath(command, project);
         if (commandPath === null) {
-            return { refusal: noProjectError(command) };
+            return { refusal: noProjectError() };
         }
         const parts = urlParams.join('/');
         if (DOT_PART.test(parts)) {

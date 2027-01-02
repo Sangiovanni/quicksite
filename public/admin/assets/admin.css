@@ -1068,6 +1068,11 @@ input.admin-checkbox {
     overflow-wrap: anywhere;
 }
 
+/* The box that brings the readings back, among the filters: as high as the fields beside it, so their line is one. */
+.history-readings {
+    min-height: 2.75rem;
+}
+
 /* What Restore asks (the body of its confirm on the dashboard): the backup, the warning, the two choices. */
 .dashboard-restore {
     display: flex;

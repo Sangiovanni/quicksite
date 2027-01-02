@@ -7,18 +7,20 @@
  * entered its preview keys, and orchestrates the multi-step setup on
  * submit:
  *
- *   1. addRoute   /auth/oauth/<provider>/start    (skip-if-exists)
- *   2. addRoute   /auth/oauth/<provider>/callback (skip-if-exists)
- *   3. setRouteResolver on start    (oauth-start kind)
- *   4. setRouteResolver on callback (oauth-callback kind)
- *   5. addComplexElement (host handles step 5 after preSubmit resolves),
+ *   1. getSiteMap: what the two routes hold already. A resolver there that is not
+ *      this provider's sign-in would be lost: the author is asked first, and a no
+ *      leaves everything as it was, the form included
+ *   2. addRoute   /auth/oauth/<provider>/start    (skip-if-exists)
+ *   3. addRoute   /auth/oauth/<provider>/callback (skip-if-exists)
+ *   4. setRouteResolver on start    (oauth-start kind)
+ *   5. setRouteResolver on callback (oauth-callback kind)
+ *      a route that has its own already keeps it, with what its author set there
+ *   6. addComplexElement (host handles step 6 after preSubmit resolves),
  *      which also writes the label's starting text where its key has none
  *      (OAuthButtonBuilder::startingTexts()).
  *
- * Steps 1-4 fire in preSubmit (new optional wizard hook in preview.js
- * addComplexNode). When routes already exist the UX warns the author
- * the wizard will reuse them (skip-with-warn, by design: DESIGN_DECISIONS.md
- * "OAuth-button Complex Element").
+ * Steps 1-5 fire in preSubmit, a wizard's optional hook in preview.js
+ * addComplexNode.
  *
  * Server-side builder: secure/src/classes/complexElements/OAuthButton.php
  * Provider listing:    secure/management/command/listOAuthProviders.php
@@ -116,6 +118,32 @@
             _flattenLiteralRoutes(routes[key], prefix + '/' + key).forEach(function (p) { out.push(p); });
         });
         return out;
+    }
+
+    /** The resolvers of a route, as a list: the site map has one alone as it is, several in a list, none left out. */
+    function _resolversOf(routeResolvers, route) {
+        const held = (routeResolvers && routeResolvers[route]) || [];
+        return (Array.isArray(held) ? held : [held]).filter(function (r) { return r && typeof r === 'object'; });
+    }
+
+    /** A resolver in the author's words: the endpoint it reads, as the Sitemap page lists it, or its kind and its provider. */
+    function _resolverName(resolver) {
+        if (resolver.endpoint) return String(resolver.endpoint);
+        return [resolver.kind, resolver.provider].filter(Boolean).join(' ');
+    }
+
+    /** Asks before the resolvers in `lost` ([{ route, resolver }]) are replaced, and names each. */
+    function _askToReplace(lost) {
+        const list = QSDom.el('ul', null, lost.map(function (l) {
+            return QSDom.el('li', null, [QSDom.el('code', { text: _resolverName(l.resolver) }), ' — /' + l.route]);
+        }));
+        const counted = 'complexWizard.oauthButton.replace.';
+        return QuickSiteUtils.confirm(QSPanelWords.count(counted + 'text', lost.length), {
+            title: QSPanelWords.count(counted + 'title', lost.length),
+            type: 'danger',
+            confirmText: t('oauthButton.replace.confirm'),
+            body: list
+        });
     }
 
     function _renderLabel(text, required) {
@@ -434,6 +462,7 @@
             return null;
         }
 
+        /** Steps 1 to 5. Answers false when the author would rather keep what the routes hold: nothing was sent then. */
         async function preSubmit() {
             const cfg = getConfig();
             const provider = cfg.provider;
@@ -447,7 +476,28 @@
             const startPath    = 'auth/oauth/' + provider + '/start';
             const callbackPath = 'auth/oauth/' + provider + '/callback';
 
-            // Step 1+2: addRoute (skip-if-exists). The route command returns
+            // What each route has to do. callback_url is left to its default, the
+            // /auth/oauth/<provider>/callback convention.
+            const wanted = [
+                { route: startPath, resolver: { kind: 'oauth-start', provider: provider } },
+                { route: callbackPath, resolver: { kind: 'oauth-callback', provider: provider } },
+            ];
+
+            // Step 1: setRouteResolver replaces whatever a route holds, so what would
+            // go is read before anything is written. Unread, nothing is.
+            const map = await adminApi.apiRequest('getSiteMap', 'GET');
+            const held = map && map.ok && map.data && (map.data.data || map.data);
+            if (!held || !held.routeResolvers) throw new Error(t('oauthButton.errors.routesUnread'));
+            const lost = [];
+            const missing = wanted.filter(function (w) {
+                const there = _resolversOf(held.routeResolvers, w.route);
+                if (there.length === 1 && there[0].kind === w.resolver.kind && there[0].provider === provider) return false;
+                there.forEach(function (resolver) { lost.push({ route: w.route, resolver: resolver }); });
+                return true;
+            });
+            if (lost.length > 0 && !(await _askToReplace(lost))) return false;
+
+            // Step 2+3: addRoute (skip-if-exists). The route command returns
             // 400 + code 'route.already_exists' when the route is in place;
             // we treat that as success.
             for (const path of [startPath, callbackPath]) {
@@ -461,21 +511,8 @@
                 }
             }
 
-            // Step 3+4: setRouteResolver for each. The resolver body is
-            // just the kind + provider; callback_url defaults to the
-            // /auth/oauth/<provider>/callback convention. setRouteResolver
-            // overwrites whatever was there before — acceptable: this
-            // wizard owns the OAuth setup, and re-running it should keep
-            // configs consistent rather than silently leaving stale ones.
-            const startResolverBody = {
-                route: startPath,
-                resolver: { kind: 'oauth-start', provider: provider },
-            };
-            const callbackResolverBody = {
-                route: callbackPath,
-                resolver: { kind: 'oauth-callback', provider: provider },
-            };
-            for (const body of [startResolverBody, callbackResolverBody]) {
+            // Step 4+5: setRouteResolver for each route that has not its own already.
+            for (const body of missing) {
                 const r = await adminApi.apiRequest('setRouteResolver', 'POST', body);
                 if (!r || !r.ok) {
                     const msg = (r && r.data && r.data.message) || t('oauthButton.errors.resolverFailed');
@@ -484,6 +521,7 @@
             }
             // After preSubmit, succeeded or not, the host reads the Edit list again and
             // calls addComplexElement if it succeeded.
+            return true;
         }
 
         function destroy() {

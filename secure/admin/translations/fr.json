@@ -91,15 +91,15 @@
             "semicolon": "\u00a0; "
         },
         "request": {
-            "projectRequired": "Aucun projet choisi pour une commande propre à un projet\u00a0: {command}",
-            "tooLarge": "Le fichier est trop volumineux pour ce serveur. Il a été refusé par le serveur web avant que QuickSite ne le voie — sous nginx, il s'agit de client_max_body_size, qui vaut 1 Mo par défaut. L'augmenter est une modification du serveur\u00a0: consultez le fichier nginx-vhosts.conf.example fourni dans le dossier deploy.",
+            "projectRequired": "Aucun projet n'est choisi. Choisissez-en d'abord un sur le Tableau de bord.",
+            "tooLarge": "Ce que vous avez envoyé est trop volumineux pour le serveur web, qui l'a refusé avant que QuickSite ne le voie. Sous nginx, la limite est client_max_body_size, 1\u00a0Mo si rien n'est réglé. La personne qui gère le serveur peut l'augmenter\u00a0: voir nginx-vhosts.conf.example dans le dossier deploy.",
             "notResponding": "Le serveur ne répond pas (HTTP {status}). Il est peut-être en train de redémarrer, ou la requête a pris trop de temps.",
             "incomplete": "La requête n'a pas abouti.",
-            "unreadable": "Le serveur a répondu HTTP {status} avec une réponse que QuickSite n'a pas pu lire. Elle provient du serveur web ou d'un proxy, et non de QuickSite lui-même.",
-            "noToken": "Aucun jeton d'authentification",
+            "unreadable": "La réponse du serveur n'a pas pu être lue (HTTP {status}). Si vous modifiiez quelque chose, vérifiez si c'est fait avant de réessayer.",
+            "noToken": "Votre session est terminée. Connectez-vous de nouveau, puis réessayez.",
             "addressRefused": "Rien n'a été envoyé\u00a0: une valeur placée dans l'adresse de la commande ne peut pas être «\u00a0.\u00a0» ou «\u00a0..\u00a0», ni contenir l'un d'eux entre des barres obliques.",
             "network": "Erreur réseau",
-            "notAccount": "Le serveur a répondu à cette requête par autre chose qu'une réponse de compte. Rien n'a été modifié. Rechargez la page et réessayez.",
+            "notAccount": "La réponse du serveur n'a pas pu être lue\u00a0: on ne sait donc pas si c'est fait. Rechargez la page et vérifiez avant de réessayer.",
             "projectBeingChanged": "Une autre modification de ce projet était encore en cours d'enregistrement\u00a0: la vôtre n'a pas été faite. Réessayez dans un instant."
         },
         "adminUnavailable": "QuickSiteAdmin n'est pas disponible"
@@ -217,7 +217,7 @@
             "unverifiableEndpoints": "endpoints invérifiables",
             "unknownRowSources": "adresses de répétition à destination inconnue",
             "unclassifiedHosts": "serveurs externes non déclarés",
-            "complete": "Tout est déclaré",
+            "complete": "Tout ce qui a été trouvé est déclaré",
             "incomplete": "Tout n'est pas déclaré"
         },
         "page": {
@@ -351,7 +351,7 @@
             "clickToMap": "Cliquez pour associer",
             "mappedTo": "→ {datum}",
             "unset": "non associé",
-            "noFields": "aucun champ envoyé"
+            "noFields": "aucun champ déclaré"
         },
         "settings": {
             "saved": "Enregistré"
@@ -484,8 +484,8 @@
         "inbox": {
             "title": "Invitations reçues",
             "empty": "Aucune invitation en attente.",
-            "invitedBy": "Invité par {name}",
-            "proposedBy": "proposé par {name}",
+            "invitedBy": "Invitation envoyée par {name}",
+            "proposedBy": "proposition faite par {name}",
             "offeredRole": "rôle proposé\u00a0: {role}",
             "accept": "Accepter",
             "decline": "Refuser",
@@ -573,9 +573,9 @@
             "chipInvite": "invitation",
             "chipRequest": "demande",
             "chipProposal": "proposition",
-            "invitedBy": "invité par {name}",
-            "askedBy": "demandé par {name}",
-            "proposedBy": "proposé par {name}",
+            "invitedBy": "invitation envoyée par {name}",
+            "askedBy": "demande faite par {name}",
+            "proposedBy": "proposition faite par {name}",
             "approve": "Approuver",
             "deny": "Refuser",
             "approveTitle": "Approuver cette demande\u00a0?",
@@ -684,7 +684,7 @@
     },
     "dashboard": {
         "denied": {
-            "notice": "Vous n'avez pas la permission d'ouvrir cette page avec votre rôle sur ce projet."
+            "notice": "Votre rôle sur ce projet ne vous permet pas d'ouvrir cette page."
         },
         "noProject": {
             "notice": "L'éditeur visuel a besoin d'un projet sur lequel travailler, et vous n'êtes membre d'aucun projet pour l'instant. Créez-en un ci-dessous, ou demandez à un propriétaire de projet de vous inviter.",
@@ -796,7 +796,7 @@
             "activateAfterImport": "Basculer vers le projet importé",
             "deleteTitle": "Supprimer le projet",
             "deleteBtn": "Supprimer définitivement",
-            "deleteConfirmNamed": "Supprimer définitivement «\u00a0{name}\u00a0»\u00a0? Ses pages, ses traductions, ses fichiers et ses sauvegardes sont supprimées et ne pourront pas être récupérées.",
+            "deleteConfirmNamed": "Supprimer définitivement «\u00a0{name}\u00a0»\u00a0? Ses pages, ses traductions, ses fichiers et ses sauvegardes ne pourront pas être récupérés.",
             "deleteConfirmEditing": "C'est le projet que vous êtes en train de modifier.",
             "deleted": "Projet supprimé avec succès",
             "nameLabel": "Nom du projet",
@@ -1032,7 +1032,7 @@
             "question": "Exécuter «\u00a0{command}\u00a0»\u00a0?",
             "text": "Cette commande peut apporter des modifications irréversibles."
         },
-        "downloaded": "Téléchargé\u00a0: {file}",
+        "downloaded": "Téléchargement lancé\u00a0: {file}",
         "categoryNames": {
             "route_management": "Gestion des routes",
             "structure_management": "Gestion de la structure",
@@ -1216,8 +1216,8 @@
                 "other": "{count} fichiers supprimés\u00a0!"
             },
             "deletedPartialCount": {
-                "one": "Fichier supprimé\u00a0: {deleted} sur {count}. Non supprimé\u00a0: {names}",
-                "other": "Fichiers supprimés\u00a0: {deleted} sur {count}. Non supprimés\u00a0: {names}"
+                "one": "Fichier supprimé\u00a0: {deleted} sur {count}. Échec pour\u00a0: {names}",
+                "other": "Fichiers supprimés\u00a0: {deleted} sur {count}. Échec pour\u00a0: {names}"
             }
         },
         "uploadMedia": {
@@ -1383,8 +1383,9 @@
     "history": {
         "title": "Historique des commandes",
         "subtitle": "Voir les commandes exécutées et leurs résultats",
-        "noHistory": "Aucune commande n'a encore été exécutée",
-        "noHistoryFiltered": "Aucun historique de commandes trouvé pour les filtres sélectionnés.",
+        "noHistory": "Rien à afficher",
+        "noHistoryFiltered": "Aucune commande ne correspond à ces filtres.",
+        "readingsHidden": "Les lectures sont masquées\u00a0: cochez «\u00a0Afficher aussi les lectures\u00a0» pour les voir.",
         "formerMember": "Un ancien membre",
         "agent": {
             "label": "Agent",
@@ -1400,10 +1401,11 @@
             "date": "Date",
             "command": "Commande",
             "status": "Statut",
+            "readings": "Afficher aussi les lectures",
             "all": "Tous",
             "success": "Succès",
             "error": "Erreur",
-            "showAllDates": "Afficher toutes les dates (7 derniers jours)",
+            "showAllDates": "Afficher aujourd'hui et les 7 jours précédents",
             "commandPlaceholder": "ex.\u00a0: getStructure, edit, delete…",
             "allCommands": "Toutes les commandes",
             "namesWith": "Noms avec «\u00a0{text}\u00a0»"
@@ -1430,7 +1432,7 @@
             "response": "Réponse"
         },
         "clearHistory": "Effacer l'historique",
-        "exportCsv": "Exporter en CSV",
+        "exportCsv": "Exporter cette page en CSV",
         "exportEmpty": "Rien à exporter",
         "clear": {
             "intro": "Supprime l'historique des commandes de ce projet. Cette action est irréversible.",
@@ -1442,7 +1444,7 @@
             "noDays": "Ce projet n'a aucun historique stocké.",
             "storedDays": "Journées actuellement stockées\u00a0:",
             "dayGranularHint": "L'historique est stocké à raison d'un fichier par jour et supprimé par journées entières\u00a0: une journée ne disparaît que si la date choisie lui est postérieure. La journée d'aujourd'hui ne peut pas être effacée.",
-            "done": "Historique des commandes effacé",
+            "done": "L'historique antérieur à cette date a été supprimé.",
             "title": "Supprimer l'historique des commandes de ce projet\u00a0?",
             "previewFailed": "Impossible de lire ce qui serait supprimé.",
             "failed": "L'historique n'a pas pu être supprimé.",
@@ -1575,12 +1577,12 @@
             "settleHint": "D'autres personnes en font partie. Retirez-les, ou rendez l'une d'elles propriétaire, puis revenez.",
             "settleNotAllowed": "Votre rôle ne vous permet pas de supprimer ce projet. Adressez-vous à la personne qui gère cette installation.",
             "openMembers": "Ouvrir ses membres",
-            "confirmProjects": "Ces projets sont supprimés avec lui :",
+            "confirmProjects": "Ces projets sont supprimés avec votre compte\u00a0:",
             "projectBusy": "Le projet {name} est en cours d'utilisation. Rien n'a été supprimé. Réessayez dans un instant.",
-            "asideTitle": "Ces projets n'ont pas pu être remis en place, et personne ne peut les ouvrir :",
-            "asideHint": "Rien n'en est perdu. Demandez à la personne qui gère ce serveur, ou supprimez de nouveau votre compte : ils partiront avec lui.",
-            "partTitle": "Ces projets ont été supprimés, mais pas votre compte :",
-            "partHint": "Réessayez : ce qui reste partira avec votre compte.",
+            "asideTitle": "Ces projets n'ont pas pu être remis en place, et personne ne peut les ouvrir\u00a0:",
+            "asideHint": "Rien n'en est perdu\u00a0: demandez à la personne qui gère ce serveur de les remettre en place. Si vous relancez la suppression de votre compte, ils seront supprimés avec lui.",
+            "partTitle": "Ces projets ont été supprimés, mais pas votre compte\u00a0:",
+            "partHint": "Réessayez pour supprimer votre compte, et les projets que vous possédez encore s'il en reste.",
             "waiting": {
                 "one": "{count} personne attend d'y entrer",
                 "other": "{count} personnes attendent d'y entrer"
@@ -1601,17 +1603,17 @@
             "unknown": "Cette installation ne connaît pas cette opération.",
             "password_too_short": "Le mot de passe est trop court. Il doit compter au moins {min_length} caractères.",
             "password_too_long": "Le mot de passe est trop long. Il peut compter {max_bytes} octets au plus.",
-            "password_invalid": "Le mot de passe contient un caractère qu'il ne peut pas contenir.",
+            "password_invalid": "Le mot de passe contient un caractère invisible qui n'est pas permis (NUL). Tapez-le au lieu de le coller.",
             "password_refused": "Le mot de passe est incorrect.",
             "registration_full": "Aucun compte ne peut plus être créé sur cette installation.",
-            "setup_key_wrong": "La clé d'installation est incorrecte.",
+            "setup_key_wrong": "La clé d'installation est incorrecte. Copiez-la de nouveau depuis le fichier indiqué à l'étape 1.",
             "setup_key_unwritable": "La clé d'installation n'a pas pu être écrite. Le compte du serveur web doit pouvoir écrire dans le dossier de données du dossier sécurisé de votre installation QuickSite.",
             "first_run_over": "Le premier compte existe déjà. Connectez-vous avec ce compte.",
             "sole_owner": "Ce compte possède encore des projets. Transférez-les ou supprimez-les d'abord.",
-            "projects_changed": "Vos projets ont changé depuis cette liste. Rien n'a été supprimé : relisez-la.",
+            "projects_changed": "Vos projets ont changé depuis cette liste. Rien n'a été supprimé\u00a0: relisez-la.",
             "project_busy": "Un projet est en cours d'utilisation. Rien n'a été supprimé. Réessayez dans un instant.",
             "managed_elsewhere": "Ce compte n'a pas de mot de passe ici.",
-            "detach_failed": "Le compte n'a pas pu être retiré d'un projet et n'est pas supprimé. Il a peut-être déjà quitté d'autres projets.",
+            "detach_failed": "Votre compte n'est pas supprimé\u00a0: il n'a pas pu être retiré de l'un de vos projets. Il en a peut-être déjà quitté d'autres. Regardez «\u00a0Mes adhésions\u00a0», puis réessayez.",
             "project_not_yours": "Ce projet ne fait pas partie des vôtres.",
             "contacts_full": "Votre liste est pleine. Oubliez d'abord quelqu'un.",
             "agents_full": "Vous avez autant d'agents connectés ou en attente que possible. Déconnectez-en un d'abord.",
@@ -1701,7 +1703,7 @@
         "deleteBody": "C'est l'unique exemplaire. Rien d'autre ne la conserve sur le serveur, et la suppression est définitive.",
         "deleteWhy": "Supprimer, c'est aussi faire de la place pour la suivante — un projet ne garde qu'une compilation à la fois.",
         "deleteDownloadFirst": "La télécharger d'abord",
-        "deleteDownloaded": "Téléchargée — l'archive est dans les téléchargements de votre navigateur.",
+        "deleteDownloaded": "Téléchargement lancé. Ouvrez l'archive pour la vérifier avant de supprimer la compilation.",
         "oneAtATime": "Une compilation à la fois",
         "oneAtATimeBody": "Ce projet a déjà une compilation\u00a0: une nouvelle est refusée plutôt que de remplacer l'existante en silence. Téléchargez celle-ci si vous voulez en garder une copie, puis supprimez-la et recompilez.",
         "incomplete": "incomplète",
@@ -2237,20 +2239,20 @@
         "addKeyCreate": "Créer",
         "keyInvalid": "Une clé est faite de noms reliés par des points, sans espace ni accolades.",
         "wordRequired": "Saisissez d'abord le texte\u00a0: une clé n'est jamais créée sans.",
-        "keyExists": "{key} a déjà un texte en {languages}\u00a0: elle est affichée ci-dessous, à modifier là.",
+        "keyExists": "La clé «\u00a0{key}\u00a0» a déjà un texte en {languages}\u00a0: modifiez-le ci-dessous.",
         "keyClash": {
             "one": "{key} ne peut pas contenir de texte\u00a0: {languages} y a un groupe de textes, ou un texte là où il faudrait un groupe.",
             "other": "{key} ne peut pas contenir de texte\u00a0: {languages} y ont un groupe de textes, ou un texte là où il faudrait un groupe."
         },
         "unread": "Les textes du site n'ont pas pu être lus\u00a0: rien n'a été créé.",
-        "created": "{key} créée en {language}.",
+        "created": "Clé «\u00a0{key}\u00a0» créée en {language}.",
         "createFailed": "Non créée\u00a0: {reason}",
         "deleteKey": "Supprimer {key}",
         "deleteTitle": "Supprimer {key}\u00a0?",
         "deleteOne": "En {language} seulement",
         "deleteAll": "Dans toutes les langues ({n})",
         "deleteText": "Son texte quitte le fichier de la langue. Là où le site nomme encore la clé, il y affiche le marqueur de texte manquant.",
-        "deleted": "{key} supprimée.",
+        "deleted": "Clé «\u00a0{key}\u00a0» supprimée en {languages}.",
         "deleteFailed": "Non supprimée en {languages}\u00a0: {reason}",
         "noKeys": "Ce site n'a pas encore de textes.",
         "noMatches": "Aucune clé ne correspond.",
@@ -2343,8 +2345,8 @@
         "editTitle": "Modifier le titre",
         "configureResolver": "Configurer le résolveur",
         "resolverEndpointPlaceholder": "— Choisir un endpoint —",
-        "resolverEndpointOrphanShort": "⚠ {endpoint} — absent du registre",
-        "resolverEndpointOrphan": "Cet identifiant d'endpoint n'est pas dans le registre actuel des API. Enregistrez-le de nouveau dans /admin/apis ou choisissez un autre endpoint.",
+        "resolverEndpointOrphanShort": "⚠ {endpoint} — indisponible",
+        "resolverEndpointOrphan": "Cet endpoint n'est pas sur la page Endpoints API, ou il est réservé au navigateur. Corrigez-le sur cette page ou choisissez-en un autre.",
         "resolverInputNamePlaceholder": "— choisir un paramètre —",
         "resolverInputNameOrphan": "⚠ {name} — absent des paramètres de l'endpoint",
         "resolverInputName": "nom du paramètre",
@@ -2358,7 +2360,7 @@
         "resolverRemoveInput": "Retirer l'entrée",
         "resolverInputs": "Entrées",
         "resolverInputsHint": "Reliez les paramètres de l'endpoint aux paramètres d'URL, à la chaîne de requête, à la session ou à des valeurs littérales. Quand l'endpoint déclare des paramètres, les noms se choisissent dans une liste déroulante — sinon, ils se saisissent librement.",
-        "resolverInputsNoParamsHint": "⚠ Cet endpoint ne déclare aucun paramètre. Les noms se saisissent librement — attention aux fautes de frappe. Déclarer des paramètres dans /admin/apis permet de choisir les noms dans une liste déroulante.",
+        "resolverInputsNoParamsHint": "⚠ Cet endpoint ne déclare aucun paramètre\u00a0: vérifiez les noms que vous saisissez. Déclarez-les sur la page Endpoints API pour les choisir dans une liste.",
         "resolverInputAdd": "Ajouter une entrée",
         "resolverExposeName": "nom de la variable",
         "resolverExposeWholeResponse": "(réponse entière)",
@@ -2367,7 +2369,7 @@
         "resolverRemoveExpose": "Retirer la variable",
         "resolverExpose": "Variables exposées",
         "resolverExposeHint": "Associez des champs de la réponse à des variables du template. Un chemin vide signifie «\u00a0exposer toute la réponse sous cette variable\u00a0». Quand l'endpoint déclare un schéma de réponse, les chemins se choisissent dans une liste déroulante — sinon, ils se saisissent librement.",
-        "resolverExposeNoSchemaHint": "⚠ Cet endpoint ne déclare aucun schéma de réponse. Les chemins se saisissent librement — attention aux fautes de frappe, sans autocomplétion. Ajouter un schéma dans /admin/apis permet de choisir les chemins dans une liste déroulante.",
+        "resolverExposeNoSchemaHint": "⚠ Cet endpoint n'a pas de schéma de réponse\u00a0: vérifiez les chemins que vous saisissez. Ajoutez un schéma sur la page Endpoints API pour les choisir dans une liste.",
         "resolverExposeAdd": "Ajouter une variable",
         "resolverCacheCacheable": "cache autorisé",
         "resolverCacheCacheableTitle": "Authentification\u00a0: {auth} — cache partageable sans risque, le serveur applique cacheTTL.",
@@ -2469,7 +2471,8 @@
         "fileUrlCount": {
             "one": "{count} URL",
             "other": "{count} URL"
-        }
+        },
+        "resolverEndpointsUnread": "Les endpoints du projet n'ont pas pu être lus. Fermez cette fenêtre, puis ouvrez-la de nouveau."
     },
     "embedSecurity": {
         "title": "Sécurité d'intégration",
@@ -2578,15 +2581,17 @@
         },
         "languages": {
             "shownIn": "Descriptions affichées en",
-            "hint": "Chaque langue garde sa propre description, et la page des cookies de chaque langue affiche la sienne, en direct\u00a0: inutile de la générer de nouveau. Changer la langue affichée ne modifie rien. Dans une langue sans description, la page des cookies signale le texte comme manquant, et la page Traductions le liste.",
+            "hint": "Chaque langue garde sa propre description, et la page des cookies de chaque langue affiche la sienne, en direct\u00a0: seule la première description d'une clé attend que vous mettiez cette page à jour. Changer la langue affichée ne modifie rien. Dans une langue sans description, la page des cookies signale le texte comme manquant, et la page Traductions le liste.",
             "descriptionLabel": "Description",
             "descriptionLanguage": "Langue de la description",
-            "descriptionHint": "Affichée en direct sur la page des cookies dans cette langue. Chaque langue garde la sienne\u00a0: ce que vous saisissez dans l'une est conservé pendant que vous en consultez une autre, jusqu'à l'enregistrement.",
+            "descriptionHint": "Affichée en direct sur la page des cookies dans cette langue.",
             "descriptionHintOne": "Affichée en direct sur la page des cookies\u00a0: inutile de la générer de nouveau.",
             "noDescription": "Pas encore de description.",
             "noDescriptionIn": "Pas encore de description en {language}.",
             "unread": "Les descriptions en {language} n'ont pas pu être lues\u00a0: rechargez la page.",
-            "descriptionPlaceholder": "À quoi sert cette clé"
+            "descriptionPlaceholder": "À quoi sert cette clé",
+            "descriptionHintFirst": "La page des cookies l'affichera quand vous y aurez cliqué sur «\u00a0Mettre à jour\u00a0».",
+            "descriptionKept": "Chaque langue garde la sienne\u00a0: ce que vous saisissez dans l'une est conservé pendant que vous en consultez une autre, jusqu'à l'enregistrement."
         },
         "consent": {
             "askAgain": "Redemander aux visiteurs",
@@ -2619,29 +2624,29 @@
             "dismiss": "Fermer les résultats de l'analyse",
             "label": "Résultats de l'analyse du stockage",
             "title": "Résultats de l'analyse",
-            "scanning": "Analyse du site…",
+            "scanning": "Analyse des fichiers du projet…",
             "failed": "L'analyse a échoué",
             "undeclared": {
-                "one": "Clés non déclarées ({count})",
+                "one": "Clé non déclarée ({count})",
                 "other": "Clés non déclarées ({count})"
             },
-            "undeclaredHint": "Utilisées sur le site mais absentes du registre — la lacune RGPD. Déclarez chacune d'elles pour l'ajouter au registre.",
-            "allDeclared": "Toutes les clés utilisées sont déclarées. ✓",
+            "undeclaredHint": "Des clés que le projet écrit ou efface, et que le registre ne nomme pas — la lacune RGPD. Déclarez chacune d'elles pour l'ajouter au registre.",
+            "allDeclared": "L'analyse n'a trouvé aucune clé écrite sans être déclarée. ✓",
             "dangling": {
-                "one": "Lectures sans écriture ({count})",
+                "one": "Lecture sans écriture ({count})",
                 "other": "Lectures sans écriture ({count})"
             },
-            "danglingHint": "Lues par une liaison mais jamais écrites nulle part — sans doute un reste après la suppression de ce qui les écrivait. Vérifiez-les.",
+            "danglingHint": "Des clés que le projet lit, et que rien n'écrit d'après l'analyse — souvent un reste après la suppression de ce qui les écrivait. Vérifiez-les.",
             "ok": {
                 "one": "OK ({count})",
                 "other": "OK ({count})"
             },
-            "okHint": "Déclarées et écrites sur le site — rien à faire.",
+            "okHint": "Des clés déclarées, et écrites ou effacées par le projet — rien à faire.",
             "orphans": {
-                "one": "Orphelines ({count})",
+                "one": "Orpheline ({count})",
                 "other": "Orphelines ({count})"
             },
-            "orphansHint": "Déclarées mais référencées nulle part sur le site. Vous pouvez les garder sans risque — elles sont peut-être en attente.",
+            "orphansHint": "Des clés déclarées, mais introuvables dans les fichiers du projet. Vous pouvez les garder sans risque\u00a0: un script ou un serveur s'en sert peut-être.",
             "none": "Aucune.",
             "writes": "écrite par",
             "clears": "effacée par",
@@ -2733,9 +2738,9 @@
             "prefixTitle": "Ajouté automatiquement. Les projets servis à une même adresse partagent une seule origine de stockage navigateur\u00a0: qs.js préfixe donc chaque clé par l'identifiant du projet. Vous ne saisissez pas cette partie, et le registre ne l'enregistre pas.",
             "keyHint": {
                 "prefixed": "La clé de stockage telle qu'elle est écrite dans le code. Sans espaces. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; vous ne saisissez que la partie qui suit, et seule cette partie est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
-                "cookie": "QuickSite n’écrit pas ce cookie. Le déclarer l’ajoute à la page Cookies du site et, sauf s’il est essentiel, demande aux visiteurs d’accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d’espaces. La valeur est fournie par le visiteur lors de l’utilisation du site et n’est jamais enregistrée ici.",
-                "declarePrefixed": "Trouvée sur le site par l'analyse — la déclarer l'ajoute au registre. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; vous ne saisissez que la partie qui suit, et seule cette partie est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
-                "declareCookie": "L’analyse a trouvé ce cookie sur le site. QuickSite n’écrit pas ce cookie. Le déclarer l’ajoute à la page Cookies du site et, sauf s’il est essentiel, demande aux visiteurs d’accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d’espaces. La valeur est fournie par le visiteur lors de l’utilisation du site et n’est jamais enregistrée ici."
+                "cookie": "QuickSite n'écrit pas ce cookie. Le déclarer l'ajoute à la page des cookies du site et, sauf s'il est essentiel, demande aux visiteurs d'accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. Saisissez ce nom exact. Pas d'espaces. La valeur est fournie par le visiteur lors de l'utilisation du site et n'est jamais enregistrée ici.",
+                "declarePrefixed": "Trouvée dans le projet par l'analyse — la déclarer l'ajoute au registre. Le préfixe grisé est ajouté par qs.js et c'est ce que vous verrez dans les outils de développement\u00a0; seule la partie qui suit est enregistrée ici. La valeur est fournie par le visiteur à l'exécution — jamais enregistrée ici.",
+                "declareCookie": "L'analyse a trouvé cette clé dans le projet. QuickSite n'écrit pas ce cookie. Le déclarer l'ajoute à la page des cookies du site et, sauf s'il est essentiel, demande aux visiteurs d'accepter sa catégorie. Le script ou le serveur qui crée le cookie conserve son nom. La valeur est fournie par le visiteur lors de l'utilisation du site et n'est jamais enregistrée ici."
             },
             "scope": "Type de stockage",
             "category": "Catégorie",
@@ -2913,14 +2918,14 @@
                     },
                     "includeAssets": {
                         "label": "Inclure mes fichiers favoris dans le prompt",
-                        "help": "Propose vos fichiers favoris à l’IA. Mettez-les d’abord en favori sur la page Médias."
+                        "help": "Propose vos fichiers favoris à l'IA. Mettez-les d'abord en favori sur la page Médias."
                     },
                     "includeFavicon": {
                         "label": "Inclure la documentation favicon",
-                        "help": "L'IA recevra aussi la documentation de la commande editFavicon et pourra définir un favicon à partir de vos assets."
+                        "help": "L'IA recevra aussi la documentation de la commande editFavicon et pourra définir un favicon à partir de vos fichiers."
                     },
                     "keepAssets": {
-                        "label": "Conserver les fichiers existants lors du nouveau départ",
+                        "label": "Conserver mes fichiers lors du nouveau départ",
                         "help": "Conserver les fichiers envoyés (images, polices, etc.) lors de la réinitialisation du projet avant la création."
                     }
                 }
@@ -3045,10 +3050,10 @@
             },
             "freshStart": {
                 "title": "Nouveau départ",
-                "description": "Réinitialiser le projet à un état propre. Supprime toutes les routes (sauf home), les alias, les assets et les langues supplémentaires.",
+                "description": "Réinitialiser le projet à un état propre. Supprime toutes les routes (sauf home), les alias, les fichiers et les langues supplémentaires.",
                 "params": {
                     "keepAssets": {
-                        "label": "Conserver les assets",
+                        "label": "Conserver les médias",
                         "help": "Si coché, les images et fichiers envoyés ne seront PAS supprimés"
                     },
                     "keepLanguages": {
@@ -3146,7 +3151,7 @@
         "pageDescriptionExpand": "Modifier toute la description",
         "pageDescriptionDialog": "Description de {page}",
         "pageDescriptionDialogHint": "Ce que la carte d'un lien partagé et un moteur de recherche affichent sous le titre de la page, dans la langue affichée. Enregistrer ou Entrée l'enregistre\u00a0; vidée, elle est supprimée.",
-        "pageDescriptionCount": "{count} caractères sur {max}",
+        "pageDescriptionCount": "{count} sur {max} caractères",
         "editTargetGone": "«\u00a0{name}\u00a0» n'existe plus. Affichage de {now}.",
         "pages": "Pages",
         "component": "Composant",
@@ -3166,8 +3171,8 @@
         "createComponent": "Nouveau composant",
         "componentCreated": "Composant créé",
         "componentCreateFailed": "Échec de la création du composant",
-        "componentNamePrompt": "Nom du composant (lettres, chiffres, tirets)\u00a0:",
-        "componentNameInvalid": "Nom invalide. Utilisez uniquement lettres, chiffres, tirets et underscores.",
+        "componentNamePrompt": "Nom du composant (une lettre, puis des lettres, chiffres, tirets ou tirets bas)\u00a0:",
+        "componentNameInvalid": "Le nom du composant doit commencer par une lettre et ne contenir que des lettres sans accent, des chiffres, des tirets et des tirets bas, 64 caractères au plus.",
         "componentNameExists": "Un composant avec ce nom existe déjà.",
         "deleteComponent": "Supprimer",
         "componentDeleted": "Composant supprimé",
@@ -3253,7 +3258,7 @@
         "aiToolsRunnerLoading": "Chargement du workflow…",
         "aiToolsRunnerError": "Échec du chargement du workflow\u00a0: {error}",
         "aiToolsYourPromptPlaceholder": "Décrivez ce que vous voulez — type, style, contenu, tout détail. Laissez vide pour un résultat général.",
-        "aiToolsGeneralPromptPlaceholder": "Cliquez sur Générer pour assembler le prompt final.",
+        "aiToolsGeneralPromptPlaceholder": "Le prompt final s'affichera ici.",
         "aiToolsCopyBtn": "Copier",
         "aiToolsCopied": "Copié\u00a0!",
         "aiToolsParamOptionsEmpty": "Aucune option disponible.",
@@ -3267,8 +3272,8 @@
         "aiToolsChooseTemplateLanguage": "Choisir une langue",
         "aiToolsNoSharedTemplateLanguage": "Ce modèle ne propose aucune langue du site. Choisissez une langue pour continuer.",
         "aiToolsMissingWebsiteTitles": "Titres de page manquants — {pages}",
-        "aiToolsWebsiteTitlesUnchecked": "QuickSite n’a pas pu vérifier les titres des pages.",
-        "aiToolsNoPicturesHint": "Sans ces deux options d’image, le site peut paraître un peu plus simple.",
+        "aiToolsWebsiteTitlesUnchecked": "QuickSite n'a pas pu vérifier les titres des pages.",
+        "aiToolsNoPicturesHint": "Sans ces deux options d'image, le site peut paraître un peu plus simple.",
         "aiToolsValidationRequired": "Requis",
         "aiToolsValidationMinItems": "Choisissez-en au moins {n}",
         "aiToolsValidationMaxItems": "Choisissez-en au plus {n}",
@@ -3317,7 +3322,7 @@
         "aiToolsEffectDeclines": "Refuse",
         "aiToolsEffectDeclinesLine": "Refuse une invitation",
         "aiToolsEffectDeletes": "Supprime",
-        "aiToolsEffectMore": "{items} et {n} autres",
+        "aiToolsEffectMore": "{items} et {n} de plus",
         "aiToolsExchangeFor": "Échange IA — {name}",
         "aiToolsKeptBefore": "{label}\u00a0: exécution arrêtée avant {name} (prévue à {time})",
         "aiToolsKeptMissing": "{label} n'est plus dans la liste\u00a0: abandonnez ce qui a été conservé.",
@@ -3377,7 +3382,7 @@
         "aiToolsAnswerLeftOutParams": "Commandes écartées, car leurs paramètres n'ont pas pu être lus (chacun a un nom et une valeur)\u00a0: {list}",
         "aiToolsAnswerLeftOutProperty": "Propriétés écartées, car ce workflow ne peut pas les définir\u00a0: {list}",
         "aiToolsContinueAnswer": "Poursuivre la réponse",
-        "aiToolsContinueAnswerTitle": "Conserve les commandes arrivées entières ({n}) et ne demande à l'IA que la suite, à partir de la commande coupée. La réponse reconstituée ne s'exécute que lorsque vous cliquez sur Exécuter.",
+        "aiToolsContinueAnswerTitle": "Conserve les commandes arrivées entières ({n}) et ne demande à l'IA que la suite, à partir de la commande coupée. La réponse reconstituée ne s'exécute qu'après votre confirmation.",
         "aiToolsSendAgain": "Renvoyer",
         "aiToolsSendAgainTitle": "Renvoie le même prompt, pour obtenir une nouvelle réponse.",
         "aiToolsContinueRequest": "Your answer above was cut off before it ended. The commands before the cut arrived whole ({n} of them); the command after them was cut, and it began:\n\n{cut}\n\nReply with only the commands still missing, starting again from that cut command, as one JSON object {\"commands\": [...]}, with no text before or after it and none of the commands that arrived whole.",
@@ -3403,7 +3408,7 @@
         "aiToolsAttachDownload": "Télécharger",
         "aiToolsAttachConnection": "Envoi par votre connexion IA\u00a0: aucune image n'est jointe, l'IA ne lit que leurs descriptions.",
         "aiToolsOutsideTitle": "Images extérieures au site",
-        "aiToolsOutsideLine": "Ces images ne sont pas dans vos Médias\u00a0: remplacez-les, sinon elles risquent de disparaître.",
+        "aiToolsOutsideLine": "Les images qui ne sont pas dans vos Médias risquent de disparaître\u00a0: remplacez-les.",
         "aiToolsBatchTitle": "Lot",
         "aiToolsSendingWithElapsed": "Envoi à {model}… ({sec} s)",
         "workflowsBackupWarning": "Les workflows modifient votre site directement. Les changements ne peuvent pas être facilement annulés.",
@@ -3427,8 +3432,8 @@
         "translationLoading": "Chargement…",
         "translationFilterPlaceholder": "Filtrer les clés…",
         "translationEmptyHint": "Aucune clé de traduction pour l'instant. Ajoutez une clé de texte depuis Ajouter un élément → Texte.",
-        "translationRemoveUnused": "Supprimer les clés inutilisées (tout le site)",
-        "translationRemoveUnusedHint": "Supprime toutes les clés inutilisées sur l'ensemble du site (site entier, pas seulement la portée actuelle).",
+        "translationRemoveUnused": "Supprimer les clés inutilisées",
+        "translationRemoveUnusedHint": "Les clés que cette langue contient et que rien sur le site ne nomme, quels que soient la portée et les filtres ci-dessus. Leur liste s'affiche avant toute suppression.",
         "translationActionEdit": "Modifier",
         "translationActionSetValue": "Définir une valeur",
         "translationUnsetPlaceholder": "(non défini)",
@@ -3444,10 +3449,10 @@
         "translationEditSaving": "Enregistrement…",
         "translationEditPlaceholder": "Valeur de traduction…",
         "translationEditSaveError": "Échec de l'enregistrement\u00a0: {error}",
-        "translationDeletePrompt": "Supprimer {key} de {lang}.json\u00a0?",
+        "translationDeletePrompt": "Supprimer {key} en {languages}\u00a0?",
         "translationConfirmDelete": "Supprimer",
         "translationDeleteError": "Échec de la suppression\u00a0: {error}",
-        "translationDeleteAllLangs": "Supprimer dans toutes les {n} langues ({list})",
+        "translationDeleteAllLangs": "Supprimer dans toutes les langues\u00a0: {list}",
         "translationDeleteMultiError": "Échec pour {n}/{total} langues\u00a0: {details}",
         "showToolNames": "Afficher les noms",
         "nodeId": "ID du nœud",
@@ -3508,7 +3513,7 @@
         "snippetNamePlaceholder": "Mon snippet",
         "snippetNameHint": "Nom d'affichage du snippet",
         "snippetId": "ID",
-        "snippetIdHint": "Identifiant unique (lettres, chiffres, tirets)",
+        "snippetIdHint": "Unique. Une lettre, puis des lettres, chiffres, tirets ou tirets bas",
         "snippetCategory": "Catégorie",
         "snippetCategoryOther": "Autre",
         "snippetCategoryNav": "Navigation",
@@ -3523,7 +3528,7 @@
         "snippetSaved": "Snippet enregistré avec succès\u00a0!",
         "snippetNameRequired": "Le nom du snippet est requis",
         "snippetIdRequired": "L'ID du snippet est requis",
-        "snippetIdInvalid": "L'ID doit commencer par une lettre et contenir uniquement des lettres, chiffres, tirets",
+        "snippetIdInvalid": "L'ID du snippet doit commencer par une lettre et ne contenir que des lettres sans accent, des chiffres, des tirets et des tirets bas.",
         "deleteSnippet": "Supprimer le snippet",
         "switchToMenuConfirm": "Cet élément appartient au menu (partagé par toutes les pages). Passer à la modification du menu\u00a0?",
         "switchToFooterConfirm": "Cet élément appartient au pied de page (partagé par toutes les pages). Passer à la modification du pied de page\u00a0?",
@@ -3536,7 +3541,7 @@
         "saveComponent": "Enregistrer en composant",
         "saveComponentBtn": "Enregistrer le composant",
         "componentNamePlaceholder": "mon-composant",
-        "componentNameHint": "Lettres, chiffres, tirets (utilisé comme identifiant)",
+        "componentNameHint": "Une lettre, puis des lettres, chiffres, tirets ou tirets bas",
         "componentStructure": "Aperçu de la structure",
         "componentPlaceholderInfo": "Les clés de texte seront converties en variables {{placeholder}} automatiquement.",
         "componentSaved": "Composant enregistré avec succès\u00a0!",
@@ -3814,10 +3819,9 @@
         "selectComponent": "Choisir un composant",
         "searchComponents": "Rechercher des composants…",
         "noComponentsFound": "Aucun composant trouvé",
-        "browseAssets": "Parcourir les médias",
-        "assetsLoadFailed": "Impossible de charger les médias",
-        "assetsNone": "Aucun média trouvé",
-        "assetsLoadError": "Erreur lors du chargement des médias",
+        "browseAssets": "Choisir un fichier dans les Médias",
+        "assetsLoadFailed": "Les fichiers des Médias n'ont pas pu être lus.",
+        "assetsNone": "Les Médias n'ont pas encore de fichier à choisir ici.",
         "assetPreviewAlt": "Aperçu",
         "complexKindNoWizard": "Le type «\u00a0{kind}\u00a0» n'a pas de renderWizard.",
         "complexWizardFailed": "L'assistant n'a pas pu s'afficher. Voir la console.",
@@ -3867,7 +3871,7 @@
         "backToRoutePicker": "Retour au sélecteur de route",
         "selectRouteParam": "— Choisir un :param —",
         "searchRouteParams": "Rechercher des :params…",
-        "noRouteParams": "— Pas de :params sur cette route — ajoutez-en un dans /admin/sitemap —",
+        "noRouteParams": "L'adresse de cette page n'a pas de partie comme «\u00a0:id\u00a0». Sur la page Plan du site, ajoutez une route qui en a une, puis ajoutez cette interaction à sa page.",
         "noRouteParamsMatch": "Pas de :params sur cette route",
         "routeParamCapturedFrom": "Capturé depuis :{name} dans l'URL de la route",
         "selectEnumValue": "— Choisir une valeur —",
@@ -3951,7 +3955,7 @@
         "srcsetOfferClose": "Retirer le srcset",
         "elementId": "ID",
         "elementIdPlaceholder": "identifiant-unique",
-        "invalidId": "ID invalide — commencez par une lettre ou un underscore\u00a0; uniquement lettres, chiffres, tirets et underscores (pas d'espaces).",
+        "invalidId": "L'ID doit commencer par une lettre ou un tiret bas et ne contenir que des lettres sans accent, des chiffres, des tirets et des tirets bas.",
         "saveAndAddAnother": "Enregistrer et ajouter un autre",
         "optional": "Optionnel",
         "eventsLessCommon": "Moins courants",
@@ -4052,7 +4056,11 @@
             "urlInvalid": "Tapez l'adresse complète, en commençant par https://",
             "fileRequired": "Choisissez d'abord un fichier.",
             "keysFailed": "Le texte n'a pas pu être enregistré\u00a0: rien n'a été ajouté.",
-            "addFailed": "L'élément n'a pas pu être ajouté."
+            "addFailed": "L'élément n'a pas pu être ajouté.",
+            "textsStayed": {
+                "one": "{reason} — Le texte saisi n'a pas pu être retiré\u00a0: il reste dans la page Traductions, sous la clé {keys}.",
+                "other": "{reason} — Les textes saisis n'ont pas pu être retirés\u00a0: ils restent dans la page Traductions, sous les clés {keys}."
+            }
         },
         "modeSwitch": {
             "title": "Changer de mode\u00a0?",
@@ -4158,7 +4166,7 @@
         "noStylesToCopy": "Aucun style trouvé sur le sélecteur source",
         "animate": "Animer",
         "editingSelector": "Modification",
-        "clickToGoBack": "Cliquer pour revenir en arrière",
+        "clickToGoBack": "Cliquez pour revenir en arrière",
         "affectedElementsHint": "Nombre d'éléments affectés par ce sélecteur",
         "noStylesDefined": "Aucun style défini pour ce sélecteur",
         "addProperty": "Ajouter une propriété",
@@ -4168,7 +4176,7 @@
         "useCustomSelector": "Utiliser le sélecteur personnalisé\u00a0:",
         "propertyAlreadyExists": "Cette propriété existe déjà",
         "noPropertiesFound": "Aucune propriété trouvée",
-        "clickToPickColor": "Cliquer pour choisir une couleur",
+        "clickToPickColor": "Cliquez pour choisir une couleur",
         "selectVariable": "Choisir une variable CSS",
         "noVariablesAvailable": "Aucune variable CSS disponible. Chargez d'abord l'onglet Thème.",
         "varReplacementWarning": "Vous avez remplacé une variable de thème par une valeur fixe. Cette propriété ne suivra plus les changements de thème.",
@@ -4196,7 +4204,6 @@
         "applyKeyframeTitleTo": "au sélecteur",
         "applyKeyframeAction": "Appliquer",
         "applyKeyframeNoSelectors": "Aucun sélecteur — ajoutez-en un via l'onglet Sélecteurs.",
-        "applyKeyframeNoMatch": "Aucun sélecteur ne correspond.",
         "applyKeyframeAdded": "{name} appliqué à {selector}",
         "applyKeyframeError": "Échec de l'application\u00a0: {error}",
         "keyframeUsedByCount": "utilisé par {n}",
@@ -4229,7 +4236,7 @@
         "noDirectTrigger": "Aucun déclencheur direct trouvé - peut-être inutilisé",
         "editKeyframe": "Modifier la keyframe",
         "keyframeName": "Nom de la keyframe",
-        "keyframeNameHint": "Lettres, chiffres, tirets. Commencez par une lettre.",
+        "keyframeNameHint": "Une lettre, puis des lettres, chiffres, tirets ou tirets bas",
         "keyframeTimeline": "Chronologie",
         "clickToAddFrame": "Cliquez sur la chronologie pour ajouter des étapes",
         "addFrame": "Ajouter une étape",
@@ -4241,7 +4248,7 @@
         "customProperty": "Personnalisée…",
         "loadKeyframeFailed": "Échec du chargement de la keyframe",
         "keyframeNameRequired": "Le nom de la keyframe est requis",
-        "invalidKeyframeName": "Nom de keyframe invalide. Utilisez des lettres, chiffres, tirets et underscores.",
+        "invalidKeyframeName": "Le nom de la keyframe doit commencer par une lettre et ne contenir que des lettres sans accent, des chiffres, des tirets et des tirets bas.",
         "keyframeExistsConfirm": "Une keyframe portant ce nom existe déjà. Voulez-vous la remplacer\u00a0?",
         "atLeastOneFrame": "Au moins une étape avec des propriétés est requise",
         "keyframeCreated": "Keyframe créée avec succès",
@@ -4312,7 +4319,7 @@
         "variablesSaved": "Variable enregistrée",
         "variablesValueRequired": "La valeur ne peut pas être vide",
         "variablesNodeInfo": "Affichage\u00a0: {name}",
-        "variablesClickToSelect": "Cliquer pour sélectionner ce nœud",
+        "variablesClickToSelect": "Cliquez pour sélectionner ce nœud",
         "variablesSectionText": "Variables texte",
         "variablesSectionParams": "Paramètres",
         "variablesTypeTranslation": "Clé de traduction",
@@ -4340,7 +4347,7 @@
         "enumType": "Type",
         "enumTypeDefault": "(par défaut)",
         "enumTypeAttributeValue": "Valeur d'attribut",
-        "enumTypeOverrideTip": "Cliquer pour changer le type de cette ligne",
+        "enumTypeOverrideTip": "Cliquez pour changer le type de cette ligne",
         "enumSourceRequired": "La clé source est requise",
         "enumNeedsOptions": "Au moins une option est requise",
         "enumSaved": "Enum enregistré",
@@ -4400,7 +4407,7 @@
         "stateStoreSaved": "Store d'état enregistré",
         "stateStoreDeleted": "Store d'état supprimé",
         "confirmDeleteStateStore": "Supprimer le store d'état «\u00a0{name}\u00a0»\u00a0?",
-        "stateStoreInvalidId": "Identifiant invalide (lettres, chiffres, _ ou -)",
+        "stateStoreInvalidId": "L'identifiant du store doit commencer par une lettre et ne contenir que des lettres sans accent, des chiffres, des tirets et des tirets bas.",
         "selectApiEndpoint": "Choisissez une API et un endpoint",
         "stateStoreNoFields": "Ajoutez au moins un champ",
         "stateStoreIdExists": "Un store nommé «\u00a0{name}\u00a0» existe déjà",
@@ -4420,7 +4427,7 @@
         "targetSelector": "Sélecteur cible",
         "targetAttribute": "Attribut (optionnel)",
         "noResponseSchema": "Aucun schéma de réponse défini pour cet endpoint",
-        "noResponseSchemaHint": "Le mapping de réponse en a besoin. Testez cet endpoint dans /admin/apis\u00a0: une réponse JSON propose un brouillon à vérifier. Ou ouvrez-y l'endpoint et collez un schéma JSON décrivant la réponse.",
+        "noResponseSchemaHint": "Le mapping de réponse en a besoin. Sur la page Endpoints API, testez cet endpoint\u00a0: une réponse JSON donne un brouillon à vérifier. Ou modifiez-y l'endpoint et collez un schéma.",
         "responseSchemaNoFields": "Le schéma de cet endpoint ne nomme aucun champ au premier niveau de la réponse\u00a0: c'est une liste, une valeur unique ou un objet indexé par les données. Le mapping de réponse lie un champ nommé\u00a0: il n'a donc rien à proposer ici.",
         "modeNeedsArrayUntyped": "Liste / Composant / Comptage exigent un champ que le schéma de réponse déclare comme tableau. Celui-ci ne déclare aucun type.",
         "countKeysUnresolved": "Enregistré. Certaines phrases de comptage n'ont pas encore de texte",
@@ -4499,7 +4506,7 @@
         "bindingModeComponent": "Un composant par élément",
         "bindingModeComponentHint": "Chaque élément clone une instance cachée du composant. fieldMap détermine comment les champs de l'API correspondent aux variables du composant\u00a0; les enums sont résolus via QS.enum.",
         "bindingModeCount": "Comptage",
-        "bindingModeCountHint": "Écrit la longueur d’un tableau, un nombre fini tel quel ou 1 pour les autres valeurs. Utilise la valeur de repli si la valeur est absente, si c’est une chaîne vide, si elle vaut false ou si le nombre n’est pas fini. Format de phrase traduite optionnel, avec des textes zéro / un / plusieurs.",
+        "bindingModeCountHint": "Affiche le nombre d'éléments de la liste, ou le nombre lui-même si le champ est un nombre. Toute autre valeur compte pour 1. Un champ absent, vide ou faux affiche la valeur de repli. Avec «\u00a0Phrase traduite\u00a0», zéro, un et plusieurs ont chacun leur texte.",
         "bindingModeList": "Modèle data-bind",
         "bindingModeListHint": "Chaque élément du tableau correspond à un élément [data-bind=\"key\"] dans le premier enfant du conteneur.",
         "bindingsSaveError": "Erreur lors de l'enregistrement des liaisons\u00a0: {error}",
@@ -4514,7 +4521,7 @@
         "componentListSelectComponent": "-- choisir un composant --",
         "componentListWarning": "Attention\u00a0:",
         "countFallback": "Valeur de repli\u00a0:",
-        "countFallbackHint": "Nombre à afficher quand le champ est absent ou équivaut à faux.",
+        "countFallbackHint": "Nombre à afficher quand le champ est absent, vide ou faux.",
         "countFormat": "Format\u00a0:",
         "countFormatNumber": "Le nombre seul",
         "countFormatSentence": "Phrase traduite",
@@ -4626,8 +4633,8 @@
             "other": "Supprimer {count} clés"
         },
         "translationRemoveUnusedList": {
-            "one": "{count} clé inutilisée sera supprimée de {lang}.json\u00a0:",
-            "other": "Ces {count} clés inutilisées seront supprimées de {lang}.json\u00a0:"
+            "one": "Cette clé et ses textes seront supprimés en {languages}\u00a0:",
+            "other": "Ces {count} clés et leurs textes seront supprimés en {languages}\u00a0:"
         },
         "translationRemoveUnusedTitle": {
             "one": "Supprimer {count} clé inutilisée\u00a0?",
@@ -4766,7 +4773,7 @@
         "emulationLiveOff": "Données réelles DÉSACTIVÉES — valeurs émulées utilisées",
         "emulationLiveOn": "Données réelles ACTIVÉES — le résolveur réel s'exécute",
         "emulationResetDone": "Émulation réinitialisée",
-        "emulationUsingLive": "Données réelles (cliquer pour l'émulation)",
+        "emulationUsingLive": "Données réelles (cliquez pour l'émulation)",
         "enumDefaultLabel": "Par défaut\u00a0:",
         "enumDeleteFailed": "Échec de la suppression",
         "enumSelectTranslationKey": "Choisir une clé de traduction",
@@ -4835,7 +4842,6 @@
         "structureReadFailed": "Échec de la lecture de la structure",
         "textAddFailed": "Échec de l'ajout du texte",
         "textAdded": "Texte ajouté",
-        "textEditInvalidData": "Données de texte invalides",
         "textEditInvalidStructure": "structure invalide",
         "textEditMissingNode": "informations du nœud manquantes",
         "repeatEdit": {
@@ -4877,7 +4883,7 @@
             "blankKey": "Saisissez la clé de l'entrée à afficher.",
             "remove": "Retirer la répétition",
             "choose": "Choisissez une liste.",
-            "invalidName": "Choisissez un nom distinct qui commence par une lettre de A à Z ou un trait de soulignement et contient uniquement des lettres de A à Z, des chiffres ou des traits de soulignement.",
+            "invalidName": "Le nom de chaque entrée doit commencer par une lettre ou un tiret bas et ne contenir que des lettres sans accent, des chiffres et des tirets bas.",
             "stale": "L'élément ou les répétitions qui l'entourent ont changé. Sélectionnez-le à nouveau.",
             "openSitemap": "Ouvrir le plan du site",
             "fromApi": "de l'API {api}, point d'accès {endpoint}",
@@ -5012,7 +5018,7 @@
         "repeatedCount": "Répété ({count})",
         "repeatNearLimit": "Limite de répétition proche",
         "repeatTextEditBlocked": "Choisissez Sélection, cliquez sur l'élément qui contient ce texte, puis sur la valeur à modifier.",
-        "textEditUnknownKey": "Ce texte n'est aucun des mots du site\u00a0: il n'a pas été enregistré.",
+        "textEditUnknownKey": "Ce texte ne fait pas partie des textes du site\u00a0: il n'a pas été enregistré.",
         "textEditNotThere": "Le site ne contient pas ce texte à cet endroit\u00a0: il n'a pas été enregistré.",
         "tooManyPageSaves": "Plus de {count} changements ont été faits dans la page en une minute. Le dernier n'a pas été enregistré et la page a été rechargée. Attendez un instant avant de continuer.",
         "pageNotShown": "L'aperçu ne montre pas la page en cours de modification. Rechargez-le pour y revenir.",
@@ -5023,10 +5029,10 @@
         "textNodeDeleteFailed": "Échec de la suppression du nœud texte",
         "textSaveFailed": "Échec de l'enregistrement du texte",
         "translateCsvAdjust": "{message} — Ajustez votre CSV et réessayez.",
-        "translateCsvSharedKey": "Le texte {key} est affiché dans {cells}, et la grille leur donne des mots différents.",
+        "translateCsvSharedKey": "La clé «\u00a0{key}\u00a0» est affichée dans {cells}, et la grille leur donne des textes différents.",
         "translateCsvCell": "la ligne {row}, colonne {column}",
         "translateCsvCellHeader": "l'en-tête, colonne {column}",
-        "translateCsvNothingWritten": "Rien n'a été écrit\u00a0: donnez à ces cellules les mêmes mots, ou un texte à chacune.",
+        "translateCsvNothingWritten": "Rien n'a été écrit\u00a0: donnez le même texte à ces cellules, ou une clé à chacune.",
         "translateCsvBodyMismatch": "lignes du corps\u00a0: {expected} attendues, {got} reçues",
         "translateCsvDimsBody": "corps {rows}×{cols}",
         "translateCsvDimsHeader": "en-tête {cells}",
@@ -5059,7 +5065,8 @@
         "variablesNodeRoot": "{tag} (racine)",
         "variablesPreviewEmpty": "(vide)",
         "variablesPreviewSaveFailed": "(échec de l'enregistrement)",
-        "variablesSectionEnums": "Enums"
+        "variablesSectionEnums": "Enums",
+        "stateStoreIdHint": "Une lettre, puis des lettres, chiffres, tirets ou tirets bas"
     },
     "apis": {
         "title": "Registre d'APIs",
@@ -5341,7 +5348,9 @@
                 "one": "{checked} / {count} endpoint",
                 "other": "{checked} / {count} endpoints"
             },
-            "summary": "Format détecté\u00a0: {format}. À créer\u00a0: {apis}, {endpoints}."
+            "summary": "Format détecté\u00a0: {format}. À créer\u00a0: {apis}, {endpoints}.",
+            "flagPurposeReplaced": "La donnée «\u00a0{datum}\u00a0» vient avec plusieurs finalités, et seule la dernière est gardée\u00a0: «\u00a0{kept}\u00a0», pas «\u00a0{lost}\u00a0». Vous pourrez les écrire ensemble sur la page Confidentialité.",
+            "flagPurposeLost": "La donnée «\u00a0{datum}\u00a0» vient avec une finalité, «\u00a0{lost}\u00a0», puis sans finalité\u00a0: elle n'en garde aucune."
         },
         "deleteApi": "Supprimer l'API",
         "authTokenLabel": "🔑 Jeton d'auth\u00a0:",
@@ -5498,15 +5507,15 @@
     },
     "aiConnections": {
         "title": "Connexions IA",
-        "subtitleLead": "Endpoints IA cloud (BYOK) et locaux, nommés et gérés dans votre navigateur.",
+        "subtitleLead": "Endpoints IA cloud, appelés avec votre propre clé, et locaux, nommés et gérés dans votre navigateur.",
         "subtitleDirect": "en direct, navigateur → fournisseur",
         "subtitleTail": "Les appels passent {direct} — les clés ne transitent jamais par le serveur.",
         "connections": "Connexions",
         "connectionsHint": "Cliquez sur le point pour tester sur place. La connexion favorite est la connexion par défaut.",
         "addConnection": "Ajouter une connexion",
         "defaultsTitle": "Valeurs par défaut et automatisation",
-        "persistLabel": "Conserver les clés cloud après la fermeture du navigateur (localStorage)",
-        "persistHint": "Désactivé = effacées à la fermeture de l'onglet (sessionStorage). Les connexions locales sont toujours conservées (leurs URL ne sont pas sensibles).",
+        "persistLabel": "Conserver mes connexions après la fermeture du navigateur (localStorage)",
+        "persistHint": "Désactivé\u00a0: elles sont effacées à la fermeture de cet onglet (sessionStorage), leurs clés et les connexions locales comprises.",
         "runWithoutStoppingLabel": "Exécuter sans s'arrêter",
         "autoExecuteCaution": "À utiliser avec prudence.",
         "runWithoutStoppingHint": "{caution} Une réponse de l'IA s'exécute dès qu'elle est analysée, et un workflow passe d'une partie à la suivante sans relecture, dans le panneau Workflows (Éditeur visuel → Workflows). Ce qu'une partie supprime ou modifie est toujours confirmé avant.",
@@ -5531,7 +5540,7 @@
         "hoursAgo": "il y a {count} h",
         "confirmDelete": "Supprimer la connexion «\u00a0{name}\u00a0»\u00a0?",
         "kindQuestion": "Quel type d'IA voulez-vous connecter\u00a0?",
-        "kindsCloud": "Cloud · BYOK",
+        "kindsCloud": "Cloud · avec votre propre clé",
         "kindsLocal": "Local · s'exécute sur votre machine",
         "kindCustom": "Personnalisé",
         "kindCustomSub": "Endpoint compatible OpenAI",
@@ -5611,6 +5620,10 @@
                 "xhigh": "xhigh",
                 "max": "max"
             }
+        },
+        "persistLoses": {
+            "one": "{count} connexion sera perdue quand vous fermerez cet onglet.",
+            "other": "{count} connexions seront perdues quand vous fermerez cet onglet."
         }
     },
     "agentMark": {
@@ -5620,7 +5633,7 @@
         "doubtTitle": "Quelqu'un d'autre est venu avec le code de {name}\u00a0: regardez-le, et déconnectez-le si vous n'êtes pas sûr.",
         "reached": "Un agent a fait ses modifications",
         "reachedTitle": "{name} a fait les modifications que vous lui aviez permises\u00a0: augmentez leur nombre, ou déconnectez-le.",
-        "oneTitle": "{name} est connecté\u00a0; sa dernière requête\u00a0: {ago}. Déconnectez-le quand son travail est fini.",
+        "oneTitle": "L'agent {name} est connecté\u00a0; sa dernière requête\u00a0: {ago}. Déconnectez-le quand son travail est fini.",
         "several": {
             "one": "{count} agent connecté",
             "other": "{count} agents connectés"
@@ -5631,21 +5644,21 @@
         },
         "signOut": {
             "title": {
-                "one": "Un agent est encore connecté",
-                "other": "{count} agents sont encore connectés"
+                "one": "Un agent garde son accès",
+                "other": "{count} agents gardent leur accès"
             },
-            "one": "{name} travaille encore en votre nom, et continue après votre déconnexion.",
+            "one": "{name} peut encore travailler en votre nom après votre déconnexion.",
             "oneEnds": "Son accès prend fin {when} s'il ne demande plus rien.",
-            "several": "{names} travaillent encore en votre nom, et continuent après votre déconnexion.",
+            "several": "{names} peuvent encore travailler en votre nom après votre déconnexion.",
             "severalEnd": "Le dernier accès prend fin {when} s'ils ne demandent plus rien.",
-            "disconnect": "Déconnecter l'agent et sortir",
+            "disconnect": "Couper l'accès et se déconnecter",
             "leave": {
-                "one": "Sortir, le laisser",
-                "other": "Sortir, les laisser"
+                "one": "Se déconnecter, lui laisser l'accès",
+                "other": "Se déconnecter, leur laisser l'accès"
             },
-            "sessionOver": "Votre session est terminée, et {name} est encore connecté. Connectez-vous de nouveau pour le déconnecter.",
+            "sessionOver": "Votre session est terminée, et {name} garde son accès. Connectez-vous de nouveau pour le lui retirer.",
             "mayLive": "Un agent est peut-être encore connecté\u00a0: regardez Accès des agents.",
-            "failed": "{name} n'a pas pu être déconnecté, et votre session reste ouverte. {message}"
+            "failed": "L'agent {name} n'a pas pu être déconnecté, et votre session reste ouverte. {message}"
         }
     },
     "agentAccess": {
@@ -5701,8 +5714,8 @@
             "changed": "La demande a changé\u00a0: rien n'a été confirmé. Comparez de nouveau le numéro.",
             "another": "La demande a changé\u00a0: comparez de nouveau le numéro.",
             "gone": "Cette demande n'est plus là\u00a0: rien n'a été confirmé.",
-            "refused": "{name} a été refusé. Rien n'a été connecté.",
-            "refusedLate": "{name} était déjà connecté\u00a0: son accès vient de prendre fin.",
+            "refused": "L'agent {name} a été refusé. Rien n'a été connecté.",
+            "refusedLate": "L'agent {name} était déjà connecté\u00a0: son accès vient de prendre fin.",
             "historySays": "L'Historique dit ce qu'il a fait."
         },
         "noAnswer": "Le serveur n'a pas répondu. Réessayez.",
@@ -5713,7 +5726,7 @@
             "late": "Quelqu'un est venu avec son code {ago}, bien après qu'il a servi\u00a0: rien ne lui a été donné."
         },
         "use": {
-            "changes": "{spent} sur {field} modifications",
+            "changes": "Modifications faites\u00a0: {spent} sur {field}",
             "changesLabel": "Combien de modifications {name} peut faire",
             "last": "Dernière requête {ago}.",
             "lastFrom": "Dernière requête {ago}, depuis {address}.",
@@ -5724,7 +5737,10 @@
             "elsewhere": "Il a aussi été utilisé depuis {address}, qui n'est pas l'adresse d'où il s'est connecté, {ago}.",
             "connectedFrom": "Il s'est connecté depuis {address}, qui n'est pas cette adresse.",
             "elsewhereRefused": "Une requête venue de {address}, qui n'est pas l'adresse d'où il s'est connecté, a été refusée {ago}.",
-            "saved": "{name} peut maintenant faire {count} modifications en tout."
+            "allowed": {
+                "one": "{name} peut maintenant faire {count} modification en tout.",
+                "other": "{name} peut maintenant faire {count} modifications en tout."
+            }
         },
         "waits": {
             "code": "Son code attend encore {duration} votre assistant. Le texte n'est montré qu'une fois\u00a0: reconnectez pour en avoir un autre.",
@@ -5752,8 +5768,8 @@
             "historyTitle": "Ce que {name} a fait dans {project}",
             "reconnect": "Reconnecter",
             "disconnect": "Déconnecter",
-            "disconnected": "{name} est déconnecté.",
-            "cancelled": "{name} ne sera pas connecté."
+            "disconnected": "L'agent {name} est déconnecté.",
+            "cancelled": "L'agent {name} ne sera pas connecté."
         },
         "reconnect": {
             "title": "Reconnecter {name}\u00a0?",
@@ -5777,7 +5793,7 @@
             "changes": "Combien de modifications il peut faire",
             "changesHint": "Vous pouvez augmenter ce nombre ici pendant qu'il travaille.",
             "sameAddress": "Seulement depuis l'adresse d'où il se connecte",
-            "sameAddressHint": "pour un assistant qui tourne sur votre propre ordinateur",
+            "sameAddressHint": "pour un assistant qui tourne sur votre propre ordinateur. Un lien qu'il demande pour voir une page s'ouvre quand même de n'importe où, pour la première personne qui l'ouvre.",
             "found": {
                 "all": "Vos {count} projets.",
                 "some": {
@@ -5809,7 +5825,7 @@
             "viewer": "Lecteur\u00a0: lit le site, ne change rien",
             "editor": "Rédacteur\u00a0: pages, textes, images",
             "designer": "Designer\u00a0: les styles aussi",
-            "developer": "Développeur\u00a0: les builds aussi",
+            "developer": "Développeur\u00a0: les compilations aussi",
             "admin": "Admin\u00a0: les API et les sauvegardes aussi"
         },
         "defaults": {
@@ -5828,7 +5844,7 @@
             "saving": "Sauvegarde en cours…",
             "saved": "Sauvegardé {when}",
             "savedLate": "{name}\u00a0: une sauvegarde est faite.",
-            "failedLate": "{name}\u00a0: aucune sauvegarde n'a été faite. {message}",
+            "failedLate": "Sauvegarde de «\u00a0{name}\u00a0»\u00a0: {message}",
             "others": "Son propriétaire ou un admin peut en faire une."
         },
         "dialog": {
@@ -5852,7 +5868,7 @@
             "notReady": "Confirmer\u00a0: prêt dans une seconde, comparez d'abord le numéro",
             "minutesSeconds": "{minutes} min {seconds} s",
             "seconds": "{seconds} s",
-            "connected": "{name} est connecté.",
+            "connected": "L'agent {name} est connecté.",
             "given": {
                 "one": "Il peut travailler dans {projects}, avec le rôle {role}, et faire {count} modification. Il prend fin quand il n'a rien demandé pendant {duration}.",
                 "other": "Il peut travailler dans {projects}, avec le rôle {role}, et faire {count} modifications. Il prend fin quand il n'a rien demandé pendant {duration}."
@@ -5885,6 +5901,7 @@
         "maxSize": "Taille max. — {sizes}",
         "dataUriUnsupported": "Les URI data ne sont pas acceptées — enregistrez d'abord le fichier sur votre appareil, puis envoyez-le",
         "unsupportedType": "Type de fichier non pris en charge\u00a0: {name}",
+        "typesUnread": "La liste des types de fichier acceptés n'a pas pu être chargée. Rechargez la page.",
         "overLimit": "{name} fait {size} — sur ce serveur, la limite pour la catégorie «\u00a0{category}\u00a0» est de {max}.",
         "descriptionPlaceholder": "Description",
         "uploading": "Envoi…",
@@ -5969,8 +5986,8 @@
             "one": "L'envoi a échoué"
         },
         "deletedPartial": {
-            "other": "Fichiers supprimés\u00a0: {deleted} sur {count}. Non supprimés\u00a0: {names}",
-            "one": "Fichier supprimé\u00a0: {deleted} sur {count}. Non supprimé\u00a0: {names}"
+            "other": "Fichiers supprimés\u00a0: {deleted} sur {count}. Échec pour\u00a0: {names}",
+            "one": "Fichier supprimé\u00a0: {deleted} sur {count}. Échec pour\u00a0: {names}"
         },
         "selectedCount": {
             "other": "{count} sélectionnés",
@@ -6286,6 +6303,7 @@
                 "provider": "Choisissez un fournisseur OAuth.",
                 "resolverFailed": "Échec de setRouteResolver",
                 "routeFailed": "Échec de la création de la route",
+                "routesUnread": "Impossible de lire ce que contiennent déjà les routes de connexion\u00a0: rien n'a été créé. Réessayez.",
                 "setupStep": "{command} {route}\u00a0: {message}"
             },
             "iconClass": "Classe CSS de l'icône (optionnelle)",
@@ -6313,7 +6331,18 @@
                 "other": "L'assistant va créer les routes manquantes + attacher les résolveurs oauth-start / oauth-callback, puis insérer le bouton."
             },
             "statusIdle": "Choisissez un fournisseur pour voir ce que l'assistant va créer.",
-            "statusReuse": "Les routes existent déjà — l'assistant va les réutiliser et ajouter un bouton sur cette page."
+            "statusReuse": "Ces routes existent déjà. Le bouton les utilisera.",
+            "replace": {
+                "title": {
+                    "one": "Remplacer ce résolveur\u00a0?",
+                    "other": "Remplacer ces {count} résolveurs\u00a0?"
+                },
+                "text": {
+                    "one": "Le bouton de connexion a besoin de sa route. Ce résolveur sera supprimé\u00a0:",
+                    "other": "Le bouton de connexion a besoin de leurs routes. Ces résolveurs seront supprimés\u00a0:"
+                },
+                "confirm": "Remplacer"
+            }
         },
         "radioGroup": {
             "description": "Un <fieldset> avec N <input type=radio> partageant le même name, plus un span d'erreur pour le groupe.",
@@ -6376,7 +6405,7 @@
             "modeRaw": "RAW (littéral — identique dans toutes les langues)",
             "modeRawHint": "Chaque cellule devient __RAW__<value> — affichée telle quelle. Aucune clé créée. Le plus rapide.",
             "modeTranslatable": "Traduisible (génère les clés + écrit les valeurs dans une langue)",
-            "modeTranslatableHint": "Exige un id de tableau (ci-dessus). Les clés deviennent «\u00a0table.<id>.head.<col>\u00a0» / «\u00a0table.<id>.body.<r>.<c>\u00a0». Les valeurs sont écrites via setTranslationKeys pour la langue choisie ci-dessous. Les cellules VIDES sont ignorées (aucune clé orpheline).",
+            "modeTranslatableHint": "Exige un id de tableau (ci-dessus). Les clés deviennent «\u00a0table.<id>.head.<col>\u00a0» / «\u00a0table.<id>.body.<r>.<c>\u00a0»\u00a0; une cellule vide n'en a pas. Les textes sont enregistrés dès que vous appliquez la grille, même si vous annulez ensuite.",
             "notWritten": "Rien n'a été écrit\u00a0: {reason}",
             "nothingPasted": "Rien n'a été collé.",
             "nothingToTranslate": "Rien à traduire (toutes les cellules sont vides).",

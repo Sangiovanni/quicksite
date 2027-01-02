@@ -571,9 +571,10 @@ const PreviewRepeat = (() => {
                 tag = form.build();
             } else {
                 const repeat = form.declaration();
-                if (!new RegExp('^' + PreviewConfig.repeatName + '$').test(repeat.as) || form.used.has(repeat.as)) {
+                const taken = form.used.has(repeat.as);
+                if (taken || !new RegExp('^' + PreviewConfig.repeatName + '$').test(repeat.as)) {
                     form.showName();
-                    throw new Error(word('invalidName'));
+                    throw new Error(word(taken ? 'reason.name' : 'invalidName'));
                 }
                 tag = structuredClone(target.tag);
                 if (tag.repeat && tag.repeat.as !== repeat.as) rename(tag, repeat.as);

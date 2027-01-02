@@ -334,12 +334,19 @@
             dom.addKey.focus();
             return;
         }
-        if (done.reason === 'exists') {
-            state.filter.search = key.toLowerCase();
-            dom.search.value = key;
-            drawTable();
-        }
+        if (done.reason === 'exists') showKey(key);
         dom.addError.textContent = createWords(done, key);
+    }
+
+    /** The key looked for in the whole site, whatever its states: the words below show it, no filter hiding it. */
+    function showKey(key) {
+        Object.assign(state.filter, { used: true, unset: true, unused: true, same: false, search: key.toLowerCase(), scope: 'site' });
+        document.querySelectorAll('.translations-filters input[data-state]').forEach(function (box) {
+            box.checked = state.filter[box.dataset.state];
+        });
+        dom.scope.value = 'site';
+        dom.search.value = key;
+        drawTable();
     }
 
     function createWords(done, key) {
@@ -596,9 +603,9 @@
                     targets = v === '*' ? row.cells.map(function (c) { return c.lang.file; }) : [v];
                 }
                 const done = await SW.remove(targets, [row.key]);
+                // A one-language site's key leaves its language's file and default.json: one language, named once.
+                const unique = function (items) { return items.filter(function (v, i) { return items.indexOf(v) === i; }); };
                 if (!done.ok) {
-                    // A one-language site's key leaves its language's file and default.json: one language, named once.
-                    const unique = function (items) { return items.filter(function (v, i) { return items.indexOf(v) === i; }); };
                     return {
                         ok: false,
                         message: t('deleteFailed', {
@@ -607,7 +614,7 @@
                         }),
                     };
                 }
-                return { ok: true, toast: t('deleted', { key: row.key }) };
+                return { ok: true, toast: t('deleted', { key: row.key, languages: QSPanelWords.list(unique(targets.map(languageName))) }) };
             },
         });
     }

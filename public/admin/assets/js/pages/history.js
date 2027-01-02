@@ -1,8 +1,9 @@
 /**
  * QuickSite Admin — Command History page (/admin/history)
  *
- * Browses `getCommandHistory` for the currently edited project, exports what is
- * on screen as CSV, and clears the stored trail through `clearCommandHistory`.
+ * Browses `getCommandHistory` for the currently edited project, the changes alone
+ * until the readings are asked for too, exports the page on screen as CSV, and
+ * clears the stored trail through `clearCommandHistory`.
  *
  * ⚠ BUILT WITH createElement, NOT innerHTML STRING-GLUE.
  * Every row of this table is built from a LOG RECORD, and a log record is the
@@ -37,7 +38,7 @@
     let loadedEntries = [];
 
     // DOM elements (cached after init)
-    let filterDate, filterCommand, filterStatus;
+    let filterDate, filterCommand, filterStatus, filterReadings;
     let commandPicker;   // the Command filter's searchable list, over filterCommand
     let historyContent, pagination, pageInfo, firstBtn, prevBtn, nextBtn, lastBtn, pageField;
     let detailModal, detailContent;
@@ -125,6 +126,7 @@
         if (cmd && !commandPicker.isTyped()) q.exact = true;
         const status = filterStatus?.value || '';
         if (status) q.status = status;
+        if (!filterReadings?.checked) q.changes_only = true;
         if (agentShown) q.agent = agentShown.id;
         return q;
     }
@@ -212,7 +214,7 @@
                 }),
                 el('p', {
                     class: 'admin-empty__text',
-                    text: QSPanelWords.t('history.noHistoryFiltered')
+                    text: QSPanelWords.t(filterReadings?.checked ? 'history.noHistoryFiltered' : 'history.readingsHidden')
                 })
             ])
         );
@@ -668,6 +670,7 @@
         filterDate = document.getElementById('filter-date');
         filterCommand = document.getElementById('filter-command');
         filterStatus = document.getElementById('filter-status');
+        filterReadings = document.getElementById('filter-readings');
         historyContent = document.getElementById('history-content');
         pagination = document.getElementById('history-pagination');
         pageInfo = document.getElementById('page-info');
@@ -689,8 +692,15 @@
                 typed: (text) => QSPanelWords.t('history.filters.namesWith', { text })
             });
             // A command picked, or a text taken with Enter, is asked for at once.
-            filterCommand.addEventListener('change', () => { currentPage = 1; loadHistory(); });
+            filterCommand.addEventListener('change', () => {
+                // A command that reads is asked for by its name: its lines are shown, and the box says so.
+                const picked = filterCommand.selectedOptions[0];
+                if (filterReadings && !commandPicker.isTyped() && picked && 'reading' in picked.dataset) filterReadings.checked = true;
+                currentPage = 1;
+                loadHistory();
+            });
         }
+        filterReadings?.addEventListener('change', () => { currentPage = 1; loadHistory(); });
 
         document.getElementById('history-search')?.addEventListener('click', () => {
             currentPage = 1; loadHistory();
@@ -703,6 +713,7 @@
                 commandPicker.refresh();
             }
             if (filterStatus) filterStatus.value = '';
+            if (filterReadings) filterReadings.checked = false;
             showAgent(null);
         });
         document.getElementById('clear-agent-filter')?.addEventListener('click', () => showAgent(null));

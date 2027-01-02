@@ -20,6 +20,7 @@
 
 $baseUrl = rtrim(BASE_URL, '/');
 require_once SECURE_FOLDER_PATH . '/src/functions/runtimeHandoff.php'; // qs_inline_script_json()
+require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_write_rate_counts(): what is a reading
 ?>
 
 <div class="admin-page-header">
@@ -45,7 +46,7 @@ window.QUICKSITE_CONFIG.commandUrl = <?= qs_inline_script_json($router->url('com
 window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true' : 'false' ?>;
 </script>
 <?php // The words history.js reads, each part at its own path (QSPanelWords); `common` comes with the layout. ?>
-<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.filters.commandPlaceholder', 'history.filters.namesWith', 'history.columns', 'history.formerMember', 'history.agent', 'history.detail', 'history.clear', 'history.pagination']) ?>
+<?= __adminWords(['history.noHistory', 'history.noHistoryFiltered', 'history.readingsHidden', 'history.exportEmpty', 'history.durationMs', 'history.errors', 'history.filters.success', 'history.filters.error', 'history.filters.commandPlaceholder', 'history.filters.namesWith', 'history.columns', 'history.formerMember', 'history.agent', 'history.detail', 'history.clear', 'history.pagination']) ?>
 <script src="<?= $baseUrl ?>/admin/assets/js/pages/history.js?v=<?= filemtime(ADMIN_ASSET_ROOT . '/admin/assets/js/pages/history.js') ?>"></script>
 
 <!-- Filters -->
@@ -74,7 +75,7 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
                     <?php foreach (getCommandCategories() as $category): ?>
                     <optgroup label="<?= adminAttr($category['label']) ?>">
                         <?php foreach ($category['commands'] as $command): ?>
-                        <option value="<?= adminAttr($command) ?>"><?= adminEscape($command) ?></option>
+                        <option value="<?= adminAttr($command) ?>"<?= qs_write_rate_counts($command) ? '' : ' data-reading' ?>><?= adminEscape($command) ?></option>
                         <?php endforeach; ?>
                     </optgroup>
                     <?php endforeach; ?>
@@ -89,6 +90,12 @@ window.QUICKSITE_CONFIG.consoleEnabled = <?= $router->isConsoleEnabled() ? 'true
                     <option value="error"><?= adminEscape(__admin('history.filters.error')) ?></option>
                 </select>
             </div>
+
+            <?php // Off at each visit: the page opens on the changes. What was read is recorded all the same, and shown with this. ?>
+            <label class="admin-checkbox history-readings">
+                <input type="checkbox" id="filter-readings" autocomplete="off">
+                <span><?= adminEscape(__admin('history.filters.readings')) ?></span>
+            </label>
 
             <?php // Shown by history.js once an agent is picked by its name in a row; nothing speaks of one before. ?>
             <div class="admin-filter-group" id="filter-agent" hidden>

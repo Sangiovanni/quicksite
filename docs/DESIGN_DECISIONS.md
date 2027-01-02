@@ -18476,3 +18476,29 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: Stopping every request, as a key unknown does: an update would then close the whole installation for one word. Keeping the old name as another name of the new one: two names for one right, for ever. Saying it in the panel: no page of it belongs to whoever runs the server.
 
 **Source**: the 1.0.0 line. Code: `secure/user-examples/classes/Roles.php` (`unknown()`), `RolesAndMemberships.php` (`tellUnknown()`) and `Implementation.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3 (Roles and permissions).
+
+---
+
+### The sign-in button asks before it replaces what its routes hold (locked 2027-01-02)
+
+**Supersedes** (in part), keeping its title because the rest of it stands: *OAuth-button Complex Element — sign-in only + listOAuthProviders + per-provider literal routes + branded a-link + skip-with-warn + standard insertion* (locked 2026-06-15), for one thing: that running the wizard again writes both resolvers over whatever the routes hold.
+
+**Decision**: The wizard of the sign-in button reads what its two routes hold before it sends anything. A route already set for the provider picked keeps its resolver as it is, with a callback address of the author's own. A route that holds another resolver is replaced only once the author has said yes to a question that names each resolver that would go, with its route. A no leaves the routes, the page and the form as they were, without a message. When what the routes hold cannot be read, nothing is sent.
+
+**Reasoning**: A resolver is written by hand, and nothing keeps it once it is replaced. The form said that the existing routes would be reused, the save said that the button was inserted, and the author's own resolvers were gone. Where nothing would be lost there is nothing to ask, and the button is added at once.
+
+**Alternatives considered**: Refusing when a route holds something else: the author would have to find the resolver on the Sitemap page and remove it, to do what one answer does. Leaving the other resolver in place: the button would lead to a page and sign nobody in. Asking in the command: `setRouteResolver` replaces on purpose, for every caller, and only the wizard knows that its author did not ask for it.
+
+**Source**: the 1.0.0 line: a reading of the panel, then the same press played in the editor, three resolvers gone. Code: `public/admin/assets/js/pages/preview/contextual-complex/complex-oauth-button.js` (`preSubmit()`) and `preview.js` (`addComplexNode()`). Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §8.7.
+
+---
+
+### The History opens on the changes, and a change is what the write rate counts (locked 2027-01-02)
+
+**Decision**: `/admin/history` leaves out, at first, the commands that only read. A box, *Show the readings too*, brings them back; it is off again at each visit. `getCommandHistory` takes `changes_only` for it: whoever does not send it is answered as before, and the log keeps every line it kept. A change is a command that counts against the write rate, whether it was made or refused: `testApiEndpoint` and `getRepeatEntry`, which change nothing in the project and ask another server, are among them. A name that is no command any more, in an older line, counts too: a line is never hidden for want of knowing what it did.
+
+**Reasoning**: Most lines of a project's history are readings, by people and by agents, and what somebody looks for there is nearly always what changed. The server cuts the list in pages, so the page cannot hide lines by itself and still count true. The write rate already says which commands read, and an agent's budget counts by it: one list, so that the changes counted and the changes shown are the same.
+
+**Alternatives considered**: Recording less: what an agent read could not be looked at afterwards. The HTTP method: older lines hold readings sent as `POST`, and the page would disagree with an agent's number. Keeping the choice from one visit to the next: no other filter of the page is kept, and a page that opens on another view than yesterday's is a puzzle.
+
+**Source**: the 1.0.0 line, that person's choice after a month of history in which three lines of four were readings. Code: `secure/src/functions/LoggingManagement.php` (`getCommandHistory()`), `secure/management/command/getCommandHistory.php`, `public/admin/assets/js/pages/history.js`. Behaviour: [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.18 and [COMMAND_API.md](COMMAND_API.md) (Command history storage).

@@ -1001,7 +1001,9 @@ function qs_log_history_days(array $filters, string $project): array {
  * @param array $filters start_date, end_date, command (part of its name; its whole
  *                       name when exact is true, capitals aside in both), status
  *                       (success or error), user_id (exact), agent (its id, exact),
- *                       page, limit
+ *                       changes_only (true: without the commands that only read,
+ *                       those the write rate does not count; a name that is no
+ *                       command today counts, so its line stays), page, limit
  * @param string $project The AUTHORIZED projectId (the caller has already passed
  *                        the `history` category check for it). Empty → no
  *                        history at all: there is no installation-wide view.
@@ -1022,7 +1024,9 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
     $status = strtolower((string) ($filters['status'] ?? ''));
     $publisher = (string) ($filters['user_id'] ?? '');
     $agent = (string) ($filters['agent'] ?? '');
-    $keep = static function (array $entry) use ($command, $exact, $status, $publisher, $agent): bool {
+    $changesOnly = ($filters['changes_only'] ?? false) === true;
+    require_once __DIR__ . '/quota.php';
+    $keep = static function (array $entry) use ($command, $exact, $status, $publisher, $agent, $changesOnly): bool {
         $name = (string) ($entry['command'] ?? '');
         if ($command !== '' && ($exact ? strcasecmp($name, $command) !== 0 : stripos($name, $command) === false)) {
             return false;
@@ -1040,7 +1044,7 @@ function getCommandHistory(array $filters = [], string $project = ''): array {
         if ($agent !== '' && ($entry['publisher']['agent']['id'] ?? null) !== $agent) {
             return false;
         }
-        return true;
+        return !$changesOnly || qs_write_rate_counts($name);
     };
 
     // Pagination

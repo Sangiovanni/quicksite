@@ -1671,19 +1671,31 @@
      * a per-page-load cache is fine. Invalidation: refresh the page.
      *
      * Returns the `apis` array shape from listApiEndpoints (each item is
-     * `{apiId, name, baseUrl, auth, endpoints: [...]}`), or [] on failure.
+     * `{apiId, name, baseUrl, auth, endpoints: [...]}`), or [] on failure: a
+     * list that could not be read is not kept, so the modal says it was not
+     * read (not that the endpoint is missing) and the next opening reads again.
      */
     async function _loadApiEndpointsForResolver() {
         if (_resolverApiEndpointsCache) return _resolverApiEndpointsCache;
         try {
             const res = await QuickSiteAdmin.apiRequest('listApiEndpoints');
             const payload = (res && res.data && (res.data.data || res.data)) || {};
-            _resolverApiEndpointsCache = Array.isArray(payload.apis) ? payload.apis : [];
+            if (res && res.ok && Array.isArray(payload.apis)) _resolverApiEndpointsCache = payload.apis;
         } catch (err) {
             console.warn('[sitemap] listApiEndpoints failed', err);
-            _resolverApiEndpointsCache = [];
         }
-        return _resolverApiEndpointsCache;
+        return _resolverApiEndpointsCache || [];
+    }
+
+    /** The two warnings about what the chosen endpoint does not declare: none while no endpoint the list holds is chosen. */
+    function _showResolverEndpointHints(params, paths) {
+        const { endpoint } = _ensureResolverRefs();
+        const chosen = endpoint.options[endpoint.selectedIndex];
+        const known = !!endpoint.value && !!chosen && chosen.dataset.orphan !== 'true';
+        const noParamsHint = document.getElementById('sitemap-resolver-inputs-no-params-hint');
+        if (noParamsHint) noParamsHint.style.display = known && params.length === 0 ? '' : 'none';
+        const noSchemaHint = document.getElementById('sitemap-resolver-expose-no-schema-hint');
+        if (noSchemaHint) noSchemaHint.style.display = known && paths.length === 0 ? '' : 'none';
     }
 
     /**
@@ -1767,14 +1779,13 @@
         const value = refs.endpoint.value;
         refs.save.disabled = !value;
         _renderResolverStoreNote();
-        if (!value) {
-            refs.endpointMeta.textContent = '';
-            return;
-        }
         const selected = refs.endpoint.options[refs.endpoint.selectedIndex];
-        if (selected && selected.dataset && selected.dataset.orphan === 'true') {
-            refs.endpointMeta.textContent = t('resolverEndpointOrphan');
+        const orphan = !!(selected && selected.dataset && selected.dataset.orphan === 'true');
+        if (!value || orphan) {
+            const unread = !_resolverApiEndpointsCache;
+            refs.endpointMeta.textContent = unread ? t('resolverEndpointsUnread') : (orphan ? t('resolverEndpointOrphan') : '');
             refs.endpointMeta.style.color = 'var(--admin-warning, #b3691e)';
+            _showResolverEndpointHints([], []);
             return;
         }
         const apiId = selected && selected.dataset ? selected.dataset.apiId : null;
@@ -1817,12 +1828,6 @@
                 }
             });
         }
-        // Toggle the no-schema warning hint based on whether the new
-        // endpoint declares a schema.
-        const noSchemaHint = document.getElementById('sitemap-resolver-expose-no-schema-hint');
-        if (noSchemaHint) {
-            noSchemaHint.style.display = newPaths.length > 0 ? 'none' : '';
-        }
 
         // Refresh inputs row name
         // fields based on the new endpoint's declared parameters. Same
@@ -1837,11 +1842,7 @@
                 }
             });
         }
-        // Toggle the no-params warning hint.
-        const noParamsHint = document.getElementById('sitemap-resolver-inputs-no-params-hint');
-        if (noParamsHint) {
-            noParamsHint.style.display = newParams.length > 0 ? 'none' : '';
-        }
+        _showResolverEndpointHints(newParams, newPaths);
 
         // Refresh the cache badge AND TTL
         // input disabled state based on the new endpoint's auth. The
@@ -2068,13 +2069,12 @@
         section.appendChild(hint);
 
         // Symmetric "endpoint has no declared parameters" warning to
-        // the expose section's no-schema hint. Stable id so endpoint
-        // change can toggle visibility.
+        // the expose section's no-schema hint. Stable id:
+        // _showResolverEndpointHints() shows or hides it.
         const noParamsHint = document.createElement('p');
         noParamsHint.id = 'sitemap-resolver-inputs-no-params-hint';
         noParamsHint.className = 'sitemap-resolver-hint sitemap-resolver-hint--warning';
         noParamsHint.textContent = t('resolverInputsNoParamsHint');
-        noParamsHint.style.display = (endpointParams && endpointParams.length > 0) ? 'none' : '';
         section.appendChild(noParamsHint);
 
         const rowsWrap = document.createElement('div');
@@ -2357,14 +2357,13 @@
         hint.textContent = t('resolverExposeHint');
         section.appendChild(hint);
 
-        // No-schema warning. Always rendered (stable id) so endpoint
-        // change can toggle visibility instead of re-rendering the
-        // section. Visible when schemaPaths is empty.
+        // No-schema warning. Always rendered (stable id):
+        // _showResolverEndpointHints() shows or hides it, the section
+        // not rendered again.
         const noSchemaHint = document.createElement('p');
         noSchemaHint.id = 'sitemap-resolver-expose-no-schema-hint';
         noSchemaHint.className = 'sitemap-resolver-hint sitemap-resolver-hint--warning';
         noSchemaHint.textContent = t('resolverExposeNoSchemaHint');
-        noSchemaHint.style.display = (schemaPaths && schemaPaths.length > 0) ? 'none' : '';
         section.appendChild(noSchemaHint);
 
         const rowsWrap = document.createElement('div');
@@ -2690,6 +2689,7 @@
             (_resolverCurrentConfig && _resolverCurrentConfig.expose) || null,
             schemaPaths
         );
+        _showResolverEndpointHints(endpointParams, schemaPaths);
 
         // Render cacheTTL + onMiss sections. With them the modal
         // surfaces every resolver config field, and submitResolverModal

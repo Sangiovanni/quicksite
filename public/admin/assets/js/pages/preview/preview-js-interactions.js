@@ -1906,6 +1906,10 @@
             var rpSel = _renderRouteParamArgSelect(arg, paramIndex, updateFn);
             row.appendChild(rpSel);
             _mountRouteParamPickerWrap(rpSel);
+            // Nothing to pick: the list is closed, and a line under it says what would give it something.
+            if (rpSel.disabled) {
+                row.appendChild(QSDom.el('p', { class: 'preview-contextual-js-form-hint', text: QSPanelWords.t('preview.noRouteParams') }));
+            }
         } else if (inputType === 'enum') {
             // Fixed-option select. Catalog declares 'options: [...]'
             // (saveToken.storage / clearToken.storage, scrollTo.behavior,
@@ -2327,9 +2331,9 @@
      * at runtime, so name MUST be a :param declared on the page's route.
      * The picker locks that contract: only declared :params are pickable.
      *
-     * Edge case — page has no :params (e.g. /dashboard): the picker shows
-     * "No :params on this route — add one at /admin/sitemap first" and
-     * disables the select. The required-arg validator then blocks save.
+     * Edge case — page has no :params (e.g. /dashboard): the picker says so
+     * and is disabled, a line under it names where a route with one is made.
+     * The required-arg validator then blocks save.
      */
     function _routeParamsForCurrentPage() {
         if (!currentPageName || typeof currentPageName !== 'string') return [];
@@ -2356,7 +2360,7 @@
         var placeholder = document.createElement('option');
         placeholder.value = '';
         if (params.length === 0) {
-            placeholder.textContent = QSPanelWords.t('preview.noRouteParams');
+            placeholder.textContent = QSPanelWords.t('preview.noRouteParamsMatch');
             sel.appendChild(placeholder);
             sel.disabled = true;
             return;
@@ -2388,7 +2392,7 @@
         if (!window.QSSearchableSelect) return null;
         try {
             return new window.QSSearchableSelect(sel, {
-                placeholder: QSPanelWords.t('preview.selectRouteParam'),
+                placeholder: QSPanelWords.t(sel.disabled ? 'preview.noRouteParamsMatch' : 'preview.selectRouteParam'),
                 searchPlaceholder: QSPanelWords.t('preview.searchRouteParams'),
                 emptyText: QSPanelWords.t('preview.noRouteParamsMatch'),
             });

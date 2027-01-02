@@ -91,15 +91,15 @@
             "semicolon": "; "
         },
         "request": {
-            "projectRequired": "No project selected for project-scoped command: {command}",
-            "tooLarge": "The file is too large for this server to accept. It was refused by the web server before QuickSite saw it — on nginx this is client_max_body_size, which defaults to 1 MB. Raising it is a server change: see the shipped nginx-vhosts.conf.example in the deploy folder.",
+            "projectRequired": "No project is chosen. Choose one on the Dashboard first.",
+            "tooLarge": "What you sent is too large for the web server, which refused it before QuickSite saw it. On nginx the limit is client_max_body_size, 1 MB unless it is set. Whoever runs the server can raise it: see nginx-vhosts.conf.example in the deploy folder.",
             "notResponding": "The server is not responding (HTTP {status}). It may be restarting, or the request may have taken too long.",
             "incomplete": "The request did not complete.",
-            "unreadable": "The server answered HTTP {status} with a response QuickSite could not read. It came from the web server or a proxy rather than from QuickSite itself.",
-            "noToken": "No authentication token",
+            "unreadable": "The server's answer could not be read (HTTP {status}). If you were changing something, check whether it was done before you try again.",
+            "noToken": "Your session is over. Sign in again, then retry.",
             "addressRefused": "Nothing was sent: a value that goes into the command's address cannot be “.” or “..”, nor hold one of them between slashes.",
             "network": "Network error",
-            "notAccount": "The server answered this request with something other than an account response. Nothing was changed. Reload the page and try again.",
+            "notAccount": "The server's answer could not be read, so whether this was done is not known. Reload the page and check before you try again.",
             "projectBeingChanged": "Another change to this project was still being saved, so yours was not made. Try again in a moment."
         },
         "adminUnavailable": "QuickSiteAdmin not available"
@@ -217,7 +217,7 @@
             "unverifiableEndpoints": "unverifiable endpoints",
             "unknownRowSources": "repeat addresses with unknown destinations",
             "unclassifiedHosts": "outside servers not declared",
-            "complete": "Everything declared",
+            "complete": "Everything found is declared",
             "incomplete": "Not everything declared"
         },
         "page": {
@@ -351,7 +351,7 @@
             "clickToMap": "Click to map",
             "mappedTo": "→ {datum}",
             "unset": "unset",
-            "noFields": "no fields sent"
+            "noFields": "no field declared"
         },
         "settings": {
             "saved": "Saved"
@@ -684,7 +684,7 @@
     },
     "dashboard": {
         "denied": {
-            "notice": "You do not have permission to open that page with your role on this project."
+            "notice": "Your role on this project does not let you open that page."
         },
         "noProject": {
             "notice": "The visual editor needs a project to work on, and you are not a member of any project yet. Create one below, or ask a project owner to invite you.",
@@ -796,7 +796,7 @@
             "activateAfterImport": "Switch to the imported project",
             "deleteTitle": "Delete Project",
             "deleteBtn": "Delete Project",
-            "deleteConfirmNamed": "Delete \"{name}\" permanently? Its pages, translations, assets and backups are removed and cannot be recovered.",
+            "deleteConfirmNamed": "Permanently delete “{name}”? Its pages, translations, files and backups cannot be recovered.",
             "deleteConfirmEditing": "This is the project you are editing.",
             "deleted": "Project deleted successfully",
             "nameLabel": "Project name",
@@ -1032,7 +1032,7 @@
             "question": "Run “{command}”?",
             "text": "This command may make changes that cannot be taken back."
         },
-        "downloaded": "Downloaded: {file}",
+        "downloaded": "Download started: {file}",
         "categoryNames": {
             "route_management": "Route Management",
             "structure_management": "Structure Management",
@@ -1383,8 +1383,9 @@
     "history": {
         "title": "Command History",
         "subtitle": "View executed commands and their results",
-        "noHistory": "No commands have been executed yet",
-        "noHistoryFiltered": "No command history found for the selected filters.",
+        "noHistory": "Nothing to show",
+        "noHistoryFiltered": "No command matches these filters.",
+        "readingsHidden": "The readings are hidden: check “Show the readings too” to see them.",
         "formerMember": "A former member",
         "agent": {
             "label": "Agent",
@@ -1400,10 +1401,11 @@
             "date": "Date",
             "command": "Command",
             "status": "Status",
+            "readings": "Show the readings too",
             "all": "All",
             "success": "Success",
             "error": "Error",
-            "showAllDates": "Show all dates (last 7 days)",
+            "showAllDates": "Show today and the previous 7 days",
             "commandPlaceholder": "e.g., getStructure, edit, delete...",
             "allCommands": "All commands",
             "namesWith": "Names with “{text}”"
@@ -1430,7 +1432,7 @@
             "response": "Response"
         },
         "clearHistory": "Clear History",
-        "exportCsv": "Export CSV",
+        "exportCsv": "Export this page as CSV",
         "exportEmpty": "Nothing to export",
         "clear": {
             "intro": "Deletes stored command history for this project. This cannot be undone.",
@@ -1442,7 +1444,7 @@
             "noDays": "This project has no stored history at all.",
             "storedDays": "Days currently stored:",
             "dayGranularHint": "History is stored one file per day and is deleted a whole day at a time, so a day only disappears once the date you pick is after it. Today cannot be cleared.",
-            "done": "Command history cleared",
+            "done": "The history before that date was deleted.",
             "title": "Delete this project's command history?",
             "previewFailed": "Could not read what would be deleted.",
             "failed": "The history could not be deleted.",
@@ -1575,12 +1577,12 @@
             "settleHint": "Other people are in them. Remove them, or make one of them the owner, then come back.",
             "settleNotAllowed": "Your role does not let you delete this project. Ask whoever runs this installation.",
             "openMembers": "Open its members",
-            "confirmProjects": "These projects are deleted with it:",
+            "confirmProjects": "These projects are deleted with your account:",
             "projectBusy": "The project {name} is in use. Nothing was deleted. Try again in a moment.",
             "asideTitle": "These projects could not be put back, and nobody can open them:",
-            "asideHint": "Nothing of them is lost. Ask whoever runs this server, or delete your account again: they go with it.",
+            "asideHint": "Nothing of them is lost: ask whoever runs this server to put them back. If you try again to delete your account, they are deleted with it.",
             "partTitle": "These projects were deleted, and your account was not:",
-            "partHint": "Try again: what is left goes with your account.",
+            "partHint": "Try again to delete your account, and any project you still own.",
             "waiting": {
                 "one": "{count} person is waiting to join",
                 "other": "{count} people are waiting to join"
@@ -1601,17 +1603,17 @@
             "unknown": "This installation does not know this operation.",
             "password_too_short": "The password is too short. It needs at least {min_length} characters.",
             "password_too_long": "The password is too long. It can hold {max_bytes} bytes at most.",
-            "password_invalid": "The password holds a character it cannot hold.",
+            "password_invalid": "The password holds an invisible character that is not allowed (NUL). Type it rather than pasting it.",
             "password_refused": "The password is wrong.",
             "registration_full": "No more accounts can be created on this installation.",
-            "setup_key_wrong": "The setup key is wrong.",
+            "setup_key_wrong": "The setup key is wrong. Copy it again from the file named in step 1.",
             "setup_key_unwritable": "The setup key could not be written. The web server's account must be able to write in the data folder of the secure folder of your QuickSite installation.",
             "first_run_over": "The first account already exists. Sign in with it.",
             "sole_owner": "This account still owns projects. Transfer or delete them first.",
             "projects_changed": "Your projects have changed since this list. Nothing was deleted: read it again.",
             "project_busy": "A project is in use. Nothing was deleted. Try again in a moment.",
             "managed_elsewhere": "This account has no password here.",
-            "detach_failed": "The account could not be taken out of a project, and is not deleted. It may already have left other projects.",
+            "detach_failed": "Your account is not deleted: it could not be taken out of one of your projects. It may have left others already. Look at My memberships, then try again.",
             "project_not_yours": "This project is not among yours.",
             "contacts_full": "Your list is full. Forget somebody first.",
             "agents_full": "You have as many agents connected or waiting as you may. Disconnect one first.",
@@ -1701,7 +1703,7 @@
         "deleteBody": "This is the only copy. Nothing else on the server keeps it, and deleting cannot be undone.",
         "deleteWhy": "Deleting is also how you make room for the next one — a project holds one build at a time.",
         "deleteDownloadFirst": "Download it first",
-        "deleteDownloaded": "Downloaded — the archive is in your browser's downloads.",
+        "deleteDownloaded": "Download started. Open the archive to check it before you delete the build.",
         "oneAtATime": "One build at a time",
         "oneAtATimeBody": "This project already has a build, so a new one is refused rather than silently replacing it. Download this build if you want to keep a copy, then delete it and build again.",
         "incomplete": "incomplete",
@@ -1822,8 +1824,8 @@
         "secretNew": "Paste the secret from the provider's console",
         "save": "Save",
         "saved": "Keys saved",
-        "clear": "Remove these keys",
-        "cleared": "Keys removed",
+        "clear": "Delete these keys",
+        "cleared": "Keys deleted",
         "saveFailed": "The keys could not be saved.",
         "readOnly": "Only someone who may set the project's OAuth keys can enter keys.",
         "howTo": "How to get the keys",
@@ -1834,7 +1836,7 @@
         "howStep3Example": "https://your-site.example{path}",
         "howStep4": "Copy the app's client ID and secret into the matching keys below.",
         "copied": "Copied",
-        "clearTitle": "Remove {set} for {provider}?",
+        "clearTitle": "Delete “{set}” for {provider}?",
         "clearText": "Sign-in with {provider} stops working where these keys are used, until new ones are entered.",
         "usedBy": {
             "one": "used by {count} route",
@@ -2156,7 +2158,7 @@
         "languageFile": "{file}",
         "languageEditing": "Edited",
         "makeDefault": "Make default",
-        "removeLanguage": "Remove",
+        "removeLanguage": "Delete",
         "addLanguage": "Add a language",
         "addLanguageButton": "Add",
         "addLanguageNone": "Every language of the list is already here",
@@ -2165,12 +2167,12 @@
         "addLanguageSwitch": "This site has one language. Adding a second makes it multilingual: each page then has an address per language.",
         "addLanguageAddresses": "/about becomes /{default}/about and /{code}/about; /about itself still shows the site in {defaultName}. The site's words are kept as its pages show them now.",
         "addLanguageDone": "{language} added.",
-        "removeLanguageTitle": "Remove {language}?",
+        "removeLanguageTitle": "Delete {language}?",
         "removeLanguageToOne": "The site then has one language, {remaining}, and its addresses lose their language: /{remainingCode}/about becomes /about, and an old /{remainingCode}/… or /{code}/… link stops working, on this site and wherever it was shared. The words of {remaining} are kept as its pages show them now.",
         "removeLanguageLinks": "The site's own links that name a language, and will break ({n}):",
         "removeLanguageLinksNone": "None of the site's own links names a language.",
         "removeLanguageLinksUnread": "The site's own links could not be checked: {reason}",
-        "removeLanguageDone": "{language} removed.",
+        "removeLanguageDone": "{language} deleted.",
         "makeDefaultTitle": "Make {language} the default language?",
         "makeDefaultText": "An address with no language in it shows the site in {language}, and a language added later starts as a copy of its words. The words stay as they are.",
         "makeDefaultDone": "{language} is the default language now.",
@@ -2237,7 +2239,7 @@
         "addKeyCreate": "Create",
         "keyInvalid": "A key is names joined by dots, with no space and no braces.",
         "wordRequired": "Type the word first: a key is never created without one.",
-        "keyExists": "{key} already has a word in {languages}: it is shown below, to edit there.",
+        "keyExists": "{key} already has a word in {languages}: edit it below.",
         "keyClash": {
             "one": "{key} cannot hold a word: {languages} holds a group of words there, or a word where it would need a group.",
             "other": "{key} cannot hold a word: {languages} hold a group of words there, or a word where it would need a group."
@@ -2250,7 +2252,7 @@
         "deleteOne": "In {language} only",
         "deleteAll": "In every language ({n})",
         "deleteText": "Its word leaves the language's file. Where the site still names the key, it shows the missing marker there.",
-        "deleted": "{key} deleted.",
+        "deleted": "{key} deleted in {languages}.",
         "deleteFailed": "Not deleted in {languages}: {reason}",
         "noKeys": "This site has no words yet.",
         "noMatches": "No key matches.",
@@ -2262,7 +2264,7 @@
             "storage": "Storage descriptions",
             "privacy": "Privacy texts"
         },
-        "removeLanguageNamed": "Remove {language}",
+        "removeLanguageNamed": "Delete {language}",
         "count": {
             "other": "{shown} of {count} keys",
             "one": "{shown} of {count} key"
@@ -2343,8 +2345,8 @@
         "editTitle": "Edit title",
         "configureResolver": "Configure resolver",
         "resolverEndpointPlaceholder": "— Select an endpoint —",
-        "resolverEndpointOrphanShort": "⚠ {endpoint} — not in registry",
-        "resolverEndpointOrphan": "This endpoint id is not in the current API registry. Re-register it at /admin/apis or pick another endpoint.",
+        "resolverEndpointOrphanShort": "⚠ {endpoint} — not available",
+        "resolverEndpointOrphan": "This endpoint is not on the API Endpoints page, or is kept for the browser only. Correct it there, or choose another.",
         "resolverInputNamePlaceholder": "— pick a param —",
         "resolverInputNameOrphan": "⚠ {name} — not in endpoint params",
         "resolverInputName": "param name",
@@ -2358,7 +2360,7 @@
         "resolverRemoveInput": "Remove input",
         "resolverInputs": "Inputs",
         "resolverInputsHint": "Wire endpoint parameters to URL params, query string, session, or literal values. When the endpoint declares parameters, names are picked from a dropdown — otherwise free-text.",
-        "resolverInputsNoParamsHint": "⚠ This endpoint does not declare any parameters. Names are free-text — typo-prone. Declaring parameters in /admin/apis enables dropdown-driven name selection.",
+        "resolverInputsNoParamsHint": "⚠ This endpoint declares no parameters: check the names you type. Declare them on the API Endpoints page to pick them from a list.",
         "resolverInputAdd": "Add input",
         "resolverExposeName": "variable name",
         "resolverExposeWholeResponse": "(whole response)",
@@ -2367,7 +2369,7 @@
         "resolverRemoveExpose": "Remove expose",
         "resolverExpose": "Expose",
         "resolverExposeHint": "Map response fields to template variables. Empty path means \"expose the whole response as this variable.\" When the endpoint declares a response schema, paths are picked from a dropdown — otherwise free-text.",
-        "resolverExposeNoSchemaHint": "⚠ This endpoint does not declare a response schema. Paths are free-text — typo-prone, no autocomplete. Adding a schema in /admin/apis enables dropdown-driven path selection.",
+        "resolverExposeNoSchemaHint": "⚠ This endpoint has no response schema: check the paths you type. Add a schema on the API Endpoints page to pick them from a list.",
         "resolverExposeAdd": "Add expose",
         "resolverCacheCacheable": "cacheable",
         "resolverCacheCacheableTitle": "Auth: {auth} — shared-safe, server honours cacheTTL.",
@@ -2469,7 +2471,8 @@
         "fileUrlCount": {
             "one": "{count} URL",
             "other": "{count} URLs"
-        }
+        },
+        "resolverEndpointsUnread": "The project's endpoints could not be read. Close this window and open it again."
     },
     "embedSecurity": {
         "title": "Embed Security",
@@ -2578,15 +2581,17 @@
         },
         "languages": {
             "shownIn": "Descriptions shown in",
-            "hint": "Each language keeps its own description, and each language's Cookies page shows its own, live: no need to generate it again. Nothing moves when you change the language shown. In a language with no description, the Cookies page shows the word as missing, and the Translations page lists it.",
+            "hint": "Each language keeps its own description, and each language's Cookies page shows its own, live: only a key's first description waits until you update that page. Nothing moves when you change the language shown. In a language with no description, the Cookies page shows the word as missing, and the Translations page lists it.",
             "descriptionLabel": "Description",
             "descriptionLanguage": "Language of the description",
-            "descriptionHint": "Shown on the Cookies page in this language, live. Each language keeps its own: what you type in one is kept while you look at another, until you save.",
+            "descriptionHint": "Shown on the Cookies page in this language, live.",
             "descriptionHintOne": "Shown on the Cookies page, live: no need to generate it again.",
             "noDescription": "No description yet.",
             "noDescriptionIn": "No description in {language} yet.",
             "unread": "The descriptions in {language} could not be read: reload the page.",
-            "descriptionPlaceholder": "What this key is used for"
+            "descriptionPlaceholder": "What this key is used for",
+            "descriptionHintFirst": "The Cookies page shows it once you press Update there.",
+            "descriptionKept": "Each language keeps its own: what you type in one is kept while you look at another, until you save."
         },
         "consent": {
             "askAgain": "Ask visitors again",
@@ -2619,29 +2624,29 @@
             "dismiss": "Close the scan results",
             "label": "Storage scan results",
             "title": "Scan results",
-            "scanning": "Scanning the build…",
+            "scanning": "Scanning the project's files…",
             "failed": "Scan failed",
             "undeclared": {
-                "one": "Undeclared keys ({count})",
+                "one": "Undeclared key ({count})",
                 "other": "Undeclared keys ({count})"
             },
-            "undeclaredHint": "Used in the build but not in the registry — the GDPR gap. Declare each to add it.",
-            "allDeclared": "All used keys are declared. ✓",
+            "undeclaredHint": "Keys the project writes or clears, and the registry does not name — the GDPR gap. Declare each to add it.",
+            "allDeclared": "The scan found no key written without being declared. ✓",
             "dangling": {
-                "one": "Dangling reads ({count})",
+                "one": "Dangling read ({count})",
                 "other": "Dangling reads ({count})"
             },
-            "danglingHint": "Read by a binding but never written anywhere — likely a leftover after the writer was deleted. Review these.",
+            "danglingHint": "Keys the project reads, and that nothing writes as far as the scan can see — often a leftover after the writer was deleted. Review these.",
             "ok": {
                 "one": "OK ({count})",
                 "other": "OK ({count})"
             },
-            "okHint": "Declared and written in the build — nothing to do.",
+            "okHint": "Keys declared, and written or cleared by the project — nothing to do.",
             "orphans": {
-                "one": "Orphans ({count})",
+                "one": "Orphan ({count})",
                 "other": "Orphans ({count})"
             },
-            "orphansHint": "Declared but not referenced in the build. Safe to keep — may be parked.",
+            "orphansHint": "Keys declared, but found nowhere in the project's files. Safe to keep: a script or a server may still use them.",
             "none": "None.",
             "writes": "writes",
             "clears": "clears",
@@ -2734,8 +2739,8 @@
             "keyHint": {
                 "prefixed": "The storage key as written in code. No spaces. The greyed prefix is added by qs.js and is what you will find in devtools; you type only the part after it, and only that part is stored here. The value is provided by the visitor at runtime — never stored here.",
                 "cookie": "QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. Enter that exact name. No spaces. The value comes from the visitor at runtime and is never stored here.",
-                "declarePrefixed": "Found in the build by the scan — declaring it adds it to the registry. The greyed prefix is added by qs.js and is what you will find in devtools; you type only the part after it, and only that part is stored here. The value is provided by the visitor at runtime — never stored here.",
-                "declareCookie": "The scan found this cookie on the site. QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. Enter that exact name. No spaces. The value comes from the visitor at runtime and is never stored here."
+                "declarePrefixed": "Found in the project by the scan — declaring it adds it to the registry. The greyed prefix is added by qs.js and is what you will find in devtools; only the part after it is stored here. The value is provided by the visitor at runtime — never stored here.",
+                "declareCookie": "The scan found this key in the project. QuickSite does not write this cookie. Declaring it lists it on the site's Cookies page and, unless it is essential, asks visitors to consent to its category. The script or server that sets the cookie keeps its name. The value comes from the visitor at runtime and is never stored here."
             },
             "scope": "Scope",
             "category": "Category",
@@ -2912,16 +2917,16 @@
                         "help": "Adds a light/dark button, which the AI places where it fits, and the dark colours it writes. Dark mode is switched on once its commands have run."
                     },
                     "includeAssets": {
-                        "label": "Include my starred assets in the prompt",
-                        "help": "Offer your starred assets to the AI. Star them on the Media page first."
+                        "label": "Include my starred files in the prompt",
+                        "help": "Offer your starred files to the AI. Star them on the Media page first."
                     },
                     "includeFavicon": {
                         "label": "Include favicon documentation",
-                        "help": "The AI will also receive editFavicon command docs and may set a favicon from your assets."
+                        "help": "The AI will also receive editFavicon command docs and may set a favicon from your files."
                     },
                     "keepAssets": {
-                        "label": "Keep existing assets during fresh start",
-                        "help": "Preserve your uploaded assets (images, fonts, etc.) when the project is reset before creation."
+                        "label": "Keep my files during the fresh start",
+                        "help": "Keep your uploaded files (images, fonts, etc.) when the project is reset before creation."
                     }
                 }
             },
@@ -3045,10 +3050,10 @@
             },
             "freshStart": {
                 "title": "Fresh Start",
-                "description": "Reset the project to a clean state. Deletes all routes (except home), aliases, assets, and extra languages.",
+                "description": "Reset the project to a clean state. Deletes all routes (except home), aliases, files, and extra languages.",
                 "params": {
                     "keepAssets": {
-                        "label": "Keep Assets",
+                        "label": "Keep Media",
                         "help": "If checked, uploaded images and files will NOT be deleted"
                     },
                     "keepLanguages": {
@@ -3166,8 +3171,8 @@
         "createComponent": "New component",
         "componentCreated": "Component created",
         "componentCreateFailed": "Failed to create component",
-        "componentNamePrompt": "Component name (letters, numbers, hyphens):",
-        "componentNameInvalid": "Invalid name. Use only letters, numbers, hyphens, and underscores.",
+        "componentNamePrompt": "Component name (a letter first, then letters, digits, hyphens or underscores):",
+        "componentNameInvalid": "The component name must start with a letter and use only letters without accents, digits, hyphens and underscores, 64 characters at most.",
         "componentNameExists": "A component with this name already exists.",
         "deleteComponent": "Delete",
         "componentDeleted": "Component deleted",
@@ -3253,7 +3258,7 @@
         "aiToolsRunnerLoading": "Loading workflow…",
         "aiToolsRunnerError": "Failed to load workflow: {error}",
         "aiToolsYourPromptPlaceholder": "Describe what you want — type, style, content, anything specific. Leave empty for a general result.",
-        "aiToolsGeneralPromptPlaceholder": "Click Generate to assemble the final prompt.",
+        "aiToolsGeneralPromptPlaceholder": "The final prompt will appear here.",
         "aiToolsCopyBtn": "Copy",
         "aiToolsCopied": "Copied!",
         "aiToolsParamOptionsEmpty": "No options available.",
@@ -3377,7 +3382,7 @@
         "aiToolsAnswerLeftOutProperty": "Left out, as this workflow may not set: {list}",
         "aiToolsAnswerLeftOutParams": "Left out, as their parameters could not be read (each has a name and a value): {list}",
         "aiToolsContinueAnswer": "Continue the answer",
-        "aiToolsContinueAnswerTitle": "Keeps the commands that arrived whole ({n}) and asks the AI only for the rest, from the command that was cut. The answer put together runs only when you click Execute.",
+        "aiToolsContinueAnswerTitle": "Keeps the commands that arrived whole ({n}) and asks the AI only for the rest, from the command that was cut. The answer put together runs only once you confirm it.",
         "aiToolsSendAgain": "Send again",
         "aiToolsSendAgainTitle": "Sends the same prompt again, for a new answer.",
         "aiToolsContinueRequest": "Your answer above was cut off before it ended. The commands before the cut arrived whole ({n} of them); the command after them was cut, and it began:\n\n{cut}\n\nReply with only the commands still missing, starting again from that cut command, as one JSON object {\"commands\": [...]}, with no text before or after it and none of the commands that arrived whole.",
@@ -3403,7 +3408,7 @@
         "aiToolsAttachDownload": "Download",
         "aiToolsAttachConnection": "Sent through your AI connection: no picture is attached, the AI reads their descriptions only.",
         "aiToolsOutsideTitle": "Pictures from outside the site",
-        "aiToolsOutsideLine": "Not one of your assets: replace it, or it may disappear.",
+        "aiToolsOutsideLine": "Pictures that are not in your Media may disappear: replace them.",
         "aiToolsBatchTitle": "Batch",
         "aiToolsSendingWithElapsed": "Sending to {model}… ({sec}s)",
         "workflowsBackupWarning": "Workflows modify your site directly. Changes cannot be easily reverted.",
@@ -3427,8 +3432,8 @@
         "translationLoading": "Loading…",
         "translationFilterPlaceholder": "Filter keys…",
         "translationEmptyHint": "No translation keys yet. Add a text key from Add Element → Text.",
-        "translationRemoveUnused": "Remove all unused (site-wide)",
-        "translationRemoveUnusedHint": "Delete all unused keys across the whole site (site-wide, not just current scope).",
+        "translationRemoveUnused": "Delete the unused keys",
+        "translationRemoveUnusedHint": "The keys this language holds and nothing on the site names, whatever the scope and the filters above. They are listed before anything is deleted.",
         "translationActionEdit": "Edit",
         "translationActionSetValue": "Set value",
         "translationUnsetPlaceholder": "(not set)",
@@ -3444,10 +3449,10 @@
         "translationEditSaving": "Saving…",
         "translationEditPlaceholder": "Translation value…",
         "translationEditSaveError": "Failed to save: {error}",
-        "translationDeletePrompt": "Delete {key} from {lang}.json?",
+        "translationDeletePrompt": "Delete {key} in {languages}?",
         "translationConfirmDelete": "Delete",
         "translationDeleteError": "Failed to delete: {error}",
-        "translationDeleteAllLangs": "Delete from all {n} languages ({list})",
+        "translationDeleteAllLangs": "Delete in every language: {list}",
         "translationDeleteMultiError": "Failed for {n}/{total} languages: {details}",
         "showToolNames": "Show names",
         "nodeId": "Node ID",
@@ -3508,7 +3513,7 @@
         "snippetNamePlaceholder": "My Snippet",
         "snippetNameHint": "Display name for the snippet",
         "snippetId": "ID",
-        "snippetIdHint": "Unique identifier (letters, numbers, dashes)",
+        "snippetIdHint": "Unique. A letter first, then letters, digits, hyphens or underscores",
         "snippetCategory": "Category",
         "snippetCategoryOther": "Other",
         "snippetCategoryNav": "Navigation",
@@ -3523,7 +3528,7 @@
         "snippetSaved": "Snippet saved successfully!",
         "snippetNameRequired": "Snippet name is required",
         "snippetIdRequired": "Snippet ID is required",
-        "snippetIdInvalid": "ID must start with a letter and contain only letters, numbers, dashes",
+        "snippetIdInvalid": "The snippet's ID must start with a letter and use only letters without accents, digits, hyphens and underscores.",
         "deleteSnippet": "Delete Snippet",
         "switchToMenuConfirm": "This element belongs to the Menu (shared across all pages). Switch to Menu editing?",
         "switchToFooterConfirm": "This element belongs to the Footer (shared across all pages). Switch to Footer editing?",
@@ -3536,7 +3541,7 @@
         "saveComponent": "Save Component",
         "saveComponentBtn": "Save Component",
         "componentNamePlaceholder": "my-component",
-        "componentNameHint": "Letters, numbers, hyphens (used as identifier)",
+        "componentNameHint": "A letter first, then letters, digits, hyphens or underscores",
         "componentStructure": "Structure Preview",
         "componentPlaceholderInfo": "Text keys will be converted to {{placeholder}} variables automatically.",
         "componentSaved": "Component saved successfully!",
@@ -3814,10 +3819,9 @@
         "selectComponent": "Select Component",
         "searchComponents": "Search components...",
         "noComponentsFound": "No components found",
-        "browseAssets": "Browse assets",
-        "assetsLoadFailed": "Could not load assets",
-        "assetsNone": "No assets found",
-        "assetsLoadError": "Error loading assets",
+        "browseAssets": "Choose a file in Media",
+        "assetsLoadFailed": "The files in Media could not be read.",
+        "assetsNone": "Media holds no file to choose here yet.",
         "assetPreviewAlt": "Preview",
         "complexKindNoWizard": "Kind \"{kind}\" has no renderWizard.",
         "complexWizardFailed": "Wizard failed to render. See console.",
@@ -3867,7 +3871,7 @@
         "backToRoutePicker": "Back to route picker",
         "selectRouteParam": "— Select a :param —",
         "searchRouteParams": "Search :params…",
-        "noRouteParams": "— No :params on this route — add one at /admin/sitemap —",
+        "noRouteParams": "This page's address has no part such as :id. On the Sitemap page, add a route that has one, then add this interaction to its page.",
         "noRouteParamsMatch": "No :params on this route",
         "routeParamCapturedFrom": "Captured from :{name} in the route URL",
         "selectEnumValue": "— Select value —",
@@ -3951,7 +3955,7 @@
         "srcsetOfferClose": "Remove the srcset",
         "elementId": "ID",
         "elementIdPlaceholder": "unique-id",
-        "invalidId": "Invalid ID — start with a letter or underscore; letters, digits, hyphens and underscores only (no spaces).",
+        "invalidId": "The ID must start with a letter or an underscore and use only letters without accents, digits, hyphens and underscores.",
         "saveAndAddAnother": "Save & add another",
         "optional": "Optional",
         "eventsLessCommon": "Less common",
@@ -4052,7 +4056,11 @@
             "urlInvalid": "Type the full address, starting with https://",
             "fileRequired": "Choose a file first.",
             "keysFailed": "The text could not be saved, so nothing was added.",
-            "addFailed": "The element could not be added."
+            "addFailed": "The element could not be added.",
+            "textsStayed": {
+                "one": "{reason} — The text you typed could not be taken back: it stays on the Translations page, as {keys}.",
+                "other": "{reason} — The texts you typed could not be taken back: they stay on the Translations page, as {keys}."
+            }
         },
         "modeSwitch": {
             "title": "Switch mode?",
@@ -4196,7 +4204,6 @@
         "applyKeyframeTitleTo": "to selector",
         "applyKeyframeAction": "Apply",
         "applyKeyframeNoSelectors": "No selectors yet — add one via the Selectors tab.",
-        "applyKeyframeNoMatch": "No selector matches.",
         "applyKeyframeAdded": "{name} applied to {selector}",
         "applyKeyframeError": "Failed to apply: {error}",
         "keyframeUsedByCount": "used by {n}",
@@ -4229,7 +4236,7 @@
         "noDirectTrigger": "No direct trigger found - may be unused",
         "editKeyframe": "Edit Keyframe",
         "keyframeName": "Keyframe name",
-        "keyframeNameHint": "Letters, numbers, hyphens. Start with letter.",
+        "keyframeNameHint": "A letter first, then letters, digits, hyphens or underscores",
         "keyframeTimeline": "Timeline",
         "clickToAddFrame": "Click on timeline to add frames",
         "addFrame": "Add Frame",
@@ -4241,7 +4248,7 @@
         "customProperty": "Custom...",
         "loadKeyframeFailed": "Failed to load keyframe",
         "keyframeNameRequired": "Keyframe name is required",
-        "invalidKeyframeName": "Invalid keyframe name. Use letters, numbers, hyphens, and underscores.",
+        "invalidKeyframeName": "The keyframe name must start with a letter and use only letters without accents, digits, hyphens and underscores.",
         "keyframeExistsConfirm": "A keyframe with this name already exists. Do you want to replace it?",
         "atLeastOneFrame": "At least one frame with properties is required",
         "keyframeCreated": "Keyframe created successfully",
@@ -4400,7 +4407,7 @@
         "stateStoreSaved": "State store saved",
         "stateStoreDeleted": "State store deleted",
         "confirmDeleteStateStore": "Delete state store \"{name}\"?",
-        "stateStoreInvalidId": "Invalid store id (use letters, digits, _ or -)",
+        "stateStoreInvalidId": "The store id must start with a letter and use only letters without accents, digits, hyphens and underscores.",
         "selectApiEndpoint": "Select an API and endpoint",
         "stateStoreNoFields": "Add at least one field",
         "stateStoreIdExists": "A store named \"{name}\" already exists",
@@ -4420,7 +4427,7 @@
         "targetSelector": "Target selector",
         "targetAttribute": "Attribute (optional)",
         "noResponseSchema": "No response schema defined for this endpoint",
-        "noResponseSchemaHint": "Response Mapping needs one. Test this endpoint on /admin/apis: a JSON answer offers a draft to review. Or open the endpoint there and paste a JSON schema describing the response.",
+        "noResponseSchemaHint": "Response Mapping needs one. On the API Endpoints page, test this endpoint: a JSON answer gives a draft to check. Or edit the endpoint there and paste a schema.",
         "responseSchemaNoFields": "This endpoint's schema names no field at the top of the response: it is a list, a single value, or an object keyed by data. Response Mapping binds a named field, so it has nothing to offer here.",
         "modeNeedsArrayUntyped": "List / Component / Count need a field the response schema declares as an array. This one declares no type.",
         "countKeysUnresolved": "Saved. Some count sentences have no text yet",
@@ -4499,7 +4506,7 @@
         "bindingModeComponent": "Component per item",
         "bindingModeComponentHint": "Each item clones a hidden component instance. fieldMap controls how API fields map to component vars; enums resolve via QS.enum.",
         "bindingModeCount": "Count",
-        "bindingModeCountHint": "Write an array’s length, a finite number as given, or 1 for other values. Use the fallback for a missing value, an empty string, false or a non-finite number. Optional translated-sentence format with zero / one / many strings.",
+        "bindingModeCountHint": "Shows how many items the list has, or the number itself when the field is a number. Any other value counts as 1. A missing, empty or false field shows the fallback. With “Translated sentence”, zero, one and many each have their own text.",
         "bindingModeList": "data-bind template",
         "bindingModeListHint": "Each item maps to a [data-bind=\"key\"] element inside the container's first child.",
         "bindingsSaveError": "Error saving bindings: {error}",
@@ -4514,7 +4521,7 @@
         "componentListSelectComponent": "-- select component --",
         "componentListWarning": "Warning:",
         "countFallback": "Fallback:",
-        "countFallbackHint": "Number to show when the field is missing or falsy.",
+        "countFallbackHint": "Number to show when the field is missing, empty or false.",
         "countFormat": "Format:",
         "countFormatNumber": "Just the number",
         "countFormatSentence": "Translated sentence",
@@ -4626,11 +4633,11 @@
             "other": "Delete {count} keys"
         },
         "translationRemoveUnusedList": {
-            "one": "This {count} unused key will be deleted from {lang}.json:",
-            "other": "These {count} unused keys will be deleted from {lang}.json:"
+            "one": "This key and its words will be deleted in {languages}:",
+            "other": "These {count} keys and their words will be deleted in {languages}:"
         },
         "translationRemoveUnusedTitle": {
-            "one": "Delete the {count} unused key?",
+            "one": "Delete {count} unused key?",
             "other": "Delete the {count} unused keys?"
         },
         "triggerStateNamed": "{state} State",
@@ -4835,7 +4842,6 @@
         "structureReadFailed": "Failed to get structure",
         "textAddFailed": "Failed to add text",
         "textAdded": "Text added",
-        "textEditInvalidData": "Invalid text data",
         "textEditInvalidStructure": "invalid structure",
         "textEditMissingNode": "missing node info",
         "repeatEdit": {
@@ -4877,7 +4883,7 @@
             "blankKey": "Type the key of the entry to show.",
             "remove": "Remove repeat",
             "choose": "Choose a list first.",
-            "invalidName": "Use a distinct name starting with A to Z or an underscore, followed by letters A to Z, digits or underscores.",
+            "invalidName": "The name for each entry must start with a letter or an underscore and use only letters without accents, digits and underscores.",
             "stale": "The element or its surrounding repeats changed. Select it again.",
             "openSitemap": "Open in Sitemap",
             "fromApi": "from the API {api}, endpoint {endpoint}",
@@ -5012,7 +5018,7 @@
         "repeatedCount": "Repeated ({count})",
         "repeatNearLimit": "Near a repeat limit",
         "repeatTextEditBlocked": "Choose Select, click the element that contains this text, then click the value to change it.",
-        "textEditUnknownKey": "This text is none of the site's words, so it was not saved.",
+        "textEditUnknownKey": "This text is not among the site's words, so it was not saved.",
         "textEditNotThere": "The site holds no such text at this place, so it was not saved.",
         "tooManyPageSaves": "More than {count} changes were made in the page within a minute. The last one was not saved, and the page was loaded again. Wait a moment before you go on.",
         "pageNotShown": "The preview is not showing the page being edited. Reload it to go back to it.",
@@ -5023,10 +5029,10 @@
         "textNodeDeleteFailed": "Failed to delete text node",
         "textSaveFailed": "Failed to save text",
         "translateCsvAdjust": "{message} — Adjust your CSV and try again.",
-        "translateCsvSharedKey": "The text {key} is shown in {cells}, and the grid gives them different words.",
+        "translateCsvSharedKey": "The key {key} is shown in {cells}, and the grid gives them different words.",
         "translateCsvCell": "row {row}, column {column}",
         "translateCsvCellHeader": "the header, column {column}",
-        "translateCsvNothingWritten": "Nothing was written: give these cells the same words, or a text of their own.",
+        "translateCsvNothingWritten": "Nothing was written: give these cells the same words, or each its own key.",
         "translateCsvBodyMismatch": "body rows: expected {expected}, got {got}",
         "translateCsvDimsBody": "body {rows}×{cols}",
         "translateCsvDimsHeader": "header {cells}",
@@ -5059,7 +5065,8 @@
         "variablesNodeRoot": "{tag} (root)",
         "variablesPreviewEmpty": "(empty)",
         "variablesPreviewSaveFailed": "(save failed)",
-        "variablesSectionEnums": "Enums"
+        "variablesSectionEnums": "Enums",
+        "stateStoreIdHint": "A letter first, then letters, digits, hyphens or underscores"
     },
     "apis": {
         "title": "API Registry",
@@ -5334,14 +5341,16 @@
                 "one": "Replaces {count} existing: {list}."
             },
             "datumCount": {
-                "one": "{count} data collected",
-                "other": "{count} data collected"
+                "one": "{count} kind of data collected",
+                "other": "{count} kinds of data collected"
             },
             "endpointsChecked": {
                 "one": "{checked} / {count} endpoint",
                 "other": "{checked} / {count} endpoints"
             },
-            "summary": "Detected format: {format}. Will create {apis}, {endpoints}."
+            "summary": "Detected format: {format}. Will create {apis}, {endpoints}.",
+            "flagPurposeReplaced": "“{datum}” comes with several purposes, and only the last is kept: “{kept}”, not “{lost}”. You can write them together on the Privacy page.",
+            "flagPurposeLost": "“{datum}” comes with a purpose, “{lost}”, then without one: it is left with none."
         },
         "deleteApi": "Delete API",
         "authTokenLabel": "🔑 Auth Token:",
@@ -5381,22 +5390,22 @@
                 "build": "Build key saved"
             },
             "remove": {
-                "preview": "Remove the preview key",
-                "build": "Remove the build key"
+                "preview": "Delete the preview key",
+                "build": "Delete the build key"
             },
             "removeTitle": {
-                "preview": "Remove the preview key of “{name}”?",
-                "build": "Remove the build key of “{name}”?"
+                "preview": "Delete the preview key of “{name}”?",
+                "build": "Delete the build key of “{name}”?"
             },
             "removeText": {
                 "preview": "The pages of this project that call this API answer an error here until a key is saved again. This one cannot be read back.",
                 "build": "The next builds do not carry it. It cannot be read back.",
                 "unused": "No call sends it today. It cannot be read back."
             },
-            "removeConfirm": "Remove",
+            "removeConfirm": "Delete",
             "removedToast": {
-                "preview": "Preview key removed",
-                "build": "Build key removed"
+                "preview": "Preview key deleted",
+                "build": "Build key deleted"
             },
             "moved": {
                 "preview": "The address of “{name}” has changed. Its preview key was saved for the old one and is not sent to the new one: it has to be saved again, on the API's card.",
@@ -5498,15 +5507,15 @@
     },
     "aiConnections": {
         "title": "AI Connections",
-        "subtitleLead": "Cloud (BYOK) and local AI endpoints, named and managed in your browser.",
+        "subtitleLead": "Cloud AI endpoints, called with your own key, and local ones, named and managed in your browser.",
         "subtitleDirect": "browser → provider directly",
         "subtitleTail": "Calls go {direct} — keys never touch the server.",
         "connections": "Connections",
         "connectionsHint": "Click the dot to test in place. The starred connection is the default.",
         "addConnection": "Add connection",
         "defaultsTitle": "Defaults & automation",
-        "persistLabel": "Keep cloud keys after closing the browser (localStorage)",
-        "persistHint": "Off = cleared on tab close (sessionStorage). Local connections always persist (URLs aren't sensitive).",
+        "persistLabel": "Keep my connections after closing the browser (localStorage)",
+        "persistHint": "Off: they are cleared when this tab closes (sessionStorage), their keys and the local ones included.",
         "runWithoutStoppingLabel": "Run without stopping",
         "autoExecuteCaution": "Use with caution.",
         "runWithoutStoppingHint": "{caution} An AI answer runs once it is parsed, and a workflow goes from one part to the next without a review, in the Workflows panel (Visual Editor → Workflows). What a part deletes or changes is still confirmed first.",
@@ -5531,7 +5540,7 @@
         "hoursAgo": "{count} h ago",
         "confirmDelete": "Delete connection \"{name}\"?",
         "kindQuestion": "What kind of AI do you want to connect?",
-        "kindsCloud": "Cloud · BYOK",
+        "kindsCloud": "Cloud · with your own key",
         "kindsLocal": "Local · runs on your machine",
         "kindCustom": "Custom",
         "kindCustomSub": "OpenAI-compatible endpoint",
@@ -5611,6 +5620,10 @@
                 "xhigh": "xhigh",
                 "max": "max"
             }
+        },
+        "persistLoses": {
+            "one": "{count} connection will be lost when you close this tab.",
+            "other": "{count} connections will be lost when you close this tab."
         }
     },
     "agentMark": {
@@ -5631,19 +5644,19 @@
         },
         "signOut": {
             "title": {
-                "one": "An agent is still connected",
-                "other": "{count} agents are still connected"
+                "one": "An agent keeps its access",
+                "other": "{count} agents keep their access"
             },
-            "one": "{name} is still at work in your name, and goes on after you sign out.",
-            "oneEnds": "It ends {when} if it asks nothing more.",
-            "several": "{names} are still at work in your name, and go on after you sign out.",
-            "severalEnd": "The last of them ends {when} if they ask nothing more.",
+            "one": "{name} can still work in your name after you sign out.",
+            "oneEnds": "Its access ends {when} if it asks nothing more.",
+            "several": "{names} can still work in your name after you sign out.",
+            "severalEnd": "The last access ends {when} if they ask nothing more.",
             "disconnect": "Disconnect and sign out",
             "leave": {
-                "one": "Sign out, leave it",
-                "other": "Sign out, leave them"
+                "one": "Sign out, keep its access",
+                "other": "Sign out, keep their access"
             },
-            "sessionOver": "Your session is over, and {name} is still connected. Sign in again to disconnect it.",
+            "sessionOver": "Your session is over, and {name} keeps its access. Sign in again to disconnect it.",
             "mayLive": "An agent may still be connected: look at Agent access.",
             "failed": "{name} could not be disconnected, and you are still signed in. {message}"
         }
@@ -5713,7 +5726,7 @@
             "late": "Somebody came with its code {ago}, long after it had served: they were given nothing."
         },
         "use": {
-            "changes": "{spent} of {field} changes",
+            "changes": "Changes made: {spent} of {field}",
             "changesLabel": "How many changes {name} may make",
             "last": "Last request {ago}.",
             "lastFrom": "Last request {ago}, from {address}.",
@@ -5724,7 +5737,10 @@
             "elsewhere": "It was also used from {address}, which is not the address it connected from, {ago}.",
             "connectedFrom": "It connected from {address}, which is not that address.",
             "elsewhereRefused": "A request from {address}, which is not the address it connected from, was refused {ago}.",
-            "saved": "{name} may now make {count} changes in all."
+            "allowed": {
+                "one": "{name} may now make {count} change in all.",
+                "other": "{name} may now make {count} changes in all."
+            }
         },
         "waits": {
             "code": "Its code waits {duration} more for your assistant. The text is shown once: reconnect for a new one.",
@@ -5777,7 +5793,7 @@
             "changes": "How many changes it may make",
             "changesHint": "You can raise it here while it works.",
             "sameAddress": "Only from the address it connects from",
-            "sameAddressHint": "for an assistant that runs on your own computer",
+            "sameAddressHint": "for an assistant that runs on your own computer. A link it asks for, to see a page, opens from anywhere all the same, for whoever opens it first.",
             "found": {
                 "all": "Your {count} projects.",
                 "some": {
@@ -5828,7 +5844,7 @@
             "saving": "Saving…",
             "saved": "Saved {when}",
             "savedLate": "{name}: a backup is saved.",
-            "failedLate": "{name}: no backup was saved. {message}",
+            "failedLate": "Backup of “{name}”: {message}",
             "others": "Its owner or an admin can save one."
         },
         "dialog": {
@@ -5885,6 +5901,7 @@
         "maxSize": "Max size — {sizes}",
         "dataUriUnsupported": "Data URIs not supported — save the file locally first, then upload it",
         "unsupportedType": "Unsupported file type: {name}",
+        "typesUnread": "The list of accepted file types did not load. Reload the page.",
         "overLimit": "{name} is {size} — the limit for {category} on this server is {max}.",
         "descriptionPlaceholder": "Description",
         "uploading": "Uploading...",
@@ -6286,6 +6303,7 @@
                 "provider": "Pick an OAuth provider.",
                 "resolverFailed": "setRouteResolver failed",
                 "routeFailed": "Route creation failed",
+                "routesUnread": "Could not read what the sign-in routes already hold, so nothing was made. Try again.",
                 "setupStep": "{command} {route}: {message}"
             },
             "iconClass": "Icon CSS class (optional)",
@@ -6313,7 +6331,18 @@
                 "other": "Wizard will create the missing routes + attach oauth-start / oauth-callback resolvers, then insert the button."
             },
             "statusIdle": "Pick a provider to see what the wizard will create.",
-            "statusReuse": "Routes already exist — wizard will reuse them and add a button on this page."
+            "statusReuse": "These routes already exist. The button will use them.",
+            "replace": {
+                "title": {
+                    "one": "Replace this resolver?",
+                    "other": "Replace these {count} resolvers?"
+                },
+                "text": {
+                    "one": "The sign-in button needs its route. This resolver will be deleted:",
+                    "other": "The sign-in button needs their routes. These resolvers will be deleted:"
+                },
+                "confirm": "Replace"
+            }
         },
         "radioGroup": {
             "description": "A <fieldset> with N <input type=radio> sharing the same name, plus a per-group error span.",
@@ -6376,7 +6405,7 @@
             "modeRaw": "RAW (literal — same in all languages)",
             "modeRawHint": "Each cell becomes __RAW__<value> — rendered verbatim. No keys created. Fastest.",
             "modeTranslatable": "Translatable (auto-generate keys + write values to one language)",
-            "modeTranslatableHint": "Requires a table id (above). Keys become \"table.<id>.head.<col>\" / \"table.<id>.body.<r>.<c>\". Values are written via setTranslationKeys for the language you pick below. EMPTY cells are skipped (no orphan keys).",
+            "modeTranslatableHint": "Requires a table id (above). Keys become \"table.<id>.head.<col>\" / \"table.<id>.body.<r>.<c>\"; an empty cell gets none. The texts are saved as soon as you apply the grid, even if you then cancel.",
             "notWritten": "Not written: {reason}",
             "nothingPasted": "Nothing pasted.",
             "nothingToTranslate": "Nothing to translate (all cells empty).",

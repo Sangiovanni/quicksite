@@ -701,7 +701,7 @@
             act(save, 'setAgentBudget', { id: agent.id, changes: changes }, function () {
                 delete typedChanges[agent.id];
                 drawList();
-                toast(QSPanelWords.t('agentAccess.use.saved', { name: agent.name, count: QSPanelWords.number(changes) }), 'success');
+                toast(QSPanelWords.count('agentAccess.use.allowed', changes, { name: agent.name }), 'success');
             });
         });
         const share = agent.changes > 0 ? Math.min(100, Math.round(spentBy(agent) * 100 / agent.changes)) : 0;

@@ -425,7 +425,8 @@
         const name = type === 'file' ? file.name : extractFilename(url);
         const category = detectCategory(name);
         if (!category) {
-            QuickSiteAdmin.showToast(QSPanelWords.t('media.unsupportedType', { name: name }), 'warning');
+            // No type is known while their list has not come: the file is not to blame then.
+            QuickSiteAdmin.showToast(allowedExtensions.length ? QSPanelWords.t('media.unsupportedType', { name: name }) : QSPanelWords.t('media.typesUnread'), 'warning');
             return;
         }
         // Refuse an over-sized file HERE, where we can name it, rather

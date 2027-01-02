@@ -2498,9 +2498,8 @@
             const name = await QuickSiteUtils.prompt(namePrompt);
             if (!name) return;
             
-            // Validate name: alphanumeric, hyphens, underscores only
             const trimmed = name.trim();
-            if (!trimmed || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(trimmed)) {
+            if (!_isValidComponentName(trimmed)) {
                 showToast(QSPanelWords.t('preview.componentNameInvalid'), 'error');
                 return;
             }
@@ -4096,7 +4095,8 @@
      */
     async function isSiteKey(key) {
         const list = await readSiteWords();
-        if (!list) return false;
+        // Nothing read: whether the key is the site's is not known, and the person is told that instead.
+        if (!list) throw new Error(QSPanelWords.t('translations.loadFailedNone'));
         if (list.languages.some(language => QSSiteWords.word(list, language, key) !== null)) return true;
         await QSSiteWords.read({ states: true });
         const states = QSSiteWords.currentStates();
@@ -5218,6 +5218,12 @@
     // underscore, then letters / digits / hyphens / underscores; no spaces.
     function _isValidElementId(v) {
         return /^[A-Za-z_][A-Za-z0-9_-]*$/.test(v);
+    }
+
+    // A component's name, by the server's own rule (RegexPatterns::component_name),
+    // so a name it would refuse is refused here in the panel's words.
+    function _isValidComponentName(v) {
+        return /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(v);
     }
 
     function _editComponentRowBindings(component, bindings, struct, node) {
@@ -6357,7 +6363,7 @@
             
             body.appendChild(list);
         } catch (err) {
-            body.replaceChildren(_renderAssetPickerNote(QSPanelWords.t('preview.assetsLoadError')));
+            body.replaceChildren(_renderAssetPickerNote(QSPanelWords.t('preview.assetsLoadFailed')));
             console.error('[Preview] Asset picker error:', err);
         }
     }
@@ -8311,10 +8317,12 @@
         // BEFORE the final addComplexElement call. Used by oauth-button
         // to call addRoute x2 + setRouteResolver x2 before the button
         // is spliced in. Wizards that don't need it omit the hook.
+        // It answers false when it asked and the author said no: nothing
+        // was sent, and the form stays as it was filled.
         if (typeof addComplexController.preSubmit === 'function') {
             let setupFailure = null;
             try {
-                await addComplexController.preSubmit();
+                if (await addComplexController.preSubmit() === false) return;
             } catch (e) {
                 setupFailure = e;
             }
@@ -9010,7 +9018,7 @@
             return;
         }
 
-        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(name)) {
+        if (!_isValidComponentName(name)) {
             showToast(QSPanelWords.t('preview.componentNameInvalid'), 'warning');
             saveComponentName?.focus();
             return;

@@ -2592,10 +2592,12 @@
      * Inspect optional `privacy` blocks in a (native) import payload for the
      * preview: counts of data-collected / classified hosts / field mappings, plus
      * ⚠ flags for endpoint fields referencing labels not declared in their API's
-     * `collects`, and per-baseUrl host-kind conflicts across APIs.
+     * `collects`, per-baseUrl host-kind conflicts across APIs, and a datum that comes
+     * with several purposes: one is kept, the last the import writes (_applyImportPrivacy()).
      */
     function _computeImportPrivacy(apis) {
         const datumIds = {};
+        const purposes = new Map();   // a datum's id => its label, and each purpose it comes with, the last written last
         const hostSet = {};
         const hostKinds = {};
         let mappings = 0;
@@ -2606,7 +2608,13 @@
             const labels = {};
             if (Array.isArray(p.collects)) {
                 for (const c of p.collects) {
-                    if (c && c.label) { labels[c.label] = true; datumIds[_privSlug(c.label)] = true; }
+                    if (!c || !c.label) continue;
+                    const id = _privSlug(c.label);
+                    labels[c.label] = true;
+                    datumIds[id] = true;
+                    const purpose = String(c.purpose || '').trim();
+                    const before = purposes.has(id) ? purposes.get(id).said : [];
+                    purposes.set(id, { label: c.label, said: before.filter((other) => other !== purpose).concat(purpose) });
                 }
             }
             if (p.host === 'self' || p.host === 'third-party') {
@@ -2626,6 +2634,13 @@
                         endpoint: apiId + '/' + epId, field: field, label: f[field] }));
                 }
             }
+        }
+        for (const { label, said } of purposes.values()) {
+            const kept = said[said.length - 1];
+            const lost = said.slice(0, -1).filter(Boolean);
+            if (lost.length === 0) continue;
+            flags.push(QSPanelWords.t(kept ? 'apis.importModal.flagPurposeReplaced' : 'apis.importModal.flagPurposeLost', {
+                datum: label, kept: kept, lost: QSPanelWords.list(lost, 'unit') }));
         }
         return { datums: Object.keys(datumIds).length, hosts: Object.keys(hostSet).length, mappings, flags };
     }

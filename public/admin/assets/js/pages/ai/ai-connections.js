@@ -68,6 +68,7 @@
         if (!root) return;
         const store = window.QSConnectionsStore.loadStore();
         const conns = store.connections || [];
+        if (document.getElementById('qsac-persist-said').textContent) _sayLoses(conns.length);
         QSDom.clear(root);
         if (conns.length === 0) {
             const addBtn = QSDom.el('button', {
@@ -258,6 +259,11 @@
 
     // ---------- defaults / automation toggles ----------
 
+    /** Under the box that keeps the connections: how many closing the tab will lose, or nothing for none. Said once it is unticked. */
+    function _sayLoses(many) {
+        document.getElementById('qsac-persist-said').textContent = many ? QSPanelWords.count('aiConnections.persistLoses', many) : '';
+    }
+
     function bindGlobalControls() {
         const persist = document.getElementById('qsac-persist');
         const autoExec = document.getElementById('qsac-auto-execute');
@@ -265,6 +271,10 @@
             persist.checked = localStorage.getItem(STORAGE.aiPersist) === 'true';
             persist.addEventListener('change', () => {
                 localStorage.setItem(STORAGE.aiPersist, persist.checked ? 'true' : 'false');
+                // The connections move at once to where the box says they are kept, not at the next change of one.
+                const store = window.QSConnectionsStore.loadStore();
+                if (store.connections.length) window.QSConnectionsStore.saveStore(store);
+                _sayLoses(persist.checked ? 0 : store.connections.length);
             });
         }
         if (autoExec) {
@@ -372,7 +382,7 @@
         cloudKinds.forEach((k) => cloudRow.appendChild(kindTile({
             kind: 'cloud', data: { provider: k.id },
             logoId: k.id, name: k.name,
-            sub: QSPanelWords.t('aiConnections.kindsCloud'), emojiFallback: k.icon
+            sub: QSPanelWords.t('aiConnections.typeCloud'), emojiFallback: k.icon
         })));
 
         const localRow = QSDom.el('div', { class: 'qsac-kinds' });

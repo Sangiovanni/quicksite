@@ -353,9 +353,9 @@ window.PreviewTranslation = (function () {
         if (_countUnused) _countUnused.textContent = QSPanelWords.number(unusedCount);
 
         // Site-wide totals (NOT scoped) drive the "no data" empty state
-        // and the bulk remove-unused button. The button label says
-        // "site-wide" + the empty state says "No translation keys yet" —
-        // both need the global view, not the current scope.
+        // and the bulk remove-unused button. The button deletes every unused
+        // key the language holds + the empty state says "No translation keys
+        // yet": both need the global view, not the current scope.
         var siteTotalKeys = (_grouped.used || []).length
             + (_grouped.unset || []).length
             + (_grouped.unused || []).length;
@@ -703,19 +703,22 @@ window.PreviewTranslation = (function () {
     // ──────────────────────────── Delete flows ──────────────────────────
 
     /**
-     * A row's delete, asked in the panel's one confirm: the key and the language in the title, the word it holds as
-     * the message (a key the person may never have seen on a page), and with several languages the choice of deleting
-     * it from all of them (off by default: a word is usually edited in one language). The delete runs with the
-     * question open (_deleteAndReload()).
+     * A row's delete, asked in the panel's one confirm: the key and the languages it goes from in the title, the word
+     * it holds as the message (a key the person may never have seen on a page), and with several languages the choice
+     * of deleting it in all of them (off by default: a word is usually edited in one language), which the title
+     * follows. The delete runs with the question open (_deleteAndReload()).
      */
     function _handleDeleteKey(entry) {
         var allLangs = false;
-        var multiLang = _renderMultiLangCheckbox(allLangs, function (checked) { allLangs = checked; });
+        var title = function () {
+            return QSPanelWords.t('preview.translationDeletePrompt', { key: entry.key, languages: _targetLanguageNames(allLangs) });
+        };
+        var multiLang = _renderMultiLangCheckbox(allLangs, function (checked, box) {
+            allLangs = checked;
+            _sayInQuestion(box, 'title', title());
+        });
         QuickSiteUtils.confirm(_truncate(entry.value, 200), {
-            title: QSPanelWords.t('preview.translationDeletePrompt', {
-                key: entry.key,
-                lang: (_currentLang || '').toUpperCase()
-            }),
+            title: title(),
             type: 'danger',
             confirmText: QSPanelWords.t('preview.translationConfirmDelete'),
             body: multiLang,
@@ -726,18 +729,23 @@ window.PreviewTranslation = (function () {
     }
 
     /**
-     * "Remove all unused", asked list first in the panel's one confirm: every unused key with its word in a list that
-     * scrolls, and with several languages the choice of deleting them from all of them (on by default: a key nothing
-     * names is unused in every language). The delete runs with the question open (_deleteAndReload()).
+     * The unused keys' delete, asked list first in the panel's one confirm: how many keys go and from which languages,
+     * every one with its word in a list that scrolls, and with several languages the choice of deleting them in all of
+     * them (on by default: a key nothing names is unused in every language), which the sentence follows. The delete
+     * runs with the question open (_deleteAndReload()).
      */
     function _handleRemoveUnused() {
         var keys = _bulkUnusedKeys();
         if (!keys.length) return;
         var allLangs = true;
-        var multiLang = _renderMultiLangCheckbox(allLangs, function (checked) { allLangs = checked; });
-        QuickSiteUtils.confirm(QSPanelWords.count('preview.translationRemoveUnusedList', keys.length, {
-            lang: (_currentLang || '').toUpperCase()
-        }), {
+        var sentence = function () {
+            return QSPanelWords.count('preview.translationRemoveUnusedList', keys.length, { languages: _targetLanguageNames(allLangs) });
+        };
+        var multiLang = _renderMultiLangCheckbox(allLangs, function (checked, box) {
+            allLangs = checked;
+            _sayInQuestion(box, 'message', sentence());
+        });
+        QuickSiteUtils.confirm(sentence(), {
             title: QSPanelWords.count('preview.translationRemoveUnusedTitle', keys.length),
             type: 'danger',
             confirmText: QSPanelWords.count('preview.translationRemoveUnusedConfirm', keys.length),
@@ -751,6 +759,25 @@ window.PreviewTranslation = (function () {
     /** The languages a delete writes: every one when the question's choice says so, else the one shown. */
     function _targetLangs(allLangs) {
         return (_availableLangs.length >= 2 && allLangs) ? _availableLangs.slice() : [_currentLang];
+    }
+
+    /** A language's name in the panel's language, for a sentence ("deleted in English and French"), or the name its author gave it; a one-language site's file is its language's. */
+    function _languageName(lang) {
+        var list = QSSiteWords.current();
+        var code = lang === 'default' && list ? list.defaultLanguage : lang;
+        return QSPanelWords.languageName(code) || (list && list.names[code]) || code;
+    }
+
+    /** The names of the languages a delete writes, in a sentence. */
+    function _targetLanguageNames(allLangs) {
+        return QSPanelWords.list(_targetLangs(allLangs).map(_languageName));
+    }
+
+    /** The open question's title or message, said again when the choice in its body changes what it announces. */
+    function _sayInQuestion(box, part, words) {
+        var dialog = box.closest('.admin-modal-dialog');
+        var place = dialog && dialog.querySelector('.admin-modal-dialog__' + part);
+        if (place) place.textContent = words;
     }
 
     /**
@@ -770,8 +797,8 @@ window.PreviewTranslation = (function () {
     }
 
     /**
-     * A delete question's "Delete from all N languages" choice. Returns ONE Element, or null when only one language
-     * exists (no choice to surface).
+     * A delete question's "Delete in every language" choice, which names them. `onChange` is told whether it is
+     * checked, and the box. Returns ONE Element, or null when only one language exists (no choice to surface).
      */
     function _renderMultiLangCheckbox(checked, onChange) {
         if (!_availableLangs || _availableLangs.length < 2) return null;
@@ -780,13 +807,11 @@ window.PreviewTranslation = (function () {
         var input = document.createElement('input');
         input.type = 'checkbox';
         input.checked = !!checked;
-        input.addEventListener('change', function () { onChange(input.checked); });
+        input.addEventListener('change', function () { onChange(input.checked, input); });
         wrap.appendChild(input);
         var text = document.createElement('span');
-        // Shown with two languages or more only, so the word is always plural.
         text.textContent = QSPanelWords.t('preview.translationDeleteAllLangs', {
-            n: QSPanelWords.number(_availableLangs.length),
-            list: _availableLangs.map(function (l) { return l.toUpperCase(); }).join(', ')
+            list: QSPanelWords.list(_availableLangs.map(_languageName), 'unit')
         });
         wrap.appendChild(text);
         return wrap;
@@ -834,13 +859,8 @@ window.PreviewTranslation = (function () {
         if (total === 1) {
             return QSPanelWords.t('preview.translationDeleteError', { error: failures[0].error });
         }
-        var list = QSSiteWords.current();
         var colon = QSPanelWords.t('common.join.colon');
-        var details = failures.map(function (f) {
-            var code = f.lang === 'default' && list ? list.defaultLanguage : f.lang;
-            var name = (list && list.names[code]) || QSPanelWords.languageName(code) || code;
-            return name + colon + ' ' + f.error;
-        });
+        var details = failures.map(function (f) { return _languageName(f.lang) + colon + ' ' + f.error; });
         if (details.length === 1) {
             return QSPanelWords.t('preview.translationDeleteError', { error: details[0] });
         }

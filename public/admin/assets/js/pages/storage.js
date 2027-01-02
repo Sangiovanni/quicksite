@@ -156,6 +156,16 @@
         return Object.prototype.hasOwnProperty.call(words, id) ? words[id] : '';
     }
 
+    /**
+     * Whether the Cookies page that exists shows no description of this key yet (null: a new key): its row takes a place for
+     * one when the page is generated, and only for a key described by then in some language. From then on each edit is live.
+     */
+    function _awaitsCookiePage(id) {
+        var status = cookiePage.status;
+        if (!status || !status.policyRoute || !status.policyRouteExists) return false;
+        return id === null || state.languages.every(function (code) { return storedDescription(id, code) === ''; });
+    }
+
     function _renderLabel(text, required) {
         var l = QSDom.el('label', { class: 'admin-label' });
         l.appendChild(document.createTextNode(text));
@@ -777,6 +787,7 @@
         var shown = state.lang;
         var inputId = 'storage-desc-' + Date.now();
         var stored = function (code) { return id === null ? '' : storedDescription(id, code); };
+        var awaits = _awaitsCookiePage(id);
         var input = QSDom.el('input', {
             type: 'text', class: 'admin-input storage-desc-row__input', autocomplete: 'off', id: inputId,
             placeholder: QSPanelWords.t('storage.languages.descriptionPlaceholder'),
@@ -789,8 +800,9 @@
             input.value = Object.prototype.hasOwnProperty.call(drafts, code) ? drafts[code] : (word || '');
             hint.textContent = word === null
                 ? QSPanelWords.t('storage.languages.unread', { language: langName(code) })
-                : multilingual() ? QSPanelWords.t('storage.languages.descriptionHint')
-                    : QSPanelWords.t('storage.languages.descriptionHintOne');
+                : awaits ? QSPanelWords.t('storage.languages.descriptionHintFirst') + (multilingual() ? ' ' + QSPanelWords.t('storage.languages.descriptionKept') : '')
+                    : multilingual() ? QSPanelWords.t('storage.languages.descriptionHint') + ' ' + QSPanelWords.t('storage.languages.descriptionKept')
+                        : QSPanelWords.t('storage.languages.descriptionHintOne');
         }
         input.addEventListener('input', function () { drafts[shown] = input.value; });
         var row = QSDom.el('div', { class: 'storage-desc-row' });

@@ -22,10 +22,8 @@
     // ---------- internals ----------
 
     function pickStorage() {
-        // Cloud connections respect the existing aiPersist toggle.
-        // Local connections (no key) always use localStorage — URLs aren't sensitive.
-        // We pick storage at write time per-store; readers try both and prefer
-        // whichever has the higher version timestamp.
+        // All the connections together, cloud and local, go where the aiPersist box
+        // says, each time they are written; readers try localStorage first.
         const persist = localStorage.getItem(QuickSiteStorageKeys.aiPersist) === 'true';
         return persist ? localStorage : sessionStorage;
     }

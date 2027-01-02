@@ -591,7 +591,7 @@
         if (_mayDownload(b)) {
             body.push(el('div', {}, [_renderButton(QSPanelWords.t('builds.deleteDownloadFirst'), ICON_DOWNLOAD, 'outline', async function () {
                 var ok = await onDownload(this);
-                if (ok) toast(QSPanelWords.t('builds.deleteDownloaded'), 'success');
+                if (ok) toast(QSPanelWords.t('builds.deleteDownloaded'), 'info');
             })]));
         }
         var deleted = await QuickSiteUtils.confirm('', {

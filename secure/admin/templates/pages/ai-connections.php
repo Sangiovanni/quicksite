@@ -67,6 +67,7 @@ window.QSAC_ASSET_BASE = <?= qs_inline_script_json($baseUrl . '/admin/assets') ?
                     <span><?= adminEscape(__admin('aiConnections.persistLabel')) ?></span>
                 </label>
                 <p class="admin-hint"><?= adminEscape(__admin('aiConnections.persistHint')) ?></p>
+                <p class="admin-hint admin-hint--warning" id="qsac-persist-said" role="status"></p>
             </div>
             <div class="admin-form-group">
                 <label class="admin-checkbox">

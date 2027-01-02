@@ -455,15 +455,16 @@ window.PreviewSimpleAdd = (function () {
         return done.language;
     }
 
-    /** Take back the keys this Add wrote, the element being refused. */
+    /** Take back the keys this Add wrote, the element being refused. Answers whether they are gone. */
     async function deleteKeys(keys, language) {
         const done = await QSSiteWords.remove([language], keys);
         if (!done.ok) console.warn('[SimpleAdd] could not take back the keys:', done.failures);
+        return done.ok;
     }
 
     /**
      * Add the item picked at the Add form's target and position. Resolves when it is added; throws with the
-     * message to show when it is not (nothing then stays behind).
+     * message to show when it is not: nothing then stays behind, or the message names the keys that do.
      */
     async function submit() {
         const v = read();
@@ -502,8 +503,12 @@ window.PreviewSimpleAdd = (function () {
         const written = p.texts.length ? await writeKeys(p.texts, ctx.editedLanguage()) : null;
         const res = await QuickSiteAdmin.apiRequest(p.command, 'POST', body);
         if (!res || !res.ok) {
-            if (written) await deleteKeys(p.texts.map(x => x.key), written);
-            throw new Error(res?.data?.message || QSPanelWords.t('preview.simpleAdd.addFailed'));
+            const reason = res?.data?.message || QSPanelWords.t('preview.simpleAdd.addFailed');
+            const added = p.texts.map(x => x.key);
+            if (written && !(await deleteKeys(added, written))) {
+                throw new Error(QSPanelWords.count('preview.simpleAdd.textsStayed', added.length, { reason: reason, keys: QSPanelWords.list(added) }));
+            }
+            throw new Error(reason);
         }
         ctx.finish({ command: p.command, data: (res.data && res.data.data) || {}, position: position, target: t });
         return true;
