@@ -2537,7 +2537,7 @@
                                             {
                                                 "tag": "a",
                                                 "params": {
-                                                    "href": "/docs/commands/asset-management#command-uploadAsset"
+                                                    "href": "/docs/commands/asset-management#command-uploadMedia"
                                                 },
                                                 "children": [
                                                     {
@@ -2547,7 +2547,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__uploadAsset"
+                                                                "textKey": "__RAW__uploadMedia"
                                                             }
                                                         ]
                                                     }
@@ -2561,7 +2561,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category's folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders."
+                                                        "textKey": "__RAW__Uploads a file to the `assets/` folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category's folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders."
                                                     }
                                                 ]
                                             }
@@ -2582,7 +2582,7 @@
                                             {
                                                 "tag": "a",
                                                 "params": {
-                                                    "href": "/docs/commands/asset-management#command-deleteAsset"
+                                                    "href": "/docs/commands/asset-management#command-deleteMedia"
                                                 },
                                                 "children": [
                                                     {
@@ -2592,7 +2592,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__deleteAsset"
+                                                                "textKey": "__RAW__deleteMedia"
                                                             }
                                                         ]
                                                     }
@@ -2606,7 +2606,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Deletes one or more files from the assets folder. Category is auto-detected from file extension. Supports single or batch deletion."
+                                                        "textKey": "__RAW__Deletes one or more files from the `assets/` folder. Category is auto-detected from file extension. Supports single or batch deletion."
                                                     }
                                                 ]
                                             }
@@ -2627,7 +2627,7 @@
                                             {
                                                 "tag": "a",
                                                 "params": {
-                                                    "href": "/docs/commands/asset-management#command-listAssets"
+                                                    "href": "/docs/commands/asset-management#command-listMedia"
                                                 },
                                                 "children": [
                                                     {
@@ -2637,7 +2637,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__listAssets"
+                                                                "textKey": "__RAW__listMedia"
                                                             }
                                                         ]
                                                     }
@@ -2651,7 +2651,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Lists all files in assets folder, optionally filtered by category"
+                                                        "textKey": "__RAW__Lists all files in the `assets/` folder, optionally filtered by category"
                                                     }
                                                 ]
                                             }
@@ -2672,7 +2672,7 @@
                                             {
                                                 "tag": "a",
                                                 "params": {
-                                                    "href": "/docs/commands/asset-management#command-editAsset"
+                                                    "href": "/docs/commands/asset-management#command-editMedia"
                                                 },
                                                 "children": [
                                                     {
@@ -2682,7 +2682,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__editAsset"
+                                                                "textKey": "__RAW__editMedia"
                                                             }
                                                         ]
                                                     }
@@ -2696,7 +2696,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Edit an existing asset: rename it, update its metadata (description, alt text), or both. Category is auto-detected from file extension."
+                                                        "textKey": "__RAW__Edit an existing media file: rename it, update its metadata (description, alt text), or both. Category is auto-detected from file extension."
                                                     }
                                                 ]
                                             }

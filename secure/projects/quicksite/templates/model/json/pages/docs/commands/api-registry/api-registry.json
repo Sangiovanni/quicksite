@@ -4252,7 +4252,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The outbound request to the endpoint under test did not complete (DNS, TLS, connection or timeout). The transport error is in the message and in data.error, a certificate refused or not checkable said in the words uploadAsset uses; data holds the endpoint and duration_ms."
+                                                        "textKey": "__RAW__The outbound request to the endpoint under test did not complete (DNS, TLS, connection or timeout). The transport error is in the message and in data.error, a certificate refused or not checkable said in the words uploadMedia uses; data holds the endpoint and duration_ms."
                                                     }
                                                 ]
                                             },

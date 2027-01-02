@@ -61,7 +61,7 @@
             "docs/commands/alias-management": "Les commandes « Alias d'URL » de QuickSite : createAlias, deleteAlias, listAliases.",
             "docs/commands/translation-management": "Les commandes « Traductions » de QuickSite : getTranslation, getTranslations, setTranslationKeys, deleteTranslationKeys, getTranslationKeys, validateTranslations, getUnusedTranslationKeys, analyzeTranslations, cleanOrphanTranslations, importStructureTranslations.",
             "docs/commands/language-management": "Les commandes « Langues » de QuickSite : getLangList, getLanguageList, checkStructureMulti, addLang, deleteLang, setDefaultLang.",
-            "docs/commands/asset-management": "Les commandes « Médias » de QuickSite : uploadAsset, deleteAsset, listAssets, editAsset.",
+            "docs/commands/asset-management": "Les commandes « Médias » de QuickSite : uploadMedia, deleteMedia, listMedia, editMedia.",
             "docs/commands/style-management": "Les commandes « Styles » de QuickSite : getStyles, editStyles.",
             "docs/commands/css-variables-rules": "Les commandes « Variables et règles CSS » de QuickSite : getRootVariables, setRootVariables, setThemeMode, listStyleRules, getStyleRule, setStyleRule, deleteStyleRule.",
             "docs/commands/css-animations": "Les commandes « Animations CSS » de QuickSite : listKeyframes, getKeyframes, getAnimatedSelectors, setKeyframes, deleteKeyframes.",

@@ -68,7 +68,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__uploadAsset"
+                                                        "textKey": "__RAW__uploadMedia"
                                                     }
                                                 ]
                                             },
@@ -79,7 +79,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__/management/p/<projectId>/uploadAsset"
+                                                        "textKey": "__RAW__/management/p/<projectId>/uploadMedia"
                                                     }
                                                 ]
                                             }
@@ -91,7 +91,7 @@
                                 "tag": "div",
                                 "params": {
                                     "class": "command-body",
-                                    "id": "command-uploadAsset"
+                                    "id": "command-uploadMedia"
                                 },
                                 "children": [
                                     {
@@ -102,7 +102,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Uploads a file to the assets folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category's folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders."
+                                                "textKey": "__RAW__Uploads a file to the `assets/` folder with validation and automatic naming. Category is auto-detected from file extension. Supports multipart file upload, HTTPS URL download, or a photo QuickSite ships for its site templates. A category's folder the project lacks (a copy that kept no empty folder) is made, as the project made its folders."
                                             }
                                         ]
                                     },
@@ -511,7 +511,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__Description of the asset for AI context"
+                                                                "textKey": "__RAW__Description of the media file for AI context"
                                                             }
                                                         ]
                                                     },
@@ -984,7 +984,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__POST /management/p/<projectId>/uploadAsset (multipart/form-data, the file in the field \"file\") or POST /management/p/<projectId>/uploadAsset with body: {\"url\": \"https://example.com/photo.jpg\"} or {\"templatePhoto\": \"trades-job.webp\"}"
+                                                        "textKey": "__RAW__POST /management/p/<projectId>/uploadMedia (multipart/form-data, the file in the field \"file\") or POST /management/p/<projectId>/uploadMedia with body: {\"url\": \"https://example.com/photo.jpg\"} or {\"templatePhoto\": \"trades-job.webp\"}"
                                                     }
                                                 ]
                                             }
@@ -1032,7 +1032,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__400.asset.upload_failed"
+                                                                "textKey": "__RAW__400.media.upload_failed"
                                                             }
                                                         ]
                                                     }
@@ -1056,7 +1056,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__400.asset.url_download_failed"
+                                                                "textKey": "__RAW__400.media.url_download_failed"
                                                             }
                                                         ]
                                                     }
@@ -1080,7 +1080,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__400.asset.file_too_large"
+                                                                "textKey": "__RAW__400.media.file_too_large"
                                                             }
                                                         ]
                                                     }
@@ -1128,7 +1128,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__400.asset.invalid_upload"
+                                                                "textKey": "__RAW__400.media.invalid_upload"
                                                             }
                                                         ]
                                                     }
@@ -1200,7 +1200,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__404.asset.template_photo_not_found"
+                                                                "textKey": "__RAW__404.media.template_photo_not_found"
                                                             }
                                                         ]
                                                     }
@@ -1237,7 +1237,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The file extension — on the uploaded file or on the url — is not one this install recognises, so the asset category cannot be determined."
+                                                        "textKey": "__RAW__The file extension — on the uploaded file or on the url — is not one this install recognises, so the media category cannot be determined."
                                                     }
                                                 ]
                                             },
@@ -1597,7 +1597,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The file could not be added to the asset list (where its description, alt text and star are kept), so it was not kept. data: filename and category. Or a template photo could not be copied for the upload."
+                                                        "textKey": "__RAW__The file could not be added to the media list (where its description, alt text and star are kept), so it was not kept. data: filename and category. Or a template photo could not be copied for the upload."
                                                     }
                                                 ]
                                             },
@@ -1643,7 +1643,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). If server MIME detection misses a .svg file, it is accepted as image/svg+xml when it parses as XML with an svg root in the SVG namespace. SVG uploads are always sanitized, including template photos. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the asset list cannot record is not kept (500 server.file_write_failed)."
+                                                "textKey": "__RAW__Category is auto-detected from file extension (no category parameter needed). Validates MIME type (actual content, not just extension). Sanitizes filename. Auto-renames if file exists (adds _1, _2, etc.). If server MIME detection misses a .svg file, it is accepted as image/svg+xml when it parses as XML with an svg root in the SVG namespace. SVG uploads are always sanitized, including template photos. URL downloads require HTTPS and block private IPs. A template photo (.webp, .jpg, .jpeg, .png, .avif or .svg) is read from <secure>/admin/workflows/templates/photos/ alone and is never fetched. One of file, url or templatePhoto must be provided. A file the media list cannot record is not kept (500 server.file_write_failed)."
                                             }
                                         ]
                                     }
@@ -1682,7 +1682,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__deleteAsset"
+                                                        "textKey": "__RAW__deleteMedia"
                                                     }
                                                 ]
                                             },
@@ -1693,7 +1693,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__/management/p/<projectId>/deleteAsset"
+                                                        "textKey": "__RAW__/management/p/<projectId>/deleteMedia"
                                                     }
                                                 ]
                                             }
@@ -1705,7 +1705,7 @@
                                 "tag": "div",
                                 "params": {
                                     "class": "command-body",
-                                    "id": "command-deleteAsset"
+                                    "id": "command-deleteMedia"
                                 },
                                 "children": [
                                     {
@@ -1716,7 +1716,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Deletes one or more files from the assets folder. Category is auto-detected from file extension. Supports single or batch deletion."
+                                                "textKey": "__RAW__Deletes one or more files from the `assets/` folder. Category is auto-detected from file extension. Supports single or batch deletion."
                                             }
                                         ]
                                     },
@@ -1999,7 +1999,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteAsset with body: {\"filename\": \"logo.png\"}"
+                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteMedia with body: {\"filename\": \"logo.png\"}"
                                                     }
                                                 ]
                                             }
@@ -2012,7 +2012,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteAsset with body: {\"filenames\": [\"logo.png\", \"banner.png\"]}"
+                                                        "textKey": "__RAW__DELETE /management/p/<projectId>/deleteMedia with body: {\"filenames\": [\"logo.png\", \"banner.png\"]}"
                                                     }
                                                 ]
                                             }
@@ -2084,7 +2084,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__404.asset.not_found"
+                                                                "textKey": "__RAW__404.media.not_found"
                                                             }
                                                         ]
                                                     }
@@ -2241,7 +2241,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The file was deleted (batch: every file in data.deleted), but the asset list or the project's favicon setting could not be saved, so it still names it. data is the success answer's, filename and category (batch: deleted, failed, total_deleted, total_failed), and not_saved: asset_list, favicon or both."
+                                                        "textKey": "__RAW__The file was deleted (batch: every file in data.deleted), but the media list or the project's favicon setting could not be saved, so it still names it. data is the success answer's, filename and category (batch: deleted, failed, total_deleted, total_failed), and not_saved: media_list, favicon or both."
                                                     }
                                                 ]
                                             },
@@ -2265,7 +2265,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The filename fails the check (path characters, or a name the asset rules refuse), or its extension is not one this install recognises. The message says which; data names the filename."
+                                                        "textKey": "__RAW__The filename fails the check (path characters, or a name the media file rules refuse), or its extension is not one this install recognises. The message says which; data names the filename."
                                                     }
                                                 ]
                                             },
@@ -2311,7 +2311,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Category is auto-detected from file extension. Supports batch deletion with filenames array (max 50). In batch mode data holds deleted, failed, total_deleted and total_failed. A batch that deleted every file answers 200, one that deleted only some answers 207 operation.partial_success, and one that deleted none answers 400 with data.failed. The asset list (a file's description, alt text and star) is saved only when it has an entry for a deleted file, and the favicon setting is cleared when it names a deleted image; when either write fails, the files stay deleted and the answer is 500 server.file_write_failed, its not_saved naming which."
+                                                "textKey": "__RAW__Category is auto-detected from file extension. Supports batch deletion with filenames array (max 50). In batch mode data holds deleted, failed, total_deleted and total_failed. A batch that deleted every file answers 200, one that deleted only some answers 207 operation.partial_success, and one that deleted none answers 400 with data.failed. The media list (a file's description, alt text and star) is saved only when it has an entry for a deleted file, and the favicon setting is cleared when it names a deleted image; when either write fails, the files stay deleted and the answer is 500 server.file_write_failed, its not_saved naming which."
                                             }
                                         ]
                                     }
@@ -2350,7 +2350,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__listAssets"
+                                                        "textKey": "__RAW__listMedia"
                                                     }
                                                 ]
                                             },
@@ -2361,7 +2361,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__/management/p/<projectId>/listAssets"
+                                                        "textKey": "__RAW__/management/p/<projectId>/listMedia"
                                                     }
                                                 ]
                                             }
@@ -2373,7 +2373,7 @@
                                 "tag": "div",
                                 "params": {
                                     "class": "command-body",
-                                    "id": "command-listAssets"
+                                    "id": "command-listMedia"
                                 },
                                 "children": [
                                     {
@@ -2384,7 +2384,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Lists all files in assets folder, optionally filtered by category"
+                                                "textKey": "__RAW__Lists all files in the `assets/` folder, optionally filtered by category"
                                             }
                                         ]
                                     },
@@ -2558,7 +2558,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__/management/p/<projectId>/listAssets/{category?}"
+                                                        "textKey": "__RAW__/management/p/<projectId>/listMedia/{category?}"
                                                     }
                                                 ]
                                             }
@@ -2579,7 +2579,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__GET /management/p/<projectId>/listAssets (all) or GET /management/p/<projectId>/listAssets/images (filtered)"
+                                                        "textKey": "__RAW__GET /management/p/<projectId>/listMedia (all) or GET /management/p/<projectId>/listMedia/images (filtered)"
                                                     }
                                                 ]
                                             }
@@ -2600,7 +2600,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Assets retrieved for category images\",\n  \"data\": {\n    \"assets\": {\n      \"images\": [\n        {\n          \"filename\": \"logo.png\",\n          \"size\": 45678,\n          \"modified\": \"2025-12-03 10:30:15\",\n          \"path\": \"/assets/images/logo.png\",\n          \"dimensions\": \"400x120\",\n          \"width\": 400,\n          \"height\": 120,\n          \"mime_type\": \"image/png\",\n          \"uploaded\": \"2025-12-03T10:30:15+00:00\"\n        },\n        {\n          \"filename\": \"banner.jpg\",\n          \"size\": 123456,\n          \"modified\": \"2025-12-02 14:22:10\",\n          \"path\": \"/assets/images/banner.jpg\"\n        }\n      ]\n    },\n    \"favicon\": \"logo.png\",\n    \"favicon_path\": \"/assets/images/logo.png\",\n    \"total_categories\": 1,\n    \"total_files\": 2\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Media files retrieved for category images\",\n  \"data\": {\n    \"media\": {\n      \"images\": [\n        {\n          \"filename\": \"logo.png\",\n          \"size\": 45678,\n          \"modified\": \"2025-12-03 10:30:15\",\n          \"path\": \"/assets/images/logo.png\",\n          \"dimensions\": \"400x120\",\n          \"width\": 400,\n          \"height\": 120,\n          \"mime_type\": \"image/png\",\n          \"uploaded\": \"2025-12-03T10:30:15+00:00\"\n        },\n        {\n          \"filename\": \"banner.jpg\",\n          \"size\": 123456,\n          \"modified\": \"2025-12-02 14:22:10\",\n          \"path\": \"/assets/images/banner.jpg\"\n        }\n      ]\n    },\n    \"favicon\": \"logo.png\",\n    \"favicon_path\": \"/assets/images/logo.png\",\n    \"total_categories\": 1,\n    \"total_files\": 2\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -2688,7 +2688,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The category is not one of the configured asset categories. The allowed set is echoed in errors[].allowed."
+                                                        "textKey": "__RAW__The category is not one of the configured media categories. The allowed set is echoed in errors[].allowed."
                                                     }
                                                 ]
                                             }
@@ -2710,7 +2710,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Returns files sorted alphabetically. Excludes index.php files. Shows size in bytes and last modified timestamp. Includes metadata (description, alt, dimensions) when available. Also reports the site favicon: `favicon` is the bare filename when the pointer names an asset in this project (so a caller can match it against a listed file), and null otherwise; `favicon_path` is the raw stored value, which may be an absolute URL."
+                                                "textKey": "__RAW__Returns files sorted alphabetically. Excludes index.php files. Shows size in bytes and last modified timestamp. Includes metadata (description, alt, dimensions) when available. Also reports the site favicon: `favicon` is the bare filename when the pointer names a media file in this project (so a caller can match it against a listed file), and null otherwise; `favicon_path` is the raw stored value, which may be an absolute URL."
                                             }
                                         ]
                                     }
@@ -2749,7 +2749,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__editAsset"
+                                                        "textKey": "__RAW__editMedia"
                                                     }
                                                 ]
                                             },
@@ -2760,7 +2760,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__/management/p/<projectId>/editAsset"
+                                                        "textKey": "__RAW__/management/p/<projectId>/editMedia"
                                                     }
                                                 ]
                                             }
@@ -2772,7 +2772,7 @@
                                 "tag": "div",
                                 "params": {
                                     "class": "command-body",
-                                    "id": "command-editAsset"
+                                    "id": "command-editMedia"
                                 },
                                 "children": [
                                     {
@@ -2783,7 +2783,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Edit an existing asset: rename it, update its metadata (description, alt text), or both. Category is auto-detected from file extension."
+                                                "textKey": "__RAW__Edit an existing media file: rename it, update its metadata (description, alt text), or both. Category is auto-detected from file extension."
                                             }
                                         ]
                                     },
@@ -2886,7 +2886,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__Current filename of the asset to edit"
+                                                                "textKey": "__RAW__Current filename of the media file to edit"
                                                             }
                                                         ]
                                                     },
@@ -3104,7 +3104,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__Description of the asset for AI context. Send empty string to remove."
+                                                                "textKey": "__RAW__Description of the media file for AI context. Send empty string to remove."
                                                             }
                                                         ]
                                                     },
@@ -3322,7 +3322,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__Mark asset as starred/favorite for AI prompt inclusion. Accepts true/false or \"true\"/\"false\"."
+                                                                "textKey": "__RAW__Mark the file as starred/favorite for AI prompt inclusion. Accepts true/false or \"true\"/\"false\"."
                                                             }
                                                         ]
                                                     },
@@ -3374,7 +3374,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__POST /management/p/<projectId>/editAsset with body: {\"filename\": \"old-logo.png\", \"newFilename\": \"company-logo\", \"description\": \"Main company logo\", \"alt\": \"Company logo\"}"
+                                                        "textKey": "__RAW__POST /management/p/<projectId>/editMedia with body: {\"filename\": \"old-logo.png\", \"newFilename\": \"company-logo\", \"description\": \"Main company logo\", \"alt\": \"Company logo\"}"
                                                     }
                                                 ]
                                             }
@@ -3395,7 +3395,7 @@
                                                 "tag": "code",
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Asset updated: filename, description, alt\",\n  \"data\": {\n    \"category\": \"images\",\n    \"filename\": \"company-logo.png\",\n    \"path\": \"/assets/images/company-logo.png\",\n    \"updated_fields\": [\n      \"filename\",\n      \"description\",\n      \"alt\"\n    ],\n    \"oldFilename\": \"old-logo.png\",\n    \"metadata\": {\n      \"uploaded\": \"2025-12-03T10:30:15+00:00\",\n      \"mime_type\": \"image/png\",\n      \"size\": 45678,\n      \"width\": 400,\n      \"height\": 120,\n      \"dimensions\": \"400x120\",\n      \"description\": \"Main company logo\",\n      \"alt\": \"Company logo\",\n      \"meta_updated\": \"2025-12-04T09:00:00+00:00\"\n    }\n  }\n}"
+                                                        "textKey": "__RAW__{\n  \"status\": 200,\n  \"code\": \"operation.success\",\n  \"message\": \"Media file updated: filename, description, alt\",\n  \"data\": {\n    \"category\": \"images\",\n    \"filename\": \"company-logo.png\",\n    \"path\": \"/assets/images/company-logo.png\",\n    \"updated_fields\": [\n      \"filename\",\n      \"description\",\n      \"alt\"\n    ],\n    \"oldFilename\": \"old-logo.png\",\n    \"metadata\": {\n      \"uploaded\": \"2025-12-03T10:30:15+00:00\",\n      \"mime_type\": \"image/png\",\n      \"size\": 45678,\n      \"width\": 400,\n      \"height\": 120,\n      \"dimensions\": \"400x120\",\n      \"description\": \"Main company logo\",\n      \"alt\": \"Company logo\",\n      \"meta_updated\": \"2025-12-04T09:00:00+00:00\"\n    }\n  }\n}"
                                                     }
                                                 ]
                                             }
@@ -3566,7 +3566,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__404.asset.not_found"
+                                                                "textKey": "__RAW__404.media.not_found"
                                                             }
                                                         ]
                                                     }
@@ -3579,7 +3579,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__Asset file not found"
+                                                        "textKey": "__RAW__Media file not found"
                                                     }
                                                 ]
                                             },
@@ -3590,7 +3590,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__409.asset.already_exists"
+                                                                "textKey": "__RAW__409.media.already_exists"
                                                             }
                                                         ]
                                                     }
@@ -3638,7 +3638,7 @@
                                                         "tag": "code",
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__500.asset.rename_failed"
+                                                                "textKey": "__RAW__500.media.rename_failed"
                                                             }
                                                         ]
                                                     }
@@ -3675,7 +3675,7 @@
                                                 },
                                                 "children": [
                                                     {
-                                                        "textKey": "__RAW__The asset list could not be saved, or the image renamed is the favicon and the project's favicon setting could not follow it: the edit is taken back whole and the file keeps its name. data: filename and category. When the rename itself cannot be taken back, the message says so and data.filename is the new name."
+                                                        "textKey": "__RAW__The media list could not be saved, or the image renamed is the favicon and the project's favicon setting could not follow it: the edit is taken back whole and the file keeps its name. data: filename and category. When the rename itself cannot be taken back, the message says so and data.filename is the new name."
                                                     }
                                                 ]
                                             },
@@ -3721,7 +3721,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Category is auto-detected from file extension. At least one of newFilename, description, alt, or starred must be provided. If newFilename omits the extension, the original extension is auto-appended. If an extension is provided, it must match the original. Metadata is preserved when renaming. Send empty string for description/alt to remove that field. Starred assets are included in AI workflow prompts when the user enables the option. Renaming the favicon image moves the favicon setting with it; an edit whose asset list or favicon setting cannot be saved changes nothing (500 server.file_write_failed)."
+                                                "textKey": "__RAW__Category is auto-detected from file extension. At least one of newFilename, description, alt, or starred must be provided. If newFilename omits the extension, the original extension is auto-appended. If an extension is provided, it must match the original. Metadata is preserved when renaming. Send empty string for description/alt to remove that field. Starred media files are included in AI workflow prompts when the user enables the option. Renaming the favicon image moves the favicon setting with it; an edit whose media list or favicon setting cannot be saved changes nothing (500 server.file_write_failed)."
                                             }
                                         ]
                                     }

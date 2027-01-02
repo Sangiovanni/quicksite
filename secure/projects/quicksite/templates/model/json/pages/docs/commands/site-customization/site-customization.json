@@ -205,7 +205,7 @@
                                                         },
                                                         "children": [
                                                             {
-                                                                "textKey": "__RAW__Filename of an existing asset in assets/images. Pass null to clear the favicon and fall back to the site default."
+                                                                "textKey": "__RAW__Filename of an existing media file in assets/images. Pass null to clear the favicon and fall back to the site default."
                                                             }
                                                         ]
                                                     },
@@ -527,7 +527,7 @@
                                         },
                                         "children": [
                                             {
-                                                "textKey": "__RAW__Stores a POINTER, not a copy: the chosen asset stays where it is and no favicon.png or favicon_backup_* file is written. The value is written with var_export and the filename is validated before the write, so it lands in config.php as data. Selecting a different asset REPLACES the pointer (exactly one favicon per site). Renaming the chosen asset follows the pointer; deleting it clears the pointer. Because a build copies config.php verbatim, the choice travels into a built site. File validity is uploadAsset's job and is not re-checked here."
+                                                "textKey": "__RAW__Stores a POINTER, not a copy: the chosen file stays where it is and no favicon.png or favicon_backup_* file is written. The value is written with var_export and the filename is validated before the write, so it lands in config.php as data. Selecting a different file REPLACES the pointer (exactly one favicon per site). Renaming the chosen file follows the pointer; deleting it clears the pointer. Because a build copies config.php verbatim, the choice travels into a built site. File validity is uploadMedia's job and is not re-checked here."
                                             }
                                         ]
                                     }
