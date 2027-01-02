@@ -121,6 +121,7 @@ function downloadUrlToTemp(string $url, int $maxSize, string $tmpFile): array
             curl_setopt($ch, CURLOPT_RESOLVE, $ssrf['resolve']); // pin the checked IP
         }
 
+        qs_project_door_leave(); // projectRestore.php: a restore never waits for another server
         curl_exec($ch);
         $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlErrno    = curl_errno($ch);

@@ -322,11 +322,11 @@ $qsLogCommand = function ($status, $responseCode) use ($command, $callerId, $cal
         $callerAgent
     );
 };
-// The project a command holds is let go first: whoever waits for it does not wait for
-// this entry, nor for a caller that reads its answer slowly (projectLock.php).
+// What a command holds of its project is let go first: whoever waits for it does not wait
+// for this entry, nor for a caller that reads its answer slowly (projectLock.php).
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
 ApiResponse::setBeforeSendCallback(static function ($status, $responseCode) use ($qsLogCommand): void {
-    qs_project_unlock();
+    qs_project_locks_end();
     $qsLogCommand($status, $responseCode);
 });
 register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogCommand, $callerAgent): void {
@@ -342,7 +342,7 @@ register_shutdown_function(static function () use (&$qsCommandLogged, $qsLogComm
     // One that died for an agent has its answer by now (errorHygiene.php), and is written
     // as any refusal of an agent's is, by the code of that answer.
     if ($callerAgent !== null) {
-        qs_project_unlock();
+        qs_project_locks_end();
         $qsLogCommand($status, 'server.internal_error');
     }
 });
@@ -381,9 +381,14 @@ if ($commandScope === 'project') {
     // A command that changes the project holds it from here to its answer, so that two
     // sent at the same moment are both kept: the second waits (projectLock.php). Before
     // the settings and the routes are read, as every other file of the project is, or
-    // the command would write back what they were before the one it waited for.
+    // the command would write back what they were before the one it waited for. Before
+    // it, a command that copies the project and one that restores it take the lock that
+    // keeps the two apart.
+    qs_project_copies_lock_or_answer($requestedProject, $command);
     if (qs_command_holds_project($command)) {
         qs_project_lock_or_answer($requestedProject, $command);
+    }
+    if (qs_project_lock_held() !== null || qs_project_copies_held() !== null) {
         require_once SECURE_FOLDER_PATH . '/src/functions/opcacheHygiene.php';
         qs_opcache_invalidate(SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/config.php');
         qs_opcache_invalidate(SECURE_FOLDER_PATH . '/projects/' . $requestedProject . '/routes.php');

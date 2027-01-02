@@ -101,6 +101,8 @@ function qs_temp_archive_send(string $path, string $filename): bool {
     // As every answer of the API: no browser and no proxy keeps an archive, which can hold keys.
     header('Cache-Control: no-store');
     header('Expires: 0');
+    require_once __DIR__ . '/projectRestore.php';
+    qs_project_door_leave(); // the archive is made: a restore never waits for who receives it
     fpassthru($handle);
     fclose($handle);
     @unlink($path);

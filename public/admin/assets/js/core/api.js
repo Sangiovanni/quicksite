@@ -1196,15 +1196,24 @@ window.QuickSiteAPI = (function() {
     }
 
     /**
-     * The two refusals any command may give, said in the panel's language (the
+     * The refusals any command may give, said in the panel's language (the
      * server's sentence is English), so a caller that shows `data.message` shows
-     * this: another change to the project was still being saved, and the write
+     * this: what the project was still busy with, a restore of it cut short
+     * and not mended yet, and the write
      * rate's, which window is used up and when it frees, from every 429 that
      * names a window.
      */
     function localizeRefusal(result, status) {
         if (status === 409 && result && result.code === 'project.being_changed') {
-            result.message = QSPanelWords.t('common.request.projectBeingChanged');
+            const busy = result.data && result.data.busy_with;
+            result.message = busy === 'restore' ? QSPanelWords.t('common.request.projectBeingRestored')
+                : busy === 'copy' ? QSPanelWords.t('common.request.projectBeingCopied')
+                    : busy === 'read' ? QSPanelWords.t('common.request.projectBeingRead')
+                        : QSPanelWords.t('common.request.projectBeingChanged');
+            return;
+        }
+        if (status === 503 && result && result.code === 'project.restore_unfinished') {
+            result.message = QSPanelWords.t('common.request.projectRestoreUnfinished');
             return;
         }
         if (status !== 429 || !result || result.code !== 'quota.rate_limited' || !result.data || !result.data.window) {

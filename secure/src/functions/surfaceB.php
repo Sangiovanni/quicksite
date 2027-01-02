@@ -36,6 +36,7 @@
 
 require_once __DIR__ . '/projectPublicArtifacts.php'; // QS_RESERVED_BASE + regen helpers
 require_once __DIR__ . '/projectContext.php';         // qs_request_origin — pre-init-safe
+require_once __DIR__ . '/projectRestore.php';         // qs_project_door_leave
 require_once __DIR__ . '/PathManagement.php';         // is_valid_project_name — pre-init-safe (functions only)
 require_once __DIR__ . '/previewHosts.php';           // which host this is, and who may show its answers in a frame
 
@@ -821,6 +822,8 @@ function qs_sb_send_file(string $file, bool $policyOnEveryKind = false): void {
     if ($held === null) {
         qs_sb_deny(404, 'Not found');
     }
+    // Open or read whole, it is this request's whatever takes its place: a restore never waits for somebody who receives it slowly.
+    qs_project_door_leave();
     ['handle' => $handle, 'text' => $text, 'size' => $size, 'mtime' => $mtime] = $held;
     $etag  = qs_sb_etag($text, $size, $mtime);
     $isHead = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'HEAD';

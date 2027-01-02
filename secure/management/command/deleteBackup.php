@@ -79,6 +79,8 @@ function __command_deleteBackup(array $params = [], array $urlParams = []): ApiR
     // Get backup size before deletion
     $backupSize = getDirectorySize($backupPath);
 
+    // The project may have been restored from it a moment ago (projectRestore.php).
+    qs_restore_let_go($projectName, (string) $backupName);
     $removed = qs_delete_tree($backupPath)['ok'];
     // The space it took no longer counts: the project is measured again as the
     // request ends, for the overview and the storage question.

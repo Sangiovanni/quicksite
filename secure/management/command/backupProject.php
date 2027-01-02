@@ -23,6 +23,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree, getDirectorySize, qs_tree_measure
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php'; // qs_project_backup_begin, qs_project_lock, qs_restore_rename
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
@@ -99,42 +100,39 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // Generate backup name with timestamp
     $timestamp = date('Y-m-d_H-i-s');
     $backupName = $timestamp;
-    $backupPath = $backupsDir . '/' . $backupName;
-
-    // Check if backup already exists (unlikely but possible if called multiple times per second)
-    if (is_dir($backupPath)) {
-        $backupName .= '_' . uniqid();
-        $backupPath = $backupsDir . '/' . $backupName;
-    }
 
     // Said before the first byte: a backup cut short is measured too.
     qs_space_changed($projectName);
 
-    // Create backup directory
-    if (!mkdir($backupPath, 0755, true)) {
+    // Made aside, in the project's own folder for it, and put among the backups once it is whole: one that
+    // is stopped in the middle is in no list and in no size, restores nothing, and goes with the next
+    // backup or restore.
+    $aside = qs_project_backup_begin((string) $projectName, $backupName);
+    if ($aside === null) {
         return ApiResponse::create(500, 'backup.create_failed')
             ->withMessage('Failed to create backup directory');
     }
 
     // The project's own public/ is the live one it serves from, so style edits and
     // asset uploads land there directly and are part of what is copied.
-    $copy = qs_backup_copy($projectPath, $backupPath);
+    $copy = qs_backup_copy($projectPath, $aside);
 
     // A backup that is not whole is not kept: restoring it would replace each item
     // of the project with a partial copy. No older backup is removed for it.
     if ($copy['copied'] === [] || $copy['failed'] !== []) {
-        $removal = qs_delete_tree($backupPath);
+        $removal = qs_delete_tree($aside);
+        @rmdir(dirname($aside));
         $closing = 'Nothing was kept and no older backup was removed. The project itself is untouched; '
             . 'fix the cause (most often a file held open by another process, or a permission the web '
             . 'server does not have) and back it up again.'
-            . ($removal['ok'] ? '' : " The incomplete copy could not be fully removed: delete backup $backupName before restoring anything.");
+            . ($removal['ok'] ? '' : ' The incomplete copy could not be fully removed: it is in no list of backups, and the next one removes it.');
         $data = [
             'project' => $projectName,
             'failed_items' => $copy['failed'],
             'errors' => $copy['errors'],
             'project_intact' => true,
             'backup_kept' => false,
-            'leftover' => $removal['ok'] ? null : $backupName,
+            'leftover' => $removal['ok'] ? null : QS_BACKUP_FOLDER . '/' . basename($aside),
         ];
         if ($copy['copied'] === []) {
             return ApiResponse::create(500, 'backup.no_files_copied')
@@ -147,6 +145,25 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
             ->withData($data);
     }
 
+    // Its own name, by one rename. Windows refuses it while another program reads a file there, a virus scan most often:
+    // it is tried again for some seconds.
+    clearstatcache(true);
+    if (is_dir($backupsDir . '/' . $backupName)) {
+        $backupName .= '_' . uniqid();
+    }
+    $backupPath = $backupsDir . '/' . $backupName;
+    if (!qs_backup_into_list($aside, $backupsDir, $backupName, QS_BACKUP_NAME_WAIT)) {
+        qs_delete_tree($aside);
+        @rmdir(dirname($aside));
+        return ApiResponse::create(500, 'backup.create_failed')
+            ->withMessage('The backup was copied, and could not be put in the list: most often another program holds one of its files open. '
+                . 'Nothing was kept and no older backup was removed. The project itself is untouched; back it up again.');
+    }
+
+    // It is there still where it had to be copied to another disk.
+    qs_delete_tree($aside);
+    @rmdir(dirname($aside));
+
     // Calculate backup size
     $measure = qs_tree_measure($backupPath);
 
@@ -154,10 +171,9 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
     // not make this backup fail: it is whole, and the answer names the other.
     $deletedBackups = [];
     $pruneFailed = [];
-    // An older backup may be the one a restore reads: it goes while this command holds the project (projectLock.php), and
-    // stays, named in the answer, for the next backup to remove when the project can't be held or had to be waited for:
-    // a restore that failed in part tells its caller to ask for that very backup again.
-    require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
+    // No restore reads an older backup meanwhile: this command holds the copies' lock. Another backup or a deletion may be
+    // removing it: it goes while this command holds the project (projectLock.php), and stays, named in the answer, for the
+    // next backup to remove when the project can't be held or had to be waited for.
     $left = $toPrune !== [] && (qs_project_lock((string) $projectName) !== 'held' || qs_project_lock_held()['waited']);
     // One that another backup removed meanwhile is neither removed here nor left.
     clearstatcache();
@@ -166,6 +182,8 @@ function __command_backupProject(array $params = [], array $urlParams = []): Api
         [$toPrune, $pruneFailed] = [[], $toPrune];
     }
     foreach ($toPrune as $oldBackup) {
+        // The project may have been restored from it a moment ago.
+        qs_restore_let_go((string) $projectName, (string) $oldBackup);
         if (qs_delete_tree($backupsDir . '/' . $oldBackup)['ok']) {
             $deletedBackups[] = $oldBackup;
         } else {

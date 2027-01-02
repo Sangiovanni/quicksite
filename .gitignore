@@ -77,6 +77,10 @@ secure/projects/*
 
 # Ignore backups inside quicksite too (user data)
 secure/projects/quicksite/backups/
+# What a write, a restore or a backup under way keeps in it, or left there when it was stopped (user data too)
+secure/projects/quicksite/.writing/
+secure/projects/quicksite/.restore/
+secure/projects/quicksite/.backup-in-progress/
 
 # Management config - local/sensitive files (use .example templates for setup)
 # The engine reads neither auth.php nor users.php nor roles.php: the accounts,

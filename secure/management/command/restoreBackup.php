@@ -2,16 +2,18 @@
 /**
  * Restore Backup Command
  * 
- * Restores a project from a specific backup. A snapshot of the current state is
- * taken first only when asked (create_backup), and the backup is deleted once it
- * is restored whole only when asked (delete_backup).
+ * Restores a project from a specific backup, whole or not at all: the files are
+ * prepared aside, then take the place of the current ones at once, while nobody
+ * reads the project (projectRestore.php). A snapshot of the current state is taken
+ * first only when asked (create_backup), and the backup is deleted once it is
+ * restored only when asked (delete_backup).
  * 
  * @method POST
  * @route /management/restoreBackup
  * @auth required
  * @param string $backup Required - backup name (timestamp folder)
  * @param bool $create_backup Optional - snapshot the current state first (default false)
- * @param bool $delete_backup Optional - delete the backup once it is restored whole (default false)
+ * @param bool $delete_backup Optional - delete the backup once it is restored (default false)
  * @param string $name Optional echo of the project id in the URL
  * @return ApiResponse Restore result info
  */
@@ -22,10 +24,12 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectContainment.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/nodeParamPolicy.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/FileSystem.php'; // qs_delete_tree, getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectBackup.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectRestore.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php'; // qs_project_unlock, qs_project_is_there
 require_once SECURE_FOLDER_PATH . '/src/functions/quota.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_changed
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
-require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_config_write
+require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 
 /**
  * Command function for internal execution via CommandRunner or direct PHP call
@@ -93,7 +97,7 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     }
 
     // Two optional booleans: a snapshot of the current state first, and deleting
-    // the backup once it is restored whole.
+    // the backup once it is restored.
     $flag = static function ($value): bool {
         return is_string($value) ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : (bool) $value;
     };
@@ -106,13 +110,25 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
     // The storage question, before anything is touched: what comes back and the
     // snapshot, less what they replace and, when asked, the backup itself. A
     // restore that does not fit is refused, and the refusal names both ways out.
+    $files = $currentFiles = 0;
+    $incoming = qs_backup_measure($backupPath, $items, $files) + ($createBackup ? qs_backup_measure($projectPath, null, $currentFiles) : 0);
     if (qs_storage_kept()) {
-        $incoming = qs_backup_measure($backupPath, $items) + ($createBackup ? qs_backup_measure($projectPath) : 0);
         $freed = qs_backup_measure($projectPath, $items) + ($deleteBackup ? getDirectorySize($backupPath) : 0);
         $refusal = qs_storage_refusal($projectName, $incoming, ['kind' => 'restore', 'freed' => $freed]);
         if ($refusal !== null) {
             return $refusal;
         }
+    }
+
+    // The files to restore stand beside the current ones until they take their place:
+    // the disk has room for them, or nothing is begun. Nobody is charged for it.
+    $needed = $incoming + 4096 * ($files + $currentFiles);
+    $room = function_exists('disk_free_space') ? @disk_free_space($projectPath) : false;
+    if ($room !== false && $room < $needed) {
+        return ApiResponse::create(507, 'restore.no_room')
+            ->withMessage('The server\'s disk has no room to prepare this restore: the files are copied beside the current ones before they take their place, which needs '
+                . qs_format_size($needed) . '. Nothing was changed.')
+            ->withData(['needed' => $needed]);
     }
 
     // A restore never changes its backup, so a failed one can be run again once its
@@ -122,27 +138,62 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
 
     $preRestoreName = null;
     $preRestoreItems = [];
+    $nothing = static function (array $failed, array $errors) use (&$preRestoreName, $retry): ApiResponse {
+        return ApiResponse::create(500, 'restore.no_files_restored')
+            ->withMessage('Failed to restore backup - no files restored. The project is as it was. ' . $retry)
+            ->withData([
+                'errors' => $errors,
+                'failed_items' => $failed,
+                'project_intact' => true,
+                'backup_intact' => true,
+                'backup_deleted' => false,
+                'pre_restore_backup' => $preRestoreName
+            ]);
+    };
 
-    // The project is held (projectLock.php) from before the copy of the current state to the last item restored: a
-    // change sent meanwhile waits, then applies to the restored project.
+    // The project is held (projectLock.php) from before the copy of the current state until the restored files are in
+    // their place: a change sent meanwhile waits, then applies to the restored project. Who reads it goes on.
+
+    // Cut short by PHP's time limit, or by a caller who leaves, it would only have to be begun again.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+    ignore_user_abort(true);
 
     // Said before the first byte: a restore cut short is measured too.
     qs_space_changed($projectName);
 
+    $mine = qs_restore_begin($projectName);
+    if ($mine === null) {
+        return $nothing($items, ['Could not make a folder in the project to prepare the files']);
+    }
+    // Deleted meanwhile: what is answered for a project that isn't there, and nothing of it is made again.
+    $gone = static function () use ($projectPath): ApiResponse {
+        @rmdir($projectPath);
+        return qs_forbidden_answer('restoreBackup');
+    };
+
     if ($createBackup) {
         // The snapshot is the user's way back: a restore that cannot make it whole
-        // does not go on, and leaves nothing of it behind.
+        // does not go on, and leaves nothing of it behind. Made aside, it is a backup
+        // once it is whole, and never before.
         $preRestoreName = 'pre-restore_' . date('Y-m-d_H-i-s');
-        $preRestorePath = $backupsDir . '/' . $preRestoreName;
-
-        if (!@mkdir($preRestorePath, 0755, true)) {
-            return ApiResponse::create(500, 'backup.prerestore_failed')
-                ->withMessage('Failed to create pre-restore backup');
+        if (file_exists($backupsDir . '/' . $preRestoreName)) {
+            $preRestoreName .= '_' . uniqid();
         }
-
-        $snapshot = qs_backup_copy($projectPath, $preRestorePath);
+        $aside = $mine . '/snapshot';
+        $snapshot = @mkdir($aside, 0755) ? qs_backup_copy($projectPath, $aside) : null;
+        if ($snapshot === null || ($snapshot['failed'] === []
+            && !qs_backup_into_list($aside, $backupsDir, $preRestoreName))) {
+            qs_restore_end($mine, false);
+            return qs_project_is_there($projectName) ? ApiResponse::create(500, 'backup.prerestore_failed')
+                ->withMessage('Failed to create pre-restore backup') : $gone();
+        }
         if ($snapshot['failed'] !== []) {
-            qs_delete_tree($preRestorePath);
+            qs_restore_end($mine, false);
+            if (!qs_project_is_there($projectName)) {
+                return $gone();
+            }
             return ApiResponse::create(500, 'backup.prerestore_failed')
                 ->withMessage('The copy of the current state could not be made completely: '
                     . implode(', ', $snapshot['failed']) . ' could not be copied, so nothing was restored. '
@@ -157,96 +208,52 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
         $preRestoreItems = $snapshot['copied'];
     }
 
-    // Now restore from the selected backup. It keeps going past a failure, so that as
-    // much as possible comes back, and names every item it could not restore whole.
-    $restoredItems = [];
-    $failedItems = [];
-    $errors = [];
-    $filesCopied = 0;
-
-    // Publish the restored routes after the files they can reference have been copied.
-    $restoreOrder = array_merge(array_diff($items, ['routes.php']), array_intersect($items, ['routes.php']));
-    foreach ($restoreOrder as $item) {
-        if ($item === 'config.php' || $item === 'routes.php') {
-            $from = $backupPath . '/' . $item;
-            $to = $projectPath . '/' . $item;
-            $bytes = is_file($from) && !is_link($from) ? @file_get_contents($from) : false;
-            if (is_string($bytes) && ($item === 'config.php'
-                ? qs_config_write($to, $bytes)
-                : qs_write_php_file_atomically($to, $bytes))) {
-                $restoredItems[] = $item;
-                $filesCopied++;
-            } else {
-                $failedItems[] = $item;
-                $errors[] = "Could not restore $item";
-            }
-            continue;
-        }
-
-        // The current item goes first, as the one delete removes an entry: a link is
-        // removed and never followed, a read-only file is removed. config/ keeps what
-        // a backup never holds.
-        $whole = true;
-        $removal = qs_backup_remove_item($projectPath, $item);
-        if (!$removal['ok']) {
-            $whole = false;
-            $errors[] = "Could not remove all of the current $item before restoring it: "
-                . implode(', ', $removal['survived']);
-        }
-
-        $copy = qs_backup_copy_item($backupPath, $projectPath, $item);
-        $filesCopied += $copy['files'];
-        if (!$copy['ok']) {
-            $whole = false;
-            $errors[] = $copy['failed'] === [$item]
-                ? "Could not restore $item"
-                : "Could not restore all of $item: " . implode(', ', $copy['failed']);
-        }
-
-        if ($whole) {
-            $restoredItems[] = $item;
-        } else {
-            $failedItems[] = $item;
-        }
+    // Everything the backup brings, aside first. An item that cannot be copied whole
+    // stops it there; each one that cannot is named.
+    $ready = qs_restore_prepare($projectName, $mine, $backupPath, $items);
+    if ($ready['failed'] !== [] || $ready['files'] === 0) {
+        qs_restore_end($mine, false);
+        return qs_project_is_there($projectName) ? $nothing($ready['failed'] ?: $items, $ready['errors']) : $gone();
     }
 
-    // Keep the response in the backup's item order.
-    $restoredItems = array_values(array_intersect($items, $restoredItems));
-    $failedItems = array_values(array_intersect($items, $failedItems));
-
-    if ($restoredItems === [] && $filesCopied === 0) {
-        return ApiResponse::create(500, 'restore.no_files_restored')
-            ->withMessage('Failed to restore backup - no files restored. ' . $retry)
-            ->withData([
-                'errors' => $errors,
-                'failed_items' => $failedItems,
-                'backup_intact' => true,
-                'backup_deleted' => false,
-                'pre_restore_backup' => $preRestoreName
-            ]);
+    // Then all of it at once, or nothing.
+    $swap = qs_restore_swap($projectName, $mine);
+    if (!$swap['ok']) {
+        if ($swap['why'] === 'cut') {
+            header('Retry-After: ' . QS_DOOR_WAIT);
+            return ApiResponse::create(503, 'project.restore_unfinished')
+                ->withMessage(qs_restore_unfinished_said())
+                ->withData(['retry_after' => QS_DOOR_WAIT]);
+        }
+        // Set aside by a deletion in the middle: what the swap left is its own way back, if the project comes back.
+        if ($swap['why'] === 'gone') {
+            return qs_forbidden_answer('restoreBackup');
+        }
+        qs_restore_end($mine, false);
+        if ($swap['why'] === 'read') {
+            header('Retry-After: ' . QS_RESTORE_DOOR_WAIT);
+            return ApiResponse::create(409, 'project.being_changed')
+                ->withMessage('A page or a command was still reading this project after ' . QS_RESTORE_DOOR_WAIT
+                    . ' seconds, so nothing was restored: the project is as it was. Try again in a moment.')
+                ->withData(['retry_after' => QS_RESTORE_DOOR_WAIT, 'busy_with' => 'read', 'pre_restore_backup' => $preRestoreName]);
+        }
+        if ($swap['why'] === 'lock') {
+            return ApiResponse::create(500, 'server.lock_failed')
+                ->withMessage('The server could not hold this project for the change, so it was not made: nothing was changed.');
+        }
+        return $nothing([explode('/', (string) $swap['entry'])[0]], ['Could not replace ' . $swap['entry'] . ': another program holds it open, or PHP may not move it']);
     }
 
-    if ($failedItems !== []) {
-        return ApiResponse::create(500, 'restore.incomplete')
-            ->withMessage("Backup $backupName was only partly restored: " . implode(', ', $failedItems)
-                . ' could not be restored completely. ' . $retry)
-            ->withData([
-                'project' => $projectName,
-                'restored_backup' => $backupName,
-                'pre_restore_backup' => $preRestoreName,
-                'restored_items' => $restoredItems,
-                'failed_items' => $failedItems,
-                'pre_restore_items' => $preRestoreItems,
-                'backup_intact' => true,
-                'backup_deleted' => false,
-                'errors' => $errors
-            ]);
-    }
+    // The restored project stands: whoever waited for it goes on, while the former files
+    // are removed.
+    qs_project_unlock();
+    qs_restore_end($mine, true);
 
-    // Restored whole: the backup goes only now, when asked.
+    // The backup goes only now, when asked, and once what it gave is on the disk.
     $backupDeleted = false;
     $deleteNote = '';
     if ($deleteBackup) {
+        qs_restore_let_go($projectName, (string) $backupName);
         $backupDeleted = qs_delete_tree($backupPath)['ok'];
         $deleteNote = $backupDeleted
             ? '. The backup was deleted'
@@ -259,10 +266,10 @@ function __command_restoreBackup(array $params = [], array $urlParams = []): Api
             'project' => $projectName,
             'restored_backup' => $backupName,
             'pre_restore_backup' => $preRestoreName,
-            'restored_items' => $restoredItems,
+            'restored_items' => $items,
             'pre_restore_items' => $preRestoreItems,
             'backup_deleted' => $backupDeleted,
-            'errors' => $errors
+            'errors' => []
         ]);
 }
 

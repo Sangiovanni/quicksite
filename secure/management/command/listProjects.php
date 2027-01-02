@@ -18,6 +18,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/projectLanguage.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/utilsManagement.php'; // qs_format_size
 require_once SECURE_FOLDER_PATH . '/src/functions/spaceUsage.php'; // qs_space_kept, getDirectorySize
 require_once SECURE_FOLDER_PATH . '/src/functions/projectIdentity.php';
+require_once SECURE_FOLDER_PATH . '/src/functions/projectRestore.php'; // qs_project_through_door
 require_once SECURE_FOLDER_PATH . '/src/functions/userInterface.php';
 
 /**
@@ -69,7 +70,8 @@ function __command_listProjects(array $params = [], array $urlParams = []): ApiR
     // recognized (an in-process run with no request) has none.
     $projects = [];
     foreach (qs_caller_projects()['projects'] as $projectName) {
-        $projects[] = getProjectInfo($projectsDir . '/' . $projectName, $projectName);
+        // Each read whole: a restore of it waits, or is over (projectRestore.php).
+        $projects[] = qs_project_through_door($projectName, static fn (): array => getProjectInfo($projectsDir . '/' . $projectName, $projectName));
     }
     
     // No project is privileged, so there is no "active first" ordering

@@ -1,7 +1,7 @@
 <?php
 /**
- * What a backup holds, and how a backup or a restore copies, removes and
- * measures it. backupProject, restoreBackup (and its pre-restore copy) and
+ * What a backup holds, and how a backup or a restore copies and measures it. How a
+ * restore takes the project's place is projectRestore.php's. backupProject, restoreBackup (and its pre-restore copy) and
  * listBackups read the one list below, so a backup and a restore always agree on
  * what a project is.
  *
@@ -49,9 +49,10 @@ function qs_backup_items_in(string $root): array {
  * counted): `config/` without what it never holds.
  *
  * @param string[]|null $items Only these items (default: all of QS_BACKUP_ITEMS)
+ * @param int           $files OUT, how many files they are
  */
-function qs_backup_measure(string $root, ?array $items = null): int {
-    $bytes = 0;
+function qs_backup_measure(string $root, ?array $items = null, int &$files = 0): int {
+    $bytes = $files = 0;
     foreach ($items ?? QS_BACKUP_ITEMS as $item) {
         if (!qs_backup_item_present($root, $item)) {
             continue;
@@ -59,9 +60,12 @@ function qs_backup_measure(string $root, ?array $items = null): int {
         $path = $root . '/' . $item;
         if (!is_dir($path)) {
             $bytes += (int) @filesize($path);
+            $files++;
             continue;
         }
-        $bytes += qs_tree_measure($path)['bytes'];
+        $measure = qs_tree_measure($path);
+        $bytes += $measure['bytes'];
+        $files += $measure['files'];
         if ($item === 'config') {
             foreach (QS_BACKUP_CONFIG_KEPT as $kept) {
                 if (is_file("$path/$kept") && !is_link("$path/$kept")) {
@@ -131,42 +135,6 @@ function qs_backup_copy(string $from, string $to): array {
         $report['errors'][] = $copy['failed'] === [$item]
             ? "Could not copy $item"
             : "Could not copy all of $item: " . implode(', ', $copy['failed']);
-    }
-    return $report;
-}
-
-/**
- * Remove a project's current item before a restore brings the backup's back, by
- * the one delete's rules (a link removed and never followed, a read-only file
- * removed). `config/` keeps what a backup never holds: its other entries are
- * removed one by one, and a `config` that is a link is left alone and reported.
- *
- * @return array{ok: bool, survived: string[]} paths relative to the project
- */
-function qs_backup_remove_item(string $projectPath, string $item): array {
-    if ($item !== 'config') {
-        $removal = qs_delete_entry($projectPath, $item);
-        return ['ok' => $removal['ok'], 'survived' => $removal['survived']];
-    }
-    $config = $projectPath . '/config';
-    if (!file_exists($config) && !is_link($config)) {
-        return ['ok' => true, 'survived' => []];
-    }
-    if (!is_dir($config) || qs_delete_tree_leads_elsewhere($projectPath, 'config', $config)) {
-        return ['ok' => false, 'survived' => ['config']];
-    }
-    $report = ['ok' => true, 'survived' => []];
-    foreach (@scandir($config) ?: [] as $entry) {
-        if ($entry === '.' || $entry === '..' || in_array($entry, QS_BACKUP_CONFIG_KEPT, true)) {
-            continue;
-        }
-        $removal = qs_delete_entry($config, $entry);
-        if (!$removal['ok']) {
-            $report['ok'] = false;
-            foreach ($removal['survived'] as $rel) {
-                $report['survived'][] = 'config/' . $rel;
-            }
-        }
     }
     return $report;
 }

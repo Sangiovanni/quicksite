@@ -286,6 +286,7 @@ function __command_testApiEndpoint(#[\SensitiveParameter] array $params = [], ar
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($testData));
         }
         
+        qs_project_door_leave(); // projectRestore.php: a restore never waits for another server
         $response = curl_exec($ch);
         $endTime = microtime(true);
         $duration = round(($endTime - $startTime) * 1000); // ms

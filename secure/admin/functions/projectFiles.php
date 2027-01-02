@@ -93,6 +93,7 @@ function qs_panel_file_find(string $id, string $subpath): ?string
     if (str_ends_with($subpath, QS_PANEL_FILE_END)) {
         $subpath = substr($subpath, 0, -strlen(QS_PANEL_FILE_END));
     }
+    qs_project_door($id);
     $file = qs_surface_b_resolve_static(SECURE_FOLDER_PATH . '/projects/' . $id . '/public', $subpath)['file'] ?? null;
     if ($file === null || !in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), QS_PANEL_FILE_KINDS, true)) {
         return null;

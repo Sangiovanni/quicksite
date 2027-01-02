@@ -16,6 +16,9 @@
  * Every define is `if (!defined())`-guarded, so the FIRST caller wins and a
  * second call is a no-op — a request loads exactly one project context.
  *
+ * It goes through the project's door first (projectRestore.php): from here on no
+ * restore changes the project under the request, and one cut short was mended.
+ *
  * @param string $projectName  Project folder name under secure/projects/.
  *                             MUST already be validated by the caller when it
  *                             comes from request input (this function only
@@ -34,6 +37,11 @@
  */
 function qs_load_project_context(string $projectName, bool $strict = true, ?callable $onMissing = null): void
 {
+    if ($projectName !== '') {
+        require_once __DIR__ . '/projectRestore.php';
+        qs_project_door($projectName);
+    }
+
     if (!defined('PROJECT_PATH')) {
         define('PROJECT_PATH', SECURE_FOLDER_PATH . DIRECTORY_SEPARATOR . 'projects' . DIRECTORY_SEPARATOR . $projectName);
         define('PROJECT_NAME', $projectName);

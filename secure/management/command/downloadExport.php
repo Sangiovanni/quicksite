@@ -123,6 +123,7 @@ function __command_downloadExport(array $params = [], array $urlParams = []): Ap
     header('Cache-Control: no-store');
     header('Expires: 0');
     
+    qs_project_door_leave(); // projectRestore.php: a restore never waits for who receives it
     fpassthru($archive);
     exit;
 }

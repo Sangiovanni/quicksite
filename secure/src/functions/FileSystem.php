@@ -341,8 +341,8 @@ function qs_delete_entry(string $dir, string $item): array {
     return $report;
 }
 
-/** What a copy of a project and its size leave out: the folder of what is being written in it (jsonIo.php), and the locks and temporary files earlier versions left at its top. */
-const QS_PROJECT_WRITE_SIDECARS = ['.writing', 'config.php.lock', 'config.php.tmp', 'routes.php.lock', 'routes.php.tmp'];
+/** What a copy of a project and its size leave out: the folder of what is being written in it (jsonIo.php), that of a restore (projectRestore.php), that of the backups being made (projectLock.php), and the locks and temporary files earlier versions left at its top. */
+const QS_PROJECT_WRITE_SIDECARS = ['.writing', '.restore', '.backup-in-progress', 'config.php.lock', 'config.php.tmp', 'routes.php.lock', 'routes.php.tmp'];
 
 /**
  * Total size of the files under a directory, excluding any names in $skipTop at its root.

@@ -328,7 +328,11 @@ function __command_exportProject(array $params = [], array $urlParams = []): Api
     }
     
     // Default: stream the archive to the browser and remove it (no file saved). The send ends
-    // the request; the armed removal covers a stream the client cuts.
+    // the request; the armed removal covers a stream the client cuts. The archive holds all it
+    // needs of the project, which is let go first: somebody who receives it slowly keeps no restore waiting.
+    if (function_exists('qs_project_locks_end')) {
+        qs_project_locks_end();
+    }
     if (!qs_temp_archive_send($zipPath, $zipFileName)) {
         return ApiResponse::create(500, 'server.file_read_failed')
             ->withMessage('Failed to read the export archive');

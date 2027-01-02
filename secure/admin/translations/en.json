@@ -100,7 +100,11 @@
             "addressRefused": "Nothing was sent: a value that goes into the command's address cannot be “.” or “..”, nor hold one of them between slashes.",
             "network": "Network error",
             "notAccount": "The server's answer could not be read, so whether this was done is not known. Reload the page and check before you try again.",
-            "projectBeingChanged": "Another change to this project was still being saved, so yours was not made. Try again in a moment."
+            "projectBeingChanged": "Another change to this project was still being saved, so yours was not made. Try again in a moment.",
+            "projectBeingRestored": "This project was being restored from a backup, so nothing was done. Try again in a moment.",
+            "projectBeingCopied": "A backup, a clone, an export or a build of this project was still being made, so nothing was restored. Try again in a moment.",
+            "projectBeingRead": "This project was still being read, so nothing was restored. Try again in a moment.",
+            "projectRestoreUnfinished": "A restore of this project was cut short, and its files are not all back in place yet. Nothing is lost: it is tried again each time somebody opens the project. Try again in a moment."
         },
         "adminUnavailable": "QuickSiteAdmin not available"
     },
@@ -768,7 +772,8 @@
             "restoreBtn": "Restore",
             "restore_success": "Backup restored successfully",
             "restore_failed": "Failed to restore backup",
-            "restore_incomplete": "The backup was only partly restored: {items} could not be restored completely. The backup itself is untouched; fix the cause (most often a file held open by another process, or a permission the web server does not have) and restore it again.",
+            "restore_nothing": "Nothing was restored: {items} could not be put in place. The project is as it was, and the backup is untouched; fix the cause (most often a file held open by another process, or a permission the web server does not have) and restore it again.",
+            "restore_no_room": "The server's disk has no room for this restore: its files are first prepared beside the current ones, which needs {size}. Nothing was changed.",
             "restoreFrom": "Restore from backup",
             "restoreWarningTitle": "Warning",
             "restoreWarningWithBackup": "A backup of your current project will be created before restoring.",

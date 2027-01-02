@@ -1603,23 +1603,23 @@
                     reloadWithMessage(QSPanelWords.t('dashboard.projects.restore_success'));
                     return true;
                 }
-                if (result.data?.code === 'restore.incomplete') {
-                    // Part of the backup came back, so the project has changed: the page
-                    // reloads to show it as it now is, with a message that stays until
-                    // it is closed and names what the restore could not bring back.
-                    closeAllModals();
-                    reloadWithMessage(
-                        QSPanelWords.t('dashboard.projects.restore_incomplete', { items: QSPanelWords.list(result.data.data?.failed_items || []) }),
-                        'error',
-                        0
-                    );
-                    return true;
-                }
-                // A quota refusal names the way out (free space, or delete this backup
-                // once it is restored): it stays in the question.
-                return { ok: false, message: result.data?.message || QSPanelWords.t('dashboard.projects.restore_failed') };
+                // A restore brings all of its backup back or nothing, so the project is as it
+                // was: the refusal stays in the question, where a quota's names the way out
+                // (free space, or delete this backup once it is restored).
+                return { ok: false, message: _restoreRefusalText(result.data) };
             }
         });
+    }
+
+    /** Why nothing was restored, in the panel's language where the panel has the words, else in the server's. */
+    function _restoreRefusalText(answer) {
+        if (answer?.code === 'restore.no_files_restored') {
+            return QSPanelWords.t('dashboard.projects.restore_nothing', { items: QSPanelWords.list(answer.data?.failed_items || []) });
+        }
+        if (answer?.code === 'restore.no_room') {
+            return QSPanelWords.t('dashboard.projects.restore_no_room', { size: QuickSiteUtils.formatSize(Number(answer.data?.needed) || 0) });
+        }
+        return answer?.message || QSPanelWords.t('dashboard.projects.restore_failed');
     }
 
     function updateRestoreWarning(body) {
