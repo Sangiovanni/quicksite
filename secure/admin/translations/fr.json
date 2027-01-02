@@ -3212,7 +3212,7 @@
         "workflowsOptions": "Options",
         "workflowsOptionsHidden": "Masqués\u00a0: {n}",
         "workflowsOptionsHideAll": "Vos options masquent tous les workflows.",
-        "workflowsShowAll": "Tout afficher",
+        "workflowsTurnOff": "Désactiver\u00a0: {list}",
         "workflowsUnrunnable": "Votre rôle ne peut pas exécuter ce workflow",
         "workflowsTemplatePreview": "Aperçu",
         "workflowsTemplatePreviewOf": "Aperçu de {name}",
@@ -4664,8 +4664,8 @@
             "other": "La réponse s'est interrompue après {count} caractères\u00a0: {error}"
         },
         "workflowsAssembledReady": {
-            "one": "{count} commande prête, assemblée à partir de {parts} réponses\u00a0: elle ne s'exécute que lorsque vous cliquez sur Exécuter.",
-            "other": "{count} commandes prêtes, assemblées à partir de {parts} réponses\u00a0: elles ne s'exécutent que lorsque vous cliquez sur Exécuter."
+            "one": "{count} commande prête, assemblée à partir de {parts} réponses\u00a0: elle ne s'exécute que lorsque vous confirmez.",
+            "other": "{count} commandes prêtes, assemblées à partir de {parts} réponses\u00a0: elles ne s'exécutent que lorsque vous confirmez."
         },
         "workflowsConnectionNoModel": "Aucun modèle configuré sur la connexion active.",
         "workflowsKeptSecretField": "{command}, {name}",
@@ -4680,6 +4680,10 @@
             "one": "{count} étape gardée d'une exécution arrêtée ({label}, prévue à {time})",
             "other": "{count} étapes gardées d'une exécution arrêtée ({label}, prévue à {time})"
         },
+        "workflowsLeftOutCycle": "Workflows écartés de cette exécution, car ils se relanceraient eux-mêmes\u00a0: {list}",
+        "workflowsLeftOutMissing": "Workflows écartés de cette exécution, car aucun de ce nom n'a pu être lu\u00a0: {list}",
+        "workflowsLeftOutTooDeep": "Workflows écartés de cette exécution, car ils sont imbriqués trop profondément\u00a0: {list}",
+        "workflowsListUnread": "Cette liste n'a pas pu être lue. {reading} ({asked})\u00a0: {message}",
         "workflowsNoSuchPhase": "Phase introuvable",
         "workflowsRateKeptRest": {
             "one": "{count} autre étape est gardée\u00a0; exécutez-la depuis ici quand le quota sera rétabli.",
@@ -6460,6 +6464,10 @@
             "keyNotString": "Le paramètre key doit être une chaîne de caractères",
             "workflowNotFound": "Workflow introuvable",
             "planChanged": "Le plan de l'exécution a changé",
+            "readingRefused": {
+                "one": "«\u00a0{name}\u00a0» ne peut pas s'exécuter\u00a0: une lecture dont il a besoin a été refusée. {list}",
+                "other": "«\u00a0{name}\u00a0» ne peut pas s'exécuter\u00a0: des lectures dont il a besoin ont été refusées. {list}"
+            },
             "noSuchPhase": "Phase inexistante",
             "invalidSpec": "Spec invalide",
             "workflowUnresolved": "Le workflow n'a pas pu être résolu",

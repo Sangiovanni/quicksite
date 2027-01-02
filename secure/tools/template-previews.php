@@ -62,7 +62,8 @@
  * read by the same rule once the run is built (a command that wrote a block after the width
  * blocks shows there, never in the template's file): one that breaks it gets no preview
  * either, its old preview kept as it was. A query that names no width is not this rule's
- * (see docs/WORKFLOW_SYSTEM.md, Site templates).
+ * (see docs/WORKFLOW_SYSTEM.md, Site templates). Nor is a template built whose run is refused, or
+ * leaves a workflow out: its preview would show a site that no run makes.
  *
  * WHEN A PREVIEW IS STALE. Each preview records the hash of the template it was built
  * from and a fingerprint of the engine's files that built it (the engine's source folder,
@@ -717,12 +718,13 @@ PHP);
             // The run, as the panel's runner sends it: the plan, then each phase resolved when it is reached, each step in order.
             [$st, $json] = qs_tp_http($panelPort, 'POST', "/admin/api/p/$pid/workflow-generate-steps", ['workflowId' => QS_TP_WORKFLOW, 'params' => $params], $token);
             $phases = $json['data']['phases'] ?? null;
-            if ($st !== 200 || !is_array($phases) || $phases === []) throw new RuntimeException("$id: its run could not be planned ($st)");
+            if ($st !== 200 || !is_array($phases) || $phases === []) throw new RuntimeException("$id: its run could not be planned ($st): " . ($json['error'] ?? ''));
+            if (($json['data']['leftOut'] ?? []) !== []) throw new RuntimeException("$id: its run leaves workflows out: " . json_encode($json['data']['leftOut'], JSON_UNESCAPED_SLASHES));
             $steps = 0;
             foreach ($phases as $i => $entry) {
                 if (!empty($entry['ai'])) throw new RuntimeException("$id: its run asks a model, which this tool never answers");
                 [$st, $json] = qs_tp_http($panelPort, 'POST', "/admin/api/p/$pid/workflow-generate-steps", ['workflowId' => QS_TP_WORKFLOW, 'params' => $params, 'phase' => $i], $token);
-                if ($st !== 200) throw new RuntimeException("$id: a phase of its run could not be resolved ($st)");
+                if ($st !== 200) throw new RuntimeException("$id: a phase of its run could not be resolved ($st): " . ($json['error'] ?? ''));
                 foreach (($json['data']['phase']['steps'] ?? []) as $step) {
                     $method = strtoupper((string) ($step['method'] ?? 'POST'));
                     $stepParams = is_array($step['params'] ?? null) ? $step['params'] : [];

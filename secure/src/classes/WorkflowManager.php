@@ -6,7 +6,7 @@
  * - Loading workflow JSON files from the core/ directory, and the site templates of templates/
  *   that a workflow may take its steps from
  * - Validating workflows against the JSON schema
- * - Fetching data requirements via CommandRunner
+ * - Fetching data requirements via CommandRunner; a run that needs one which is refused is not planned
  * - Rendering prompt templates with variable substitution
  * - Generating steps from forEach definitions
  * - The phases a run goes through (its pre-workflows, itself, its post-workflows), each
@@ -25,6 +25,19 @@ require_once SECURE_FOLDER_PATH . '/src/functions/apiRegistry.php';
 require_once SECURE_FOLDER_PATH . '/src/functions/workflowParameters.php';
 
 final class TemplateHelpBindingException extends DomainException {}
+
+/**
+ * A reading that a plan, a phase or a prompt needs was refused: nothing is made of it. Its message is the sentence the
+ * panel shows; $readings are the refusals, each what its command says to the person who asked and no more.
+ */
+final class WorkflowReadingRefusedException extends DomainException
+{
+    /** @param list<array{reading:string, command:string, asked:string, status:int, code:string, message:string}> $readings */
+    public function __construct(string $message, public readonly array $readings)
+    {
+        parent::__construct($message, 409);
+    }
+}
 
 class WorkflowManager {
     
@@ -484,6 +497,8 @@ class WorkflowManager {
      * `{{path}}` placeholder fall through `resolveStepParamValue`'s
      * inline-substitution path — useful for `default: "Hello {{param.name}}"`.
      *
+     * A reading that was refused gives a default nothing: the field is then empty, and the run is refused (requireReadings()).
+     *
      * Mutates the workflow in place. Idempotent (safe to call twice).
      *
      * @param array $workflow The workflow (modified in place)
@@ -494,7 +509,7 @@ class WorkflowManager {
         if (empty($workflow['parameters']) || !is_array($workflow['parameters'])) return;
         $context = [
             'param'  => $userParams,
-            'data'   => $data,
+            'data'   => array_filter($data, static fn($read): bool => !is_array($read) || !isset($read['_error'])),
             'config' => defined('CONFIG') ? CONFIG : []
         ];
         foreach ($workflow['parameters'] as &$param) {
@@ -568,7 +583,10 @@ class WorkflowManager {
      * Each is read by a command, and only by one the request's caller may run in the
      * project the request is bound to: the user interface is asked once about all of
      * them, always. With nobody recognized (a tool on the command line), none is read. A
-     * requirement whose command is refused answers the refusal in its place.
+     * requirement whose command is refused answers the refusal in its place (`_error`, refusedReading()):
+     * the form opens all the same, and whatever plans with this data asks requireReadings() first. One that says
+     * "mayBeMissing" reads as nothing when its command answers 404, that what it asks for is not there, and for no
+     * other refusal.
      *
      * @param array $workflow The workflow definition
      * @param array $userParams User-provided parameters (for condition evaluation)
@@ -603,47 +621,121 @@ class WorkflowManager {
             
             $command = $req['command'];
             $params = $req['params'] ?? [];
-            $urlParams = $req['urlParams'] ?? [];
+            $urlParams = $this->readingUrlParams($req, $userParams);
             $extract = $req['extract'] ?? null;
             
             if (!in_array($command, $allowed, true)) {
-                $data[$id] = [
-                    '_error' => true,
-                    '_message' => "Permission denied for command: {$command}",
-                    '_command' => $command
-                ];
+                $data[$id] = $this->refusedReading($command, $urlParams, qs_forbidden_answer($command));
                 continue;
             }
 
-            // Replace placeholders in urlParams with actual user param values
-            $urlParams = array_map(function($param) use ($userParams) {
-                if (preg_match('/^\{\{(\w+)\}\}$/', $param, $matches)) {
-                    return $userParams[$matches[1]] ?? $param;
-                }
-                return $param;
-            }, $urlParams);
-            
-            try {
-                if ($extract) {
-                    $data[$id] = CommandRunner::extractData($command, $params, $urlParams, $extract);
-                } else {
-                    $response = CommandRunner::execute($command, $params, $urlParams);
-                    $data[$id] = $response->getData();
-                }
-                if ($command === 'help') {
-                    $data[$id] = $this->withoutExpectedAnswers($data[$id]);
-                }
-            } catch (Exception $e) {
-                // Store error info for debugging
-                $data[$id] = [
-                    '_error' => true,
-                    '_message' => $e->getMessage(),
-                    '_command' => $command
-                ];
+            $response = CommandRunner::execute($command, $params, $urlParams);
+            if ($response->getStatus() >= 400) {
+                $refused = $this->refusedReading($command, $urlParams, $response);
+                // A command that is itself not there says 404 too, and says nothing of what it was to read.
+                $missing = $refused['_status'] === 404 && $refused['_code'] !== 'command.not_found';
+                $data[$id] = $missing && ($req['mayBeMissing'] ?? false) === true ? null : $refused;
+                continue;
+            }
+            $data[$id] = $extract ? $this->walkPath($response->toArray(), explode('.', $extract)) : $response->getData();
+            if ($command === 'help') {
+                $data[$id] = $this->withoutExpectedAnswers($data[$id]);
             }
         }
         
         return $data;
+    }
+
+    /** What a data requirement asks its command in its address, a {{name}} filled with the run's parameter. */
+    private function readingUrlParams(array $req, array $userParams): array {
+        return array_map(function($param) use ($userParams) {
+            if (preg_match('/^\{\{(\w+)\}\}$/', $param, $matches)) {
+                return $userParams[$matches[1]] ?? $param;
+            }
+            return $param;
+        }, $req['urlParams'] ?? []);
+    }
+
+    /**
+     * What stands in the place of a reading whose command refused it: what was asked, as the command's address writes it
+     * (`_asked`: getStructure/component/lang-switch), and the command's own answer, nothing more.
+     */
+    private function refusedReading(string $command, array $urlParams, ApiResponse $response): array {
+        $said = $response->toArray();
+        return [
+            '_error' => true,
+            '_message' => (string) ($said['message'] ?? ''),
+            '_command' => $command,
+            '_asked' => implode('/', [$command, ...array_filter($urlParams, 'is_scalar')]),
+            '_status' => $response->getStatus(),
+            '_code' => (string) ($said['code'] ?? ''),
+        ];
+    }
+
+    /**
+     * Refuse to go on when one of these readings was refused: a plan made of it would take what could not be read for
+     * what is not there. Everything that makes something of a workflow's data asks this first.
+     *
+     * @param array $data What fetchDataRequirements() answered
+     * @param array|null $only The readings that count, by id; null for each of them
+     * @throws WorkflowReadingRefusedException
+     */
+    private function requireReadings(array $workflow, array $data, ?array $only = null): void {
+        $refused = [];
+        foreach ($workflow['dataRequirements'] ?? [] as $req) {
+            $id = $req['id'] ?? null;
+            $read = is_string($id) ? ($data[$id] ?? null) : null;
+            if (!is_array($read) || !isset($read['_error']) || ($only !== null && !in_array($id, $only, true))) continue;
+            $refused[$id] = [
+                'reading' => $id,
+                'command' => (string) ($read['_command'] ?? ''),
+                'asked' => (string) ($read['_asked'] ?? ''),
+                'status' => (int) ($read['_status'] ?? 0),
+                'code' => (string) ($read['_code'] ?? ''),
+                'message' => (string) ($read['_message'] ?? ''),
+            ];
+        }
+        if ($refused === []) return;
+        // Each by its id in the workflow's file and what it asked; those that asked one thing and were told one thing together.
+        $said = [];
+        foreach ($refused as $r) $said["({$r['asked']}): {$r['message']}"][] = $r['reading'];
+        $list = implode(' · ', array_map(static fn(string $told, array $ids): string => implode(', ', $ids) . ' ' . $told, array_keys($said), $said));
+        require_once SECURE_FOLDER_PATH . '/admin/functions/AdminTranslation.php';
+        throw new WorkflowReadingRefusedException(
+            __adminCount('answers.api.readingRefused', count($refused), ['name' => $this->workflowTitle($workflow), 'list' => $list]),
+            array_values($refused)
+        );
+    }
+
+    /** The readings a workflow's form is made of: the lists its fields offer, and the data their first values are read from. */
+    private function formReadings(array $workflow): array {
+        $ids = [];
+        foreach ($workflow['parameters'] ?? [] as $param) {
+            $from = $param['optionsFrom'] ?? null;
+            array_push($ids, ...(is_array($from) ? [$from['data'] ?? null, $from['also'] ?? null] : [$from]));
+            if (is_string($param['default'] ?? null)) {
+                preg_match_all('/\{\{\s*(?:data\.)?(\w+)/', $param['default'], $m);
+                array_push($ids, ...$m[1]);
+            }
+        }
+        return array_values(array_unique(array_filter($ids, 'is_string')));
+    }
+
+    /**
+     * The readings an AI phase will need whose command this person may not run: known before the run starts, whatever
+     * the phases before it change. Its other readings are asked for when the run reaches it, with its prompt.
+     */
+    private function requireRights(array $workflow, array $params): void {
+        $needed = array_values(array_filter($workflow['dataRequirements'] ?? [], fn(array $req): bool =>
+            !isset($req['condition']) || $this->evaluateDataCondition($req['condition'], $params)));
+        $commands = array_column($needed, 'command');
+        $denied = array_diff($commands, qs_caller_allowed($commands, defined('PROJECT_NAME') ? (string) PROJECT_NAME : null));
+        $data = [];
+        foreach ($needed as $req) {
+            if (!in_array($req['command'], $denied, true)) continue;
+            $data[$req['id']] = $this->refusedReading($req['command'], $this->readingUrlParams($req, $params), qs_forbidden_answer($req['command']));
+        }
+        $this->requireReadings($workflow, $data);
     }
     
     /**
@@ -655,8 +747,10 @@ class WorkflowManager {
      * @param array $fetchedData Data from dataRequirements
      * @param array $configData Project configuration data
      * @return array Expanded list of commands ready for execution
+     * @throws WorkflowReadingRefusedException when one of its readings was refused: no step is made
      */
     public function generateSteps(array $workflow, array $userParams = [], array $fetchedData = [], array $configData = []): array {
+        $this->requireReadings($workflow, $fetchedData);
         $expandedSteps = [];
 
         // A workflow that takes its steps from a template runs the chosen template's, with the template's own data
@@ -733,8 +827,8 @@ class WorkflowManager {
      * key (the entries that lead to it, and a repeated entry's item), so a phase that is no longer the
      * one the plan named at its place is refused rather than run (the workflow-generate-steps arm).
      * Nothing else is resolved: a phase names its workflow and the parameters its parent passes it. A
-     * workflow already on the way to itself (a cycle), or nested deeper than PHASES_MAX_DEPTH, is left
-     * out.
+     * workflow already on the way to itself (a cycle), nested deeper than PHASES_MAX_DEPTH, or that no
+     * file holds, is left out, and $leftOut says which, which workflow names it, and why.
      *
      * THE RUN'S PARAMETERS ARE CHECKED HERE FIRST (qs_workflow_parameters()): both a plan and a phase
      * come through this function before anything is made of a value. One the form would refuse is
@@ -746,15 +840,23 @@ class WorkflowManager {
      * @param bool $atStart The run has changed nothing yet, so the lists read from the project's data are the
      *               ones the form showed and a choice is held to them. A later phase and a run taken up again
      *               read a project the run itself has changed
+     * @param array|null $leftOut Given back: what the walk leaves out, each once, a list of ['workflowId' => string,
+     *               'title' => string, 'by' => string (the workflow that names it), 'reason' => 'missing'|'cycle'|'tooDeep']
      * @return array List of ['kind' => 'pre'|'main'|'post', 'workflowId' => string, 'key' => string,
      *               'params' => array, 'requestFrom' => int|null (settleRequests()),
      *               'label'? => string (a repeated entry's item)]
+     * @throws WorkflowReadingRefusedException when a reading that a value, a condition or a repeat needs was refused
      */
-    public function getWorkflowPhases(array $workflow, array $userParams = [], bool $atStart = true): array {
+    public function getWorkflowPhases(array $workflow, array $userParams = [], bool $atStart = true, ?array &$leftOut = null): array {
+        $leftOut = [];
         // The project's data, read once and only when a default or a list needs it.
         $data = null;
         $readData = function () use ($workflow, &$data): array {
-            return $data ??= $this->fetchDataRequirements($workflow, []);
+            if ($data === null) {
+                $data = $this->fetchDataRequirements($workflow, []);
+                $this->requireReadings($workflow, $data, $this->formReadings($workflow));
+            }
+            return $data;
         };
         $userParams = qs_workflow_parameters($workflow, $userParams, function () use ($workflow, $readData): array {
             // A default that reads the project's data, resolved as the form is given it (the ai-spec-raw arm).
@@ -769,7 +871,9 @@ class WorkflowManager {
             $this->templateHelpBinding($template, $userParams);
         }
         $phases = [];
-        $this->collectPhases($workflow, $userParams, 'main', [], $phases, []);
+        $left = [];
+        $this->collectPhases($workflow, $userParams, 'main', [], $phases, [], $left);
+        $leftOut = array_values($left);
         return $this->settleRequests($phases);
     }
 
@@ -782,7 +886,8 @@ class WorkflowManager {
      */
     public function reachableWorkflows(array $workflow): array {
         $phases = [];
-        $this->collectPhases($workflow, [], 'main', [], $phases, ['every' => true]);
+        $left = [];
+        $this->collectPhases($workflow, [], 'main', [], $phases, ['every' => true], $left);
         $out = [];
         foreach ($phases as $phase) {
             $id = $phase['workflowId'];
@@ -910,12 +1015,12 @@ class WorkflowManager {
      * One workflow's phases, added to $phases: its pre-workflows', its own, its post-workflows'. $from:
      * 'every' (reachableWorkflows()' mode), and from the entry that named it 'parentRef' (its parent's
      * phase), 'requestParent' (the entry's "request": "parent"), 'label' and 'key' (the phase's key;
-     * the run's own workflow is keyed by its id).
+     * the run's own workflow is keyed by its id). What is not followed goes to $left (leaveOut()).
      */
-    private function collectPhases(array $workflow, array $params, string $kind, array $trail, array &$phases, array $from): void {
+    private function collectPhases(array $workflow, array $params, string $kind, array $trail, array &$phases, array $from, array &$left): void {
         $id = (string) ($workflow['id'] ?? '');
         if (in_array($id, $trail, true) || count($trail) >= self::PHASES_MAX_DEPTH) {
-            error_log("[WorkflowManager] sub-workflow '{$id}' left out of the run: a cycle, or nested too deep");
+            $this->leaveOut($left, $id, $this->workflowTitle($workflow), $trail, in_array($id, $trail, true) ? 'cycle' : 'tooDeep');
             return;
         }
         $trail[] = $id;
@@ -925,9 +1030,15 @@ class WorkflowManager {
         $own = ['kind' => $kind, 'workflowId' => $id, 'key' => $key, 'params' => $params, 'ref' => $ref]
             + array_intersect_key($from, ['parentRef' => true, 'requestParent' => true, 'label' => true]);
         // Every phase before the run's own workflow is a pre phase, every phase after it a post phase.
-        $this->collectSubPhases($workflow, $params, 'preWorkflows', $kind === 'main' ? 'pre' : $kind, $trail, $phases, $data, $from, $ref, $key);
+        $this->collectSubPhases($workflow, $params, 'preWorkflows', $kind === 'main' ? 'pre' : $kind, $trail, $phases, $data, $from, $ref, $key, $left);
         $phases[] = $own;
-        $this->collectSubPhases($workflow, $params, 'postWorkflows', $kind === 'main' ? 'post' : $kind, $trail, $phases, $data, $from, $ref, $key);
+        $this->collectSubPhases($workflow, $params, 'postWorkflows', $kind === 'main' ? 'post' : $kind, $trail, $phases, $data, $from, $ref, $key, $left);
+    }
+
+    /** A sub-workflow a run leaves out, once for each workflow that names it and each reason; $trail ends with the one that does. */
+    private function leaveOut(array &$left, string $id, string $title, array $trail, string $reason): void {
+        $by = (string) end($trail);
+        $left["{$by}>{$id}>{$reason}"] ??= ['workflowId' => $id, 'title' => $title, 'by' => $by, 'reason' => $reason];
     }
 
     /**
@@ -935,19 +1046,19 @@ class WorkflowManager {
      * checked and its parameters resolved against its parent's — once per item of its forEach, when it
      * has one; the parent's data fetched once, and only when an entry reads it. A phase's key is its
      * parent's, then "/pre<position>:<id>" or "/post<position>:<id>" (the entry's position in its list,
-     * so a sibling left out changes no other key), then "=<item>" for each item of a forEach.
+     * so a sibling left out changes no other key), then "=<item>" for each item of a forEach. An entry that
+     * names no workflow, or one that no file holds, goes to $left where it would have run.
      */
-    private function collectSubPhases(array $workflow, array $params, string $list, string $kind, array $trail, array &$phases, ?array &$data, array $from, int $parentRef, string $parentKey): void {
+    private function collectSubPhases(array $workflow, array $params, string $list, string $kind, array $trail, array &$phases, ?array &$data, array $from, int $parentRef, string $parentKey, array &$left): void {
         $every = !empty($from['every']);
         foreach (array_values($workflow[$list] ?? []) as $position => $entry) {
-            $subId = is_string($entry) ? $entry : (is_array($entry) ? (string) ($entry['id'] ?? '') : '');
-            if ($subId === '') continue;
+            $subId = is_string($entry) ? $entry : (is_array($entry) && is_string($entry['id'] ?? null) ? $entry['id'] : '');
             $entryKey = $parentKey . '/' . ($list === 'preWorkflows' ? 'pre' : 'post') . $position . ':' . $subId;
             $link = ['every' => $every, 'parentRef' => $parentRef, 'key' => $entryKey,
                 'requestParent' => is_array($entry) && ($entry['request'] ?? null) === 'parent'];
             if ($every) {
                 $sub = $this->loadWorkflow($subId);
-                if ($sub) $this->collectPhases($sub, [], $kind, $trail, $phases, $link);
+                if ($sub) $this->collectPhases($sub, [], $kind, $trail, $phases, $link, $left);
                 continue;
             }
             $subParams = is_array($entry) && is_array($entry['params'] ?? null) ? $entry['params'] : [];
@@ -957,19 +1068,26 @@ class WorkflowManager {
             $label = is_array($entry) && is_string($entry['label'] ?? null) ? $entry['label'] : null;
             if ($data === null && $this->entryReadsData($condition, $subParams, $forEach, $filter)) {
                 $data = $this->fetchDataRequirements($workflow, $params);
+                $this->requireReadings($workflow, $data);
                 if (!empty($workflow['staticData']) && is_array($workflow['staticData'])) {
                     $data = array_merge($workflow['staticData'], $data);
                 }
             }
             $context = ['param' => $params, 'data' => $data ?? [], 'config' => []];
             if ($condition !== null && !$this->evaluateStepCondition($condition, $context)) continue;
-            $sub = $this->loadWorkflow($subId);
-            if (!$sub) continue;
-            if ($forEach === null) {
-                $this->collectPhases($sub, $this->resolveStepParams($subParams, $context), $kind, $trail, $phases, $link);
+            $items = $forEach !== null ? $this->forEachItems($forEach, $filter, $context) : null;
+            if ($items === []) continue;
+            $sub = $subId !== '' ? $this->loadWorkflow($subId) : null;
+            if (!$sub) {
+                // An entry with no name is known by its place in the file.
+                $this->leaveOut($left, $subId, $subId !== '' ? $subId : "{$list}[{$position}]", $trail, 'missing');
                 continue;
             }
-            foreach ($this->forEachItems($forEach, $filter, $context) as $key => $value) {
+            if ($items === null) {
+                $this->collectPhases($sub, $this->resolveStepParams($subParams, $context), $kind, $trail, $phases, $link, $left);
+                continue;
+            }
+            foreach ($items as $key => $value) {
                 $itemContext = array_merge($context, ['$key' => $key, '$value' => $value, '$item' => $value]);
                 $itemLink = $link;
                 $itemLink['key'] = $entryKey . '=' . (is_string($value) ? $value
@@ -977,7 +1095,7 @@ class WorkflowManager {
                 if ($label !== null) {
                     $itemLink['label'] = (string) $this->resolveStepParamValue($label, $itemContext);
                 }
-                $this->collectPhases($sub, $this->resolveStepParams($subParams, $itemContext), $kind, $trail, $phases, $itemLink);
+                $this->collectPhases($sub, $this->resolveStepParams($subParams, $itemContext), $kind, $trail, $phases, $itemLink, $left);
             }
         }
     }
@@ -1036,11 +1154,13 @@ class WorkflowManager {
      * later phase is resolved again when the run reaches it, since an earlier one can change what it reads.
      *
      * @param bool $resumed The run was stopped and is taken up again: it has changed the project already
+     * @param array|null $leftOut Given back: the sub-workflows the run leaves out, and why (getWorkflowPhases())
      * @return array The resolved phases, in order
+     * @throws WorkflowReadingRefusedException when a reading a phase needs was refused: the run has no plan
      */
-    public function planPhases(array $workflow, array $userParams = [], bool $resumed = false): array {
+    public function planPhases(array $workflow, array $userParams = [], bool $resumed = false, ?array &$leftOut = null): array {
         $plan = [];
-        foreach ($this->getWorkflowPhases($workflow, $userParams, !$resumed) as $index => $phase) {
+        foreach ($this->getWorkflowPhases($workflow, $userParams, !$resumed, $leftOut) as $index => $phase) {
             $plan[] = $this->resolvePhaseEntry($phase, $index, []);
         }
         return $plan;
@@ -1060,6 +1180,7 @@ class WorkflowManager {
      * @return array|null ['index', 'kind', 'workflowId', 'key', 'title', 'icon', 'ai', 'requestFrom', 'steps',
      *                    'count', 'effects', 'prompt'?, 'validationErrors'?, 'refused'?], ['planChanged' => true], or null
      *                    when the run has no such phase (and no key was given)
+     * @throws WorkflowReadingRefusedException when a reading the phase needs was refused
      */
     public function resolvePhase(array $workflow, array $userParams, int $index, array $options = []): ?array {
         $phases = $this->getWorkflowPhases($workflow, $userParams, $index === 0);
@@ -1101,6 +1222,7 @@ class WorkflowManager {
         // An AI phase reads its data only for its prompt.
         if (!$ai || !empty($options['prompt'])) {
             $data = $this->fetchDataRequirements($workflow, $params);
+            $this->requireReadings($workflow, $data);
             // Only the workflow's own defaults are templates: a value its parent passed is a value.
             $context = ['param' => $params, 'data' => $data, 'config' => []];
             foreach ($fromDefaults as $id) {
@@ -1118,6 +1240,8 @@ class WorkflowManager {
                     $resolved['validationErrors'] = $validation['errors'];
                 }
             }
+        } elseif (!isset($options['answer'])) {
+            $this->requireRights($workflow, $params);
         }
         $resolved['steps'] = $steps;
         $resolved['count'] = count($steps);
@@ -1472,42 +1596,20 @@ class WorkflowManager {
     }
     
     /**
-     * Evaluate a step condition
+     * Evaluate a step condition (qs_condition_holds() joins its parts)
      * 
      * Supports:
      * - Simple path checks: "param.keepAssets"
      * - Comparisons: "param.keepAssets !== true"
      * - Two values compared: "param.defaultLanguage !== {{langData.default_language}}"
-     * - AND conditions: "param.keepLanguages !== true && langData.multilingual === true"
+     * - Several of them: "param.keepLanguages !== true && (langData.multilingual === true || param.all)"
      * 
      * @param string $condition Condition string
      * @param array $context Full context (param, data, config)
      * @return bool Whether condition is met
      */
     private function evaluateStepCondition(string $condition, array $context): bool {
-        // Handle AND (&&) conditions
-        if (strpos($condition, '&&') !== false) {
-            $parts = array_map('trim', explode('&&', $condition));
-            foreach ($parts as $part) {
-                if (!$this->evaluateSingleCondition($part, $context)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        
-        // Handle OR (||) conditions
-        if (strpos($condition, '||') !== false) {
-            $parts = array_map('trim', explode('||', $condition));
-            foreach ($parts as $part) {
-                if ($this->evaluateSingleCondition($part, $context)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        
-        return $this->evaluateSingleCondition($condition, $context);
+        return qs_condition_holds($condition, fn(string $part): bool => $this->evaluateSingleCondition($part, $context));
     }
     
     /**
@@ -1596,18 +1698,7 @@ class WorkflowManager {
                 '$item' => $value
             ]);
             
-            // Support && (AND) operator — split into sub-expressions, all must pass
-            $subExpressions = array_map('trim', explode('&&', $normalizedFilter));
-            $allPass = true;
-            
-            foreach ($subExpressions as $expr) {
-                if (!$this->evaluateSingleFilterExpr($expr, $key, $value, $itemContext)) {
-                    $allPass = false;
-                    break;
-                }
-            }
-            
-            if ($allPass) {
+            if (qs_condition_holds($normalizedFilter, fn(string $expr): bool => $this->evaluateSingleFilterExpr($expr, $key, $value, $itemContext))) {
                 $filtered[$key] = $value;
             }
         }
@@ -1946,35 +2037,18 @@ class WorkflowManager {
     }
     
     /**
-     * Evaluate a condition for data requirements
+     * Evaluate a condition for data requirements (qs_condition_holds() joins its parts)
      * 
      * @param string $condition Condition string (param name or expression)
      * @param array $userParams User parameters
      * @return bool Whether condition is met
      */
     private function evaluateDataCondition(string $condition, array $userParams): bool {
-        // Handle AND (&&) conditions
-        if (strpos($condition, '&&') !== false) {
-            $parts = array_map('trim', explode('&&', $condition));
-            foreach ($parts as $part) {
-                if (!$this->evaluateDataCondition($part, $userParams)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        
-        // Handle OR (||) conditions
-        if (strpos($condition, '||') !== false) {
-            $parts = array_map('trim', explode('||', $condition));
-            foreach ($parts as $part) {
-                if ($this->evaluateDataCondition($part, $userParams)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-        
+        return qs_condition_holds($condition, fn(string $part): bool => $this->evaluateSingleDataCondition($part, $userParams));
+    }
+
+    /** One part of a data requirement's condition: a parameter's name, or a comparison of one. */
+    private function evaluateSingleDataCondition(string $condition, array $userParams): bool {
         // Handle negation
         $negate = false;
         if (str_starts_with($condition, '!') && !str_starts_with($condition, '!=')) {
@@ -2035,8 +2109,10 @@ class WorkflowManager {
      * @param array $userParams User-provided parameters
      * @param array $fetchedData Data fetched from dataRequirements
      * @return string Rendered prompt
+     * @throws WorkflowReadingRefusedException when one of its readings was refused: no prompt is made
      */
     public function renderPrompt(array $workflow, array $userParams, array $fetchedData): string {
+        $this->requireReadings($workflow, $fetchedData);
         // The commands this run's prompt teaches: those whose condition holds for its parameters (relatedCommands()).
         $workflow = $this->withCommandsFor($workflow, $userParams);
 
@@ -2079,9 +2155,7 @@ class WorkflowManager {
         $template = preg_replace_callback('/\{\{json\s+(\w+)\}\}/', function($matches) use ($fetchedData) {
             $key = $matches[1];
             if (!isset($fetchedData[$key])) return '(no data)';
-            $value = $fetchedData[$key];
-            if (is_array($value) && isset($value['_error'])) return "(error loading {$key})";
-            return json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            return json_encode($fetchedData[$key], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         }, $template);
         
         // Fourth pass: Replace direct data references {{data.xxx}} and {{data.xxx.yyy}}
@@ -2094,11 +2168,6 @@ class WorkflowManager {
             }
             
             $value = $fetchedData[$key];
-            
-            // Check if there was an error fetching
-            if (is_array($value) && isset($value['_error'])) {
-                return "(error loading {$key})";
-            }
             
             if ($subKey && is_array($value)) {
                 $value = $value[$subKey] ?? null;
@@ -2135,7 +2204,6 @@ class WorkflowManager {
             
             if (!isset($fetchedData[$key])) return $matches[0]; // leave unknown placeholders
             $value = $fetchedData[$key];
-            if (is_array($value) && isset($value['_error'])) return "(error loading {$key})";
             
             if ($subKey && is_array($value)) {
                 $value = $value[$subKey] ?? null;
@@ -2173,9 +2241,13 @@ class WorkflowManager {
     }
     
     /**
-     * Evaluate a template condition
+     * Evaluate a template condition (qs_condition_holds() joins its parts)
      */
     private function evaluateTemplateCondition(string $condition, array $userParams, array $fetchedData): bool {
+        return qs_condition_holds($condition, fn(string $part): bool => $this->evaluateSingleTemplateCondition($part, $userParams, $fetchedData));
+    }
+
+    private function evaluateSingleTemplateCondition(string $condition, array $userParams, array $fetchedData): bool {
         // Handle negation
         $negate = false;
         if (str_starts_with($condition, '!')) {
@@ -2276,7 +2348,7 @@ class WorkflowManager {
                 $normalizedCmd = strtolower($cmdName);
                 $normalizedId = strtolower($dataId);
                 if ($normalizedId === 'help' . $normalizedCmd || $normalizedId === 'help_' . $normalizedCmd) {
-                    if (is_array($dataValue) && !isset($dataValue['_error'])) {
+                    if (is_array($dataValue)) {
                         $commands[$cmdName] = $dataValue;
                         $found = true;
                         break;

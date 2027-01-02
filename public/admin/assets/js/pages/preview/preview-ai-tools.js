@@ -70,6 +70,7 @@ window.PreviewAiTools = (function () {
     var _planSeq = 0;                        // an older plan's answer arriving after a newer one is dropped
     var _planWaits = false;                  // a field is wrong: no plan is asked, and the list of steps says it waits
     var _planRefusal = '';                   // why the server made no plan, in its words
+    var _leftOut = [];                       // the workflows the plan leaves out, each with its reason
     var _run = null;                         // the run under way (_startRun()), null when none
     var _answerWaiter = null;                // a run waiting for an AI answer: resolve(commands) on Execute
     var _answerPhase = null;                 // the AI answer's commands classified by the server (the phase)
@@ -124,6 +125,7 @@ window.PreviewAiTools = (function () {
     var _pasteAutoExecTimer = null;      // unified 1.5s grace timer for auto-execute
     var _autoExecHintEl = null;          // DOM ref for "Auto-executing in 1.5s…" hint
     var _runLineEl = null;               // the run's phases in order, with their state
+    var _planNotesEl = null;             // why there is no plan, or the workflows the plan leaves out
     var _reviewEl = null;                // the pause before a phase: what it does, Continue / Stop
     var _yourPromptBody = null;          // the Your prompt section's body: one field per AI phase
     var _exchangeHeaderEl = null;        // the AI exchange zone's header, naming the AI phase it serves
@@ -497,7 +499,7 @@ window.PreviewAiTools = (function () {
         _optionsPanel.hidden = !open;
     }
 
-    /** Show all: the two switches off, so every row the search keeps is back. */
+    /** The button of a list the two switches empty: they go off, so every row the search keeps is back. */
     function _onShowAll() {
         if (_noAiSwitch) _noAiSwitch.checked = false;
         if (_nothingDeletedSwitch) _nothingDeletedSwitch.checked = false;
@@ -510,15 +512,20 @@ window.PreviewAiTools = (function () {
         _onSwitchChange();
     }
 
+    /** The two switches that take rows from the list, those that are on, by their own labels. */
+    function _switchesOn() {
+        return [_noAiSwitch, _nothingDeletedSwitch]
+            .filter(function (input) { return input && input.checked; })
+            .map(function (input) { return input.parentNode.textContent.trim(); });
+    }
+
     /**
      * The Options line's words beside its name: the switches that are on, by their own labels, then how many rows they take
      * from what the search keeps. The rows the role cannot run are not counted: no switch of the person's hides them.
      */
     function _renderOptionsSummary(hidden) {
         if (!_optionsSummary) return;
-        var parts = [_noAiSwitch, _nothingDeletedSwitch]
-            .filter(function (input) { return input && input.checked; })
-            .map(function (input) { return input.parentNode.textContent.trim(); });
+        var parts = _switchesOn();
         if (hidden > 0) parts.push(_t('workflowsOptionsHidden', { n: QSPanelWords.number(hidden) }));
         _optionsSummary.textContent = parts.length > 0 ? QSPanelWords.t('common.join.colon') + ' ' + parts.join(' · ') : '';
     }
@@ -574,6 +581,8 @@ window.PreviewAiTools = (function () {
         // Nothing left: the switches hid it (Show all gives it back), or the search found nothing.
         var hiddenAll = rows.length === 0 && hidden > 0;
         if (_optionsEmptyEl) _optionsEmptyEl.hidden = !hiddenAll;
+        // The button says which switches it turns off: what is typed in the search stays.
+        if (_showAllBtn && hiddenAll) _showAllBtn.textContent = _t('workflowsTurnOff', { list: _switchesOn().join(' · ') });
         if (_emptyEl) _emptyEl.style.display = rows.length === 0 && !hiddenAll ? '' : 'none';
         if (rows.length === 0) return;
 
@@ -850,6 +859,7 @@ window.PreviewAiTools = (function () {
         _plan = [];
         _planWaits = false;
         _planRefusal = '';
+        _leftOut = [];
         _answerPhase = null;
         _exchangePhase = null;
         _showRunnerView();
@@ -885,6 +895,7 @@ window.PreviewAiTools = (function () {
         _plan = [];
         _planWaits = false;
         _planRefusal = '';
+        _leftOut = [];
         _answerPhase = null;
         _exchangePhase = null;
         _showListView();
@@ -1027,9 +1038,15 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── optionsFrom (incl. filterFrom, excludeFrom) ──
 
+    /** What a data requirement answered when its command refused it ({_asked, _message}), or null. */
+    function _refusedReading(id) {
+        var fetched = id && _fetchedData ? _fetchedData[id] : null;
+        return fetched && fetched._error ? fetched : null;
+    }
+
     /** The options a data requirement's answer gives, a list or a map; null for anything else. */
     function _dataOptions(fetched, of) {
-        if (fetched === null || typeof fetched !== 'object') return null;
+        if (fetched === null || typeof fetched !== 'object' || fetched._error) return null;
         if (!Array.isArray(fetched)) {
             return Object.keys(fetched).map(function (key) {
                 return { value: key, label: fetched[key] != null ? String(fetched[key]) : key };
@@ -1237,6 +1254,7 @@ window.PreviewAiTools = (function () {
         _currentCommands = [];
         _autoExecHintEl = null;
         _runLineEl = null;
+        _planNotesEl = null;
         _reviewEl = null;
         _yourPromptBody = null;
         _exchangeHeaderEl = null;
@@ -1477,6 +1495,11 @@ window.PreviewAiTools = (function () {
         _runLineEl.className = 'preview-contextual-ai-tools__run-line';
         _runLineEl.hidden = true;
         z.body.appendChild(_runLineEl);
+        _planNotesEl = document.createElement('div');
+        _planNotesEl.className = 'preview-contextual-ai-tools__plan-notes';
+        _planNotesEl.setAttribute('role', 'status');
+        _planNotesEl.hidden = true;
+        z.body.appendChild(_planNotesEl);
         _reviewEl = document.createElement('div');
         _reviewEl.className = 'preview-contextual-ai-tools__review';
         _reviewEl.hidden = true;
@@ -2908,6 +2931,8 @@ window.PreviewAiTools = (function () {
             // Keep the saved work available if the request for the resumed plan is interrupted.
             await run.runner.prepare(run, opts.resume);
             _plan = run.plan.slice();
+            _leftOut = run.leftOut;
+            _planRefusal = '';
             _renderRunLine();
             _renderBatch();
             if (run.first >= run.plan.length) {
@@ -3529,8 +3554,26 @@ window.PreviewAiTools = (function () {
         }
     }
 
+    /**
+     * Under the run's line: why the server made no plan, in its words; else the workflows the plan leaves out, one line
+     * for each reason. Nothing for a plan that leaves none out, and nothing while a field is wrong (it says so itself).
+     */
+    function _renderPlanNotes() {
+        if (!_planNotesEl) return;
+        var runner = !_planWaits && !_planRefusal && _leftOut.length > 0 ? _workflowRunner() : null;
+        _planNotesEl.replaceChildren();
+        _planNotesEl.classList.toggle('preview-contextual-ai-tools__plan-notes--refused', !!_planRefusal);
+        (_planRefusal ? [_planRefusal] : (runner ? runner.leftOutWords(_leftOut) : [])).forEach(function (sentence) {
+            var line = document.createElement('div');
+            line.textContent = sentence;
+            _planNotesEl.appendChild(line);
+        });
+        _planNotesEl.hidden = !_planNotesEl.firstChild;
+    }
+
     /** The run's phases in a line, each with its state; only for a run of more than one phase. */
     function _renderRunLine() {
+        _renderPlanNotes();
         if (!_runLineEl) return;
         _runLineEl.replaceChildren();
         var phases = _run ? _run.plan : (_planWaits ? [] : _plan);
@@ -4257,7 +4300,7 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── The plan ──────────────────────────────
 
-    /** The open workflow's phases, every one resolved against the project as it is now. */
+    /** The open workflow's plan: its phases, every one resolved against the project as it is now, and what it leaves out. */
     function _fetchPlan(params) {
         return _workflowRunner().fetchPlan(_activeWorkflowSummary.id, params);
     }
@@ -4292,7 +4335,8 @@ window.PreviewAiTools = (function () {
         }
         if (seq !== _planSeq || _run) return;
         _planRefusal = refusal;
-        _plan = plan || [];
+        _plan = plan ? plan.phases : [];
+        _leftOut = plan ? plan.leftOut : [];
         if (_chainHasAi() !== _renderedWithAi) {
             // An AI phase came or went: the runner is drawn again, with or without its AI exchange.
             _renderRunner();
@@ -4362,7 +4406,7 @@ window.PreviewAiTools = (function () {
         if (_stepsHeaderState && !_run) {
             _stepsHeaderState.textContent = total > 0
                 ? QSPanelWords.count('preview.workflowsStepsReady', total)
-                : (_planWaits ? _t('aiToolsStepsWait') : (_planRefusal || _t('aiToolsStateIdle')));
+                : (_planWaits ? _t('aiToolsStepsWait') : _t('aiToolsStateIdle'));
         }
     }
 
@@ -4560,6 +4604,11 @@ window.PreviewAiTools = (function () {
     }
 
     function _validateParam(param, value) {
+        // A list that could not be read offers nothing to choose: the field says which reading was refused, and why.
+        var from = param.optionsFrom;
+        var reading = from ? (typeof from === 'string' ? from : from.data) : null;
+        var refused = _refusedReading(reading);
+        if (refused) return [_t('workflowsListUnread', { reading: reading, asked: refused._asked, message: refused._message })];
         var fields = _activeWorkflowSpec.templateLanguageDefaults;
         var template = fields && param.id === fields.main ? _chosenTemplates()[fields.picker] : null;
         var disjoint = template && _templateLanguageOverlap(template, fields).length === 0;

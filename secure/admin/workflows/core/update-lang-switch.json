@@ -20,7 +20,8 @@
             "id": "switchNow",
             "command": "getStructure",
             "urlParams": ["component", "lang-switch"],
-            "extract": "data.structure"
+            "extract": "data.structure",
+            "mayBeMissing": true
         }
     ],
     "steps": [

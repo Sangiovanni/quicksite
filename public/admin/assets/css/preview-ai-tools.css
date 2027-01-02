@@ -1252,6 +1252,16 @@
     line-height: 1.5;
     color: var(--admin-text-muted);
 }
+/* Under it, what the plan leaves out, or why there is no plan */
+.preview-contextual-ai-tools__plan-notes {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #f59e0b;
+    overflow-wrap: anywhere;
+}
+.preview-contextual-ai-tools__plan-notes--refused {
+    color: #ef4444;
+}
 .preview-contextual-ai-tools__run-phase--current {
     color: var(--admin-accent);
     font-weight: var(--font-weight-semibold);

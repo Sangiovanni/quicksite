@@ -22,6 +22,7 @@ $baseUrl = rtrim(BASE_URL, '/');
     'preview.aiToolsValidationRequired', 'preview.aiToolsValidationMin', 'preview.aiToolsValidationMax', 'preview.aiToolsValidationMinItems',
     'preview.aiToolsValidationMaxItems', 'preview.aiToolsValidationPattern', 'preview.aiToolsValidationMarks', 'preview.workflowsValidationMinLength', 'preview.workflowsValidationMaxLength',
     'preview.aiToolsPlanChanged', 'preview.aiToolsRateNeverOneGo', 'preview.aiToolsRateRunPart', 'preview.aiToolsRateWaiting', 'preview.aiToolsStepRetry',
+    'preview.workflowsLeftOutCycle', 'preview.workflowsLeftOutMissing', 'preview.workflowsLeftOutTooDeep',
     'preview.workflowsNoSuchPhase', 'preview.workflowsRateLeft', 'preview.workflowsRateRunInParts', 'preview.workflowsRateRunNeeds',
     'preview.workflowsStepFailedAfterRetries', 'preview.workflowsStepMissingCommand', 'preview.workflowsStepWaitsSecret', 'preview.workflowsStepLost', 'preview.workflowsStepNoCommand']) ?>
 <?php // The route tree, the flags and the coverage badges of the sitemap card, shared with the Sitemap page. ?>

@@ -3212,7 +3212,7 @@
         "workflowsOptions": "Options",
         "workflowsOptionsHidden": "{n} hidden",
         "workflowsOptionsHideAll": "Your options hide every workflow.",
-        "workflowsShowAll": "Show all",
+        "workflowsTurnOff": "Turn off: {list}",
         "workflowsUnrunnable": "Your role can't run this workflow",
         "workflowsTemplatePreview": "Preview",
         "workflowsTemplatePreviewOf": "Preview {name}",
@@ -4664,8 +4664,8 @@
             "other": "The answer broke off after {count} characters: {error}"
         },
         "workflowsAssembledReady": {
-            "one": "{count} command ready, put together from {parts} answers: it runs only when you click Execute.",
-            "other": "{count} commands ready, put together from {parts} answers: they run only when you click Execute."
+            "one": "{count} command ready, put together from {parts} answers: it runs only when you confirm.",
+            "other": "{count} commands ready, put together from {parts} answers: they run only when you confirm."
         },
         "workflowsConnectionNoModel": "No model configured on the active connection.",
         "workflowsKeptSecretField": "{command}, {name}",
@@ -4680,6 +4680,10 @@
             "one": "{count} step kept from a stopped run ({label}, planned at {time})",
             "other": "{count} steps kept from a stopped run ({label}, planned at {time})"
         },
+        "workflowsLeftOutCycle": "Workflows left out of this run, as they would start themselves again: {list}",
+        "workflowsLeftOutMissing": "Workflows left out of this run, as none of that name can be read: {list}",
+        "workflowsLeftOutTooDeep": "Workflows left out of this run, as they are nested too deep: {list}",
+        "workflowsListUnread": "This list could not be read. {reading} ({asked}): {message}",
         "workflowsNoSuchPhase": "No such phase",
         "workflowsRateKeptRest": {
             "one": "The other {count} step is kept; run it from here once the allowance is back.",
@@ -6460,6 +6464,10 @@
             "keyNotString": "key must be a string",
             "workflowNotFound": "Workflow not found",
             "planChanged": "The run's plan changed",
+            "readingRefused": {
+                "one": "“{name}” cannot run: a reading it needs was refused. {list}",
+                "other": "“{name}” cannot run: readings it needs were refused. {list}"
+            },
             "noSuchPhase": "No such phase",
             "invalidSpec": "Invalid spec",
             "workflowUnresolved": "The workflow could not be resolved",

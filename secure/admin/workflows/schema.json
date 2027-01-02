@@ -275,7 +275,12 @@
           },
           "condition": {
             "type": "string",
-            "description": "Parameter ID or expression. Data is only fetched when this evaluates to truthy. Example: 'targetPage' or 'multilingual === true'"
+            "description": "Parameter ID or expression, with &&, ||, ! and parentheses; && binds tighter than ||. Data is only fetched when this evaluates to truthy. Example: 'targetPage' or 'multilingual === true'"
+          },
+          "mayBeMissing": {
+            "type": "boolean",
+            "default": false,
+            "description": "What the command reads may not exist yet: its 404 then reads as nothing, and the run goes on. Any other refusal, and every refusal of a reading without this, stops the plan, and the person reads which command refused and why."
           }
         }
       }
@@ -394,7 +399,7 @@
             },
             "condition": {
               "type": "string",
-              "description": "Condition to evaluate. Sub-workflow is skipped if false. Supports param.x, data.x, operators; the right side of a comparison is a literal or a {{path}}."
+              "description": "Condition to evaluate. Sub-workflow is skipped if false. Supports param.x, data.x, operators, &&, || and parentheses; && binds tighter than ||. The right side of a comparison is a literal or a {{path}}."
             },
             "forEach": {
               "type": "string",
@@ -427,7 +432,7 @@
         },
         "condition": {
           "type": "string",
-          "description": "Condition expression. Supports: param.X === value, data.X for dataRequirements (data.langData.multilingual_enabled === true, with getLangList read as langData: true when the project has two or more languages). Also supports && and || operators."
+          "description": "Condition expression. Supports: param.X === value, data.X for dataRequirements (data.langData.multilingual_enabled === true, with getLangList read as langData: true when the project has two or more languages). Also supports &&, || and parentheses; && binds tighter than ||."
         },
         "forEach": {
           "type": "string",
@@ -435,7 +440,7 @@
         },
         "filter": {
           "type": "string",
-          "description": "Filter expression for forEach items. Supports {{$key}}, {{$value}}, {{$value.prop}}, and {{dataPath}} references. Items where filter evaluates to false are skipped."
+          "description": "Filter expression for forEach items. Supports {{$key}}, {{$value}}, {{$value.prop}}, and {{dataPath}} references, and joins comparisons with &&, || and parentheses; && binds tighter than ||. Items where filter evaluates to false are skipped."
         },
         "template": {
           "type": "string",

@@ -63,10 +63,10 @@
             <div class="preview-contextual-ai-tools__empty" id="ai-tools-empty" style="display: none;">
                 <?= adminEscape(__admin('preview.aiToolsEmpty')) ?>
             </div>
-            <!-- The switches hide every row the search keeps: the list says so, and Show all turns them off -->
+            <!-- The switches hide every row the search keeps: the list says so, and the button, whose label the script writes, turns off those that are on -->
             <div class="preview-contextual-ai-tools__empty" id="ai-tools-options-empty" hidden>
                 <p class="preview-contextual-ai-tools__empty-text"><?= adminEscape(__admin('preview.workflowsOptionsHideAll')) ?></p>
-                <button type="button" class="admin-btn admin-btn--outline" id="ai-tools-show-all"><?= adminEscape(__admin('preview.workflowsShowAll')) ?></button>
+                <button type="button" class="admin-btn admin-btn--outline" id="ai-tools-show-all"></button>
             </div>
         </div>
     </div>

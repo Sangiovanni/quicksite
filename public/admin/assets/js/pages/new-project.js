@@ -724,6 +724,7 @@ window.QSNewProject = (function () {
         let stopped;
         try {
             await worker.prepare(work, rest);
+            job.leftOut = worker.leftOutWords(work.leftOut).join(' · ');
             if (work.plan.length === 0) throw new Error(sharedWord('workflowsNoSuchPhase'));
             if (rest) worker.clearKept();
             const refusal = worker.startAllowance(work);
@@ -965,11 +966,12 @@ window.QSNewProject = (function () {
 
     /** The project is ready: where the two boxes say. */
     async function finish() {
-        const message = QSPanelWords.t('dashboard.projects.created', { name: job.label });
+        const message = [QSPanelWords.t('dashboard.projects.created', { name: job.label }), job.leftOut].filter(Boolean).join(' · ');
+        const kind = job.leftOut ? 'warning' : 'success';
         if (!job.switchTo) {
             busy = false;
             warnBeforeLeaving(false);
-            endHere(message, 'success');
+            endHere(message, kind);
             return;
         }
         if (job.switched && job.template) {
@@ -985,7 +987,7 @@ window.QSNewProject = (function () {
             return;
         }
         close();
-        goTo(job.editor ? box.dataset.editorUrl : null, message, 'success');
+        goTo(job.editor ? box.dataset.editorUrl : null, message, kind);
     }
 
     /** The panel did not switch: asked again by the person. */

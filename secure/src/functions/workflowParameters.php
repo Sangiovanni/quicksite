@@ -427,6 +427,130 @@ function qs_workflow_number_words(int|float $n): string
 }
 
 // ------------------------------------------------------------------
+// How the parts of a condition are joined
+// ------------------------------------------------------------------
+
+/**
+ * How the parts of a condition are joined: THE ONE READER of `||`, `&&`, parentheses and `!` before one, for a field's
+ * condition (WorkflowCondition) and for each that WorkflowManager reads (qs_condition_holds()). As a browser reads them:
+ * `&&` binds tighter than `||`; `a || b` is worth a when a holds, else b; `a && b` is worth a when a does not hold, else b.
+ *
+ * What joins nothing (a comparison, a name, its own `!`) is one part, given to $one by its place in the text, since what one
+ * part says is each kind of condition's own. A part the others leave no say to is given too, with false: to be looked at, if
+ * it has to be one that can be read, and never evaluated.
+ *
+ * A text in quotes and a {{path}} are one piece, whatever they hold. A quote, a brace or a parenthesis that nothing closes
+ * opens nothing: an apostrophe in a word is a letter.
+ *
+ * THE CONDITION IS WALKED ONCE, when it is given: the time grows with its length, whatever it is made of.
+ */
+final class ConditionParts
+{
+    /** @var array<int, int> Where each parenthesis that is closed closes */
+    private array $closes = [];
+
+    /** @var array<int, array<string, list<int>>> The signs, by the place of the parenthesis they stand in (-1: none), then by sign */
+    private array $signs = [];
+
+    /**
+     * @param Closure(int, int, bool): mixed $one    what the part between two places is worth
+     * @param Closure(mixed): bool           $isTrue whether a worth holds
+     */
+    public function __construct(private string $text, private Closure $one, private Closure $isTrue)
+    {
+        $seen = [];
+        $open = [];
+        $braces = true;
+        for ($at = 0, $length = strlen($text); ($at += strcspn($text, '"\'{()&|', $at)) < $length;) {
+            $sign = $text[$at];
+            $two = substr($text, $at, 2);
+            $end = false;
+            if ($sign === '"' || $sign === "'") {
+                $end = strpos($text, $sign, $at + 1);
+            } elseif ($two === '{{' && $braces) {
+                // Once nothing closes one, nothing closes any after it: not looked for again.
+                $end = strpos($text, '}}', $at + 2);
+                $braces = $end !== false;
+                $end = $braces ? $end + 1 : false;
+            } elseif ($sign === '(') {
+                $open[] = $at;
+                $seen[] = [$at, '('];
+            } elseif ($sign === ')' && $open !== []) {
+                $this->closes[array_pop($open)] = $at;
+                $seen[] = [$at, ')'];
+            } elseif ($two === '&&' || $two === '||') {
+                $seen[] = [$at, $two];
+                $end = $at + 1;
+            }
+            $at = ($end === false ? $at : $end) + 1;
+        }
+        $in = [-1];
+        foreach ($seen as [$at, $sign]) {
+            if ($sign === ')') {
+                array_pop($in);
+            } elseif ($sign !== '(') {
+                $this->signs[end($in)][$sign][] = $at;
+            } elseif (isset($this->closes[$at])) {
+                $in[] = $at;
+            }
+        }
+    }
+
+    /** Where the parenthesis at a place closes, or null. */
+    public function closeOf(int $open): ?int
+    {
+        return $this->closes[$open] ?? null;
+    }
+
+    /** What the whole condition is worth, or what stands in the closed parenthesis at $open. */
+    public function worth(int $open = -1, bool $read = true): mixed
+    {
+        $from = $open + 1;
+        $ands = $this->signs[$open]['&&'] ?? [];
+        $next = 0;
+        $either = null;
+        foreach ([...($this->signs[$open]['||'] ?? []), $this->closes[$open] ?? strlen($this->text)] as $i => $end) {
+            $asked = $read && ($i === 0 || !($this->isTrue)($either));
+            $both = null;
+            $first = true;
+            do {
+                $stop = isset($ands[$next]) && $ands[$next] < $end ? $ands[$next++] : $end;
+                $askedToo = $asked && ($first || ($this->isTrue)($both));
+                $worth = $this->part($from, $stop, $askedToo);
+                $both = $askedToo ? $worth : $both;
+                $first = false;
+                $from = $stop + 2;
+            } while ($stop < $end);
+            $either = $asked ? $both : $either;
+        }
+        return $either;
+    }
+
+    /** What stands between two signs: a parenthesis, with any `!` before it, or one part. */
+    private function part(int $from, int $to, bool $read): mixed
+    {
+        $space = " \t\n\r\0\x0B";
+        $from += strspn($this->text, $space, $from, $to - $from);
+        while ($to > $from && strpos($space, $this->text[$to - 1]) !== false) {
+            $to--;
+        }
+        $at = $from + strspn($this->text, "!$space", $from, $to - $from);
+        if ($at >= $to || ($this->closes[$at] ?? null) !== $to - 1) {
+            return ($this->one)($from, $to, $read);
+        }
+        $worth = $this->worth($at, $read);
+        $turned = substr_count($this->text, '!', $from, $at - $from);
+        return $turned === 0 || !$read ? $worth : ($this->isTrue)($worth) === ($turned % 2 === 0);
+    }
+}
+
+/** Whether a condition holds, $single saying it of one part. */
+function qs_condition_holds(string $condition, callable $single): bool
+{
+    return (new ConditionParts($condition, static fn(int $from, int $to, bool $read): bool => $read && $single(substr($condition, $from, $to - $from)), static fn(bool $holds): bool => $holds))->worth();
+}
+
+// ------------------------------------------------------------------
 // A field's condition
 // ------------------------------------------------------------------
 
@@ -435,7 +559,7 @@ function qs_workflow_number_words(int|float $n): string
  * one this reader cannot read, whose field is then checked: the form's own rule (isVisible(), which runs the condition
  * as JavaScript).
  *
- * WHAT IT READS is what the shipped workflows write: `&&`, `||`, `!`, parentheses; `===`, `!==`, `<`, `>`, `<=`, `>=`;
+ * WHAT IT READS is what the shipped workflows write: `&&`, `||`, `!`, parentheses (ConditionParts); `===`, `!==`, `<`, `>`, `<=`, `>=`;
  * texts, numbers, true, false, null; a parameter by its id or as `param.<id>`; `chosen.<id>`, the template picked in that
  * field, or null; and, after a dot, a part of an object, `length`, `indexOf(…)`. A part of nothing is an error, as it is
  * in the browser.
@@ -449,73 +573,85 @@ function qs_workflow_field_shows($condition, array $values, array $chosen): bool
         return true;
     }
     try {
-        $pattern = '/\G\s*(?:(?<text>\'[^\'\\\\]*\'|"[^"\\\\]*")|(?<number>[0-9]+(?:\.[0-9]+)?)|(?<name>[A-Za-z_$][A-Za-z0-9_$]*)'
-            . '|(?<sign>===|!==|<=|>=|&&|\|\||[!<>().,-]))/';
-        $tokens = [];
-        $at = 0;
-        while (preg_match($pattern, $condition, $m, PREG_UNMATCHED_AS_NULL, $at) === 1) {
-            $at += strlen($m[0]);
-            $tokens[] = $m['text'] !== null ? ['text', substr($m['text'], 1, -1)]
-                : ($m['number'] !== null ? ['number', (float) $m['number']]
-                    : ($m['name'] !== null ? ['name', $m['name']] : ['sign', $m['sign']]));
-        }
-        if (trim(substr($condition, $at)) !== '') {
-            throw new WorkflowConditionException('a sign it does not know');
-        }
-        return (new WorkflowCondition($tokens, ['param' => $values, 'chosen' => $chosen] + $values))->holds();
+        return (new WorkflowCondition($condition, ['param' => $values, 'chosen' => $chosen] + $values))->holds();
     } catch (WorkflowConditionException $e) {
         error_log('[workflowParameters] a condition that cannot be read shows its field: ' . $condition . ' (' . $e->getMessage() . ')');
         return true;
     }
 }
 
-/** The reader of one condition, over its tokens: qs_workflow_field_shows() says what it reads. */
+/**
+ * The reader of a field's condition: qs_workflow_field_shows() says what it reads. ConditionParts joins its parts, and those
+ * of a parenthesis inside one; each part is read here, over the tokens of the whole. A part that is passed over ($read false)
+ * has to be one that can be read, and a part of nothing there is no error.
+ */
 final class WorkflowCondition
 {
+    /** @var list<array{0:string, 1:string|float}> */
+    private array $tokens = [];
+
+    /** @var array<int, int> The token that starts at a place */
+    private array $startingAt = [];
+
+    /** @var list<int> Where each token starts */
+    private array $starts = [];
+
     private int $at = 0;
+
+    private ConditionParts $parts;
 
     /** What a browser calls undefined: a part an object does not hold. */
     private object $nothing;
 
-    /**
-     * @param list<array{0:string, 1:string|float}> $tokens
-     * @param array<string, mixed>                  $names  what a name stands for
-     */
-    public function __construct(private array $tokens, private array $names)
+    /** @param array<string, mixed> $names what a name stands for */
+    public function __construct(private string $text, private array $names)
     {
         $this->nothing = new stdClass();
+        $pattern = '/\G\s*(?:(?<text>\'[^\'\\\\]*\'|"[^"\\\\]*")|(?<number>[0-9]+(?:\.[0-9]+)?)|(?<name>[A-Za-z_$][A-Za-z0-9_$]*)'
+            . '|(?<sign>===|!==|<=|>=|&&|\|\||[!<>().,-]))/';
+        $at = 0;
+        while (preg_match($pattern, $text, $m, PREG_UNMATCHED_AS_NULL, $at) === 1) {
+            $at += strlen($m[0]);
+            $start = $at - strlen($m['text'] ?? $m['number'] ?? $m['name'] ?? $m['sign']);
+            $this->startingAt[$start] = count($this->tokens);
+            $this->starts[] = $start;
+            $this->tokens[] = $m['text'] !== null ? ['text', substr($m['text'], 1, -1)]
+                : ($m['number'] !== null ? ['number', (float) $m['number']]
+                    : ($m['name'] !== null ? ['name', $m['name']] : ['sign', $m['sign']]));
+        }
+        if (trim(substr($text, $at)) !== '') {
+            throw new WorkflowConditionException('a sign it does not know');
+        }
+        $this->parts = new ConditionParts($text, $this->alone(...), $this->isTrue(...));
     }
 
     public function holds(): bool
     {
-        $value = $this->either(true);
-        if (isset($this->tokens[$this->at])) {
-            throw new WorkflowConditionException('more than one expression');
-        }
-        return $this->isTrue($value);
+        return $this->isTrue($this->parts->worth());
     }
 
-    /** `a || b`: b is read only when a does not hold, so a part of nothing there is no error ($read false: passed over, never read). */
-    private function either(bool $read)
+    /** What one part is worth, by the places it stands between. */
+    private function alone(int $from, int $to, bool $read)
     {
-        $value = $this->both($read);
-        while ($this->take('||')) {
-            $next = $read && !$this->isTrue($value);
-            $other = $this->both($next);
-            $value = $next ? $other : $value;
+        $from += strspn($this->text, " \t\n\r\v\f", $from, $to - $from);
+        if ($from >= $to) {
+            throw new WorkflowConditionException('it ends too soon');
+        }
+        $this->at = $this->startingAt[$from];
+        $value = $this->compared($read);
+        if (($this->starts[$this->at] ?? $to) < $to) {
+            throw new WorkflowConditionException('more than one expression');
         }
         return $value;
     }
 
-    /** `a && b`: b is read only when a holds. */
-    private function both(bool $read)
+    /** What stands in the parenthesis just read: a condition of its own. */
+    private function inside(bool $read)
     {
-        $value = $this->compared($read);
-        while ($this->take('&&')) {
-            $next = $read && $this->isTrue($value);
-            $other = $this->compared($next);
-            $value = $next ? $other : $value;
-        }
+        $open = $this->starts[$this->at - 1];
+        $close = $this->parts->closeOf($open) ?? throw new WorkflowConditionException('it misses a )');
+        $value = $this->parts->worth($open, $read);
+        $this->at = $this->startingAt[$close] + 1;
         return $value;
     }
 
@@ -562,10 +698,9 @@ final class WorkflowCondition
     private function part(bool $read)
     {
         $token = $this->tokens[$this->at++] ?? throw new WorkflowConditionException('it ends too soon');
-        if ($token === ['sign', '(']) {
-            $value = $this->either($read);
-            $this->must(')');
-        } elseif ($token === ['sign', '-']) {
+        if ($token[0] === 'sign' && $token[1] === '(') {
+            $value = $this->inside($read);
+        } elseif ($token[0] === 'sign' && $token[1] === '-') {
             $number = $this->tokens[$this->at++] ?? ['', ''];
             if ($number[0] !== 'number') {
                 throw new WorkflowConditionException('a sign it does not know');
@@ -598,9 +733,10 @@ final class WorkflowCondition
     {
         $argument = null;
         if ($name === 'indexOf') {
-            $this->must('(');
-            $argument = $this->either($read);
-            $this->must(')');
+            if (!$this->take('(')) {
+                throw new WorkflowConditionException('it misses a (');
+            }
+            $argument = $this->inside($read);
         }
         if (!$read) {
             return null;
@@ -651,17 +787,11 @@ final class WorkflowCondition
 
     private function take(string $sign): bool
     {
-        if (($this->tokens[$this->at] ?? null) !== ['sign', $sign]) {
+        $token = $this->tokens[$this->at] ?? ['', ''];
+        if ($token[0] !== 'sign' || $token[1] !== $sign) {
             return false;
         }
         $this->at++;
         return true;
-    }
-
-    private function must(string $sign): void
-    {
-        if (!$this->take($sign)) {
-            throw new WorkflowConditionException("it misses a {$sign}");
-        }
     }
 }

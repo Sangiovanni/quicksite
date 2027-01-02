@@ -872,6 +872,9 @@ switch ($action) {
         // that place (a condition or a forEach that reads the project's data, flipped by an earlier
         // phase), or none, the answer is 409 with "planChanged" and nothing is resolved. The plan itself
         // is never taken from the request: every phase is resolved here.
+        // The plan's "leftOut" names each sub-workflow the run does not follow, and why: "missing", "cycle" or "tooDeep".
+        // When a reading the run needs is refused, the answer is 409 with "refusedReadings", each with its command and what
+        // that command says to this person, and there is no plan and no phase.
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             http_response_code(405);
             echo json_encode(['error' => __admin('answers.api.methodNotAllowed')]);
@@ -925,7 +928,7 @@ switch ($action) {
 
         try {
             if (!array_key_exists('phase', $input)) {
-                $data = ['phases' => $manager->planPhases($workflow, $userParams, !empty($input['resumed']))];
+                $data = ['phases' => $manager->planPhases($workflow, $userParams, !empty($input['resumed']), $leftOut), 'leftOut' => $leftOut];
                 // A resumed run keeps its parameters and takes its request shape from the live catalogue.
                 if (is_array($input['keptCommands'] ?? null)) {
                     $data['keptMethods'] = array_map(
@@ -970,6 +973,10 @@ switch ($action) {
             // The form's own rules and sentences: `error` says them all, `errors` names each field by its id.
             http_response_code($e->getCode());
             echo json_encode(['error' => $e->getMessage(), 'errors' => $e->errors]);
+        } catch (WorkflowReadingRefusedException $e) {
+            // `error` says each refusal, as its command words it; `refusedReadings` lists them.
+            http_response_code($e->getCode());
+            echo json_encode(['error' => $e->getMessage(), 'refusedReadings' => $e->readings]);
         } catch (TemplateHelpBindingException $e) {
             http_response_code($e->getCode());
             echo json_encode(['error' => __admin('workflows.specs.startFromTemplate.' . $e->getMessage())]);

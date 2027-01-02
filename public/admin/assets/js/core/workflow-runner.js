@@ -8,7 +8,9 @@
  * panel's `preview` section by its name; a few counted words are read there by their whole path (QSPanelWords), so a page
  * hands those words to its scripts.
  *
- *   prepare(run, kept)      the run's phases asked for, into run.plan; kept (readKept()): a kept rest, put back where it stopped
+ *   prepare(run, kept)      the run's phases asked for, into run.plan, and the workflows it leaves out, into run.leftOut; kept (readKept()):
+ *                           a kept rest, put back where it stopped
+ *   leftOutWords(leftOut)   what a run leaves out, a sentence for each reason; none for a run that leaves nothing out
  *   runPhases(run, each, changed)   each phase resolved as it is reached and given to each(k, phase), which answers its
  *                           outcome: {} when it is done, {stop, phase, from, resolved} when the run stops there. changed() is
  *                           called when a phase ends. Answers null, or where the run stopped: {index, outcome}
@@ -1159,11 +1161,27 @@
             });
         }
 
-        /** The run's phases, every one resolved against the project as it is now. */
+        /** The run's phases, every one resolved against the project as it is now, and what the run leaves out: {phases, leftOut}. */
         function fetchPlan(id, params) {
-            return workflowRequest(id, { params: params }).then(function (data) {
-                return Array.isArray(data.phases) ? data.phases : [];
-            });
+            return workflowRequest(id, { params: params }).then(_planOf);
+        }
+
+        function _planOf(data) {
+            return {
+                phases: Array.isArray(data.phases) ? data.phases : [],
+                leftOut: Array.isArray(data.leftOut) ? data.leftOut : []
+            };
+        }
+
+        /** The workflows a run does not follow (the plan's leftOut), a sentence for each reason, naming them. */
+        function leftOutWords(leftOut) {
+            var words = { missing: 'workflowsLeftOutMissing', cycle: 'workflowsLeftOutCycle', tooDeep: 'workflowsLeftOutTooDeep' };
+            return Object.keys(words).map(function (reason) {
+                var names = leftOut.filter(function (one) { return one.reason === reason; })
+                    .map(function (one) { return one.title; })
+                    .filter(function (name, i, all) { return all.indexOf(name) === i; });
+                return names.length > 0 ? _t(words[reason], { list: names.join(', ') }) : '';
+            }).filter(Boolean);
         }
 
         /**
@@ -1196,7 +1214,9 @@
                 resumed: resume ? true : undefined,
                 keptCommands: keptSteps ? keptSteps.map(function (step) { return step.command || step.name; }) : undefined
             });
-            run.plan = Array.isArray(plan.phases) ? plan.phases : [];
+            var planned = _planOf(plan);
+            run.plan = planned.phases;
+            run.leftOut = planned.leftOut;
             run.index = run.first;
             // A kept rest resumes only where its phase still is: a fresh plan with another phase there
             // (or none) is the plan changed. A rest kept without its phase's key resumes as it was.
@@ -1346,7 +1366,7 @@
             try { localStorage.removeItem(key); } catch (_e) { /* ignore */ }
         }
 
-        return { prepare, runPhases, executeSteps, fetchPlan, fetchPhase, keepRemainder,
+        return { prepare, runPhases, executeSteps, fetchPlan, fetchPhase, leftOutWords, keepRemainder,
             readKept: _readKept, clearKept: _clearKept, typedAgain, lostWords, startAllowance, planRun: _planRun, countedSteps: _countedSteps, rateRefusalWords: _rateRefusalWords };
     }
 
