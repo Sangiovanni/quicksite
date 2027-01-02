@@ -5690,6 +5690,8 @@
         },
         "request": {
             "intro": "An assistant asks to connect.",
+            "again": "Nothing is confirmed yet: compare the number, then press Confirm.",
+            "againWarned": "Nothing is confirmed yet: read the warning first.",
             "compare": "Confirm only if your assistant gave you this same number.",
             "otherwise": "If it gave you another, or says that it could not connect, refuse.",
             "asked": "Asked {ago}.",

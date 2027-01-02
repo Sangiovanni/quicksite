@@ -101,6 +101,31 @@
 .agent-row--asks .agent-row__others > .admin-btn:first-child {
     flex: none;
 }
+/* What Confirm says when it held a click, beside it. Its place is as high as the sentence, which is there unseen: saying it moves no button.
+   In the dialog it is before the buttons, above them where there is no room beside: under them, Confirm would come where a button of the text's moment was. */
+.agent-held {
+    flex: 1 1 14rem;
+    align-self: center;
+    min-width: 0;
+    font-size: var(--font-size-sm);
+}
+.agent-held > p[role] {
+    margin: 0;
+    color: var(--admin-text);
+}
+.agent-held > .agent-held__warned[role] {
+    color: var(--admin-warning);
+}
+/* In a row, under its buttons, as wide as they are; it asks the row for no width of its own, the gap before it taken back, so that they stay where they were. */
+.agent-row--asks .agent-row__actions {
+    align-content: flex-start;
+}
+.agent-row__actions > .agent-held {
+    flex: none;
+    width: 0;
+    min-width: 100%;
+    margin-left: calc(-1 * var(--space-sm));
+}
 .agent-gap {
     flex: 0 1 auto;
     min-width: 0;
@@ -243,6 +268,7 @@
 /* ---- The dialog of the three moments ---- */
 .agent-dialog {
     max-width: 600px;
+    overflow: hidden auto;       /* on a screen too low for its parts, no button is out of reach */
 }
 .agent-dialog .admin-modal__title {
     min-width: 0;

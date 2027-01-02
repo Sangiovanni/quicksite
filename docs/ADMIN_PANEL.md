@@ -5484,8 +5484,11 @@ grows, and the page scrolls by as much, so that what is under your pointer stays
 closes: it is in no storage of the browser. The list is asked again every few seconds only while the dialog waits, never in a hidden
 tab; a few times more once your assistant is connected, and as the dialog closes on it; and once when the tab is shown again. A click on
 **Confirm** carries the number that was on the screen, so a page out of date confirms nothing and shows the request as it is now. What the
-page has just drawn again waits a second before its buttons can be pressed; **Refuse** never waits, and **Confirm** waits again when you come back to the window from
-another one. The second click of a double one is heard by no button. When the server does not answer a click within five seconds, the page says so,
+page has just drawn again waits a second before its buttons can be pressed; **Refuse** never waits. **Confirm** waits until its number has been in sight for a second,
+and the warning that stands over it once a second request has come: when the page opens, when either is drawn again, and when the page was hidden, in a tab behind or a window put away. Beside your assistant's window
+the number stays in sight, and the click that brings the panel's window back confirms it. A click that it could not take yet confirms nothing, and a sentence beside it says so: compare the number, and press it again, or read the
+warning first. On a small screen that click also brings in sight what is still to be read. The clicks of a double one count once: when a button has heard one, none hears the others. A quick series of clicks or taps on **Confirm** is heard once its
+second is over, and only when it began on that **Confirm**, with what it showed then. When the server does not answer a click within five seconds, the page says so,
 and the button can be pressed again. A request that became another one while the page
 was open says so beside its number, until you have answered. What a program says it is, a name and an address are shown as text; anybody
 can write anything there.

@@ -17,8 +17,10 @@
  * confirms no other. So Confirm never takes the focus by itself. And things keep their places: what ends an agent has one, on a
  * row and in the dialog, and Confirm has one of its own in each (_renderPlace()); a row stays where it is among the others while
  * the page is open (place()), and when one above it grows, what is under the pointer stays there on the screen (keepStill()).
- * What is drawn again waits a second all the same (settle()), so does Confirm when the window comes back, and no button hears
- * the second click of a double one.
+ * What is drawn again waits a second all the same (settle()), and no button hears the second click of a double one (guard()).
+ * Confirm's second begins when its number is in sight, and a warning that stands over it, drawn for the first time, drawn again or
+ * shown again (holdConfirm()). Whichever window is in front: a person who compared it beside their assistant's window confirms by
+ * the very click that brings this one back. A click that Confirm holds is never silent: the page says so beside it (sayHeld()).
  *
  * THE FORM asks for a name and the projects; the rest is folded, its values said on the fold's line (sayNow()). It says of a role,
  * and of how many projects an agent may have, only what the list told: `allows.ranks`, `allows.reads_only` and `allows.projects`,
@@ -41,6 +43,10 @@
     const ASK_AFTER = 4;
     /** How long what has just been drawn waits before it can be pressed, in milliseconds. */
     const SETTLE_MS = 1000;
+    /** Two taps closer than this, in milliseconds, are one series: a finger's are not counted by the browser as a mouse's clicks are. */
+    const SERIES_MS = 500;
+    /** How often it is looked whether what is to be read before a Confirm can be, in milliseconds (holdConfirm()). */
+    const LOOK_EVERY_MS = 50;
     /** The longest name the contract lets an agent have, in characters. */
     const NAME_MOST = 64;
     /** How many of the agents that have ended are drawn before the button that draws the others. */
@@ -79,6 +85,8 @@
     const ticked = new Set();
     /** Whether the list has said how many are connected: it then says it when none is any more, in the same place. */
     let counted = false;
+    /** The Confirm that says it held a click, by whose request it confirms and its number (data-confirms); or ''. */
+    let heldAt = '';
 
     // ============================================================
     // What has just been drawn can't be pressed yet
@@ -89,6 +97,7 @@
      * does anything, and each says so (aria-disabled, which keeps the focus where it is). ⚠ It is a second and no more: a later
      * click acts on what is there then, which is why rows and buttons keep their places. **Refuse never waits**
      * (data-at-once): nothing that comes, however often, keeps a person from refusing. Nor does Copy, which answers nothing.
+     * Confirm waits for more than that (holdConfirm()), and never for less.
      */
     function settle(host) {
         window.clearTimeout(host._settling);
@@ -98,63 +107,203 @@
             delete host.dataset.settling;
             host.querySelectorAll('button').forEach(function (button) { if (!button.closest('[data-settling]')) button.removeAttribute('aria-disabled'); });
         }, SETTLE_MS);
+        host.querySelectorAll('[data-confirms]').forEach(holdConfirm);
+    }
+
+    /** What is to be read before a Confirm is pressed, in the page's order: the warning of a second request, and the number. */
+    function toRead(confirm) {
+        return Array.from(confirm.closest('.agent-row, .agent-dialog').querySelectorAll('[data-to-read]'));
+    }
+
+    /** From where to where such a part can be seen: in the dialog's body, or in the window under the panel's header. */
+    function sightOf(confirm) {
+        const dialog = confirm.closest('.agent-dialog');
+        const window_ = document.documentElement.clientHeight;
+        if (!dialog) return { top: document.querySelector('.admin-header').getBoundingClientRect().bottom, bottom: window_ };
+        const box = dialog.getBoundingClientRect();
+        const body = dialog.querySelector('.admin-modal__body').getBoundingClientRect();
+        return { top: Math.max(0, box.top, body.top), bottom: Math.min(window_, box.bottom, body.bottom) };
+    }
+
+    /** Where the words of a part are: its box may be as wide as the page. */
+    function wordsAt(part) {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        return words.getBoundingClientRect();
     }
 
     /**
-     * The window comes back from another one, often by a click that falls wherever the pointer is: Confirm waits a second again,
-     * and it alone, since it is where a number has to be compared. Each is held by itself, in the list and in the dialog.
+     * Whether a part can be read where it is now: in a page that is shown; in sight, all of it, or its end where there is no room
+     * for all, which says what to do; and nothing over it, neither a notice nor a question that stands over the page.
      */
-    function holdConfirms() {
-        document.querySelectorAll('[data-confirms]').forEach(function (confirm) {
-            const place = confirm.parentNode;
-            window.clearTimeout(place._settling);
-            place.dataset.settling = '';
-            confirm.setAttribute('aria-disabled', 'true');
-            place._settling = window.setTimeout(function () {
-                delete place.dataset.settling;
-                if (!confirm.closest('[data-settling]')) confirm.removeAttribute('aria-disabled');
-            }, SETTLE_MS);
+    function isRead(part, sight) {
+        if (document.hidden) return false;
+        const at = wordsAt(part);
+        const top = Math.max(at.top, sight.top);
+        const bottom = Math.min(at.bottom, sight.bottom);
+        const room = sight.bottom - sight.top;
+        if (bottom <= top || bottom - top < 0.9 * Math.min(at.height, room) || (at.height > room && at.bottom > sight.bottom + 1)) return false;
+        return [0.1, 0.5, 0.9].every(function (share) {
+            const on = document.elementFromPoint(at.left + share * at.width, (top + bottom) / 2);
+            return !!on && (part.contains(on) || on.contains(part));
         });
     }
 
-    /** The agent a button of the list is for, by its focus key; '' for any other button. */
+    /**
+     * One Confirm waits until its number, and the warning when there is one, have each been there to be read for a second
+     * (isRead()), one after the other where the screen is too small for both. It is looked many times in that second, from the
+     * first frame the browser draws, and a look that comes late counts for little: what was written in a hidden tab, or while
+     * the page was busy, was not seen. So nothing holds a Confirm once somebody looks.
+     */
+    function holdConfirm(confirm) {
+        const place = confirm.parentNode;
+        const unread = new Set(toRead(confirm));
+        const seenFor = new Map();
+        let lookedAt = performance.now();
+        window.cancelAnimationFrame(place._frame);
+        window.clearInterval(place._looks);
+        place.dataset.settling = '';
+        place._unread = unread;
+        confirm.setAttribute('aria-disabled', 'true');
+        const look = function () {
+            const sight = sightOf(confirm);
+            const more = Math.min(performance.now() - lookedAt, 2 * LOOK_EVERY_MS);
+            lookedAt = performance.now();
+            unread.forEach(function (part) {
+                if (!isRead(part, sight)) seenFor.delete(part);
+                else seenFor.set(part, seenFor.has(part) ? seenFor.get(part) + more : 0);
+                if (seenFor.get(part) >= SETTLE_MS) unread.delete(part);
+            });
+            if (unread.size && confirm.isConnected) return;
+            window.clearInterval(place._looks);
+            delete place.dataset.settling;
+            if (confirm.closest('[data-settling]')) return;
+            confirm.removeAttribute('aria-disabled');
+            confirm.removeAttribute('aria-label');
+            confirm._freeAt = performance.now();
+        };
+        place._frame = window.requestAnimationFrame(function () {
+            look();
+            place._looks = window.setInterval(look, LOOK_EVERY_MS);
+        });
+    }
+
+    /**
+     * Bring in sight what is still to be read before this Confirm: all of it where there is room, else the first part that is
+     * not read yet, or its end when it has no room for itself. In the dialog no button moves, but on a screen too low for it.
+     */
+    function showUnread(confirm) {
+        const parts = toRead(confirm);
+        const next = parts.find(function (part) { return confirm.parentNode._unread.has(part); });
+        if (!next) return;
+        const dialog = confirm.closest('.agent-dialog');
+        const body = dialog ? dialog.querySelector('.admin-modal__body') : document.scrollingElement;
+        if (dialog) body.scrollIntoView({ block: 'nearest' });
+        const sight = sightOf(confirm);
+        const room = sight.bottom - sight.top;
+        const first = wordsAt(parts[0]);
+        const last = wordsAt(parts[parts.length - 1]);
+        const at = last.bottom - first.top <= room ? { top: first.top, bottom: last.bottom } : wordsAt(next);
+        const by = at.bottom > sight.bottom || at.bottom - at.top > room ? at.bottom - sight.bottom : Math.min(0, at.top - sight.top);
+        body.scrollTop += by > 0 ? Math.ceil(by) : Math.floor(by);
+    }
+
+    /** The page opens, or was hidden: Confirm waits again, and it alone, since it is where a number has to be compared. In the list and in the dialog. */
+    function holdConfirms() {
+        sayHeld('');
+        document.querySelectorAll('[data-confirms]').forEach(holdConfirm);
+    }
+
+    /** The agent a button is for: in the dialog its own, in the list the one its focus key names; '' for any other button. */
     function agentOf(button) {
-        return (button.getAttribute('data-focus-key') || '').split(':')[1] || '';
+        const key = (button.getAttribute('data-focus-key') || '').split(':');
+        return key[0] === 'dialog' ? (connection ? connection.id : '') : key[1] || '';
+    }
+
+    /**
+     * Say beside a Confirm that it held a click, or beside none (''): nothing else would tell its person that it did nothing.
+     * Said once, for that number alone: it stays, the page drawn again or not, until a button hears a click, the number is another
+     * one or the page is hidden.
+     * @param {string} asked whose request and its number, as the Confirm holds them (data-confirms)
+     */
+    function sayHeld(asked) {
+        heldAt = asked;
+        document.querySelectorAll('[data-held]').forEach(function (line) {
+            const words = line.dataset.held === asked ? line.previousSibling.textContent : '';
+            if (line.textContent !== words) line.textContent = words;
+        });
     }
 
     /**
      * Before any button of the page or of its dialogs hears a click (a key's too), the ones that come too soon stop here. The clicks of a double
      * one are a series, which the browser counts: once a button has heard one, none hears the others, wherever they fall (the
      * dialog or the question that has just opened under the pointer). Where none has yet, a later one is heard, so that somebody
-     * who presses Refuse or Disconnect again and again is heard once; but never by Confirm. A key held down presses nothing.
+     * who presses Refuse or Disconnect again and again is heard once. By Confirm, only in a series that began on it, as it was
+     * drawn then, with no other window between; and never for a press that began while it waited. A key held down presses nothing.
+     * What Confirm holds, it says (sayHeld()), but while the door is being asked: the answer says what became of it.
      */
     function guard() {
         let heard = false;
+        /** The focus key of the button a series began on: Confirm's holds all it was drawn with. */
+        let began = null;
+        let clickedAt = 0;
+        /** The press a click comes from, when it was made, however late the page hears it, and by what; or null: an assistive tool clicks without one. */
+        let pressed = null;
         document.addEventListener('keydown', function (e) {
-            if (e.repeat && (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button')))) e.preventDefault();
+            if (!e.repeat) pressed = { at: e.timeStamp, by: 'key' };
+            else if (e.key === 'Enter' || (e.key === ' ' && e.target.closest('button'))) e.preventDefault();
         }, true);
+        // A press that is over and was no click is no part of the next one. A finger's click comes a moment after it.
+        ['keyup', 'pointerup', 'pointercancel'].forEach(function (type) {
+            document.addEventListener(type, function () {
+                const over = pressed;
+                window.setTimeout(function () { if (pressed === over) pressed = null; }, SERIES_MS);
+            }, { capture: true, passive: true });
+        });
         document.addEventListener('click', function (e) {
-            if (e.detail <= 1) heard = false;
             const button = e.target.closest('main button, main a, .admin-modal-overlay button');
+            const key = button && button.getAttribute('data-focus-key');
+            const press = pressed;
+            const since = e.timeStamp - clickedAt;
+            pressed = null;
+            clickedAt = e.timeStamp;
+            if (e.detail <= 1) heard = false;
+            if (e.detail <= 1 && !(press && /touch|pen/.test(press.by) && since < SERIES_MS)) began = key;
             if (!button) return;
-            const waits = button.dataset.atOnce === undefined && (acting[agentOf(button)] || button.closest('[data-settling]'));
-            if (waits || (e.detail > 1 && (heard || button.dataset.confirms !== undefined))) {
+            const confirms = button.dataset.confirms !== undefined;
+            const asks = acting[agentOf(button)];
+            const waits = button.dataset.atOnce === undefined && (asks || button.closest('[data-settling]'));
+            const notYet = confirms && (began !== key || (press && press.at < button._freeAt));
+            if (waits || notYet || (e.detail > 1 && heard)) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
+                if (confirms && !asks) {
+                    sayHeld(button.dataset.confirms);
+                    showUnread(button);
+                }
                 return;
             }
             heard = true;
+            sayHeld('');
         }, true);
         ['pointermove', 'pointerdown'].forEach(function (type) {
-            document.addEventListener(type, function (e) { pointer = { x: e.clientX, y: e.clientY }; }, { capture: true, passive: true });
+            document.addEventListener(type, function (e) {
+                pointer = { x: e.clientX, y: e.clientY };
+                if (type === 'pointerdown') pressed = { at: e.timeStamp, by: e.pointerType };
+            }, { capture: true, passive: true });
         });
-        // A page that has just loaded takes the focus too, and comes back from nowhere.
-        let away = false;
-        window.addEventListener('blur', function () { away = true; });
-        window.addEventListener('focus', function () {
-            if (away) holdConfirms();
-            away = false;
+        // The end of a press, and the next clicks of a series, then come to another window.
+        window.addEventListener('blur', function () {
+            pressed = null;
+            began = null;
         });
+        // Another tab, a window put away or covered whole: what was read before is read again, from the moment the page is shown.
+        const hide = function () {
+            holdConfirms();
+            began = null;
+        };
+        document.addEventListener('visibilitychange', function () { if (document.hidden) hide(); });
+        window.addEventListener('pageshow', function (e) { if (e.persisted) hide(); });
     }
 
     // ============================================================
@@ -408,7 +557,7 @@
 
     /** The six digits in two groups, on one line. */
     function _renderNumber(number) {
-        return el('div', { class: 'agent-number', text: number.slice(0, 3) + '\u00a0' + number.slice(3) });
+        return el('div', { class: 'agent-number', 'data-to-read': '', text: number.slice(0, 3) + '\u00a0' + number.slice(3) });
     }
 
     /**
@@ -462,20 +611,39 @@
         return el('div', { class: 'agent-gap', 'aria-hidden': 'true' }, [el('span', { class: 'admin-btn admin-btn--outline', text: QSPanelWords.t(word) })]);
     }
 
-    /** The buttons of a row: at the right what ends the agent, in its place (Refuse, Cancel, Disconnect), and the others before it. */
-    function _renderActions(others, ending) {
+    /** The buttons of a row: at the right what ends the agent, in its place (Refuse, Cancel, Disconnect), and the others before it; under them, what Confirm says. */
+    function _renderActions(others, ending, says) {
         const ends = CFG.offers.refuseAgent || CFG.offers.revokeAgentToken;
         return el('div', { class: 'agent-row__actions' }, [
             el('div', { class: 'agent-row__others' }, others),
-            ends ? _renderPlace(['agentAccess.actions.refuse', 'agentAccess.actions.disconnect', 'common.cancel'], ending) : null
+            ends ? _renderPlace(['agentAccess.actions.refuse', 'agentAccess.actions.disconnect', 'common.cancel'], ending) : null,
+            says
         ]);
     }
 
-    /** Confirm, in the list and in the dialog. Its focus key holds the number, so that the focus never comes back to it on another one. */
-    function _renderConfirm(second, key, number, onClick) {
-        const button = _renderButton(second ? 'outline' : 'primary', QSPanelWords.t('common.confirm'), key + ':' + number, onClick);
-        button.dataset.confirms = '';
+    /**
+     * Confirm, in the list and in the dialog. Its focus key holds all it is drawn with, the number and the second request: neither
+     * the focus nor a series of clicks goes on from one to another.
+     */
+    function _renderConfirm(agent, key, onClick) {
+        const asked = key + ':' + agent.asked.number;
+        const button = _renderButton(agent.second ? 'outline' : 'primary', QSPanelWords.t('common.confirm'), agent.second ? asked + ':' + agent.second.at : asked, onClick);
+        button.dataset.confirms = asked;
         return button;
+    }
+
+    /**
+     * Where a Confirm says that it held a click, beside it: as high as the sentence from the first, so that saying it moves no
+     * button, and there before the words, so that who hears the page is told. Once somebody else came with the same code it
+     * sends the person to the warning, never to Confirm (_renderAskedRow()).
+     */
+    function _renderHeld(agent, confirm) {
+        const asked = confirm.dataset.confirms;
+        const words = QSPanelWords.t(agent.second ? 'agentAccess.request.againWarned' : 'agentAccess.request.again');
+        return el('div', { class: 'agent-place agent-held' }, [
+            el('span', { 'aria-hidden': 'true', text: words }),
+            el('p', { role: 'status', class: agent.second ? 'agent-held__warned' : '', 'data-held': asked, text: heldAt === asked ? words : '' })
+        ]);
     }
 
     /** Refuse, in the list and in the dialog: it can be pressed at once, whatever has just been drawn (settle()). */
@@ -576,7 +744,9 @@
         if (!agent.second) return null;
         if (cameLate(agent)) return _renderSentence('agentAccess.second.late', { ago: ago(agent.second.at) });
         const said = agent.state === 'connected' || agent.state === 'confirmed';
-        return _renderSentence(said ? 'agentAccess.second.lives' : 'agentAccess.second.asked', { ago: ago(agent.second.at) }, cls);
+        const line = _renderSentence(said ? 'agentAccess.second.lives' : 'agentAccess.second.asked', { ago: ago(agent.second.at) }, cls);
+        line.dataset.toRead = '';
+        return line;
     }
 
     /** How a connection ended, or why it was never made. */
@@ -637,7 +807,7 @@
     function _renderAskedRow(agent) {
         const second = _renderSecond(agent, 'agent-row__alert');
         const compare = second ? null : el('p', null, [strong(QSPanelWords.t('agentAccess.request.compare')), ' ', QSPanelWords.t('agentAccess.request.otherwise')]);
-        const confirm = CFG.offers.confirmAgent ? _renderConfirm(second, 'confirm:' + agent.id, agent.asked.number, function (button) {
+        const confirm = CFG.offers.confirmAgent ? _renderConfirm(agent, 'confirm:' + agent.id, function (button) {
             confirmRequest(button, agent.id, agent.asked.number);
         }) : null;
         const refuse = CFG.offers.refuseAgent ? _renderRefuse('refuse:' + agent.id, function (button) {
@@ -647,7 +817,7 @@
             el('div', { class: 'agent-row__main' }, [
                 _renderTitle(agent), second, _renderChanged(agent), _renderNumber(agent.asked.number), compare, _renderAsked(agent.asked)
             ]),
-            _renderActions([confirm, CFG.offers.reconnectAgentToken ? _renderGap('agentAccess.actions.reconnect') : null], refuse)
+            _renderActions([confirm, CFG.offers.reconnectAgentToken ? _renderGap('agentAccess.actions.reconnect') : null], refuse, confirm && _renderHeld(agent, confirm))
         ]);
     }
 
@@ -819,7 +989,8 @@
         // which asks nothing.
         if (inside) (window.QSDom.byFocusKey(key) || host).focus({ preventScroll: true });
         keepStill(host, on);
-        if (!first) settle(host);
+        if (first) holdConfirms();
+        else settle(host);
     }
 
     // ============================================================
@@ -916,7 +1087,7 @@
         const agent = agentById(id);
         connection = {
             id: id, name: name, code: connectionCode, until: agent ? agent.until : null, body: body, foot: foot, drawn: '', left: null,
-            timer: 0, clock: 0, sure: 0, said: null, after: ASK_AFTER
+            timer: 0, clock: 0, said: null, after: ASK_AFTER
         };
         connection.shown = QuickSiteUtils.openModal(box, {
             focusable: function () { return QuickSiteUtils.focusables(box); },
@@ -938,10 +1109,10 @@
         if (!connection) return;
         const was = connection;
         connection = null;
+        if (heldAt.startsWith('dialog:')) sayHeld('');
         was.code = null;
         window.clearTimeout(was.timer);
         window.clearInterval(was.clock);
-        window.clearTimeout(was.sure);
         if (was.drawn === 'text') clearNode(was.body);
         was.shown.close();
         showList();
@@ -1027,7 +1198,6 @@
             connection.mark = mark;
             connection.drawn = now_;
             connection.left = null;
-            window.clearTimeout(connection.sure);
             // The code has served, or never will: it is held no longer.
             if (now_ !== 'text') connection.code = null;
             const hadFocus = connection.shown.overlay.contains(document.activeElement);
@@ -1037,6 +1207,8 @@
             ({ text: drawText, number: drawNumber, coming: drawComing, connected: drawConnected, ended: drawEnded, gone: drawEnded, replaced: drawEnded })[now_](agent);
             settle(connection.foot);
             connection.body.scrollTop = 0;
+            const confirm = connection.foot.querySelector('[data-confirms]');
+            if (confirm) showUnread(confirm);
             // The focus goes to what the dialog now says, never to Confirm: a key meant for the last moment's button confirms nothing.
             if (hadFocus) connection.body.focus({ preventScroll: true });
         }
@@ -1049,7 +1221,7 @@
      * ⚠ So in the dialog no pointer that rests where another button was finds Confirm under it, nor Disconnect where Confirm
      * was; one click too many on Confirm closes a window whose agent is connected, and no more. On a phone there is no room beside for Copy: it is above the text (responsive.css, agent-foot--text).
      * @param {HTMLElement|null} goes the button at the left
-     * @param {{ends: HTMLElement|null, last: HTMLElement|null}|null} answer the two at the right, where the moment has them
+     * @param {{ends: HTMLElement|null, last: HTMLElement|null, says: HTMLElement|null}|null} answer the two at the right, where the moment has them, and what Confirm says before them
      */
     function fillDialog(at, parts, goes, answer) {
         const foot = connection.foot;
@@ -1057,6 +1229,7 @@
         parts.forEach(function (part) { if (part) connection.body.appendChild(part); });
         if (goes) foot.appendChild(el('div', { class: 'agent-foot__goes' }, [goes]));
         if (answer) {
+            if (answer.says) foot.appendChild(answer.says);
             foot.appendChild(el('div', { class: 'agent-foot__answer' }, [
                 _renderPlace(['agentAccess.actions.refuse', 'agentAccess.actions.disconnect'], answer.ends),
                 _renderPlace(['common.confirm', 'agentAccess.dialog.done'], answer.last)
@@ -1166,20 +1339,16 @@
     /** The number to compare; or, once somebody else came with the same code, what to do then, alone (_renderAskedRow()). */
     function drawNumber(agent) {
         const second = _renderSecondAlert(agent);
-        const confirm = CFG.offers.confirmAgent ? _renderConfirm(second, 'dialog:confirm', agent.asked.number, function (button) {
+        const confirm = CFG.offers.confirmAgent ? _renderConfirm(agent, 'dialog:confirm', function (button) {
             decide(button, 'confirmAgent', { id: agent.id, number: agent.asked.number });
         }) : null;
         const refuse = CFG.offers.refuseAgent ? _renderRefuse('dialog:refuse', function (button) {
             decide(button, 'refuseAgent', { id: agent.id });
         }) : null;
         if (confirm) {
-            confirm.disabled = true;
-            // Who hears the page is told that it is a matter of a moment; the word on the button doesn't move.
+            // Who hears the page is told that it is a matter of a moment, until it is (holdConfirm()); the word on the button doesn't
+            // move. Never `disabled`: a click on a disabled button reaches nobody, who could not be told.
             confirm.setAttribute('aria-label', QSPanelWords.t('agentAccess.dialog.notReady'));
-            connection.sure = window.setTimeout(function () {
-                confirm.disabled = false;
-                confirm.removeAttribute('aria-label');
-            }, SETTLE_MS);
         }
         fillDialog(1, [
             second,
@@ -1191,7 +1360,7 @@
                 second ? null : el('p', { class: 'agents-muted', text: QSPanelWords.t('agentAccess.request.otherwise') }),
                 _renderAskedHint(agent.asked)
             ])
-        ], null, { ends: refuse, last: confirm });
+        ], null, { ends: refuse, last: confirm, says: confirm && _renderHeld(agent, confirm) });
     }
 
     function _renderAskedHint(asked) {
