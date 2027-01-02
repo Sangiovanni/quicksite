@@ -233,6 +233,24 @@ final class RolesAndMemberships implements UserAccess, UserStars, UserPreference
     }
 
     /**
+     * Writes one line in PHP's error log when the deployer's roles file names what is no category of the engine's: it grants nothing, and no request stops for it. An update can rename a category, and a role that file lists then loses it with no other sign; a misspelled name is lost as silently.
+     *
+     * One line for the whole file, of the first ten names, each cut to sixty characters. None can start a line of its own: a file with a name of another shape than a category's stops every request (Roles).
+     *
+     * @param list<string> $categories every category the engine has
+     */
+    public function tellUnknown(array $categories): void
+    {
+        $unknown = $this->roles()->unknown($categories);
+        if ($unknown !== []) {
+            $each = array_map(static fn (string $name, array $keys): string => (strlen($name) > 60 ? substr($name, 0, 60) . '...' : $name) . ' (' . implode(', ', $keys) . ')'
+                . (isset(Roles::RENAMED[$name]) ? ', now ' . Roles::RENAMED[$name] : ''), array_keys($unknown), $unknown);
+            $more = count($each) - 10;
+            Files::say('the roles file ' . Files::name($this->deployerRoles) . ' names what is no category of commands, and grants nothing by it: ' . implode('; ', array_slice($each, 0, 10)) . ($more > 0 ? "; and $more more" : '') . '. The file ' . Files::name(dirname($this->shippedRoles, 3) . '/management/config/categories.php') . ' lists the categories.');
+        }
+    }
+
+    /**
      * Makes the roster of a project just created, its creator the owner and the one member; stops the call on a project that has one already, and on one whose creator's account went meanwhile.
      *
      * The account can't be deleted while it is made: one that is gone would

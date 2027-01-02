@@ -111,7 +111,7 @@ function __command_importProject(array $params = [], array $urlParams = []): Api
     }
     // An uploaded file is the ONLY way an archive gets in.
     else {
-        // Same distinction uploadAsset draws: an archive PHP discarded for
+        // Same distinction uploadMedia draws: an archive PHP discarded for
         // exceeding post_max_size arrives here looking exactly like no archive
         // at all. An import ZIP is the one upload most likely to be big, so this
         // is the surface where the wrong answer costs the most.
@@ -1670,7 +1670,7 @@ function getUploadErrorMessage(int $errorCode): string {
     $limits = qs_upload_limits();
 
     $messages = [
-        // The number, not the directive name — see uploadAsset for the same
+        // The number, not the directive name — see uploadMedia for the same
         // correction. "File exceeds upload_max_filesize" told a caller which
         // config key to blame and never what the ceiling actually is.
         UPLOAD_ERR_INI_SIZE => 'The archive is larger than this server accepts for a single upload ('

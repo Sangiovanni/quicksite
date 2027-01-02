@@ -178,14 +178,14 @@ function qs_tp_engine(): string {
 }
 
 /**
- * The photos a template's steps bring in (uploadAsset's templatePhoto), by name, each with the hash of the file shipped in
+ * The photos a template's steps bring in (uploadMedia's templatePhoto), by name, each with the hash of the file shipped in
  * the photos' folder ('' when it is missing): a photo that changes makes its template's preview stale.
  */
 function qs_tp_photos(string $templateFile): array {
     $t = json_decode((string) @file_get_contents($templateFile), true);
     $photos = [];
     foreach ((array) ($t['steps'] ?? []) as $step) {
-        if (!is_array($step) || ($step['command'] ?? null) !== 'uploadAsset') continue;
+        if (!is_array($step) || ($step['command'] ?? null) !== 'uploadMedia') continue;
         $name = $step['params']['templatePhoto'] ?? null;
         if (!is_string($name) || !qs_is_template_photo_name($name)) continue;
         $file = QS_TP_SECURE . '/admin/workflows/templates/photos/' . $name;

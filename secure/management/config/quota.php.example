@@ -38,7 +38,7 @@ return [
 
     // ── Axis 1: upload rate ──────────────────────────────────────────────────
     // How many uploads one account may perform per period. Counts both
-    // `uploadAsset` (file or URL) and `importProject`, and counts only uploads
+    // `uploadMedia` (file or URL) and `importProject`, and counts only uploads
     // that actually WROTE something — a refused upload does not spend an
     // allowance.
     //

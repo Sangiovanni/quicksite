@@ -1199,7 +1199,7 @@
         "assets": {
             "filterByCategory": "Filtrer par catégorie"
         },
-        "deleteAsset": {
+        "deleteMedia": {
             "filesToDelete": "Fichiers à supprimer",
             "selectAll": "Tout sélectionner",
             "deleteFailed": "Échec de la suppression",
@@ -1220,7 +1220,7 @@
                 "other": "Fichiers supprimés\u00a0: {deleted} sur {count}. Non supprimés\u00a0: {names}"
             }
         },
-        "uploadAsset": {
+        "uploadMedia": {
             "or": "ou",
             "multiFileTip": "Plusieurs fichiers à envoyer\u00a0? Utilisez la page {link}.",
             "assetManagement": "Médias",

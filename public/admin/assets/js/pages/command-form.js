@@ -1845,15 +1845,15 @@ async function initEnhancedFeatures() {
         case 'editStructure':
             await initEditStructureForm();
             break;
-        case 'deleteAsset':
-            await initDeleteAssetForm();
+        case 'deleteMedia':
+            await initDeleteMediaForm();
             break;
-        case 'editAsset':
+        case 'editMedia':
             await initAssetSelectForm();
-            initEditAssetExtensionHint();
+            initEditMediaExtensionHint();
             break;
-        case 'listAssets':
-            await initListAssetsForm();
+        case 'listMedia':
+            await initListMediaForm();
             break;
         case 'getStructure':
             await initGetStructureForm();
@@ -1885,8 +1885,8 @@ async function initEnhancedFeatures() {
         case 'deleteTranslationKeys':
             await initDeleteTranslationKeysForm();
             break;
-        case 'uploadAsset':
-            await initUploadAssetForm();
+        case 'uploadMedia':
+            await initUploadMediaForm();
             break;
         case 'editFavicon':
             await initEditFaviconForm();
@@ -2387,7 +2387,7 @@ async function initAssetSelectForm() {
         // Refresh select after successful asset operations
         form.addEventListener('command-success', (e) => {
             const { command, data, result } = e.detail || {};
-            if (command === 'deleteAsset') {
+            if (command === 'deleteMedia') {
                 // Single delete: remove filename from select
                 if (data?.filename) {
                     const option = filenameSelect.querySelector(`option[value="${CSS.escape(data.filename)}"]`);
@@ -2402,7 +2402,7 @@ async function initAssetSelectForm() {
                 }
                 filenameSelect.value = '';
             }
-            if (command === 'editAsset' && result?.oldFilename) {
+            if (command === 'editMedia' && result?.oldFilename) {
                 // Rename: update the option value and text
                 const option = filenameSelect.querySelector(`option[value="${CSS.escape(result.oldFilename)}"]`);
                 if (option) {
@@ -2428,10 +2428,10 @@ async function populateAssetFilenames(selectEl, category) {
 }
 
 /**
- * For editAsset: show the file extension as a read-only suffix next to newFilename input.
+ * For editMedia: show the file extension as a read-only suffix next to newFilename input.
  * Updates when the filename select changes.
  */
-function initEditAssetExtensionHint() {
+function initEditMediaExtensionHint() {
     const form = document.getElementById('command-form');
     const filenameSelect = form.querySelector('[name="filename"]');
     const newFilenameInput = form.querySelector('[name="newFilename"]');
@@ -2478,9 +2478,9 @@ function initEditAssetExtensionHint() {
 }
 
 /**
- * Initialize deleteAsset form with checkbox-based multi-select.
+ * Initialize deleteMedia form with checkbox-based multi-select.
  */
-async function initDeleteAssetForm() {
+async function initDeleteMediaForm() {
     const form = document.getElementById('command-form');
 
     // Remove the auto-generated filename input
@@ -2521,12 +2521,12 @@ async function initDeleteAssetForm() {
     });
 
     const container = QSDom.el('div', { class: 'admin-form-group' }, [
-        _renderLabel(QSPanelWords.t('commandForm.deleteAsset.filesToDelete')),
+        _renderLabel(QSPanelWords.t('commandForm.deleteMedia.filesToDelete')),
         QSDom.el('div', { style: 'display:flex;gap:0.5rem;align-items:center;margin-bottom:0.5rem;' }, [
             QSDom.el('label', {
                 style: 'display:flex;align-items:center;gap:0.3rem;font-size:0.8rem;'
                      + 'color:var(--admin-text-muted);white-space:nowrap;cursor:pointer;'
-            }, [selectAllCheckbox, ' ' + QSPanelWords.t('commandForm.deleteAsset.selectAll')])
+            }, [selectAllCheckbox, ' ' + QSPanelWords.t('commandForm.deleteMedia.selectAll')])
         ]),
         fileListEl,
         countHint
@@ -2558,7 +2558,7 @@ async function initDeleteAssetForm() {
         return Array.from(fileListEl.querySelectorAll('.delete-file-cb:checked')).map(cb => cb.value);
     }
 
-    // deleteAsset declares TWO parameters, `filename` and `filenames`. The
+    // deleteMedia declares TWO parameters, `filename` and `filenames`. The
     // checkbox list above replaced the `filename` field, but `filenames` is a
     // separate field of its own and stayed on screen, empty, whatever you
     // ticked — which reads as a broken form. Mirror the ticked files into it so
@@ -2568,7 +2568,7 @@ async function initDeleteAssetForm() {
     function updateCount() {
         const checked = getChecked();
         countHint.textContent = checked.length === 0 ? ''
-            : QSPanelWords.count('commandForm.deleteAsset.selectedCount', checked.length);
+            : QSPanelWords.count('commandForm.deleteMedia.selectedCount', checked.length);
         selectAllCheckbox.checked = fileListEl.querySelectorAll('.delete-file-cb').length > 0 &&
             fileListEl.querySelectorAll('.delete-file-cb:not(:checked)').length === 0;
         if (filenamesField) {
@@ -2605,16 +2605,16 @@ async function initDeleteAssetForm() {
         const originalBtnNodes = Array.from(submitBtn.childNodes);
         QSDom.clear(submitBtn);
         submitBtn.appendChild(QSDom.el('span', { class: 'admin-spinner' }));
-        submitBtn.appendChild(document.createTextNode(' ' + QSPanelWords.count('commandForm.deleteAsset.deletingCount', checked.length)));
+        submitBtn.appendChild(document.createTextNode(' ' + QSPanelWords.count('commandForm.deleteMedia.deletingCount', checked.length)));
 
         const responseDiv = document.getElementById('command-response');
 
         try {
             let result;
             if (checked.length === 1) {
-                result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filename: checked[0] });
+                result = await QuickSiteAdmin.apiRequest('deleteMedia', 'DELETE', { filename: checked[0] });
             } else {
-                result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filenames: checked });
+                result = await QuickSiteAdmin.apiRequest('deleteMedia', 'DELETE', { filenames: checked });
             }
 
             QuickSiteAdmin.displayResponse(responseDiv, result);
@@ -2629,16 +2629,16 @@ async function initDeleteAssetForm() {
                 updateCount();
 
                 if (failed.length > 0) {
-                    QuickSiteAdmin.showToast(QSPanelWords.count('commandForm.deleteAsset.deletedPartialCount', checked.length, {
+                    QuickSiteAdmin.showToast(QSPanelWords.count('commandForm.deleteMedia.deletedPartialCount', checked.length, {
                         deleted: QSPanelWords.number(checked.length - failed.length),
                         names: QSPanelWords.list(failed, 'unit')
                     }), 'warning');
                 } else {
-                    QuickSiteAdmin.showToast(QSPanelWords.count('commandForm.deleteAsset.deletedCount', checked.length), 'success');
+                    QuickSiteAdmin.showToast(QSPanelWords.count('commandForm.deleteMedia.deletedCount', checked.length), 'success');
                 }
             } else {
                 QuickSiteAdmin.showToast(
-                    result.data?.message || QSPanelWords.t('commandForm.deleteAsset.deleteFailed'), 'error');
+                    result.data?.message || QSPanelWords.t('commandForm.deleteMedia.deleteFailed'), 'error');
             }
         } catch (error) {
             QuickSiteAdmin.displayResponse(responseDiv, { ok: false, status: 0, data: { error: error.message } });
@@ -2652,9 +2652,9 @@ async function initDeleteAssetForm() {
 }
 
 /**
- * Initialize listAssets form with optional category select
+ * Initialize listMedia form with optional category select
  */
-async function initListAssetsForm() {
+async function initListMediaForm() {
     const form = document.getElementById('command-form');
     
     // Convert category to select (it's a URL segment parameter)
@@ -2663,7 +2663,7 @@ async function initListAssetsForm() {
         const categorySelect = document.createElement('select');
         categorySelect.name = 'category';
         categorySelect.className = 'admin-select';
-        // Not required - it's optional for listAssets
+        // Not required - it's optional for listMedia
         categorySelect.required = false;
         
         // Preserve URL param attribute if present
@@ -2690,11 +2690,11 @@ async function initListAssetsForm() {
 }
 
 /**
- * Initialize uploadAsset form — single file upload (atomic command).
+ * Initialize uploadMedia form — single file upload (atomic command).
  * For multi-file upload, use the dedicated Media page (/admin/media).
  * Category is auto-detected from file extension (no category select needed).
  */
-async function initUploadAssetForm() {
+async function initUploadMediaForm() {
     const form = document.getElementById('command-form');
     
     // Fetch allowed extensions for hint display
@@ -2713,7 +2713,7 @@ async function initUploadAssetForm() {
     // Show allowed extensions hint below file input
     if (fileInput && allExtensions.length) {
         const hint = document.createElement('small');
-        hint.textContent = QSPanelWords.t('commandForm.uploadAsset.allowedExtensions', { list: QSPanelWords.list(allExtensions, 'unit') });
+        hint.textContent = QSPanelWords.t('commandForm.uploadMedia.allowedExtensions', { list: QSPanelWords.list(allExtensions, 'unit') });
         const group = fileInput.closest('.admin-form-group');
         if (group) group.appendChild(hint);
     }
@@ -2725,7 +2725,7 @@ async function initUploadAssetForm() {
         const urlGroup = urlInput.closest('.admin-form-group');
         if (urlGroup) {
             const divider = QSDom.el('div', { class: 'admin-url-upload__divider' }, [
-                QSDom.el('span', { text: QSPanelWords.t('commandForm.uploadAsset.or') })
+                QSDom.el('span', { text: QSPanelWords.t('commandForm.uploadMedia.or') })
             ]);
             fileGroup.after(divider);
             divider.after(urlGroup);
@@ -2757,14 +2757,14 @@ async function initUploadAssetForm() {
     // Add link to the Media page for multi-file uploads
     const pageHeader = document.querySelector('.admin-page-header');
     if (pageHeader) {
-        const tip = _renderHint(QSPanelWords.parts('commandForm.uploadAsset.multiFileTip', {
+        const tip = _renderHint(QSPanelWords.parts('commandForm.uploadMedia.multiFileTip', {
             // The Media page is routed 'media', NOT 'assets' — a directory
             // named 'assets' would shadow it, and public/admin/assets/ is a
             // real one. See AdminRouter::$validPages.
             link: QSDom.el('a', {
                 class: 'admin-link',
                 href: (window.QUICKSITE_CONFIG?.adminBase || '/admin') + '/media',
-                text: QSPanelWords.t('commandForm.uploadAsset.assetManagement')
+                text: QSPanelWords.t('commandForm.uploadMedia.assetManagement')
             })
         }), 'admin-form-hint');
         tip.style.marginTop = 'var(--space-sm)';

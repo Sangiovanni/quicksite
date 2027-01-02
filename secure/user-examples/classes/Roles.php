@@ -47,13 +47,17 @@ final class Roles
     /** The key of what an agent may be given at all, whatever its role: it is no role. A category missing from it is no agent's, one the engine gains later included. */
     public const AGENTS = 'agents';
 
+    /** The categories that had another name: what a deployer's file still calls by it is told the new one, and grants nothing by the old. */
+    public const RENAMED = ['asset.write' => 'media.write'];
+
     /** What the owner's role is given in place of a list: every category, one added later included. */
     public const EVERY_CATEGORY = '*';
 
     /**
      * @param array<string, list<string>|string> $lists what each key is given: signed_in and agents, then the roles, the lowest first
+     * @param list<string> $deployers the keys whose list the deployer's file gives
      */
-    private function __construct(private readonly array $lists)
+    private function __construct(private readonly array $lists, private readonly array $deployers)
     {
     }
 
@@ -71,14 +75,13 @@ final class Roles
                 Files::stop('the roles file ' . Files::name($shippedFile) . ' is wrong: it gives nothing to the key ' . $key . '.');
             }
         }
-        if ($deployerFile !== null && Files::present($deployerFile)) {
-            $given = self::checked($deployerFile) + $given;
-        }
+        $own = $deployerFile !== null && Files::present($deployerFile) ? self::checked($deployerFile) : [];
+        $given = $own + $given;
         $lists = [];
         foreach ([self::SIGNED_IN, self::AGENTS, ...self::NAMES] as $key) {
             $lists[$key] = $given[$key];
         }
-        return new self($lists);
+        return new self($lists, array_map(strval(...), array_keys($own)));
     }
 
     /**
@@ -107,6 +110,25 @@ final class Roles
     public function agents(string $category): bool
     {
         return in_array($category, $this->lists[self::AGENTS], true);
+    }
+
+    /**
+     * Returns the names the deployer's file gives that are no category of the engine's, each with the keys that give it: each grants nothing. The shipped file is not looked at.
+     *
+     * @param list<string> $categories every category the engine has
+     * @return array<string, list<string>>
+     */
+    public function unknown(array $categories): array
+    {
+        $unknown = [];
+        foreach ($this->deployers as $key) {
+            if ($key !== self::OWNER) {
+                foreach (array_diff($this->lists[$key], $categories) as $name) {
+                    $unknown[$name][] = $key;
+                }
+            }
+        }
+        return $unknown;
     }
 
     /**

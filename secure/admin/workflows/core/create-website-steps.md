@@ -14,7 +14,7 @@ You are creating a multi-page website from a blank QuickSite project.
 
 ## CRITICAL: Command Order Rules
 
-**⚠️ MANDATORY ORDER:**{{#if param.aiPictures === true}} each `uploadAsset` of your own pictures comes FIRST, before any step that shows its picture.{{/if}}
+**⚠️ MANDATORY ORDER:**{{#if param.aiPictures === true}} each `uploadMedia` of your own pictures comes FIRST, before any step that shows its picture.{{/if}}
 
 {{#if param.multilingual === true}}
 **Note: Languages are already configured.** The project has multilingual mode enabled with these languages: {{data.langData.languages}} (default: {{data.langData.default_language}}). **Write the texts of {{data.langData.default_language}} only:** the other languages are translated from them in later phases.
@@ -420,7 +420,7 @@ The dark colours are designed in a later phase, with the rest of the look: do no
 - [ ] Footer contains `{ "component": "lang-switch", "data": {} }` ← **REQUIRED!**
 {{/if}}{{#if param.darkMode === true}}
 - [ ] The menu or the footer contains `{ "component": "theme-switch", "data": {} }`, once ← **REQUIRED!**{{/if}}{{#if param.aiPictures === true}}
-- [ ] Each `uploadAsset` of your own pictures comes first, its link written the same wherever the picture shows{{/if}}
+- [ ] Each `uploadMedia` of your own pictures comes first, its link written the same wherever the picture shows{{/if}}
 - [ ] Links follow the link rules above: `/route-name` to a page, `#section-id` to a section of the same page, `/#section-id` to one of the home page from the menu and the footer
 - [ ] External links have `target="_blank"`
 - [ ] All text uses `textKey`, never hardcoded strings

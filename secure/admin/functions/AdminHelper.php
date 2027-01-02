@@ -137,7 +137,7 @@ function getCommandCategories(): array {
         'asset_management' => [
             'label' => __admin('commands.categoryNames.asset_management'),
             'icon' => 'image',
-            'commands' => ['uploadAsset', 'deleteAsset', 'listAssets', 'editAsset']
+            'commands' => ['uploadMedia', 'deleteMedia', 'listMedia', 'editMedia']
         ],
         'style_management' => [
             'label' => __admin('commands.categoryNames.style_management'),

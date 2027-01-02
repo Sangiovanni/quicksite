@@ -3,7 +3,7 @@
  * by: its badge, its own `<img alt>`, the edit form.
  *
  * Media keeps a picture's `alt` as a translation key. The text of each language lives in the project's word files
- * (setTranslationKeys writes one language, deleteTranslationKeys removes one), and editAsset stores the key as the
+ * (setTranslationKeys writes one language, deleteTranslationKeys removes one), and editMedia stores the key as the
  * picture's alt. What reads the key: a placed picture (the editor's picker copies it into the element, and the
  * renderer reads it in the page's language), `og:image:alt` (qs_social_picture_alt()) and Media's own badge.
  *
@@ -145,7 +145,7 @@ window.QSMediaAlt = (function () {
     const del = (lang, key) => ({ command: 'deleteTranslationKeys', method: 'DELETE', body: { language: lang, keys: [key] } });
 
     /**
-     * The writes one save makes, in order, each with what takes it back. The words first, then editAsset: the picture
+     * The writes one save makes, in order, each with what takes it back. The words first, then editMedia: the picture
      * names a key only once the key holds a text. An existing key is edited in place; a text written before languages
      * becomes a key when an alt text changes (the default language keeps that text unless it was changed); a picture
      * with no alt gets a key when a text is written. On a one-language project the pages read default.json, so a word
@@ -154,7 +154,7 @@ window.QSMediaAlt = (function () {
      *
      * @param {Object} o
      * @param {string} o.alt          the picture's alt now ('' for none)
-     * @param {string} o.filename     the picture's file name (what editAsset names)
+     * @param {string} o.filename     the picture's file name (what editMedia names)
      * @param {string[]} o.langs      the project's languages
      * @param {string} o.defaultLang
      * @param {boolean} o.oneLanguage true on a one-language project
@@ -206,7 +206,7 @@ window.QSMediaAlt = (function () {
         const body = { filename: o.filename };
         if (newAlt !== undefined) body.alt = newAlt;
         if (o.description && clean(o.description.to) !== clean(o.description.from)) body.description = clean(o.description.to);
-        if (!needsKey && Object.keys(body).length > 1) steps.push({ command: 'editAsset', method: 'POST', body: body, lang: null, undo: [] });
+        if (!needsKey && Object.keys(body).length > 1) steps.push({ command: 'editMedia', method: 'POST', body: body, lang: null, undo: [] });
         return { steps: needsKey ? [] : steps, changed: changed, key: key, alt: newAlt, needsKey: needsKey };
     }
 

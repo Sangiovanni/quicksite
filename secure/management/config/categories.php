@@ -39,7 +39,7 @@ return [
             'listPages', 'findComponentUsages', 'getTranslation', 'getTranslations',
             'getTranslationKeys', 'getLangList', 'checkStructureMulti',
             'validateTranslations', 'getUnusedTranslationKeys', 'analyzeTranslations',
-            'analyzeReachability', 'listAssets', 'getStyles', 'getRootVariables',
+            'analyzeReachability', 'listMedia', 'getStyles', 'getRootVariables',
             'listStyleRules', 'getStyleRule', 'listKeyframes', 'getKeyframes',
             'getAnimatedSelectors', 'listAliases', 'listJsFunctions',
             'listDataBindings', 'listInteractions', 'getPageEvents', 'getStateStores',
@@ -98,10 +98,10 @@ return [
         'commands' => ['setRouteResolver'],
     ],
 
-    // Assets + favicon (uploadAsset's URL mode is guarded against SSRF).
-    'asset.write' => [
+    // Assets + favicon (uploadMedia's URL mode is guarded against SSRF).
+    'media.write' => [
         'scope' => 'project',
-        'commands' => ['uploadAsset', 'editAsset', 'deleteAsset', 'editFavicon'],
+        'commands' => ['uploadMedia', 'editMedia', 'deleteMedia', 'editFavicon'],
     ],
 
     // Interactions / page events / state stores (JS-verb surface).

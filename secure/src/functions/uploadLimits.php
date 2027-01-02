@@ -94,7 +94,7 @@ const QS_MULTIPART_OVERHEAD_BUDGET = 4096;
 /**
  * QuickSite's own per-category ceilings, in bytes.
  *
- * Single source of truth: `uploadAsset` enforces these, and the admin panel
+ * Single source of truth: `uploadMedia` enforces these, and the admin panel
  * shows them. They used to exist only inside the command, so the UI could not
  * name a limit it was about to enforce.
  */

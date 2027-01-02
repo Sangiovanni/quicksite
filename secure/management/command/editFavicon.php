@@ -14,7 +14,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
  * page head, and the copied config carries the selection into a build.
  *
  * The command checks that the image is in this project's media library.
- * uploadAsset validates image content when adding it to the library.
+ * uploadMedia validates image content when adding it to the library.
  *
  * @method POST
  * @url    /management/p/<projectId>/editFavicon

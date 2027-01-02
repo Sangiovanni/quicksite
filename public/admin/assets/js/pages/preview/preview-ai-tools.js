@@ -2888,8 +2888,8 @@ window.PreviewAiTools = (function () {
             fail: 0,
             ran: false,
             last: null,
-            // Pictures by link: each link a step downloaded, by the stored path uploadAsset answered (a resumed
-            // run keeps its own); every link an uploadAsset step names; the outside picture addresses placed.
+            // Pictures by link: each link a step downloaded, by the stored path uploadMedia answered (a resumed
+            // run keeps its own); every link an uploadMedia step names; the outside picture addresses placed.
             swaps: opts.resume && opts.resume.swaps && typeof opts.resume.swaps === 'object' ? Object.assign({}, opts.resume.swaps) : {},
             links: [],
             outside: []
@@ -3617,16 +3617,16 @@ window.PreviewAiTools = (function () {
 
     // ──────────────────────────── Pictures by link ──────────────────────
     //
-    // A step that brings a picture in by its link (uploadAsset with url) cannot know the name the picture
-    // gets: uploadAsset names the stored file itself (a name taken, a redirect) and answers its path. Once
+    // A step that brings a picture in by its link (uploadMedia with url) cannot know the name the picture
+    // gets: uploadMedia names the stored file itself (a name taken, a redirect) and answers its path. Once
     // the download succeeds, that link, wherever it stands as a whole address in a step still to run,
     // becomes the stored path. A link left (a download that failed, a use before its upload, a link with no
     // upload) is an address outside the site: the run's summary lists every one its steps placed.
 
-    /** The link an uploadAsset step downloads, or ''. */
+    /** The link an uploadMedia step downloads, or ''. */
     function _downloadedLink(step) {
         var p = step && step.params;
-        return step && step.command === 'uploadAsset' && p && typeof p.url === 'string' ? p.url : '';
+        return step && step.command === 'uploadMedia' && p && typeof p.url === 'string' ? p.url : '';
     }
 
     /** Whether text[at] is where an address may start (the text's start, a space, a quote, `(` or `,`). */
@@ -3714,7 +3714,7 @@ window.PreviewAiTools = (function () {
     }
 
     /**
-     * Every swap made in steps[from..]: each changed step replaced in place by its swapped copy (an uploadAsset
+     * Every swap made in steps[from..]: each changed step replaced in place by its swapped copy (an uploadMedia
      * step's own url stays: it is what that step downloads). The changed indexes.
      */
     function _applySwaps(steps, from, swaps) {
@@ -3749,7 +3749,7 @@ window.PreviewAiTools = (function () {
         });
     }
 
-    /** Every link an uploadAsset step of these steps names, noted on the run once each. */
+    /** Every link an uploadMedia step of these steps names, noted on the run once each. */
     function _noteUploadLinks(run, steps) {
         (steps || []).forEach(function (s) {
             var link = _downloadedLink(s);
@@ -3786,7 +3786,7 @@ window.PreviewAiTools = (function () {
 
     /**
      * The outside picture addresses one step places: an img's or a source's src and srcset, a video's poster, a
-     * url(…) in a style attribute or a stylesheet command, and any link an uploadAsset of the run names (a
+     * url(…) in a style attribute or a stylesheet command, and any link an uploadMedia of the run names (a
      * failed download, a use before its upload) wherever it stands, the uploading step's own url aside.
      */
     function _outsideOf(step, links) {
@@ -3928,8 +3928,8 @@ window.PreviewAiTools = (function () {
         }
         var pictures = [];
         try {
-            var res = await window.QuickSiteAdmin.apiRequest('listAssets', 'GET', null, ['starred']);
-            var assets = res && res.data && res.data.data && res.data.data.assets;
+            var res = await window.QuickSiteAdmin.apiRequest('listMedia', 'GET', null, ['starred']);
+            var assets = res && res.data && res.data.data && res.data.data.media;
             pictures = assets && Array.isArray(assets.images) ? assets.images : [];
         } catch (_e) {
             pictures = [];

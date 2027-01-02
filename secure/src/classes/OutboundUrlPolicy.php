@@ -35,11 +35,11 @@
  *
  * Redirect policy is the CALLER's choice, not this class's: serverFetch and
  * testApiEndpoint do NOT follow redirects (a 3xx is returned as-is), while
- * uploadAsset follows manually and re-runs check() on every hop.
+ * uploadMedia follows manually and re-runs check() on every hop.
  *
  * Certificate checking: tlsOptions() holds the one rule (never off; the list
  * php.ini names, else on Windows the system's store, else curl's default), and
- * tlsFailure() says what a refused certificate means. uploadAsset uses them.
+ * tlsFailure() says what a refused certificate means. uploadMedia uses them.
  */
 class OutboundUrlPolicy
 {

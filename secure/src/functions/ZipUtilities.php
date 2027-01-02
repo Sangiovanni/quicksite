@@ -42,7 +42,7 @@ function addDirectoryToZip(ZipArchive $zip, string $dir, string $baseDir = ''): 
 /**
  * A temporary file of a request: an archive it builds, streams and removes (an export streamed
  * without saving, a build's download), or an asset it holds until it is checked and moved
- * (uploadAsset). Arm it as soon as its file exists: however the request ends from then on — the
+ * (uploadMedia). Arm it as soon as its file exists: however the request ends from then on — the
  * archive sent whole, the client gone mid-transfer (the web server stops the script inside the
  * send), a fatal error or a limit of PHP's while the file is made, or a refusal — the file is
  * removed. One that was moved away is no longer there to remove: its name is drawn at random,

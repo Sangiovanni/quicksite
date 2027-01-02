@@ -180,7 +180,7 @@ function generate_nginx_config(string $publicFolderSpace, ?string $clientMaxBody
     $config .= "}\n\n";
 
     // Management API. This is the ONLY namespace that receives file uploads
-    // (uploadAsset and importProject; nothing under /admin/api/ takes a file).
+    // (uploadMedia and importProject; nothing under /admin/api/ takes a file).
     // nginx applies the limit of every location a request passes, and the
     // fallback below is an internal redirect that the server block's own
     // `location ~ \.php$` handles: this line cannot raise the limit alone, so

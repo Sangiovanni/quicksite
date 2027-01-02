@@ -43,7 +43,7 @@ return [
 
     // ── The taxonomy ──────────────────────────────────────────────────────
     // Which media types the engine handles, and which category each lands in.
-    // `uploadAsset` resolves an upload's category from this, and the two
+    // `uploadMedia` resolves an upload's category from this, and the two
     // allowlists below are built from it.
     //
     // The four CATEGORIES are fixed: each needs a `public/assets/<category>/`

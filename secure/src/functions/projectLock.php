@@ -11,7 +11,7 @@
  *
  * ONE A PROJECT, never one a file: a command that writes three files would need three
  * locks, and an order between them that every new command would have to know. It is
- * taken in one place, the dispatcher (public/management/index.php); uploadAsset alone
+ * taken in one place, the dispatcher (public/management/index.php); uploadMedia alone
  * takes it itself, once its file is here.
  *
  * WHO TAKES IT: every command of a project that is no read, by the write rate's own
@@ -62,7 +62,7 @@ const QS_PERSONAL_SNIPPETS_WAIT = 2;
  *   - they write the user interface's files, under its own locks: the member commands
  *   - deleteProject waits for nobody: it sets the folder aside, and says that the
  *     project is in use when it can't
- *   - uploadAsset takes it itself: a file asked for by its link is waited for first,
+ *   - uploadMedia takes it itself: a file asked for by its link is waited for first,
  *     and the project may be measured whole before it is let in
  */
 const QS_COMMANDS_WITHOUT_THE_PROJECT_LOCK = [
@@ -73,7 +73,7 @@ const QS_COMMANDS_WITHOUT_THE_PROJECT_LOCK = [
     'inviteMember', 'cancelInvitation', 'changeMemberRole', 'removeMember', 'approveJoinRequest', 'denyJoinRequest',
     'proposeMember', 'transferOwnership', 'setJoinPolicy',
     'deleteProject',
-    'uploadAsset',
+    'uploadMedia',
 ];
 
 /** Whether the dispatcher takes the project's lock for this command of a project. */

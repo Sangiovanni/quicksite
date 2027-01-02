@@ -34,7 +34,7 @@ window.PreviewSimpleAdd = (function () {
     /** The three title sizes: the page's main title and the two levels below it. */
     const TITLE_TAGS = Object.freeze({ big: 'h1', medium: 'h2', small: 'h3' });
 
-    /** The Media category each file item picks from (listAssets). */
+    /** The Media category each file item picks from (listMedia). */
     const MEDIA_CATEGORY = Object.freeze({ image: 'images', video: 'videos', audio: 'audio' });
 
     /** What an upload from the picker accepts, per item. */
@@ -417,14 +417,14 @@ window.PreviewSimpleAdd = (function () {
 
 
     /**
-     * The picked picture's alt in Media, as listAssets answers it (Media's key, or a text written before the alt had
+     * The picked picture's alt in Media, as listMedia answers it (Media's key, or a text written before the alt had
      * languages), or '' when it has none or the list cannot be read. Matched by the address the picker wrote.
      */
     async function mediaAlt(file) {
         const bare = (p) => String(p || '').replace(/^\/+/, '');
         try {
-            const res = await QuickSiteAdmin.apiRequest('listAssets', 'GET', null, ['images']);
-            const assets = res && res.ok && res.data && res.data.data && res.data.data.assets;
+            const res = await QuickSiteAdmin.apiRequest('listMedia', 'GET', null, ['images']);
+            const assets = res && res.ok && res.data && res.data.data && res.data.data.media;
             const hit = ((assets && assets.images) || []).find(a => bare(a.path || '/assets/images/' + a.filename) === bare(file));
             return hit && typeof hit.alt === 'string' ? hit.alt.trim() : '';
         } catch (e) {

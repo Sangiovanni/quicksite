@@ -12,7 +12,7 @@ You are creating a complete multi-page website from a blank QuickSite project.
 
 ## CRITICAL: Command Order Rules
 
-**⚠️ MANDATORY ORDER:**{{#if param.aiPictures === true}} each `uploadAsset` of your own pictures comes FIRST, before any step that shows its picture.{{/if}}
+**⚠️ MANDATORY ORDER:**{{#if param.aiPictures === true}} each `uploadMedia` of your own pictures comes FIRST, before any step that shows its picture.{{/if}}
 
 {{#if param.multilingual === true}}
 **Note: Languages are already configured.** The project has multilingual mode enabled with these languages: {{data.langData.languages}} (default: {{data.langData.default_language}}).
@@ -464,4 +464,4 @@ Create a complete multi-page website based on the user's requirements.
 - **Output ONLY the JSON array** - no explanations before or after
 - Ensure ALL textKeys have matching translations{{#if param.darkMode === true}}
 - Place the `theme-switch` component once, and send the dark palette LAST{{/if}}{{#if param.aiPictures === true}}
-- Your own pictures: each `uploadAsset` first, its link written the same wherever the picture shows{{/if}}
+- Your own pictures: each `uploadMedia` first, its link written the same wherever the picture shows{{/if}}

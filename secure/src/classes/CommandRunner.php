@@ -53,7 +53,7 @@ class CommandRunner {
         'getKeyframes',
         'listStyleRules',
         // Read-only: assets & builds
-        'listAssets',
+        'listMedia',
         'getBuild',
         // Read-only: system info
         'help',

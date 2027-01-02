@@ -162,7 +162,17 @@ final class Implementation implements UserCapabilities, UserRecognition, UserAcc
 
     public function operation(string $name, #[\SensitiveParameter] array $fields, ?string $userId, #[\SensitiveParameter] UserRequest $request): array
     {
-        return $this->accounts->operation($name, $fields, $userId, $request);
+        $answer = $this->accounts->operation($name, $fields, $userId, $request);
+        if ($name === 'signIn' && $answer['status'] === 200) {
+            // Said once somebody has signed in, and at no other request: a line for each would fill the log, and a refused attempt is anybody's.
+            try {
+                require_once dirname(__DIR__, 2) . '/src/functions/commandCategories.php';
+                $this->roles->tellUnknown(array_keys(\loadCategoriesConfig()));
+            } catch (\Throwable) {
+                // They are signed in. A roles file that is wrong has stopped the request before (offers()).
+            }
+        }
+        return $answer;
     }
 
     public function allowed(string $userId, ?string $project, array $commands): array

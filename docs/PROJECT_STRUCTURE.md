@@ -63,7 +63,7 @@ quicksite/
 │   │       │                     #   manual and AI-assisted runs offered on /admin/workflows
 │   │       └── templates/        # Site templates, one JSON file each: what Start from a
 │   │           │                 #   template's picker lists
-│   │           └── photos/       # Their photos, brought into a project by uploadAsset's
+│   │           └── photos/       # Their photos, brought into a project by uploadMedia's
 │   │                             #   templatePhoto, and photos.json: how each was made
 │   ├── src/                      # Shared engine code
 │   │   ├── classes/              # Core classes (ApiResponse, JsonToHtmlRenderer,
@@ -124,7 +124,7 @@ quicksite/
 │   │       ├── routes.php        # Public route definitions
 │   │       ├── templates/        # Page and component JSON structures
 │   │       ├── translate/        # Translation files (en.json, fr.json, etc.)
-│   │       ├── data/             # Project data (aliases, asset metadata, API endpoints,
+│   │       ├── data/             # Project data (aliases, media metadata, API endpoints,
 │   │       │                     #   state stores, route resolvers (including delivery), page events, the storage
 │   │       │                     #   and consent registries, social-preview.json — the
 │   │       │                     #   site's and each page's link-preview values, written by

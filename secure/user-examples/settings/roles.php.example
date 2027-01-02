@@ -15,7 +15,9 @@
  * none and moves none. Two keys are no role: signed_in, and agents, what a
  * person's agents may be given at all. A key unknown, or a value that is no list of
  * categories' names, in either file, stops every request, and PHP's error log
- * names the file and the key.
+ * names the file and the key. The name of no category stops nothing and grants
+ * nothing: the same log says it as somebody signs in, since an update can
+ * rename one.
  *
  * The example runs both files as PHP: the server's account must be able to
  * read them, and has no need to write them.
@@ -40,7 +42,7 @@ return [
     'agents' => [
         'documentation', 'projects.list',
         'content.read', 'config.read', 'content.write', 'translation.write',
-        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'route.write', 'media.write', 'interaction.write', 'privacy.manage',
         'style.write', 'build', 'resolver.manage', 'api.manage',
         'project.data',
     ],
@@ -56,19 +58,19 @@ return [
     // the privacy pages. Reads the settings of what the site connects to.
     'editor' => [
         'content.read', 'config.read', 'content.write', 'translation.write',
-        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'route.write', 'media.write', 'interaction.write', 'privacy.manage',
         'project.propose', 'project.roster',
     ],
     // Also changes the styles, the animations and the theme.
     'designer' => [
         'content.read', 'config.read', 'content.write', 'translation.write',
-        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'route.write', 'media.write', 'interaction.write', 'privacy.manage',
         'style.write', 'project.propose', 'project.roster',
     ],
     // Also makes the builds, and the data a page reads on the server.
     'developer' => [
         'content.read', 'config.read', 'content.write', 'translation.write',
-        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'route.write', 'media.write', 'interaction.write', 'privacy.manage',
         'style.write', 'build', 'resolver.manage', 'project.propose',
         'project.roster',
     ],
@@ -76,7 +78,7 @@ return [
     // and the exports, reads the history, and manages the members below it.
     'admin' => [
         'content.read', 'config.read', 'content.write', 'translation.write',
-        'route.write', 'asset.write', 'interaction.write', 'privacy.manage',
+        'route.write', 'media.write', 'interaction.write', 'privacy.manage',
         'style.write', 'build', 'resolver.manage', 'api.manage',
         'api.keys', 'oauth.manage', 'project.data', 'history',
         'project.settings', 'project.members', 'project.propose',

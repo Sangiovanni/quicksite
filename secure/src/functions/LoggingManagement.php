@@ -335,7 +335,7 @@ function sanitizeLogBody(string $command, array $body): ?array {
 
     // Per-command RESHAPING only (size, not sensitivity). Never the last word.
     switch ($command) {
-        case 'uploadAsset':
+        case 'uploadMedia':
             // Record the source and its metadata. Uploaded files live outside the parameter body.
             $body = array_intersect_key($body, array_flip(['url', 'templatePhoto', 'description', 'alt']));
             break;

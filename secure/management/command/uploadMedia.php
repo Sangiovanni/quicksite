@@ -294,7 +294,7 @@ if ($hasFileUpload) {
 
         $errorMsg = $errorMessages[$file['error']] ?? 'Unknown upload error';
 
-        ApiResponse::create(400, 'asset.upload_failed')
+        ApiResponse::create(400, 'media.upload_failed')
             ->withMessage($errorMsg)
             ->withData([
                 'error_code'          => $file['error'],
@@ -315,7 +315,7 @@ if ($hasFileUpload) {
     
     // Validate tmp_name exists and is uploaded file
     if (!is_uploaded_file($file['tmp_name'])) {
-        ApiResponse::create(400, 'asset.invalid_upload')
+        ApiResponse::create(400, 'media.invalid_upload')
             ->withMessage('File was not uploaded via HTTP POST')
             ->send();
     }
@@ -353,7 +353,7 @@ if ($hasFileUpload) {
     if ($urlCategory === null) {
         $urlExt = strtolower(pathinfo($urlFilename, PATHINFO_EXTENSION));
         ApiResponse::create(400, 'validation.invalid_extension')
-            ->withMessage("Unrecognized file extension '.{$urlExt}' in URL — cannot determine asset category")
+            ->withMessage("Unrecognized file extension '.{$urlExt}' in URL — cannot determine media category")
             ->withErrors([['field' => 'url', 'reason' => 'unknown_extension', 'extension' => $urlExt]])
             ->send();
     }
@@ -365,7 +365,7 @@ if ($hasFileUpload) {
         : downloadUrlToTemp($url, $sizeLimits[$urlCategory], $tmpFile);
     
     if (isset($downloadResult['error'])) {
-        ApiResponse::create(400, 'asset.url_download_failed')
+        ApiResponse::create(400, 'media.url_download_failed')
             ->withMessage('URL download failed: ' . $downloadResult['error'])
             ->send();
     }
@@ -410,7 +410,7 @@ if ($hasFileUpload) {
     $photosDir = realpath(SECURE_FOLDER_PATH . '/admin/workflows/templates/photos');
     $photoPath = $photosDir !== false ? realpath($photosDir . DIRECTORY_SEPARATOR . $templatePhoto) : false;
     if ($photoPath === false || !is_file($photoPath) || dirname($photoPath) !== $photosDir) {
-        ApiResponse::create(404, 'asset.template_photo_not_found')
+        ApiResponse::create(404, 'media.template_photo_not_found')
             ->withMessage('No photo of that name is shipped for the site templates.')
             ->withErrors([['field' => 'templatePhoto', 'reason' => 'not_found']])
             ->send();
@@ -550,14 +550,14 @@ if (in_array($extension, $dangerousExtensions, true)) {
 $category = $metaManager->resolveCategory($originalName);
 if ($category === null) {
     ApiResponse::create(400, 'validation.invalid_extension')
-        ->withMessage("Unrecognized file extension '.{$extension}' — cannot determine asset category")
+        ->withMessage("Unrecognized file extension '.{$extension}' — cannot determine media category")
         ->withErrors([['field' => 'file', 'reason' => 'unknown_extension', 'extension' => $extension, 'allowed' => $metaManager->getAllExtensions()]])
         ->send();
 }
 
 // Validate file size (category-specific limits)
 if ($file['size'] > $sizeLimits[$category]) {
-    ApiResponse::create(400, 'asset.file_too_large')
+    ApiResponse::create(400, 'media.file_too_large')
         ->withMessage("File exceeds maximum size of " . ($sizeLimits[$category] / 1024 / 1024) . "MB for category '{$category}'")
         ->withData([
             'max_size_mb' => $sizeLimits[$category] / 1024 / 1024,
@@ -656,7 +656,7 @@ if (strlen($basename . '.' . $extension) > 100) {
 // was asked about. The name is looked for, the file put there, and the list of assets read, changed and written, with no
 // other upload in between.
 require_once SECURE_FOLDER_PATH . '/src/functions/projectLock.php';
-qs_project_lock_or_answer((string) PROJECT_NAME, 'uploadAsset', !empty($url));
+qs_project_lock_or_answer((string) PROJECT_NAME, 'uploadMedia', !empty($url));
 $metaManager->load();
 
 // Said before the first byte: an upload cut short is measured, one that ends says how much it wrote (qs_space_wrote()).
@@ -802,7 +802,7 @@ $metaManager->set($category, $finalFilename, $assetMeta);
 if (!$metaManager->save()) {
     @unlink($targetFile);
     qs_small_write_send_refusal();
-    qs_asset_write_failed('The file could not be added to the asset list; it was not kept.', [
+    qs_asset_write_failed('The file could not be added to the media list; it was not kept.', [
         'filename' => $finalFilename,
         'category' => $category
     ])->send();
@@ -814,7 +814,7 @@ if (!$metaManager->save()) {
 // AFTER the write, not before: an upload refused for any reason has consumed
 // nothing, and its place in the caller's window goes back. Uploads come in series, and
 // each knows its bytes: they join the project's kept measure as the request ends, with
-// what the asset list grew by (its own size check counts it), and no folder is walked
+// what the media list grew by (its own size check counts it), and no folder is walked
 // while that measure is fresh.
 qs_space_wrote(defined('PROJECT_NAME') ? (string) PROJECT_NAME : '', (int) $actualSize);
 qs_quota_upload_keep();

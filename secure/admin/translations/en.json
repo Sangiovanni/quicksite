@@ -1039,7 +1039,7 @@
             "node_management": "Node Management",
             "alias_management": "URL Aliases",
             "language_management": "Languages",
-            "asset_management": "Assets",
+            "asset_management": "Media",
             "style_management": "Styles",
             "css_variables_rules": "CSS Variables & Rules",
             "css_animations": "CSS Animations",
@@ -1199,7 +1199,7 @@
         "assets": {
             "filterByCategory": "Filter by category"
         },
-        "deleteAsset": {
+        "deleteMedia": {
             "filesToDelete": "Files to delete",
             "selectAll": "Select all",
             "deleteFailed": "Delete failed",
@@ -1220,7 +1220,7 @@
                 "other": "{deleted} of {count} files deleted. Not deleted: {names}"
             }
         },
-        "uploadAsset": {
+        "uploadMedia": {
             "or": "or",
             "multiFileTip": "Need to upload multiple files? Use the {link} page.",
             "assetManagement": "Media",

@@ -117,7 +117,7 @@ function qs_data_folders_of(string $command, array $params): array
     // The project's lock, a build's own, and a picture fetched by its link or taken from the templates' photos.
     require_once __DIR__ . '/projectLock.php';
     $project = (loadCategoriesConfig()[(string) getCommandCategory($command)]['scope'] ?? null) === 'project';
-    if (($project && qs_command_holds_project($command)) || in_array($command, ['build', 'uploadAsset'], true)) {
+    if (($project && qs_command_holds_project($command)) || in_array($command, ['build', 'uploadMedia'], true)) {
         $folders[] = 'tmp';
     }
     if ($command === 'createSnippet' && ($params['scope'] ?? null) === 'personal') {

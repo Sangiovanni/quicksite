@@ -92,7 +92,7 @@ const QS_API_ARM_COMMANDS = [
     'component-variables'      => ['listComponents'],
     'routes'                   => ['getRoutes'],
     'languages'                => ['getLangList'],
-    'assets'                   => ['listAssets'],
+    'assets'                   => ['listMedia'],
     'aliases'                  => ['listAliases'],
     'translation-keys'         => ['getTranslation'],
     'translation-full'         => ['getTranslation'],
@@ -366,7 +366,7 @@ switch ($action) {
         // Return list of assets, optionally filtered by category
         $category = $params[0] ?? '';
         
-        $url = 'listAssets';
+        $url = 'listMedia';
         if ($category) {
             $url .= '/' . $category;
         }
@@ -374,18 +374,18 @@ switch ($action) {
         $result = makeInternalApiCall($url);
         if ($result['success']) {
             $files = [];
-            // listAssets returns data in ['assets'][$category] format
+            // listMedia returns data in ['media'][$category] format
             $fileData = [];
-            if ($category && isset($result['data']['assets'][$category])) {
-                $fileData = $result['data']['assets'][$category];
-            } elseif (isset($result['data']['assets'])) {
+            if ($category && isset($result['data']['media'][$category])) {
+                $fileData = $result['data']['media'][$category];
+            } elseif (isset($result['data']['media'])) {
                 // If no category specified, flatten all categories
-                foreach ($result['data']['assets'] as $catFiles) {
+                foreach ($result['data']['media'] as $catFiles) {
                     $fileData = array_merge($fileData, $catFiles);
                 }
             }
             foreach ($fileData as $file) {
-                // Use filename for value (what deleteAsset expects), full path for label
+                // Use filename for value (what deleteMedia expects), full path for label
                 $files[] = [
                     'value' => $file['filename'], 
                     'label' => __admin('commandForm.apiOptions.assetFile', ['name' => $file['filename'], 'size' => __adminSize((int)($file['size'] ?? 0))])
@@ -414,7 +414,7 @@ switch ($action) {
 
     case 'asset-extensions':
         // Allowed extensions per category, read from the ONE asset taxonomy in
-        // filePolicy.php — the same array uploadAsset gates on and the same one
+        // filePolicy.php — the same array uploadMedia gates on and the same one
         // the import/publish allowlists are derived from. The media page states
         // it to the user, so a UI hint cannot promise a type the gate refuses.
         require_once SECURE_FOLDER_PATH . '/src/functions/filePolicy.php';

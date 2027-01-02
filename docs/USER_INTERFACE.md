@@ -356,7 +356,7 @@ These are the categories. The panel shows each person what their commands allow,
 | `content.write` | change what is in a page: its elements, its components, its title |
 | `translation.write` | change the texts in each language, add a language |
 | `route.write` | add and remove pages, and change their addresses |
-| `asset.write` | add, change and remove pictures and other files |
+| `media.write` | add, change and remove pictures and other files |
 | `style.write` | change the look: styles, colours, animations |
 | `interaction.write` | change what happens on a click, or as a page opens |
 | `privacy.manage` | the cookie banner, and the pages about cookies and privacy |

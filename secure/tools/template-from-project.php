@@ -24,7 +24,7 @@
  * into templates/photos/ under their own names (a picture of the template's no longer named is removed; another
  * template's never). The steps, in order:
  *   - addRoute for every address but home and 404, parents first;
- *   - uploadAsset (templatePhoto) for every picture, with its alt key; editFavicon when the favicon is one of them;
+ *   - uploadMedia (templatePhoto) for every picture, with its alt key; editFavicon when the favicon is one of them;
  *   - editStructure for every component (each after those it calls), the menu, the footer and every page, whole. The
  *     two components a run's options make, lang-switch (Update Language Switch) and theme-switch (Theme Switch Button),
  *     are left to the run: a call to either carries the option's `$if`, and so does a native <details> whose content
@@ -408,7 +408,7 @@ foreach (is_file("$project/data/assets_metadata.json") ? qs_tfp_json("$project/d
     if (!is_file("$project/public/assets/images/$name")) qs_tool_refuse("The picture $name is recorded but not there");
     $params = ['templatePhoto' => $name];
     if (is_string($meta['alt'] ?? null) && $meta['alt'] !== '') $params['alt'] = $meta['alt'];
-    $steps[] = ['command' => 'uploadAsset', 'params' => $params];
+    $steps[] = ['command' => 'uploadMedia', 'params' => $params];
     $pictures[$name] = "$project/public/assets/images/$name";
 }
 foreach (['images', 'videos', 'audio', 'font'] as $kind) {

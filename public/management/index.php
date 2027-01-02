@@ -191,7 +191,7 @@ if ($callerId === null) {
 // A body over `post_max_size` never reaches the command: PHP empties $_POST and
 // $_FILES and says nothing, so every command downstream sees a request with no
 // parameters and answers whatever "you sent nothing" looks like to it. On
-// uploadAsset that was "No file source provided. Upload a file or provide a url
+// uploadMedia that was "No file source provided. Upload a file or provide a url
 // parameter." — a sentence that is simply false about a request that carried a
 // file, and that sends the user looking for a bug in their own form.
 //

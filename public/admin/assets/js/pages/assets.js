@@ -2,7 +2,7 @@
  * Media Page JavaScript
  *
  * Full-featured asset manager: upload zone, browser grid, edit area, batch delete, and a picture shown large.
- * Uses existing API commands: listAssets, uploadAsset, editAsset, deleteAsset, editFavicon; and for a picture's alt
+ * Uses existing API commands: listMedia, uploadMedia, editMedia, deleteMedia, editFavicon; and for a picture's alt
  * text per language (core/media-alt.js): the panel's one list of the site's words to read (QSSiteWords,
  * core/site-words.js), setTranslationKeys and deleteTranslationKeys to write. Each control that sends a command is drawn only for a role that can run it.
  */
@@ -140,7 +140,7 @@
 
     /** The alt text editor sends three commands: a role that lacks one of them is not offered it. */
     function canEditAlt() {
-        return can('setTranslationKeys') && can('deleteTranslationKeys') && can('editAsset');
+        return can('setTranslationKeys') && can('deleteTranslationKeys') && can('editMedia');
     }
 
     /**
@@ -175,10 +175,10 @@
         try { await (QuickSiteAdmin.permissionsReady || Promise.resolve()); } catch (e) { /* drawn as a role without them */ }
         const wordsRead = loadWords();
         try {
-            const result = await QuickSiteAdmin.apiRequest('listAssets', 'GET');
-            if (result.ok && result.data?.data?.assets) {
-                allAssets = result.data.data.assets;
-                // listAssets reports the pointer as a bare filename when it
+            const result = await QuickSiteAdmin.apiRequest('listMedia', 'GET');
+            if (result.ok && result.data?.data?.media) {
+                allAssets = result.data.data.media;
+                // listMedia reports the pointer as a bare filename when it
                 // names an asset in this project, so it matches a card directly.
                 currentFavicon = result.data.data.favicon ?? null;
             } else {
@@ -626,11 +626,11 @@
                     const formData = new FormData();
                     formData.append('file', item.file);
                     if (item.description) formData.append('description', item.description);
-                    result = await QuickSiteAdmin.apiUpload('uploadAsset', formData);
+                    result = await QuickSiteAdmin.apiUpload('uploadMedia', formData);
                 } else {
                     const data = { url: item.url };
                     if (item.description) data.description = item.description;
-                    result = await QuickSiteAdmin.apiRequest('uploadAsset', 'POST', data);
+                    result = await QuickSiteAdmin.apiRequest('uploadMedia', 'POST', data);
                 }
 
                 if (result.ok) {
@@ -905,7 +905,7 @@
         text.textContent = stripExtension(asset.filename);
         wrap.appendChild(text);
 
-        if (!selectMode && can('editAsset')) {
+        if (!selectMode && can('editMedia')) {
             wrap.appendChild(QSControls.edit(QSPanelWords.t('media.rename', { name: asset.filename }), null, {
                 focusKey: 'rename:' + asset.filename, attrs: { 'data-rename': asset.filename }
             }));
@@ -937,7 +937,7 @@
             actions.appendChild(QSControls.edit(QSPanelWords.t('media.editDetails', { name: asset.filename }), null, {
                 focusKey: 'edit:' + asset.filename, attrs: { 'data-edit': asset.filename }
             }));
-            if (can('deleteAsset')) {
+            if (can('deleteMedia')) {
                 actions.appendChild(QSControls.bin(QSPanelWords.t('media.deleteNamed', { name: asset.filename }), null, {
                     focusKey: 'delete:' + asset.filename, attrs: { 'data-delete': asset.filename }
                 }));
@@ -983,7 +983,7 @@
         thumb.className = 'asset-card__thumb';
         thumb.appendChild(_renderThumb(asset));
         if (!selectMode) {
-            if (can('editAsset')) {
+            if (can('editMedia')) {
                 thumb.appendChild(_renderCardButton(
                     'asset-card__star' + (asset.starred ? ' asset-card__star--active' : ''),
                     'star', asset.filename,
@@ -1288,7 +1288,7 @@
             }
             const newFilename = newBasename + ext;
             try {
-                const result = await QuickSiteAdmin.apiRequest('editAsset', 'POST', {
+                const result = await QuickSiteAdmin.apiRequest('editMedia', 'POST', {
                     filename: filename,
                     newFilename: newFilename
                 });
@@ -1544,7 +1544,7 @@
         }
     }
 
-    // deleteAsset's 500 server.file_write_failed: the files are deleted, only the asset list or the
+    // deleteMedia's 500 server.file_write_failed: the files are deleted, only the asset list or the
     // favicon setting could not be saved. The page follows the delete (one file or a batch) and says
     // what failed. (An edit or an upload that fails the same way is taken back: an ordinary failure.)
     function deletedButListNotSaved(result) {
@@ -1564,7 +1564,7 @@
             action: async () => {
                 let result;
                 try {
-                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filename });
+                    result = await QuickSiteAdmin.apiRequest('deleteMedia', 'DELETE', { filename });
                 } catch (error) {
                     return { ok: false, message: QSPanelWords.t('media.deleteFailedDetail', { message: error.message }) };
                 }
@@ -1601,7 +1601,7 @@
         }
 
         try {
-            const result = await QuickSiteAdmin.apiRequest('editAsset', 'POST', {
+            const result = await QuickSiteAdmin.apiRequest('editMedia', 'POST', {
                 filename,
                 starred: newStarred
             });
@@ -1727,7 +1727,7 @@
             action: async () => {
                 let result;
                 try {
-                    result = await QuickSiteAdmin.apiRequest('deleteAsset', 'DELETE', { filenames });
+                    result = await QuickSiteAdmin.apiRequest('deleteMedia', 'DELETE', { filenames });
                 } catch (error) {
                     return { ok: false, message: QSPanelWords.t('media.deleteFailedDetail', { message: error.message }) };
                 }

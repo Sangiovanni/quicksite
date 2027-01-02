@@ -147,7 +147,7 @@
         },
         {
             "id": "assetList",
-            "command": "listAssets",
+            "command": "listMedia",
             "urlParams": ["starred"],
             "extract": "data",
             "condition": "includeAssets === true"
@@ -160,16 +160,16 @@
             "condition": "includeAssets === true && includeFavicon === true"
         },
         {
-            "id": "helpUploadAsset",
+            "id": "helpUploadMedia",
             "command": "help",
-            "urlParams": ["uploadAsset"],
+            "urlParams": ["uploadMedia"],
             "extract": "data",
             "condition": "aiPictures === true"
         }
     ],
     "relatedCommands": [
         "addRoute", "editStructure", "setTranslationKeys", "editStyles", "setRootVariables", "editFavicon",
-        { "command": "uploadAsset", "condition": "aiPictures === true" }
+        { "command": "uploadMedia", "condition": "aiPictures === true" }
     ],
     "preWorkflows": [
         {

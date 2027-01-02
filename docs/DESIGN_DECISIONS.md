@@ -18452,3 +18452,27 @@ The write rate counts `getRepeatEntry`, and so does an agent's number of changes
 **Alternatives considered**: Checking in every handler would repeat the rule and reach it after logging. Checking inside the command runner would require an HTTP method even for an internal call.
 
 **Source**: the 1.0.0 line. Code: `secure/management/routes.php`, `public/management/index.php` and `secure/management/command/help.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (HTTP methods).
+
+---
+
+### Media names the commands that manage site files (locked 2027-01-02)
+
+**Decision**: The commands are uploadMedia, listMedia, editMedia and deleteMedia. The writers use media.write and the list answers with data.media. The files keep their addresses under assets/ and the project keeps its assets_metadata.json.
+
+**Reasoning**: The panel and the caller use one vocabulary. A link in a published page and a file in a project archive must still resolve.
+
+**Alternatives considered**: Aliases would give one operation two names to authorize and document. Renaming the directory would require changing links in authored content and external pages.
+
+**Source**: the 1.0.0 line. Code: `secure/management/config/categories.php` and `secure/management/command/listMedia.php`. Behaviour: [COMMAND_API.md](COMMAND_API.md) (Media) and [ADMIN_PANEL.md](ADMIN_PANEL.md) §9.15.
+
+---
+
+### A category nobody knows, in a deployer's roles file, is said at each sign-in (locked 2027-01-02)
+
+**Decision**: The shipped implementation writes one line in PHP's error log when somebody signs in while `<secure>/user/settings/roles.php` names a category the engine does not have. The line names the file, each such name with the keys that give it, and the new name of one that was renamed; it holds ten names at most. The name still grants nothing, stops nothing, and no request but a sign-in says it. The shipped file is not looked at.
+
+**Reasoning**: An update can rename a category, as `media.write` replaces `asset.write`. A role listed in that file then loses it, and the panel only hides what the role can no longer do. Whoever runs the server is told of every other fault of that file in the same log. A line at each request would fill it, and a sign-in is rare and can be made on purpose.
+
+**Alternatives considered**: Stopping every request, as a key unknown does: an update would then close the whole installation for one word. Keeping the old name as another name of the new one: two names for one right, for ever. Saying it in the panel: no page of it belongs to whoever runs the server.
+
+**Source**: the 1.0.0 line. Code: `secure/user-examples/classes/Roles.php` (`unknown()`), `RolesAndMemberships.php` (`tellUnknown()`) and `Implementation.php`. Behaviour: [ARCHITECTURE.md](ARCHITECTURE.md) §3 (Roles and permissions).

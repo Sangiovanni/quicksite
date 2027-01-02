@@ -8,7 +8,7 @@ require_once __DIR__ . '/../functions/filePolicy.php';        // qs_asset_extens
  * Handles load/save, per-asset get/set/remove/rename, file info detection,
  * and extension-to-category resolution (from filePolicy.php's taxonomy).
  * 
- * Used by: uploadAsset, deleteAsset, editAsset
+ * Used by: uploadMedia, deleteMedia, editMedia
  */
 class AssetMetadataManager
 {

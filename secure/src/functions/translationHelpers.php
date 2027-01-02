@@ -518,7 +518,7 @@ function writeTranslationsToFile(string $language, array $newNested, bool $repla
 /**
  * The answer to a write writeTranslationsToFile() refused, for a command that writes other files around it
  * (a registry, the words of a move): every file the command wrote through the size check is put back first
- * (qs_small_write_rollback(), as editAsset takes back a failed write), so a refused command changes nothing.
+ * (qs_small_write_rollback(), as editMedia takes back a failed write), so a refused command changes nothing.
  * A size refusal is answered as itself, its files already put back by qs_small_write_guard(); a clash as
  * setTranslationKeys answers it: 400 validation.invalid_format, the first collision's suggestion as the
  * message, the collisions in errors and in data; a failed encode or write a 500.

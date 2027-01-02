@@ -390,7 +390,7 @@ window.QuickSiteAPI = (function() {
     /**
      * Make an API request to the QuickSite management API
      * 
-     * @param {string} command - API command/endpoint name (e.g., 'getStructure', 'listAssets')
+     * @param {string} command - API command/endpoint name (e.g., 'getStructure', 'listMedia')
      * @param {string} [method='GET'] - HTTP method (GET, POST, PUT, DELETE)
      * @param {Object|null} [data=null] - Request body data for POST/PUT
      * @param {Array} [urlParams=[]] - URL path parameters (e.g., ['page', 'home'])
@@ -641,7 +641,7 @@ window.QuickSiteAPI = (function() {
      * @example
      * const formData = new FormData();
      * formData.append('file', fileInput.files[0]);
-     * const result = await QuickSiteAPI.upload('uploadAsset', formData);
+     * const result = await QuickSiteAPI.upload('uploadMedia', formData);
      */
     async function upload(command, formData, urlParams = [], _isRetry = false) {
         const token = getToken();
@@ -649,7 +649,7 @@ window.QuickSiteAPI = (function() {
             return clientError('client.no_token', QSPanelWords.t('common.request.noToken'), 401);
         }
 
-        // Project-scoped commands (uploadAsset) carry the '/p/<projectId>/' marker
+        // Project-scoped commands (uploadMedia) carry the '/p/<projectId>/' marker
         const address = commandAddress(command, urlParams);
         if (address.refusal) {
             return address.refusal;

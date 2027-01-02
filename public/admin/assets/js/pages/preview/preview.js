@@ -6199,7 +6199,7 @@
     }
     
     /**
-     * The picker's upload row (options.upload): a file sent to uploadAsset, then picked at once. Offered to a
+     * The picker's upload row (options.upload): a file sent to uploadMedia, then picked at once. Offered to a
      * role that may upload. Returns ONE Element.
      */
     function _renderAssetUpload(targetInput, accept, onPicked) {
@@ -6214,7 +6214,7 @@
             try {
                 const form = new FormData();
                 form.append('file', picked);
-                const res = await QuickSiteAdmin.apiUpload('uploadAsset', form);
+                const res = await QuickSiteAdmin.apiUpload('uploadMedia', form);
                 const path = res && res.ok && res.data && res.data.data ? res.data.data.path : '';
                 if (!path) throw new Error((res && res.data && res.data.message) || QSPanelWords.t('preview.simpleAdd.uploadFailed'));
                 onPicked(path, picked.type || '');
@@ -6233,7 +6233,7 @@
     // Asset picker: opens a dropdown/modal to browse and select an asset.
     // options.upload: an upload row at the top (options.accept: what the file dialog offers).
     // options.onPick(asset): the picked asset handed back after the input is filled (its path, and the width, height
-    // and mime_type listAssets holds for it), in place of the inline preview, for a caller that shows the picture its
+    // and mime_type listMedia holds for it), in place of the inline preview, for a caller that shows the picture its
     // own way (a srcset's row, which takes the width and the format).
     async function openAssetPicker(targetInput, category, options) {
         const opts = options || {};
@@ -6243,7 +6243,7 @@
         const picker = document.createElement('div');
         picker.className = 'preview-asset-picker';
         // With an upload row, the list is drawn below it; without, in the picker itself, as ever.
-        const body = opts.upload && QuickSiteAdmin.canRun('uploadAsset') ? QSDom.el('div', { class: 'preview-asset-picker__body' }) : picker;
+        const body = opts.upload && QuickSiteAdmin.canRun('uploadMedia') ? QSDom.el('div', { class: 'preview-asset-picker__body' }) : picker;
         if (body !== picker) {
             picker.appendChild(_renderAssetUpload(targetInput, opts.accept, (path, mime) => {
                 targetInput.value = path;
@@ -6292,14 +6292,14 @@
         
         try {
             const urlParams = category ? [category] : [];
-            const response = await QuickSiteAdmin.apiRequest('listAssets', 'GET', null, urlParams);
+            const response = await QuickSiteAdmin.apiRequest('listMedia', 'GET', null, urlParams);
             
             if (!response.ok || !response.data?.data) {
                 body.replaceChildren(_renderAssetPickerNote(QSPanelWords.t('preview.assetsLoadFailed')));
                 return;
             }
             
-            const assetsMap = response.data.data.assets || {};
+            const assetsMap = response.data.data.media || {};
             // Flatten category map into a single array
             let assets = [];
             for (const [cat, files] of Object.entries(assetsMap)) {

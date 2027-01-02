@@ -69,7 +69,7 @@ class WorkflowManager {
 
     /** The categories whose writes change the site's content: such a write that neither deletes nor adds is warned as a change. */
     private const CONTENT_CATEGORIES = [
-        'content.write', 'translation.write', 'route.write', 'asset.write',
+        'content.write', 'translation.write', 'route.write', 'media.write',
         'interaction.write', 'privacy.manage', 'style.write',
     ];
 
@@ -79,7 +79,7 @@ class WorkflowManager {
      */
     private const EFFECT_GROUPS = [
         'route.write'       => ['pages', ['route', 'alias']],
-        'asset.write'       => ['media', ['filename', 'imageName']],
+        'media.write'       => ['media', ['filename', 'imageName']],
         'style.write'       => ['stylesheet', ['selector', 'name']],
         'interaction.write' => ['interactions', ['pageName', 'route']],
         'privacy.manage'    => ['privacy', ['id', 'route', 'lang']],

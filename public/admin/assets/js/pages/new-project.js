@@ -38,7 +38,7 @@ window.QSNewProject = (function () {
     };
     const DOES = {
         addRoute: 'pages', deleteRoute: 'pages', editStructure: 'pages', deleteComponent: 'pages',
-        uploadAsset: 'pictures', deleteAsset: 'pictures', editFavicon: 'pictures',
+        uploadMedia: 'pictures', deleteMedia: 'pictures', editFavicon: 'pictures',
         setTranslationKeys: 'words', cleanOrphanTranslations: 'words',
         editStyles: 'look', setRootVariables: 'look', setThemeMode: 'look',
         addLang: 'languages', deleteLang: 'languages', setDefaultLang: 'languages',

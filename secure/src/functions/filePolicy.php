@@ -11,7 +11,7 @@ require_once __DIR__ . '/PathManagement.php'; // qs_path_is_within
  * small blocklist of executable extensions, and anything that survived was
  * later copied verbatim into a deploy root by an ordinary build. So "this file
  * exists in a project" and "this file is served by a web server" were the same
- * decision. Splitting them left a third list — the asset types `uploadAsset`
+ * decision. Splitting them left a third list — the asset types `uploadMedia`
  * accepts — in a separate config file, free to drift, and it did.
  *
  * ONE TAXONOMY, THREE GATES. `qs_asset_extensions()` below is the single
@@ -42,7 +42,7 @@ require_once __DIR__ . '/PathManagement.php'; // qs_path_is_within
 /**
  * The engine's asset taxonomy: category => extensions it holds.
  *
- * This is the SOURCE. `uploadAsset` resolves an upload's category from it,
+ * This is the SOURCE. `uploadMedia` resolves an upload's category from it,
  * `import_extensions` and `publish_extensions` are built from it, and the admin
  * media page states it to the user. Adding a media type here is the whole edit.
  *
@@ -82,7 +82,7 @@ function qs_asset_extension_map(): array
 }
 
 /**
- * Detected MIME types accepted per asset category, for `uploadAsset`.
+ * Detected MIME types accepted per asset category, for `uploadMedia`.
  *
  * The extension gate says which door a file may knock on; this says whether the
  * bytes behind the name belong to that category at all. Both are needed: the

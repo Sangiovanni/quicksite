@@ -1,10 +1,10 @@
 <?php
 /**
- * listAssets - List all uploaded assets by category
+ * listMedia - List all uploaded media files by category
  * 
  * @method GET
- * @url /management/listAssets
- * @url /management/listAssets/{category}
+ * @url /management/listMedia
+ * @url /management/listMedia/{category}
  * @auth required
  * @permission content.read
  */
@@ -18,7 +18,7 @@ require_once SECURE_FOLDER_PATH . '/src/classes/ApiResponse.php';
  * @param array $urlParams URL segments [category?]
  * @return ApiResponse
  */
-function __command_listAssets(array $params = [], array $urlParams = []): ApiResponse {
+function __command_listMedia(array $params = [], array $urlParams = []): ApiResponse {
     $category = $urlParams[0] ?? null;
     $starredOnly = false;
 
@@ -178,14 +178,14 @@ function __command_listAssets(array $params = [], array $urlParams = []): ApiRes
 
     // Success response
     $message = $starredOnly
-        ? "Starred assets retrieved"
+        ? "Starred media files retrieved"
         : ($category !== null 
-            ? "Assets retrieved for category '{$category}'" 
-            : "All assets retrieved");
+            ? "Media files retrieved for category '{$category}'"
+            : "All media files retrieved");
 
     // The favicon POINTER, so a caller can render which asset is selected
     // without a second round trip. Reported as the bare filename (never a path)
-    // when it names an asset in this project's assets/images/, so the media
+    // when it names a media file in this project's assets/images/, so the media
     // page can match it against a filename directly; null otherwise, which
     // covers both "no favicon chosen" and "the pointer names something outside
     // the asset folder, such as an absolute URL".
@@ -201,7 +201,7 @@ function __command_listAssets(array $params = [], array $urlParams = []): ApiRes
     return ApiResponse::create(200, 'operation.success')
         ->withMessage($message)
         ->withData([
-            'assets' => $result,
+            'media' => $result,
             'favicon' => $faviconFile,
             'favicon_path' => $faviconPath !== '' ? $faviconPath : null,
             'total_categories' => count($result),
@@ -212,5 +212,5 @@ function __command_listAssets(array $params = [], array $urlParams = []): ApiRes
 // Execute via HTTP (only when not called internally)
 if (!defined('COMMAND_INTERNAL_CALL')) {
     $urlSegments = $trimParametersManagement->additionalParams();
-    __command_listAssets([], $urlSegments)->send();
+    __command_listMedia([], $urlSegments)->send();
 }

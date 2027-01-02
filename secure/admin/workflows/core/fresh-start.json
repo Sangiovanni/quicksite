@@ -38,8 +38,8 @@
         },
         {
             "id": "assetsData",
-            "command": "listAssets",
-            "extract": "data.assets"
+            "command": "listMedia",
+            "extract": "data.media"
         },
         {
             "id": "langData",
@@ -75,7 +75,7 @@
             "comment": "=== 2. DELETE ASSETS ===",
             "condition": "param.keepAssets !== true",
             "forEach": "assetsData.images",
-            "command": "deleteAsset",
+            "command": "deleteMedia",
             "params": {
                 "filename": "{{$value.filename}}"
             }
@@ -83,7 +83,7 @@
         {
             "condition": "param.keepAssets !== true",
             "forEach": "assetsData.videos",
-            "command": "deleteAsset",
+            "command": "deleteMedia",
             "params": {
                 "filename": "{{$value.filename}}"
             }
@@ -91,7 +91,7 @@
         {
             "condition": "param.keepAssets !== true",
             "forEach": "assetsData.audio",
-            "command": "deleteAsset",
+            "command": "deleteMedia",
             "params": {
                 "filename": "{{$value.filename}}"
             }
@@ -99,7 +99,7 @@
         {
             "condition": "param.keepAssets !== true",
             "forEach": "assetsData.font",
-            "command": "deleteAsset",
+            "command": "deleteMedia",
             "params": {
                 "filename": "{{$value.filename}}"
             }

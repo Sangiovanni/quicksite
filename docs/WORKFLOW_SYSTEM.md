@@ -144,7 +144,7 @@ why a step never names a project itself.
 
 Have `steps` array, no `promptTemplate`. Steps are predefined API commands with parameter placeholders.
 
-**Example:** `fresh-start.json` — deletes the aliases, the routes, the components and, unless it keeps them, the assets and the languages, then resets the texts and the styles. Each step is a concrete command with `forEach` loops over live data. It deletes the components in `listComponents`' `removal_order`, each one after every component that uses it, as `deleteComponent` refuses a component another one uses: one pass deletes them all. Components that use each other, and those only they use, come last and are refused, and stay. Its reset of the texts keeps the words the consent layer and the storage and privacy registries own and, when it keeps the assets (*Keep Assets*, the default), the words of their `alt` keys too: Media's group `alt` and the site templates' group `photos`. **Keep Languages** (the default) keeps every language of the project and resets each one as it resets the default: `replace`, the same `keep`, and its starting words (named below) in its own language, so a kept language keeps its consent, storage and privacy words, and its pictures' when the assets are kept, and none of the old site's page words. Unticked, every language but the default is removed. Either way, the word files of languages the project does not have are removed (`cleanOrphanTranslations`). Its last step turns the theme mode off, as the switch and the dark colours went with the components and the stylesheet: a run that wants dark mode (a site template's with its dark mode, Create Website's with *Include dark mode*) sets it on again after. The site's name, the home and 404 pages' tab titles and the 404 page's heading and message it writes are QuickSite's starting words, in each of the site's languages (*Known Patterns & Gotchas*, 11).
+**Example:** `fresh-start.json` — deletes the aliases, the routes, the components and, unless it keeps them, the media files and the languages, then resets the texts and the styles. Each step is a concrete command with `forEach` loops over live data. It deletes the components in `listComponents`' `removal_order`, each one after every component that uses it, as `deleteComponent` refuses a component another one uses: one pass deletes them all. Components that use each other, and those only they use, come last and are refused, and stay. Its reset of the texts keeps the words the consent layer and the storage and privacy registries own and, when it keeps the media files (*Keep Assets*, the default), the words of their `alt` keys too: Media's group `alt` and the site templates' group `photos`. **Keep Languages** (the default) keeps every language of the project and resets each one as it resets the default: `replace`, the same `keep`, and its starting words (named below) in its own language, so a kept language keeps its consent, storage and privacy words, and its pictures' when the media files are kept, and none of the old site's page words. Unticked, every language but the default is removed. Either way, the word files of languages the project does not have are removed (`cleanOrphanTranslations`). Its last step turns the theme mode off, as the switch and the dark colours went with the components and the stylesheet: a run that wants dark mode (a site template's with its dark mode, Create Website's with *Include dark mode*) sets it on again after. The site's name, the home and 404 pages' tab titles and the 404 page's heading and message it writes are QuickSite's starting words, in each of the site's languages (*Known Patterns & Gotchas*, 11).
 
 **Use case:** Deterministic operations that don't need AI creativity.
 
@@ -162,8 +162,8 @@ of the three below adds to the prompt only when it is ticked:
 | Option | Parameter | What it does |
 |---|---|---|
 | Include dark mode | `param.darkMode` | Runs *Theme Switch Button* before the AI's phase; the prompt explains the `theme-switch` component, which the AI places once where it wants, and the dark palette, the same CSS variables written with `setRootVariables` and `"themeTarget": "dark"` (in phases, by the *Restyle* phase). After the AI's phases, *Theme mode* switches the dark mode on (light first, the visitor's switch on): the AI never sets it. |
-| Let the AI bring its own pictures | `param.aiPictures` | The prompt teaches `uploadAsset` by `url` and its rules: the same link wherever the picture shows, its upload first, a link that stays reachable for at least an hour or no picture, a picture the author may use, its `alt` a key of the group `alt` with its words. Unticked, the prompt does not name the command and an answer's `uploadAsset` is left out. The run then puts the stored file in the link's place (*AI Workflow Execution* below). |
-| Include my starred assets | `param.includeAssets` | The starred assets (at most 15) with their descriptions, the author's own words and the first thing to go by; an asset's `alt` is a key of the site's texts, which the AI writes as the picture's `alt`, its words the author's (which *Fresh Start* keeps); and a note to look at the pictures if the author attached them. The panel lists the starred pictures to attach (`attachStarred`). |
+| Let the AI bring its own pictures | `param.aiPictures` | The prompt teaches `uploadMedia` by `url` and its rules: the same link wherever the picture shows, its upload first, a link that stays reachable for at least an hour or no picture, a picture the author may use, its `alt` a key of the group `alt` with its words. Unticked, the prompt does not name the command and an answer's `uploadMedia` is left out. The run then puts the stored file in the link's place (*AI Workflow Execution* below). |
+| Include my starred assets | `param.includeAssets` | The starred files (at most 15) with their descriptions, the author's own words and the first thing to go by; a file's `alt` is a key of the site's texts, which the AI writes as the picture's `alt`, its words the author's (which *Fresh Start* keeps); and a note to look at the pictures if the author attached them. The panel lists the starred pictures to attach (`attachStarred`). |
 
 With neither picture option selected, the form explains that the site may look a little simpler.
 
@@ -332,7 +332,7 @@ up:
 time against the Management API, and a failure part-way leaves the earlier
 commands applied. Test a destructive workflow on a project you can throw away, or take a backup
 first — the shipped `fresh-start` deletes every route and component, and
-every asset and language it is not told to keep, before it resets styles. It keeps the words the consent layer and the storage and privacy
+every media file and language it is not told to keep, before it resets styles. It keeps the words the consent layer and the storage and privacy
 registries own, as those outlive the pages: its `setTranslationKeys` steps name them in `keep`. A workflow
 that replaces a language's texts does the same.
 
@@ -453,11 +453,11 @@ stylesheet beside the template's.
 **Photos in a template.** A template's photos are QuickSite's own, shipped in `<secure>/admin/workflows/templates/photos/`
 beside `photos.json`, the record of how each was made (the model, the prompt, any edit, the terms; the photos are CC0, but the
 QuickSite template's, whose records each name their source and their own licence). One
-folder holds every template's photos: a photo's name starts with its template's id, and is the asset's name in a project. A run
-brings each into the project's images with one `uploadAsset` step, before the pages that show it:
+folder holds every template's photos: a photo's name starts with its template's id, and is the file's name in a project. A run
+brings each into the project's images with one `uploadMedia` step, before the pages that show it:
 
 ```json
-{ "command": "uploadAsset", "params": { "templatePhoto": "trades-job.webp", "alt": "photos.trades.job" } }
+{ "command": "uploadMedia", "params": { "templatePhoto": "trades-job.webp", "alt": "photos.trades.job" } }
 ```
 
 `templatePhoto` reads that folder alone and fetches nothing, so a run brings its photos the same way on a server and on a local
@@ -465,7 +465,7 @@ install. It accepts `.webp`, `.jpg`, `.jpeg`, `.png`, `.avif` and `.svg` file na
 upload, including SVG sanitization. A comment before the root is accepted when the file is XML with an SVG root in the SVG namespace. A second run reuses the same photo under that name. For SVG, the sanitized shipped bytes
 must match the stored file. A page shows a photo as an image (`"tag": "img"`, `"src": "/assets/images/trades-job.webp"`), never as a stylesheet
 background, so an author swaps it in the editor like any image; its `alt` is a key of the template's texts, so it follows the
-language. The step that brings the photo in passes that same key as `alt` (`photos.trades.job` above), so the project's asset
+language. The step that brings the photo in passes that same key as `alt` (`photos.trades.job` above), so the project's media file
 carries it: Media shows the photo's text in each of the project's languages, and a text changed there changes every page that
 places the photo. Each photo's key is its template's own, `photos.<template>.<photo>`, the template's id written in camelCase
 (`photos.foodAndDrink.room`), as a key is read only when each of its parts holds letters, digits and `_`: on a project that ran
@@ -768,7 +768,7 @@ Example: setup-languages's `defaultLanguage` uses `filterFrom: "languages"`. Wit
 
 `"searchable": true` beside the `type` of a `select` or a `tag-select` gives its list a search that matches an option's name and its value: the `select` becomes a dropdown you type in, the `tag-select` gets a search field above its checkboxes that hides the options that do not match but never one already ticked. On any other type it is ignored.
 
-`"attachStarred": true` on a `checkbox` whose prompt sends the starred assets (Create Website's *Include my starred assets*): ticked, the panel lists the project's starred pictures beside the workflow's own prompt, each with its thumbnail and a download, for the person to attach to their AI chat. A prompt sent through an AI connection carries no picture, and the panel says so in their place. On any other type it is ignored.
+`"attachStarred": true` on a `checkbox` whose prompt sends the starred media files (Create Website's *Include my starred assets*): ticked, the panel lists the project's starred pictures beside the workflow's own prompt, each with its thumbnail and a download, for the person to attach to their AI chat. A prompt sent through an AI connection carries no picture, and the panel says so in their place. On any other type it is ignored.
 
 **Conditional visibility:** `"condition": "multilingual === true"` — references another parameter's ID (not prefixed with `param.`).
 
@@ -807,7 +807,7 @@ List of API command names. An entry may instead be a command with a condition, r
 condition is (parameter ids, no `param.` prefix):
 
 ```json
-"relatedCommands": ["editStructure", "editStyles", { "command": "uploadAsset", "condition": "aiPictures === true" }]
+"relatedCommands": ["editStructure", "editStyles", { "command": "uploadMedia", "condition": "aiPictures === true" }]
 ```
 
 Such a command counts for who sees the workflow whatever the run's options, but only a run whose options meet
@@ -1122,11 +1122,11 @@ Fallback: checks `$fetchedData[key]`. Unknown placeholders are left as-is.
 9. Each post-workflow phase runs
 ```
 
-**A picture brought in by its link.** `uploadAsset` names the file it stores itself (after a redirect, with `_1`, `_2`
-when the name is taken), so a step cannot know that name beforehand. In any run, once an `uploadAsset` step with a
+**A picture brought in by its link.** `uploadMedia` names the file it stores itself (after a redirect, with `_1`, `_2`
+when the name is taken), so a step cannot know that name beforehand. In any run, once an `uploadMedia` step with a
 `url` succeeds, the runner writes the stored path it answers wherever that link stands as a whole address in the
 steps still to run: an attribute, a `srcset`'s files, a stylesheet's `url(…)`, a longer address that merely starts
-with it left alone, and the `url` of an `uploadAsset` step left as it is. The Batch's rows show the stored path from
+with it left alone, and the `url` of an `uploadMedia` step left as it is. The Batch's rows show the stored path from
 then on, and a stopped run's kept steps carry it.
 
 **Pictures from outside the site.** When a run ends, finished or stopped, the panel lists every picture address its

@@ -602,7 +602,7 @@ class AdminRouter {
      * authenticated users.
      */
     private const PAGE_PERMISSIONS = [
-        'media'          => ['listAssets', 'uploadAsset'],
+        'media'          => ['listMedia', 'uploadMedia'],
         'sitemap'        => ['getSiteMap', 'addRoute'],
         // Builds: gated on the READ only. getBuild is content.read, so whoever
         // reads the site reaches the page and can see whether a build exists, how

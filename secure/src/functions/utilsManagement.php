@@ -1353,7 +1353,7 @@ function qs_favicon_repoint(string $projectPath, string $oldName, ?string $newNa
 }
 
 /**
- * The answer of an asset writer (uploadAsset, editAsset, deleteAsset) when the
+ * The answer of an asset writer (uploadMedia, editMedia, deleteMedia) when the
  * asset list (AssetMetadataManager::save()) or the favicon setting
  * (qs_favicon_repoint()) could not be written, for any reason but a size check's
  * refusal, which is answered as itself. The message says what was kept: an upload

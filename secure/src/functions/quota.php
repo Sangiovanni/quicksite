@@ -891,7 +891,7 @@ function &qs_small_write_journal(): array
  * Put every guarded file back as it was before the command (a removed one
  * re-created in its folder), remove the folders the command made, and re-derive
  * what was derived from them. A write is taken back when it was refused, or when
- * it failed (editAsset): in that case the file that cannot be restored may be
+ * it failed (editMedia): in that case the file that cannot be restored may be
  * the one that could not be written.
  */
 function qs_small_write_rollback(array $journal): void

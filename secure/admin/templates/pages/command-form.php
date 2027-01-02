@@ -161,7 +161,7 @@ foreach (getCommandCategories() as $qsCategory) {
 ?>
 <?= __adminWords(array_merge([
     'commandForm.hint', 'commandForm.toast', 'commandForm.placeholder', 'commandForm.errors', 'commandForm.select',
-    'commandForm.empty', 'commandForm.status', 'commandForm.assets', 'commandForm.deleteAsset', 'commandForm.uploadAsset',
+    'commandForm.empty', 'commandForm.status', 'commandForm.assets', 'commandForm.deleteMedia', 'commandForm.uploadMedia',
     'commandForm.keyGroup', 'commandForm.editFavicon', 'commandForm.clearHistory', 'commandForm.editStyles',
     'commandForm.setRootVariables', 'commandForm.styleRule', 'commandForm.setKeyframes', 'commandForm.getStructure',
     'commandForm.addComponent', 'commandForm.editComponent', 'commandForm.componentData', 'commandForm.setTranslationKeys',

@@ -89,7 +89,7 @@ if ($batchFilenames !== null) {
 /**
  * Validate and delete a single asset file.
  * Returns ['success' => true/false, ...] result array; on success 'listChanged' says whether
- * the asset list had an entry for the file (removed from it, to be saved), and 'faviconFailed'
+ * the media list had an entry for the file (removed from it, to be saved), and 'faviconFailed'
  * whether the favicon setting named the file and could not be cleared.
  */
 function validateAndDeleteAsset(string $filename, AssetMetadataManager $metaManager): array {
@@ -152,9 +152,9 @@ function validateAndDeleteAsset(string $filename, AssetMetadataManager $metaMana
 }
 
 /**
- * The answer when the files are deleted but what names them could not be saved: the asset list
+ * The answer when the files are deleted but what names them could not be saved: the media list
  * (it still names them, so a file uploaded later under the same name would inherit their entries)
- * and the favicon setting (it still names a deleted image). $notSaved says which, 'asset_list'
+ * and the favicon setting (it still names a deleted image). $notSaved says which, 'media_list'
  * before 'favicon', and the answer carries it as not_saved.
  *
  * @param string $deleted what was deleted ("The file was deleted")
@@ -162,12 +162,12 @@ function validateAndDeleteAsset(string $filename, AssetMetadataManager $metaMana
  * @param string $tail    what follows the sentence (the batch's failures), or ''
  */
 function deletedButNotSaved(string $deleted, string $one, array $notSaved, string $tail, array $data): ApiResponse {
-    if ($notSaved === ['asset_list']) {
-        $what = 'the asset list could not be updated';
+    if ($notSaved === ['media_list']) {
+        $what = 'the media list could not be updated';
     } elseif ($notSaved === ['favicon']) {
         $what = "the project's favicon setting still names $one and could not be updated";
     } else {
-        $what = "neither the asset list nor the project's favicon setting could be updated";
+        $what = "neither the media list nor the project's favicon setting could be updated";
     }
     return qs_asset_write_failed("$deleted, but $what$tail.", $data + ['not_saved' => $notSaved]);
 }
@@ -194,7 +194,7 @@ if ($singleFilename !== null) {
     if (!$result['success']) {
         [$status, $code] = match (true) {
             !empty($result['serverFailure']) => [500, 'server.file_delete_failed'],
-            $result['error'] === 'File not found' => [404, 'asset.not_found'],
+            $result['error'] === 'File not found' => [404, 'media.not_found'],
             default => [400, 'validation.invalid_format'],
         };
         ApiResponse::create($status, $code)
@@ -207,7 +207,7 @@ if ($singleFilename !== null) {
     // it stale, and is not attempted.
     $notSaved = [];
     if ($result['listChanged'] && !$metaManager->save()) {
-        $notSaved[] = 'asset_list';
+        $notSaved[] = 'media_list';
     }
     if ($result['faviconFailed']) {
         $notSaved[] = 'favicon';
@@ -255,7 +255,7 @@ $totalFailed = count($failed);
 // Save metadata once for all deletions, when the list named one of the files
 $notSaved = [];
 if ($listChanged && !$metaManager->save()) {
-    $notSaved[] = 'asset_list';
+    $notSaved[] = 'media_list';
 }
 if ($faviconFailed) {
     $notSaved[] = 'favicon';

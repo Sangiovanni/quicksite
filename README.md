@@ -754,7 +754,9 @@ sign-in. Git only knows tracked files, so it cannot reach any of them. What it *
 replace is the `.example` template beside each of those configuration files,
 which is the shipped documentation of the defaults and is meant to move. The two
 in `secure/user-examples/settings/` are read as they stand, so what an update
-gives a role applies at once, but for a role your own `roles.php` lists.
+gives a role applies at once, but for a role your own `roles.php` lists. Where an
+update renames a category that your file names, the old name grants nothing: PHP's
+error log says it each time somebody signs in.
 
 **If you have local edits**, git will say so and stop rather than pulling over
 them. Commit or stash, then pull again.

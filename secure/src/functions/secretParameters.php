@@ -153,7 +153,7 @@ if (!defined('QS_LOG_ADDRESS_PARAMETERS')) {
      * A NEW COMMAND THAT TAKES AN ADDRESS a person types lists the parameter here.
      */
     define('QS_LOG_ADDRESS_PARAMETERS', [
-        'uploadAsset'        => ['url'],
+        'uploadMedia'        => ['url'],
         'addApi'             => ['baseUrl'],
         'editApi'            => ['baseUrl'],
         'getSiteMap'         => ['baseUrl'],
@@ -192,8 +192,8 @@ if (!defined('QS_CONTENT_PLACES')) {
         'importStructureTranslations' => ['header', 'rows'],
         'editTitle'           => ['title'],
         'setSocialPreview'    => ['description'],
-        'uploadAsset'         => ['alt', 'description'],
-        'editAsset'           => ['alt', 'description'],
+        'uploadMedia'         => ['alt', 'description'],
+        'editMedia'           => ['alt', 'description'],
         // The stylesheet, a rule's selector being a part of it.
         'editStyles'          => ['content', 'css'],
         'setRootVariables'    => ['variables'],

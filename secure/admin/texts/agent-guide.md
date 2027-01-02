@@ -73,7 +73,7 @@ Read this guide again: `GET {address}account/guide`, with your token. It always 
   - a component: `{"component": "card", "data": {"title": "start.card_one"}}`. `data` fills the component's `{{title}}`.
 - **Words are kept apart, by language.** `setTranslationKeys` writes them. A page's title is the word `page.titles.<route>`, its description `page.descriptions.<route>`. A word may hold `<b>`, `<i>`, `<u>`, `<strong>`, `<em>` and `<br>`.
 - **The look is one stylesheet.** Its palette is made of variables, some for the light theme, some for the dark.
-- **Files are in Media.** `uploadAsset` answers the `path` to write in a `src`.
+- **Files are in Media.** `uploadMedia` answers the `path` to write in a `src`.
 
 ## Making a page
 
@@ -101,7 +101,7 @@ Your token opens no page. Ask for a link: `GET {address}p/<projectId>/getPreview
 
 - **Safe to send again:** `editStructure` with a whole tree, `setTranslationKeys`, `setStyleRule`, `setRootVariables`, `editStyles`.
 - **Refused the second time, with nothing changed:** `addRoute`, unless you send `"skipExisting": true`; `setKeyframes`, unless you send `"allowOverwrite": true`; `addLang`, `createAlias`, `createSnippet`, `duplicateComponent`.
-- **One more each time:** `addNode`, `addComplexElement`, `addComponentToNode`, `duplicateNode`, `insertSnippet`, `addInteraction`, `addPageEvent`, `uploadAsset`. `backupProject` too, and it deletes the oldest backups past the number kept.
+- **One more each time:** `addNode`, `addComplexElement`, `addComponentToNode`, `duplicateNode`, `insertSnippet`, `addInteraction`, `addPageEvent`, `uploadMedia`. `backupProject` too, and it deletes the oldest backups past the number kept.
 - **Another node is hit:** `deleteNode` and `moveNode`, since the position now names a different one.
 - An answer you never received may be a change that was made. Read before you send again.
 - `409 project.being_changed` changed nothing: wait, then send the same call.

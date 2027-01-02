@@ -8,7 +8,7 @@ require_once SECURE_FOLDER_PATH . '/src/functions/quota.php'; // qs_small_write_
 /**
  * Edit Asset Command
  * 
- * Edits an existing asset's filename and/or metadata (alt, description).
+ * Edits an existing media file's filename and/or metadata (alt, description).
  * Category is auto-detected from file extension.
  * 
  * Parameters:
@@ -97,7 +97,7 @@ $category = $metaManager->resolveCategory($filename);
 if ($category === null) {
     $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
     ApiResponse::create(400, 'validation.invalid_extension')
-        ->withMessage("Unrecognized file extension '.{$ext}' — cannot determine asset category")
+        ->withMessage("Unrecognized file extension '.{$ext}' — cannot determine media category")
         ->withErrors([['field' => 'filename', 'reason' => 'unknown_extension', 'extension' => $ext]])
         ->send();
 }
@@ -107,7 +107,7 @@ $categoryDir = PUBLIC_CONTENT_PATH . '/assets/' . $category;
 $sourcePath = $categoryDir . '/' . $filename;
 
 if (!file_exists($sourcePath) || !is_file($sourcePath)) {
-    ApiResponse::create(404, 'asset.not_found')
+    ApiResponse::create(404, 'media.not_found')
         ->withMessage("File '{$filename}' not found in category '{$category}'")
         ->withData(['filename' => $filename, 'category' => $category])
         ->send();
@@ -183,7 +183,7 @@ if ($newFilename !== null) {
     // Target must not exist
     $targetPath = $categoryDir . '/' . $newFilename;
     if (file_exists($targetPath)) {
-        ApiResponse::create(409, 'asset.already_exists')
+        ApiResponse::create(409, 'media.already_exists')
             ->withMessage("A file named '{$newFilename}' already exists in category '{$category}'")
             ->withData(['newFilename' => $newFilename, 'category' => $category])
             ->send();
@@ -248,7 +248,7 @@ if ($newFilename !== null) {
     // Said before it moves: a measure taken meanwhile may see it under neither name.
     qs_space_writes((string) PROJECT_NAME);
     if (!@rename($sourcePath, $categoryDir . '/' . $newFilename)) {
-        ApiResponse::create(500, 'asset.rename_failed')
+        ApiResponse::create(500, 'media.rename_failed')
             ->withMessage('Failed to rename file')
             ->send();
     }
@@ -335,7 +335,7 @@ if (!empty($metaUpdates)) {
 // Save metadata. A save that fails takes the whole edit back: the rename and
 // the favicon setting with it.
 if (!$metaManager->save()) {
-    takeBackAssetEdit('The asset list could not be saved', $category, $filename, $newFilename, $sourcePath);
+    takeBackAssetEdit('The media list could not be saved', $category, $filename, $newFilename, $sourcePath);
 }
 
 // Build response
@@ -357,6 +357,6 @@ if ($meta !== null) {
 }
 
 ApiResponse::create(200, 'operation.success')
-    ->withMessage("Asset updated: " . implode(', ', $updated))
+    ->withMessage("Media file updated: " . implode(', ', $updated))
     ->withData($responseData)
     ->send();
